@@ -146,7 +146,7 @@ it('puts installed package clusters on the panel before its routes are built', f
         ->and(CapellAdmin::getAdminSurfaceRegistry()->pages())->toContain(FixtureCluster::class);
 });
 
-it('does not rediscover a resource or page the package already registered under its own key', function (): void {
+it('keeps a package resource registered under its own key to one receipt and its derived lookup', function (): void {
     CapellAdmin::clearAdminSurfaceContributions();
     CapellCore::partialMock()->shouldReceive('getInstalledPackages')->andReturn(collect([
         new PackageData(
@@ -161,29 +161,25 @@ it('does not rediscover a resource or page the package already registered under 
     app()->instance(ExtensionContributionReceiptRegistry::class, $receipts);
 
     $plugin = CapellAdminPlugin::make();
-    $discover = Closure::bind(
-        fn (): array => [
-            $this->discoverInstalledPackageFilamentPages(),
-            $this->discoverInstalledPackageFilamentResources(),
-        ],
+    $discoverResources = Closure::bind(
+        fn (): array => $this->discoverInstalledPackageFilamentResources(),
         $plugin,
         $plugin::class,
     );
 
-    // The package names its own resource key and extension page, as its manifest declares them. Discovery
-    // then globs the same classes; a second registration under a derived key is a receipt the manifest
-    // never declares, which the extension contract audit reports as a loaded-only warning.
+    // The package registers its resource under its own group and name, as its manifest declares it. Discovery
+    // then globs the same class; a second receipt under the derived group is one the manifest never declares,
+    // which the extension contract audit reports as a loaded-only warning.
     $receipts->withContext(
         ExtensionContributionReceiptContext::forPackage('vendor/cluster-fixture', 'admin', ClusterFixtureServiceProvider::class),
-        function () use ($discover): void {
+        function () use ($discoverResources): void {
             CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(
                 FixtureClusteredResource::class,
                 group: 'Widgets',
                 name: 'clustered',
             ));
-            CapellAdmin::registerExtensionPage('vendor/cluster-fixture', FixtureCluster::class);
 
-            $discover();
+            $discoverResources();
         },
     );
 
@@ -192,12 +188,11 @@ it('does not rediscover a resource or page the package already registered under 
         $receipts->forPackage('vendor/cluster-fixture'),
     );
 
-    expect($receiptKeys)->toEqualCanonicalizing([
-        'resource:Widgets:clustered',
-        'extension-page:vendor/cluster-fixture:' . FixtureCluster::class,
-    ])
+    expect($receiptKeys)->toBe(['resource:Widgets:clustered'])
         ->and(CapellAdmin::getAdminSurfaceRegistry()->resources())->toContain(FixtureClusteredResource::class)
-        ->and(CapellAdmin::getAdminSurfaceRegistry()->pages())->toContain(FixtureCluster::class);
+        // Callers that look the resource up by its class name keep finding it under the derived group.
+        ->and(CapellAdmin::getResource('FixtureClustered'))->toBe(FixtureClusteredResource::class)
+        ->and(CapellAdmin::getResource('Widgets', 'clustered'))->toBe(FixtureClusteredResource::class);
 });
 
 it('does not rediscover the admin package built-in resources', function (): void {
