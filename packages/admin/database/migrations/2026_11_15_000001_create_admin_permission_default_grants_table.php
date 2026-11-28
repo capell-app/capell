@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('permission');
             $table->string('guard_name');
             $table->dateTime('granted_at');
-            $table->unique(['permission', 'guard_name']);
+            $table->unique(['permission', 'guard_name'], TableName::index('admin_permission_default_grants', ['permission', 'guard_name'], 'unique'));
         });
     }
 
