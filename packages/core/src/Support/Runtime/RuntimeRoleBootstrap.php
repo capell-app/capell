@@ -32,6 +32,9 @@ final class RuntimeRoleBootstrap
      */
     public const string CACHE_STAGING_VARIABLE = 'CAPELL_RUNTIME_CACHE_STAGING';
 
+    /** The only commands that may run on a staging build: a server or worker must never boot from one. */
+    private const array CACHE_STAGING_COMMANDS = ['config:cache', 'route:cache'];
+
     /** Console commands that stay available on a misconfigured node so an operator can inspect it. */
     private const array REPAIR_COMMANDS = ['capell:doctor'];
 
@@ -118,7 +121,7 @@ final class RuntimeRoleBootstrap
         $application->instance(self::CONFIGURED_MARKER, true);
 
         (new Filesystem)->ensureDirectoryExists(dirname($paths->services($selection->role)));
-        self::configureRoleCachePaths($paths, $selection->role);
+        self::configureRoleCachePaths($application, $paths, $selection->role);
         self::configureLaravelPackageManifest($application, $paths, $selection->role, $policy);
     }
 
@@ -139,11 +142,18 @@ final class RuntimeRoleBootstrap
         );
     }
 
-    private static function configureRoleCachePaths(RuntimeRoleCachePaths $paths, RuntimeRole $role): void
+    private static function configureRoleCachePaths(ApplicationContract $application, RuntimeRoleCachePaths $paths, RuntimeRole $role): void
     {
-        // Combined already accepts any override, so only a split role reads the staging name.
+        // Combined already accepts any override, so only a split role reads the staging name,
+        // and only while building a cache: a worker or server that inherited the variable
+        // would otherwise run on a half-written staged file and fall back to no cache once
+        // it is renamed away. A symlinked staging directory could point at another role.
         $staging = $role === RuntimeRole::Combined ? null : Env::get(self::CACHE_STAGING_VARIABLE);
-        $staging = is_string($staging) && $staging !== '' ? $staging : null;
+        $staging = is_string($staging) && $staging !== ''
+            && self::isCacheStagingCommand($application)
+            && ! is_link($paths->stagingDirectory($role, $staging))
+                ? $staging
+                : null;
 
         self::setRoleCachePath($role, 'APP_CONFIG_CACHE', $paths->config($role), $staging === null ? null : $paths->stagedConfig($role, $staging));
         self::setRoleCachePath($role, 'APP_PACKAGES_CACHE', $paths->packages($role));
@@ -265,6 +275,12 @@ final class RuntimeRoleBootstrap
                 $path,
             );
         }
+    }
+
+    private static function isCacheStagingCommand(ApplicationContract $application): bool
+    {
+        return $application->runningInConsole()
+            && in_array(new ArgvInput()->getFirstArgument(), self::CACHE_STAGING_COMMANDS, true);
     }
 
     private static function isRepairCommand(ApplicationContract $application): bool

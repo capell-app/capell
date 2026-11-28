@@ -161,6 +161,7 @@ function bootRuntimeRoleFixture(string $role, ?string $manifestState = null): ar
         'APP_SERVICES_CACHE' => false,
         'APP_ROUTES_CACHE' => false,
         'APP_EVENTS_CACHE' => false,
+        'CAPELL_RUNTIME_CACHE_STAGING' => false,
     ]);
     $process->mustRun();
 
@@ -235,6 +236,7 @@ function bootRuntimeRoleTestbenchFixture(string $role): array
         'APP_SERVICES_CACHE' => false,
         'APP_ROUTES_CACHE' => false,
         'APP_EVENTS_CACHE' => false,
+        'CAPELL_RUNTIME_CACHE_STAGING' => false,
     ]);
     $process->mustRun();
 

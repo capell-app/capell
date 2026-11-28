@@ -141,6 +141,13 @@ if ($useRemovedDevPackage) {
     }
 }
 
+// The console command the bootstrap should see, for example config:cache.
+$fixtureCommand = getenv('RUNTIME_ROLE_FIXTURE_COMMAND');
+
+if (is_string($fixtureCommand) && $fixtureCommand !== '') {
+    $_SERVER['argv'] = ['artisan', $fixtureCommand];
+}
+
 // A cache path the caller passes as {base}/... is placed inside this fixture's application,
 // as a real process environment value, so the bootstrap cannot overwrite it.
 foreach (['APP_CONFIG_CACHE', 'APP_PACKAGES_CACHE', 'APP_SERVICES_CACHE', 'APP_ROUTES_CACHE', 'APP_EVENTS_CACHE'] as $cacheVariable) {

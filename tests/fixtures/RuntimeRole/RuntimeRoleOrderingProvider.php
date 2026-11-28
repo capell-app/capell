@@ -28,7 +28,8 @@ final class RuntimeRoleOrderingProvider extends ServiceProvider
 
         // A named staging build moves only the configuration and route caches.
         $staging = Env::get(RuntimeRoleBootstrap::CACHE_STAGING_VARIABLE);
-        $staged = is_string($staging) && $staging !== '' && $role !== RuntimeRole::Combined;
+        $staged = is_string($staging) && $staging !== '' && $role !== RuntimeRole::Combined
+            && $this->app->getCachedConfigPath() === $paths->stagedConfig($role, $staging);
 
         throw_if($this->app->getCachedConfigPath() !== ($staged ? $paths->stagedConfig($role, $staging) : $paths->config($role))
         || $this->app->getCachedPackagesPath() !== $paths->packages($role)
