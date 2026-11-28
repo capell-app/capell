@@ -666,7 +666,14 @@ class CapellAdminPlugin implements Plugin
             baseClass: Cluster::class,
         );
 
+        $alreadyRegistered = CapellAdmin::getAdminSurfaceRegistry()->pages();
+
         foreach ([...$pages, ...$clusters] as $page) {
+            // A package that registered this page itself already has the receipt its manifest declares.
+            if (in_array($page, $alreadyRegistered, true)) {
+                continue;
+            }
+
             CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page($page));
         }
 
@@ -687,7 +694,15 @@ class CapellAdminPlugin implements Plugin
             baseClass: Resource::class,
         );
 
+        $alreadyRegistered = CapellAdmin::getAdminSurfaceRegistry()->resources();
+
         foreach ($resources as $resource) {
+            // A package that registered this resource under its own group and name already has the receipt its
+            // manifest declares. A second registration under the derived group would be reported as undeclared.
+            if (in_array($resource, $alreadyRegistered, true)) {
+                continue;
+            }
+
             $type = (string) str(class_basename($resource))->beforeLast('Resource');
 
             if ($type !== '') {

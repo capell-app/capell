@@ -11,9 +11,12 @@ use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Resources\Widgets\Fi
 use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Providers\ClusterFixtureServiceProvider;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\TestLatePage;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\TestLateResource;
+use Capell\Core\Data\Extensions\ExtensionContributionReceiptData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
+use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Filament\Facades\Filament;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Panel;
@@ -140,6 +143,60 @@ it('puts installed package clusters on the panel before its routes are built', f
     $registerPages($panel);
 
     expect($panel->getPages())->toContain(FixtureCluster::class)
+        ->and(CapellAdmin::getAdminSurfaceRegistry()->pages())->toContain(FixtureCluster::class);
+});
+
+it('does not rediscover a resource or page the package already registered under its own key', function (): void {
+    CapellAdmin::clearAdminSurfaceContributions();
+    CapellCore::partialMock()->shouldReceive('getInstalledPackages')->andReturn(collect([
+        new PackageData(
+            name: 'vendor/cluster-fixture',
+            type: PackageTypeEnum::Package,
+            serviceProviderClass: ClusterFixtureServiceProvider::class,
+            path: __DIR__ . '/../../../Fixtures/ClusterPackage',
+        ),
+    ]));
+
+    $receipts = new ExtensionContributionReceiptRegistry;
+    app()->instance(ExtensionContributionReceiptRegistry::class, $receipts);
+
+    $plugin = CapellAdminPlugin::make();
+    $discover = Closure::bind(
+        fn (): array => [
+            $this->discoverInstalledPackageFilamentPages(),
+            $this->discoverInstalledPackageFilamentResources(),
+        ],
+        $plugin,
+        $plugin::class,
+    );
+
+    // The package names its own resource key and extension page, as its manifest declares them. Discovery
+    // then globs the same classes; a second registration under a derived key is a receipt the manifest
+    // never declares, which the extension contract audit reports as a loaded-only warning.
+    $receipts->withContext(
+        ExtensionContributionReceiptContext::forPackage('vendor/cluster-fixture', 'admin', ClusterFixtureServiceProvider::class),
+        function () use ($discover): void {
+            CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(
+                FixtureClusteredResource::class,
+                group: 'Widgets',
+                name: 'clustered',
+            ));
+            CapellAdmin::registerExtensionPage('vendor/cluster-fixture', FixtureCluster::class);
+
+            $discover();
+        },
+    );
+
+    $receiptKeys = array_map(
+        static fn (ExtensionContributionReceiptData $receipt): string => $receipt->key,
+        $receipts->forPackage('vendor/cluster-fixture'),
+    );
+
+    expect($receiptKeys)->toEqualCanonicalizing([
+        'resource:Widgets:clustered',
+        'extension-page:vendor/cluster-fixture:' . FixtureCluster::class,
+    ])
+        ->and(CapellAdmin::getAdminSurfaceRegistry()->resources())->toContain(FixtureClusteredResource::class)
         ->and(CapellAdmin::getAdminSurfaceRegistry()->pages())->toContain(FixtureCluster::class);
 });
 
