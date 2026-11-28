@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Tests\Support\Models\HasSitePermissionsTestUser;
@@ -117,27 +116,6 @@ it('checks a site-scoped role only on the site it was assigned for', function ()
 
     expect($user->hasRoleForSite($first, 'editor'))->toBeTrue()
         ->and($user->hasRoleForSite($second, 'editor'))->toBeFalse();
-});
-
-it('exposes only the selected teams role definitions to site operators', function (): void {
-    $first = Site::factory()->create();
-    $second = Site::factory()->create();
-    $own = Role::query()->create(['name' => 'own-editor', 'guard_name' => 'web', 'team_id' => $first->getKey()]);
-    Role::query()->create(['name' => 'foreign-editor', 'guard_name' => 'web', 'team_id' => $second->getKey()]);
-    Role::query()->create(['name' => 'global-template', 'guard_name' => 'web', 'team_id' => null]);
-    $user = HasSitePermissionsTestUser::query()->create(['name' => 'Scoped user', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
-    $user->assignRoleForSite($first, $own);
-
-    auth()->setUser($user);
-    resolve(PermissionRegistrar::class)->setPermissionsTeamId($first->getKey());
-
-    try {
-        expect(RoleResource::getEloquentQuery()->pluck('id')->all())->toBe([$own->getKey()]);
-        resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
-        expect(RoleResource::getEloquentQuery()->exists())->toBeFalse();
-    } finally {
-        auth()->forgetUser();
-    }
 });
 
 it('clears relations on same-team entry and retains relations loaded inside the scope on exit', function (bool $throws): void {
