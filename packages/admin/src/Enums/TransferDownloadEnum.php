@@ -24,6 +24,9 @@ enum TransferDownloadEnum: string
     case Export = 'export';
     case ImportFailures = 'import';
 
+    /** Filament's middleware on its global download routes, from v5.12.1. */
+    private const string FILAMENT_DOWNLOAD_AUTHENTICATION = 'Filament\\Actions\\Http\\Middleware\\AuthenticateDownload';
+
     public static function forModel(Model $model): ?self
     {
         return match (true) {
@@ -51,7 +54,11 @@ enum TransferDownloadEnum: string
         $controller = $route->getControllerClass();
         $download = array_find(self::cases(), static fn (self $download): bool => $download->filamentController() === $controller);
         if ($download instanceof self) {
-            $route->uses($download->originController());
+            // The global route serves nothing: it only redirects to the originating panel's copy, which
+            // authenticates with that panel's guard. Filament's download authentication checks the default
+            // guard here instead, so it would refuse a guest before the panel could send them to sign in.
+            $route->uses($download->originController())
+                ->withoutMiddleware(self::FILAMENT_DOWNLOAD_AUTHENTICATION);
         }
     }
 
