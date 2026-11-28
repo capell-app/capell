@@ -687,15 +687,31 @@ class CapellAdminPlugin implements Plugin
             baseClass: Resource::class,
         );
 
+        $registry = CapellAdmin::getAdminSurfaceRegistry();
+        $alreadyRegistered = $registry->resources();
+
         foreach ($resources as $resource) {
             $type = (string) str(class_basename($resource))->beforeLast('Resource');
 
-            if ($type !== '') {
-                CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource(
-                    class: $resource,
-                    group: $type,
-                ));
+            if ($type === '') {
+                continue;
             }
+
+            $contribution = AdminSurfaceContributionData::resource(
+                class: $resource,
+                group: $type,
+            );
+
+            // A package that registered this resource under its own group and name already has the receipt its
+            // manifest declares. The derived group stays as a lookup alias, registered without a second receipt
+            // that the extension contract audit would report as undeclared.
+            if (in_array($resource, $alreadyRegistered, true)) {
+                $registry->register($contribution);
+
+                continue;
+            }
+
+            CapellAdmin::contributeToAdminSurface($contribution);
         }
 
         /** @var list<class-string<resource>> $registeredResources */
