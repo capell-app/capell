@@ -21,11 +21,14 @@ final class ValidateSiteSpecAction
     use AsObject;
 
     /**
+     * `spec` is built from the payload as written, so it knows which language attributes the author stated.
+     * Rebuilding a spec from `normalized` cannot tell: every default is filled in there.
+     *
      * @param  array<string, mixed>  $payload
      * @param  array<int, string>  $themeKeys
      * @param  array<int, string>  $pageTypeKeys
      * @param  array<int, string>  $sectionTypeKeys
-     * @return array{valid: bool, errors: array<string, array<int, string>>, normalized: array<string, mixed>|null}
+     * @return array{valid: bool, errors: array<string, array<int, string>>, normalized: array<string, mixed>|null, spec: CapellSiteSpecData|null}
      */
     public function handle(array $payload, array $themeKeys, array $pageTypeKeys, array $sectionTypeKeys): array
     {
@@ -51,9 +54,9 @@ final class ValidateSiteSpecAction
             $validator->validate();
             $spec = CapellSiteSpecData::validateAndCreate($payload);
 
-            return ['valid' => true, 'errors' => [], 'normalized' => $spec->toArray()];
+            return ['valid' => true, 'errors' => [], 'normalized' => $spec->toArray(), 'spec' => $spec];
         } catch (ValidationException $validationException) {
-            return ['valid' => false, 'errors' => $validationException->errors(), 'normalized' => null];
+            return ['valid' => false, 'errors' => $validationException->errors(), 'normalized' => null, 'spec' => null];
         }
     }
 

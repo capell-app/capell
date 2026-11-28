@@ -30,11 +30,13 @@ final class CapellSiteSpecSchema
                     'fontFamily' => $nullableString, 'linkColor' => $colour, 'linkColorActive' => $colour,
                     'container' => $nullableString, 'customCss' => $nullableString,
                 ]],
-                'language' => ['type' => 'object', 'additionalProperties' => false, 'properties' => [
-                    'code' => ['type' => 'string', 'default' => 'en'], 'name' => ['type' => 'string', 'default' => 'English'],
-                    'locale' => ['type' => 'string', 'default' => 'en_GB'], 'flag' => ['type' => 'string', 'default' => 'gb'],
-                    'default' => ['type' => 'boolean', 'default' => true],
-                ]],
+                'language' => ['type' => 'object', 'additionalProperties' => false,
+                    'description' => "The language is shared by every site on the install. Attributes left out never change an existing language, and a new language takes Core's own name, locale and flag for its code instead of the defaults shown here. A new language is the default only when the install has none, unless the spec states default true, which takes the default from the current language and needs --overwrite-shared on import. Default false never leaves the install without a default language.",
+                    'properties' => [
+                        'code' => ['type' => 'string', 'default' => 'en'], 'name' => ['type' => 'string', 'default' => 'English'],
+                        'locale' => ['type' => 'string', 'default' => 'en_GB'], 'flag' => ['type' => 'string', 'default' => 'gb'],
+                        'default' => ['type' => 'boolean', 'default' => true],
+                    ]],
                 'pages' => ['type' => 'array', 'minItems' => CapellSiteSpecConstraints::MIN_PAGES, 'maxItems' => CapellSiteSpecConstraints::MAX_PAGES, 'items' => [
                     'type' => 'object', 'required' => ['name', 'slug', 'title', 'pageType'], 'additionalProperties' => false, 'properties' => [
                         'name' => ['type' => 'string', 'minLength' => 1],

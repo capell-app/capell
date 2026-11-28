@@ -57,4 +57,22 @@ final class CapellSiteSpecLanguageData extends Data
             array_flip($this->stated ?? self::ATTRIBUTES),
         );
     }
+
+    /**
+     * The attributes a language row created for this spec takes. An unstated attribute that still holds the
+     * spec's own default (English) says nothing about this language, so the row keeps the default Core gives
+     * the code instead: a spec naming only `fr` creates French, not a second English default. An unstated
+     * value that differs from that default was supplied by the caller, such as a plan's language, and is kept.
+     *
+     * @return array<string, mixed>
+     */
+    public function newRowAttributes(): array
+    {
+        $defaults = Arr::only((new self)->toArray(), self::ATTRIBUTES);
+
+        return array_merge(
+            array_diff_assoc(Arr::only($this->toArray(), self::ATTRIBUTES), $defaults),
+            $this->statedAttributes(),
+        );
+    }
 }

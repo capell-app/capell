@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\Core\Actions;
 
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
-use Capell\Core\Data\SiteSpec\CapellSiteSpecLanguageData;
 use Illuminate\Validation\ValidationException;
 use JsonException;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -35,19 +34,11 @@ final class ReadSiteSpecFileAction
 
         $validation = ValidateSiteSpecAction::run($payload, [], [], []);
 
-        if (! $validation['valid'] || ! is_array($validation['normalized'])) {
+        if (! $validation['valid'] || ! $validation['spec'] instanceof CapellSiteSpecData) {
             throw ValidationException::withMessages($validation['errors']);
         }
 
-        // Validation normalises with defaults filled in. Record which language attributes the author wrote,
-        // so a default is never mistaken for an instruction to change an existing shared language.
-        $language = is_array($payload['language'] ?? null) ? $payload['language'] : [];
-        $normalized = $validation['normalized'];
-        $normalized['language'] = [
-            ...(is_array($normalized['language'] ?? null) ? $normalized['language'] : []),
-            'stated' => array_values(array_intersect(CapellSiteSpecLanguageData::ATTRIBUTES, array_keys($language))),
-        ];
-
-        return CapellSiteSpecData::from($normalized);
+        // Built from the payload as written, so a default is never mistaken for an instruction to change an existing shared language.
+        return $validation['spec'];
     }
 }

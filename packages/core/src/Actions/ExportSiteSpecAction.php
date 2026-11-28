@@ -137,7 +137,7 @@ final class ExportSiteSpecAction
 
         $validation = ValidateSiteSpecAction::run($payload, [], [], []);
 
-        if (! $validation['valid'] || ! is_array($validation['normalized'])) {
+        if (! $validation['valid'] || ! $validation['spec'] instanceof CapellSiteSpecData) {
             throw ValidationException::withMessages($validation['errors']);
         }
 
@@ -150,7 +150,7 @@ final class ExportSiteSpecAction
 
         ksort($omittedParts);
 
-        return new SiteSpecExportData(CapellSiteSpecData::from($validation['normalized']), $omitted, $omittedParts);
+        return new SiteSpecExportData($validation['spec'], $omitted, $omittedParts);
     }
 
     /** @return array<string, mixed> */
