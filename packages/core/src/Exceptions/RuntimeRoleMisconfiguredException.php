@@ -36,4 +36,12 @@ final class RuntimeRoleMisconfiguredException extends RuntimeException
             $expected,
         ));
     }
+
+    public static function invalidCacheStaging(string $build): self
+    {
+        return new self(sprintf(
+            'The cache staging build name [%s] is not valid. Use 1 to 64 letters, digits and hyphens, starting with a letter or digit.',
+            $build,
+        ));
+    }
 }

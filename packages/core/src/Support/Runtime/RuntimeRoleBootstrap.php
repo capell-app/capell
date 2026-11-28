@@ -25,6 +25,16 @@ final class RuntimeRoleBootstrap
     /** Container marker proving the role-aware bootstrap ran for this application. */
     public const string CONFIGURED_MARKER = 'capell.runtime-role.bootstrapped';
 
+    /**
+     * Names a staging build for a serving-cache rebuild. With it set, a split role accepts
+     * APP_CONFIG_CACHE and APP_ROUTES_CACHE pointing at exactly that build's files inside its
+     * own role directory, so a rebuild can stage both caches and rename them into place.
+     */
+    public const string CACHE_STAGING_VARIABLE = 'CAPELL_RUNTIME_CACHE_STAGING';
+
+    /** The only commands that may run on a staging build: a server or worker must never boot from one. */
+    private const array CACHE_STAGING_COMMANDS = ['config:cache', 'route:cache'];
+
     /** Console commands that stay available on a misconfigured node so an operator can inspect it. */
     private const array REPAIR_COMMANDS = ['capell:doctor'];
 
@@ -111,7 +121,7 @@ final class RuntimeRoleBootstrap
         $application->instance(self::CONFIGURED_MARKER, true);
 
         (new Filesystem)->ensureDirectoryExists(dirname($paths->services($selection->role)));
-        self::configureRoleCachePaths($paths, $selection->role);
+        self::configureRoleCachePaths($application, $paths, $selection->role);
         self::configureLaravelPackageManifest($application, $paths, $selection->role, $policy);
     }
 
@@ -132,12 +142,23 @@ final class RuntimeRoleBootstrap
         );
     }
 
-    private static function configureRoleCachePaths(RuntimeRoleCachePaths $paths, RuntimeRole $role): void
+    private static function configureRoleCachePaths(ApplicationContract $application, RuntimeRoleCachePaths $paths, RuntimeRole $role): void
     {
-        self::setRoleCachePath($role, 'APP_CONFIG_CACHE', $paths->config($role));
+        // Combined already accepts any override, so only a split role reads the staging name,
+        // and only while building a cache: a worker or server that inherited the variable
+        // would otherwise run on a half-written staged file and fall back to no cache once
+        // it is renamed away. A symlinked staging directory could point at another role.
+        $staging = $role === RuntimeRole::Combined ? null : Env::get(self::CACHE_STAGING_VARIABLE);
+        $staging = is_string($staging) && $staging !== ''
+            && self::isCacheStagingCommand($application)
+            && ! is_link($paths->stagingDirectory($role, $staging))
+                ? $staging
+                : null;
+
+        self::setRoleCachePath($role, 'APP_CONFIG_CACHE', $paths->config($role), $staging === null ? null : $paths->stagedConfig($role, $staging));
         self::setRoleCachePath($role, 'APP_PACKAGES_CACHE', $paths->packages($role));
         self::setRoleCachePath($role, 'APP_SERVICES_CACHE', $paths->services($role));
-        self::setRoleCachePath($role, 'APP_ROUTES_CACHE', $paths->routes($role));
+        self::setRoleCachePath($role, 'APP_ROUTES_CACHE', $paths->routes($role), $staging === null ? null : $paths->stagedRoutes($role, $staging));
         self::setRoleCachePath($role, 'APP_EVENTS_CACHE', $paths->events($role));
     }
 
@@ -231,17 +252,22 @@ final class RuntimeRoleBootstrap
             : [];
     }
 
-    private static function setRoleCachePath(RuntimeRole $role, string $key, string $path): void
+    /**
+     * @param  string|null  $stagedPath  The one other value a split role accepts: the staging
+     *                                   build's file named by CAPELL_RUNTIME_CACHE_STAGING.
+     */
+    private static function setRoleCachePath(RuntimeRole $role, string $key, string $path, ?string $stagedPath = null): void
     {
         Env::getRepository()->set($key, $path);
 
         // The environment repository is immutable: a variable defined by the real process
         // environment silently refuses the write, leaving the node on a shared cache. Combined
         // keeps the documented per-command override (for example APP_CONFIG_CACHE pointing at
-        // a missing file); a split role must be isolated, so a different value is refused.
+        // a missing file); a split role must be isolated, so a different value is refused
+        // unless it is the named staging build inside the role's own directory.
         $effective = Env::get($key);
 
-        if ($role !== RuntimeRole::Combined && $effective !== $path) {
+        if ($role !== RuntimeRole::Combined && $effective !== $path && ($stagedPath === null || $effective !== $stagedPath)) {
             throw RuntimeRoleMisconfiguredException::cachePathOverridden(
                 $role,
                 $key,
@@ -249,6 +275,12 @@ final class RuntimeRoleBootstrap
                 $path,
             );
         }
+    }
+
+    private static function isCacheStagingCommand(ApplicationContract $application): bool
+    {
+        return $application->runningInConsole()
+            && in_array(new ArgvInput()->getFirstArgument(), self::CACHE_STAGING_COMMANDS, true);
     }
 
     private static function isRepairCommand(ApplicationContract $application): bool
