@@ -18,6 +18,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\DB;
@@ -273,7 +274,7 @@ it('persists nested relationship edits on a restored translation model', functio
     ]]);
     $schema = Schema::make($livewire)->model($page)->statePath('data')->components([
         TranslationsRepeater::make('translations')->tabs([
-            TextInput::make('language_id'),
+            Hidden::make('language_id'),
             TextInput::make('title'),
             TextInput::make('meta.primary_marker'),
             TextInput::make('nested_marker')->dehydrated(false)
@@ -305,7 +306,7 @@ it('rolls back a restored translation when restoration or persistence is cancell
     $state = ['new-language' => ['language_id' => $language->id, 'title' => 'Edited title', 'nested_marker' => 'Edited nested value']];
     $livewire = FormLivewire::make()->data(['translations' => $state]);
     $repeater = TranslationsRepeater::make('translations')->tabs([
-        TextInput::make('language_id'),
+        Hidden::make('language_id'),
         TextInput::make('title'),
         TextInput::make('nested_marker')->dehydrated(false)
             ->saveRelationshipsUsing(function () use ($failure): void {

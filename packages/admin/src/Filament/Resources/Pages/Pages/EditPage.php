@@ -967,7 +967,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $content = $translationData['content'] ?? null;
 
-        if (! in_array($content, [null, '', []], true)) {
+        if (! $this->isEmptyEditorContent($content)) {
             return $content;
         }
 
@@ -988,6 +988,21 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $persistedTranslation->content;
+    }
+
+    /**
+     * The rich editor normalises cleared state to an empty document rather than
+     * an empty array, so both mean the editor holds no content.
+     */
+    private function isEmptyEditorContent(mixed $content): bool
+    {
+        if (in_array($content, [null, '', []], true)) {
+            return true;
+        }
+
+        return is_array($content)
+            && ($content['type'] ?? null) === 'doc'
+            && in_array($content['content'] ?? null, [null, []], true);
     }
 
     private function subheadingMetaChipLink(string $label, string $value, ?string $url): string

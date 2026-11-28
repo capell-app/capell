@@ -162,6 +162,7 @@ class EditMedia extends EditRecord
                                 ->dehydrated(false),
                             TextInput::make('size')
                                 ->label(__('capell-admin::table.size'))
+                                ->integer()
                                 ->disabled()
                                 ->dehydrated(false),
                         ]),
