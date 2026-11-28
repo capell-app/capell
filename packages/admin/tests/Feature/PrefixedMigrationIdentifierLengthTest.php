@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Support\TableName;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
@@ -23,11 +24,16 @@ afterEach(function (): void {
 
 // MariaDB and MySQL refuse an index or key name over 64 characters (error 1059) and PostgreSQL
 // truncates past 63, so a derived name that fits unprefixed can stop a prefixed install outright.
+// SQLite reports no foreign-key names, so those are read from the blueprints the migrations build.
 it('keeps every core, admin and marketplace index and foreign-key name within the identifier cap under a table prefix', function (): void {
     $previous = DB::getDefaultConnection();
     config()->set('database.connections.prefixed_identifiers', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'foreign_key_constraints' => false]);
     config()->set('capell.database', ['table_prefix' => 'capell_']);
     DB::setDefaultConnection('prefixed_identifiers');
+    $blueprints = [];
+    app()->bind(Blueprint::class, static function (Application $app, array $parameters) use (&$blueprints): Blueprint {
+        return $blueprints[] = new Blueprint($parameters['connection'], $parameters['table'], $parameters['callback'] ?? null);
+    });
 
     try {
         Schema::create('users', function (Blueprint $table): void {
@@ -42,30 +48,46 @@ it('keeps every core, admin and marketplace index and foreign-key name within th
         copy($vendor . '/spatie/laravel-permission/database/migrations/create_permission_tables.php.stub', database_path('migrations/2026_05_10_190824_create_permission_tables.php'));
         $repository->log('2026_05_10_190824_create_permission_tables', 1);
 
+        $paths = array_map(static fn (string $package): string|false => realpath(dirname(__DIR__, 3) . '/' . $package . '/database/migrations'), ['core', 'admin', 'marketplace']);
+        expect($paths)->each->toBeString();
+
         $exit = Artisan::call('migrate', [
-            '--path' => array_map(static fn (string $package): string => (string) realpath(dirname(__DIR__, 3) . '/' . $package . '/database/migrations'), ['core', 'admin', 'marketplace']),
+            '--path' => $paths,
             '--realpath' => true,
             '--force' => true,
         ]);
         expect($exit)->toBe(0)
-            ->and(Schema::hasTable('capell_admin_permission_default_grants'))->toBeTrue();
+            ->and(Schema::hasTable('capell_pages'))->toBeTrue()
+            ->and(Schema::hasTable('capell_admin_permission_default_grants'))->toBeTrue()
+            ->and(Schema::hasTable('capell_marketplace_instances'))->toBeTrue();
 
         $tooLong = [];
         foreach (Schema::getTables() as $table) {
-            $names = [
-                ...array_column(Schema::getIndexes($table['name']), 'name'),
-                ...array_filter(array_column(Schema::getForeignKeys($table['name']), 'name'), is_string(...)),
-            ];
-            foreach ($names as $name) {
+            foreach (array_column(Schema::getIndexes($table['name']), 'name') as $name) {
                 if (strlen((string) $name) > TableName::MAX_IDENTIFIER_LENGTH) {
                     $tooLong[] = $table['name'] . ': ' . $name;
                 }
             }
         }
 
+        $foreignKeys = 0;
+        foreach ($blueprints as $blueprint) {
+            foreach ($blueprint->getCommands() as $command) {
+                if ($command->name === 'foreign') {
+                    $foreignKeys++;
+                    if (strlen((string) $command->index) > TableName::MAX_IDENTIFIER_LENGTH) {
+                        $tooLong[] = $blueprint->getTable() . ': ' . $command->index;
+                    }
+                }
+            }
+        }
+
+        expect($foreignKeys)->toBeGreaterThan(0);
+
         expect($tooLong)->toBe([]);
     } finally {
         DB::setDefaultConnection($previous);
         DB::purge('prefixed_identifiers');
+        app()->offsetUnset(Blueprint::class);
     }
 });
