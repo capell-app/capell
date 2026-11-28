@@ -122,11 +122,11 @@ final class BuildGuidedSetupSpecAction
 
         $validation = ValidateSiteSpecAction::run($payload, [], [], []);
 
-        if (! $validation['valid'] || ! is_array($validation['normalized'])) {
+        if (! $validation['valid'] || ! $validation['spec'] instanceof CapellSiteSpecData) {
             throw ValidationException::withMessages($validation['errors']);
         }
 
-        return CapellSiteSpecData::from($validation['normalized']);
+        return $validation['spec'];
     }
 
     /**

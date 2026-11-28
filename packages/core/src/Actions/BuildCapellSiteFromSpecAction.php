@@ -7,7 +7,6 @@ namespace Capell\Core\Actions;
 use Capell\Core\Actions\Properties\ValidatePromotedPropertyValuesAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
-use Capell\Core\Data\SiteSpec\CapellSiteSpecLanguageData;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecPageData;
 use Capell\Core\Events\SiteSpecPrivacyRepairing;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
@@ -26,8 +25,8 @@ use Capell\Core\Support\SiteSpec\SiteSpecPageDataFactory;
 use Capell\Core\Support\SiteSpec\SiteSpecPageSlug;
 use Capell\Core\Support\Themes\ThemeInstallDefaultsRegistry;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -250,10 +249,17 @@ final class BuildCapellSiteFromSpecAction
         $language = Language::query()->where('code', $spec->language->code)->first();
 
         if ($language instanceof Language) {
-            foreach ($spec->language->statedAttributes() as $field => $value) {
+            foreach ($this->keepingADefault($spec->language->statedAttributes(), $spec->language->code) as $field => $value) {
                 if ($language->getAttribute($field) !== $value) {
                     $differences[] = sprintf('language [%s] %s: %s -> %s', $spec->language->code, $field, var_export($language->getAttribute($field), true), var_export($value, true));
                 }
+            }
+        }
+
+        // An install has one default language, so a spec that makes its language the default takes it from another row.
+        if (($spec->language->statedAttributes()['default'] ?? false) === true) {
+            foreach ($this->otherDefaultLanguages($spec->language->code) as $other) {
+                $differences[] = sprintf('language [%s] default: true -> false', $other->code);
             }
         }
 
@@ -277,12 +283,43 @@ final class BuildCapellSiteFromSpecAction
             ?? CreateDefaultLanguagesAction::run([$spec->language->code])->first()
             ?? throw new RuntimeException(sprintf('Language [%s] could not be resolved.', $spec->language->code));
 
-        // An existing shared row only takes what the author wrote; a row created now takes every attribute.
-        $language->forceFill($existing instanceof Language
+        // An existing shared row only takes what the author wrote; a row created now also keeps Core's
+        // defaults for its code wherever the spec only holds its own English defaults.
+        $language->forceFill($this->keepingADefault($existing instanceof Language
             ? $spec->language->statedAttributes()
-            : Arr::only($spec->language->toArray(), CapellSiteSpecLanguageData::ATTRIBUTES))->save();
+            : $spec->language->newRowAttributes(), $language->code))->save();
+
+        if ($language->isDefault()) {
+            foreach ($this->otherDefaultLanguages($language->code) as $other) {
+                $other->forceFill(['default' => false])->save();
+            }
+        }
 
         return $language->refresh();
+    }
+
+    /**
+     * An install always keeps one default language, so a stated "default": false is not applied to the
+     * row it would leave without one: the install's only default, or a new row on an install with none.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function keepingADefault(array $attributes, string $code): array
+    {
+        if (($attributes['default'] ?? null) === false && $this->otherDefaultLanguages($code)->isEmpty()) {
+            unset($attributes['default']);
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * @return Collection<int, Language>
+     */
+    private function otherDefaultLanguages(string $code): Collection
+    {
+        return Language::query()->default()->where('code', '!=', $code)->get();
     }
 
     private function buildTheme(CapellSiteSpecData $spec): Theme

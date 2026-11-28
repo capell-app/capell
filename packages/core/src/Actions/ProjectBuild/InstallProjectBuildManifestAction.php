@@ -76,12 +76,13 @@ final class InstallProjectBuildManifestAction
         }
 
         $validation = ValidateSiteSpecAction::run($payload, [], [], []);
-        if (! $validation['valid'] || ! is_array($validation['normalized'])) {
+        if (! $validation['valid'] || ! $validation['spec'] instanceof CapellSiteSpecData) {
             throw ValidationException::withMessages($validation['errors']);
         }
 
         // The signed manifest defines the project's language and theme, applied over the seeded defaults.
-        return BuildCapellSiteFromSpecAction::run(CapellSiteSpecData::from($validation['normalized']), overwriteShared: true);
+        // Only what it states is applied: a default it leaves out never replaces the seeded value.
+        return BuildCapellSiteFromSpecAction::run($validation['spec'], overwriteShared: true);
     }
 
     private function matches(ProjectBuildPackageData $expected, ?ProjectBuildInstalledPackageData $installed): bool
