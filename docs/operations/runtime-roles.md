@@ -49,6 +49,8 @@ done
 
 `capell:package-cache` generates the filtered Laravel package, bootstrap-provider, and service manifests for all three roles. Laravel config, package, service, route, and event caches live below `bootstrap/cache/capell-runtime/<role>/`; they are never shared between public and authoring processes. A `public` or `authoring` process refuses to boot when `APP_CONFIG_CACHE`, `APP_PACKAGES_CACHE`, `APP_SERVICES_CACHE`, `APP_ROUTES_CACHE` or `APP_EVENTS_CACHE` is already set in its real process environment to a different path, because Capell cannot override it and the node would read another role's cache. Unset the variable for that process or set it to the role path the error prints.
 
+To rebuild a split role's configuration and route caches without serving an incomplete cache, stage them first. Set `CAPELL_RUNTIME_CACHE_STAGING` to a build name made of 1 to 64 letters, digits and hyphens. Then point `APP_CONFIG_CACHE` and `APP_ROUTES_CACHE` at that build's files inside the role directory, `bootstrap/cache/capell-runtime/<role>/.staging-<build>/config.php` and `routes-v7.php`. Run `config:cache` and `route:cache` under the node's role, and rename both files over the role's own caches. `RuntimeRoleCachePaths::stagedConfig()` and `stagedRoutes()` return these paths. The role still refuses any other value, including another role's or another build's staging files. The package, service and event caches cannot be staged.
+
 Deploy the same code and locked dependencies to each node, then set only that process group’s role:
 
 ```env

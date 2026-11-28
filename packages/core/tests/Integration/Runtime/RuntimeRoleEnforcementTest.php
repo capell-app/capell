@@ -34,6 +34,47 @@ it('refuses a split role whose cache path is pinned by the process environment',
     'public packages cache' => ['public', 'APP_PACKAGES_CACHE'],
 ]);
 
+it('lets a split role build its configuration and routes into its own named staging directory', function (string $role): void {
+    $staging = '{base}/bootstrap/cache/capell-runtime/' . $role . '/.staging-rebuild-1';
+    $result = runRuntimeRoleEnforcementFixture($role, 'bootstrapped', [
+        'CAPELL_RUNTIME_CACHE_STAGING' => 'rebuild-1',
+        'APP_CONFIG_CACHE' => $staging . '/config.php',
+        'APP_ROUTES_CACHE' => $staging . '/routes-v7.php',
+    ]);
+
+    expect($result)->not->toHaveKey('error')
+        ->and($result['config_cache'])->toEndWith('/capell-runtime/' . $role . '/.staging-rebuild-1/config.php')
+        ->and($result['routes_cache'])->toEndWith('/capell-runtime/' . $role . '/.staging-rebuild-1/routes-v7.php')
+        ->and($result['packages_cache'])->toEndWith('/capell-runtime/' . $role . '/packages.php')
+        ->and($result['services_cache'])->toEndWith('/capell-runtime/' . $role . '/services.php')
+        ->and($result['events_cache'])->toEndWith('/capell-runtime/' . $role . '/events.php');
+})->with(['public', 'authoring']);
+
+it('still refuses a split role cache path that is not the named staging build', function (string $variable, string $path): void {
+    $result = runRuntimeRoleEnforcementFixture('public', 'bootstrapped', [
+        'CAPELL_RUNTIME_CACHE_STAGING' => 'rebuild-1',
+        $variable => $path,
+    ]);
+
+    expect($result['exception'] ?? null)->toBe(RuntimeRoleMisconfiguredException::class)
+        ->and($result['error'])->toContain($variable, 'Unset ' . $variable);
+})->with([
+    'shared configuration cache' => ['APP_CONFIG_CACHE', '/shared/cache/config.php'],
+    'the other role staging build' => ['APP_CONFIG_CACHE', '{base}/bootstrap/cache/capell-runtime/authoring/.staging-rebuild-1/config.php'],
+    'another staging build' => ['APP_ROUTES_CACHE', '{base}/bootstrap/cache/capell-runtime/public/.staging-rebuild-2/routes-v7.php'],
+    'a staged services cache' => ['APP_SERVICES_CACHE', '{base}/bootstrap/cache/capell-runtime/public/.staging-rebuild-1/services.php'],
+]);
+
+it('refuses a staging build name that could leave the role directory', function (): void {
+    $result = runRuntimeRoleEnforcementFixture('public', 'bootstrapped', [
+        'CAPELL_RUNTIME_CACHE_STAGING' => '../authoring',
+        'APP_CONFIG_CACHE' => '{base}/bootstrap/cache/capell-runtime/authoring/config.php',
+    ]);
+
+    expect($result['exception'] ?? null)->toBe(RuntimeRoleMisconfiguredException::class)
+        ->and($result['error'])->toContain('[../authoring] is not valid');
+});
+
 it('keeps the documented per-command cache override working for the combined role', function (): void {
     $result = runRuntimeRoleEnforcementFixture('combined', 'bootstrapped', ['APP_CONFIG_CACHE' => '/tmp/no-config.php']);
 
