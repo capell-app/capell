@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
+use Capell\Core\Actions\Activity\RecordActivitySourceAction;
 use Capell\Core\Actions\Activity\RecordActivityVisitorAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\ConsentDecision;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\ActivitySourceDay;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -60,6 +62,7 @@ function makeActivityBeaconControllerForTest(bool $enabled = true, ?ConsentDecis
         new CrawlerDetector,
         $consent ?? resolve(ConsentDecisionProvider::class),
         resolve(ConsentSettings::class),
+        resolve(RecordActivitySourceAction::class),
     );
 }
 
@@ -420,6 +423,116 @@ it('counts clicks under the same consent rules as page views', function (string 
 })->with([
     'granted' => ['granted', false, null, true],
     'granted with Global Privacy Control' => ['granted', true, 'HTTP_SEC_GPC', false],
+    'undecided under the counter' => ['undecided', true, null, true],
+    'undecided without the counter' => ['undecided', false, null, false],
+    'denied' => ['denied', true, null, false],
+]);
+
+function activitySourceRequestForTest(array $source, ?string $header = null, string $type = 'page_view'): Request
+{
+    $server = ['REMOTE_ADDR' => '203.0.113.50', 'HTTP_USER_AGENT' => 'Mozilla/5.0'] + ($header === null ? [] : [$header => '1']);
+    $payload = ['type' => $type, 'path' => '/about', 'source' => $source] + ($type === 'click' ? ['names' => ['button']] : []);
+
+    return Request::create('http://localhost/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, $payload, server: $server);
+}
+
+/** @return array<string, int> */
+function activitySourceCountsForTest(): array
+{
+    return ActivitySourceDay::query()
+        ->orderBy('source_key')
+        ->get()
+        ->mapWithKeys(fn (ActivitySourceDay $day): array => [$day->source_type->value . ' ' . $day->source_key => $day->count])
+        ->all();
+}
+
+it('counts where a visit arrived from alongside its page view, as a hostname and campaign only', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    $source = [
+        'referrer' => 'News.Example.com',
+        'utm_source' => 'Newsletter',
+        'utm_medium' => 'email',
+        'utm_campaign' => 'Autumn   Sale',
+    ];
+
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+
+    $day = ActivitySourceDay::query()->firstOrFail();
+
+    expect(activitySourceCountsForTest())->toBe([
+        'referrer news.example.com' => 2,
+        'campaign newsletter|email|autumn sale' => 2,
+    ])
+        ->and($day->site_id)->toBe(Site::query()->value('id'))
+        ->and($day->language)->toBe('en')
+        ->and($day->day->toDateString())->toBe(now('UTC')->toDateString());
+});
+
+it('does not count the site itself as where a visit came from', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    $site = Site::query()->firstOrFail();
+    SiteDomain::factory()->site($site)->language($site->language)->create(['domain' => 'shop.example.com']);
+
+    foreach (['localhost', 'www.localhost', 'LOCALHOST', 'shop.example.com', 'www.shop.example.com'] as $referrer) {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => $referrer]));
+    }
+
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => 'partner.example.com']));
+
+    expect(activitySourceCountsForTest())->toBe(['referrer partner.example.com' => 1]);
+});
+
+it('stores no source value that could name a person or that a genuine beacon could not send', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+
+    foreach ([
+        ['referrer' => 'news.example.com/story?id=12345'],
+        ['referrer' => 'jane@example.com'],
+        ['referrer' => 'news.example.com:8080'],
+        ['referrer' => ['news.example.com']],
+        ['utm_source' => 'jane.smith@example.com', 'utm_campaign' => 'autumn'],
+        ['utm_source' => 'https://example.com/?ref=jane'],
+        ['utm_source' => '+44 7700 900123'],
+        ['utm_source' => 'order 12345'],
+        ['utm_source' => 'a1b2c3d4e5f6g7h8i9j0'],
+        ['utm_source' => str_repeat('a', 61)],
+        ['utm_source' => 'news<script>'],
+        ['utm_medium' => 'email', 'utm_campaign' => 'autumn'],
+    ] as $source) {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    }
+
+    // A usable source keeps its campaign while a part that could name a person is dropped.
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest([
+        'utm_source' => 'newsletter',
+        'utm_medium' => 'jane@example.com',
+        'utm_campaign' => 'customer 1234567',
+    ]));
+
+    expect(activitySourceCountsForTest())->toBe(['campaign newsletter||' => 1]);
+});
+
+it('counts where a visit came from under the same consent rules as its page view, and never for a click', function (string $decision, bool $counter, ?string $header, bool $counted): void {
+    config([
+        'capell.privacy.consent.defaults.analytics' => $decision,
+        'capell.privacy.first_party_counter' => $counter,
+    ]);
+    activityBeaconPageForTest();
+    $source = ['referrer' => 'news.example.com', 'utm_source' => 'newsletter'];
+
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source, $header));
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source, $header, 'click'));
+
+    expect(ActivitySourceDay::query()->sum('count'))->toEqual($counted ? 2 : 0)
+        ->and(ActivitySourceDay::query()->count())->toBe($counted ? 2 : 0);
+})->with([
+    'granted' => ['granted', false, null, true],
+    'granted with Global Privacy Control' => ['granted', true, 'HTTP_SEC_GPC', false],
+    'granted with Do Not Track' => ['granted', true, 'HTTP_DNT', false],
     'undecided under the counter' => ['undecided', true, null, true],
     'undecided without the counter' => ['undecided', false, null, false],
     'denied' => ['denied', true, null, false],

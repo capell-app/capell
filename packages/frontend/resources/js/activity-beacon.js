@@ -44,10 +44,69 @@
         }).catch(() => {})
     }
 
-    send({ type: 'page_view', path: window.location.pathname })
+    // ActivityHostName::PATTERN, which the server applies to every host it stores.
+    const hostLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    const hostName = new RegExp(
+        `^(?=[a-z0-9.-]{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`,
+    )
 
-    // Livewire's wire:navigate runs this script again on every page it swaps in. The page view
-    // above is sent each time; the click listeners below are installed only once per document.
+    // Where the visit arrived from: another site's hostname, never the referring path or query,
+    // and the landing address's utm values. A reload or a step back or forward is the same
+    // visit, so it sends none. The server drops any value that could name a person.
+    const arrivalSource = () => {
+        let navigation
+        try {
+            navigation = performance.getEntriesByType('navigation')[0]
+        } catch {
+            navigation = undefined
+        }
+        if (
+            navigation?.type === 'reload' ||
+            navigation?.type === 'back_forward'
+        ) {
+            return null
+        }
+        const source = {}
+        let referrer
+        try {
+            referrer = new URL(document.referrer)
+        } catch {
+            referrer = null
+        }
+        if (
+            referrer &&
+            (referrer.protocol === 'http:' || referrer.protocol === 'https:') &&
+            referrer.hostname !== window.location.hostname &&
+            hostName.test(referrer.hostname)
+        ) {
+            source.referrer = referrer.hostname
+        }
+        const query = new URLSearchParams(window.location.search)
+        for (const key of ['utm_source', 'utm_medium', 'utm_campaign']) {
+            const value = query.get(key)?.trim()
+            if (value && value.length <= 60) source[key] = value
+        }
+        return Object.keys(source).length > 0 ? source : null
+    }
+
+    // Livewire's wire:navigate runs this script again on every page it swaps in. A page view
+    // is sent each time, but only a document's first one carries where the visit came from.
+    const view = { type: 'page_view', path: window.location.pathname }
+    const sourced = Symbol.for('capell.activity.sourced')
+    if (!window[sourced]) {
+        window[sourced] = true
+        // Where the visit came from is extra: a browser that cannot say still sends its view.
+        let source = null
+        try {
+            source = arrivalSource()
+        } catch {
+            source = null
+        }
+        if (source) view.source = source
+    }
+    send(view)
+
+    // The click listeners below are installed only once per document.
     const installed = Symbol.for('capell.activity.clicks')
     if (typeof document === 'undefined' || window[installed]) return
     window[installed] = true
@@ -57,10 +116,6 @@
     // ActivityClickSubject::TRACK_LABEL_PATTERN: a label with no letter has the shape of a record ID.
     const trackLabel =
         /^(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
-    const hostLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-    const hostName = new RegExp(
-        `^(?=[a-z0-9.-]{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`,
-    )
     const sitePath = /^\/[A-Za-z0-9\-._~%!$&'()*+,;=:@/]{0,119}$/
 
     const linkName = (link) => {

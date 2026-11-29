@@ -62,6 +62,9 @@ final class AnalyticsOverviewFilamentWidget extends StatsOverviewWidget implemen
                 ->color('primary'),
             Stat::make(__('capell-admin::dashboard.analytics_recent_views'), (string) $data->recentViews)
                 ->color('info'),
+            Stat::make(__('capell-admin::dashboard.analytics_live_views'), (string) $data->liveViews)
+                ->description(__('capell-admin::dashboard.analytics_live_views_description'))
+                ->color('info'),
             Stat::make(__('capell-admin::dashboard.analytics_active_pages'), (string) $data->activePages)
                 ->color('success'),
             Stat::make(__('capell-admin::dashboard.analytics_searches'), (string) $data->searches)
@@ -94,8 +97,10 @@ final class AnalyticsOverviewFilamentWidget extends StatsOverviewWidget implemen
                 ->description($reason)
                 ->color('warning'),
             Stat::make(__('capell-admin::dashboard.analytics_recent_views'), $none)->color('gray'),
+            Stat::make(__('capell-admin::dashboard.analytics_live_views'), $none)->color('gray'),
             Stat::make(__('capell-admin::dashboard.analytics_active_pages'), $none)->color('gray'),
             Stat::make(__('capell-admin::dashboard.analytics_searches'), $none)->color('gray'),
+            Stat::make(__('capell-admin::dashboard.analytics_clicks'), $none)->color('gray'),
         ];
     }
 }

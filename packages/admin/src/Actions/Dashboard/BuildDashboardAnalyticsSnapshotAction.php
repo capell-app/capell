@@ -6,21 +6,26 @@ namespace Capell\Admin\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\DashboardAnalyticsSnapshotData;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Core\Actions\Activity\RecordActivityBucketAction;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
+use Capell\Core\Enums\ActivitySourceTypeEnum;
 use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\ActivitySourceDay;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Activity\ActivityClickSubject;
+use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class BuildDashboardAnalyticsSnapshotAction
 {
@@ -43,6 +48,10 @@ final class BuildDashboardAnalyticsSnapshotAction
         $totalViews = $rollupViews > 0 ? $rawCurrentDayViews + $rollupViews : (int) (clone $rawPageViews)->sum('count');
         $recentViews = (int) (clone $rawPageViews)
             ->where('bucket_started_at', '>=', $end->subDay())
+            ->sum('count');
+        // The current five-minute bucket and the two before it: the last 10 to 15 minutes.
+        $liveViews = (int) (clone $rawPageViews)
+            ->where('bucket_started_at', '>=', RecordActivityBucketAction::bucketStart($end)->subMinutes(10))
             ->sum('count');
         $activePages = (int) (clone $rawPageViews)->distinct('subject_key')->count('subject_key');
 
@@ -116,6 +125,7 @@ final class BuildDashboardAnalyticsSnapshotAction
             ? $rollupClicks + (int) (clone $rawClicks)->where('bucket_started_at', '>=', max($start, $todayStart))->sum('count')
             : (int) (clone $rawClicks)->sum('count');
         $topClicks = $this->topClicks($rawClicks, $actor);
+        $topSources = $this->topSources($actor, $end, $days, $siteId, $language);
 
         $trend = $this->trend($rawPageViews, $rawSearches, $actor, $start, $todayStart, $days, $siteId, $language);
         $recentRows = (clone $rawPageViews)
@@ -155,6 +165,8 @@ final class BuildDashboardAnalyticsSnapshotAction
                 ? CarbonImmutable::instance($freshThrough)
                 : (is_string($freshThrough) ? CarbonImmutable::parse($freshThrough, 'UTC') : null),
             collecting: AdminSettings::instance()->analytics_collection_enabled,
+            liveViews: $liveViews,
+            topSources: $topSources,
         );
     }
 
@@ -214,6 +226,65 @@ final class BuildDashboardAnalyticsSnapshotAction
         } while ($rows->count() === $limit && count($clicks) < $limit);
 
         return $clicks;
+    }
+
+    /**
+     * Where visits arrived from over the period's UTC days, today included: a 1-day period
+     * reads today, a 7-day period today and the six days before. Sources are daily totals,
+     * so the window is whole days rather than the rolling window the page views use.
+     *
+     * @return list<array{type: string, name: string, label: string, count: int}>
+     */
+    private function topSources(Authenticatable $actor, CarbonImmutable $end, int $days, ?int $siteId, ?string $language): array
+    {
+        $rows = $this->authorizedQuery($actor, ActivitySourceDay::class, $siteId)
+            ->whereDate('day', '>', $end->subDays($days)->toDateString())
+            ->whereDate('day', '<=', $end->toDateString())
+            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
+            ->select(['source_type', 'source_key'])
+            ->selectRaw('SUM(count) AS total_count')
+            ->groupBy('source_type', 'source_key')
+            ->orderByDesc('total_count')
+            ->orderBy('source_type')
+            ->orderBy('source_key')
+            ->limit($this->topLimit())
+            ->toBase()
+            ->get();
+        $sources = [];
+
+        foreach ($rows as $row) {
+            $type = ActivitySourceTypeEnum::tryFrom((string) data_get($row, 'source_type'));
+
+            if (! $type instanceof ActivitySourceTypeEnum) {
+                continue;
+            }
+
+            $name = (string) data_get($row, 'source_key');
+            $sources[] = [
+                'type' => $type->value,
+                'name' => $name,
+                'label' => $this->sourceLabel($type, $name),
+                'count' => (int) data_get($row, 'total_count'),
+            ];
+        }
+
+        return $sources;
+    }
+
+    private function sourceLabel(ActivitySourceTypeEnum $type, string $name): string
+    {
+        if ($name === ActivitySource::OTHER) {
+            return (string) __('capell-admin::dashboard.analytics_source_other_' . $type->value);
+        }
+
+        if ($type === ActivitySourceTypeEnum::Referrer) {
+            return $name;
+        }
+
+        return implode(' / ', array_filter(
+            ActivitySource::campaignParts($name),
+            static fn (string $part): bool => $part !== '',
+        ));
     }
 
     private function clickLabel(string $name): string
@@ -399,17 +470,7 @@ final class BuildDashboardAnalyticsSnapshotAction
     /** @return Builder<ActivityVisitor> */
     private function authorizedVisitorQuery(Authenticatable $actor, ?int $siteId): Builder
     {
-        $query = SiteAccess::forActor($actor)->query(ActivityVisitor::class);
-
-        if ($siteId !== null) {
-            $site = SiteAccess::forActor($actor)->query(Site::class)->find($siteId);
-
-            return ! $site instanceof Site || ! SiteAccess::forActor($actor)->can($site)
-                ? $query->whereRaw('1 = 0')
-                : $query->where('site_id', $siteId);
-        }
-
-        return $query;
+        return $this->authorizedQuery($actor, ActivityVisitor::class, $siteId);
     }
 
     private function rollupSum(Authenticatable $actor, string $metric, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): int
@@ -420,29 +481,33 @@ final class BuildDashboardAnalyticsSnapshotAction
     /** @return Builder<MetricDailyRollup> */
     private function rollupQuery(Authenticatable $actor, string $metric, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): Builder
     {
-        $query = SiteAccess::forActor($actor)->query(MetricDailyRollup::class)
+        return $this->authorizedQuery($actor, MetricDailyRollup::class, $siteId)
             ->where('owner_package', ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE)
             ->where('collector_key', ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY)
             ->where('metric_key', $metric)
             ->whereDate('day', '>=', $start->toDateString())
             ->whereDate('day', '<', $end->toDateString())
             ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language));
-
-        if ($siteId !== null) {
-            $site = SiteAccess::forActor($actor)->query(Site::class)->find($siteId);
-
-            return ! $site instanceof Site || ! SiteAccess::forActor($actor)->can($site)
-                ? $query->whereRaw('1 = 0')
-                : $query->where('site_id', $siteId);
-        }
-
-        return $query;
     }
 
     /** @return Builder<ActivityBucket> */
     private function authorizedActivityQuery(Authenticatable $actor, ?int $siteId): Builder
     {
-        $query = SiteAccess::forActor($actor)->query(ActivityBucket::class);
+        return $this->authorizedQuery($actor, ActivityBucket::class, $siteId);
+    }
+
+    /**
+     * A query for the sites the actor may see, narrowed to one site when it is chosen. A chosen
+     * site the actor may not see matches nothing.
+     *
+     * @template TModel of Model
+     *
+     * @param  class-string<TModel>  $model
+     * @return Builder<TModel>
+     */
+    private function authorizedQuery(Authenticatable $actor, string $model, ?int $siteId): Builder
+    {
+        $query = SiteAccess::forActor($actor)->query($model);
 
         if ($siteId !== null) {
             $site = SiteAccess::forActor($actor)->query(Site::class)->find($siteId);
