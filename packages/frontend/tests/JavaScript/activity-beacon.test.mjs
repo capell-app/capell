@@ -8,6 +8,30 @@ const source = readFileSync(
     'utf8',
 )
 
+// The beacon is inlined into public pages exactly as written, with no transpiling, so it
+// must parse and run on the oldest browser it supports: Safari and iOS Safari 14. Syntax a
+// browser cannot parse throws a SyntaxError for the whole script, which then counts nothing
+// and reports nothing. Each entry is newer than that baseline.
+const newerThanBaseline = [
+    ['(?<=', 'regex lookbehind (Safari 16.4)'],
+    ['(?<!', 'negative regex lookbehind (Safari 16.4)'],
+    ['static {', 'class static blocks (Safari 16.4)'],
+    ['.at(', 'Array and String at() (Safari 15.4)'],
+    ['.findLast', 'findLast() and findLastIndex() (Safari 15.4)'],
+    ['Object.hasOwn(', 'Object.hasOwn() (Safari 15.4)'],
+    ['structuredClone(', 'structuredClone() (Safari 15.4)'],
+    // An optional call with a fallback, crypto.randomUUID?.() || ..., is safe and not matched.
+    ['crypto.randomUUID(', 'crypto.randomUUID() (Safari 15.4)'],
+    ['.toSorted(', 'Array toSorted() (Safari 16)'],
+    ['.toReversed(', 'Array toReversed() (Safari 16)'],
+]
+
+test('the beacon uses no syntax or built-in newer than Safari 14', () => {
+    for (const [needle, feature] of newerThanBaseline) {
+        assert.ok(!source.includes(needle), `the beacon uses ${feature}`)
+    }
+})
+
 // The server substitutes the site's first-party counter setting into this line.
 const withCounter = (enabled) =>
     source.replace(
@@ -98,7 +122,14 @@ test('sends nothing when it cannot read consent', () => {
 // A page with a fake document: clicks are dispatched to the beacon's capture listener, and
 // pagehide flushes them. Elements answer closest() for the selectors the beacon asks about.
 // navigate() runs the script again in the same window, as Livewire's wire:navigate does.
-function page({ privacy = decides(true), counter = false } = {}) {
+// referrer, search and navigationType describe how the document was reached.
+function page({
+    privacy = decides(true),
+    counter = false,
+    referrer = '',
+    search = '',
+    navigationType = 'navigate',
+} = {}) {
     const sent = []
     const warnings = []
     const listeners = {}
@@ -112,17 +143,28 @@ function page({ privacy = decides(true), counter = false } = {}) {
         CapellPrivacy: privacy,
         location: {
             pathname: '/about',
-            href: 'https://example.test/about',
+            href: `https://example.test/about${search}`,
             origin: 'https://example.test',
+            hostname: 'example.test',
+            search,
         },
         addEventListener: listen,
     }
-    const document = { visibilityState: 'visible', addEventListener: listen }
+    const document = {
+        visibilityState: 'visible',
+        addEventListener: listen,
+        referrer,
+    }
     const context = vm.createContext({
         window,
         document,
         URL,
+        URLSearchParams,
         Symbol,
+        performance: {
+            getEntriesByType: (type) =>
+                type === 'navigation' ? [{ type: navigationType }] : [],
+        },
         console: { warn: (message) => warnings.push(message) },
         navigator: {
             sendBeacon: (url, body) => sent.push(JSON.parse(body.parts[0])),
@@ -144,6 +186,7 @@ function page({ privacy = decides(true), counter = false } = {}) {
             dispatch('livewire:navigating')
             window.location.pathname = path
             window.location.href = `https://example.test${path}`
+            window.location.search = ''
             run()
         },
         setPrivacy: (next) => {
@@ -347,4 +390,151 @@ test('a Livewire navigation counts each click once, on the page it happened on',
             ['click', '/pricing', ['button']],
         ],
     )
+})
+
+test('the first page view says where the visit came from, as a hostname and utm values only', () => {
+    const view = page({
+        referrer: 'https://News.Example.com/story/jane-smith?id=12345#comments',
+        search: '?utm_source=Newsletter&utm_medium=email&utm_campaign=autumn+sale&id=7',
+    })
+
+    assert.deepEqual(view.sent, [
+        {
+            type: 'page_view',
+            path: '/about',
+            source: {
+                referrer: 'news.example.com',
+                utm_source: 'Newsletter',
+                utm_medium: 'email',
+                utm_campaign: 'autumn sale',
+            },
+        },
+    ])
+    const body = JSON.stringify(view.sent)
+    for (const leaked of ['story', 'jane-smith', '12345', 'comments', 'id=7']) {
+        assert.ok(!body.includes(leaked), `sent ${leaked}`)
+    }
+})
+
+test('a visit from this site, with no referrer or with a non-web referrer sends no source', () => {
+    for (const referrer of [
+        '',
+        'https://example.test/pricing',
+        'android-app://com.example.reader/',
+        'http://[::1]/admin',
+    ]) {
+        assert.deepEqual(page({ referrer }).sent, [
+            { type: 'page_view', path: '/about' },
+        ])
+    }
+})
+
+test('a referrer that names a machine rather than a site is not sent', () => {
+    for (const referrer of [
+        'http://192.168.1.20/admin',
+        'https://203.0.113.7/',
+        'http://janes-macbook:8080/',
+        'http://localhost:3000/',
+        'http://10.0.0.5.nip.io/',
+        'https://192-168-1-20.sslip.io/',
+    ]) {
+        assert.deepEqual(
+            page({ referrer }).sent,
+            [{ type: 'page_view', path: '/about' }],
+            referrer,
+        )
+    }
+})
+
+test('a referrer under a common private or reserved suffix is not sent', () => {
+    for (const suffix of [
+        'local',
+        'localhost',
+        'lan',
+        'home',
+        'corp',
+        'internal',
+        'localdomain',
+        'intranet',
+        'test',
+        'example',
+        'invalid',
+        'onion',
+        'arpa',
+    ]) {
+        const referrer = `http://nas.${suffix}/`
+        assert.deepEqual(
+            page({ referrer }).sent,
+            [{ type: 'page_view', path: '/about' }],
+            referrer,
+        )
+    }
+    // A public name that only contains one of those words is still sent.
+    assert.deepEqual(
+        page({ referrer: 'https://the.local.news/' }).sent[0].source,
+        { referrer: 'the.local.news' },
+    )
+})
+
+test('a public name with dates or longer digit runs is still sent', () => {
+    for (const host of ['2026-11-29.example.com', 'web-1234-5-6-7.example.com']) {
+        assert.deepEqual(
+            page({ referrer: `https://${host}/` }).sent[0].source,
+            { referrer: host },
+        )
+    }
+})
+
+test('a referrer with a trailing dot is sent without it', () => {
+    assert.deepEqual(
+        page({ referrer: 'https://news.example.com./story' }).sent[0].source,
+        { referrer: 'news.example.com' },
+    )
+    assert.deepEqual(page({ referrer: 'https://example.test./pricing' }).sent, [
+        { type: 'page_view', path: '/about' },
+    ])
+})
+
+test('a utm value too long to be stored is not sent', () => {
+    const view = page({
+        search: `?utm_source=${'a'.repeat(61)}&utm_medium=social`,
+    })
+
+    assert.deepEqual(view.sent[0].source, { utm_medium: 'social' })
+})
+
+test('a reload or a step back or forward is the same visit, so it sends no source', () => {
+    for (const navigationType of ['reload', 'back_forward']) {
+        const view = page({
+            navigationType,
+            referrer: 'https://news.example.com/',
+            search: '?utm_source=newsletter',
+        })
+
+        assert.deepEqual(view.sent, [{ type: 'page_view', path: '/about' }])
+    }
+})
+
+test("only a document's first page view carries its source, across Livewire navigations", () => {
+    const view = page({
+        referrer: 'https://news.example.com/',
+        search: '?utm_source=newsletter',
+    })
+
+    view.navigate('/pricing')
+
+    assert.deepEqual(
+        view.sent.map((body) => [body.path, body.source]),
+        [
+            [
+                '/about',
+                { referrer: 'news.example.com', utm_source: 'newsletter' },
+            ],
+            ['/pricing', undefined],
+        ],
+    )
+})
+
+test('a browser that cannot say where the visit came from still sends its page view', () => {
+    assert.deepEqual(pageViews({ privacy: decides(true) }).length, 1)
 })

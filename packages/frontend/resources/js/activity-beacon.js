@@ -44,10 +44,85 @@
         }).catch(() => {})
     }
 
-    send({ type: 'page_view', path: window.location.pathname })
+    // ActivityHostName::PATTERN, which the server applies to every host it stores.
+    const hostLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    const hostName = new RegExp(
+        `^(?=[a-z0-9.-]{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`,
+    )
 
-    // Livewire's wire:navigate runs this script again on every page it swaps in. The page view
-    // above is sent each time; the click listeners below are installed only once per document.
+    // A light pre-filter, so common names of a machine or a private network never leave the
+    // browser: a name with no dot, an IP address or a wildcard-DNS name carrying one
+    // (10.0.0.5.nip.io), and a name under a common private or reserved suffix. The server's
+    // ActivitySource::referrerKey is the authority: it keeps only names under top-level
+    // domains delegated in the DNS root zone.
+    // No lookbehind: the beacon must parse on Safari 14 (see the beacon's baseline test).
+    const mayBePublicHost = (host) =>
+        hostName.test(host) &&
+        host.includes('.') &&
+        !/(?:^|[^0-9])[0-9]{1,3}(?:[.-][0-9]{1,3}){3}(?![0-9])/.test(host) &&
+        !/\.(?:local|localhost|lan|home|corp|internal|localdomain|intranet|test|example|invalid|onion|arpa)$/.test(
+            host,
+        )
+
+    // Where the visit arrived from: another site's hostname, never the referring path or query,
+    // and the landing address's utm values. A reload or a step back or forward is the same
+    // visit, so it sends none. The server decides what is stored.
+    const arrivalSource = () => {
+        let navigation
+        try {
+            navigation = performance.getEntriesByType('navigation')[0]
+        } catch {
+            navigation = undefined
+        }
+        if (
+            navigation?.type === 'reload' ||
+            navigation?.type === 'back_forward'
+        ) {
+            return null
+        }
+        const source = {}
+        let referrer
+        try {
+            referrer = new URL(document.referrer)
+        } catch {
+            referrer = null
+        }
+        // A fully qualified name's trailing dot names the same site.
+        const referrerHost = referrer?.hostname.replace(/\.$/, '')
+        if (
+            referrer &&
+            (referrer.protocol === 'http:' || referrer.protocol === 'https:') &&
+            referrerHost !== window.location.hostname.replace(/\.$/, '') &&
+            mayBePublicHost(referrerHost)
+        ) {
+            source.referrer = referrerHost
+        }
+        const query = new URLSearchParams(window.location.search)
+        for (const key of ['utm_source', 'utm_medium', 'utm_campaign']) {
+            const value = query.get(key)?.trim()
+            if (value && value.length <= 60) source[key] = value
+        }
+        return Object.keys(source).length > 0 ? source : null
+    }
+
+    // Livewire's wire:navigate runs this script again on every page it swaps in. A page view
+    // is sent each time, but only a document's first one carries where the visit came from.
+    const view = { type: 'page_view', path: window.location.pathname }
+    const sourced = Symbol.for('capell.activity.sourced')
+    if (!window[sourced]) {
+        window[sourced] = true
+        // Where the visit came from is extra: a browser that cannot say still sends its view.
+        let source = null
+        try {
+            source = arrivalSource()
+        } catch {
+            source = null
+        }
+        if (source) view.source = source
+    }
+    send(view)
+
+    // The click listeners below are installed only once per document.
     const installed = Symbol.for('capell.activity.clicks')
     if (typeof document === 'undefined' || window[installed]) return
     window[installed] = true
@@ -57,10 +132,6 @@
     // ActivityClickSubject::TRACK_LABEL_PATTERN: a label with no letter has the shape of a record ID.
     const trackLabel =
         /^(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
-    const hostLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-    const hostName = new RegExp(
-        `^(?=[a-z0-9.-]{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`,
-    )
     const sitePath = /^\/[A-Za-z0-9\-._~%!$&'()*+,;=:@/]{0,119}$/
 
     const linkName = (link) => {

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Capell\Frontend\Http\Controllers;
 
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
+use Capell\Core\Actions\Activity\RecordActivitySourceAction;
 use Capell\Core\Actions\Activity\RecordActivityVisitorAction;
 use Capell\Core\Actions\SiteDomains\ResolveSiteDomainAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
 use Capell\Core\Data\SiteDomains\SiteRequestTargetData;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
+use Capell\Core\Enums\ActivitySourceTypeEnum;
 use Capell\Core\Enums\ConsentCategory;
 use Capell\Core\Enums\ConsentDecision;
 use Capell\Core\Models\ActivityBucket;
@@ -19,6 +21,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityClickSubject;
+use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Core\Support\Privacy\DefaultConsentDecisionProvider;
 use Capell\Frontend\Support\Http\CrawlerDetector;
@@ -39,6 +42,7 @@ final class ActivityBeaconController
         private readonly CrawlerDetector $crawlers,
         private readonly ConsentDecisionProvider $consent,
         private readonly ConsentSettings $consentSettings,
+        private readonly RecordActivitySourceAction $recordSource,
     ) {}
 
     public function __invoke(Request $request): JsonResponse
@@ -121,6 +125,7 @@ final class ActivityBeaconController
             }
 
             $this->record->execute($site, $language, $subject, (string) $pageUrl->getKey());
+            $this->recordArrivalSources($request, $site, $language);
 
             // A visitor marker is a pseudonymous identifier, so it needs granted analytics
             // on top of every gate above.
@@ -136,6 +141,52 @@ final class ActivityBeaconController
 
             return response()->json([], 204);
         }
+    }
+
+    /**
+     * Where the visit arrived from, which the beacon sends only with a document's first page
+     * view. It is recorded under the same consent gates as that page view, as a daily total
+     * with no visitor link. A referrer that is this site itself is not an arrival, and a value
+     * {@see ActivitySource} refuses is dropped rather than stored.
+     */
+    private function recordArrivalSources(Request $request, Site $site, string $language): void
+    {
+        $source = $request->input('source');
+
+        if (! is_array($source)) {
+            return;
+        }
+
+        $referrer = ActivitySource::referrerKey($source['referrer'] ?? null);
+
+        if ($referrer !== null && ! $this->isOwnHost($request, $site, $referrer)) {
+            $this->recordSource->execute($site, $language, ActivitySourceTypeEnum::Referrer, $referrer);
+        }
+
+        $campaign = ActivitySource::campaignKey(
+            $source['utm_source'] ?? null,
+            $source['utm_medium'] ?? null,
+            $source['utm_campaign'] ?? null,
+        );
+
+        if ($campaign !== null) {
+            $this->recordSource->execute($site, $language, ActivitySourceTypeEnum::Campaign, $campaign);
+        }
+    }
+
+    /** Whether a host is the requested host or one of the site's domains, with or without `www.`. */
+    private function isOwnHost(Request $request, Site $site, string $host): bool
+    {
+        $bare = static fn (string $name): string => (string) preg_replace('~\Awww\.~', '', rtrim(strtolower($name), '.'));
+        $own = [$bare($request->getHost())];
+
+        foreach ($site->siteDomains as $siteDomain) {
+            if (is_string($siteDomain->domain) && $siteDomain->domain !== '') {
+                $own[] = $bare($siteDomain->domain);
+            }
+        }
+
+        return in_array($bare($host), $own, true);
     }
 
     /**
