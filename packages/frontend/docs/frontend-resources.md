@@ -161,6 +161,10 @@ Recovery is the last safety net, not the release strategy. Content-hashed assets
 
 Mix, loose `css()`/`js()` builders, `FrontendAssetRequirementData`, `FrontendAssetManifestData`, `FrontendAssetContributor`, `FrontendAssetManifestRenderer`, `VendorAssetData::buildAsset()`, and `VendorAssetData::npmDependency()` were removed. Use typed source/factory declarations, `FrontendResourceContributor`, `FrontendResourcePlanRenderer`, and `FrontendPackageDependencyRegistry`.
 
+## Browser baseline
+
+Public runtimes must parse and run on Safari and iOS Safari 14. Vite lowers bundled syntax to that target, but it adds no missing built-ins, and scripts PHP inlines as written are not lowered at all. Read the [frontend browser baseline](../../../docs/standards/frontend-browser-baseline.md) before adding or changing a runtime; `tests/JavaScript/browser-baseline.test.mjs` enforces it.
+
 ## Verify published package assets
 
 The package build workflows use `npm ci` and compare every rebuilt file under
