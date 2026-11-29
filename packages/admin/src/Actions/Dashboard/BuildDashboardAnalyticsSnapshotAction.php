@@ -14,6 +14,7 @@ use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
@@ -104,6 +105,18 @@ final class BuildDashboardAnalyticsSnapshotAction
                 ->all());
         }
 
+        $rawClicks = $this->authorizedActivityQuery($actor, $siteId)
+            ->whereBetween('bucket_started_at', [$start, $end])
+            ->where('subject_type', ActivityBucketSubjectEnum::Click->value)
+            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language));
+        $rollupClicks = $days > 1
+            ? $this->rollupSum($actor, ActivityBucketsDailyMetricsCollector::CLICKS_METRIC, $start, $todayStart, $siteId, $language)
+            : 0;
+        $clicks = $rollupClicks > 0
+            ? $rollupClicks + (int) (clone $rawClicks)->where('bucket_started_at', '>=', max($start, $todayStart))->sum('count')
+            : (int) (clone $rawClicks)->sum('count');
+        $topClicks = $this->topClicks($rawClicks, $actor);
+
         $trend = $this->trend($rawPageViews, $rawSearches, $actor, $start, $todayStart, $days, $siteId, $language);
         $recentRows = (clone $rawPageViews)
             ->latest('bucket_started_at')
@@ -135,12 +148,72 @@ final class BuildDashboardAnalyticsSnapshotAction
             topPages: $topPages,
             trendingPages: $trendingPages,
             topSearchTerms: $topSearchTerms,
+            clicks: $clicks,
+            topClicks: $topClicks,
             recentActivity: $recentActivity,
             freshThrough: $freshThrough instanceof DateTimeInterface
                 ? CarbonImmutable::instance($freshThrough)
                 : (is_string($freshThrough) ? CarbonImmutable::parse($freshThrough, 'UTC') : null),
             collecting: AdminSettings::instance()->analytics_collection_enabled,
         );
+    }
+
+    /**
+     * The most clicked controls, each with the page it was on. A bucket whose key is not a
+     * valid click subject, or whose page the actor cannot see, is left out.
+     *
+     * @param  Builder<ActivityBucket>  $rawClicks
+     * @return list<array{page: string, name: string, label: string, count: int}>
+     */
+    private function topClicks(Builder $rawClicks, Authenticatable $actor): array
+    {
+        $rows = (clone $rawClicks)
+            ->select('subject_key')
+            ->selectRaw('SUM(count) AS total_count')
+            ->groupBy('subject_key')
+            ->orderByDesc('total_count')
+            ->limit($this->topLimit())
+            ->toBase()
+            ->get();
+        $subjects = $rows->mapWithKeys(static fn (object $row): array => [
+            (string) data_get($row, 'subject_key') => ActivityClickSubject::parse((string) data_get($row, 'subject_key')),
+        ]);
+        $pageUrls = SiteAccess::forActor($actor)->query(PageUrl::class)
+            ->whereIn('id', $subjects->filter()->pluck('pageUrlId')->unique()->values())
+            ->pluck('url', 'id');
+        $clicks = [];
+
+        foreach ($rows as $row) {
+            $subject = $subjects[(string) data_get($row, 'subject_key')] ?? null;
+            $page = $subject === null ? null : ($pageUrls[$subject['pageUrlId']] ?? null);
+
+            if ($subject === null) {
+                continue;
+            }
+
+            if (! is_string($page)) {
+                continue;
+            }
+
+            $clicks[] = [
+                'page' => $page,
+                'name' => $subject['name'],
+                'label' => $this->clickLabel($subject['name']),
+                'count' => (int) data_get($row, 'total_count'),
+            ];
+        }
+
+        return $clicks;
+    }
+
+    private function clickLabel(string $name): string
+    {
+        return match (true) {
+            str_starts_with($name, 'track:') => substr($name, strlen('track:')),
+            str_starts_with($name, 'external:') => (string) __('capell-admin::dashboard.analytics_click_external', ['host' => substr($name, strlen('external:'))]),
+            in_array($name, ['button', 'link', 'mailto', 'tel'], true) => (string) __('capell-admin::dashboard.analytics_click_' . $name),
+            default => $name,
+        };
     }
 
     /**

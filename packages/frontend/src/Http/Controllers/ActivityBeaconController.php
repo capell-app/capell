@@ -17,6 +17,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Core\Support\Privacy\DefaultConsentDecisionProvider;
 use Capell\Frontend\Support\Http\CrawlerDetector;
@@ -42,8 +43,9 @@ final class ActivityBeaconController
     public function __invoke(Request $request): JsonResponse
     {
         $subjectType = $request->input('type');
+        $subject = is_string($subjectType) ? ActivityBucketSubjectEnum::tryFrom($subjectType) : null;
 
-        if (! is_string($subjectType) || ActivityBucketSubjectEnum::tryFrom($subjectType) !== ActivityBucketSubjectEnum::PageView) {
+        if (! in_array($subject, [ActivityBucketSubjectEnum::PageView, ActivityBucketSubjectEnum::Click], true)) {
             return response()->json([], 204);
         }
 
@@ -61,8 +63,6 @@ final class ActivityBeaconController
         }
 
         try {
-            $subject = ActivityBucketSubjectEnum::from($subjectType);
-
             $path = $request->input('path');
 
             if (! is_string($path)
@@ -72,6 +72,12 @@ final class ActivityBeaconController
                 || str_contains($path, '?')
                 || str_contains($path, '#')
             ) {
+                return response()->json([], 204);
+            }
+
+            $clickNames = $subject === ActivityBucketSubjectEnum::Click ? $this->clickNames($request) : [];
+
+            if ($subject === ActivityBucketSubjectEnum::Click && $clickNames === []) {
                 return response()->json([], 204);
             }
 
@@ -100,6 +106,14 @@ final class ActivityBeaconController
                 return response()->json([], 204);
             }
 
+            if ($subject === ActivityBucketSubjectEnum::Click) {
+                foreach ($this->servedDestinations($site, $clickNames) as $name) {
+                    $this->record->execute($site, $language, $subject, ActivityClickSubject::key((int) $pageUrl->getKey(), $name));
+                }
+
+                return response()->json([], 204);
+            }
+
             $this->record->execute($site, $language, $subject, (string) $pageUrl->getKey());
 
             // A visitor marker is a pseudonymous identifier, so it needs granted analytics
@@ -116,6 +130,64 @@ final class ActivityBeaconController
 
             return response()->json([], 204);
         }
+    }
+
+    /**
+     * The batch's valid click names, in order. A name that is not one of the allowed shapes is
+     * dropped rather than stored, so a crafted request cannot record free text; a batch over
+     * the limit is refused whole.
+     *
+     * @return list<string>
+     */
+    private function clickNames(Request $request): array
+    {
+        $names = $request->input('names');
+
+        if (! is_array($names) || ! array_is_list($names) || count($names) > ActivityClickSubject::MAX_NAMES) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $names,
+            static fn (mixed $name): bool => is_string($name) && ActivityClickSubject::isValidName($name),
+        ));
+    }
+
+    /**
+     * A same-site path is kept only when it is the address of one of the site's pages: any
+     * other path can carry a token or a person's name (`/password/reset/…`, `/users/jane`),
+     * and a forged beacon could otherwise store any path it liked. Such a click counts as
+     * `link`. Other names pass through unchanged.
+     *
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    private function servedDestinations(Site $site, array $names): array
+    {
+        $normalise = static fn (string $path): string => rtrim($path, '/') ?: '/';
+        $paths = array_values(array_unique(array_map(
+            $normalise,
+            array_filter($names, static fn (string $name): bool => str_starts_with($name, '/')),
+        )));
+
+        if ($paths === []) {
+            return $names;
+        }
+
+        $served = array_flip(array_map(strval(...), PageUrl::query()
+            ->where('site_id', $site->getKey())
+            ->whereIn('url', $paths)
+            ->whereNull('type')
+            ->enabled()
+            ->pluck('url')
+            ->all()));
+
+        return array_map(
+            static fn (string $name): string => str_starts_with($name, '/')
+                ? (isset($served[$normalise($name)]) ? $normalise($name) : 'link')
+                : $name,
+            $names,
+        );
     }
 
     private function resolveSiteDomain(Request $request, string $path = '/'): SiteDomain

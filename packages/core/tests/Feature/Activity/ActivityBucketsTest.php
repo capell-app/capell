@@ -71,16 +71,17 @@ it('rolls activity buckets into daily metric points before retention pruning', f
     $occurredAt = CarbonImmutable::parse($day . ' 12:04:00 UTC');
     resolve(RecordActivityBucketAction::class)->execute($site, 'en', ActivityBucketSubjectEnum::PageView, '42', $occurredAt);
     resolve(RecordActivityBucketAction::class)->execute($site, 'en', ActivityBucketSubjectEnum::SearchTerm, 'pricing', $occurredAt);
+    resolve(RecordActivityBucketAction::class)->execute($site, 'en', ActivityBucketSubjectEnum::Click, '42 /pricing', $occurredAt);
 
     resolve(MetricCollectorRegistry::class)->register(ActivityBucketsDailyMetricsCollector::class);
 
     $scope = MetricScopeData::siteLanguage($site->uuid, 'en', 'UTC');
 
-    expect(resolve(RollupDailyMetricsAction::class)->execute($day, [$scope]))->toBe(2)
-        ->and(MetricDailyRollup::query()->whereDate('day', $day)->count())->toBe(2)
+    expect(resolve(RollupDailyMetricsAction::class)->execute($day, [$scope]))->toBe(3)
+        ->and(MetricDailyRollup::query()->whereDate('day', $day)->count())->toBe(3)
         ->and(MetricCollectionRun::query()->whereDate('day', $day)->where('status', 'completed')->exists())->toBeTrue();
 
-    expect(resolve(PruneActivityBucketsAction::class)->execute(days: 1))->toBe(2)
+    expect(resolve(PruneActivityBucketsAction::class)->execute(days: 1))->toBe(3)
         ->and(ActivityBucket::query()->count())->toBe(0);
 });
 

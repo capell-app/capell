@@ -38,7 +38,7 @@ No optional integration is claimed merely because an unavailable state renders.
 
 ## Ranking capability and thresholds
 
-The built-in daily rollups aggregate page views by site and language, and the
+The built-in daily rollups aggregate page views, searches and clicks by site and language, and the
 raw activity bucket retention defaults to one day. They cannot supply reliable
 30-day page rankings. The work-first ranking provider therefore defaults to an
 unavailable state. Enable `capell-admin.dashboard.work_first.analytics.rankings`

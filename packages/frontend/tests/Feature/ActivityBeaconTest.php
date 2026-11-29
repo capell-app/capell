@@ -61,7 +61,7 @@ function makeActivityBeaconControllerForTest(bool $enabled = true, ?ConsentDecis
     );
 }
 
-it('keeps the activity beacon sessionless and rejects non-page subjects silently', function (): void {
+it('keeps the activity beacon sessionless and rejects other subjects silently', function (): void {
     $route = collect(resolve(Router::class)->getRoutes()->getRoutes())
         ->first(fn (Route $route): bool => $route->getName() === 'capell-frontend.activity');
 
@@ -254,3 +254,113 @@ it('refuses opt-out signals even when a consent manager grants analytics', funct
         ->and(ActivityBucket::query()->exists())->toBeTrue()
         ->and(ActivityVisitor::query()->exists())->toBeTrue();
 })->with(['HTTP_SEC_GPC', 'HTTP_DNT']);
+
+function activityClickRequestForTest(mixed $names, ?string $header = null, string $path = '/about'): Request
+{
+    $server = ['REMOTE_ADDR' => '203.0.113.40', 'HTTP_USER_AGENT' => 'Mozilla/5.0'] + ($header === null ? [] : [$header => '1']);
+
+    return Request::create('http://localhost/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, ['type' => 'click', 'path' => $path, 'names' => $names], server: $server);
+}
+
+function activityBeaconServedPageForTest(string $url, ?Site $site = null): void
+{
+    $site ??= Site::query()->firstOrFail();
+    $page = Page::factory()->site($site)->createOne();
+    PageUrl::factory()->page($page)->language($site->language)->site($site)->state(['url' => $url])->create();
+}
+
+it('counts each click by its page and name, and stores no free text or visitor', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    activityBeaconServedPageForTest('/pricing');
+    $pageUrlId = PageUrl::query()->where('url', '/about')->value('id');
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest([
+        '/pricing',
+        '/pricing',
+        'external:partner.example.com',
+        'track:hero-signup',
+        'mailto',
+        'button',
+        // A crafted request cannot store text, an address, a query or a coordinate.
+        'Jane Smith',
+        'mailto:jane@example.com',
+        '/pricing?plan=pro',
+        'external:Partner.Example.com',
+        'track:Signed up: jane@example.com',
+        ['x' => 10],
+        '/' . str_repeat('a', 120),
+    ]));
+
+    $counts = ActivityBucket::query()
+        ->where('subject_type', 'click')
+        ->pluck('count', 'subject_key')
+        ->map(fn (mixed $count): int => (int) $count)
+        ->all();
+
+    expect($counts)->toEqualCanonicalizing([
+        $pageUrlId . ' /pricing' => 2,
+        $pageUrlId . ' external:partner.example.com' => 1,
+        $pageUrlId . ' track:hero-signup' => 1,
+        $pageUrlId . ' mailto' => 1,
+        $pageUrlId . ' button' => 1,
+    ])
+        ->and(ActivityBucket::query()->where('subject_type', 'page_view')->exists())->toBeFalse()
+        ->and(ActivityVisitor::query()->exists())->toBeFalse();
+});
+
+it('keeps a same-site path only when it is a page the site serves', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    activityBeaconServedPageForTest('/pricing');
+    $otherSite = Site::factory()->createOne(['language_id' => Language::query()->value('id')]);
+    activityBeaconServedPageForTest('/members', $otherSite);
+    $pageUrlId = PageUrl::query()->where('url', '/about')->value('id');
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest([
+        '/pricing/',
+        // A path that is not one of this site's pages can carry a token or a person's name.
+        '/password/reset/abc123token',
+        '/users/jane-smith',
+        '/members',
+    ]));
+
+    expect(ActivityBucket::query()->where('subject_type', 'click')->pluck('count', 'subject_key')->map(fn (mixed $count): int => (int) $count)->all())
+        ->toEqualCanonicalizing([
+            $pageUrlId . ' /pricing' => 1,
+            $pageUrlId . ' link' => 3,
+        ]);
+});
+
+it('refuses a click batch over the limit, or one for a page Capell does not serve', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest(array_fill(0, 21, 'button')));
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest(['button'], path: '/unknown'));
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest('button'));
+
+    expect(ActivityBucket::query()->exists())->toBeFalse();
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest(array_fill(0, 20, 'button')));
+
+    expect((int) ActivityBucket::query()->where('subject_type', 'click')->sum('count'))->toBe(20);
+});
+
+it('counts clicks under the same consent rules as page views', function (string $decision, bool $counter, ?string $header, bool $counted): void {
+    config([
+        'capell.privacy.consent.defaults.analytics' => $decision,
+        'capell.privacy.first_party_counter' => $counter,
+    ]);
+    activityBeaconPageForTest();
+
+    expect(makeActivityBeaconControllerForTest()(activityClickRequestForTest(['button'], $header))->getStatusCode())->toBe(204)
+        ->and(ActivityBucket::query()->where('subject_type', 'click')->exists())->toBe($counted)
+        ->and(ActivityVisitor::query()->exists())->toBeFalse();
+})->with([
+    'granted' => ['granted', false, null, true],
+    'granted with Global Privacy Control' => ['granted', true, 'HTTP_SEC_GPC', false],
+    'undecided under the counter' => ['undecided', true, null, true],
+    'undecided without the counter' => ['undecided', false, null, false],
+    'denied' => ['denied', true, null, false],
+]);

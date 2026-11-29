@@ -66,6 +66,8 @@ final class AnalyticsOverviewFilamentWidget extends StatsOverviewWidget implemen
                 ->color('success'),
             Stat::make(__('capell-admin::dashboard.analytics_searches'), (string) $data->searches)
                 ->color('gray'),
+            Stat::make(__('capell-admin::dashboard.analytics_clicks'), (string) $data->clicks)
+                ->color('gray'),
         ];
     }
 

@@ -94,3 +94,187 @@ test('sends nothing when it cannot read consent', () => {
     assert.deepEqual(pageViews({ privacy: {}, counter: true }), [])
     assert.deepEqual(pageViews({ privacy: throwing, counter: true }), [])
 })
+
+// A page with a fake document: clicks are dispatched to the beacon's capture listener, and
+// pagehide flushes them. Elements answer closest() for the selectors the beacon asks about.
+function page({ privacy = decides(true), counter = false } = {}) {
+    const sent = []
+    const listeners = {}
+    const listen = (name, handler) => {
+        listeners[name] = handler
+    }
+    const window = {
+        CapellPrivacy: privacy,
+        location: {
+            pathname: '/about',
+            href: 'https://example.test/about',
+            origin: 'https://example.test',
+        },
+        addEventListener: listen,
+    }
+    const document = { visibilityState: 'visible', addEventListener: listen }
+
+    vm.runInNewContext(withCounter(counter), {
+        window,
+        document,
+        URL,
+        navigator: {
+            sendBeacon: (url, body) => sent.push(JSON.parse(body.parts[0])),
+        },
+        Blob: class Blob {
+            constructor(parts, options) {
+                this.parts = parts
+                this.type = options.type
+            }
+        },
+    })
+
+    return {
+        click: (target) => listeners.click?.({ target }),
+        hide: () => listeners.pagehide?.(),
+        setPrivacy: (next) => {
+            window.CapellPrivacy = next
+        },
+        clicks: () => sent.filter((body) => body.type === 'click'),
+        sent,
+    }
+}
+
+function element({
+    tag = 'SPAN',
+    href,
+    track,
+    text = 'Jane Smith',
+    parent,
+} = {}) {
+    const self = {
+        tagName: tag,
+        textContent: text,
+        getAttribute: (name) =>
+            name === 'href'
+                ? href
+                : name === 'data-capell-track'
+                  ? track
+                  : null,
+    }
+    self.closest = (selector) => {
+        if (selector === '[data-capell-track]') {
+            return track !== undefined
+                ? self
+                : (parent?.closest(selector) ?? null)
+        }
+        const control =
+            (tag === 'A' && href !== undefined) ||
+            tag === 'BUTTON' ||
+            tag === 'INPUT'
+        return control ? self : (parent?.closest(selector) ?? null)
+    }
+    return self
+}
+
+test('a page that counts sends its page view once, before any click', () => {
+    const view = page()
+
+    assert.deepEqual(view.sent, [{ type: 'page_view', path: '/about' }])
+    view.hide()
+    assert.deepEqual(view.clicks(), [], 'an empty batch was sent')
+})
+
+test('a click is named by where it went or which control it was, never by its text', () => {
+    const view = page()
+
+    view.click(element({ tag: 'A', href: '/pricing?plan=pro#faq' }))
+    view.click(
+        element({ tag: 'A', href: 'https://Partner.Example.com/offer?ref=1' }),
+    )
+    view.click(element({ tag: 'A', href: 'mailto:jane.smith@example.com' }))
+    view.click(element({ tag: 'A', href: 'tel:+441234567890' }))
+    view.click(element({ tag: 'A', href: 'javascript:void(0)' }))
+    view.click(element({ tag: 'BUTTON' }))
+    // A child of a link counts as the link.
+    view.click(element({ parent: element({ tag: 'A', href: '/contact' }) }))
+    // A site's own label wins over the control it is on or inside.
+    view.click(
+        element({ tag: 'BUTTON', parent: element({ track: 'hero-signup' }) }),
+    )
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [
+        {
+            type: 'click',
+            path: '/about',
+            names: [
+                '/pricing',
+                'external:partner.example.com',
+                'mailto',
+                'tel',
+                'link',
+                'button',
+                '/contact',
+                'track:hero-signup',
+            ],
+        },
+    ])
+    const body = JSON.stringify(view.sent)
+    for (const leaked of [
+        'Jane',
+        'jane.smith',
+        '441234567890',
+        'plan=pro',
+        'ref=1',
+    ]) {
+        assert.ok(!body.includes(leaked), `sent ${leaked}`)
+    }
+})
+
+test('a click on nothing interactive, or a label that could carry free text, is not a tracked name', () => {
+    const view = page()
+
+    view.click(element())
+    view.click(element({ track: 'Signed up: jane@example.com' }))
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [])
+})
+
+test('clicks are batched, and a full batch is sent without waiting for the page to hide', () => {
+    const view = page()
+    const button = element({ tag: 'BUTTON' })
+
+    for (let i = 0; i < 21; i++) view.click(button)
+    assert.equal(view.clicks().length, 1)
+    assert.equal(view.clicks()[0].names.length, 20)
+
+    view.hide()
+    assert.deepEqual(
+        view.clicks().map((body) => body.names.length),
+        [20, 1],
+    )
+})
+
+test('a refusal after the page loaded stops its clicks being sent', () => {
+    const view = page()
+
+    view.click(element({ tag: 'BUTTON' }))
+    view.setPrivacy(decides(false))
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [])
+})
+
+test('a page that may not count listens to no clicks', () => {
+    for (const options of [
+        { privacy: decides(false) },
+        { privacy: decides(null) },
+    ]) {
+        const view = page(options)
+        view.click(element({ tag: 'BUTTON' }))
+        view.hide()
+        assert.deepEqual(view.sent, [])
+    }
+
+    const counted = page({ privacy: decides(null), counter: true })
+    counted.click(element({ tag: 'BUTTON' }))
+    counted.hide()
+    assert.equal(counted.clicks().length, 1)
+})
