@@ -84,6 +84,58 @@ MARKDOWN,
     }
 });
 
+it('reads code spans across wrapped lines and fences by their opening run', function (): void {
+    $root = documentationLinksFixture([
+        'README.md' => <<<'MARKDOWN'
+# Guide
+
+text `start
+end` [wrapped](docs/missing-wrapped.md) `k`
+
+\`escaped [escaped](docs/missing-escaped.md) `code`
+
+```npm test```
+[after inline fence](docs/missing-inline-fence.md)
+
+~~~
+```
+[inside tilde](docs/inside-tilde.md)
+~~~
+[after tilde](docs/missing-after-tilde.md)
+
+````md
+```
+[inside four](docs/inside-four.md)
+```
+````
+[after four](docs/missing-after-four.md)
+
+Wrapped `code with
+[not a link](docs/not-a-link.md)` here.
+MARKDOWN,
+    ]);
+
+    try {
+        $process = documentationLinksProcess($root);
+
+        $process->run();
+
+        $errors = $process->getErrorOutput();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($errors)->toContain('README.md:4 -> docs/missing-wrapped.md')
+            ->and($errors)->toContain('README.md:6 -> docs/missing-escaped.md')
+            ->and($errors)->toContain('README.md:9 -> docs/missing-inline-fence.md')
+            ->and($errors)->toContain('README.md:15 -> docs/missing-after-tilde.md')
+            ->and($errors)->toContain('README.md:22 -> docs/missing-after-four.md')
+            ->and($errors)->not->toContain('inside-tilde.md')
+            ->and($errors)->not->toContain('inside-four.md')
+            ->and($errors)->not->toContain('not-a-link.md');
+    } finally {
+        documentationLinksDeleteDirectory($root);
+    }
+});
+
 it('reports an in-product docs link whose page or heading is missing', function (string $url, string $problem): void {
     $root = documentationLinksFixture([
         'docs/admin/setup.md' => '# Admin setup',
