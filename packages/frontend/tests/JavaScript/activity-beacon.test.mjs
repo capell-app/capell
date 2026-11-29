@@ -264,6 +264,8 @@ test('a label outside the slug format is not sent, and the author is told why', 
         'Signed up: jane@example.com',
         'Hero Signup',
         'a'.repeat(65),
+        // A label with no letter has the shape of a record ID.
+        '42',
     ]) {
         view.click(element({ tag: 'BUTTON', track }))
     }
@@ -271,9 +273,10 @@ test('a label outside the slug format is not sent, and the author is told why', 
     view.hide()
 
     assert.deepEqual(view.clicks(), [])
-    assert.equal(view.warnings.length, 3, 'one warning per label')
+    assert.equal(view.warnings.length, 4, 'one warning per label')
     assert.match(view.warnings[1], /Hero Signup/)
     assert.match(view.warnings[1], /lowercase letters, digits and hyphens/)
+    assert.match(view.warnings[3], /at least one letter/)
 })
 
 test('clicks are batched, and a full batch is sent without waiting for the page to hide', () => {

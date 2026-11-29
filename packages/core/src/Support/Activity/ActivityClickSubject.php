@@ -13,8 +13,8 @@ namespace Capell\Core\Support\Activity;
  * - the path of one of the site's own pages (`/pricing`); any other same-site link is `link`;
  * - an outside link's hostname (`external:example.com`): lowercase letters, digits, hyphens
  *   and dots, each label at most 63 characters and the whole host at most 253;
- * - a site's own `data-capell-track` slug (`track:hero-signup`): lowercase letters, digits
- *   and hyphens, starting and ending with a letter or digit, at most 64 characters;
+ * - a `data-capell-track` slug from theme or template markup (`track:hero-signup`), in the
+ *   format of {@see self::TRACK_LABEL_PATTERN};
  * - `button`, `link`, `mailto` or `tel`, which keep no address or number.
  */
 final class ActivityClickSubject
@@ -31,14 +31,27 @@ final class ActivityClickSubject
     /** The longest key the `activity_buckets.subject_key` column holds. */
     public const int MAX_KEY_LENGTH = 191;
 
+    /**
+     * A `data-capell-track` label: lowercase letters, digits and hyphens with at least one
+     * letter, starting and ending with a letter or digit, at most 64 characters. A label with
+     * no letter has the shape of a record ID. The beacon and the public HTML safety check
+     * apply the same rule.
+     */
+    public const string TRACK_LABEL_PATTERN = '(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?';
+
     private const string HOST_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
 
     private const string NAME_PATTERN = '~\A(?:'
         . '/[A-Za-z0-9\-._\~%!$&\'()*+,;=:@/]{0,119}'
         . '|external:(?=[a-z0-9.-]{1,253}\z)' . self::HOST_LABEL . '(?:\.' . self::HOST_LABEL . ')*'
-        . '|track:[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?'
+        . '|track:' . self::TRACK_LABEL_PATTERN
         . '|button|link|mailto|tel'
         . ')\z~';
+
+    public static function isValidTrackLabel(string $label): bool
+    {
+        return preg_match('~\A' . self::TRACK_LABEL_PATTERN . '\z~', $label) === 1;
+    }
 
     public static function isValidName(string $name): bool
     {

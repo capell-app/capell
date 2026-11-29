@@ -54,7 +54,9 @@
 
     // The server keeps the same limit and the same name shapes.
     const maxClicks = 20
-    const trackLabel = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
+    // ActivityClickSubject::TRACK_LABEL_PATTERN: a label with no letter has the shape of a record ID.
+    const trackLabel =
+        /^(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
     const hostLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
     const hostName = new RegExp(
         `^(?=[a-z0-9.-]{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`,
@@ -83,7 +85,7 @@
         if (warned.has(label) || typeof console === 'undefined') return
         warned.add(label)
         console.warn(
-            `Capell click counting ignored data-capell-track="${label}": use lowercase letters, digits and hyphens, starting and ending with a letter or digit, up to 64 characters.`,
+            `Capell click counting ignored data-capell-track="${label}": use lowercase letters, digits and hyphens, with at least one letter, starting and ending with a letter or digit, up to 64 characters.`,
         )
     }
 

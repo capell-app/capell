@@ -320,6 +320,8 @@ it('stores nothing for a click name a genuine beacon could never send', function
         'track:Jane Smith 07700 900123',
         'track:Hero-Signup',
         'track:' . str_repeat('a', 65),
+        // A label with no letter has the shape of a record ID, not a name for a control.
+        'track:42',
         'external:partner.example.com/offer',
         'external:jane@example.com',
         'external:partner.example.com:8080',

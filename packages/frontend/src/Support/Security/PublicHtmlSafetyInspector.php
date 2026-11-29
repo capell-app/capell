@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Support\Security;
 
+use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Security\PublicOutputLeakPolicy;
 use Capell\Frontend\Data\PublicHtmlSafetyDetectionData;
 
@@ -12,6 +13,11 @@ final class PublicHtmlSafetyInspector
     private const int MAX_FULL_HTML_UNICODE_DECODE_BYTES = 65536;
 
     private const int LARGE_SIGNED_URL_SCAN_AFTER_BYTES = 4096;
+
+    private const string TRACK_LABEL_ATTRIBUTE = 'data-capell-track';
+
+    /** A `data-capell-track` attribute and its double-quoted, single-quoted or unquoted value. */
+    private const string TRACK_LABEL_VALUE_PATTERN = '#(?<![a-z0-9-])data-capell-track(?![a-z0-9-])\\s*(?:=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'=<>`]+)))?#i';
 
     private const int LARGE_SIGNED_URL_SCAN_BEFORE_BYTES = 60000;
 
@@ -85,6 +91,12 @@ final class PublicHtmlSafetyInspector
 
         if ($unknownCapellAttribute !== null) {
             return $this->authoringMarkerDetection($unknownCapellAttribute);
+        }
+
+        $offFormatTrackLabel = $this->detectOffFormatTrackLabel($strippedHtml);
+
+        if ($offFormatTrackLabel !== null) {
+            return $this->authoringMarkerDetection($offFormatTrackLabel);
         }
 
         $literalAuthoringMarker = $this->detectLiteralAuthoringMarker($strippedHtmlVariants);
@@ -354,6 +366,38 @@ final class PublicHtmlSafetyInspector
                 }
 
                 return $normalized;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A click label is public only as a slug that names a control. Any other value, such as a
+     * record ID or a person's name, is reported. An empty label names nothing (the beacon
+     * ignores it), so it passes. Expects HTML already passed through {@see stripPreCodeBlocks()}.
+     */
+    private function detectOffFormatTrackLabel(string $html): ?string
+    {
+        if (stripos($html, self::TRACK_LABEL_ATTRIBUTE) === false) {
+            return null;
+        }
+
+        if (preg_match_all('#<[a-z][a-z0-9]*\\b[^>]*>#i', $html, $tagMatches) < 1) {
+            return null;
+        }
+
+        foreach ($tagMatches[0] as $tag) {
+            if (preg_match_all(self::TRACK_LABEL_VALUE_PATTERN, $tag, $labels, PREG_SET_ORDER) < 1) {
+                continue;
+            }
+
+            foreach ($labels as $label) {
+                $value = trim(html_entity_decode(($label[1] ?? '') . ($label[2] ?? '') . ($label[3] ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+                if ($value !== '' && ! ActivityClickSubject::isValidTrackLabel($value)) {
+                    return self::TRACK_LABEL_ATTRIBUTE;
+                }
             }
         }
 
