@@ -15,10 +15,12 @@ use UnexpectedValueException;
  *
  * A list that is missing, fails to load or is not a list of names is treated as empty: every
  * referrer is then dropped, while the page view, its campaign and the visitor marker are still
- * recorded. It is reported at most once an hour across all requests and processes, because
- * PHP-FPM starts every request with empty statics and would otherwise report it on nearly
- * every referred page view. A long-lived process (Octane, a queue worker) tries a broken list
- * again after the same interval, so a repaired list is picked up without a restart.
+ * recorded. It is reported at most once an hour per cache store, so once an hour in all with a
+ * shared store such as Redis, once an hour per server with a `file` store, and on every
+ * request with the `array` store or while the cache is down. Without that, PHP-FPM, which
+ * starts every request with empty statics, would report it on nearly every referred page
+ * view. A long-lived process (Octane, a queue worker) tries a broken list again after the same
+ * interval, so a repaired list is picked up without a restart.
  */
 final class RootZoneTopLevelDomains
 {
@@ -58,7 +60,7 @@ final class RootZoneTopLevelDomains
             return self::$loaded[$path];
         }
 
-        if ((self::$brokenUntil[$path] ?? 0) > now()->getTimestamp()) {
+        if (isset(self::$brokenUntil[$path]) && self::$brokenUntil[$path] > now()->getTimestamp()) {
             return [];
         }
 

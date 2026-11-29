@@ -23,10 +23,13 @@ use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Frontend\Http\Controllers\ActivityBeaconController;
 use Capell\Frontend\Support\Http\CrawlerDetector;
 use Capell\Frontend\Support\Routing\ReservedFrontendPathRegistry;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -544,6 +547,42 @@ it('reports a broken root zone list once an hour, not on every PHP-FPM request',
         ->and(activitySourceCountsForTest())->toBe([]);
 });
 
+it('reports a broken root zone list and still counts the page view while the cache is down', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    // A cache store that is down for this class's report key only, so nothing else on the
+    // request path is affected.
+    Cache::extend('root-zone-outage', fn (): Repository => Cache::repository(new class extends ArrayStore
+    {
+        public function add(string $key, mixed $value, int $seconds): bool
+        {
+            throw_if(str_starts_with($key, 'capell:root-zone-tlds:'), RuntimeException::class, 'Cache is down');
+
+            if ($this->get($key) !== null) {
+                return false;
+            }
+
+            return $this->put($key, $value, $seconds);
+        }
+    }));
+    config(['cache.stores.root-zone-outage' => ['driver' => 'root-zone-outage'], 'cache.default' => 'root-zone-outage']);
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, '<?php throw new RuntimeException("Broken list");');
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => 'news.example.com', 'utm_source' => 'newsletter']));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(1);
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Broken list');
+    expect(ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::PageView)->sum('count'))->toEqual(1)
+        ->and(activitySourceCountsForTest())->toBe(['campaign newsletter||' => 1]);
+});
+
 it('picks up a repaired root zone list in a long-lived process after the retry interval', function (): void {
     config(['capell.privacy.consent.defaults.analytics' => 'granted']);
     activityBeaconPageForTest();
@@ -568,6 +607,11 @@ it('picks up a repaired root zone list in a long-lived process after the retry i
 
     Exceptions::assertReportedCount(1);
     expect(activitySourceCountsForTest())->toBe(['referrer news.example.com' => 1]);
+});
+
+// A test that breaks a list must not leave it broken for the tests after it.
+afterEach(function (): void {
+    startFreshPhpRequestForTest();
 });
 
 /** PHP-FPM starts every request with empty statics; reset the lists read in this process. */
