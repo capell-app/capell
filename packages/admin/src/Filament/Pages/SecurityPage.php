@@ -186,7 +186,7 @@ final class SecurityPage extends Page implements HasTable
         return [
             'counts' => $counts,
             'severityLabels' => SecurityLabels::severityOptions(),
-            'lastSeen' => $this->displayTime(SecurityWeaknessFinding::query()->max('last_detected_at')),
+            'lastSeen' => $this->displayTime(is_string($lastSeen = SecurityWeaknessFinding::query()->max('last_detected_at')) ? $lastSeen : null),
             'analyserName' => $analyser->name(),
             'analyserAvailable' => $analyser->isAvailable(),
             'canManage' => self::canManage(),
@@ -270,7 +270,7 @@ final class SecurityPage extends Page implements HasTable
     }
 
     /**
-     * Times are stored in UTC to the microsecond; people read them in the panel's timezone and date format, as the table's own date columns show them.
+     * Times are stored in the application timezone to the microsecond; people read them in the panel's timezone and date format, as the table's own date columns show them.
      *
      * @return ($time is null ? null : string)
      */
