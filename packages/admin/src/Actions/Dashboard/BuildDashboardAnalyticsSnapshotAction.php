@@ -221,7 +221,10 @@ final class BuildDashboardAnalyticsSnapshotAction
         return match (true) {
             str_starts_with($name, 'track:') => substr($name, strlen('track:')),
             str_starts_with($name, 'external:') => (string) __('capell-admin::dashboard.analytics_click_external', ['host' => substr($name, strlen('external:'))]),
-            in_array($name, ['button', 'link', 'mailto', 'tel'], true) => (string) __('capell-admin::dashboard.analytics_click_' . $name),
+            $name === 'button' => (string) __('capell-admin::dashboard.analytics_click_button'),
+            $name === 'link' => (string) __('capell-admin::dashboard.analytics_click_link'),
+            $name === 'mailto' => (string) __('capell-admin::dashboard.analytics_click_mailto'),
+            $name === 'tel' => (string) __('capell-admin::dashboard.analytics_click_tel'),
             default => $name,
         };
     }

@@ -77,6 +77,8 @@ function isPublicSafeCapellAttribute(string $attribute): bool
         'data-capell-consent',
         // Marks the notice the privacy runtime shows while a frame waits for consent.
         'data-capell-consent-placeholder',
+        // A site author's click label, a slug the activity beacon sends in place of link text.
+        'data-capell-track',
     ];
 
     if (in_array($attribute, $exact, true)) {

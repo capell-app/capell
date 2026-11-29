@@ -308,6 +308,7 @@ describe('undocumented data-capell-* runtime attributes', function (): void {
         // client-side consent/analytics wiring, not an authoring surface.
         'insights consent banner' => '<section data-capell-insights-consent-banner hidden><button data-capell-insights-consent-action="accept">Accept</button></section>',
         'insights tracker' => '<a data-capell-insights-tracker data-capell-insights-label="cta" data-capell-insights-location="hero">Go</a>',
+        'click label' => '<a href="/signup" data-capell-track="hero-signup">Sign up</a>',
     ]);
 
     it('allows undocumented attribute names that only appear inside code samples', function (): void {
