@@ -516,6 +516,68 @@ it('reports a broken root zone list once and still counts the page view, its cam
     'it is empty' => ['<?php return [];'],
 ]);
 
+it('reports a broken root zone list once an hour, not on every PHP-FPM request', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, '<?php throw new RuntimeException("Broken list");');
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+    $source = ['referrer' => 'news.example.com'];
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+        startFreshPhpRequestForTest();
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+
+        Exceptions::assertReportedCount(1);
+
+        $this->travel(RootZoneTopLevelDomains::RETRY_SECONDS + 1)->seconds();
+        startFreshPhpRequestForTest();
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(2);
+    expect(ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::PageView)->sum('count'))->toEqual(3)
+        ->and(activitySourceCountsForTest())->toBe([]);
+});
+
+it('picks up a repaired root zone list in a long-lived process after the retry interval', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, '<?php return [];');
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+    $source = ['referrer' => 'news.example.com'];
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+        file_put_contents($list, "<?php return ['com'];");
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+
+        expect(activitySourceCountsForTest())->toBe([]);
+
+        $this->travel(RootZoneTopLevelDomains::RETRY_SECONDS + 1)->seconds();
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(1);
+    expect(activitySourceCountsForTest())->toBe(['referrer news.example.com' => 1]);
+});
+
+/** PHP-FPM starts every request with empty statics; reset the lists read in this process. */
+function startFreshPhpRequestForTest(): void
+{
+    foreach (['loaded', 'brokenUntil'] as $property) {
+        new ReflectionProperty(RootZoneTopLevelDomains::class, $property)->setValue(null, []);
+    }
+}
+
 it('does not count the site itself as where a visit came from', function (): void {
     config(['capell.privacy.consent.defaults.analytics' => 'granted']);
     activityBeaconPageForTest('example.org');

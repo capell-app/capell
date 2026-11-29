@@ -20,6 +20,10 @@ const newerThanBaseline = [
     ['.findLast', 'findLast() and findLastIndex() (Safari 15.4)'],
     ['Object.hasOwn(', 'Object.hasOwn() (Safari 15.4)'],
     ['structuredClone(', 'structuredClone() (Safari 15.4)'],
+    // An optional call with a fallback, crypto.randomUUID?.() || ..., is safe and not matched.
+    ['crypto.randomUUID(', 'crypto.randomUUID() (Safari 15.4)'],
+    ['.toSorted(', 'Array toSorted() (Safari 16)'],
+    ['.toReversed(', 'Array toReversed() (Safari 16)'],
 ]
 
 test('the beacon uses no syntax or built-in newer than Safari 14', () => {
