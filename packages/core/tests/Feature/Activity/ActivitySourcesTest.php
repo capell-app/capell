@@ -16,7 +16,9 @@ it('keeps only a valid hostname as a referrer', function (mixed $host, ?string $
     expect(ActivitySource::referrerKey($host))->toBe($expected);
 })->with([
     'lowercased' => ['News.Example.COM', 'news.example.com'],
-    'punycode' => ['xn--bcher-kva.example', 'xn--bcher-kva.example'],
+    'punycode' => ['xn--bcher-kva.de', 'xn--bcher-kva.de'],
+    'a punycode top-level domain' => ['xn--d1acufc.xn--p1ai', 'xn--d1acufc.xn--p1ai'],
+    'a reserved example top-level domain' => ['xn--bcher-kva.example', null],
     'with a path' => ['news.example.com/story', null],
     'with a port' => ['news.example.com:8080', null],
     'with user info' => ['jane@example.com', null],
@@ -28,13 +30,29 @@ it('keeps only a valid hostname as a referrer', function (mixed $host, ?string $
     'a private IPv4 address' => ['192.168.1.20', null],
     'a public IPv4 address' => ['203.0.113.7', null],
     'a name with no dot' => ['janes-macbook', null],
+    'a bare top-level domain' => ['com', null],
     'localhost' => ['localhost', null],
+    'under localhost' => ['app.localhost', null],
     'an mDNS name' => ['jane-laptop.local', null],
     'a home network name' => ['router.lan', null],
-    'an internal name' => ['wiki.corp.internal', null],
-    'a home.arpa name' => ['nas.home.arpa', null],
+    'under home' => ['nas.home', null],
+    'under corp' => ['wiki.corp', null],
+    'under internal' => ['wiki.corp.internal', null],
+    'under localdomain' => ['printer.localdomain', null],
+    'under intranet' => ['hr.intranet', null],
+    'under home.arpa' => ['nas.home.arpa', null],
+    'under arpa' => ['20.1.168.192.in-addr.arpa', null],
+    'an IP address in a nip.io name' => ['10.0.0.5.nip.io', null],
+    'an IP address in an sslip.io name' => ['192-168-1-20.sslip.io', null],
+    'a trailing dot is removed' => ['News.Example.com.', 'news.example.com'],
+    'two trailing dots' => ['news.example.com..', null],
+    'a newer gTLD' => ['news.example.app', 'news.example.app'],
     'a public name ending in a local word' => ['the.local.news', 'the.local.news'],
-    'a public name with digits' => ['web2.example.com', 'web2.example.com'],
+    'a public name with a few digits' => ['web2.example.com', 'web2.example.com'],
+    'a public name with a date' => ['2026-11-29.example.com', '2026-11-29.example.com'],
+    'a longer digit run is not an IP address' => ['web-1234-5-6-7.example.com', 'web-1234-5-6-7.example.com'],
+    // A private name under a delegated top-level domain cannot be told apart by its name.
+    'a router name under a delegated TLD' => ['fritz.box', 'fritz.box'],
 ]);
 
 it('keeps campaign values of allowed characters and drops addresses, markup and account-like digits', function (mixed $source, mixed $medium, mixed $campaign, ?string $expected): void {

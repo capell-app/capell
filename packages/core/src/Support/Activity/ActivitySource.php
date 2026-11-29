@@ -13,9 +13,10 @@ use Capell\Core\Actions\Activity\RecordSearchActivityAction;
  * The counter can run without consent, so a source keeps only what names a site or a
  * campaign, never a visitor:
  * - a referrer is another public site's hostname, as {@see ActivityHostName} stores it; the
- *   path, query and anything else in the referring address are never sent. An IP address, a
- *   name with no dot, and a name under a local-network suffix are dropped, because they name
- *   a machine or a private network rather than a site;
+ *   path, query and anything else in the referring address are never sent. See
+ *   {@see self::referrerKey()} for the names that are dropped because they name a machine or
+ *   a private network rather than a site. This is the authority: the beacon pre-filters only
+ *   the simplest of them;
  * - a campaign is `source|medium|campaign` from the landing address's `utm_source`,
  *   `utm_medium` and `utm_campaign`. Each value is lowercased and must be at most 60
  *   characters of letters, digits, spaces, dots, underscores, plus signs and hyphens, so an
@@ -44,32 +45,50 @@ final class ActivitySource
     private const string CAMPAIGN_SEPARATOR = '|';
 
     /**
-     * Suffixes that name a machine on a home or office network rather than a public site:
-     * mDNS, the reserved `localhost`, `internal` and `home.arpa` names, and the common `lan`.
+     * Four groups of one to three digits joined by dots or hyphens: an IPv4 address, alone or
+     * carried inside a wildcard-DNS name such as `10.0.0.5.nip.io` or `192-168-1-20.sslip.io`.
      */
-    private const array LOCAL_NETWORK_SUFFIXES = ['local', 'localhost', 'lan', 'internal', 'home.arpa'];
+    private const string EMBEDDED_IPV4_PATTERN = '~(?<!\d)\d{1,3}(?:[.-]\d{1,3}){3}(?!\d)~';
+
+    /** The generated list of top-level domains delegated in the DNS root zone. */
+    private const string ROOT_ZONE_TLDS = __DIR__ . '/../../../resources/data/root-zone-tlds.php';
+
+    /** @var array<string, int>|null */
+    private static ?array $rootZoneTlds = null;
 
     /**
-     * A referring host, or null when it is not a public site's hostname: not a valid hostname,
-     * an IP address (no public top-level domain is all digits), a name with no dot, or a name
-     * under a local-network suffix.
+     * A referring host, or null when it does not name a public site. A trailing dot (a fully
+     * qualified name) is removed. The host is dropped when it:
+     * - is not a valid hostname, or has no dot;
+     * - is under a top-level domain that is not delegated in the DNS root zone, so it names a
+     *   private network (`.local`, `.lan`, `.home`, `.corp`, `.internal`, `.localdomain`) or
+     *   an IP address;
+     * - is under `.arpa`, the infrastructure domain that holds `home.arpa`;
+     * - carries an IPv4 address, as wildcard-DNS services such as nip.io and sslip.io do.
+     *
+     * A private name under a delegated top-level domain, such as a router's `fritz.box`,
+     * cannot be told apart from a public site by its name, so it is kept.
      */
     public static function referrerKey(mixed $host): ?string
     {
+        if (is_string($host) && str_ends_with($host, '.')) {
+            $host = substr($host, 0, -1);
+        }
+
         $host = ActivityHostName::normalise($host);
 
         if ($host === null || ! str_contains($host, '.')) {
             return null;
         }
 
-        if (ctype_digit(substr($host, (int) strrpos($host, '.') + 1))) {
+        $tld = substr($host, (int) strrpos($host, '.') + 1);
+
+        if ($tld === 'arpa' || ! isset(self::rootZoneTlds()[$tld])) {
             return null;
         }
 
-        foreach (self::LOCAL_NETWORK_SUFFIXES as $suffix) {
-            if ($host === $suffix || str_ends_with($host, '.' . $suffix)) {
-                return null;
-            }
+        if (preg_match(self::EMBEDDED_IPV4_PATTERN, $host) === 1) {
+            return null;
         }
 
         return $host;
@@ -101,6 +120,18 @@ final class ActivitySource
         $parts = explode(self::CAMPAIGN_SEPARATOR, $key, 3) + ['', '', ''];
 
         return ['source' => $parts[0], 'medium' => $parts[1], 'campaign' => $parts[2]];
+    }
+
+    /** @return array<string, int> */
+    private static function rootZoneTlds(): array
+    {
+        if (self::$rootZoneTlds === null) {
+            /** @var list<string> $tlds */
+            $tlds = require self::ROOT_ZONE_TLDS;
+            self::$rootZoneTlds = array_flip($tlds);
+        }
+
+        return self::$rootZoneTlds;
     }
 
     private static function campaignValue(mixed $value): ?string

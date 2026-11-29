@@ -512,6 +512,8 @@ it('stores no source value the source rules drop or that a genuine beacon could 
         ['referrer' => '192.168.1.20'],
         ['referrer' => 'janes-macbook'],
         ['referrer' => 'jane-laptop.local'],
+        ['referrer' => 'wiki.corp'],
+        ['referrer' => '10.0.0.5.nip.io'],
         ['referrer' => 'jane@example.com'],
         ['referrer' => 'news.example.com:8080'],
         ['referrer' => ['news.example.com']],

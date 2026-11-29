@@ -18,7 +18,7 @@ CLI_SCRIPTS = frozenset({
     'check-root-docs', 'check-support-contract', 'check-vendor-integrity',
     'check-test-weak-assertions', 'extract-pest-metrics', 'extract-phpstan-level',
     'prepare-test-all-dependencies', 'release-eligibility', 'release',
-    'release-preflight', 'run-preflight', 'sync-split-repository-health',
+    'refresh-root-zone-tlds', 'release-preflight', 'run-preflight', 'sync-split-repository-health',
     'run-test-all-cell', 'run-test-all-matrix', 'run-test-all-portability-cell',
 })
 STATUS_EXIT = re.compile(rb'exit\((?:[0-9]+|\$status|\$exitCode)\)')

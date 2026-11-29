@@ -405,21 +405,31 @@ test('a visit from this site, with no referrer or with a non-web referrer sends 
     }
 })
 
-test('a referrer that names a machine or a private network rather than a site is not sent', () => {
+test('a referrer that names a machine rather than a site is not sent', () => {
     for (const referrer of [
         'http://192.168.1.20/admin',
         'https://203.0.113.7/',
         'http://janes-macbook:8080/',
         'http://localhost:3000/',
-        'http://jane-laptop.local/',
-        'http://router.lan/',
-        'https://wiki.corp.internal/',
-        'http://nas.home.arpa/',
+        'http://10.0.0.5.nip.io/',
+        'https://192-168-1-20.sslip.io/',
     ]) {
-        assert.deepEqual(page({ referrer }).sent, [
-            { type: 'page_view', path: '/about' },
-        ], referrer)
+        assert.deepEqual(
+            page({ referrer }).sent,
+            [{ type: 'page_view', path: '/about' }],
+            referrer,
+        )
     }
+})
+
+test('a referrer with a trailing dot is sent without it', () => {
+    assert.deepEqual(
+        page({ referrer: 'https://news.example.com./story' }).sent[0].source,
+        { referrer: 'news.example.com' },
+    )
+    assert.deepEqual(page({ referrer: 'https://example.test./pricing' }).sent, [
+        { type: 'page_view', path: '/about' },
+    ])
 })
 
 test('a utm value too long to be stored is not sent', () => {
