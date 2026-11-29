@@ -223,6 +223,7 @@ it('refuses retained ids that are not a positive integer or a lower-case canonic
     'braced UUID' => ['{cbd17ace-f25a-4a4d-8a68-f76a2fedfe04}'],
     'unhyphenated UUID' => ['cbd17acef25a4a4d8a68f76a2fedfe04'],
     'UUID with trailing newline' => ["cbd17ace-f25a-4a4d-8a68-f76a2fedfe04\n"],
+    'text before a UUID' => ['jane.doe@example.test-cbd17ace-f25a-4a4d-8a68-f76a2fedfe04'],
     'nil UUID' => ['00000000-0000-0000-0000-000000000000'],
 ]);
 
