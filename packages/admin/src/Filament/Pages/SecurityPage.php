@@ -23,12 +23,14 @@ use Capell\Core\Models\SecurityRemediationRun;
 use Capell\Core\Models\SecurityWeaknessFinding;
 use Capell\Core\Support\Security\NullSecurityWeaknessAnalyser;
 use Capell\Core\Support\Security\SecurityWeaknessRegistry;
+use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Support\Facades\FilamentTimezone;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -37,6 +39,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Date;
 use Override;
 
 final class SecurityPage extends Page implements HasTable
@@ -101,7 +104,7 @@ final class SecurityPage extends Page implements HasTable
                 TextColumn::make('source')->label(__('capell-admin::security.source'))->badge()->formatStateUsing(fn (SecurityFindingSource $state): string => SecurityLabels::source($state)),
                 TextColumn::make('composer_name')->label(__('capell-admin::security.package'))->placeholder('—')->wrap()->toggleable(),
                 TextColumn::make('last_detected_at')->label(__('capell-admin::security.last_seen'))->dateTime()
-                    ->description(fn (SecurityWeaknessFinding $record): string => (string) __('capell-admin::security.first_seen_on', ['date' => $record->first_detected_at->toDateTimeString()])),
+                    ->description(fn (SecurityWeaknessFinding $record): string => (string) __('capell-admin::security.first_seen_on', ['date' => $this->displayTime($record->first_detected_at)])),
                 TextColumn::make('status')->label(__('capell-admin::security.status'))->badge()->formatStateUsing(fn (SecurityFindingStatus $state): string => SecurityLabels::status($state))
                     ->description(fn (SecurityWeaknessFinding $record): string => __('capell-admin::security.automatic_fix') . ': ' . $this->fixState($record))->wrap(),
             ])
@@ -183,7 +186,7 @@ final class SecurityPage extends Page implements HasTable
         return [
             'counts' => $counts,
             'severityLabels' => SecurityLabels::severityOptions(),
-            'lastSeen' => SecurityWeaknessFinding::query()->max('last_detected_at'),
+            'lastSeen' => $this->displayTime(SecurityWeaknessFinding::query()->max('last_detected_at')),
             'analyserName' => $analyser->name(),
             'analyserAvailable' => $analyser->isAvailable(),
             'canManage' => self::canManage(),
@@ -191,13 +194,13 @@ final class SecurityPage extends Page implements HasTable
                 'weakness' => $approval->weakness_id,
                 'description' => $registry->remediation($approval->weakness_id)?->describe() ?? __('capell-admin::security.no_longer_available'),
                 'approver' => $approval->approved_by,
-                'approvedAt' => $approval->approved_at->toDateTimeString(),
+                'approvedAt' => $this->displayTime($approval->approved_at),
                 'note' => $approval->note,
                 'active' => $approval->isActive(),
-                'revokedAt' => $approval->revoked_at?->toDateTimeString(),
+                'revokedAt' => $this->displayTime($approval->revoked_at),
             ])->all(),
             'runs' => SecurityRemediationRun::query()->latest('started_at')->latest('id')->unless($this->showAllHistory, fn (Builder $query): Builder => $query->limit(50))->get()->map(fn (SecurityRemediationRun $run): array => [
-                'when' => $run->started_at->toDateTimeString(), 'weakness' => $run->weakness_id,
+                'when' => $this->displayTime($run->started_at), 'weakness' => $run->weakness_id,
                 'actor' => $run->actor, 'outcome' => SecurityLabels::outcome($run->outcome), 'message' => $run->message,
                 'before' => $run->before, 'after' => $run->after,
             ])->all(),
@@ -266,11 +269,25 @@ final class SecurityPage extends Page implements HasTable
             && ! (($this->approvals()[$finding->weakness_id] ?? null)?->isActive() ?? false);
     }
 
+    /**
+     * Times are stored in UTC to the microsecond; people read them in the panel's timezone and date format, as the table's own date columns show them.
+     *
+     * @return ($time is null ? null : string)
+     */
+    private function displayTime(CarbonInterface|string|null $time): ?string
+    {
+        if ($time === null) {
+            return null;
+        }
+
+        return Date::parse($time)->setTimezone(FilamentTimezone::get())->translatedFormat($this->getTable()->getDefaultDateTimeDisplayFormat());
+    }
+
     private function fixState(SecurityWeaknessFinding $finding): string
     {
         $approval = $this->approvals()[$finding->weakness_id] ?? null;
         if ($finding->source->mayRemediateAutomatically() && $finding->remediable && resolve(SecurityWeaknessRegistry::class)->remediation($finding->weakness_id) !== null) {
-            return $approval?->isActive() ? (string) __('capell-admin::security.approved_by', ['user' => $approval->approved_by ?? '—', 'date' => $approval->approved_at->toDateTimeString()]) : (string) __('capell-admin::security.available');
+            return $approval?->isActive() ? (string) __('capell-admin::security.approved_by', ['user' => $approval->approved_by ?? '—', 'date' => $this->displayTime($approval->approved_at)]) : (string) __('capell-admin::security.available');
         }
 
         return (string) __('capell-admin::security.not_available');

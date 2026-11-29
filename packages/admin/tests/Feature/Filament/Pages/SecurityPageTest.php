@@ -27,6 +27,7 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\Testing\TestAction;
+use Filament\Support\Facades\FilamentTimezone;
 use Livewire\Livewire;
 
 use function Pest\Laravel\get;
@@ -394,6 +395,27 @@ it('fits the findings table into six columns and one row menu without losing the
         ->and($inlineActions)->toHaveCount(2)
         ->and($inlineActions->first()->getName())->toBe('evidence')
         ->and($inlineActions->last())->toBeInstanceOf(ActionGroup::class);
-    $component->assertSee('Approved by user 42')->assertSee(__('capell-admin::security.first_seen_on', ['date' => '2026-11-01 09:30:00']))
+    $component->assertSee('Approved by user 42')->assertSee(__('capell-admin::security.first_seen_on', ['date' => 'Nov 1, 2026 09:30:00']))
         ->assertTableActionVisible('fixNow', $high);
+});
+
+it('shows every Security page time in the panel timezone and date format, never as a raw database timestamp', function (): void {
+    securityUser(manage: true);
+    securityRemediation();
+    FilamentTimezone::set('Europe/London');
+    $time = CarbonImmutable::parse('2026-07-14 09:05:30.123456', 'UTC');
+    $shown = 'Jul 14, 2026 10:05:30';
+    securityFinding(['first_detected_at' => $time, 'last_detected_at' => $time]);
+    securityApproval(['approved_by' => 7, 'approved_at' => $time]);
+    SecurityRemediationApproval::query()->create(['weakness_id' => 'test.removed', 'approved_by' => 8, 'approved_at' => $time, 'revoked_at' => $time]);
+    SecurityRemediationRun::query()->create(['weakness_id' => 'test.removed', 'remediation_class' => 'Example', 'actor' => 'user:7', 'outcome' => 'applied', 'message' => 'Changed setting', 'before' => [], 'after' => [], 'started_at' => $time]);
+
+    Livewire::test(SecurityPage::class)
+        ->assertSee(__('capell-admin::security.last_scan') . ': ' . $shown)
+        ->assertSee(__('capell-admin::security.first_seen_on', ['date' => $shown]))
+        ->assertSee(__('capell-admin::security.approved_by', ['user' => 7, 'date' => $shown]))
+        ->assertSee(__('capell-admin::security.approved_by', ['user' => 8, 'date' => $shown]))
+        ->assertSee(__('capell-admin::security.revoked') . ': ' . $shown)
+        ->assertSee($shown . ' — test.removed')
+        ->assertDontSee('2026-07-14');
 });
