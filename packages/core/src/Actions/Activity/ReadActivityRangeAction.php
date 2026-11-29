@@ -52,11 +52,12 @@ final readonly class ReadActivityRangeAction
         $days = (int) $firstDay->diffInDays($lastDay) + 1;
         $pages = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay, $lastDay);
         $clicks = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::Click, $firstDay, $lastDay);
-        // Trending needs the whole previous period. Compared with a period whose older days are
-        // lost, every page would look as if it had gained.
-        $previousPages = $this->isWhollyCounted($firstDay->subDays($days), $firstDay->subDay())
+        // Trending needs both periods counted in full. Compared with a period whose older days
+        // are lost, every page would look as if it had gained. A previous period counted in full
+        // with no views is known, so a page that gained from nothing trends.
+        $previousPages = $this->isWhollyCounted($firstDay, $lastDay) && $this->isWhollyCounted($firstDay->subDays($days), $firstDay->subDay())
             ? $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay->subDays($days), $firstDay->subDay())
-            : [];
+            : null;
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
 
         return new ActivityRangeData(
@@ -336,15 +337,16 @@ final readonly class ReadActivityRangeAction
 
     /**
      * Pages viewed more in the range than in the equal range before it, those that gained most
-     * first. A page needs at least two views in the range to trend.
+     * first. A page needs at least two views in the range to trend. None trend when either
+     * period is not counted in full, given as null.
      *
      * @param  array<string, int>  $pages
-     * @param  array<string, int>  $previousPages
+     * @param  array<string, int>|null  $previousPages
      * @return list<array{pageUrlId: int, count: int, change: int}>
      */
-    private function trendingPages(array $pages, array $previousPages, int $limit): array
+    private function trendingPages(array $pages, ?array $previousPages, int $limit): array
     {
-        if ($previousPages === []) {
+        if ($previousPages === null) {
             return [];
         }
 

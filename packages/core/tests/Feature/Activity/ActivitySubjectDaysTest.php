@@ -447,6 +447,56 @@ it('shows no trending pages while part of the previous period is unknown', funct
     expect($trending())->toBe([['pageUrlId' => (int) $about, 'count' => 5, 'change' => 4]]);
 });
 
+it('trends a page that gained views after a period counted in full with none', function (): void {
+    CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+    enableActivityCollection();
+    $language = Language::factory()->createOne(['code' => 'en']);
+    $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
+    $about = (string) PageUrl::factory()->page(Page::factory()->site($site)->createOne())->language($language)->site($site)->createOne()->getKey();
+
+    // The 17th to the 19th were rolled up and nobody came; the 20th brings five views.
+    foreach (['2026-11-17', '2026-11-18', '2026-11-19'] as $day) {
+        resolve(RollupActivitySubjectDaysAction::class)->execute($day);
+    }
+
+    recordSubject($site, ActivityBucketSubjectEnum::PageView, $about, '2026-11-20 09:00:00', 5);
+
+    expect(resolve(ReadActivityRangeAction::class)->execute(
+        [(int) $site->getKey()],
+        'en',
+        CarbonImmutable::parse('2026-11-19 00:00:00 UTC'),
+        CarbonImmutable::parse('2026-11-20 00:00:00 UTC'),
+        10,
+    )->trendingPages)->toBe([['pageUrlId' => (int) $about, 'count' => 5, 'change' => 5]]);
+});
+
+it('shows no trending pages while part of the period itself is unknown', function (): void {
+    CarbonImmutable::setTestNow('2026-11-22 10:00:00 UTC');
+    enableActivityCollection();
+    $language = Language::factory()->createOne(['code' => 'en']);
+    $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
+    $about = (string) PageUrl::factory()->page(Page::factory()->site($site)->createOne())->language($language)->site($site)->createOne()->getKey();
+    recordSubject($site, ActivityBucketSubjectEnum::PageView, $about, '2026-11-18 09:00:00');
+
+    // The period before, the 17th to the 19th, is rolled up whole.
+    foreach (['2026-11-17', '2026-11-18', '2026-11-19', '2026-11-21'] as $day) {
+        resolve(RollupActivitySubjectDaysAction::class)->execute($day);
+    }
+
+    // A lower retention given to the prune once removed every bucket held, so the 20th, inside
+    // the period and never rolled up, can no longer be counted.
+    ActivityBucket::query()->delete();
+    recordSubject($site, ActivityBucketSubjectEnum::PageView, $about, '2026-11-22 09:00:00', 5);
+
+    expect(resolve(ReadActivityRangeAction::class)->execute(
+        [(int) $site->getKey()],
+        'en',
+        CarbonImmutable::parse('2026-11-20 00:00:00 UTC'),
+        CarbonImmutable::parse('2026-11-22 00:00:00 UTC'),
+        10,
+    )->trendingPages)->toBe([]);
+});
+
 it('prunes daily page and click rows with the other daily rollups', function (): void {
     CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
     $site = Site::factory()->createOne();

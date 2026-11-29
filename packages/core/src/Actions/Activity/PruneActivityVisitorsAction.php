@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Activity;
 
-use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityVisitor;
-use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use DateTimeInterface;
@@ -31,26 +29,23 @@ final class PruneActivityVisitorsAction
             return $query->count();
         }
 
-        $daysWithRows = $query
+        $daysWithRows = (clone $query)
             ->distinct()
             ->pluck('day')
             ->map($this->normalizeDay(...))
             ->values()
             ->all();
 
-        if ($daysWithRows !== []) {
-            $completedDays = array_values(array_filter(
-                $daysWithRows,
-                fn (string $day): bool => MetricCollectionRun::query()
-                    ->where('owner_package', ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE)
-                    ->where('collector_key', ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY)
-                    ->where('status', MetricCollectionRunStatus::Completed)
-                    ->whereDate('day', $day)
-                    ->exists(),
-            ));
+        // A day's markers go only once a rollup from the whole day has counted its site figure
+        // too, so a day rolled up before that figure existed is counted again first.
+        $counted = $this->retention->wholeDaysCounted(
+            ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE,
+            ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY,
+            $daysWithRows,
+            ActivityVisitorsDailyMetricsCollector::WATERMARK_PREFIX,
+        );
 
-            throw_if(array_diff($daysWithRows, $completedDays) !== [], RuntimeException::class, 'Activity visitors were not pruned because one or more expired days lack a completed daily rollup.');
-        }
+        throw_if(array_diff($daysWithRows, $counted) !== [], RuntimeException::class, 'Activity visitors were not pruned because one or more expired days have not been rolled up since the day ended. Run capell:activity:rollup, which rolls up every held day still missing one.');
 
         return $query->delete();
     }

@@ -14,6 +14,7 @@ use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityMaintenanceLock;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
@@ -45,6 +46,7 @@ final class RollupActivityMetricsCommand extends Command
         RollupActivitySubjectDaysAction $subjects,
         FoldRareActivitySourcesAction $sources,
         ActivityRawRetention $retention,
+        ActivityMaintenanceLock $lock,
     ): int {
         try {
             if (! $settings->collectionEnabled()) {
@@ -53,63 +55,93 @@ final class RollupActivityMetricsCommand extends Command
                 return self::SUCCESS;
             }
 
-            $collectors->register(ActivityBucketsDailyMetricsCollector::class);
-            $collectors->register(ActivityVisitorsDailyMetricsCollector::class);
             $dayOption = $this->option('day');
             $dayGiven = is_string($dayOption) && $dayOption !== '';
             $day = $dayGiven
                 ? $dayOption
                 : CarbonImmutable::now('UTC')->subDay()->toDateString();
-            $scopes = $this->scopes();
-            $days = $dayGiven ? [$day => self::ROLLUPS] : $this->daysToRollUp($day, $retention);
-            $points = 0;
-            $subjectRows = 0;
-            $failures = [];
+            $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $day, 'UTC');
 
-            // A day that fails is reported and the rest still run, so one bad day never stops
-            // the nights after it.
-            foreach ($days as $rollupDay => $rollups) {
-                $metricCollectors = array_values(array_diff($rollups, [self::SUBJECTS]));
+            if (! $parsed instanceof CarbonImmutable || $parsed->format('Y-m-d') !== $day) {
+                $this->error(sprintf('%s is not a day in YYYY-MM-DD form, so nothing was rolled up.', $day));
 
-                try {
-                    if ($metricCollectors !== []) {
-                        $points += $rollup->execute(day: $rollupDay, scopes: $scopes, collectorKeys: $metricCollectors);
-                        // The metrics rollup records a collector that fails, or refuses a day,
-                        // as a failed run and carries on, so its reason is read back here.
-                        $failures = [...$failures, ...$this->failedRuns($rollupDay, $metricCollectors)];
-                    }
-
-                } catch (Throwable $throwable) {
-                    $failures[] = sprintf('%s: %s', $rollupDay, $throwable->getMessage());
-                }
-
-                try {
-                    if (in_array(self::SUBJECTS, $rollups, true)) {
-                        $subjectRows += $subjects->execute($rollupDay);
-                    }
-                } catch (Throwable $throwable) {
-                    $failures[] = sprintf('%s %s: %s', $rollupDay, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $throwable->getMessage());
-                }
+                return self::FAILURE;
             }
 
-            $this->info(sprintf('Rolled up %d activity metric point(s) and %d page and click count(s) over %d day(s).', $points, $subjectRows, count($days)));
+            $open = ActivityRawRetention::openDayRefusal($day);
 
-            try {
-                $this->info(sprintf('Counted %d rare arrival source name(s) as other.', $sources->execute()));
-            } catch (Throwable $throwable) {
-                $failures[] = 'Arrival sources: ' . $throwable->getMessage();
+            if ($open !== null) {
+                $this->error($open);
+
+                return self::FAILURE;
             }
 
-            foreach ($failures as $failure) {
-                $this->error($failure);
-            }
-
-            return $failures === [] ? self::SUCCESS : self::FAILURE;
+            // The prunes take the same lock, so none removes a day while it is being counted.
+            return $lock->run(fn (): int => $this->rollUp($collectors, $rollup, $subjects, $sources, $retention, $day, $dayGiven));
         } catch (Throwable $throwable) {
             $this->error($throwable->getMessage());
 
             return self::FAILURE;
         }
+    }
+
+    private function rollUp(
+        MetricCollectorRegistry $collectors,
+        RollupDailyMetricsAction $rollup,
+        RollupActivitySubjectDaysAction $subjects,
+        FoldRareActivitySourcesAction $sources,
+        ActivityRawRetention $retention,
+        string $day,
+        bool $dayGiven,
+    ): int {
+        $collectors->register(ActivityBucketsDailyMetricsCollector::class);
+        $collectors->register(ActivityVisitorsDailyMetricsCollector::class);
+
+        $scopes = $this->scopes();
+        $days = $dayGiven ? [$day => self::ROLLUPS] : $this->daysToRollUp($day, $retention);
+        $points = 0;
+        $subjectRows = 0;
+        $failures = [];
+
+        // A day that fails is reported and the rest still run, so one bad day never stops
+        // the nights after it.
+        foreach ($days as $rollupDay => $rollups) {
+            $metricCollectors = array_values(array_diff($rollups, [self::SUBJECTS]));
+
+            try {
+                if ($metricCollectors !== []) {
+                    $points += $rollup->execute(day: $rollupDay, scopes: $scopes, collectorKeys: $metricCollectors);
+                    // The metrics rollup records a collector that fails, or refuses a day,
+                    // as a failed run and carries on, so its reason is read back here.
+                    $failures = [...$failures, ...$this->failedRuns($rollupDay, $metricCollectors)];
+                }
+
+            } catch (Throwable $throwable) {
+                $failures[] = sprintf('%s: %s', $rollupDay, $throwable->getMessage());
+            }
+
+            try {
+                if (in_array(self::SUBJECTS, $rollups, true)) {
+                    $subjectRows += $subjects->execute($rollupDay);
+                }
+            } catch (Throwable $throwable) {
+                $failures[] = sprintf('%s %s: %s', $rollupDay, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $throwable->getMessage());
+            }
+        }
+
+        $this->info(sprintf('Rolled up %d activity metric point(s) and %d page and click count(s) over %d day(s).', $points, $subjectRows, count($days)));
+
+        try {
+            $this->info(sprintf('Counted %d rare arrival source name(s) as other.', $sources->execute()));
+        } catch (Throwable $throwable) {
+            $failures[] = 'Arrival sources: ' . $throwable->getMessage();
+        }
+
+        foreach ($failures as $failure) {
+            $this->error($failure);
+        }
+
+        return $failures === [] ? self::SUCCESS : self::FAILURE;
     }
 
     /**
@@ -130,10 +162,11 @@ final class RollupActivityMetricsCommand extends Command
 
     /**
      * The day asked for, with every rollup, and any earlier day whose raw activity is still held
-     * but which has no completed run of one of the rollups, with just the ones it lacks: the
-     * days held when a rollup was added, or a night whose rollup failed. The prunes refuse
-     * those days until they are done. A rollup the day already has is not run again, so the
-     * catch-up never meets the refusal to recompute a day whose raw rows are going.
+     * but which has no run of one of the rollups that counted the whole day, with just the ones
+     * it lacks: the days held when a rollup was added, a night whose rollup failed, a day rolled
+     * up before it was over, or a visitor day rolled up before the site figure existed. The
+     * prunes refuse those days until they are done. A rollup the day already has is not run
+     * again, so the catch-up never meets the refusal to recompute a day whose raw rows are going.
      *
      * @return array<string, list<string>>
      */
@@ -149,11 +182,13 @@ final class RollupActivityMetricsCommand extends Command
         $days = [$day => self::ROLLUPS];
 
         foreach ([
-            self::BUCKETS => $heldBucketDays,
-            self::SUBJECTS => $heldBucketDays,
-            self::VISITORS => $heldVisitorDays,
-        ] as $rollup => $heldDays) {
-            foreach (array_diff($heldDays, $this->completedDays($rollup, $heldDays)) as $missing) {
+            self::BUCKETS => [$heldBucketDays, null],
+            self::SUBJECTS => [$heldBucketDays, null],
+            self::VISITORS => [$heldVisitorDays, ActivityVisitorsDailyMetricsCollector::WATERMARK_PREFIX],
+        ] as $rollup => [$heldDays, $watermarkPrefix]) {
+            [$owner, $collector] = explode(':', $rollup, 2);
+
+            foreach (array_diff($heldDays, $retention->wholeDaysCounted($owner, $collector, $heldDays, $watermarkPrefix)) as $missing) {
                 $days[$missing] = [...$days[$missing] ?? [], $rollup];
             }
         }
@@ -161,27 +196,6 @@ final class RollupActivityMetricsCommand extends Command
         ksort($days);
 
         return $days;
-    }
-
-    /**
-     * @param  list<string>  $heldDays
-     * @return list<string>
-     */
-    private function completedDays(string $rollup, array $heldDays): array
-    {
-        if ($heldDays === []) {
-            return [];
-        }
-
-        [$owner, $collector] = explode(':', $rollup, 2);
-
-        return $this->days(MetricCollectionRun::query()
-            ->where('owner_package', $owner)
-            ->where('collector_key', $collector)
-            ->where('status', MetricCollectionRunStatus::Completed)
-            ->whereDate('day', '>=', min($heldDays))
-            ->pluck('day')
-            ->all());
     }
 
     /**

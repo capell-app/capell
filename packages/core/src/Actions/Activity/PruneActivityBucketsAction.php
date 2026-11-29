@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Activity;
 
-use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityBucket;
-use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use DateTimeInterface;
@@ -27,7 +25,7 @@ final class PruneActivityBucketsAction
             return $query->count();
         }
 
-        $daysWithRows = $query
+        $daysWithRows = (clone $query)
             ->select(DB::raw('DATE(bucket_started_at) AS activity_day'))
             ->distinct()
             ->pluck('activity_day')
@@ -35,29 +33,16 @@ final class PruneActivityBucketsAction
             ->values()
             ->all();
 
-        if ($daysWithRows !== []) {
-            // A day's buckets go only once both its daily totals and its page and click counts
-            // are rolled up, so nothing is lost that a report still needs.
-            $completedDays = array_values(array_filter(
-                $daysWithRows,
-                fn (string $day): bool => $this->rolledUp($day, ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE, ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY)
-                    && $this->rolledUp($day, RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY),
-            ));
+        // A day's buckets go only once both its daily totals and its page and click counts are
+        // rolled up from the whole day, so nothing is lost that a report still needs.
+        $counted = array_intersect(
+            $this->retention->wholeDaysCounted(ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE, ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY, $daysWithRows),
+            $this->retention->wholeDaysCounted(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $daysWithRows),
+        );
 
-            throw_if(array_diff($daysWithRows, $completedDays) !== [], RuntimeException::class, 'Activity buckets were not pruned because one or more expired days lack a completed daily rollup. Run capell:activity:rollup, which rolls up every held day still missing one.');
-        }
+        throw_if(array_diff($daysWithRows, $counted) !== [], RuntimeException::class, 'Activity buckets were not pruned because one or more expired days have not been rolled up since the day ended. Run capell:activity:rollup, which rolls up every held day still missing one.');
 
         return $query->delete();
-    }
-
-    private function rolledUp(string $day, string $ownerPackage, string $collectorKey): bool
-    {
-        return MetricCollectionRun::query()
-            ->where('owner_package', $ownerPackage)
-            ->where('collector_key', $collectorKey)
-            ->where('status', MetricCollectionRunStatus::Completed)
-            ->whereDate('day', $day)
-            ->exists();
     }
 
     private function normalizeDay(mixed $day): string

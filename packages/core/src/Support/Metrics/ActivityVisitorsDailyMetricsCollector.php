@@ -59,6 +59,13 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
 
     public const string SITE_UNIQUE_VISITORS_METRIC = 'site_unique_visitors';
 
+    /**
+     * The watermark of a run that counted the site figure too. A run from before that figure
+     * existed has the `activity-visitor` prefix, so the nightly catch-up counts its day again
+     * from the markers, and the prune keeps them until it has.
+     */
+    public const string WATERMARK_PREFIX = 'activity-visitor-site';
+
     public function __construct(private readonly ActivityRawRetention $retention) {}
 
     /** @return list<MetricDefinitionData> */
@@ -87,9 +94,9 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
             );
         }
 
-        // A day whose markers are gone keeps its stored counts: counting what is left would
-        // replace them with nothing.
-        $refusal = $this->retention->visitorRecomputeRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+        // A day that is not over is not counted, and a day whose markers are gone keeps its
+        // stored counts: counting what is left would replace them with nothing.
+        $refusal = $this->retention->visitorRollupRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
 
         if ($refusal !== null) {
             return new MetricCollectionResultData(
@@ -146,7 +153,7 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
             day: $day,
             coveredScopes: $scopes,
             samples: $samples,
-            sourceWatermark: 'activity-visitor:' . ($maxSeenAt ?? 'empty'),
+            sourceWatermark: self::WATERMARK_PREFIX . ':' . ($maxSeenAt ?? 'empty'),
             sourceChecksum: hash('sha256', json_encode($checksum, JSON_THROW_ON_ERROR)),
             reason: null,
         );

@@ -73,9 +73,9 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
             );
         }
 
-        // A day whose buckets are gone keeps its stored totals: counting what is left would
-        // replace them with nothing.
-        $refusal = $this->retention->bucketRecomputeRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+        // A day that is not over is not counted, and a day whose buckets are gone keeps its
+        // stored totals: counting what is left would replace them with less.
+        $refusal = $this->retention->bucketRollupRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
 
         if ($refusal !== null) {
             return new MetricCollectionResultData(

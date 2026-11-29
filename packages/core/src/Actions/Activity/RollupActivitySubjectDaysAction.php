@@ -29,8 +29,9 @@ use Throwable;
  * busiest first. The rest count under {@see ActivitySource::OTHER}, so the day's total stays true.
  *
  * Running a day again gives the same rows: the counts are written, never added to, and a name
- * the day no longer holds is removed. A day already rolled up whose buckets the prune has
- * removed is refused, so its stored rows are kept ({@see ActivityRawRetention}).
+ * the day no longer holds is removed. A day that is not over is refused, and so is a day already
+ * rolled up whose buckets the prune has removed, so its stored rows are kept
+ * ({@see ActivityRawRetention}).
  */
 final class RollupActivitySubjectDaysAction
 {
@@ -71,7 +72,7 @@ final class RollupActivitySubjectDaysAction
         throw_if(! $start instanceof CarbonImmutable || $start->format('Y-m-d') !== $day, InvalidArgumentException::class, 'Activity rollup day must use YYYY-MM-DD.');
 
         $startedAt = CarbonImmutable::now('UTC');
-        $refusal = $this->retention->bucketRecomputeRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+        $refusal = $this->retention->bucketRollupRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
 
         if ($refusal !== null) {
             $this->storeRun->execute(

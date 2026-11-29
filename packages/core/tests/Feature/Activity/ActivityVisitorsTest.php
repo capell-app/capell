@@ -136,10 +136,11 @@ it('refuses to prune visitor days that have no completed rollup', function (): v
         'day' => $expired->toDateString(),
         'definition_hash' => str_repeat('c', 64),
         'status' => MetricCollectionRunStatus::Completed,
-        'source_watermark' => 'activity-visitor:empty',
+        'source_watermark' => ActivityVisitorsDailyMetricsCollector::WATERMARK_PREFIX . ':empty',
         'source_checksum' => str_repeat('d', 64),
-        'started_at' => $expired,
-        'completed_at' => $expired,
+        // Rolled up the night after the day, as the scheduler does.
+        'started_at' => $expired->addDay(),
+        'completed_at' => $expired->addDay(),
     ]);
 
     expect(resolve(PruneActivityVisitorsAction::class)->execute())->toBe(1)
