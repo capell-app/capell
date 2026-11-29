@@ -11,8 +11,7 @@ namespace Capell\Core\Support\Activity;
  * visible text can hold personal data, so link text and labels are never sent or stored.
  * The counter runs without consent, so the server keeps only names a genuine beacon sends:
  * - the path of one of the site's own pages (`/pricing`); any other same-site link is `link`;
- * - an outside link's hostname (`external:example.com`): lowercase letters, digits, hyphens
- *   and dots, each label at most 63 characters and the whole host at most 253;
+ * - an outside link's hostname (`external:example.com`), as {@see ActivityHostName} stores it;
  * - a `data-capell-track` slug from theme or template markup (`track:hero-signup`), in the
  *   format of {@see self::TRACK_LABEL_PATTERN};
  * - `button`, `link`, `mailto` or `tel`, which keep no address or number.
@@ -39,11 +38,9 @@ final class ActivityClickSubject
      */
     public const string TRACK_LABEL_PATTERN = '(?=[a-z0-9-]*[a-z])[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?';
 
-    private const string HOST_LABEL = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
-
     private const string NAME_PATTERN = '~\A(?:'
         . '/[A-Za-z0-9\-._\~%!$&\'()*+,;=:@/]{0,119}'
-        . '|external:(?=[a-z0-9.-]{1,253}\z)' . self::HOST_LABEL . '(?:\.' . self::HOST_LABEL . ')*'
+        . '|external:' . ActivityHostName::PATTERN
         . '|track:' . self::TRACK_LABEL_PATTERN
         . '|button|link|mailto|tel'
         . ')\z~';

@@ -16,6 +16,7 @@ final class DashboardAnalyticsSnapshotData extends Data
      * @param  list<array{url: string, count: int, change: int}>  $trendingPages
      * @param  list<array{term: string, count: int}>  $topSearchTerms
      * @param  list<array{page: string, name: string, label: string, count: int}>  $topClicks
+     * @param  list<array{type: string, name: string, label: string, count: int}>  $topSources
      * @param  list<array{label: string, count: int, at: string}>  $recentActivity
      */
     public function __construct(
@@ -38,6 +39,8 @@ final class DashboardAnalyticsSnapshotData extends Data
         public readonly ?CarbonImmutable $freshThrough = null,
         public readonly bool $collecting = false,
         public readonly DashboardAnalyticsAvailabilityEnum $availability = DashboardAnalyticsAvailabilityEnum::Available,
+        public readonly int $liveViews = 0,
+        public readonly array $topSources = [],
     ) {}
 
     public function isAvailable(): bool

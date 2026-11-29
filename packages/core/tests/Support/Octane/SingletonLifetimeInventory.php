@@ -39,6 +39,7 @@ use Capell\Core\EventSourcing\Rollback\RollbackValidatorRegistry;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
 use Capell\Core\Models\Concerns\ExtensibleModel;
 use Capell\Core\Models\ExtensionQuarantine;
+use Capell\Core\Support\Activity\RootZoneTopLevelDomains;
 use Capell\Core\Support\Assets\VendorAssetConditionRegistry;
 use Capell\Core\Support\BlueprintSubjectRegistry;
 use Capell\Core\Support\Cache\CacheDependencyRegistry;
@@ -290,6 +291,7 @@ final class SingletonLifetimeInventory
             DemoPackageAction::class => 'The static process factory is a test-only override with an explicit reset API; production operations never populate it.',
             InstallDeveloperToolingAction::class => 'Static collaborators and paths are test-only overrides with explicit reset APIs; production operations never populate them.',
             RequirePackageAction::class => 'The static process factory is a test-only override with an explicit reset API; production operations never populate it.',
+            RootZoneTopLevelDomains::class => 'Keyed by the path of the bundled, read-only root zone file: the parsed list, or the time to retry a file that failed to load. Neither depends on a request, tenant or user, so one request never answers for another. The once-an-hour report throttle lives in the cache, not in a static.',
         ];
     }
 

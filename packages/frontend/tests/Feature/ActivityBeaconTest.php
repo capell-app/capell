@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
+use Capell\Core\Actions\Activity\RecordActivitySourceAction;
 use Capell\Core\Actions\Activity\RecordActivityVisitorAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\ConsentDecision;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\ActivitySourceDay;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -16,14 +18,19 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityClickSubject;
+use Capell\Core\Support\Activity\RootZoneTopLevelDomains;
 use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Frontend\Http\Controllers\ActivityBeaconController;
 use Capell\Frontend\Support\Http\CrawlerDetector;
 use Capell\Frontend\Support\Routing\ReservedFrontendPathRegistry;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\RateLimiter;
 
 function makeActivityBeaconControllerForTest(bool $enabled = true, ?ConsentDecisionProvider $consent = null): ActivityBeaconController
@@ -60,6 +67,7 @@ function makeActivityBeaconControllerForTest(bool $enabled = true, ?ConsentDecis
         new CrawlerDetector,
         $consent ?? resolve(ConsentDecisionProvider::class),
         resolve(ConsentSettings::class),
+        resolve(RecordActivitySourceAction::class),
     );
 }
 
@@ -159,11 +167,11 @@ it('records one visitor row alongside the page view and none when a gate refuses
     expect(ActivityVisitor::query()->count())->toBe(1);
 });
 
-function activityBeaconPageForTest(): void
+function activityBeaconPageForTest(string $domain = 'localhost'): void
 {
     $language = Language::factory()->createOne(['code' => 'en']);
     $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
-    SiteDomain::factory()->default()->site($site)->language($language)->create();
+    SiteDomain::factory()->default()->site($site)->language($language)->create(['domain' => $domain]);
     $page = Page::factory()->site($site)->createOne();
     PageUrl::factory()->page($page)->language($language)->site($site)->state(['url' => '/about'])->create();
 }
@@ -420,6 +428,268 @@ it('counts clicks under the same consent rules as page views', function (string 
 })->with([
     'granted' => ['granted', false, null, true],
     'granted with Global Privacy Control' => ['granted', true, 'HTTP_SEC_GPC', false],
+    'undecided under the counter' => ['undecided', true, null, true],
+    'undecided without the counter' => ['undecided', false, null, false],
+    'denied' => ['denied', true, null, false],
+]);
+
+function activitySourceRequestForTest(array $source, ?string $header = null, string $type = 'page_view', string $host = 'localhost'): Request
+{
+    $server = ['REMOTE_ADDR' => '203.0.113.50', 'HTTP_USER_AGENT' => 'Mozilla/5.0'] + ($header === null ? [] : [$header => '1']);
+    $payload = ['type' => $type, 'path' => '/about', 'source' => $source] + ($type === 'click' ? ['names' => ['button']] : []);
+
+    return Request::create('http://' . $host . '/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, $payload, server: $server);
+}
+
+/** @return array<string, int> */
+function activitySourceCountsForTest(): array
+{
+    return ActivitySourceDay::query()
+        ->orderBy('source_key')
+        ->get()
+        ->mapWithKeys(fn (ActivitySourceDay $day): array => [$day->source_type->value . ' ' . $day->source_key => $day->count])
+        ->all();
+}
+
+it('counts where a visit arrived from alongside its page view, as a hostname and campaign only', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    $source = [
+        'referrer' => 'News.Example.com',
+        'utm_source' => 'Newsletter',
+        'utm_medium' => 'email',
+        'utm_campaign' => 'Autumn   Sale',
+    ];
+
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+
+    $day = ActivitySourceDay::query()->firstOrFail();
+
+    expect(activitySourceCountsForTest())->toBe([
+        'referrer news.example.com' => 2,
+        'campaign newsletter|email|autumn sale' => 2,
+    ])
+        ->and($day->site_id)->toBe(Site::query()->value('id'))
+        ->and($day->language)->toBe('en')
+        ->and($day->day->toDateString())->toBe(now('UTC')->toDateString());
+});
+
+it('counts a source posted to the activity route as the beacon sends it', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+
+    $this->withHeaders(['User-Agent' => 'Mozilla/5.0'])
+        ->postJson('http://localhost/_capell/activity', [
+            'type' => 'page_view',
+            'path' => '/about',
+            'source' => ['referrer' => 'news.example.com', 'utm_source' => 'Newsletter', 'utm_medium' => 'email'],
+        ])
+        ->assertNoContent();
+
+    expect(activitySourceCountsForTest())->toBe([
+        'referrer news.example.com' => 1,
+        'campaign newsletter|email|' => 1,
+    ]);
+});
+
+it('reports a broken root zone list once and still counts the page view, its campaign and the visitor', function (string $contents): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, $contents);
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+    $source = ['referrer' => 'news.example.com', 'utm_source' => 'newsletter'];
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(1);
+    expect(ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::PageView)->sum('count'))->toEqual(2)
+        ->and(ActivityVisitor::query()->exists())->toBeTrue()
+        ->and(activitySourceCountsForTest())->toBe(['campaign newsletter||' => 2]);
+})->with([
+    'it throws' => ['<?php throw new RuntimeException("Broken list");'],
+    'it is not a list of names' => ['<?php return ["com" => true];'],
+    'it is empty' => ['<?php return [];'],
+]);
+
+it('reports a broken root zone list once an hour, not on every PHP-FPM request', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, '<?php throw new RuntimeException("Broken list");');
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+    $source = ['referrer' => 'news.example.com'];
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+        startFreshPhpRequestForTest();
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+
+        Exceptions::assertReportedCount(1);
+
+        $this->travel(RootZoneTopLevelDomains::RETRY_SECONDS + 1)->seconds();
+        startFreshPhpRequestForTest();
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(2);
+    expect(ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::PageView)->sum('count'))->toEqual(3)
+        ->and(activitySourceCountsForTest())->toBe([]);
+});
+
+it('reports a broken root zone list and still counts the page view while the cache is down', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    // A cache store that is down for this class's report key only, so nothing else on the
+    // request path is affected.
+    Cache::extend('root-zone-outage', fn (): Repository => Cache::repository(new class extends ArrayStore
+    {
+        public function add(string $key, mixed $value, int $seconds): bool
+        {
+            throw_if(str_starts_with($key, 'capell:root-zone-tlds:'), RuntimeException::class, 'Cache is down');
+
+            if ($this->get($key) !== null) {
+                return false;
+            }
+
+            return $this->put($key, $value, $seconds);
+        }
+    }));
+    config(['cache.stores.root-zone-outage' => ['driver' => 'root-zone-outage'], 'cache.default' => 'root-zone-outage']);
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, '<?php throw new RuntimeException("Broken list");');
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => 'news.example.com', 'utm_source' => 'newsletter']));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(1);
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Broken list');
+    expect(ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::PageView)->sum('count'))->toEqual(1)
+        ->and(activitySourceCountsForTest())->toBe(['campaign newsletter||' => 1]);
+});
+
+it('picks up a repaired root zone list in a long-lived process after the retry interval', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, '<?php return [];');
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+    $source = ['referrer' => 'news.example.com'];
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+        file_put_contents($list, "<?php return ['com'];");
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+
+        expect(activitySourceCountsForTest())->toBe([]);
+
+        $this->travel(RootZoneTopLevelDomains::RETRY_SECONDS + 1)->seconds();
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(1);
+    expect(activitySourceCountsForTest())->toBe(['referrer news.example.com' => 1]);
+});
+
+// A test that breaks a list must not leave it broken for the tests after it.
+afterEach(function (): void {
+    startFreshPhpRequestForTest();
+});
+
+/** PHP-FPM starts every request with empty statics; reset the lists read in this process. */
+function startFreshPhpRequestForTest(): void
+{
+    foreach (['loaded', 'brokenUntil'] as $property) {
+        new ReflectionProperty(RootZoneTopLevelDomains::class, $property)->setValue(null, []);
+    }
+}
+
+it('does not count the site itself as where a visit came from', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest('example.org');
+    $site = Site::query()->firstOrFail();
+    SiteDomain::factory()->site($site)->language($site->language)->create(['domain' => 'shop.example.com']);
+
+    foreach (['example.org', 'www.example.org', 'EXAMPLE.ORG', 'shop.example.com', 'www.shop.example.com'] as $referrer) {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => $referrer], host: 'example.org'));
+    }
+
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => 'partner.example.com'], host: 'example.org'));
+
+    expect(activitySourceCountsForTest())->toBe(['referrer partner.example.com' => 1]);
+});
+
+it('stores no source value the source rules drop or that a genuine beacon could not send', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+
+    foreach ([
+        ['referrer' => 'news.example.com/story?id=12345'],
+        ['referrer' => '192.168.1.20'],
+        ['referrer' => 'janes-macbook'],
+        ['referrer' => 'jane-laptop.local'],
+        ['referrer' => 'wiki.corp'],
+        ['referrer' => '10.0.0.5.nip.io'],
+        ['referrer' => 'jane@example.com'],
+        ['referrer' => 'news.example.com:8080'],
+        ['referrer' => ['news.example.com']],
+        ['utm_source' => 'jane.smith@example.com', 'utm_campaign' => 'autumn'],
+        ['utm_source' => 'https://example.com/?ref=jane'],
+        ['utm_source' => '+44 7700 900123'],
+        ['utm_source' => 'order 12345'],
+        ['utm_source' => 'a1b2c3d4e5f6g7h8i9j0'],
+        ['utm_source' => str_repeat('a', 61)],
+        ['utm_source' => 'news<script>'],
+        ['utm_medium' => 'email', 'utm_campaign' => 'autumn'],
+    ] as $source) {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    }
+
+    // A usable source keeps its campaign while a dropped part is recorded as empty.
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest([
+        'utm_source' => 'newsletter',
+        'utm_medium' => 'jane@example.com',
+        'utm_campaign' => 'customer 1234567',
+    ]));
+
+    expect(activitySourceCountsForTest())->toBe(['campaign newsletter||' => 1]);
+});
+
+it('counts where a visit came from under the same consent rules as its page view, and never for a click', function (string $decision, bool $counter, ?string $header, bool $counted): void {
+    config([
+        'capell.privacy.consent.defaults.analytics' => $decision,
+        'capell.privacy.first_party_counter' => $counter,
+    ]);
+    activityBeaconPageForTest();
+    $source = ['referrer' => 'news.example.com', 'utm_source' => 'newsletter'];
+
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source, $header));
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source, $header, 'click'));
+
+    expect(ActivitySourceDay::query()->sum('count'))->toEqual($counted ? 2 : 0)
+        ->and(ActivitySourceDay::query()->count())->toBe($counted ? 2 : 0);
+})->with([
+    'granted' => ['granted', false, null, true],
+    'granted with Global Privacy Control' => ['granted', true, 'HTTP_SEC_GPC', false],
+    'granted with Do Not Track' => ['granted', true, 'HTTP_DNT', false],
     'undecided under the counter' => ['undecided', true, null, true],
     'undecided without the counter' => ['undecided', false, null, false],
     'denied' => ['denied', true, null, false],

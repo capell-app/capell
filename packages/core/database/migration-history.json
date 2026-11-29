@@ -23,6 +23,14 @@
             "f5831d7da58f37e85aa2d6b5e62c23c0e5576f55f41a2b577cf12790fe06f20c"
         ]
     },
+    "create_activity_source_days_table": {
+        "names": [
+            "2026_11_29_000010_create_activity_source_days_table"
+        ],
+        "sha256": [
+            "070a78dbd957bf1d4d3fdc473e087b2224396b18a9cfd6e1c3af915b99bd400f"
+        ]
+    },
     "create_activity_visitors_table": {
         "names": [
             "2026_08_18_000001_create_activity_visitors_table"

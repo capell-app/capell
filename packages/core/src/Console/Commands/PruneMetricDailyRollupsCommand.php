@@ -12,7 +12,7 @@ final class PruneMetricDailyRollupsCommand extends Command
 {
     protected $signature = 'capell:metrics:prune {--days= : Retention window in days} {--pretend : Report rows without deleting them}';
 
-    protected $description = 'Prune expired daily metric rollups and their provenance runs.';
+    protected $description = 'Prune expired daily metric rollups, their provenance runs and daily source counts.';
 
     public function handle(PruneMetricDailyRollupsAction $action): int
     {
@@ -20,7 +20,7 @@ final class PruneMetricDailyRollupsCommand extends Command
             $days = $this->option('days');
             $days = is_string($days) && $days !== '' ? (int) $days : null;
             $count = $action->execute($days, (bool) $this->option('pretend'));
-            $this->info(sprintf('%s %d daily metric rollup row(s).', $this->option('pretend') ? 'Would prune' : 'Pruned', $count));
+            $this->info(sprintf('%s %d daily metric rollup and source row(s).', $this->option('pretend') ? 'Would prune' : 'Pruned', $count));
 
             return self::SUCCESS;
         } catch (Throwable $throwable) {
