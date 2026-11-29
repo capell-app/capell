@@ -39,6 +39,7 @@ return [
     'import_owner_not_permitted' => 'This import row was not written because the person who started the import can no longer import these records on that site. Ask an administrator to restore the permission, then start the import again.',
     'import_owner_not_admitted' => 'This import row was not written because the person who started the import can no longer use that admin panel. Ask an administrator to restore access, then start the import again.',
     'transfer_origin_unknown' => 'This download cannot be served because Capell has no record of the admin panel it was started in, or that panel is no longer available. Run the export or import again from the panel you use, then download the new file.',
+    'transfer_sign_in_required' => 'Sign in to the Capell admin to download this file. This site has no admin sign-in page, so open the download from the panel you started it in.',
     'upgrade_livewire_snapshot_routes' => 'Regenerate stored public pages so their interactive components keep working',
     'upgrade_livewire_snapshot_routes_failed' => 'Stored public pages were not all regenerated, so some visitors still receive pages whose interactive components answer "page expired". Output: :output Finish the refresh, then run the upgrade again: :commands',
     'upgrade_livewire_snapshot_routes_edge_unready' => 'Stored public pages were not regenerated, because the edge cache cannot be purged and would keep serving the old pages. Output: :output Fix the edge purge configuration, then run the upgrade again: :commands',

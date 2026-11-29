@@ -72,13 +72,13 @@ final class InstalledPanelRuntimeRouteCacheTest extends AdminTestCase
         $this->get('/runtime-unmarked-closure/AB.svg')->assertStatus(503);
     }
 
-    /** Filament's global export download keeps sending visitors to the originating panel once cached. */
+    /** Filament's global export download keeps sending signed-in visitors to the originating panel once cached. */
     public function test_a_cached_global_export_download_is_sent_to_the_originating_panel(): void
     {
         DB::table(TableName::resolve('admin_transfer_origins'))->insert(['transfer_type' => 'export', 'transfer_key' => '7', 'panel' => 'admin', 'host' => 'localhost']);
         $this->cacheRoutes();
 
-        $this->get(route('filament.exports.download', ['export' => 7, 'format' => 'csv']))
+        $this->actingAs($this->createUser())->get(route('filament.exports.download', ['export' => 7, 'format' => 'csv']))
             ->assertRedirectContains('//localhost/admin/capell/exports/7/download');
     }
 

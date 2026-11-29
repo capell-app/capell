@@ -56,9 +56,10 @@ final class InstalledPanelRuntimeForeignDefaultPanelTest extends AdminTestCase
         $request->setRouteResolver($resolver ?? static fn (): null => null);
         $url = route('filament.exports.download', ['export' => $export]);
 
-        $download = (string) $this->get($url)->assertRedirectContains('/admin/')->headers->get('Location');
-        $this->get($download)->assertRedirect('/admin/login');
-        $this->actingAs($user)->get($download)->assertForbidden();
+        // A signed-out visitor signs in to the Capell panel, not the foreign default one.
+        $this->get($url)->assertRedirect('/admin/login');
+        $download = (string) $this->actingAs($user)->get($url)->assertRedirectContains('/admin/capell/exports/')->headers->get('Location');
+        $this->get($download)->assertForbidden();
     }
 
     /** @return list<class-string> */

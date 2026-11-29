@@ -38,16 +38,16 @@ final class InstalledPanelRuntimeOwnershipTest extends AdminTestCase
 
     /**
      * Filament's global export download is served by the panel the export was started in, which runs
-     * that panel's authentication.
+     * that panel's authentication. A signed-out visitor signs in before the export is looked up.
      */
     public function test_the_global_export_download_runs_the_originating_panel_authentication(): void
     {
         [$user, $url] = $this->ownExport();
 
-        $download = $this->get($url)->assertRedirectContains('/admin/')->headers->get('Location');
-        $this->get((string) $download)->assertRedirect('/admin/login');
+        $this->get($url)->assertRedirect('/admin/login');
+        $download = $this->actingAs($user)->get($url)->assertRedirectContains('/admin/capell/exports/')->headers->get('Location');
         // The export is the user's own, so only the panel's admission refuses it.
-        $this->actingAs($user)->get((string) $download)->assertForbidden();
+        $this->get((string) $download)->assertForbidden();
     }
 
     /** A cached Livewire closure is a public host route, so Livewire's cached component assets stay public. */
