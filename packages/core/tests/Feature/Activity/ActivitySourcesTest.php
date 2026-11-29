@@ -8,6 +8,7 @@ use Capell\Core\Enums\ActivitySourceTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\ActivitySourceDay;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Activity\ActivitySource;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Schema;
@@ -138,6 +139,8 @@ it('counts new names under (other) once a day holds the most it may, and keeps c
 });
 
 it('prunes daily source counts with the daily metric rollups', function (): void {
+    // The activity held from before this release is settled, as it is after the first rollup.
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
     $site = Site::factory()->createOne();
     $action = resolve(RecordActivitySourceAction::class);
     $action->execute($site, 'en', ActivitySourceTypeEnum::Referrer, 'old.example', CarbonImmutable::now('UTC')->subDays(31));

@@ -116,6 +116,8 @@ final class RollupActivitySubjectDaysAction
             completedAt: CarbonImmutable::now('UTC'),
             sourceWatermark: $watermark,
             sourceChecksum: $checksum,
+            // Taken before the refusal check and the read, so it shows whether the day was over.
+            collectionStartedAt: $startedAt,
         );
 
         return $written;

@@ -10,12 +10,14 @@ use Capell\Core\Actions\Metrics\RollupDailyMetricsAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Data\Metrics\MetricScopeData;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
+use Capell\Core\Enums\Metrics\MetricCollectionStatus;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySubjectDay;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Activity\DefaultActivitySettingsReader;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Core\Support\Metrics\MetricCollectorRegistry;
@@ -69,6 +71,8 @@ it('registers and protects activity storage', function (): void {
 
 it('rolls activity buckets into daily metric points before retention pruning', function (): void {
     $site = Site::factory()->createOne();
+    // The activity held from before this release is settled, as it is after the first rollup.
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
     $day = CarbonImmutable::now('UTC')->subDays(2)->toDateString();
     $occurredAt = CarbonImmutable::parse($day . ' 12:04:00 UTC');
     resolve(RecordActivityBucketAction::class)->execute($site, 'en', ActivityBucketSubjectEnum::PageView, '42', $occurredAt);
@@ -97,6 +101,23 @@ it('rolls activity buckets into daily metric points before retention pruning', f
             [ActivityBucketSubjectEnum::PageView->value, '42', 1],
             [ActivityBucketSubjectEnum::Click->value, '42 /pricing', 1],
         ]);
+});
+
+// A completed run lets the prune remove the day's buckets, so a run that leaves out a language the
+// day holds would remove that language's buckets uncounted.
+it('fails a bucket day asked for without a site and language pair it holds', function (): void {
+    $site = Site::factory()->createOne();
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
+    $day = CarbonImmutable::now('UTC')->subDays(2)->toDateString();
+    $occurredAt = CarbonImmutable::parse($day . ' 12:04:00 UTC');
+    resolve(RecordActivityBucketAction::class)->execute($site, 'en', ActivityBucketSubjectEnum::PageView, '42', $occurredAt);
+    resolve(RecordActivityBucketAction::class)->execute($site, 'fr', ActivityBucketSubjectEnum::PageView, '42', $occurredAt);
+
+    $result = resolve(ActivityBucketsDailyMetricsCollector::class)->collect($day, [MetricScopeData::siteLanguage($site->uuid, 'en', 'UTC')]);
+
+    expect($result->status)->toBe(MetricCollectionStatus::Failed)
+        ->and($result->samples)->toBe([])
+        ->and($result->reason)->toContain('activity buckets for 1 site and language pair');
 });
 
 it('does not prune expired buckets when their daily rollup failed', function (): void {

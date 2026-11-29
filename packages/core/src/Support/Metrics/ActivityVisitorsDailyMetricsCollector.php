@@ -82,18 +82,6 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
      */
     public function collect(string $day, array $scopes): MetricCollectionResultData
     {
-        if ($scopes === []) {
-            return new MetricCollectionResultData(
-                status: MetricCollectionStatus::Unsupported,
-                day: $day,
-                coveredScopes: [],
-                samples: [],
-                sourceWatermark: null,
-                sourceChecksum: null,
-                reason: 'No site or site-language scopes were supplied.',
-            );
-        }
-
         // A day that is not over is not counted, and a day whose markers are gone keeps its
         // stored counts: counting what is left would replace them with nothing.
         $refusal = $this->retention->visitorRollupRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
@@ -110,6 +98,35 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
             );
         }
 
+        $siteIds = $this->siteIds($scopes);
+        $uncounted = $this->uncounted($day, $scopes, $siteIds);
+
+        if ($uncounted > 0) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Failed,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: sprintf('%s was not rolled up, because it holds visitor markers for %d site and language pair(s) whose counts were not asked for. Counted without them, the prune would remove their markers uncounted.', $day, $uncounted),
+            );
+        }
+
+        // With no scopes and nothing held there is nothing to count, and a completed run must
+        // cover something.
+        if ($scopes === []) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Unsupported,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: 'No site or site-language scopes were supplied.',
+            );
+        }
+
         $definitions = collect($this->definitions())->keyBy(
             static fn (MetricDefinitionData $definition): string => $definition->scopeType->value,
         );
@@ -120,7 +137,7 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
         foreach ($scopes as $scope) {
             $start = CarbonImmutable::parse($day . ' ' . $scope->dayStartsAt, $scope->timezone);
             $end = $start->addDay();
-            $siteId = $this->siteId($scope);
+            $siteId = $siteIds[$scope->siteUuid];
             $window = ActivityVisitor::query()
                 ->where('site_id', $siteId)
                 ->when($scope->type === MetricScopeType::SiteLanguage, fn (Builder $query): Builder => $query->where('language', $scope->language))
@@ -183,14 +200,49 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
         );
     }
 
-    private function siteId(MetricScopeData $scope): int
+    /**
+     * The site and language pairs holding markers on the day whose language count or site count
+     * was not asked for. A completed run is what lets the prune remove the day's markers, so it
+     * must count all of them.
+     *
+     * @param  list<MetricScopeData>  $scopes
+     * @param  array<string, int>  $siteIds
+     */
+    private function uncounted(string $day, array $scopes, array $siteIds): int
     {
-        $siteId = Site::query()
-            ->where('uuid', $scope->siteUuid)
-            ->value('id');
+        $languages = [];
+        $sites = [];
 
-        throw_unless(is_int($siteId), RuntimeException::class, 'Activity visitor metric site scope could not be resolved.');
+        foreach ($scopes as $scope) {
+            $siteId = $siteIds[$scope->siteUuid];
 
-        return $siteId;
+            if ($scope->type === MetricScopeType::SiteLanguage) {
+                $languages[$siteId . ':' . $scope->language] = true;
+            } else {
+                $sites[$siteId] = true;
+            }
+        }
+
+        return count(array_filter(
+            $this->retention->heldVisitorScopes($day),
+            static fn (string $pair): bool => ! isset($languages[$pair]) || ! isset($sites[(int) explode(':', $pair, 2)[0]]),
+        ));
+    }
+
+    /**
+     * The id of each scope's site, a deleted one included: its markers are held until they are
+     * counted and pruned like any other.
+     *
+     * @param  list<MetricScopeData>  $scopes
+     * @return array<string, int>
+     */
+    private function siteIds(array $scopes): array
+    {
+        $uuids = array_values(array_unique(array_map(static fn (MetricScopeData $scope): string => (string) $scope->siteUuid, $scopes)));
+        $ids = $uuids === [] ? [] : Site::withTrashed()->whereIn('uuid', $uuids)->pluck('id', 'uuid')->map(static fn (mixed $id): int => (int) $id)->all();
+
+        throw_if(count($ids) !== count($uuids), RuntimeException::class, 'Activity visitor metric site scope could not be resolved.');
+
+        return $ids;
     }
 }

@@ -24,6 +24,7 @@ use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
@@ -409,6 +410,8 @@ it('counts a visitor who read two languages once a day across the site, from the
 
     // A month on, the markers are gone and the day is read from its rollup.
     CarbonImmutable::setTestNow('2026-12-11 00:45:00 UTC');
+    // The activity held from before this release is settled, as it is after the first rollup.
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
     resolve(PruneActivityVisitorsAction::class)->execute();
 
     expect(ActivityVisitor::query()->count())->toBe(0)
@@ -449,6 +452,8 @@ it('shows no trending pages while part of the previous period is unknown', funct
 
 it('trends a page that gained views after a period counted in full with none', function (): void {
     CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+    // The activity held from before this release is settled, as it is after the first rollup.
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
     enableActivityCollection();
     $language = Language::factory()->createOne(['code' => 'en']);
     $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
@@ -499,6 +504,8 @@ it('shows no trending pages while part of the period itself is unknown', functio
 
 it('prunes daily page and click rows with the other daily rollups', function (): void {
     CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+    // The activity held from before this release is settled, as it is after the first rollup.
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
     $site = Site::factory()->createOne();
 
     foreach (['2025-01-01', '2026-11-01'] as $day) {

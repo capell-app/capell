@@ -16,6 +16,7 @@ use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Activity\ActivityClickSubject;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
@@ -36,7 +37,10 @@ use InvalidArgumentException;
  */
 final readonly class ReadActivityRangeAction
 {
-    public function __construct(private ActivityRawRetention $retention) {}
+    public function __construct(
+        private ActivityRawRetention $retention,
+        private ActivityMaintenanceUpgrade $upgrade,
+    ) {}
 
     /**
      * @param  list<int>  $siteIds
@@ -222,18 +226,25 @@ final readonly class ReadActivityRangeAction
 
     /**
      * Whether every day's page and click counts are known: rolled up, or with its raw buckets
-     * all still held.
+     * all still held. The prune removes whole days, so every day from the oldest bucket on is
+     * held whole, except a day whose start the prune before this release cut off: until the held
+     * activity is settled that may be the oldest, and afterwards it is recorded as partial.
      */
     private function isWhollyCounted(CarbonImmutable $firstDay, CarbonImmutable $lastDay): bool
     {
         $rolledUp = array_flip($this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay));
+        $partial = array_flip($this->upgrade->partialBucketDays());
         $oldest = $this->retention->earliestBucket();
         $heldFrom = $oldest instanceof CarbonImmutable
-            ? $this->retention->bucketCutoff()->max(CarbonImmutable::parse(self::dayString($oldest), 'UTC'))
+            ? CarbonImmutable::parse(self::dayString($oldest), 'UTC')
             : $lastDay->addDay();
 
+        if ($oldest instanceof CarbonImmutable && (isset($partial[$heldFrom->toDateString()]) || ! $this->upgrade->isComplete())) {
+            $heldFrom = $heldFrom->addDay();
+        }
+
         for ($day = $firstDay; $day->lessThanOrEqualTo($lastDay); $day = $day->addDay()) {
-            if (! isset($rolledUp[$day->toDateString()]) && $day->lessThan($heldFrom)) {
+            if (isset($partial[$day->toDateString()]) || (! isset($rolledUp[$day->toDateString()]) && $day->lessThan($heldFrom))) {
                 return false;
             }
         }
@@ -257,17 +268,14 @@ final readonly class ReadActivityRangeAction
 
     /**
      * The first day whose visitor markers are all still held. The prune removes whole days, so
-     * every day from the later of its cutoff and the oldest marker is held whole.
+     * every day from the oldest marker on is held whole, past the retention too while the prune
+     * has not run, and is counted exactly from its markers.
      */
     private function visitorsHeldFrom(CarbonImmutable $lastDay): CarbonImmutable
     {
         $oldest = ActivityVisitor::query()->min('day');
 
-        if ($oldest === null) {
-            return $lastDay->addDay();
-        }
-
-        return $this->retention->visitorCutoff()->max(CarbonImmutable::parse(self::dayString($oldest), 'UTC'));
+        return $oldest === null ? $lastDay->addDay() : CarbonImmutable::parse(self::dayString($oldest), 'UTC');
     }
 
     /**

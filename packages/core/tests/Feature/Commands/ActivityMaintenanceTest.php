@@ -120,9 +120,9 @@ it('treats a rollup made before its day was over as unfinished, so the catch-up 
     $site = Site::factory()->withTranslations()->create();
     maintenanceViews($site, '2026-11-20 08:00:00', 3);
     artisanCommand('capell:activity:rollup')->assertSuccessful();
-    // As a rollup run by hand at noon on the 20th, before this release, left it: started before
-    // the day was over, and missing what came later.
-    MetricCollectionRun::query()->whereDate('day', '2026-11-20')->update(['started_at' => '2026-11-20 12:00:00']);
+    // As a rollup run by hand at noon on the 20th left it: it began reading before the day was
+    // over, and missed what came later.
+    MetricCollectionRun::query()->whereDate('day', '2026-11-20')->update(['started_at' => '2026-11-20 12:00:00', 'collection_started_at' => '2026-11-20 12:00:00']);
     maintenanceViews($site, '2026-11-20 18:00:00', 2);
     CarbonImmutable::setTestNow('2026-11-22 00:40:00 UTC');
 

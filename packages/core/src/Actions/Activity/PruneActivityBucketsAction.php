@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Activity;
 
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use DateTimeInterface;
@@ -13,7 +14,10 @@ use RuntimeException;
 
 final class PruneActivityBucketsAction
 {
-    public function __construct(private readonly ActivityRawRetention $retention) {}
+    public function __construct(
+        private readonly ActivityRawRetention $retention,
+        private readonly ActivityMaintenanceUpgrade $upgrade,
+    ) {}
 
     public function execute(?int $days = null, bool $pretend = false): int
     {
@@ -33,12 +37,16 @@ final class PruneActivityBucketsAction
             ->values()
             ->all();
 
+        $refusal = $this->upgrade->pruneRefusal('Activity buckets');
+
+        throw_if($refusal !== null, RuntimeException::class, $refusal);
+
         // A day's buckets go only once both its daily totals and its page and click counts are
         // rolled up from the whole day, so nothing is lost that a report still needs.
-        $counted = array_intersect(
-            $this->retention->wholeDaysCounted(ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE, ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY, $daysWithRows),
-            $this->retention->wholeDaysCounted(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $daysWithRows),
-        );
+        $counted = $this->retention->prunableDays($daysWithRows, [
+            [ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE, ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY, null],
+            [RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, null],
+        ]);
 
         throw_if(array_diff($daysWithRows, $counted) !== [], RuntimeException::class, 'Activity buckets were not pruned because one or more expired days have not been rolled up since the day ended. Run capell:activity:rollup, which rolls up every held day still missing one.');
 

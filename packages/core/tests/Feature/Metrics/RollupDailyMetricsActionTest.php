@@ -25,6 +25,7 @@ use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Capell\Core\Tests\Support\RollupTestMetricCollector;
+use Carbon\CarbonImmutable;
 
 it('atomically stores a complete collector day and replaces an earlier snapshot', function (): void {
     $registry = resolve(MetricCollectorRegistry::class);
@@ -42,6 +43,39 @@ it('atomically stores a complete collector day and replaces an earlier snapshot'
     expect($rollup->value)->toBe('7')
         ->and($rollup->point_state)->toBe(MetricPointState::Present)
         ->and(MetricCollectionRun::query()->where('status', MetricCollectionRunStatus::Completed)->count())->toBe(2);
+});
+
+it('keeps the stored values of a scope that a later run of the day does not cover', function (): void {
+    resolve(MetricCollectorRegistry::class)->register(RollupTestMetricCollector::class);
+    $action = resolve(RollupDailyMetricsAction::class);
+
+    // As a site switched off after the day was first rolled up: the later run counts the other
+    // scope only, and must not take the first one's value with it.
+    $action->execute('2026-07-21', [MetricScopeData::global('UTC')]);
+    $action->execute('2026-07-21', [MetricScopeData::global('Europe/London')]);
+
+    expect(MetricDailyRollup::query()->pluck('scope_key')->sort()->values()->all())->toBe([
+        MetricScopeData::global('Europe/London')->key(),
+        MetricScopeData::global('UTC')->key(),
+    ]);
+});
+
+it('records when the collector began reading, so a read begun before the day ended never passes for a whole day', function (): void {
+    resolve(MetricCollectorRegistry::class)->register(RollupTestMetricCollector::class);
+    CarbonImmutable::setTestNow('2026-07-21 23:59:50 UTC');
+    // The read begins before midnight and the write comes after it.
+    RollupTestMetricCollector::$whileReading = static fn () => CarbonImmutable::setTestNow('2026-07-22 00:00:10 UTC');
+
+    try {
+        resolve(RollupDailyMetricsAction::class)->execute('2026-07-21', [MetricScopeData::global('UTC')]);
+    } finally {
+        RollupTestMetricCollector::$whileReading = null;
+    }
+
+    $run = MetricCollectionRun::query()->sole();
+
+    expect($run->getRawOriginal('collection_started_at'))->toStartWith('2026-07-21 23:59:50')
+        ->and($run->getRawOriginal('started_at'))->toStartWith('2026-07-22 00:00:10');
 });
 
 function rollupTestDefinition(): MetricDefinitionData

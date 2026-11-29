@@ -61,18 +61,6 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
      */
     public function collect(string $day, array $scopes): MetricCollectionResultData
     {
-        if ($scopes === []) {
-            return new MetricCollectionResultData(
-                status: MetricCollectionStatus::Unsupported,
-                day: $day,
-                coveredScopes: [],
-                samples: [],
-                sourceWatermark: null,
-                sourceChecksum: null,
-                reason: 'No site-language scopes were supplied.',
-            );
-        }
-
         // A day that is not over is not counted, and a day whose buckets are gone keeps its
         // stored totals: counting what is left would replace them with less.
         $refusal = $this->retention->bucketRollupRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
@@ -89,6 +77,40 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
             );
         }
 
+        $siteIds = $this->siteIds($scopes);
+        // A completed run is what lets the prune remove the day's buckets, so it must count all
+        // of them: a site or language left out would be removed uncounted.
+        $uncounted = array_diff(
+            $this->retention->heldBucketScopes($day),
+            array_map(static fn (MetricScopeData $scope): string => $siteIds[$scope->siteUuid] . ':' . $scope->language, $scopes),
+        );
+
+        if ($uncounted !== []) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Failed,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: sprintf('%s was not rolled up, because it holds activity buckets for %d site and language pair(s) that were not asked for. Counted without them, the prune would remove their buckets uncounted.', $day, count($uncounted)),
+            );
+        }
+
+        // With no scopes and nothing held there is nothing to count, and a completed run must
+        // cover something.
+        if ($scopes === []) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Unsupported,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: 'No site-language scopes were supplied.',
+            );
+        }
+
         $definitions = collect($this->definitions())->keyBy(
             static fn (MetricDefinitionData $definition): string => $definition->identity->metricKey,
         );
@@ -100,7 +122,7 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
         foreach ($scopes as $scope) {
             $start = CarbonImmutable::parse($day . ' ' . $scope->dayStartsAt, $scope->timezone);
             $end = $start->addDay();
-            $siteId = $this->siteId($scope);
+            $siteId = $siteIds[$scope->siteUuid];
 
             foreach ([
                 self::PAGE_VIEWS_METRIC => ActivityBucketSubjectEnum::PageView,
@@ -180,14 +202,20 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
         );
     }
 
-    private function siteId(MetricScopeData $scope): int
+    /**
+     * The id of each scope's site, a deleted one included: its buckets are held until they are
+     * counted and pruned like any other.
+     *
+     * @param  list<MetricScopeData>  $scopes
+     * @return array<string, int>
+     */
+    private function siteIds(array $scopes): array
     {
-        $siteId = Site::query()
-            ->where('uuid', $scope->siteUuid)
-            ->value('id');
+        $uuids = array_values(array_unique(array_map(static fn (MetricScopeData $scope): string => (string) $scope->siteUuid, $scopes)));
+        $ids = $uuids === [] ? [] : Site::withTrashed()->whereIn('uuid', $uuids)->pluck('id', 'uuid')->map(static fn (mixed $id): int => (int) $id)->all();
 
-        throw_unless(is_int($siteId), RuntimeException::class, 'Activity metric site scope could not be resolved.');
+        throw_if(count($ids) !== count($uuids), RuntimeException::class, 'Activity metric site scope could not be resolved.');
 
-        return $siteId;
+        return $ids;
     }
 }

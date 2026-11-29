@@ -15,18 +15,39 @@ use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
 
-it('does not roll up activity buckets when collection is disabled', function (): void {
+it('rolls up only the activity already recorded while collection is paused', function (): void {
     $settings = Mockery::mock(ActivitySettingsReader::class);
-    $settings->expects('collectionEnabled')->andReturnFalse();
+    $settings->allows('collectionEnabled')->andReturnFalse();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
+
+    app()->instance(ActivitySettingsReader::class, $settings);
+
+    artisanCommand('capell:activity:rollup')
+        ->expectsOutputToContain('Activity collection is paused, so only the activity already recorded is rolled up.')
+        ->assertSuccessful();
+});
+
+it('settles the upgrade on an install with no site and no activity held, so the prunes can run', function (): void {
+    CarbonImmutable::setTestNow('2026-08-13 04:00:00 UTC');
+    $settings = Mockery::mock(ActivitySettingsReader::class);
+    $settings->allows('collectionEnabled')->andReturnTrue();
     $settings->allows('retentionDays')->andReturn(1);
     $settings->allows('visitorRetentionDays')->andReturn(30);
 
     app()->instance(ActivitySettingsReader::class, $settings);
 
     artisanCommand('capell:activity:rollup')->assertSuccessful();
+
+    expect(resolve(ActivityMaintenanceUpgrade::class)->isComplete())->toBeTrue();
+
+    artisanCommand('capell:activity:prune')->assertSuccessful();
+    artisanCommand('capell:activity:prune-visitors')->assertSuccessful();
+    artisanCommand('capell:metrics:prune')->assertSuccessful();
 });
 
 it('registers the activity collector and rolls up every language of enabled sites', function (): void {
@@ -52,8 +73,11 @@ it('registers the activity collector and rolls up every language of enabled site
 
 it('uses the previous UTC day when no rollup day is supplied', function (): void {
     CarbonImmutable::setTestNow('2026-08-13 04:00:00 UTC');
+    Site::factory()->create();
+    // The activity held from before this release is settled, so only the night's day is rolled up.
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
     $settings = Mockery::mock(ActivitySettingsReader::class);
-    $settings->expects('collectionEnabled')->andReturnTrue();
+    $settings->allows('collectionEnabled')->andReturnTrue();
     $settings->allows('retentionDays')->andReturn(1);
     $settings->allows('visitorRetentionDays')->andReturn(30);
 
@@ -63,13 +87,14 @@ it('uses the previous UTC day when no rollup day is supplied', function (): void
 
     expect(MetricCollectionRun::query()
         ->whereDate('day', '2026-08-12')
-        ->where('status', MetricCollectionRunStatus::Unsupported)
-        ->exists())->toBeTrue();
+        ->where('status', MetricCollectionRunStatus::Completed)
+        ->exists())->toBeTrue()
+        ->and(MetricCollectionRun::query()->whereDate('day', '!=', '2026-08-12')->exists())->toBeFalse();
 });
 
 it('returns failure when the rollup action throws', function (): void {
     $settings = Mockery::mock(ActivitySettingsReader::class);
-    $settings->expects('collectionEnabled')->andReturnTrue();
+    $settings->allows('collectionEnabled')->andReturnTrue();
     $settings->allows('retentionDays')->andReturn(1);
     $settings->allows('visitorRetentionDays')->andReturn(30);
 

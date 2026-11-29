@@ -14,6 +14,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Carbon\CarbonImmutable;
 
 /*
@@ -22,6 +23,8 @@ use Carbon\CarbonImmutable;
  */
 it('keeps the 30-day top pages, trending pages and top clicks once the raw buckets are pruned', function (): void {
     CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+    // The activity held from before this release is settled, as it is after the first rollup.
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->allows('collectionEnabled')->andReturnTrue();
     $settings->allows('retentionDays')->andReturn(1);

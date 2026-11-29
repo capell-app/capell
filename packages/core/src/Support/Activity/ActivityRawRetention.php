@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Activity;
 
+use Capell\Core\Actions\Metrics\PruneMetricDailyRollupsAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
@@ -12,6 +13,7 @@ use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricCollectionRun;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * How long the raw activity is kept, and so which days can still be rolled up from it.
@@ -22,10 +24,11 @@ use DateTimeInterface;
  * {@see self::visitorRollupRefusal()} first and keep the stored totals when it refuses.
  *
  * A day is rolled up only once it is over, because views still arriving would be missed and the
- * prune would then remove them as counted. A run that started before its day was over, made
- * before this rule, counted part of the day: {@see self::countedWholeDay()} treats it as
- * unfinished, so the nightly catch-up counts the day again and the prunes keep its raw rows
- * until it has.
+ * prune would then remove them as counted. A run proves it counted the whole day only by the
+ * collection start it records before reading anything ({@see self::countedWholeDay()}). A run
+ * from before that was recorded proves nothing, so the nightly catch-up counts its day again and
+ * the prunes keep its raw rows until it has. A completed run also counted every site and
+ * language the day holds, as the collectors refuse to count part of a day's rows.
  *
  * The first rollup of a day is never refused, so the days held at an upgrade and a night that
  * failed can still be rolled up from what is left. A day already rolled up is recomputed only
@@ -33,7 +36,12 @@ use DateTimeInterface;
  * recount after bots are filtered out. A rollup from the raw buckets records the day's earliest
  * bucket in its watermark, so a day whose start has been pruned since, such as the day an earlier
  * prune cut through at an upgrade, is refused too. A day that held nothing when it was rolled up
- * loses nothing by being counted again, so it is never refused, whatever its age.
+ * loses nothing by being counted again, so it is never refused, whatever its age. The oldest day
+ * held at the upgrade, whose saved totals were kept ({@see ActivityMaintenanceUpgrade}), is
+ * never counted again from the raw buckets.
+ *
+ * A day older than the daily-count retention needs no proof: its daily counts are removed with
+ * that retention, so the catch-up does not count it again and the prunes remove its raw rows.
  *
  * The rollups and prunes run one at a time under {@see ActivityMaintenanceLock}, so nothing is
  * removed between these checks and the count that follows them.
@@ -48,7 +56,15 @@ final readonly class ActivityRawRetention
 
     public const int MAX_VISITOR_DAYS = 400;
 
+    /** The range a rollup records for a day whose saved totals were kept rather than counted again. */
+    public const string KEPT = 'kept';
+
     public function __construct(private ActivitySettingsReader $settings) {}
+
+    public static function keptWatermark(string $prefix): string
+    {
+        return $prefix . ':' . self::KEPT;
+    }
 
     /**
      * The watermark a rollup from the raw buckets records: the day's earliest and latest bucket,
@@ -90,6 +106,64 @@ final readonly class ActivityRawRetention
     }
 
     /**
+     * The first UTC day whose daily counts the daily-count prune keeps. An earlier day loses them
+     * whatever happens to its raw rows, so it needs no proof that it was counted.
+     */
+    public function rollupCutoff(): CarbonImmutable
+    {
+        return PruneMetricDailyRollupsAction::cutoff();
+    }
+
+    /**
+     * The days among $days that may lose their raw rows: older than the daily-count retention,
+     * or counted whole by a completed run of each rollup in $rollups, given as
+     * [owner, collector, watermark prefix or null].
+     *
+     * @param  array<int, string>  $days
+     * @param  list<array{0: string, 1: string, 2: ?string}>  $rollups
+     * @return list<string>
+     */
+    public function prunableDays(array $days, array $rollups): array
+    {
+        $cutoff = $this->rollupCutoff()->toDateString();
+        $expired = array_values(array_filter($days, static fn (string $day): bool => $day < $cutoff));
+        $counted = array_values(array_diff($days, $expired));
+
+        foreach ($rollups as [$owner, $collector, $prefix]) {
+            $counted = $this->wholeDaysCounted($owner, $collector, $counted, $prefix);
+        }
+
+        return [...$expired, ...$counted];
+    }
+
+    /**
+     * Each site and language with raw buckets on the day, as "site id:language".
+     *
+     * @return list<string>
+     */
+    public function heldBucketScopes(string $day): array
+    {
+        $start = CarbonImmutable::parse($day, 'UTC')->startOfDay();
+
+        return $this->scopePairs(ActivityBucket::query()
+            ->where('bucket_started_at', '>=', $start)
+            ->where('bucket_started_at', '<', $start->addDay()));
+    }
+
+    /**
+     * Each site and language with visitor markers on the day, as "site id:language".
+     *
+     * @return list<string>
+     */
+    public function heldVisitorScopes(string $day): array
+    {
+        // The day column can hold a time on some databases, so the end is the next day.
+        return $this->scopePairs(ActivityVisitor::query()
+            ->where('day', '>=', $day)
+            ->where('day', '<', CarbonImmutable::parse($day, 'UTC')->addDay()->toDateString()));
+    }
+
+    /**
      * The days among $days with a completed run of the rollup that counted the whole day, and,
      * when $watermarkPrefix is given, whose watermark starts with it. The prunes remove a day's
      * raw rows only once it has one, and the nightly catch-up rolls up again a held day that has
@@ -110,7 +184,7 @@ final readonly class ActivityRawRetention
             ->where('status', MetricCollectionRunStatus::Completed)
             ->whereDate('day', '>=', min($days))
             ->whereDate('day', '<=', max($days))
-            ->get(['day', 'status', 'started_at', 'source_watermark'])
+            ->get(['day', 'status', 'collection_started_at', 'source_watermark'])
             ->filter(static fn (MetricCollectionRun $run): bool => self::countedWholeDay($run)
                 && ($watermarkPrefix === null || str_starts_with((string) $run->source_watermark, $watermarkPrefix . ':')))
             ->map(static fn (MetricCollectionRun $run): string => $run->day->format('Y-m-d'))
@@ -138,6 +212,10 @@ final readonly class ActivityRawRetention
             return null;
         }
 
+        if (str_ends_with((string) $rolledUp->source_watermark, ':' . self::KEPT)) {
+            return "Not rolled up again, because the day's start may have been pruned before this release, so its saved daily totals were kept when the held activity was counted again.";
+        }
+
         $dayStart = CarbonImmutable::parse($day, 'UTC')->startOfDay();
         $earliestNow = $this->earliestBucket($dayStart, $dayStart->addDay());
 
@@ -153,8 +231,8 @@ final readonly class ActivityRawRetention
         } else {
             // A rollup from before the earliest bucket was recorded cannot say. The prune used to
             // remove the raw buckets up to a time of day, so the oldest day held may have lost
-            // its start.
-            $partial = $day === $this->earliestBucket()?->toDateString();
+            // its start, unless it is still held from its first bucket, as the upgrade also rules.
+            $partial = $day === $this->earliestBucket()?->toDateString() && ! $earliestNow->equalTo($dayStart);
         }
 
         return $partial
@@ -239,20 +317,37 @@ final readonly class ActivityRawRetention
     }
 
     /**
-     * Whether a completed run counted its whole day: it started once the UTC day was over. A run
-     * started earlier, which only a rollup made before open days were refused can be, missed what
-     * arrived after it.
+     * Whether a completed run counted its whole day: it began reading once the UTC day was over.
+     * A run that began earlier missed what arrived after it. A run with no collection start was
+     * made before it was recorded, when the start a run kept was taken only after it had read the
+     * day, so it cannot show this.
      *
-     * The rollups write their start in UTC, and the model reads it back in the application's
+     * The rollups write the time in UTC, and the model reads it back in the application's
      * timezone, so the stored value is compared as UTC.
      */
     private static function countedWholeDay(MetricCollectionRun $run): bool
     {
-        $startedAt = $run->getRawOriginal('started_at');
+        $startedAt = $run->getRawOriginal('collection_started_at');
 
         return $run->status === MetricCollectionRunStatus::Completed
             && is_string($startedAt)
             && CarbonImmutable::parse($startedAt, 'UTC')->greaterThanOrEqualTo(CarbonImmutable::parse($run->day->format('Y-m-d'), 'UTC')->addDay());
+    }
+
+    /**
+     * @param  Builder<ActivityBucket>|Builder<ActivityVisitor>  $query
+     * @return list<string>
+     */
+    private function scopePairs(Builder $query): array
+    {
+        return array_values($query
+            ->toBase()
+            ->select(['site_id', 'language'])
+            ->distinct()
+            ->get()
+            ->map(static fn (object $row): string => data_get($row, 'site_id') . ':' . data_get($row, 'language'))
+            ->unique()
+            ->all());
     }
 
     private function recordedEarliest(MetricCollectionRun $run): ?CarbonImmutable
