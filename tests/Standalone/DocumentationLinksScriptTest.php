@@ -65,7 +65,7 @@ it('ignores bracket-paren text inside inline code but still reports a broken lin
 
 Flag `list['at'](-1)` and ``a[`b`](c)`` wherever they are called.
 
-Flag `list['at'](-1)` and see [the missing page](docs/missing.md).
+Flag `list['at'](-1)` and see [the missing page](docs/missing.md) and [`code`](docs/missing-code.md).
 MARKDOWN,
     ]);
 
@@ -76,6 +76,7 @@ MARKDOWN,
 
         expect($process->getExitCode())->toBe(1)
             ->and($process->getErrorOutput())->toContain('README.md:5 -> docs/missing.md')
+            ->and($process->getErrorOutput())->toContain('README.md:5 -> docs/missing-code.md')
             ->and($process->getErrorOutput())->not->toContain('-> -1')
             ->and($process->getErrorOutput())->not->toContain('-> c');
     } finally {
