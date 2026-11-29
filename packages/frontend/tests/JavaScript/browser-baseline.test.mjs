@@ -41,6 +41,8 @@ const newerMethods = new Map([
     ['groupBy', 'Object.groupBy() and Map.groupBy() (Safari 17.4)'],
     ['withResolvers', 'Promise.withResolvers() (Safari 17.4)'],
 ])
+// Array with() (Safari 16) is left out: `.with(` is a common method name in libraries, so a
+// name match would flag them. The baseline doc tells authors to avoid it.
 
 const filesUnder = (directory, extension) =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -51,21 +53,94 @@ const filesUnder = (directory, extension) =>
 
 const relative = (filename) => path.relative(packageRoot, filename)
 
-// Scripts PHP reads from the package, `dirname(__DIR__, n) . '/resources/js/x.js'`, and inlines
-// into pages as written, found from the PHP that reads them, so a new inlined runtime is
-// covered as soon as it is wired in. Paths PHP only names, such as an import line it writes
-// into an application's Vite config, are not read.
-const inlinedRuntimes = [
-    ...new Set(
-        filesUnder(path.join(packageRoot, 'src'), '.php').flatMap((filename) =>
-            [
-                ...readFileSync(filename, 'utf8').matchAll(
-                    /dirname\(__DIR__,\s*\d+\)\s*\.\s*'\/(resources\/js|publishes\/build)\/([\w./-]+\.js)'/g,
-                ),
-            ].map((match) => path.join(packageRoot, match[1], match[2])),
+// Discovery fails closed: every `.js` string in the package's PHP that names a file under
+// resources/js or publishes/build, however the path is built, is treated as a script PHP
+// inlines as written, unless it is listed here as only named, never read into a page.
+const namedOnly = new Map([
+    [
+        'resources/js/capell-vite-inputs.js',
+        "imported by an application's vite.config.js, which runs in Node",
+    ],
+    [
+        'resources/js/capell-frontend.js',
+        'a Vite input; browsers get its built bundle, scanned below',
+    ],
+    [
+        'resources/js/agent-bridge.js',
+        'a Vite input; browsers get its built bundle, scanned below',
+    ],
+])
+
+const scriptDirectories = ['resources/js/', 'publishes/build/']
+
+const existingFile = (filename) => {
+    try {
+        return readdirSync(path.dirname(filename)).includes(
+            path.basename(filename),
+        )
+    } catch {
+        return false
+    }
+}
+
+// The package file a PHP string names, from a resources/js or publishes/build segment, or
+// from a bare name such as '/x.js' joined to a directory constant.
+const resolveScriptPath = (literal) => {
+    for (const directory of scriptDirectories) {
+        const at = literal.lastIndexOf(directory)
+        if (at !== -1) {
+            const filename = path.join(packageRoot, literal.slice(at))
+            return existingFile(filename) ? filename : null
+        }
+    }
+    const name = literal.replace(/^\.?\//, '')
+    if (!/^[\w.-]+\.js$/.test(name) || name === '.js') return null
+    return (
+        scriptDirectories
+            .map((directory) => path.join(packageRoot, directory, name))
+            .find(existingFile) ?? null
+    )
+}
+
+const phpScriptReferences = filesUnder(
+    path.join(packageRoot, 'src'),
+    '.php',
+).flatMap((filename) => {
+    const php = readFileSync(filename, 'utf8')
+    const literals = (text) =>
+        [...text.matchAll(/(['"])((?:(?!\1)[^\\\n]|\\.)*?\.js)\1/g)].map(
+            (match) => match[2],
+        )
+    const read = new Set(
+        [...php.matchAll(/file_get_contents\s*\(([^;]*)/g)].flatMap((match) =>
+            literals(match[1]),
         ),
-    ),
-]
+    )
+    return literals(php).map((literal) => ({
+        php: relative(filename),
+        literal,
+        read: read.has(literal),
+        resolved: resolveScriptPath(literal),
+    }))
+})
+
+// A script PHP reads with file_get_contents must be a file the scan can find.
+const unresolvedReads = phpScriptReferences
+    .filter(({ read, resolved }) => read && resolved === null)
+    .map(
+        ({ php, literal }) =>
+            `${php} reads ${literal}, which is not a package file`,
+    )
+
+const referencedScripts = new Set(
+    phpScriptReferences
+        .filter(({ resolved }) => resolved !== null)
+        .map(({ resolved }) => relative(resolved)),
+)
+
+const inlinedRuntimes = [...referencedScripts]
+    .filter((name) => !namedOnly.has(name))
+    .map((name) => path.join(packageRoot, name))
 
 // Executable inline scripts in Blade views: no src, and no data type such as application/json.
 const bladeScripts = filesUnder(
@@ -158,6 +233,15 @@ const propertyName = (member) => {
     return null
 }
 
+// The fixed text of a string or template literal argument; a template's ${} parts read as
+// empty, which keeps a lookbehind or flag written around them visible.
+const staticText = (argument) => {
+    if (typeof argument?.value === 'string') return argument.value
+    if (argument?.type === 'TemplateLiteral')
+        return argument.quasis.map((quasi) => quasi.value.cooked ?? '').join('')
+    return ''
+}
+
 const newerRegExp = (pattern, flags) => {
     const found = []
     if (/\(\?<[=!]/.test(pattern)) found.push('regex lookbehind (Safari 16.4)')
@@ -182,18 +266,19 @@ const newerBuiltIns = (script) => {
             return
 
         const { callee } = node
-        if (callee.type === 'Identifier' && callee.name === 'RegExp') {
-            const [pattern, flags] = node.arguments.map((argument) =>
-                typeof argument.value === 'string' ? argument.value : '',
-            )
+        // Globals are matched bare or as a member, such as window.structuredClone(); method
+        // names only as members, since a minified bundle may name a local function `at`.
+        const name = propertyName(callee)
+        const global = callee.type === 'Identifier' ? callee.name : name
+        if (global === 'structuredClone')
+            report(node, 'structuredClone() (Safari 15.4)')
+        if (global === 'RegExp') {
+            const [pattern, flags] = node.arguments.map(staticText)
             newerRegExp(pattern ?? '', flags ?? '').forEach((feature) =>
                 report(node, feature),
             )
         }
-        if (callee.type === 'Identifier' && callee.name === 'structuredClone')
-            report(node, 'structuredClone() (Safari 15.4)')
 
-        const name = propertyName(callee)
         if (newerMethods.has(name)) report(node, newerMethods.get(name))
         // crypto.randomUUID?.() with a fallback is safe; a direct call is not.
         if (name === 'randomUUID' && !node.optional)
@@ -213,6 +298,16 @@ const viteBuildConfig = async () => {
             : config
     return resolved.build ?? {}
 }
+
+test('every script the PHP names is scanned or listed as named only', () => {
+    assert.deepEqual(unresolvedReads, [])
+    for (const name of namedOnly.keys()) {
+        assert.ok(
+            referencedScripts.has(name),
+            `${name} is listed as named only, but no PHP names it any more`,
+        )
+    }
+})
 
 test('the scan finds the scripts it guards', () => {
     const shipped = shippedAsWritten.map(({ name }) => name)

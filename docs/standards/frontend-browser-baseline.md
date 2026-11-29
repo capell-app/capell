@@ -24,7 +24,9 @@ Vite never adds missing built-ins and never rewrites regular expressions, so no 
 - regex lookbehind, `(?<=…)` or `(?<!…)`: match the preceding character with `(?:^|[^…])` instead;
 - the regex `d` and `v` flags.
 
-These are flagged wherever they are called, however the call is written: `list?.at?.(-1)` and `list['at'](-1)` count as well as `list.at(-1)`. Feature detection that does not call the method, such as `if (Array.prototype.at)`, is not flagged.
+These are flagged wherever they are called: directly, through `?.`, by a computed name such as `list['at'](-1)`, or on `window`, `globalThis` or `self`, as in `window.structuredClone(value)`. A `RegExp(...)` pattern or flags written as a string or a template literal is read too. Feature detection that does not call the method, such as `if (Array.prototype.at)`, is not flagged.
+
+Avoid `Array.prototype.with()` (Safari 16) as well. The guard does not flag it, because `.with(` is a common method name in the libraries the bundles import, so copy the array and assign the index instead.
 
 A script shipped as written must also parse as ES2021, which Safari 14 supports in full. That rules out class fields and private members (`#name`), `#name in object`, top-level `await` and class static blocks. Safari 14.0 does accept public instance fields, but the guard refuses them along with the rest of ES2022.
 
@@ -32,7 +34,7 @@ A script shipped as written must also parse as ES2021, which Safari 14 supports 
 
 `packages/frontend/tests/JavaScript/browser-baseline.test.mjs` parses scripts with acorn rather than matching text, so comments and strings never trip it and other spellings of a call are not missed. It checks that:
 
-- every script shipped as written parses at ES2021. That covers each file PHP under `packages/frontend/src` reads with `dirname(__DIR__, n) . '/…/x.js'`, every bundle under `publishes/build`, and every executable inline `<script>` in `resources/views`;
+- every script shipped as written parses at ES2021. That covers every bundle under `publishes/build`, every executable inline `<script>` in `resources/views`, and every file under `resources/js` or `publishes/build` that a string in the PHP under `packages/frontend/src` names, however the path is built (`dirname(__DIR__, n) . '/…'`, `__DIR__ . "/../../…"`, a constant or a bare `'/x.js'`). Discovery fails closed: a named file is treated as inlined unless the test lists it as named only, with the reason (a Vite input whose built bundle is scanned, or the Node-side `capell-vite-inputs.js`). A listed file that no PHP names any more fails the test, and so does a `file_get_contents()` of a `.js` path the scan cannot resolve;
 - no source under `resources/js`, no built bundle (including the libraries it imports) and no inline Blade script calls a built-in or uses a regular expression feature listed above;
 - the build config that `vite.config.js` produces still targets `safari14` and `ios14`, for both `build.target` and `build.cssTarget`.
 
