@@ -9,7 +9,11 @@ with a new, forward migration instead, safe on databases that ran either version
     migration-edit-guard.py --staged           the pre-commit hook: staged changes
     migration-edit-guard.py [--base REF]       CI: the change since its merge base with REF
 
-A migration is shipped once any release tag (v*) carries it. Modified, deleted and retyped shipped
+Inside the snapshot the pre-commit runner checks, which shares the caller's objects but has no refs,
+the base, the release tags and MERGE_HEAD are resolved in the caller's repository
+(CAPELL_PRE_COMMIT_SOURCE); the diff is still taken in the snapshot.
+
+A migration is shipped once any release tag's (v*) tree carries it. Modified, deleted and retyped shipped
 migrations and settings migrations are refused; new files are fine, and a migration no release has
 carried yet may still be edited.
 """
@@ -17,6 +21,7 @@ carried yet may still be edited.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -40,21 +45,38 @@ def changed_migrations(name_status: str) -> list[tuple[str, str]]:
     return found
 
 
-def shipped(checkout: Path, path: str) -> bool:
-    """Whether a commit any release tag reaches added this path."""
-    added = git(checkout, "log", f"--tags={RELEASE_TAGS}", "--diff-filter=A", "--format=%H", "-1", "--", path)
-    return bool(added.stdout.strip())
+def release_tags(refs: Path) -> list[str]:
+    """The object names of the release tags, resolved where the refs live."""
+    return git(refs, "for-each-ref", "--format=%(objectname)", f"refs/tags/{RELEASE_TAGS}").stdout.split()
 
 
-def has_release_tags(checkout: Path) -> bool:
-    return bool(git(checkout, "tag", "--list", RELEASE_TAGS).stdout.strip())
+def batch_check(checkout: Path, specs: list[str]) -> list[bool]:
+    """Whether each object spec exists in the checkout, from one git cat-file."""
+    if not specs:
+        return []
+    answers = subprocess.run(("git", "-C", str(checkout), "cat-file", "--batch-check"), input="\n".join(specs) + "\n",
+                             capture_output=True, text=True, check=True).stdout.splitlines()
+    if len(answers) != len(specs):
+        raise RuntimeError(f"git cat-file answered {len(answers)} of {len(specs)} queries")
+    return [not answer.endswith(" missing") for answer in answers]
 
 
-def changes(checkout: Path, base: str, staged: bool) -> list[tuple[str, str]]:
+def shipped(checkout: Path, tags: list[str], paths: list[str]) -> set[str]:
+    """The paths a release tag's tree carries.
+
+    A path some tag reaches only through history (added, then removed before that release, then
+    added again since) never shipped, so the question is asked of each tag's tree.
+    """
+    queries = [(path, f"{tag}:{path}") for path in paths for tag in tags]
+    found = batch_check(checkout, [spec for _, spec in queries])
+    return {path for (path, _), exists in zip(queries, found) if exists}
+
+
+def changes(checkout: Path, refs: Path, base: str, staged: bool) -> list[tuple[str, str]]:
     if staged:
         # While a merge is being committed, the index differs from HEAD by everything the merged
         # branch brought in, so compare with the base ref: only this branch's own changes count.
-        merging = git(checkout, "rev-parse", "--verify", "--quiet", "MERGE_HEAD", check=False).returncode == 0
+        merging = git(refs, "rev-parse", "--verify", "--quiet", "MERGE_HEAD", check=False).returncode == 0
         reference = (base,) if merging else ()
         diff = git(checkout, "diff", "--cached", "--name-status", "--no-renames", *reference).stdout
     else:
@@ -69,20 +91,33 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--staged", action="store_true")
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     options = parser.parse_args(argv)
-    if git(options.checkout, "rev-parse", "--verify", "--quiet", options.base + "^{commit}", check=False).returncode != 0:
-        print(f"migration edit guard: base {options.base} not found; fetch it first", file=sys.stderr)
+    refs = Path(os.environ.get("CAPELL_PRE_COMMIT_SOURCE") or options.checkout)
+    resolved = git(refs, "rev-parse", "--verify", "--quiet", options.base + "^{commit}", check=False)
+    if resolved.returncode != 0:
+        print(f"migration edit guard: base {options.base} not found in {refs}; fetch it first", file=sys.stderr)
         return 2
-    found = changes(options.checkout, options.base, options.staged)
+    base = resolved.stdout.strip()
+    if not all(batch_check(options.checkout, [base])):
+        print(f"migration edit guard: base {options.base} resolves in {refs} but cannot be read in {options.checkout}", file=sys.stderr)
+        return 2
+    found = changes(options.checkout, refs, base, options.staged)
     if not found:
         print("migration edit guard: no existing migration is changed")
         return 0
-    if not has_release_tags(options.checkout):
+    tags = release_tags(refs)
+    if not tags:
         # Without tags nothing can be shown unshipped, so every edit is refused rather than admitted.
         print(f"migration edit guard: no {RELEASE_TAGS} release tags in this clone, so no edited migration can be shown "
               "unshipped; fetch the tags (git fetch --tags origin) and run it again.", file=sys.stderr)
         return 1
+    if not all(batch_check(options.checkout, tags)):
+        # A tag this checkout cannot read would make its migrations look unshipped.
+        print(f"migration edit guard: the release tags in {refs} cannot be read in {options.checkout}, so no edited "
+              "migration can be shown unshipped.", file=sys.stderr)
+        return 1
     words = {"M": "edited", "D": "deleted", "T": "retyped"}
-    refused = [(status, path) for status, path in found if shipped(options.checkout, path)]
+    carried = shipped(options.checkout, tags, [path for _, path in found])
+    refused = [(status, path) for status, path in found if path in carried]
     if not refused:
         print("migration edit guard: only migrations no release has shipped are changed")
         return 0
