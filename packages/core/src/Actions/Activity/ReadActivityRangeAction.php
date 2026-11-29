@@ -16,10 +16,12 @@ use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Activity\ActivityClickSubject;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
@@ -32,8 +34,10 @@ use InvalidArgumentException;
  * any other day, such as today, from the raw buckets, so no day is counted twice. The caller
  * decides which sites the reader may see and passes only those.
  */
-final class ReadActivityRangeAction
+final readonly class ReadActivityRangeAction
 {
+    public function __construct(private ActivityRawRetention $retention) {}
+
     /**
      * @param  list<int>  $siteIds
      */
@@ -48,7 +52,11 @@ final class ReadActivityRangeAction
         $days = (int) $firstDay->diffInDays($lastDay) + 1;
         $pages = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay, $lastDay);
         $clicks = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::Click, $firstDay, $lastDay);
-        $previousPages = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay->subDays($days), $firstDay->subDay());
+        // Trending needs the whole previous period. Compared with a period whose older days are
+        // lost, every page would look as if it had gained.
+        $previousPages = $this->isWhollyCounted($firstDay->subDays($days), $firstDay->subDay())
+            ? $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay->subDays($days), $firstDay->subDay())
+            : [];
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
 
         return new ActivityRangeData(
@@ -66,10 +74,65 @@ final class ReadActivityRangeAction
         );
     }
 
+    /**
+     * Each day's distinct visitors, added up.
+     *
+     * A day whose markers are all still held is counted from them. A site-wide figure counts
+     * each marker once per site and day, so a visitor who read two languages is one visitor
+     * that day. An older day comes from its daily rollup: the site figure, or the language's
+     * when a language is asked for. A day rolled up before the site figure existed falls back
+     * to adding its languages.
+     *
+     * @param  list<int>  $siteIds
+     */
+    public function visitorDays(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay): int
+    {
+        $firstDay = $firstDay->utc()->startOfDay();
+        $lastDay = $lastDay->utc()->startOfDay();
+
+        if ($lastDay->lessThan($firstDay)) {
+            return 0;
+        }
+
+        $heldFrom = $this->visitorsHeldFrom($lastDay);
+        $total = 0;
+
+        if ($firstDay->lessThan($heldFrom)) {
+            $total += $this->rolledUpVisitorDays($siteIds, $language, $firstDay, $heldFrom->subDay()->min($lastDay));
+        }
+
+        if ($heldFrom->lessThanOrEqualTo($lastDay)) {
+            $markers = ActivityVisitor::query()
+                ->whereIn('site_id', $siteIds)
+                ->where('day', '>=', $firstDay->max($heldFrom)->toDateString())
+                // The day column can hold a time on some databases, so the end is the next day.
+                ->where('day', '<', $lastDay->addDay()->toDateString());
+
+            // A marker is unique per site, language and day, so with a language its rows are
+            // already visitor-days.
+            $total += $language !== null
+                ? (clone $markers)->where('language', $language)->count()
+                : (int) (clone $markers)
+                    ->toBase()
+                    ->select(['site_id', 'day'])
+                    ->selectRaw('COUNT(DISTINCT visitor_hash) AS visitors')
+                    ->groupBy('site_id', 'day')
+                    ->get()
+                    ->sum(static fn (object $row): int => (int) data_get($row, 'visitors'));
+        }
+
+        return $total;
+    }
+
     /** A page-view key is the page URL's id. The overflow row, or anything else, is not a page. */
     private static function pageUrlId(string $key): ?int
     {
         return preg_match('/\A[1-9]\d{0,18}\z/', $key) === 1 ? (int) $key : null;
+    }
+
+    private static function dayString(mixed $value): string
+    {
+        return $value instanceof DateTimeInterface ? $value->format('Y-m-d') : substr((string) $value, 0, 10);
     }
 
     /**
@@ -156,6 +219,27 @@ final class ReadActivityRangeAction
         return $intervals;
     }
 
+    /**
+     * Whether every day's page and click counts are known: rolled up, or with its raw buckets
+     * all still held.
+     */
+    private function isWhollyCounted(CarbonImmutable $firstDay, CarbonImmutable $lastDay): bool
+    {
+        $rolledUp = array_flip($this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay));
+        $oldest = ActivityBucket::query()->min('bucket_started_at');
+        $heldFrom = $oldest === null
+            ? $lastDay->addDay()
+            : $this->retention->bucketCutoff()->max(CarbonImmutable::parse(self::dayString($oldest), 'UTC'));
+
+        for ($day = $firstDay; $day->lessThanOrEqualTo($lastDay); $day = $day->addDay()) {
+            if (! isset($rolledUp[$day->toDateString()]) && $day->lessThan($heldFrom)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /** @return list<string> */
     private function completedDays(string $ownerPackage, string $collectorKey, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
@@ -166,46 +250,69 @@ final class ReadActivityRangeAction
             ->whereDate('day', '>=', $firstDay->toDateString())
             ->whereDate('day', '<=', $lastDay->toDateString())
             ->pluck('day')
-            ->map(static fn (mixed $day): string => $day instanceof DateTimeInterface ? $day->format('Y-m-d') : substr((string) $day, 0, 10))
+            ->map(static fn (mixed $day): string => self::dayString($day))
             ->all()));
     }
 
     /**
-     * Each day's distinct visitors, added up: from the daily rollup once a day is rolled up,
-     * and from the day's markers before that.
+     * The first day whose visitor markers are all still held. The prune removes whole days, so
+     * every day from the later of its cutoff and the oldest marker is held whole.
+     */
+    private function visitorsHeldFrom(CarbonImmutable $lastDay): CarbonImmutable
+    {
+        $oldest = ActivityVisitor::query()->min('day');
+
+        if ($oldest === null) {
+            return $lastDay->addDay();
+        }
+
+        return $this->retention->visitorCutoff()->max(CarbonImmutable::parse(self::dayString($oldest), 'UTC'));
+    }
+
+    /**
+     * Visitor-days from the daily rollups of the days that have one.
      *
      * @param  list<int>  $siteIds
      */
-    private function visitorDays(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay): int
+    private function rolledUpVisitorDays(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay): int
     {
         $rolledUp = $this->completedDays(ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE, ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY, $firstDay, $lastDay);
-        $total = 0;
 
-        if ($rolledUp !== []) {
-            $total += (int) MetricDailyRollup::query()
-                ->where('owner_package', ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE)
-                ->where('collector_key', ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY)
-                ->where('metric_key', ActivityVisitorsDailyMetricsCollector::UNIQUE_VISITORS_METRIC)
-                ->whereIn('site_id', $siteIds)
-                ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
-                ->whereDate('day', '>=', $firstDay->toDateString())
-                ->whereDate('day', '<=', $lastDay->toDateString())
-                ->get(['day', 'value'])
-                ->filter(static fn (MetricDailyRollup $rollup): bool => in_array($rollup->day->format('Y-m-d'), $rolledUp, true))
-                ->sum(static fn (MetricDailyRollup $rollup): int => (int) $rollup->value);
+        if ($rolledUp === []) {
+            return 0;
         }
 
-        // A marker is unique per site, language and day, so its rows are already visitor-days.
-        foreach ($this->rawIntervals($firstDay, $lastDay, $rolledUp) as [$start, $end]) {
-            $total += ActivityVisitor::query()
-                ->whereIn('site_id', $siteIds)
-                ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
-                ->where('day', '>=', $start->toDateString())
-                ->where('day', '<', $end->toDateString())
-                ->count();
+        $rows = MetricDailyRollup::query()
+            ->where('owner_package', ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE)
+            ->where('collector_key', ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY)
+            ->whereIn('site_id', $siteIds)
+            ->whereDate('day', '>=', $firstDay->toDateString())
+            ->whereDate('day', '<=', $lastDay->toDateString())
+            ->when(
+                $language !== null,
+                fn (Builder $query): Builder => $query
+                    ->where('metric_key', ActivityVisitorsDailyMetricsCollector::UNIQUE_VISITORS_METRIC)
+                    ->where('language', $language),
+                fn (Builder $query): Builder => $query->whereIn('metric_key', [
+                    ActivityVisitorsDailyMetricsCollector::SITE_UNIQUE_VISITORS_METRIC,
+                    ActivityVisitorsDailyMetricsCollector::UNIQUE_VISITORS_METRIC,
+                ]),
+            )
+            ->get(['day', 'site_id', 'metric_key', 'value'])
+            ->filter(static fn (MetricDailyRollup $rollup): bool => in_array($rollup->day->format('Y-m-d'), $rolledUp, true));
+
+        if ($language !== null) {
+            return (int) $rows->sum(static fn (MetricDailyRollup $rollup): int => (int) $rollup->value);
         }
 
-        return $total;
+        // Per site and day, the site figure when the day has one, else its languages added up.
+        return (int) $rows
+            ->groupBy(static fn (MetricDailyRollup $rollup): string => $rollup->site_id . '|' . $rollup->day->format('Y-m-d'))
+            ->sum(static function (Collection $day): int {
+                $site = $day->where('metric_key', ActivityVisitorsDailyMetricsCollector::SITE_UNIQUE_VISITORS_METRIC);
+
+                return (int) ($site->isNotEmpty() ? $site : $day)->sum(static fn (MetricDailyRollup $rollup): int => (int) $rollup->value);
+            });
     }
 
     /**

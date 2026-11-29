@@ -32,7 +32,7 @@ function recordVisitorDay(Site $site, string $hash, CarbonImmutable $at, string 
 
 function recordDashboardPageViewRollup(Site $site, string $day, int $views): void
 {
-    $definition = (new ActivityBucketsDailyMetricsCollector)->definitions()[0];
+    $definition = resolve(ActivityBucketsDailyMetricsCollector::class)->definitions()[0];
     $run = resolve(StoreMetricCollectionRunAction::class)->execute(
         day: $day,
         ownerPackage: $definition->identity->ownerPackage,

@@ -11,6 +11,7 @@ use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Data\Metrics\MetricScopeData;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\Site;
@@ -25,6 +26,15 @@ use Throwable;
 
 final class RollupActivityMetricsCommand extends Command
 {
+    private const string BUCKETS = ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE . ':' . ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY;
+
+    private const string VISITORS = ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE . ':' . ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY;
+
+    private const string SUBJECTS = RollupActivitySubjectDaysAction::OWNER_PACKAGE . ':' . RollupActivitySubjectDaysAction::COLLECTOR_KEY;
+
+    /** The rollups made from the raw activity, as owner:collector keys. */
+    private const array ROLLUPS = [self::BUCKETS, self::VISITORS, self::SUBJECTS];
+
     protected $signature = 'capell:activity:rollup {--day= : Site-local day to roll up in Y-m-d format}';
 
     protected $description = 'Roll up privacy-safe activity buckets into daily metrics.';
@@ -51,26 +61,34 @@ final class RollupActivityMetricsCommand extends Command
                 ? $dayOption
                 : CarbonImmutable::now('UTC')->subDay()->toDateString();
             $scopes = $this->scopes();
-            $days = $dayGiven ? [$day] : $this->daysToRollUp($day);
+            $days = $dayGiven ? [$day => self::ROLLUPS] : $this->daysToRollUp($day);
             $points = 0;
             $subjectRows = 0;
             $failures = [];
 
             // A day that fails is reported and the rest still run, so one bad day never stops
             // the nights after it.
-            foreach ($days as $rollupDay) {
+            foreach ($days as $rollupDay => $rollups) {
+                $metricCollectors = array_values(array_diff($rollups, [self::SUBJECTS]));
+
                 try {
-                    $points += $rollup->execute(
-                        day: $rollupDay,
-                        scopes: $scopes,
-                        collectorKeys: [
-                            ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE . ':' . ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY,
-                            ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE . ':' . ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY,
-                        ],
-                    );
-                    $subjectRows += $subjects->execute($rollupDay);
+                    if ($metricCollectors !== []) {
+                        $points += $rollup->execute(day: $rollupDay, scopes: $scopes, collectorKeys: $metricCollectors);
+                        // The metrics rollup records a collector that fails, or refuses a day,
+                        // as a failed run and carries on, so its reason is read back here.
+                        $failures = [...$failures, ...$this->failedRuns($rollupDay, $metricCollectors)];
+                    }
+
                 } catch (Throwable $throwable) {
                     $failures[] = sprintf('%s: %s', $rollupDay, $throwable->getMessage());
+                }
+
+                try {
+                    if (in_array(self::SUBJECTS, $rollups, true)) {
+                        $subjectRows += $subjects->execute($rollupDay);
+                    }
+                } catch (Throwable $throwable) {
+                    $failures[] = sprintf('%s %s: %s', $rollupDay, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $throwable->getMessage());
                 }
             }
 
@@ -94,51 +112,108 @@ final class RollupActivityMetricsCommand extends Command
         }
     }
 
-    private static function dayString(mixed $day): string
+    /**
+     * Each day once, as Y-m-d, whatever the database returned for its date column.
+     *
+     * @param  array<mixed>  $values
+     * @return list<string>
+     */
+    private function days(array $values): array
+    {
+        return array_values(array_unique(array_map($this->dayString(...), $values)));
+    }
+
+    private function dayString(mixed $day): string
     {
         return $day instanceof DateTimeInterface ? $day->format('Y-m-d') : substr((string) $day, 0, 10);
     }
 
     /**
-     * The day asked for, and any earlier day whose buckets are still held but which has no
-     * completed rollup of its counts or of its pages and clicks, such as the days held when the
-     * page and click rollup was added or a night whose rollup failed. The bucket prune refuses
-     * those days until both are done.
+     * The day asked for, with every rollup, and any earlier day whose raw activity is still held
+     * but which has no completed run of one of the rollups, with just the ones it lacks: the
+     * days held when a rollup was added, or a night whose rollup failed. The prunes refuse
+     * those days until they are done. A rollup the day already has is not run again, so the
+     * catch-up never meets the refusal to recompute a day whose raw rows are going.
      *
-     * @return list<string>
+     * @return array<string, list<string>>
      */
     private function daysToRollUp(string $day): array
     {
-        $heldDays = ActivityBucket::query()
-            ->where('bucket_started_at', '<', CarbonImmutable::parse($day, 'UTC')->startOfDay())
+        $before = CarbonImmutable::parse($day, 'UTC')->startOfDay();
+        $heldBucketDays = $this->days(ActivityBucket::query()
+            ->where('bucket_started_at', '<', $before)
             ->select(DB::raw('DATE(bucket_started_at) AS activity_day'))
             ->distinct()
             ->pluck('activity_day')
-            ->map(static fn (mixed $held): string => self::dayString($held))
-            ->all();
-        $missing = [];
+            ->all());
+        $heldVisitorDays = $this->days(ActivityVisitor::query()
+            ->whereDate('day', '<', $before->toDateString())
+            ->distinct()
+            ->pluck('day')
+            ->all());
+        $days = [$day => self::ROLLUPS];
 
-        if ($heldDays !== []) {
-            foreach ([
-                [ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE, ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY],
-                [RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY],
-            ] as [$owner, $collector]) {
-                $done = MetricCollectionRun::query()
-                    ->where('owner_package', $owner)
-                    ->where('collector_key', $collector)
-                    ->where('status', MetricCollectionRunStatus::Completed)
-                    ->whereDate('day', '>=', min($heldDays))
-                    ->pluck('day')
-                    ->map(static fn (mixed $completed): string => self::dayString($completed))
-                    ->all();
-                $missing = [...$missing, ...array_diff($heldDays, $done)];
+        foreach ([
+            self::BUCKETS => $heldBucketDays,
+            self::SUBJECTS => $heldBucketDays,
+            self::VISITORS => $heldVisitorDays,
+        ] as $rollup => $heldDays) {
+            foreach (array_diff($heldDays, $this->completedDays($rollup, $heldDays)) as $missing) {
+                $days[$missing] = [...$days[$missing] ?? [], $rollup];
             }
         }
 
-        $days = array_values(array_unique([...$missing, $day]));
-        sort($days);
+        ksort($days);
 
         return $days;
+    }
+
+    /**
+     * @param  list<string>  $heldDays
+     * @return list<string>
+     */
+    private function completedDays(string $rollup, array $heldDays): array
+    {
+        if ($heldDays === []) {
+            return [];
+        }
+
+        [$owner, $collector] = explode(':', $rollup, 2);
+
+        return $this->days(MetricCollectionRun::query()
+            ->where('owner_package', $owner)
+            ->where('collector_key', $collector)
+            ->where('status', MetricCollectionRunStatus::Completed)
+            ->whereDate('day', '>=', min($heldDays))
+            ->pluck('day')
+            ->all());
+    }
+
+    /**
+     * The reason of each rollup whose latest run of the day failed.
+     *
+     * @param  list<string>  $rollups
+     * @return list<string>
+     */
+    private function failedRuns(string $day, array $rollups): array
+    {
+        $failures = [];
+
+        foreach ($rollups as $rollup) {
+            [$owner, $collector] = explode(':', $rollup, 2);
+            $latest = MetricCollectionRun::query()
+                ->where('owner_package', $owner)
+                ->where('collector_key', $collector)
+                ->whereDate('day', $day)
+                ->latest('id')
+                ->first();
+
+            if ($latest instanceof MetricCollectionRun && $latest->status === MetricCollectionRunStatus::Failed) {
+                $failures[] = sprintf('%s %s: %s', $day, $collector, $latest->error_summary ?? 'the rollup failed.');
+            }
+        }
+
+        return $failures;
     }
 
     /** @return list<MetricScopeData> */
@@ -160,6 +235,8 @@ final class RollupActivityMetricsCommand extends Command
 
                 $scopes[] = MetricScopeData::siteLanguage($site->uuid, $language->code, 'UTC');
             }
+
+            $scopes[] = MetricScopeData::site($site->uuid, 'UTC');
         }
 
         return $scopes;

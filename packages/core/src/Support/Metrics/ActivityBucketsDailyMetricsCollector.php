@@ -27,8 +27,8 @@ use Capell\Core\Enums\Metrics\MetricValueType;
 use Capell\Core\Enums\Metrics\MetricVisibility;
 use Capell\Core\Enums\MetricUnitEnum;
 use Capell\Core\Models\ActivityBucket;
-use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -43,6 +43,8 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
     public const string SEARCHES_METRIC = 'searches';
 
     public const string CLICKS_METRIC = 'clicks';
+
+    public function __construct(private readonly ActivityRawRetention $retention) {}
 
     /** @return list<MetricDefinitionData> */
     public function definitions(): array
@@ -68,6 +70,22 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
                 sourceWatermark: null,
                 sourceChecksum: null,
                 reason: 'No site-language scopes were supplied.',
+            );
+        }
+
+        // A day whose buckets are gone keeps its stored totals: counting what is left would
+        // replace them with nothing.
+        $refusal = $this->retention->bucketRecomputeRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+
+        if ($refusal !== null) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Failed,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: $refusal,
             );
         }
 
@@ -98,21 +116,6 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
                 $definition = $definitions->get($metricKey);
 
                 throw_unless($definition instanceof MetricDefinitionData, RuntimeException::class, 'Activity metric definition is missing.');
-
-                // Buckets only grow until their day ends, so a count below the stored one means
-                // the prune has removed some of the day's buckets. Rolling up again would replace
-                // the day's true totals with what is left, so the stored rollup is kept.
-                if ($count < $this->storedCount($day, $scope, $metricKey)) {
-                    return new MetricCollectionResultData(
-                        status: MetricCollectionStatus::Failed,
-                        day: $day,
-                        coveredScopes: [],
-                        samples: [],
-                        sourceWatermark: null,
-                        sourceChecksum: null,
-                        reason: sprintf('Activity buckets for %s were already pruned, so its stored daily rollup was kept.', $day),
-                    );
-                }
 
                 $samples[] = new MetricSampleData(
                     identity: $definition->identity,
@@ -146,17 +149,6 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
             sourceChecksum: hash('sha256', json_encode($checksum, JSON_THROW_ON_ERROR)),
             reason: null,
         );
-    }
-
-    private function storedCount(string $day, MetricScopeData $scope, string $metricKey): int
-    {
-        return (int) MetricDailyRollup::query()
-            ->where('owner_package', self::OWNER_PACKAGE)
-            ->where('collector_key', self::COLLECTOR_KEY)
-            ->where('metric_key', $metricKey)
-            ->where('scope_key', $scope->key())
-            ->whereDate('day', $day)
-            ->value('value');
     }
 
     private function definition(string $metricKey, string $label): MetricDefinitionData

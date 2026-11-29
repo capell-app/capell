@@ -13,7 +13,6 @@ use Capell\Core\Enums\ActivitySourceTypeEnum;
 use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Models\ActivityBucket;
-use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
@@ -363,20 +362,13 @@ final class BuildDashboardAnalyticsSnapshotAction
     }
 
     /**
-     * Counted distinct from the retained visitor-day rows rather than summed
-     * from the daily rollups, so a scope that reports on several days at once
-     * cannot double-count within a day. Across days the hash rotates by design,
-     * so a returning visitor counts once per day: the result is visitor-days, never a number
-     * of people. See the snapshot DTO.
+     * The visitor-days of the whole UTC days from the start up to the end, read by Core's range
+     * reader so the dashboard and any package that reports them agree. Older days come from the
+     * daily rollups, so the previous period is counted after its visitor markers are pruned.
      */
     private function visitorDays(Authenticatable $actor, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): int
     {
-        return (int) $this->authorizedVisitorQuery($actor, $siteId)
-            ->where('first_seen_at', '>=', $start)
-            ->where('first_seen_at', '<', $end)
-            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
-            ->distinct()
-            ->count('visitor_hash');
+        return $this->range->visitorDays($this->visibleSiteIds($actor, $siteId), $language, $start, $end->subDay());
     }
 
     private function audiencePageViews(Authenticatable $actor, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): int
@@ -393,12 +385,6 @@ final class BuildDashboardAnalyticsSnapshotAction
             ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
             ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
             ->sum('count');
-    }
-
-    /** @return Builder<ActivityVisitor> */
-    private function authorizedVisitorQuery(Authenticatable $actor, ?int $siteId): Builder
-    {
-        return $this->authorizedQuery($actor, ActivityVisitor::class, $siteId);
     }
 
     private function rollupSum(Authenticatable $actor, string $metric, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): int

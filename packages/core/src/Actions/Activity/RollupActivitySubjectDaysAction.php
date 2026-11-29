@@ -9,10 +9,12 @@ use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySubjectDay;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Activity\ActivitySource;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -27,8 +29,8 @@ use Throwable;
  * busiest first. The rest count under {@see ActivitySource::OTHER}, so the day's total stays true.
  *
  * Running a day again gives the same rows: the counts are written, never added to, and a name
- * the day no longer holds is removed. Once the prune has removed some of a day's buckets, the
- * raw total falls below the stored one, and the stored rows are kept as they are.
+ * the day no longer holds is removed. A day already rolled up whose buckets the prune has
+ * removed is refused, so its stored rows are kept ({@see ActivityRawRetention}).
  */
 final class RollupActivitySubjectDaysAction
 {
@@ -42,7 +44,10 @@ final class RollupActivitySubjectDaysAction
     /** @var list<ActivityBucketSubjectEnum> */
     public const array SUBJECT_TYPES = [ActivityBucketSubjectEnum::PageView, ActivityBucketSubjectEnum::Click];
 
-    public function __construct(private readonly StoreMetricCollectionRunAction $storeRun) {}
+    public function __construct(
+        private readonly StoreMetricCollectionRunAction $storeRun,
+        private readonly ActivityRawRetention $retention,
+    ) {}
 
     /** Identifies what a run of this rollup keeps, so a change to the rules shows in its runs. */
     public static function definitionHash(): string
@@ -66,6 +71,22 @@ final class RollupActivitySubjectDaysAction
         throw_if(! $start instanceof CarbonImmutable || $start->format('Y-m-d') !== $day, InvalidArgumentException::class, 'Activity rollup day must use YYYY-MM-DD.');
 
         $startedAt = CarbonImmutable::now('UTC');
+        $refusal = $this->retention->bucketRecomputeRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+
+        if ($refusal !== null) {
+            $this->storeRun->execute(
+                day: $day,
+                ownerPackage: self::OWNER_PACKAGE,
+                collectorKey: self::COLLECTOR_KEY,
+                definitionHash: self::definitionHash(),
+                status: MetricCollectionRunStatus::Failed,
+                startedAt: $startedAt,
+                completedAt: CarbonImmutable::now('UTC'),
+                errorSummary: $refusal,
+            );
+
+            throw new RuntimeException($refusal);
+        }
 
         try {
             [$written, $watermark, $checksum] = DB::transaction(fn (): array => $this->rollup($day, $start, $start->addDay()));
@@ -123,28 +144,22 @@ final class RollupActivitySubjectDaysAction
             $raw[$scope][(string) data_get($row, 'subject_key')] = (int) data_get($row, 'total_count');
         }
 
-        $storedTotals = ActivitySubjectDay::query()
+        $storedScopes = ActivitySubjectDay::query()
             ->where('day', $day)
             ->whereIn('subject_type', $types)
             ->select(['site_id', 'language', 'subject_type'])
-            ->selectRaw('SUM(count) AS total_count')
-            ->groupBy('site_id', 'language', 'subject_type')
+            ->distinct()
             ->toBase()
             ->get()
-            ->mapWithKeys(fn (object $row): array => [$this->scopeKey($row) => (int) data_get($row, 'total_count')])
+            ->map(fn (object $row): string => $this->scopeKey($row))
             ->all();
 
         $written = 0;
 
-        foreach (array_unique([...array_keys($raw), ...array_keys($storedTotals)]) as $scope) {
+        // A scope the day no longer holds, such as a site whose views were all bots now filtered
+        // out, has its rows removed.
+        foreach (array_unique([...array_keys($raw), ...$storedScopes]) as $scope) {
             $counts = $raw[$scope] ?? [];
-
-            // Buckets only grow until their day ends, so a raw total below the stored one means
-            // the prune has removed some of them. The stored rows are the better record.
-            if (array_sum($counts) < ($storedTotals[$scope] ?? 0)) {
-                continue;
-            }
-
             [$siteId, $language, $type] = explode("\0", (string) $scope, 3);
             $capped = $this->capped($counts);
             $existing = ActivitySubjectDay::query()

@@ -105,7 +105,7 @@ it('collects unique visitors as a daily gauge that cannot be summed', function (
         $action->execute($site, 'en', $ip, 'Mozilla/5.0', $day);
     }
 
-    $collector = new ActivityVisitorsDailyMetricsCollector;
+    $collector = resolve(ActivityVisitorsDailyMetricsCollector::class);
     $result = $collector->collect('2026-08-18', [MetricScopeData::siteLanguage($site->uuid, 'en', 'UTC')]);
     $definition = $collector->definitions()[0];
 

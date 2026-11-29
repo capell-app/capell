@@ -3,18 +3,26 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Activity\PruneActivityBucketsAction;
+use Capell\Core\Actions\Activity\PruneActivityVisitorsAction;
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
+use Capell\Core\Actions\Activity\RecordActivityVisitorAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
+use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\ActivitySubjectDay;
+use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
 
 it('does not roll up activity buckets when collection is disabled', function (): void {
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->expects('collectionEnabled')->andReturnFalse();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
 
     app()->instance(ActivitySettingsReader::class, $settings);
 
@@ -26,6 +34,8 @@ it('registers the activity collector and rolls up every language of enabled site
     $language = $site->language;
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->expects('collectionEnabled')->andReturnTrue();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
 
     app()->instance(ActivitySettingsReader::class, $settings);
 
@@ -33,15 +43,19 @@ it('registers the activity collector and rolls up every language of enabled site
 
     // Page views, searches, clicks and unique visitors: the visitor collector is a
     // sibling registered by the same command.
-    expect(MetricDailyRollup::query()->whereDate('day', '2026-08-12')->count())->toBe(4)
+    // The visitor collector also keeps a site-wide count, which has no language.
+    expect(MetricDailyRollup::query()->whereDate('day', '2026-08-12')->count())->toBe(5)
         ->and(MetricDailyRollup::query()->where('site_uuid', $site->uuid)->where('language', $language->code)->count())->toBe(4)
-        ->and(MetricDailyRollup::query()->where('metric_key', 'unique_visitors')->exists())->toBeTrue();
+        ->and(MetricDailyRollup::query()->where('metric_key', 'unique_visitors')->exists())->toBeTrue()
+        ->and(MetricDailyRollup::query()->where('metric_key', 'site_unique_visitors')->whereNull('language')->exists())->toBeTrue();
 });
 
 it('uses the previous UTC day when no rollup day is supplied', function (): void {
     CarbonImmutable::setTestNow('2026-08-13 04:00:00 UTC');
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->expects('collectionEnabled')->andReturnTrue();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
 
     app()->instance(ActivitySettingsReader::class, $settings);
 
@@ -56,16 +70,20 @@ it('uses the previous UTC day when no rollup day is supplied', function (): void
 it('returns failure when the rollup action throws', function (): void {
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->expects('collectionEnabled')->andReturnTrue();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
 
     app()->instance(ActivitySettingsReader::class, $settings);
 
     artisanCommand('capell:activity:rollup', ['--day' => 'not-a-date'])->assertFailed();
 });
 
-it('keeps the stored daily counts when a day is rolled up again after the prune removed part of it', function (): void {
-    CarbonImmutable::setTestNow('2026-11-11 12:00:00 UTC');
+it('refuses to roll up a day again once the prune has removed its buckets, keeps its totals and says why', function (): void {
+    CarbonImmutable::setTestNow('2026-11-11 00:25:00 UTC');
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->allows('collectionEnabled')->andReturnTrue();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
     app()->instance(ActivitySettingsReader::class, $settings);
     $site = Site::factory()->withTranslations()->create();
     $language = $site->language->code;
@@ -76,15 +94,57 @@ it('keeps the stored daily counts when a day is rolled up again after the prune 
         }
     }
 
-    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-10'])->assertSuccessful();
-    // The retention cutoff falls at noon, so the morning buckets go and the evening ones stay.
-    resolve(PruneActivityBucketsAction::class)->execute(days: 1);
-    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-10']);
+    artisanCommand('capell:activity:rollup')->assertSuccessful();
+
+    // The next night the one-day retention removes the whole day.
+    CarbonImmutable::setTestNow('2026-11-12 00:40:00 UTC');
+    resolve(PruneActivityBucketsAction::class)->execute();
+
+    expect(ActivityBucket::query()->count())->toBe(0);
+
+    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-10'])
+        ->expectsOutputToContain('2026-11-10 activity: Not rolled up again, because the day is older than the 1-day retention of the raw activity buckets')
+        ->expectsOutputToContain('2026-11-10 activity-subjects: Not rolled up again')
+        ->assertFailed();
 
     expect(MetricDailyRollup::query()
         ->whereDate('day', '2026-11-10')
         ->where('metric_key', 'page_views')
         ->where('language', $language)
         ->sole()
-        ->value)->toEqual(7);
+        ->value)->toEqual(7)
+        ->and((int) ActivitySubjectDay::query()->where('day', '2026-11-10')->sum('count'))->toBe(7);
+});
+
+it('refuses to roll up a day again once the prune has removed its visitor markers, keeps its counts and says why', function (): void {
+    CarbonImmutable::setTestNow('2026-11-11 00:25:00 UTC');
+    $settings = Mockery::mock(ActivitySettingsReader::class);
+    $settings->allows('collectionEnabled')->andReturnTrue();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(14);
+    app()->instance(ActivitySettingsReader::class, $settings);
+    $site = Site::factory()->withTranslations()->create();
+    $language = $site->language->code;
+
+    foreach (['203.0.113.7', '203.0.113.8'] as $ip) {
+        resolve(RecordActivityVisitorAction::class)->execute($site, $language, $ip, 'Mozilla/5.0', CarbonImmutable::parse('2026-11-10 09:00:00 UTC'));
+    }
+
+    artisanCommand('capell:activity:rollup')->assertSuccessful();
+
+    // Fifteen days on, the fourteen-day retention removes the day's markers.
+    CarbonImmutable::setTestNow('2026-11-25 00:45:00 UTC');
+    resolve(PruneActivityVisitorsAction::class)->execute();
+
+    expect(ActivityVisitor::query()->count())->toBe(0);
+
+    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-10'])
+        ->expectsOutputToContain('2026-11-10 activity-visitors: Not rolled up again, because the day is older than the 14-day retention of the raw visitor markers')
+        ->assertFailed();
+
+    expect(MetricDailyRollup::query()
+        ->whereDate('day', '2026-11-10')
+        ->where('metric_key', ActivityVisitorsDailyMetricsCollector::SITE_UNIQUE_VISITORS_METRIC)
+        ->sole()
+        ->value)->toEqual(2);
 });

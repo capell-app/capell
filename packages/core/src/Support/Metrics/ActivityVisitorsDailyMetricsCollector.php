@@ -27,7 +27,9 @@ use Capell\Core\Enums\Metrics\MetricVisibility;
 use Capell\Core\Enums\MetricUnitEnum;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use RuntimeException;
 
 /**
@@ -38,9 +40,14 @@ use RuntimeException;
  * guard are all derived from activity_buckets, and sourcing a metric from a
  * different table would corrupt those semantics.
  *
- * The daily values must never be summed to answer a multi-day question. A
- * visitor returning on three days contributes to three daily values but is one
- * visitor; multi-day totals are counted distinct from the visitor-day rows.
+ * The daily values must never be summed to answer a "how many people" question.
+ * A visitor returning on three days contributes to three daily values but is one
+ * person. Summed, they are visitor-days, and are reported only as that.
+ *
+ * Each site-language scope counts the visitors seen in that language. The site
+ * scope counts each visitor once whatever languages they read, because the
+ * visitor marker does not depend on the language. A site-wide figure reads the
+ * site scope; adding the languages would count a reader of two languages twice.
  */
 final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetrics
 {
@@ -50,10 +57,17 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
 
     public const string UNIQUE_VISITORS_METRIC = 'unique_visitors';
 
+    public const string SITE_UNIQUE_VISITORS_METRIC = 'site_unique_visitors';
+
+    public function __construct(private readonly ActivityRawRetention $retention) {}
+
     /** @return list<MetricDefinitionData> */
     public function definitions(): array
     {
-        return [$this->definition()];
+        return [
+            $this->definition(self::UNIQUE_VISITORS_METRIC, MetricScopeType::SiteLanguage, 'Unique visitors observed'),
+            $this->definition(self::SITE_UNIQUE_VISITORS_METRIC, MetricScopeType::Site, 'Unique visitors observed across languages'),
+        ];
     }
 
     /**
@@ -69,11 +83,29 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
                 samples: [],
                 sourceWatermark: null,
                 sourceChecksum: null,
-                reason: 'No site-language scopes were supplied.',
+                reason: 'No site or site-language scopes were supplied.',
             );
         }
 
-        $definition = $this->definition();
+        // A day whose markers are gone keeps its stored counts: counting what is left would
+        // replace them with nothing.
+        $refusal = $this->retention->visitorRecomputeRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+
+        if ($refusal !== null) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Failed,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: $refusal,
+            );
+        }
+
+        $definitions = collect($this->definitions())->keyBy(
+            static fn (MetricDefinitionData $definition): string => $definition->scopeType->value,
+        );
         $samples = [];
         $checksum = [];
         $maxSeenAt = null;
@@ -84,10 +116,13 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
             $siteId = $this->siteId($scope);
             $window = ActivityVisitor::query()
                 ->where('site_id', $siteId)
-                ->where('language', $scope->language)
+                ->when($scope->type === MetricScopeType::SiteLanguage, fn (Builder $query): Builder => $query->where('language', $scope->language))
                 ->where('first_seen_at', '>=', $start->utc())
                 ->where('first_seen_at', '<', $end->utc());
             $count = (int) (clone $window)->distinct()->count('visitor_hash');
+            $definition = $definitions->get($scope->type->value);
+
+            throw_unless($definition instanceof MetricDefinitionData, RuntimeException::class, 'Activity visitor metric definition is missing for the scope.');
 
             $samples[] = new MetricSampleData(
                 identity: $definition->identity,
@@ -97,7 +132,7 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
                 representation: $definition->representation,
                 value: MetricValueData::integer($count),
             );
-            $checksum[] = [self::UNIQUE_VISITORS_METRIC, $scope->key(), $count];
+            $checksum[] = [$definition->identity->metricKey, $scope->key(), $count];
 
             $seenAt = (clone $window)->max('first_seen_at');
 
@@ -117,12 +152,12 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
         );
     }
 
-    private function definition(): MetricDefinitionData
+    private function definition(string $metricKey, MetricScopeType $scopeType, string $label): MetricDefinitionData
     {
         return new MetricDefinitionData(
-            identity: new MetricIdentityData(self::OWNER_PACKAGE, self::COLLECTOR_KEY, self::UNIQUE_VISITORS_METRIC),
+            identity: new MetricIdentityData(self::OWNER_PACKAGE, self::COLLECTOR_KEY, $metricKey),
             representation: new MetricRepresentationData(MetricUnitEnum::Count, MetricValueType::Integer),
-            scopeType: MetricScopeType::SiteLanguage,
+            scopeType: $scopeType,
             semantics: new MetricSemanticsData(
                 // Gauge, not Counter: the framework forbids summing a gauge,
                 // which is exactly the guarantee unique visitors need.
@@ -137,7 +172,7 @@ final class ActivityVisitorsDailyMetricsCollector implements CollectsDailyMetric
                 MetricSensitivity::Internal,
                 MetricVisibility::SiteAdmin,
             ),
-            labels: ['en' => 'Unique visitors observed'],
+            labels: ['en' => $label],
         );
     }
 

@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Activity;
 
-use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricCollectionRun;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
-use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use RuntimeException;
 
@@ -21,12 +20,11 @@ use RuntimeException;
  */
 final class PruneActivityVisitorsAction
 {
-    public function __construct(private readonly ActivitySettingsReader $settings) {}
+    public function __construct(private readonly ActivityRawRetention $retention) {}
 
     public function execute(?int $days = null, bool $pretend = false): int
     {
-        $days = max(14, min(400, $days ?? $this->settings->visitorRetentionDays()));
-        $cutoff = CarbonImmutable::now('UTC')->subDays($days)->toDateString();
+        $cutoff = $this->retention->visitorCutoff($days)->toDateString();
         $query = ActivityVisitor::query()->whereDate('day', '<', $cutoff);
 
         if ($pretend) {

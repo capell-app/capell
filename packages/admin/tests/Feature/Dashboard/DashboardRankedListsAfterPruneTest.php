@@ -6,6 +6,7 @@ use Capell\Admin\Actions\Dashboard\BuildDashboardAnalyticsSnapshotAction;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Actions\Activity\PruneActivityBucketsAction;
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
+use Capell\Core\Actions\Activity\RollupActivitySubjectDaysAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Models\ActivityBucket;
@@ -23,6 +24,8 @@ it('keeps the 30-day top pages, trending pages and top clicks once the raw bucke
     CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
     $settings = Mockery::mock(ActivitySettingsReader::class);
     $settings->allows('collectionEnabled')->andReturnTrue();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
     app()->instance(ActivitySettingsReader::class, $settings);
 
     $language = Language::factory()->createOne(['code' => 'en']);
@@ -52,9 +55,16 @@ it('keeps the 30-day top pages, trending pages and top clicks once the raw bucke
         $record->execute($site, 'en', ActivityBucketSubjectEnum::Click, $about->getKey() . ' /pricing', CarbonImmutable::parse('2026-11-10 09:00:00 UTC'));
     }
 
-    // The nightly rollup has run for each past day, then the real prune.
+    // The nightly rollup has run for each past day, then the real prune. Trending needs every
+    // day of the previous period rolled up, so the quiet days are rolled up too.
     foreach (['2026-10-12', '2026-11-10'] as $day) {
         artisanCommand('capell:activity:rollup', ['--day' => $day])->assertSuccessful();
+    }
+
+    for ($day = CarbonImmutable::parse('2026-09-22'); $day->lessThan(CarbonImmutable::parse('2026-11-20')); $day = $day->addDay()) {
+        if (! in_array($day->toDateString(), ['2026-10-12', '2026-11-10'], true)) {
+            resolve(RollupActivitySubjectDaysAction::class)->execute($day->toDateString());
+        }
     }
 
     resolve(PruneActivityBucketsAction::class)->execute(days: 1);
