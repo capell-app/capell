@@ -77,6 +77,7 @@ Optional-package commands such as `capell:static-site` and `capell:xml-sitemap` 
 | Write clear interface text              | [UI writing](../standards/ui-writing.md)                        |
 | Apply repository coding conventions     | [Coding standards](../standards/coding-standards.md)            |
 | Make queued work survive failures       | [Queued work reliability](../standards/queue-reliability.md)    |
+| Keep public scripts working on Safari 14 | [Frontend browser baseline](../standards/frontend-browser-baseline.md) |
 | Decide host vs package vs app ownership | [Host, package, or app code](package-boundaries.md)             |
 | Pick an install path                    | [Install matrix](../getting-started/install-matrix.md)          |
 | Configure local repo work               | [Local development](local-development.md)                       |

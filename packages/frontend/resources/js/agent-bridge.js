@@ -30,7 +30,7 @@
                 return false
             if (
                 (schema.required ?? []).some(
-                    (key) => !Object.hasOwn(value, key),
+                    (key) => !Object.prototype.hasOwnProperty.call(value, key),
                 )
             )
                 return false
@@ -211,7 +211,11 @@
             Array.isArray(input) ||
             !validate(input, schema) ||
             Object.keys(input).some(
-                (name) => !Object.hasOwn(schema.properties, name),
+                (name) =>
+                    !Object.prototype.hasOwnProperty.call(
+                        schema.properties,
+                        name,
+                    ),
             )
         )
             throw new Error('Invalid form input.')

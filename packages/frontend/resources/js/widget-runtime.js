@@ -611,7 +611,7 @@ const focusableElements = (root) =>
     )
 
 const isolateBackground = () => {
-    const top = overlayStack.at(-1)?.element
+    const top = overlayStack[overlayStack.length - 1]?.element
 
     Array.from(document.body.children).forEach((element) => {
         if (element === top) {
@@ -657,7 +657,7 @@ const modalClassFor = (trigger) => {
 }
 
 const closeOverlay = (entry) => {
-    if (overlayStack.at(-1) !== entry) {
+    if (overlayStack[overlayStack.length - 1] !== entry) {
         return
     }
 
@@ -692,7 +692,7 @@ const bindOverlayBehavior = (entry, trigger) => {
             if (
                 event.target === element &&
                 trigger.dataset.capellInteractionCloseOnBackdrop !== 'false' &&
-                overlayStack.at(-1) === entry
+                overlayStack[overlayStack.length - 1] === entry
             ) {
                 close()
             }
@@ -703,7 +703,7 @@ const bindOverlayBehavior = (entry, trigger) => {
     document.addEventListener(
         'keydown',
         (event) => {
-            if (overlayStack.at(-1) !== entry) {
+            if (overlayStack[overlayStack.length - 1] !== entry) {
                 return
             }
 
@@ -727,7 +727,7 @@ const bindOverlayBehavior = (entry, trigger) => {
             }
 
             const first = focusable[0]
-            const last = focusable.at(-1)
+            const last = focusable[focusable.length - 1]
             if (event.shiftKey && document.activeElement === first) {
                 event.preventDefault()
                 last.focus()
