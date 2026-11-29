@@ -34,9 +34,15 @@ A script shipped as written must also parse as ES2021, which Safari 14 supports 
 
 `packages/frontend/tests/JavaScript/browser-baseline.test.mjs` parses scripts with acorn rather than matching text, so comments and strings never trip it and other spellings of a call are not missed. It checks that:
 
-- every script shipped as written parses at ES2021. That covers every bundle under `publishes/build`, every executable inline `<script>` in `resources/views`, and every file under `resources/js` or `publishes/build` that a string in the PHP under `packages/frontend/src` names, however the path is built (`dirname(__DIR__, n) . '/…'`, `__DIR__ . "/../../…"`, a constant or a bare `'/x.js'`). Discovery fails closed: a named file is treated as inlined unless the test lists it as named only, with the reason (a Vite input whose built bundle is scanned, or the Node-side `capell-vite-inputs.js`). A listed file that no PHP names any more fails the test, and so does a `file_get_contents()` of a `.js` path the scan cannot resolve;
+- every script shipped as written parses at ES2021. That covers every bundle under `publishes/build`, every executable inline `<script>` in `resources/views`, and every file under `resources/js` or `publishes/build` that a string in the package's PHP names (`src`, `routes`, `config` and Blade views; everything but `tests`), however the path is built (`dirname(__DIR__, n) . '/…'`, `__DIR__ . "/../../…"`, a constant or a bare `'/x.js'`). Discovery fails closed: a named file is treated as inlined unless the test lists it as named only, with the reason (a Vite input whose built bundle is scanned, or the Node-side `capell-vite-inputs.js`). The test fails when a listed file is no longer named by any PHP, when PHP reads a listed file, and when PHP reads a `.js` path the scan cannot resolve;
 - no source under `resources/js`, no built bundle (including the libraries it imports) and no inline Blade script calls a built-in or uses a regular expression feature listed above;
 - the build config that `vite.config.js` produces still targets `safari14` and `ios14`, for both `build.target` and `build.cssTarget`.
+
+The scan reads PHP as text, so it has known limits. Keep runtime paths in a plain single- or double-quoted string, and call the read on that string, or on a variable, constant or method that holds it. The scan cannot see:
+
+- a path written in a heredoc or nowdoc;
+- a file name built entirely at run time, such as from a variable or config value, with no `.js` string in the PHP;
+- a read that reaches the path through more than one variable, constant or method.
 
 It runs with the other frontend runtime tests:
 

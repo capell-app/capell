@@ -44,18 +44,25 @@ const newerMethods = new Map([
 // Array with() (Safari 16) is left out: `.with(` is a common method name in libraries, so a
 // name match would flag them. The baseline doc tells authors to avoid it.
 
+const skippedDirectories = new Set(['node_modules', 'vendor'])
+
 const filesUnder = (directory, extension) =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
         const filename = path.join(directory, entry.name)
-        if (entry.isDirectory()) return filesUnder(filename, extension)
+        if (entry.isDirectory()) {
+            return skippedDirectories.has(entry.name)
+                ? []
+                : filesUnder(filename, extension)
+        }
         return entry.name.endsWith(extension) ? [filename] : []
     })
 
 const relative = (filename) => path.relative(packageRoot, filename)
 
-// Discovery fails closed: every `.js` string in the package's PHP that names a file under
-// resources/js or publishes/build, however the path is built, is treated as a script PHP
-// inlines as written, unless it is listed here as only named, never read into a page.
+// Discovery fails closed: every `.js` string in the package's PHP (src, routes, config, Blade
+// views; everything but tests) that names a file under resources/js or publishes/build,
+// however the path is built, is treated as a script PHP inlines as written, unless it is
+// listed here as only named, never read into a page. The test fails if PHP reads a listed file.
 const namedOnly = new Map([
     [
         'resources/js/capell-vite-inputs.js',
@@ -102,25 +109,62 @@ const resolveScriptPath = (literal) => {
     )
 }
 
-const phpScriptReferences = filesUnder(
-    path.join(packageRoot, 'src'),
-    '.php',
-).flatMap((filename) => {
-    const php = readFileSync(filename, 'utf8')
-    const literals = (text) =>
-        [...text.matchAll(/(['"])((?:(?!\1)[^\\\n]|\\.)*?\.js)\1/g)].map(
-            (match) => match[2],
-        )
-    const read = new Set(
-        [...php.matchAll(/file_get_contents\s*\(([^;]*)/g)].flatMap((match) =>
-            literals(match[1]),
-        ),
+const packagePhp = filesUnder(packageRoot, '.php').filter(
+    (filename) => !relative(filename).startsWith('tests/'),
+)
+
+const jsLiteralPattern = /(['"])((?:(?!\1)[^\\\n]|\\.)*?\.js)\1/g
+
+// The arguments of every call that reads a file into PHP, up to the end of the statement.
+const readCallPattern =
+    /\b(?:file_get_contents|readfile|fopen|file|File::get|files->get|Storage::get|include|include_once|require|require_once)\s*\(([^;]*)/g
+
+// Whether PHP reads the file a literal names: the literal sits in a read call, or it is
+// assigned to a variable, property or constant, or returned from a method, whose name a
+// read call in the same file uses. Longer chains are a documented limit.
+const readsLiteral = (php, index, quoted) => {
+    const readArguments = [...php.matchAll(readCallPattern)]
+        .map((match) => match[1])
+        .join('\n')
+    const before = php.slice(0, index)
+    const statementStart = Math.max(
+        before.lastIndexOf(';'),
+        before.lastIndexOf('{'),
+        before.lastIndexOf('}'),
     )
-    return literals(php).map((literal) => ({
+    const end = php.indexOf(';', index)
+    const statement = php.slice(
+        statementStart + 1,
+        end === -1 ? undefined : end,
+    )
+    if (readArguments.includes(quoted)) return true
+    const constant = statement.match(/\bconst\s+(?:\w+\s+)?(\w+)\s*=/)
+    if (constant) return new RegExp(`::${constant[1]}\\b`).test(readArguments)
+    const variable = statement.match(
+        /^\s*(?:(?:private|protected|public|static|readonly|\??[\w\\|]+)\s+)*\$(\w+)\s*=/,
+    )
+    if (variable) {
+        return new RegExp(`(?:\\$|->)${variable[1]}\\b(?!\\s*\\()`).test(
+            readArguments,
+        )
+    }
+    if (/^\s*return\b/.test(statement)) {
+        const method = [...before.matchAll(/\bfunction\s+(\w+)\s*\(/g)].at(-1)
+        return (
+            method !== undefined &&
+            new RegExp(`\\b${method[1]}\\s*\\(`).test(readArguments)
+        )
+    }
+    return false
+}
+
+const phpScriptReferences = packagePhp.flatMap((filename) => {
+    const php = readFileSync(filename, 'utf8')
+    return [...php.matchAll(jsLiteralPattern)].map((match) => ({
         php: relative(filename),
-        literal,
-        read: read.has(literal),
-        resolved: resolveScriptPath(literal),
+        literal: match[2],
+        read: readsLiteral(php, match.index, match[0]),
+        resolved: resolveScriptPath(match[2]),
     }))
 })
 
@@ -130,6 +174,17 @@ const unresolvedReads = phpScriptReferences
     .map(
         ({ php, literal }) =>
             `${php} reads ${literal}, which is not a package file`,
+    )
+
+// A named-only file PHP reads is inlined after all, so its reason no longer holds.
+const readNamedOnly = phpScriptReferences
+    .filter(
+        ({ read, resolved }) =>
+            read && resolved !== null && namedOnly.has(relative(resolved)),
+    )
+    .map(
+        ({ php, literal }) =>
+            `${php} reads ${literal}, which is listed as named only`,
     )
 
 const referencedScripts = new Set(
@@ -301,6 +356,7 @@ const viteBuildConfig = async () => {
 
 test('every script the PHP names is scanned or listed as named only', () => {
     assert.deepEqual(unresolvedReads, [])
+    assert.deepEqual(readNamedOnly, [])
     for (const name of namedOnly.keys()) {
         assert.ok(
             referencedScripts.has(name),
