@@ -238,8 +238,9 @@ final class BuildDashboardAnalyticsSnapshotAction
     private function topSources(Authenticatable $actor, CarbonImmutable $end, int $days, ?int $siteId, ?string $language): array
     {
         $rows = $this->authorizedQuery($actor, ActivitySourceDay::class, $siteId)
-            ->whereDate('day', '>', $end->subDays($days)->toDateString())
-            ->whereDate('day', '<=', $end->toDateString())
+            // A plain comparison on the date column, so the database can use its day index.
+            ->where('day', '>', $end->subDays($days)->toDateString())
+            ->where('day', '<=', $end->toDateString())
             ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
             ->select(['source_type', 'source_key'])
             ->selectRaw('SUM(count) AS total_count')

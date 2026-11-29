@@ -81,7 +81,7 @@ final class RecordActivitySourceAction
         $names = ActivitySourceDay::query()
             ->where('site_id', $site->getKey())
             ->where('language', $language)
-            ->whereDate('day', $day)
+            ->where('day', $day)
             ->where('source_type', $type->value);
 
         if ((clone $names)->where('source_key', $key)->exists()) {

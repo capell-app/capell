@@ -50,9 +50,17 @@
         `^(?=[a-z0-9.-]{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`,
     )
 
+    // ActivitySource::referrerKey: a public site's name has a dot, a top-level domain that is
+    // not all digits (so no IP address) and no local-network suffix.
+    const isPublicHost = (host) =>
+        hostName.test(host) &&
+        host.includes('.') &&
+        !/\.\d+$/.test(host) &&
+        !/(?:^|\.)(?:local|localhost|lan|internal|home\.arpa)$/.test(host)
+
     // Where the visit arrived from: another site's hostname, never the referring path or query,
     // and the landing address's utm values. A reload or a step back or forward is the same
-    // visit, so it sends none. The server drops any value that could name a person.
+    // visit, so it sends none. The server applies the same host rule and its utm value rules.
     const arrivalSource = () => {
         let navigation
         try {
@@ -77,7 +85,7 @@
             referrer &&
             (referrer.protocol === 'http:' || referrer.protocol === 'https:') &&
             referrer.hostname !== window.location.hostname &&
-            hostName.test(referrer.hostname)
+            isPublicHost(referrer.hostname)
         ) {
             source.referrer = referrer.hostname
         }

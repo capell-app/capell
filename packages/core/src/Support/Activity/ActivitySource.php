@@ -12,14 +12,18 @@ use Capell\Core\Actions\Activity\RecordSearchActivityAction;
  *
  * The counter can run without consent, so a source keeps only what names a site or a
  * campaign, never a visitor:
- * - a referrer is another site's hostname, as {@see ActivityHostName} stores it; the path,
- *   query and anything else in the referring address are never sent;
+ * - a referrer is another public site's hostname, as {@see ActivityHostName} stores it; the
+ *   path, query and anything else in the referring address are never sent. An IP address, a
+ *   name with no dot, and a name under a local-network suffix are dropped, because they name
+ *   a machine or a private network rather than a site;
  * - a campaign is `source|medium|campaign` from the landing address's `utm_source`,
  *   `utm_medium` and `utm_campaign`. Each value is lowercased and must be at most 60
- *   characters of letters, digits, spaces, dots, underscores, plus signs and hyphens. A value
- *   that could identify a person (an email address, a web address, or five digits in a row
- *   or ten in all, as in an account, order or phone number) is dropped. A campaign without a
- *   usable source is not recorded.
+ *   characters of letters, digits, spaces, dots, underscores, plus signs and hyphens, so an
+ *   email address (`@`) or a full web address (`:` and `/`) cannot pass. A value with five
+ *   digits in a row or ten in all, as in an account, order or phone number, is dropped. A
+ *   campaign without a usable source is not recorded. These rules check characters and
+ *   digits only: a name or a bare domain made of allowed characters is kept, so a site owner
+ *   must not put personal data in utm values.
  */
 final class ActivitySource
 {
@@ -39,10 +43,36 @@ final class ActivitySource
 
     private const string CAMPAIGN_SEPARATOR = '|';
 
-    /** A referring host, or null when it is not a valid hostname. */
+    /**
+     * Suffixes that name a machine on a home or office network rather than a public site:
+     * mDNS, the reserved `localhost`, `internal` and `home.arpa` names, and the common `lan`.
+     */
+    private const array LOCAL_NETWORK_SUFFIXES = ['local', 'localhost', 'lan', 'internal', 'home.arpa'];
+
+    /**
+     * A referring host, or null when it is not a public site's hostname: not a valid hostname,
+     * an IP address (no public top-level domain is all digits), a name with no dot, or a name
+     * under a local-network suffix.
+     */
     public static function referrerKey(mixed $host): ?string
     {
-        return ActivityHostName::normalise($host);
+        $host = ActivityHostName::normalise($host);
+
+        if ($host === null || ! str_contains($host, '.')) {
+            return null;
+        }
+
+        if (ctype_digit(substr($host, (int) strrpos($host, '.') + 1))) {
+            return null;
+        }
+
+        foreach (self::LOCAL_NETWORK_SUFFIXES as $suffix) {
+            if ($host === $suffix || str_ends_with($host, '.' . $suffix)) {
+                return null;
+            }
+        }
+
+        return $host;
     }
 
     /** The campaign's stored name, or null when it has no usable `utm_source`. */

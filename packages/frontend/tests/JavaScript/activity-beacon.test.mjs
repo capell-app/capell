@@ -405,6 +405,23 @@ test('a visit from this site, with no referrer or with a non-web referrer sends 
     }
 })
 
+test('a referrer that names a machine or a private network rather than a site is not sent', () => {
+    for (const referrer of [
+        'http://192.168.1.20/admin',
+        'https://203.0.113.7/',
+        'http://janes-macbook:8080/',
+        'http://localhost:3000/',
+        'http://jane-laptop.local/',
+        'http://router.lan/',
+        'https://wiki.corp.internal/',
+        'http://nas.home.arpa/',
+    ]) {
+        assert.deepEqual(page({ referrer }).sent, [
+            { type: 'page_view', path: '/about' },
+        ], referrer)
+    }
+})
+
 test('a utm value too long to be stored is not sent', () => {
     const view = page({
         search: `?utm_source=${'a'.repeat(61)}&utm_medium=social`,

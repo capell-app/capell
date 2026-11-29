@@ -162,11 +162,11 @@ it('records one visitor row alongside the page view and none when a gate refuses
     expect(ActivityVisitor::query()->count())->toBe(1);
 });
 
-function activityBeaconPageForTest(): void
+function activityBeaconPageForTest(string $domain = 'localhost'): void
 {
     $language = Language::factory()->createOne(['code' => 'en']);
     $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
-    SiteDomain::factory()->default()->site($site)->language($language)->create();
+    SiteDomain::factory()->default()->site($site)->language($language)->create(['domain' => $domain]);
     $page = Page::factory()->site($site)->createOne();
     PageUrl::factory()->page($page)->language($language)->site($site)->state(['url' => '/about'])->create();
 }
@@ -428,12 +428,12 @@ it('counts clicks under the same consent rules as page views', function (string 
     'denied' => ['denied', true, null, false],
 ]);
 
-function activitySourceRequestForTest(array $source, ?string $header = null, string $type = 'page_view'): Request
+function activitySourceRequestForTest(array $source, ?string $header = null, string $type = 'page_view', string $host = 'localhost'): Request
 {
     $server = ['REMOTE_ADDR' => '203.0.113.50', 'HTTP_USER_AGENT' => 'Mozilla/5.0'] + ($header === null ? [] : [$header => '1']);
     $payload = ['type' => $type, 'path' => '/about', 'source' => $source] + ($type === 'click' ? ['names' => ['button']] : []);
 
-    return Request::create('http://localhost/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, $payload, server: $server);
+    return Request::create('http://' . $host . '/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, $payload, server: $server);
 }
 
 /** @return array<string, int> */
@@ -470,27 +470,48 @@ it('counts where a visit arrived from alongside its page view, as a hostname and
         ->and($day->day->toDateString())->toBe(now('UTC')->toDateString());
 });
 
-it('does not count the site itself as where a visit came from', function (): void {
+it('counts a source posted to the activity route as the beacon sends it', function (): void {
     config(['capell.privacy.consent.defaults.analytics' => 'granted']);
     activityBeaconPageForTest();
+
+    $this->withHeaders(['User-Agent' => 'Mozilla/5.0'])
+        ->postJson('http://localhost/_capell/activity', [
+            'type' => 'page_view',
+            'path' => '/about',
+            'source' => ['referrer' => 'news.example.com', 'utm_source' => 'Newsletter', 'utm_medium' => 'email'],
+        ])
+        ->assertNoContent();
+
+    expect(activitySourceCountsForTest())->toBe([
+        'referrer news.example.com' => 1,
+        'campaign newsletter|email|' => 1,
+    ]);
+});
+
+it('does not count the site itself as where a visit came from', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest('example.org');
     $site = Site::query()->firstOrFail();
     SiteDomain::factory()->site($site)->language($site->language)->create(['domain' => 'shop.example.com']);
 
-    foreach (['localhost', 'www.localhost', 'LOCALHOST', 'shop.example.com', 'www.shop.example.com'] as $referrer) {
-        makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => $referrer]));
+    foreach (['example.org', 'www.example.org', 'EXAMPLE.ORG', 'shop.example.com', 'www.shop.example.com'] as $referrer) {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => $referrer], host: 'example.org'));
     }
 
-    makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => 'partner.example.com']));
+    makeActivityBeaconControllerForTest()(activitySourceRequestForTest(['referrer' => 'partner.example.com'], host: 'example.org'));
 
     expect(activitySourceCountsForTest())->toBe(['referrer partner.example.com' => 1]);
 });
 
-it('stores no source value that could name a person or that a genuine beacon could not send', function (): void {
+it('stores no source value the source rules drop or that a genuine beacon could not send', function (): void {
     config(['capell.privacy.consent.defaults.analytics' => 'granted']);
     activityBeaconPageForTest();
 
     foreach ([
         ['referrer' => 'news.example.com/story?id=12345'],
+        ['referrer' => '192.168.1.20'],
+        ['referrer' => 'janes-macbook'],
+        ['referrer' => 'jane-laptop.local'],
         ['referrer' => 'jane@example.com'],
         ['referrer' => 'news.example.com:8080'],
         ['referrer' => ['news.example.com']],
@@ -506,7 +527,7 @@ it('stores no source value that could name a person or that a genuine beacon cou
         makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
     }
 
-    // A usable source keeps its campaign while a part that could name a person is dropped.
+    // A usable source keeps its campaign while a dropped part is recorded as empty.
     makeActivityBeaconControllerForTest()(activitySourceRequestForTest([
         'utm_source' => 'newsletter',
         'utm_medium' => 'jane@example.com',

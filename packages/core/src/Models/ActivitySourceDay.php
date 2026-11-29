@@ -44,6 +44,12 @@ final class ActivitySourceDay extends Model
 
     protected $table = 'activity_source_days';
 
+    /**
+     * The day is stored as a bare date on every engine, as the recorder writes it, so plain
+     * comparisons against `Y-m-d` strings match and can use the day indexes.
+     */
+    protected $dateFormat = 'Y-m-d';
+
     protected $fillable = [
         'site_id',
         'language',

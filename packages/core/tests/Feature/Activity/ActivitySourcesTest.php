@@ -25,9 +25,19 @@ it('keeps only a valid hostname as a referrer', function (mixed $host, ?string $
     'a label over 63 characters' => [str_repeat('a', 64) . '.example', null],
     'not a string' => [['news.example.com'], null],
     'empty' => ['', null],
+    'a private IPv4 address' => ['192.168.1.20', null],
+    'a public IPv4 address' => ['203.0.113.7', null],
+    'a name with no dot' => ['janes-macbook', null],
+    'localhost' => ['localhost', null],
+    'an mDNS name' => ['jane-laptop.local', null],
+    'a home network name' => ['router.lan', null],
+    'an internal name' => ['wiki.corp.internal', null],
+    'a home.arpa name' => ['nas.home.arpa', null],
+    'a public name ending in a local word' => ['the.local.news', 'the.local.news'],
+    'a public name with digits' => ['web2.example.com', 'web2.example.com'],
 ]);
 
-it('keeps campaign values that name a campaign and drops ones that could name a person', function (mixed $source, mixed $medium, mixed $campaign, ?string $expected): void {
+it('keeps campaign values of allowed characters and drops addresses, markup and account-like digits', function (mixed $source, mixed $medium, mixed $campaign, ?string $expected): void {
     expect(ActivitySource::campaignKey($source, $medium, $campaign))->toBe($expected);
 })->with([
     'normalised' => ['  Newsletter ', 'E-Mail', 'Autumn   Sale_2026', 'newsletter|e-mail|autumn sale_2026'],
@@ -42,7 +52,10 @@ it('keeps campaign values that name a campaign and drops ones that could name a 
     'over 60 characters' => [str_repeat('a', 61), null, null, null],
     'markup' => ['news<script>', null, null, null],
     'the separator' => ['news|letter', null, null, null],
-    'a medium that could name a person' => ['newsletter', 'jane@example.com', 'customer 1234567', 'newsletter||'],
+    'a dropped medium and campaign' => ['newsletter', 'jane@example.com', 'customer 1234567', 'newsletter||'],
+    // The rules check characters and digits, not meaning; the privacy guide tells site owners so.
+    'a bare domain is kept' => ['example.com', null, null, 'example.com||'],
+    'a name is kept' => ['jane smith', null, null, 'jane smith||'],
     'not a string' => [['newsletter'], null, null, null],
 ]);
 
