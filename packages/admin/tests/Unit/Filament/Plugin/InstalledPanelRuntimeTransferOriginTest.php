@@ -68,13 +68,44 @@ final class InstalledPanelRuntimeTransferOriginTest extends AdminTestCase
             ->assertSee(PackageSecurityDenyMiddleware::BODY);
     }
 
-    public function test_a_guest_is_sent_to_sign_in_to_the_originating_panel(): void
+    /** A signed-out owner signs in first, and is then sent on to the panel the export was started in. */
+    public function test_a_guest_is_sent_to_sign_in_and_then_to_the_originating_panel(): void
     {
-        [, $url] = $this->exportFrom('studio');
+        [$user, $url] = $this->exportFrom('studio');
 
-        $download = $this->get($url)->assertRedirectContains('/studio/')->headers->get('Location');
+        $this->get($url)->assertRedirect('/admin/login');
+        $this->assertSame(url($url), session()->get('url.intended'));
 
-        $this->get((string) $download)->assertRedirect('/studio/login');
+        $this->actingAs($user)->get($url)->assertRedirectContains('/studio/capell/exports/');
+    }
+
+    /**
+     * A signed-out visitor learns nothing about which downloads exist: an export or import that was never
+     * created, one with no recorded panel and one started in a panel all get the same answer.
+     */
+    public function test_a_guest_cannot_tell_which_downloads_exist(): void
+    {
+        [, , $export] = $this->exportFrom('studio');
+        [, $import] = $this->importFrom('admin');
+        $unrecorded = new Export;
+        $unrecorded->forceFill(['file_disk' => 'local', 'exporter' => 'exporter', 'total_rows' => 0, 'user_id' => $export->user_id])->save();
+
+        $urls = [
+            'unknown export' => URL::signedRoute('filament.exports.download', ['authGuard' => 'web', 'export' => 999_999, 'format' => 'csv'], absolute: false),
+            'unrecorded export' => URL::signedRoute('filament.exports.download', ['authGuard' => 'web', 'export' => $unrecorded, 'format' => 'csv'], absolute: false),
+            'known export' => URL::signedRoute('filament.exports.download', ['authGuard' => 'web', 'export' => $export, 'format' => 'csv'], absolute: false),
+            'known export, unsigned' => route('filament.exports.download', ['export' => $export, 'format' => 'csv'], absolute: false),
+            'unknown import' => URL::signedRoute('filament.imports.failed-rows.download', ['authGuard' => 'web', 'import' => 999_999], absolute: false),
+            'known import' => URL::signedRoute('filament.imports.failed-rows.download', ['authGuard' => 'web', 'import' => $import], absolute: false),
+        ];
+        $answers = [];
+        foreach ($urls as $case => $url) {
+            $response = $this->get($url);
+            $answers[$case] = ['status' => $response->baseResponse->getStatusCode(), 'location' => $response->baseResponse->headers->get('Location'), 'body' => $response->baseResponse->getContent()];
+        }
+
+        $expected = ['status' => 302, 'location' => url('/admin/login'), 'body' => $answers['unknown export']['body']];
+        $this->assertSame(array_fill_keys(array_keys($urls), $expected), $answers);
     }
 
     /** Another panel's copy of the download does not serve an export it did not start, even to its owner. */

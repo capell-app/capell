@@ -26,10 +26,12 @@ final class InstalledPanelRuntimeArtisanRouteCacheTest extends AdminTestCase
         // Core's admin route files and the declared icon picker stay owned by the admin panel.
         $this->get(route('capell-admin.extension-asset'))->assertRedirect('/admin/login');
         $this->get(route('guava-icon-picker.index'))->assertRedirect('/admin/login');
-        // Filament's global export download still sends the visitor on to the originating panel.
+        // Filament's global export download still sends a signed-out visitor to sign in, and a signed-in one on
+        // to the originating panel.
         DB::table(TableName::resolve('admin_transfer_origins'))->insert(['transfer_type' => 'export', 'transfer_key' => '7', 'panel' => 'admin', 'host' => 'localhost']);
-        $this->get(route('filament.exports.download', ['export' => 7, 'format' => 'csv']))
-            ->assertRedirectContains('/admin/capell/exports/7/download');
+        $download = route('filament.exports.download', ['export' => 7, 'format' => 'csv']);
+        $this->get($download)->assertRedirect('/admin/login');
+        $this->actingAs($this->createUser())->get($download)->assertRedirectContains('/admin/capell/exports/7/download');
         // Livewire's script stays public.
         $script = collect(Route::getRoutes()->getRoutes())
             ->first(static fn (RoutingRoute $route): bool => $route->getActionName() === FrontendAssets::class . '@returnJavaScriptAsFile');
