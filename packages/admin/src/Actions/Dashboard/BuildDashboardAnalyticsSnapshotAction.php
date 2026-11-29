@@ -274,7 +274,10 @@ final class BuildDashboardAnalyticsSnapshotAction
     private function sourceLabel(ActivitySourceTypeEnum $type, string $name): string
     {
         if ($name === ActivitySource::OTHER) {
-            return (string) __('capell-admin::dashboard.analytics_source_other_' . $type->value);
+            return match ($type) {
+                ActivitySourceTypeEnum::Referrer => (string) __('capell-admin::dashboard.analytics_source_other_referrer'),
+                ActivitySourceTypeEnum::Campaign => (string) __('capell-admin::dashboard.analytics_source_other_campaign'),
+            };
         }
 
         if ($type === ActivitySourceTypeEnum::Referrer) {

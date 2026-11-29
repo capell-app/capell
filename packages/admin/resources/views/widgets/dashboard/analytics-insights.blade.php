@@ -91,7 +91,7 @@
                                         >
                                         <span
                                             class="block truncate text-xs text-gray-500 dark:text-gray-400"
-                                            >{{ __('capell-admin::dashboard.analytics_source_' . $source['type']) }}</span
+                                            >{{ $source['type'] === 'campaign' ? __('capell-admin::dashboard.analytics_source_campaign') : __('capell-admin::dashboard.analytics_source_referrer') }}</span
                                         >
                                     </span>
                                     <span
