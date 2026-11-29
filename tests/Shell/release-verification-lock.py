@@ -2,6 +2,7 @@
 """Exercise native Composer and Docker dispatch against the host release gate."""
 
 import fcntl
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -117,6 +118,134 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         return self.start([self.php, str(ROOT / 'scripts/with-lock.php'), 'capell-release-verification', '--',
                            self.php, '-r', 'echo "ran\\n";'], **environment)
 
+    def announce(self, pid=None, deadline=None, name=None):
+        """Write a waiting writer's announcement, as App's gate_writer does, and return its path."""
+        marker = self.path.with_name(name or f'{self.path.name}.writer-waiting.{os.getpid()}')
+        marker.write_text(json.dumps({'schema': 1, 'pid': pid or os.getpid(),
+                                      'deadline': deadline or time.time() + 3600}))
+        return marker
+
+    def queued(self, child):
+        """Wait until the child says it is queued behind the writer, and has not run its command."""
+        deadline = time.monotonic() + self.ceiling()
+        diagnostic = ''
+        with selectors.DefaultSelector() as selector:
+            selector.register(child.stderr, selectors.EVENT_READ)
+            while 'queued for the host gate' not in diagnostic:
+                self.assertTrue(selector.select(timeout=max(0, deadline - time.monotonic())), diagnostic)
+                line = child.stderr.readline()
+                self.assertTrue(line, diagnostic)
+                diagnostic += line
+        # A second of polling: the command must still not have run while the writer is announced.
+        time.sleep(1.5)
+        self.assertIsNone(child.poll(), diagnostic)
+
+    def materialise(self, case, values):
+        directory = Path(tempfile.mkdtemp(dir=self.root))
+        lock = directory / 'capell-release-verification.lock'
+
+        def substitute(value):
+            if isinstance(value, dict):
+                return {key: substitute(item) for key, item in value.items()}
+            return values.get(value, value) if isinstance(value, str) else value
+
+        for name, spec in case['files'].items():
+            for placeholder in ('$LIVE', '$DEAD'):
+                name = name.replace(placeholder, str(values[placeholder]))
+            path = directory / name.replace('$LOCK', lock.name)
+            if spec.get('directory'):
+                path.mkdir()
+            elif 'raw' in spec:
+                path.write_text(spec['raw'])
+            else:
+                path.write_text(json.dumps(substitute(spec['json'])))
+        return lock
+
+    def test_both_readers_agree_with_the_shared_announcement_format(self):
+        cases = json.loads((ROOT / 'scripts/testing/release-gate-writer-announcement.json').read_text())
+        self.assertEqual(cases['format'], 1)
+        finished = subprocess.Popen(['true'])
+        finished.wait()
+        now = time.time()
+        values = {'$LIVE': os.getpid(), '$LIVE_STRING': str(os.getpid()), '$DEAD': finished.pid,
+                  '$FUTURE': now + 3600.5, '$FUTURE_INT': int(now) + 3600, '$PAST': now - 60}
+        locks = [self.materialise(case, values) for case in cases['cases']]
+        specification = importlib.util.spec_from_file_location('with_release_lock',
+                                                               ROOT / 'scripts/testing/with-release-lock.py')
+        helper = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(helper)
+        php = subprocess.run([self.php, '-r', 'require $argv[1]; echo json_encode(array_map('
+                              'static fn (string $lock): bool => capellReleaseWriterWaiting($lock), '
+                              'array_slice($argv, 2)));',
+                              str(ROOT / 'scripts/release-gate-writer.php'), *map(str, locks)],
+                             capture_output=True, text=True, timeout=self.ceiling())
+        self.assertEqual(php.returncode, 0, php.stderr)
+        for case, lock, php_waiting in zip(cases['cases'], locks, json.loads(php.stdout), strict=True):
+            with self.subTest(case['name']):
+                self.assertIs(helper.writer_waiting(lock), case['waiting'], 'with-release-lock.py')
+                self.assertIs(php_waiting, case['waiting'], 'with-lock.php')
+
+    def test_native_helper_queues_behind_a_waiting_writer_then_runs(self):
+        marker = self.announce()
+        child = self.helper()
+        self.queued(child)
+        marker.unlink()
+        output, error = child.communicate(timeout=self.ceiling())
+        self.assertEqual(child.returncode, 0, error)
+        self.assertEqual(output, 'ran\n')
+
+    def test_python_helper_queues_behind_a_waiting_writer_then_runs(self):
+        marker = self.announce(name=self.path.name + '.writer-waiting')
+        child = self.start(['python3', str(ROOT / 'scripts/testing/with-release-lock.py'), '--',
+                            self.php, '-r', 'echo "ran\n";'])
+        self.queued(child)
+        marker.unlink()
+        output, error = child.communicate(timeout=self.ceiling())
+        self.assertEqual(child.returncode, 0, error)
+        self.assertEqual(output, 'ran\n')
+
+    def test_admitted_heavy_work_refuses_to_queue_behind_a_waiting_writer(self):
+        self.announce()
+        for command in [[self.php, str(ROOT / 'scripts/with-lock.php'), 'capell-release-verification', '--'],
+                        ['python3', str(ROOT / 'scripts/testing/with-release-lock.py'), '--']]:
+            with self.subTest(command[1]):
+                child = self.start([*command, self.php, '-r', 'echo "ran\n";'],
+                                   HEAVY_SLOT_OWNER=json.dumps({'token': 'c' * 32}))
+                output, error = child.communicate(timeout=self.ceiling())
+                self.assertEqual(child.returncode, 75, error)
+                self.assertEqual(output, '')
+                self.assertIn('queued for the host gate. Refusing to wait', error)
+
+    def test_runs_started_under_the_gate_never_queue_behind_the_writer_waiting_for_them(self):
+        # The outer run takes the gate shared; a writer then announces itself and waits for that run. A run the
+        # outer one starts must go ahead, or the writer and the outer run wait for each other.
+        marker = self.path.with_name(self.path.name + '.writer-waiting')
+        announcer = self.root / 'announce.py'
+        announcer.write_text('import json, sys, time\n'
+                             'open(sys.argv[1], "w").write(json.dumps({"schema": 1, "pid": int(sys.argv[2]), '
+                             '"deadline": time.time() + 3600}))\n')
+        inner = [self.php, str(ROOT / 'scripts/with-lock.php'), 'capell-release-verification', '--',
+                 self.php, '-r', 'echo getenv("CAPELL_RELEASE_GATE_HELD"), "\\n";']
+        script = (f'python3 {shlex.quote(str(announcer))} {shlex.quote(str(marker))} {os.getpid()} && '
+                  + shlex.join(inner))
+        for outer in [[self.php, str(ROOT / 'scripts/with-lock.php'), 'capell-release-verification', '--'],
+                      ['python3', str(ROOT / 'scripts/testing/with-release-lock.py'), '--']]:
+            with self.subTest(outer[1]):
+                child = self.start([*outer, 'sh', '-c', script])
+                output, error = child.communicate(timeout=self.ceiling())
+                self.assertTrue(marker.exists(), 'the writer never announced itself')
+                marker.unlink()
+                self.assertEqual(child.returncode, 0, error)
+                self.assertEqual(output, '1\n')
+                self.assertNotIn('queued for the host gate', error)
+
+    def test_the_release_that_owns_the_gate_does_not_queue_behind_a_writer(self):
+        self.announce()
+        child = self.helper(CAPELL_RELEASE_VERIFICATION_OWNER='a' * 32)
+        output, error = child.communicate(timeout=self.ceiling())
+        self.assertEqual(child.returncode, 0, error)
+        self.assertEqual(output, 'ran\n')
+
     def test_native_helper_waits_and_preserves_wrong_owner_record(self):
         with self.path.open('w+') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
@@ -156,7 +285,7 @@ class ReleaseVerificationLockTest(unittest.TestCase):
     def test_canonical_native_composer_preflight_waits_then_runs(self):
         scripts = self.root / 'scripts'
         scripts.mkdir()
-        for name in ('with-lock.php', 'heavy-admission.php'):
+        for name in ('with-lock.php', 'heavy-admission.php', 'release-gate-writer.php'):
             shutil.copyfile(ROOT / 'scripts' / name, scripts / name)
         (scripts / 'run-preflight.php').write_text('<?php echo "preflight-ran\\n";')
         canonical = json.loads((ROOT / 'composer.json').read_text())['scripts']
@@ -204,7 +333,7 @@ class ReleaseVerificationLockTest(unittest.TestCase):
     def test_composer_test_sequence_preserves_forwarded_options(self):
         scripts = self.root / 'scripts'
         scripts.mkdir()
-        for name in ('with-lock.php', 'heavy-admission.php'):
+        for name in ('with-lock.php', 'heavy-admission.php', 'release-gate-writer.php'):
             shutil.copyfile(ROOT / 'scripts' / name, scripts / name)
         canonical = json.loads((ROOT / 'composer.json').read_text())['scripts']
         marker = '@php -r \'echo json_encode(array_slice($argv, 1)), "\\n";\' --'
