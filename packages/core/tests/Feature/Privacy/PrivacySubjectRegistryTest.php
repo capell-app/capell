@@ -204,6 +204,14 @@ it('keeps the ids and reason of records an eraser deliberately kept, and refuses
         ->and(fn (): PrivacyErasureReceiptData => new PrivacyErasureReceiptData('x', PrivacyErasureMode::Delete, 0, retainedRecords: ['legal_hold' => []]))->toThrow(InvalidArgumentException::class);
 });
 
+it('serialises retained UUIDs alongside integer ids and counts both', function (): void {
+    $ids = [7, 'cbd17ace-f25a-4a4d-8a68-f76a2fedfe04'];
+    $receipt = new PrivacyErasureReceiptData('x', PrivacyErasureMode::Anonymize, 1, retainedRecords: ['business_record' => $ids]);
+
+    expect($receipt->toArray()['retained_records'])->toBe(['business_record' => $ids])
+        ->and($receipt->retainedCount())->toBe(2);
+});
+
 it('reports a failing eraser to the exception handler and still records the failure', function (): void {
     Exceptions::fake();
     $registry = resolve(PrivacySubjectRegistry::class)->registerEraser(new ThrowingPrivacyEraser);
