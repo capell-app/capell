@@ -36,9 +36,11 @@ This holds for sources Vite bundles too, even though Vite would lower that synta
 
 `packages/frontend/tests/JavaScript/browser-baseline.test.mjs` parses scripts with acorn rather than matching text, so comments and strings never trip it and other spellings of a call are not missed. It checks that:
 
-- every `.js` file in the package, outside `tests`, `node_modules` and `vendor`, parses at ES2021 as a module or as a classic script. That covers every source under `resources/js`, every bundle under `publishes/build` and the build config. Every executable inline `<script>` in `resources/views` parses at ES2021 as its `type` attribute says;
+- every `.js`, `.mjs` and `.cjs` file in the package, outside `tests`, `node_modules` and `vendor`, parses at ES2021 as a module or as a classic script. That covers every source under `resources/js` and every bundle under `publishes/build`. Every executable inline `<script>` in `resources/views` parses at ES2021 as its `type` attribute says;
 - none of those scripts calls a built-in or uses a regular expression feature listed above, including the libraries the bundles import;
 - the build config that `vite.config.js` produces still targets `safari14` and `ios14`, for both `build.target` and `build.cssTarget`.
+
+Two files are exempt by name, because only Node runs them: `vite.config.js` and `resources/js/capell-vite-inputs.js`, which an application's Vite config imports. They may use anything Node supports, such as top-level `await`. The guard fails if either file is renamed or removed, so the exemption cannot outlive it. Never add a file a browser loads to that list.
 
 The guard does not look for which scripts PHP inlines. Every script is held to the baseline, so a file is covered whether or not anything names it, and however PHP builds its path.
 

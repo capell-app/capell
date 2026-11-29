@@ -47,34 +47,48 @@ const newerMethods = new Map([
 
 const skippedDirectories = new Set(['node_modules', 'vendor'])
 
-const filesUnder = (directory, extension) =>
+const filesUnder = (directory, pattern) =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
         const filename = path.join(directory, entry.name)
         if (entry.isDirectory()) {
             return skippedDirectories.has(entry.name)
                 ? []
-                : filesUnder(filename, extension)
+                : filesUnder(filename, pattern)
         }
-        return entry.name.endsWith(extension) ? [filename] : []
+        return pattern.test(entry.name) ? [filename] : []
     })
 
 const relative = (filename) => path.relative(packageRoot, filename)
 
-// Every JavaScript file in the package, outside its tests. PHP can inline any of them as
-// written, so all of them are held to the baseline, whether or not anything names them today.
-// That includes sources Vite bundles: they must not rely on Vite lowering newer syntax either.
-const packageScripts = filesUnder(packageRoot, '.js')
-    .filter((filename) => !relative(filename).startsWith('tests/'))
-    .map((filename) => ({
-        name: relative(filename),
-        code: readFileSync(filename, 'utf8'),
+// Files that only Node runs, never a browser: the Vite config, and the helper an application's
+// own Vite config imports to find Capell's inputs. They may use anything Node supports, such
+// as top-level await. Named exactly, so the exemption cannot reach a browser script, and
+// checked to exist, so it cannot outlive a rename.
+const nodeOnlyScripts = new Set([
+    'vite.config.js',
+    'resources/js/capell-vite-inputs.js',
+])
+
+// Every JavaScript file in the package, outside its tests and the Node-only files. PHP can
+// inline any of them as written, so all of them are held to the baseline, whether or not
+// anything names them today. That includes sources Vite bundles: they must not rely on Vite
+// lowering newer syntax either.
+const javaScriptFiles = filesUnder(packageRoot, /\.[cm]?js$/)
+    .map(relative)
+    .filter((name) => !name.startsWith('tests/'))
+
+const packageScripts = javaScriptFiles
+    .filter((name) => !nodeOnlyScripts.has(name))
+    .map((name) => ({
+        name,
+        code: readFileSync(path.join(packageRoot, name), 'utf8'),
         sourceType: null,
     }))
 
 // Executable inline scripts in Blade views: no src, and no data type such as application/json.
 const bladeScripts = filesUnder(
     path.join(packageRoot, 'resources/views'),
-    '.blade.php',
+    /\.blade\.php$/,
 ).flatMap((filename) =>
     [
         ...readFileSync(filename, 'utf8').matchAll(
@@ -228,6 +242,15 @@ test('the scan covers every runtime the package ships', () => {
         ),
         names.join(),
     )
+})
+
+test('every Node-only exemption names a file the package still has', () => {
+    for (const name of nodeOnlyScripts) {
+        assert.ok(
+            javaScriptFiles.includes(name),
+            `${name} is exempt as Node-only but no longer exists; remove it from nodeOnlyScripts`,
+        )
+    }
 })
 
 test('every script parses as ES2021, which Safari 14 supports', () => {
