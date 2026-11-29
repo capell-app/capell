@@ -44,7 +44,9 @@ final readonly class PrivacyErasureReceiptData
             foreach ($ids as $id) {
                 $valid = is_int($id)
                     ? $id > 0
-                    : is_string($id) && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/i', $id) === 1;
+                    : is_string($id)
+                        && $id !== '00000000-0000-0000-0000-000000000000'
+                        && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/', $id) === 1;
                 throw_unless($valid, InvalidArgumentException::class, 'A retained record needs a positive integer id or a canonical UUID.');
             }
         }
