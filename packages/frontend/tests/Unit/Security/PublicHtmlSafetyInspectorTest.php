@@ -308,7 +308,30 @@ describe('undocumented data-capell-* runtime attributes', function (): void {
         // client-side consent/analytics wiring, not an authoring surface.
         'insights consent banner' => '<section data-capell-insights-consent-banner hidden><button data-capell-insights-consent-action="accept">Accept</button></section>',
         'insights tracker' => '<a data-capell-insights-tracker data-capell-insights-label="cta" data-capell-insights-location="hero">Go</a>',
+        'click label' => '<a href="/signup" data-capell-track="hero-signup">Sign up</a>',
+        'click label with digits' => "<button data-capell-track='step-2-signup'>Next</button>",
     ]);
+
+    // A click label is public only because it is a slug naming a control. Any other value,
+    // such as a record ID or a person's name, is treated as a leak.
+    it('flags a click label outside the slug format', function (string $html): void {
+        $inspector = new PublicHtmlSafetyInspector;
+
+        expect($inspector->detectAuthoringSurface($html)?->matched)->toBe('data-capell-track');
+    })->with([
+        'record id' => '<a href="/signup" data-capell-track="42">Sign up</a>',
+        'unquoted record id' => '<button data-capell-track=42>Go</button>',
+        'personal name' => '<button data-capell-track="Jane Smith">Go</button>',
+        'underscored id' => "<button data-capell-track='user_42'>Go</button>",
+        'after a valid label' => '<a href="/a" data-capell-track="hero-signup">A</a><a href="/b" data-capell-track="42">B</a>',
+    ]);
+
+    it('still flags an unknown attribute that only starts with the click label name', function (): void {
+        $inspector = new PublicHtmlSafetyInspector;
+
+        expect($inspector->detectAuthoringSurface('<a href="/signup" data-capell-track-id="42">Sign up</a>')?->matched)
+            ->toBe('data-capell-track-id');
+    });
 
     it('allows undocumented attribute names that only appear inside code samples', function (): void {
         $inspector = new PublicHtmlSafetyInspector;

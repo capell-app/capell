@@ -41,12 +41,15 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
 
     public const string SEARCHES_METRIC = 'searches';
 
+    public const string CLICKS_METRIC = 'clicks';
+
     /** @return list<MetricDefinitionData> */
     public function definitions(): array
     {
         return [
             $this->definition(self::PAGE_VIEWS_METRIC, 'Page views observed'),
             $this->definition(self::SEARCHES_METRIC, 'Searches observed'),
+            $this->definition(self::CLICKS_METRIC, 'Clicks observed'),
         ];
     }
 
@@ -82,6 +85,7 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
             foreach ([
                 self::PAGE_VIEWS_METRIC => ActivityBucketSubjectEnum::PageView,
                 self::SEARCHES_METRIC => ActivityBucketSubjectEnum::SearchTerm,
+                self::CLICKS_METRIC => ActivityBucketSubjectEnum::Click,
             ] as $metricKey => $subjectType) {
                 $count = (int) ActivityBucket::query()
                     ->where('site_id', $siteId)

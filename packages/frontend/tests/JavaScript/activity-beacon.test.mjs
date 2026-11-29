@@ -94,3 +94,257 @@ test('sends nothing when it cannot read consent', () => {
     assert.deepEqual(pageViews({ privacy: {}, counter: true }), [])
     assert.deepEqual(pageViews({ privacy: throwing, counter: true }), [])
 })
+
+// A page with a fake document: clicks are dispatched to the beacon's capture listener, and
+// pagehide flushes them. Elements answer closest() for the selectors the beacon asks about.
+// navigate() runs the script again in the same window, as Livewire's wire:navigate does.
+function page({ privacy = decides(true), counter = false } = {}) {
+    const sent = []
+    const warnings = []
+    const listeners = {}
+    const listen = (name, handler) => {
+        listeners[name] = [...(listeners[name] ?? []), handler]
+    }
+    const dispatch = (name, event) => {
+        for (const handler of listeners[name] ?? []) handler(event)
+    }
+    const window = {
+        CapellPrivacy: privacy,
+        location: {
+            pathname: '/about',
+            href: 'https://example.test/about',
+            origin: 'https://example.test',
+        },
+        addEventListener: listen,
+    }
+    const document = { visibilityState: 'visible', addEventListener: listen }
+    const context = vm.createContext({
+        window,
+        document,
+        URL,
+        Symbol,
+        console: { warn: (message) => warnings.push(message) },
+        navigator: {
+            sendBeacon: (url, body) => sent.push(JSON.parse(body.parts[0])),
+        },
+        Blob: class Blob {
+            constructor(parts, options) {
+                this.parts = parts
+                this.type = options.type
+            }
+        },
+    })
+    const run = () => vm.runInContext(withCounter(counter), context)
+    run()
+
+    return {
+        click: (target) => dispatch('click', { target }),
+        hide: () => dispatch('pagehide'),
+        navigate: (path) => {
+            dispatch('livewire:navigating')
+            window.location.pathname = path
+            window.location.href = `https://example.test${path}`
+            run()
+        },
+        setPrivacy: (next) => {
+            window.CapellPrivacy = next
+        },
+        clicks: () => sent.filter((body) => body.type === 'click'),
+        listens: (name) => (listeners[name] ?? []).length,
+        sent,
+        warnings,
+    }
+}
+
+function element({
+    tag = 'SPAN',
+    href,
+    track,
+    text = 'Jane Smith',
+    parent,
+} = {}) {
+    const self = {
+        tagName: tag,
+        textContent: text,
+        getAttribute: (name) =>
+            name === 'href'
+                ? href
+                : name === 'data-capell-track'
+                  ? track
+                  : null,
+    }
+    self.closest = (selector) => {
+        if (selector === '[data-capell-track]') {
+            return track !== undefined
+                ? self
+                : (parent?.closest(selector) ?? null)
+        }
+        const control =
+            (tag === 'A' && href !== undefined) ||
+            tag === 'BUTTON' ||
+            tag === 'INPUT'
+        return control ? self : (parent?.closest(selector) ?? null)
+    }
+    return self
+}
+
+test('a page that counts sends its page view once, before any click', () => {
+    const view = page()
+
+    assert.deepEqual(view.sent, [{ type: 'page_view', path: '/about' }])
+    view.hide()
+    assert.deepEqual(view.clicks(), [], 'an empty batch was sent')
+})
+
+test('a click is named by where it went or which control it was, never by its text', () => {
+    const view = page()
+
+    view.click(element({ tag: 'A', href: '/pricing?plan=pro#faq' }))
+    view.click(
+        element({ tag: 'A', href: 'https://Partner.Example.com/offer?ref=1' }),
+    )
+    view.click(element({ tag: 'A', href: 'mailto:jane.smith@example.com' }))
+    view.click(element({ tag: 'A', href: 'tel:+441234567890' }))
+    view.click(element({ tag: 'A', href: 'javascript:void(0)' }))
+    // A host the server would refuse, such as an IPv6 literal, is an other link.
+    view.click(element({ tag: 'A', href: 'http://[::1]/admin' }))
+    view.click(element({ tag: 'BUTTON' }))
+    // A child of a link counts as the link.
+    view.click(element({ parent: element({ tag: 'A', href: '/contact' }) }))
+    // A site's own label wins over the control it is on or inside.
+    view.click(
+        element({ tag: 'BUTTON', parent: element({ track: 'hero-signup' }) }),
+    )
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [
+        {
+            type: 'click',
+            path: '/about',
+            names: [
+                '/pricing',
+                'external:partner.example.com',
+                'mailto',
+                'tel',
+                'link',
+                'link',
+                'button',
+                '/contact',
+                'track:hero-signup',
+            ],
+        },
+    ])
+    const body = JSON.stringify(view.sent)
+    for (const leaked of [
+        'Jane',
+        'jane.smith',
+        '441234567890',
+        'plan=pro',
+        'ref=1',
+    ]) {
+        assert.ok(!body.includes(leaked), `sent ${leaked}`)
+    }
+})
+
+test('a click on nothing interactive is not counted', () => {
+    const view = page()
+
+    view.click(element())
+    // A label on a wrapper names its controls, not every click on the text around them.
+    view.click(element({ parent: element({ track: 'pricing' }) }))
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [])
+})
+
+test('a label outside the slug format is not sent, and the author is told why', () => {
+    const view = page()
+
+    for (const track of [
+        'Signed up: jane@example.com',
+        'Hero Signup',
+        'a'.repeat(65),
+        // A label with no letter has the shape of a record ID.
+        '42',
+    ]) {
+        view.click(element({ tag: 'BUTTON', track }))
+    }
+    view.click(element({ tag: 'BUTTON', track: 'Hero Signup' }))
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [])
+    assert.equal(view.warnings.length, 4, 'one warning per label')
+    assert.match(view.warnings[1], /Hero Signup/)
+    assert.match(view.warnings[1], /lowercase letters, digits and hyphens/)
+    assert.match(view.warnings[3], /at least one letter/)
+})
+
+test('clicks are batched, and a full batch is sent without waiting for the page to hide', () => {
+    const view = page()
+    const button = element({ tag: 'BUTTON' })
+
+    for (let i = 0; i < 21; i++) view.click(button)
+    assert.equal(view.clicks().length, 1)
+    assert.equal(view.clicks()[0].names.length, 20)
+
+    view.hide()
+    assert.deepEqual(
+        view.clicks().map((body) => body.names.length),
+        [20, 1],
+    )
+})
+
+test('a refusal after the page loaded stops its clicks being sent', () => {
+    const view = page()
+
+    view.click(element({ tag: 'BUTTON' }))
+    view.setPrivacy(decides(false))
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [])
+})
+
+test('a page that may not count listens to no clicks', () => {
+    for (const options of [
+        { privacy: decides(false) },
+        { privacy: decides(null) },
+    ]) {
+        const view = page(options)
+        for (const name of [
+            'click',
+            'pagehide',
+            'visibilitychange',
+            'livewire:navigating',
+        ]) {
+            assert.equal(view.listens(name), 0, `listens to ${name}`)
+        }
+        view.click(element({ tag: 'BUTTON' }))
+        view.hide()
+        assert.deepEqual(view.sent, [])
+    }
+
+    const counted = page({ privacy: decides(null), counter: true })
+    counted.click(element({ tag: 'BUTTON' }))
+    counted.hide()
+    assert.equal(counted.clicks().length, 1)
+})
+
+test('a Livewire navigation counts each click once, on the page it happened on', () => {
+    const view = page()
+
+    view.click(element({ tag: 'A', href: '/pricing' }))
+    view.navigate('/pricing')
+    view.click(element({ tag: 'BUTTON' }))
+    view.hide()
+
+    assert.equal(view.listens('click'), 1)
+    assert.deepEqual(
+        view.sent.map((body) => [body.type, body.path, body.names]),
+        [
+            ['page_view', '/about', undefined],
+            ['click', '/about', ['/pricing']],
+            ['page_view', '/pricing', undefined],
+            ['click', '/pricing', ['button']],
+        ],
+    )
+})

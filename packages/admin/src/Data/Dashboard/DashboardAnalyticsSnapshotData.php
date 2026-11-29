@@ -15,6 +15,7 @@ final class DashboardAnalyticsSnapshotData extends Data
      * @param  list<array{url: string, count: int}>  $topPages
      * @param  list<array{url: string, count: int, change: int}>  $trendingPages
      * @param  list<array{term: string, count: int}>  $topSearchTerms
+     * @param  list<array{page: string, name: string, label: string, count: int}>  $topClicks
      * @param  list<array{label: string, count: int, at: string}>  $recentActivity
      */
     public function __construct(
@@ -31,6 +32,8 @@ final class DashboardAnalyticsSnapshotData extends Data
         public readonly array $topPages = [],
         public readonly array $trendingPages = [],
         public readonly array $topSearchTerms = [],
+        public readonly int $clicks = 0,
+        public readonly array $topClicks = [],
         public readonly array $recentActivity = [],
         public readonly ?CarbonImmutable $freshThrough = null,
         public readonly bool $collecting = false,

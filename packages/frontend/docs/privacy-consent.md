@@ -103,22 +103,39 @@ A purpose's category decides when it loads. A purpose mapped to `functional` loa
 
 Setting `runtime` to `false` removes the default runtime from every page; widgets then find no `window.CapellPrivacy` unless a consent manager defines it.
 
-## Capell's page-view counter
+## Capell's page-view and click counter
 
-The counter records two things: an aggregate page-view count per page in five-minute buckets (each row is stamped with its bucket start, never the moment of a visit), and a daily visitor marker (a truncated HMAC of site, address and user agent that rotates each day). It sets no cookie. The marker is a pseudonymous visitor identifier, so it is recorded only when `analytics` is granted. The aggregate count holds no identifier, so `capell.privacy.first_party_counter` (on by default) lets it count while `analytics` is undecided.
+The counter records three things: an aggregate page-view count per page in five-minute buckets (each row is stamped with its bucket start, never the moment of a visit), and a daily visitor marker (a truncated HMAC of site, address and user agent that rotates each day), and an aggregate click count per page and click name in the same five-minute buckets. It sets no cookie. The marker is a pseudonymous visitor identifier, so it is recorded only when `analytics` is granted. The aggregate counts hold no identifier, so `capell.privacy.first_party_counter` (on by default) lets them count while `analytics` is undecided.
 
-| Analytics decision                              | Page-view count                   | Visitor marker |
+| Analytics decision                              | Page-view and click counts        | Visitor marker |
 | ----------------------------------------------- | --------------------------------- | -------------- |
 | Granted                                         | Yes                               | Yes            |
 | Undecided                                       | Only with the first-party counter | No             |
 | Refused, Global Privacy Control or Do Not Track | No                                | No             |
 | Unreadable: no runtime, or the provider fails   | No                                | No             |
 
-The browser and the collection endpoint each apply this table, so a forged beacon still gets no visitor marker without granted analytics. Both treat a Global Privacy Control or Do Not Track signal as a refusal even when a consent manager reports analytics as granted.
+The browser and the collection endpoint each apply this table, so a forged beacon still gets no visitor marker without granted analytics. Both treat a Global Privacy Control or Do Not Track signal as a refusal even when a consent manager reports analytics as granted. The browser reads consent again before each batch of clicks, so a refusal given after the page loaded stops the clicks still waiting to be sent.
+
+### What a click records
+
+Link text, button labels and form values can hold personal data, so the counter never reads them. A click on a link, button or submit input is recorded as a name that says where it went or which control it was:
+
+| Clicked                                            | Name recorded                                                                                       |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| A link to one of the site's own pages              | Its path, without the query string or fragment                                                      |
+| A link to another site                             | `external:` and the hostname, lowercased (punycode for international names); no path, port or query |
+| An email or phone link                             | `mailto` or `tel`, without the address or number                                                    |
+| Any other link, including other same-site paths    | `link`                                                                                              |
+| A button or a submit or button input               | `button`                                                                                            |
+| A control on or inside `data-capell-track="label"` | `track:label`                                                                                       |
+
+A `data-capell-track` label is a slug a theme or template developer sets on a control in its markup, such as `hero-signup`. Rich text cannot carry one: the sanitiser keeps only `href` and `title` on links and strips every other attribute. A label must use lowercase letters, digits and hyphens, contain at least one letter, start and end with a letter or digit, and be at most 64 characters. A label without a letter, such as `42`, has the shape of a record ID, so the endpoint refuses it and the public HTML safety check reports it as a leak, as it does any other label outside the format. A click on a control whose label breaks that format is not sent, and the browser console says which label was ignored and why, so fix the label rather than losing its clicks. Do not put visitor data in a label. Clicks on anything else are not recorded, including clicks on text inside a labelled wrapper. No coordinates, selectors, element IDs or visitor identifiers are sent, and a click writes no visitor marker even when analytics is granted.
+
+The browser sends clicks in batches of at most 20, when a batch fills and when the page is hidden, closed or replaced by a Livewire navigation. Each click keeps the path of the page it happened on, so a Livewire `wire:navigate` page change neither moves nor repeats it. The endpoint refuses a batch over 20 names and drops any name a genuine beacon could never send: a host must be a valid hostname (letters, digits, hyphens and dots, each label at most 63 characters, at most 253 in all) and a label must follow the slug format above. It records only clicks on pages Capell serves. It records a same-site path only when it is the address of one of the site's pages, because any other path, such as a password-reset link or a profile address, can carry a token or a person's name. A real host too long to store is counted as `link`. Once a page has gathered 100 different click names in a five-minute bucket, the endpoint counts only the names it already holds, so a forged beacon cannot keep adding new ones. Raw buckets are pruned after the activity retention window (one day by default), after being rolled into a daily click total per site and language. The dashboard's top-clicks list reads the raw buckets, so it covers only that window.
 
 ## Content Security Policy
 
-The default runtime is a same-origin script without a nonce, because cached HTML cannot carry a per-request one. A policy that allows `'self'` scripts runs it. A nonce-only policy (for example `script-src 'nonce-…' 'strict-dynamic'`) blocks it: `window.CapellPrivacy` is then undefined, gated scripts and frames stay off, and the page-view counter sends nothing because it cannot read consent. Add `'self'`, or a consent manager whose runtime your policy allows.
+The default runtime is a same-origin script without a nonce, because cached HTML cannot carry a per-request one. A policy that allows `'self'` scripts runs it. A nonce-only policy (for example `script-src 'nonce-…' 'strict-dynamic'`) blocks it: `window.CapellPrivacy` is then undefined, gated scripts and frames stay off, and the page-view and click counter sends nothing because it cannot read consent. Add `'self'`, or a consent manager whose runtime your policy allows.
 
 ## Decide on the server
 

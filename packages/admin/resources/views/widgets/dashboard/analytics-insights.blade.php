@@ -10,7 +10,7 @@
                         : __('capell-admin::dashboard.analytics_unavailable_description')
                 }}
             </p>
-        @elseif ($this->data()->topPages === [] && $this->data()->topSearchTerms === [])
+        @elseif ($this->data()->topPages === [] && $this->data()->topSearchTerms === [] && $this->data()->topClicks === [])
             <p class="text-sm text-gray-500 dark:text-gray-400">
                 {{ __('capell-admin::dashboard.analytics_no_insights') }}
             </p>
@@ -67,6 +67,33 @@
                                     <span
                                         class="font-medium"
                                         >{{ number_format($term['count']) }}</span
+                                    >
+                                </li>
+                            @endforeach
+                        </ol>
+                    </div>
+                @endif
+                @if ($this->data()->topClicks !== [])
+                    <div>
+                        <h3 class="text-sm font-medium">
+                            {{ __('capell-admin::dashboard.analytics_top_clicks') }}
+                        </h3>
+                        <ol class="mt-3 space-y-2 text-sm">
+                            @foreach ($this->data()->topClicks as $click)
+                                <li class="flex justify-between gap-4">
+                                    <span class="min-w-0">
+                                        <span
+                                            class="block truncate"
+                                            >{{ $click['label'] }}</span
+                                        >
+                                        <span
+                                            class="block truncate text-xs text-gray-500 dark:text-gray-400"
+                                            >{{ __('capell-admin::dashboard.analytics_click_on_page', ['page' => $click['page']]) }}</span
+                                        >
+                                    </span>
+                                    <span
+                                        class="font-medium"
+                                        >{{ number_format($click['count']) }}</span
                                     >
                                 </li>
                             @endforeach
