@@ -95,6 +95,28 @@ if ($releaseGate) {
         throw new RuntimeException('Release verification lock requires an absolute path.');
     }
 
+    require_once __DIR__ . '/release-gate-writer.php';
+
+    // A release, attestation or site deploy waiting for the exclusive gate announces itself; new runs queue
+    // behind it so a stream of test runs cannot starve it. A run started by a holder of the gate never queues:
+    // the writer is waiting for that very holder. The release that owns the gate runs its own lanes.
+    $releaseOwner = getenv('CAPELL_RELEASE_VERIFICATION_OWNER');
+    $releaseOwner = is_string($releaseOwner) && preg_match('/\A[a-f0-9]{32}\z/', $releaseOwner) === 1;
+
+    if (getenv(CAPELL_RELEASE_GATE_HELD) !== '1' && ! $releaseOwner && capellReleaseWriterWaiting($lockFile)) {
+        if (is_string(getenv('HEAVY_SLOT_OWNER')) && getenv('HEAVY_SLOT_OWNER') !== '') {
+            fwrite(STDERR, "A release or site deploy is queued for the host gate. Refusing to wait for it inside a heavy admission, which would hold its slots idle; run this again once it ends.\n");
+
+            exit(75);
+        }
+
+        fwrite(STDERR, "Waiting for a release or site deploy that is queued for the host gate.\n");
+
+        while (capellReleaseWriterWaiting($lockFile)) {
+            usleep(1_000_000);
+        }
+    }
+
     $handle = fopen($lockFile, 'c+');
 
     if ($handle === false) {
@@ -132,6 +154,8 @@ if ($releaseGate) {
             }
         }
 
+        // Runs this one starts hold the gate through it, so they never queue behind a writer waiting for it.
+        putenv(CAPELL_RELEASE_GATE_HELD . '=1');
         $status = $runCommand($command);
     } finally {
         // Shared holders must never overwrite the exclusive owner's record.
