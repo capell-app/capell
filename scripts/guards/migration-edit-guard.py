@@ -72,12 +72,15 @@ def shipped(checkout: Path, tags: list[str], paths: list[str]) -> set[str]:
     return {path for (path, _), exists in zip(queries, found) if exists}
 
 
+def merging(refs: Path) -> bool:
+    return git(refs, "rev-parse", "--verify", "--quiet", "MERGE_HEAD", check=False).returncode == 0
+
+
 def changes(checkout: Path, refs: Path, base: str, staged: bool) -> list[tuple[str, str]]:
     if staged:
         # While a merge is being committed, the index differs from HEAD by everything the merged
         # branch brought in, so compare with the base ref: only this branch's own changes count.
-        merging = git(refs, "rev-parse", "--verify", "--quiet", "MERGE_HEAD", check=False).returncode == 0
-        reference = (base,) if merging else ()
+        reference = (base,) if merging(refs) else ()
         diff = git(checkout, "diff", "--cached", "--name-status", "--no-renames", *reference).stdout
     else:
         merge_base = git(checkout, "merge-base", base, "HEAD").stdout.strip()
@@ -92,6 +95,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--checkout", type=Path, default=Path.cwd())
     options = parser.parse_args(argv)
     refs = Path(os.environ.get("CAPELL_PRE_COMMIT_SOURCE") or options.checkout)
+    if options.staged and not merging(refs):
+        # An ordinary commit is compared with HEAD, so one that changes no migration needs neither the
+        # base nor the tags: the hook runs on every commit, including in a clone without origin/main.
+        if not changed_migrations(git(options.checkout, "diff", "--cached", "--name-status", "--no-renames").stdout):
+            print("migration edit guard: no existing migration is changed")
+            return 0
     resolved = git(refs, "rev-parse", "--verify", "--quiet", options.base + "^{commit}", check=False)
     if resolved.returncode != 0:
         print(f"migration edit guard: base {options.base} not found in {refs}; fetch it first", file=sys.stderr)

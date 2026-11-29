@@ -50,7 +50,9 @@ class MigrationEditGuardTest(unittest.TestCase):
 
     def guard(self, *arguments: str) -> tuple[int, str]:
         output = io.StringIO()
-        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        # Run as a hook through the runner, the caller's environment carries the snapshot's source.
+        with mock.patch.dict("os.environ"), contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            os.environ.pop("CAPELL_PRE_COMMIT_SOURCE", None)
             status = guard_module.main(["--base", "main", "--checkout", str(self.root), *arguments])
         return status, output.getvalue()
 
@@ -124,6 +126,27 @@ class MigrationEditGuardTest(unittest.TestCase):
         git(self.root, "commit", "-q", "-m", "forward")
         git(self.root, "merge", "-q", "--no-commit", "--no-ff", "main")
         self.assertEqual(self.guard("--staged")[0], 0)
+
+    def test_a_clone_without_the_base_can_commit_anything_but_a_migration_change(self) -> None:
+        (self.root / "notes.txt").write_text("notes\n")
+        git(self.root, "add", ".")
+        status, output = self.guard("--staged", "--base", "upstream-only/main")
+        self.assertEqual(status, 0, output)
+        self.unreleased.write_text("$table->id();\n$table->string('token');\n")
+        git(self.root, "add", ".")
+        status, output = self.guard("--staged", "--base", "upstream-only/main")
+        self.assertEqual(status, 2, output)
+        self.assertIn("base upstream-only/main not found", output)
+
+    def test_a_merge_without_the_base_fails_closed(self) -> None:
+        git(self.root, "checkout", "-q", "main")
+        (self.root / "notes.txt").write_text("notes\n")
+        git(self.root, "add", ".")
+        git(self.root, "commit", "-q", "-m", "notes")
+        git(self.root, "checkout", "-q", "feature")
+        git(self.root, "merge", "-q", "--no-commit", "--no-ff", "main")
+        status, output = self.guard("--staged", "--base", "upstream-only/main")
+        self.assertEqual(status, 2, output)
 
     def snapshot(self) -> Path:
         """The pre-commit runner's snapshot: the staged index over the caller's objects, with HEAD but no refs."""
