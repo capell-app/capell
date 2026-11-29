@@ -16,6 +16,8 @@ from contextlib import contextmanager
 
 # A run started by a holder of the gate carries this, and never queues behind a waiting writer.
 HELD_ENV = 'CAPELL_RELEASE_GATE_HELD'
+# No writer announces a deadline more than 24 hours ahead; one further ahead than this never holds test runs back.
+DEADLINE_HORIZON_SECONDS = 90000
 
 
 def run_command(command):
@@ -90,14 +92,18 @@ def writer_live(marker, now):
     try:
         record = json.loads(marker.read_text())
         deadline = record['deadline']
-        if type(deadline) not in (int, float, str):
+        # A JSON number only, never a string or true: float() reads underscores and other scripts' digits that
+        # PHP does not, and the only writer writes a number.
+        if type(deadline) not in (int, float):
             return False
         deadline = float(deadline)
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, OverflowError):
         return False
-    # json.loads accepts Infinity and NaN, and float() accepts "inf": a writer must never be waited for unbounded.
+    # json.loads accepts Infinity and NaN, and a finite deadline beyond the furthest a writer announces would still hold
+    # test runs back for good.
     return (isinstance(record, dict) and type(record.get('schema')) is int and record['schema'] == 1
-            and math.isfinite(deadline) and writer_alive(record.get('pid')) and now < deadline)
+            and math.isfinite(deadline) and now < deadline <= now + DEADLINE_HORIZON_SECONDS
+            and writer_alive(record.get('pid')))
 
 
 def writer_waiting(path):

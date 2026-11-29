@@ -162,8 +162,8 @@ class ReleaseVerificationLockTest(unittest.TestCase):
                 path.mkdir()
             elif 'raw' in spec:
                 raw = spec['raw']
-                for placeholder in ('$LIVE', '$DEAD'):
-                    raw = raw.replace(placeholder, str(values[placeholder]))
+                for placeholder in sorted(values, key=len, reverse=True):
+                    raw = raw.replace(placeholder, json.dumps(values[placeholder]))
                 path.write_text(raw)
             else:
                 path.write_text(json.dumps(substitute(spec['json'])))
@@ -173,8 +173,8 @@ class ReleaseVerificationLockTest(unittest.TestCase):
     # reader). Change them in App, Core and Packages together and update this pin in each: a copy edited in one
     # repository alone fails here.
     SHARED_BLOBS = {
-        'scripts/release-gate-writer.php': 'c9185e8589727e38e478b35c3af741bfcdd91820',
-        'scripts/testing/release-gate-writer-announcement.json': 'ed7e8a6f5915fca10908df6128adf1c73ade6c97',
+        'scripts/release-gate-writer.php': 'a2b45f32beb1bd93839cb489a520ef89c63ef6c7',
+        'scripts/testing/release-gate-writer-announcement.json': '08e6636f917ac90454861ae6f7e8f08dd2a174de',
     }
 
     def test_the_shared_reader_and_format_match_the_copies_in_the_other_repositories(self):
@@ -191,6 +191,9 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         now = time.time()
         values = {'$LIVE': os.getpid(), '$LIVE_STRING': str(os.getpid()), '$DEAD': finished.pid,
                   '$FUTURE': now + 3600.5, '$FUTURE_INT': int(now) + 3600, '$FUTURE_STRING': str(now + 3600.5),
+                  '$FUTURE_UNDERSCORED': f'{int(now) + 3600:_}', '$FUTURE_NUL': f'{int(now) + 3600}\0',
+                  '$FUTURE_ARABIC': str(int(now) + 3600).translate(str.maketrans('0123456789', '٠١٢٣٤٥٦٧٨٩')),
+                  '$FUTURE_LATEST': now + 86405, '$TOO_FAR': now + 90060,
                   '$PAST': now - 60}
         self.assertEqual(set(values), set(cases['placeholders']) - {'$LOCK'})
         locks = [self.materialise(case, values) for case in cases['cases']]

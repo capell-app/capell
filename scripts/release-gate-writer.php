@@ -19,6 +19,9 @@ declare(strict_types=1);
  */
 const CAPELL_RELEASE_GATE_HELD = 'CAPELL_RELEASE_GATE_HELD';
 
+/** No writer announces a deadline more than 24 hours ahead; one further ahead than this never holds test runs back. */
+const CAPELL_RELEASE_WRITER_DEADLINE_HORIZON_SECONDS = 90000;
+
 /**
  * Every announcement file present: the shared one and each writer's own, never a temporary file.
  *
@@ -104,17 +107,21 @@ function capellReleaseWriterLive(string $marker, float $now): bool
 
     $deadline = $record['deadline'] ?? null;
 
-    if (! is_int($deadline) && ! is_float($deadline) && (! is_string($deadline) || ! is_numeric(trim($deadline)))) {
+    // A JSON number only: PHP and Python read digit strings differently (a trailing NUL, underscores, other
+    // scripts' digits), and the only writer writes a number.
+    if (! is_int($deadline) && ! is_float($deadline)) {
         return false;
     }
 
-    // 1e999 decodes to INF and "1e999" is numeric: a writer must never be waited for unbounded.
+    // 1e999 and an integer too large for a float decode to INF; a finite deadline beyond the furthest a writer
+    // announces would still hold test runs back for good.
     $deadline = (float) $deadline;
 
     return ($record['schema'] ?? null) === 1
         && is_finite($deadline)
-        && capellReleaseWriterAlive($record['pid'] ?? null)
-        && $now < $deadline;
+        && $now < $deadline
+        && $deadline <= $now + CAPELL_RELEASE_WRITER_DEADLINE_HORIZON_SECONDS
+        && capellReleaseWriterAlive($record['pid'] ?? null);
 }
 
 /** True while any live writer has announced it is waiting and its own deadline has not passed. */
