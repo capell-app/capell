@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { parse } from 'acorn'
 
 // Capell's public runtimes must parse and run on Safari and iOS Safari 14, the baseline in
 // docs/standards/frontend-browser-baseline.md. A script a browser cannot parse throws a
@@ -10,38 +11,36 @@ import { fileURLToPath } from 'node:url'
 // reached; either way the feature stops silently for those visitors.
 //
 // Vite lowers syntax to the build target in vite.config.js, but it never adds built-ins, and
-// it leaves regular expressions as written. A script PHP reads and inlines as written is not
-// lowered at all.
+// it leaves regular expressions as written. A script PHP inlines as written, or a Blade view
+// writes inline, is not lowered at all.
 
 const packageRoot = fileURLToPath(new URL('../..', import.meta.url))
 
-// Built-ins newer than Safari 14. Vite does not polyfill them, so no runtime may use them.
-const newerBuiltIns = [
-    ['.at(', 'Array and String at() (Safari 15.4)'],
-    ['.findLast', 'findLast() and findLastIndex() (Safari 15.4)'],
-    ['Object.hasOwn(', 'Object.hasOwn() (Safari 15.4)'],
-    ['structuredClone(', 'structuredClone() (Safari 15.4)'],
-    // An optional call with a fallback, crypto.randomUUID?.() || ..., is safe and not matched.
-    ['crypto.randomUUID(', 'crypto.randomUUID() (Safari 15.4)'],
-    ['.toSorted(', 'Array toSorted() (Safari 16)'],
-    ['.toReversed(', 'Array toReversed() (Safari 16)'],
-    ['.toSpliced(', 'Array toSpliced() (Safari 16)'],
-    ['Object.groupBy(', 'Object.groupBy() (Safari 17.4)'],
-    ['Promise.withResolvers(', 'Promise.withResolvers() (Safari 17.4)'],
-]
+// Safari 14 parses all of ES2021. Newer syntax (class fields and private members, top-level
+// await, `#x in obj`, static blocks, the regex d and v flags) fails to parse at this version.
+const baselineEcmaVersion = 2021
 
-// Regular expression syntax newer than Safari 14, which no build lowers.
-const newerRegExpSyntax = [
-    ['(?<=', 'regex lookbehind (Safari 16.4)'],
-    ['(?<!', 'negative regex lookbehind (Safari 16.4)'],
-]
-
-// Other syntax newer than Safari 14. Vite lowers it in bundled runtimes, so only a script
-// inlined as written must avoid it.
-const newerSyntax = [
-    ['static {', 'class static blocks (Safari 16.4)'],
-    ['static{', 'class static blocks (Safari 16.4)'],
-]
+// Built-ins newer than Safari 14, flagged where they are called, by property name, so `?.at?.(`
+// and `['at'](` are caught as well as `.at(`. Vite does not polyfill them.
+const newerMethods = new Map([
+    ['at', 'Array and String at() (Safari 15.4)'],
+    ['findLast', 'findLast() (Safari 15.4)'],
+    ['findLastIndex', 'findLastIndex() (Safari 15.4)'],
+    ['hasOwn', 'Object.hasOwn() (Safari 15.4)'],
+    ['toSorted', 'Array toSorted() (Safari 16)'],
+    ['toReversed', 'Array toReversed() (Safari 16)'],
+    ['toSpliced', 'Array toSpliced() (Safari 16)'],
+    ['fromAsync', 'Array.fromAsync() (Safari 16.4)'],
+    ['union', 'Set union() (Safari 17)'],
+    ['intersection', 'Set intersection() (Safari 17)'],
+    ['difference', 'Set difference() (Safari 17)'],
+    ['symmetricDifference', 'Set symmetricDifference() (Safari 17)'],
+    ['isSubsetOf', 'Set isSubsetOf() (Safari 17)'],
+    ['isSupersetOf', 'Set isSupersetOf() (Safari 17)'],
+    ['isDisjointFrom', 'Set isDisjointFrom() (Safari 17)'],
+    ['groupBy', 'Object.groupBy() and Map.groupBy() (Safari 17.4)'],
+    ['withResolvers', 'Promise.withResolvers() (Safari 17.4)'],
+])
 
 const filesUnder = (directory, extension) =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -52,79 +51,232 @@ const filesUnder = (directory, extension) =>
 
 const relative = (filename) => path.relative(packageRoot, filename)
 
-// Every runtime source, so a new one is covered as soon as it is added.
-const runtimeSources = filesUnder(path.join(packageRoot, 'resources/js'), '.js')
-
-// The built bundles also hold the libraries they import.
-const builtRuntimes = filesUnder(
-    path.join(packageRoot, 'publishes/build'),
-    '.js',
-)
-
-// Scripts PHP reads from resources/js and inlines into pages as written, found from the
-// PHP that reads them, so a new inlined runtime is covered as soon as it is wired in.
+// Scripts PHP reads from the package, `dirname(__DIR__, n) . '/resources/js/x.js'`, and inlines
+// into pages as written, found from the PHP that reads them, so a new inlined runtime is
+// covered as soon as it is wired in. Paths PHP only names, such as an import line it writes
+// into an application's Vite config, are not read.
 const inlinedRuntimes = [
     ...new Set(
         filesUnder(path.join(packageRoot, 'src'), '.php').flatMap((filename) =>
             [
                 ...readFileSync(filename, 'utf8').matchAll(
-                    /\/resources\/js\/([\w./-]+\.js)'/g,
+                    /dirname\(__DIR__,\s*\d+\)\s*\.\s*'\/(resources\/js|publishes\/build)\/([\w./-]+\.js)'/g,
                 ),
-            ].map((match) => path.join(packageRoot, 'resources/js', match[1])),
+            ].map((match) => path.join(packageRoot, match[1], match[2])),
         ),
     ),
 ]
 
-const uses = (filename, needles) => {
-    const source = readFileSync(filename, 'utf8')
-    return needles
-        .filter(([needle]) => source.includes(needle))
-        .map(([, feature]) => `${relative(filename)} uses ${feature}`)
+// Executable inline scripts in Blade views: no src, and no data type such as application/json.
+const bladeScripts = filesUnder(
+    path.join(packageRoot, 'resources/views'),
+    '.blade.php',
+).flatMap((filename) =>
+    [
+        ...readFileSync(filename, 'utf8').matchAll(
+            /<script\b([^>]*)>([\s\S]*?)<\/script>/g,
+        ),
+    ]
+        .filter(([, attributes]) => !/\bsrc\s*=/.test(attributes))
+        .filter(([, attributes]) => {
+            const type = attributes.match(/\btype\s*=\s*["']([^"']*)["']/)?.[1]
+            return (
+                type === undefined || /^(module|text\/javascript)$/i.test(type)
+            )
+        })
+        .map(([, attributes, code], index) => ({
+            name: `${relative(filename)} <script> #${index + 1}`,
+            code,
+            sourceType: /\btype\s*=\s*["']module["']/i.test(attributes)
+                ? 'module'
+                : 'script',
+        })),
+)
+
+const fileScript = (filename, sourceType) => ({
+    name: relative(filename),
+    code: readFileSync(filename, 'utf8'),
+    sourceType,
+})
+
+const inlinedNames = new Set(inlinedRuntimes.map(relative))
+
+// Built entries load as modules, except a build output PHP inlines as a classic script.
+const builtRuntimes = filesUnder(
+    path.join(packageRoot, 'publishes/build'),
+    '.js',
+).map((filename) =>
+    fileScript(
+        filename,
+        inlinedNames.has(relative(filename)) ? 'script' : 'module',
+    ),
+)
+
+// What a browser receives exactly as written.
+const shippedAsWritten = [
+    ...inlinedRuntimes
+        .filter((filename) => relative(filename).startsWith('resources/js/'))
+        .map((filename) => fileScript(filename, 'script')),
+    ...builtRuntimes,
+    ...bladeScripts,
+]
+
+// Every runtime source, which Vite bundles or PHP inlines, so a new one is covered as soon
+// as it is added. Sources may use newer syntax that Vite lowers, so they parse at the latest
+// version for the built-in scan.
+const runtimeSources = filesUnder(
+    path.join(packageRoot, 'resources/js'),
+    '.js',
+).map((filename) =>
+    fileScript(
+        filename,
+        inlinedNames.has(relative(filename)) ? 'script' : 'module',
+    ),
+)
+
+const parseScript = ({ code, sourceType }, ecmaVersion) =>
+    parse(code, { ecmaVersion, sourceType, locations: true })
+
+const walk = (node, visit) => {
+    if (node === null || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+        node.forEach((child) => walk(child, visit))
+        return
+    }
+    if (typeof node.type === 'string') visit(node)
+    for (const [key, value] of Object.entries(node)) {
+        if (key !== 'loc') walk(value, visit)
+    }
 }
 
-test('the scan finds the runtimes it guards', () => {
-    const inlined = inlinedRuntimes.map(relative)
+const propertyName = (member) => {
+    if (member?.type !== 'MemberExpression') return null
+    if (!member.computed && member.property.type === 'Identifier')
+        return member.property.name
+    if (member.computed && typeof member.property.value === 'string')
+        return member.property.value
+    return null
+}
+
+const newerRegExp = (pattern, flags) => {
+    const found = []
+    if (/\(\?<[=!]/.test(pattern)) found.push('regex lookbehind (Safari 16.4)')
+    if (flags.includes('d')) found.push('the regex d flag (Safari 15)')
+    if (flags.includes('v')) found.push('the regex v flag (Safari 17)')
+    return found
+}
+
+const newerBuiltIns = (script) => {
+    const found = []
+    const report = (node, feature) =>
+        found.push(`${script.name}:${node.loc.start.line} uses ${feature}`)
+
+    walk(parseScript(script, 'latest'), (node) => {
+        if (node.type === 'Literal' && node.regex) {
+            newerRegExp(node.regex.pattern, node.regex.flags).forEach(
+                (feature) => report(node, feature),
+            )
+        }
+
+        if (node.type !== 'CallExpression' && node.type !== 'NewExpression')
+            return
+
+        const { callee } = node
+        if (callee.type === 'Identifier' && callee.name === 'RegExp') {
+            const [pattern, flags] = node.arguments.map((argument) =>
+                typeof argument.value === 'string' ? argument.value : '',
+            )
+            newerRegExp(pattern ?? '', flags ?? '').forEach((feature) =>
+                report(node, feature),
+            )
+        }
+        if (callee.type === 'Identifier' && callee.name === 'structuredClone')
+            report(node, 'structuredClone() (Safari 15.4)')
+
+        const name = propertyName(callee)
+        if (newerMethods.has(name)) report(node, newerMethods.get(name))
+        // crypto.randomUUID?.() with a fallback is safe; a direct call is not.
+        if (name === 'randomUUID' && !node.optional)
+            report(node, 'crypto.randomUUID() without ?.() (Safari 15.4)')
+    })
+
+    return found
+}
+
+const viteBuildConfig = async () => {
+    const { default: config } = await import(
+        pathToFileURL(path.join(packageRoot, 'vite.config.js')).href
+    )
+    const resolved =
+        typeof config === 'function'
+            ? await config({ command: 'build', mode: 'production' })
+            : config
+    return resolved.build ?? {}
+}
+
+test('the scan finds the scripts it guards', () => {
+    const shipped = shippedAsWritten.map(({ name }) => name)
+    for (const expected of [
+        'resources/js/activity-beacon.js',
+        'resources/js/privacy-runtime.js',
+        'publishes/build/stylesheet-recovery.js',
+    ]) {
+        assert.ok(shipped.includes(expected), `${expected} not in ${shipped}`)
+    }
     assert.ok(
-        inlined.includes('resources/js/activity-beacon.js'),
-        inlined.join(),
+        shipped.some((name) =>
+            name.startsWith(
+                'resources/views/components/language-suggestion-banner.blade.php',
+            ),
+        ),
+        shipped.join(),
     )
     assert.ok(
-        inlined.includes('resources/js/privacy-runtime.js'),
-        inlined.join(),
+        builtRuntimes.some(({ sourceType }) => sourceType === 'module'),
+        'no built module found in publishes/build',
     )
     assert.ok(
-        runtimeSources.map(relative).includes('resources/js/widget-runtime.js'),
-    )
-    assert.ok(
-        builtRuntimes.length > 0,
-        'no built runtime found in publishes/build',
+        runtimeSources.some(
+            ({ name }) => name === 'resources/js/widget-runtime.js',
+        ),
     )
 })
 
-test('no runtime source or built bundle uses a built-in or regex syntax newer than Safari 14', () => {
-    const found = [...runtimeSources, ...builtRuntimes].flatMap((filename) =>
-        uses(filename, [...newerBuiltIns, ...newerRegExpSyntax]),
-    )
+test('every script shipped as written parses as ES2021, which Safari 14 supports', () => {
+    const failures = shippedAsWritten.flatMap((script) => {
+        try {
+            parseScript(script, baselineEcmaVersion)
+            return []
+        } catch (error) {
+            return [`${script.name}: ${error.message}`]
+        }
+    })
+    assert.deepEqual(failures, [])
+})
+
+test('no runtime uses a built-in or regular expression feature newer than Safari 14', () => {
+    const found = [
+        ...runtimeSources,
+        ...builtRuntimes,
+        ...bladeScripts,
+    ].flatMap(newerBuiltIns)
     assert.deepEqual(found, [])
 })
 
-test('no runtime inlined as written uses syntax newer than Safari 14', () => {
-    const found = inlinedRuntimes.flatMap((filename) =>
-        uses(filename, newerSyntax),
-    )
-    assert.deepEqual(found, [])
-})
-
-test('the build lowers bundled runtimes to Safari 14', () => {
-    const config = readFileSync(
-        path.join(packageRoot, 'vite.config.js'),
-        'utf8',
-    )
-    const target = config.match(/target:\s*\[([^\]]*)\]/)?.[1] ?? ''
-    for (const browser of ["'safari14'", "'ios14'"]) {
-        assert.ok(
-            target.includes(browser),
-            `vite.config.js build.target lacks ${browser}`,
-        )
+test('the build lowers bundled scripts and styles to Safari 14', async () => {
+    const build = await viteBuildConfig()
+    const targets = {
+        'build.target': build.target,
+        // Vite uses build.target for CSS unless cssTarget overrides it.
+        'build.cssTarget': build.cssTarget ?? build.target,
+    }
+    for (const [setting, value] of Object.entries(targets)) {
+        const list = [value].flat()
+        for (const browser of ['safari14', 'ios14']) {
+            assert.ok(
+                list.includes(browser),
+                `vite.config.js ${setting} lacks ${browser}: ${JSON.stringify(value)}`,
+            )
+        }
     }
 })
