@@ -6,18 +6,17 @@ namespace Capell\Admin\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\DashboardAnalyticsSnapshotData;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Core\Actions\Activity\ReadActivityRangeAction;
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\ActivitySourceTypeEnum;
 use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Models\ActivityBucket;
-use Capell\Core\Models\ActivitySourceDay;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -29,6 +28,8 @@ use Illuminate\Database\Eloquent\Model;
 
 final class BuildDashboardAnalyticsSnapshotAction
 {
+    public function __construct(private readonly ReadActivityRangeAction $range) {}
+
     public function handle(Authenticatable $actor, string $period, ?int $siteId = null, ?string $language = null): DashboardAnalyticsSnapshotData
     {
         $end = CarbonImmutable::now('UTC');
@@ -55,22 +56,30 @@ final class BuildDashboardAnalyticsSnapshotAction
             ->sum('count');
         $activePages = (int) (clone $rawPageViews)->distinct('subject_key')->count('subject_key');
 
-        $topPageRows = (clone $rawPageViews)
-            ->select('subject_key')
-            ->selectRaw('SUM(count) AS total_count')
-            ->groupBy('subject_key')
-            ->orderByDesc('total_count')
-            ->limit($this->topLimit())
-            ->toBase()
-            ->get();
-        $pageUrls = SiteAccess::forActor($actor)->query(PageUrl::class)
-            ->whereIn('id', $topPageRows->pluck('subject_key')->map(static fn (mixed $id): int => (int) $id))
-            ->pluck('url', 'id');
-        $topPages = array_values($topPageRows->map(static fn (object $row): array => [
-            'url' => (string) ($pageUrls[(int) data_get($row, 'subject_key')] ?? '/'),
-            'count' => (int) data_get($row, 'total_count'),
-        ])->all());
-        $trendingPages = $this->trendingPages($rawPageViews, $actor, $start, $days, $siteId, $language);
+        // The ranked lists cover the period's whole UTC days, today included: a 1-day period
+        // reads today, a 30-day period today and the 29 days before. Core keeps a daily count
+        // per page and click name, so they reach back past the raw buckets' few days.
+        $range = $this->range->execute(
+            $this->visibleSiteIds($actor, $siteId),
+            $language,
+            $todayStart->subDays($days - 1),
+            $todayStart,
+            $this->topLimit(),
+        );
+        $pageUrls = $this->visiblePageUrls($actor, [
+            ...array_column($range->topPages, 'pageUrlId'),
+            ...array_column($range->trendingPages, 'pageUrlId'),
+            ...array_column($range->topClicks, 'pageUrlId'),
+        ]);
+        $topPages = array_map(static fn (array $page): array => [
+            'url' => $pageUrls[$page['pageUrlId']] ?? '/',
+            'count' => $page['count'],
+        ], $range->topPages);
+        $trendingPages = array_map(static fn (array $page): array => [
+            'url' => $pageUrls[$page['pageUrlId']] ?? '/',
+            'count' => $page['count'],
+            'change' => $page['change'],
+        ], $range->trendingPages);
 
         // Live dashboard values use the selected rolling window through now.
         // Audience cards intentionally use separate, equal complete UTC days
@@ -78,11 +87,11 @@ final class BuildDashboardAnalyticsSnapshotAction
         $audienceEnd = $todayStart;
         $audienceStart = $audienceEnd->subDays($days);
         $previousAudienceStart = $audienceStart->subDays($days);
-        $visitors = $this->visitors($actor, $audienceStart, $audienceEnd, $siteId, $language);
-        $previousVisitors = $this->visitors($actor, $previousAudienceStart, $audienceStart, $siteId, $language);
+        $visitorDays = $this->visitorDays($actor, $audienceStart, $audienceEnd, $siteId, $language);
+        $previousVisitorDays = $this->visitorDays($actor, $previousAudienceStart, $audienceStart, $siteId, $language);
         $audienceViews = $this->audiencePageViews($actor, $audienceStart, $audienceEnd, $siteId, $language);
         $previousAudienceViews = $this->audiencePageViews($actor, $previousAudienceStart, $audienceStart, $siteId, $language);
-        $hasPreviousAudiencePeriod = $previousVisitors > 0 || $previousAudienceViews > 0;
+        $hasPreviousAudiencePeriod = $previousVisitorDays > 0 || $previousAudienceViews > 0;
 
         $rawSearches = null;
         $searches = 0;
@@ -124,8 +133,13 @@ final class BuildDashboardAnalyticsSnapshotAction
         $clicks = $rollupClicks > 0
             ? $rollupClicks + (int) (clone $rawClicks)->where('bucket_started_at', '>=', max($start, $todayStart))->sum('count')
             : (int) (clone $rawClicks)->sum('count');
-        $topClicks = $this->topClicks($rawClicks, $actor);
-        $topSources = $this->topSources($actor, $end, $days, $siteId, $language);
+        $topClicks = $this->topClicks($range->topClicks, $pageUrls);
+        $topSources = array_map(fn (array $source): array => [
+            'type' => $source['type'],
+            'name' => $source['name'],
+            'label' => $this->sourceLabel(ActivitySourceTypeEnum::from($source['type']), $source['name']),
+            'count' => $source['count'],
+        ], $range->topSources);
 
         $trend = $this->trend($rawPageViews, $rawSearches, $actor, $start, $todayStart, $days, $siteId, $language);
         $recentRows = (clone $rawPageViews)
@@ -149,8 +163,8 @@ final class BuildDashboardAnalyticsSnapshotAction
             recentViews: $recentViews,
             searches: $searches,
             activePages: $activePages,
-            visitors: $visitors,
-            previousVisitors: $previousVisitors,
+            visitorDays: $visitorDays,
+            previousVisitorDays: $previousVisitorDays,
             audienceViews: $audienceViews,
             previousAudienceViews: $previousAudienceViews,
             hasPreviousAudiencePeriod: $hasPreviousAudiencePeriod,
@@ -167,109 +181,72 @@ final class BuildDashboardAnalyticsSnapshotAction
             collecting: AdminSettings::instance()->analytics_collection_enabled,
             liveViews: $liveViews,
             topSources: $topSources,
+            audienceDays: $days,
         );
     }
 
     /**
-     * The most clicked controls, each with the page it was on. A bucket whose key is not a
-     * valid click subject, or whose page the actor cannot see, is left out, and the next rows
-     * fill its place so the list is not cut short.
+     * The most clicked controls, each with the page it was on. A click on a page the actor
+     * cannot see is left out.
      *
-     * @param  Builder<ActivityBucket>  $rawClicks
+     * @param  list<array{pageUrlId: int, name: string, count: int}>  $clicks
+     * @param  array<int, string>  $pageUrls
      * @return list<array{page: string, name: string, label: string, count: int}>
      */
-    private function topClicks(Builder $rawClicks, Authenticatable $actor): array
+    private function topClicks(array $clicks, array $pageUrls): array
     {
-        $limit = $this->topLimit();
-        $ranked = (clone $rawClicks)
-            ->select('subject_key')
-            ->selectRaw('SUM(count) AS total_count')
-            ->groupBy('subject_key')
-            ->orderByDesc('total_count')
-            ->orderBy('subject_key');
-        $clicks = [];
-        $offset = 0;
+        $visible = [];
 
-        do {
-            $rows = (clone $ranked)->offset($offset)->limit($limit)->toBase()->get();
-            $offset += $limit;
-            $subjects = $rows->mapWithKeys(static fn (object $row): array => [
-                (string) data_get($row, 'subject_key') => ActivityClickSubject::parse((string) data_get($row, 'subject_key')),
-            ]);
-            $pageUrls = SiteAccess::forActor($actor)->query(PageUrl::class)
-                ->whereIn('id', $subjects->filter()->pluck('pageUrlId')->unique()->values())
-                ->pluck('url', 'id');
-
-            foreach ($rows as $row) {
-                $subject = $subjects[(string) data_get($row, 'subject_key')] ?? null;
-                $page = $subject === null ? null : ($pageUrls[$subject['pageUrlId']] ?? null);
-
-                if ($subject === null) {
-                    continue;
-                }
-
-                if (! is_string($page)) {
-                    continue;
-                }
-
-                if (count($clicks) === $limit) {
-                    break 2;
-                }
-
-                $clicks[] = [
-                    'page' => $page,
-                    'name' => $subject['name'],
-                    'label' => $this->clickLabel($subject['name']),
-                    'count' => (int) data_get($row, 'total_count'),
-                ];
-            }
-        } while ($rows->count() === $limit && count($clicks) < $limit);
-
-        return $clicks;
-    }
-
-    /**
-     * Where visits arrived from over the period's UTC days, today included: a 1-day period
-     * reads today, a 7-day period today and the six days before. Sources are daily totals,
-     * so the window is whole days rather than the rolling window the page views use.
-     *
-     * @return list<array{type: string, name: string, label: string, count: int}>
-     */
-    private function topSources(Authenticatable $actor, CarbonImmutable $end, int $days, ?int $siteId, ?string $language): array
-    {
-        $rows = $this->authorizedQuery($actor, ActivitySourceDay::class, $siteId)
-            // A plain comparison on the date column, so the database can use its day index.
-            ->where('day', '>', $end->subDays($days)->toDateString())
-            ->where('day', '<=', $end->toDateString())
-            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
-            ->select(['source_type', 'source_key'])
-            ->selectRaw('SUM(count) AS total_count')
-            ->groupBy('source_type', 'source_key')
-            ->orderByDesc('total_count')
-            ->orderBy('source_type')
-            ->orderBy('source_key')
-            ->limit($this->topLimit())
-            ->toBase()
-            ->get();
-        $sources = [];
-
-        foreach ($rows as $row) {
-            $type = ActivitySourceTypeEnum::tryFrom((string) data_get($row, 'source_type'));
-
-            if (! $type instanceof ActivitySourceTypeEnum) {
+        foreach ($clicks as $click) {
+            if (! isset($pageUrls[$click['pageUrlId']])) {
                 continue;
             }
 
-            $name = (string) data_get($row, 'source_key');
-            $sources[] = [
-                'type' => $type->value,
-                'name' => $name,
-                'label' => $this->sourceLabel($type, $name),
-                'count' => (int) data_get($row, 'total_count'),
+            $visible[] = [
+                'page' => $pageUrls[$click['pageUrlId']],
+                'name' => $click['name'],
+                'label' => $this->clickLabel($click['name']),
+                'count' => $click['count'],
             ];
         }
 
-        return $sources;
+        return $visible;
+    }
+
+    /**
+     * The sites whose activity the actor may read: the chosen site when the actor may see it,
+     * otherwise every site the actor may see.
+     *
+     * @return list<int>
+     */
+    private function visibleSiteIds(Authenticatable $actor, ?int $siteId): array
+    {
+        $sites = SiteAccess::forActor($actor)->query(Site::class);
+
+        if ($siteId !== null) {
+            $site = $sites->find($siteId);
+
+            return $site instanceof Site && SiteAccess::forActor($actor)->can($site) ? [$siteId] : [];
+        }
+
+        return array_values(array_map(intval(...), $sites->pluck('id')->all()));
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, string>
+     */
+    private function visiblePageUrls(Authenticatable $actor, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return SiteAccess::forActor($actor)->query(PageUrl::class)
+            ->whereIn('id', array_values(array_unique($ids)))
+            ->pluck('url', 'id')
+            ->mapWithKeys(static fn (mixed $url, mixed $id): array => [(int) $id => (string) $url])
+            ->all();
     }
 
     private function sourceLabel(ActivitySourceTypeEnum $type, string $name): string
@@ -386,66 +363,13 @@ final class BuildDashboardAnalyticsSnapshotAction
     }
 
     /**
-     * Compare the selected period with its immediately preceding equivalent period.
-     * This intentionally returns an empty list when the short-lived bucket window
-     * no longer contains the comparison period.
-     *
-     * @param  Builder<ActivityBucket>  $currentQuery
-     * @return list<array{url: string, count: int, change: int}>
-     */
-    private function trendingPages(Builder $currentQuery, Authenticatable $actor, CarbonImmutable $start, int $days, ?int $siteId, ?string $language): array
-    {
-        $previousStart = $start->subDays($days);
-        $previousQuery = $this->authorizedActivityQuery($actor, $siteId)
-            ->whereBetween('bucket_started_at', [$previousStart, $start])
-            ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
-            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language));
-        $current = (clone $currentQuery)
-            ->select('subject_key')
-            ->selectRaw('SUM(count) AS total_count')
-            ->groupBy('subject_key')
-            ->pluck('total_count', 'subject_key');
-        $previous = $previousQuery
-            ->select('subject_key')
-            ->selectRaw('SUM(count) AS total_count')
-            ->groupBy('subject_key')
-            ->pluck('total_count', 'subject_key');
-
-        if ($previous->isEmpty()) {
-            return [];
-        }
-
-        $keys = $current->keys()->merge($previous->keys())->unique()->values();
-        $pageUrls = SiteAccess::forActor($actor)->query(PageUrl::class)->whereIn('id', $keys->map(static fn (mixed $id): int => (int) $id))->pluck('url', 'id');
-
-        return array_values($keys
-            ->map(static function (mixed $key) use ($current, $previous, $pageUrls): ?array {
-                $currentCount = (int) ($current[(string) $key] ?? $current[(int) $key] ?? 0);
-                $previousCount = (int) ($previous[(string) $key] ?? $previous[(int) $key] ?? 0);
-                $change = $currentCount - $previousCount;
-
-                return $currentCount < 2 || $change <= 0
-                    ? null
-                    : [
-                        'url' => (string) ($pageUrls[(int) $key] ?? '/'),
-                        'count' => $currentCount,
-                        'change' => $change,
-                    ];
-            })
-            ->filter()
-            ->sortByDesc('change')
-            ->take($this->topLimit())
-            ->values()
-            ->all());
-    }
-
-    /**
      * Counted distinct from the retained visitor-day rows rather than summed
      * from the daily rollups, so a scope that reports on several days at once
      * cannot double-count within a day. Across days the hash rotates by design,
-     * so a returning visitor counts once per day — see the snapshot DTO.
+     * so a returning visitor counts once per day: the result is visitor-days, never a number
+     * of people. See the snapshot DTO.
      */
-    private function visitors(Authenticatable $actor, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): int
+    private function visitorDays(Authenticatable $actor, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): int
     {
         return (int) $this->authorizedVisitorQuery($actor, $siteId)
             ->where('first_seen_at', '>=', $start)

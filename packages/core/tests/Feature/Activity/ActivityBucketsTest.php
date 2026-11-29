@@ -5,12 +5,14 @@ declare(strict_types=1);
 use Capell\Core\Actions\Activity\PruneActivityBucketsAction;
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
 use Capell\Core\Actions\Activity\RecordSearchActivityAction;
+use Capell\Core\Actions\Activity\RollupActivitySubjectDaysAction;
 use Capell\Core\Actions\Metrics\RollupDailyMetricsAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Data\Metrics\MetricScopeData;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\ActivitySubjectDay;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\Site;
@@ -81,8 +83,20 @@ it('rolls activity buckets into daily metric points before retention pruning', f
         ->and(MetricDailyRollup::query()->whereDate('day', $day)->count())->toBe(3)
         ->and(MetricCollectionRun::query()->whereDate('day', $day)->where('status', 'completed')->exists())->toBeTrue();
 
+    expect(fn (): int => resolve(PruneActivityBucketsAction::class)->execute(days: 1))
+        ->toThrow(RuntimeException::class)
+        ->and(ActivityBucket::query()->count())->toBe(3);
+
+    resolve(RollupActivitySubjectDaysAction::class)->execute($day);
+
     expect(resolve(PruneActivityBucketsAction::class)->execute(days: 1))->toBe(3)
-        ->and(ActivityBucket::query()->count())->toBe(0);
+        ->and(ActivityBucket::query()->count())->toBe(0)
+        ->and(ActivitySubjectDay::query()->orderBy('subject_type')->get()->map(
+            fn (ActivitySubjectDay $row): array => [$row->subject_type->value, $row->subject_key, $row->count],
+        )->all())->toEqualCanonicalizing([
+            [ActivityBucketSubjectEnum::PageView->value, '42', 1],
+            [ActivityBucketSubjectEnum::Click->value, '42 /pricing', 1],
+        ]);
 });
 
 it('does not prune expired buckets when their daily rollup failed', function (): void {

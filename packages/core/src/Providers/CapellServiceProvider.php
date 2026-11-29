@@ -144,6 +144,7 @@ use Capell\Core\Macros\BlueprintMacros;
 use Capell\Core\Macros\RouteMacros;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySourceDay;
+use Capell\Core\Models\ActivitySubjectDay;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Blueprint;
@@ -1024,6 +1025,9 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         );
         CapellCore::registerProtectedTable(
             static fn (): string => (new ActivitySourceDay)->getTable(),
+        );
+        CapellCore::registerProtectedTable(
+            static fn (): string => (new ActivitySubjectDay)->getTable(),
         );
         CapellCore::registerProtectedTable(
             static fn (): string => (new ActivityVisitor)->getTable(),

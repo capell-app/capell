@@ -11,10 +11,14 @@ the `Update Changelog` workflow.
 
 ### Added
 
+- The activity rollup keeps a daily count per page and per click name for a year (at most 200 of each per site, language and day, the rest under `(other)`), so the dashboard's top pages, trending pages and top clicks cover the whole period instead of only the one to seven days of raw activity. Search terms are never kept. `capell:activity:rollup` also rolls up any held day that has no completed rollup, and keeps going past a day that fails.
 - Packages can catalogue every outbound message, whatever the channel, through a neutral contract: a stable source key per message class and channel (with raw mail kept as its own unattributed source), the owning package resolved from installed manifests, and discovery of the Mailable and Notification classes in installed packages before they are sent.
 
 ### Fixed
 
+- Rolling up a day again after the activity prune had removed part of it replaced the stored daily page-view, search and click totals with the smaller remainder. The stored totals are now kept.
+- The dashboard's audience stat added up each day's visitors and called the sum "Visitors", although a returning visitor counts once per day. It now shows average daily visitors, with the visitor-days behind it, and "Views per visitor" is now "Views per daily visitor".
+- A referrer or campaign name seen fewer than three times in a UTC day is counted under `(other)` once the day is over, so the year of arrival sources keeps no name that only one or two visitors brought.
 - A page whose type is set to never be cached no longer has its render data stored and reused between requests. Its content widgets are now built for every request, so output that depends on the visitor cannot reach another visitor.
 - A fallback-language path no longer moves permanently to the translated URL when the requested language's domain is disabled; it answers not found, as it already did when the language had no domain. The one-hour lifetime of that redirect is now documented in the page cache architecture notes.
 
