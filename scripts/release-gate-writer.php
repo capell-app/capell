@@ -108,9 +108,13 @@ function capellReleaseWriterLive(string $marker, float $now): bool
         return false;
     }
 
+    // 1e999 decodes to INF and "1e999" is numeric: a writer must never be waited for unbounded.
+    $deadline = (float) $deadline;
+
     return ($record['schema'] ?? null) === 1
+        && is_finite($deadline)
         && capellReleaseWriterAlive($record['pid'] ?? null)
-        && $now < (float) $deadline;
+        && $now < $deadline;
 }
 
 /** True while any live writer has announced it is waiting and its own deadline has not passed. */

@@ -16,7 +16,7 @@ A command started by one that already holds the lease never waits for the
 writer, which is waiting for that very holder. The announcement's format, with
 the cases every reader must agree on, is
 `scripts/testing/release-gate-writer-announcement.json`; its bytes are the same
-in the App, Core and Packages repositories.
+in the App, Core and Packages repositories, and each repository's tests pin them.
 
 Use the checkout's own `./capell` Composer and test entrypoints for Docker verification. Its Python 3
 bridge holds the host lease for the Compose invocation and disables the duplicate

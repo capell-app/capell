@@ -1,5 +1,5 @@
 {
-    "description": "The release gate's waiting-writer announcement, read the same way by App, Core and Packages. A release, attestation or site deploy waiting for the exclusive gate writes <lock>.writer-waiting and its own <lock>.writer-waiting.<pid>; a new test run that finds any live announcement queues behind the writer instead of taking the gate shared. A live announcement is a JSON object with schema 1, the integer PID of a running process (above 1) and a numeric deadline in Unix seconds that has not passed. Per-writer names end in at most ten ASCII digits and contain no further dot (temporary files end .<pid>.tmp). Anything else, including an unreadable or partly written file, is not an announcement. These bytes are identical in all three repositories; each repository's tests check its readers against every case.",
+    "description": "The release gate's waiting-writer announcement, read the same way by App, Core and Packages. A release, attestation or site deploy waiting for the exclusive gate writes <lock>.writer-waiting and its own <lock>.writer-waiting.<pid>; a new test run that finds any live announcement queues behind the writer instead of taking the gate shared. A live announcement is a JSON object with schema 1, the integer PID of a running process (above 1) and a finite numeric deadline in Unix seconds that has not passed; a deadline that is infinite or not a number, however it is written, is never live. Per-writer names end in at most ten ASCII digits and contain no further dot (temporary files end .<pid>.tmp). Anything else, including an unreadable or partly written file, is not an announcement. These bytes are identical in all three repositories; each repository's tests check its readers against every case.",
     "format": 1,
     "placeholders": {
         "$LOCK": "the gate's file name",
@@ -8,8 +8,10 @@
         "$DEAD": "the PID of a process that has exited",
         "$FUTURE": "a deadline an hour from now",
         "$FUTURE_INT": "that deadline as a whole number",
+        "$FUTURE_STRING": "that deadline as a JSON string of its digits",
         "$PAST": "a deadline that passed a minute ago"
     },
+    "raw": "A raw case is written byte for byte, after $LIVE and $DEAD are replaced by those PIDs' digits.",
     "cases": [
         {"name": "no announcement", "files": {}, "waiting": false},
         {"name": "the shared announcement from a live writer", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "$FUTURE"}}}, "waiting": true},
@@ -19,8 +21,18 @@
         {"name": "a writer whose deadline has passed", "files": {"$LOCK.writer-waiting.$LIVE": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "$PAST"}}}, "waiting": false},
         {"name": "an unknown schema", "files": {"$LOCK.writer-waiting": {"json": {"schema": 2, "pid": "$LIVE", "deadline": "$FUTURE"}}}, "waiting": false},
         {"name": "no schema", "files": {"$LOCK.writer-waiting": {"json": {"pid": "$LIVE", "deadline": "$FUTURE"}}}, "waiting": false},
+        {"name": "a schema written as true", "files": {"$LOCK.writer-waiting": {"json": {"schema": true, "pid": "$LIVE", "deadline": "$FUTURE"}}}, "waiting": false},
+        {"name": "a schema written as 1.0", "files": {"$LOCK.writer-waiting": {"raw": "{\"schema\": 1.0, \"pid\": $LIVE, \"deadline\": 4102444800}"}}, "waiting": false},
         {"name": "no deadline", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE"}}}, "waiting": false},
         {"name": "a deadline that is not a number", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "soon"}}}, "waiting": false},
+        {"name": "a deadline written as Infinity", "files": {"$LOCK.writer-waiting": {"raw": "{\"schema\": 1, \"pid\": $LIVE, \"deadline\": Infinity}"}}, "waiting": false},
+        {"name": "a deadline too large to be finite", "files": {"$LOCK.writer-waiting": {"raw": "{\"schema\": 1, \"pid\": $LIVE, \"deadline\": 1e999}"}}, "waiting": false},
+        {"name": "a deadline written as NaN", "files": {"$LOCK.writer-waiting": {"raw": "{\"schema\": 1, \"pid\": $LIVE, \"deadline\": NaN}"}}, "waiting": false},
+        {"name": "a deadline written as the string inf", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "inf"}}}, "waiting": false},
+        {"name": "a deadline written as the string Infinity", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "Infinity"}}}, "waiting": false},
+        {"name": "a deadline written as a string too large to be finite", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "1e999"}}}, "waiting": false},
+        {"name": "a deadline written as the string nan", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "nan"}}}, "waiting": false},
+        {"name": "a live writer whose deadline is a numeric string", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE", "deadline": "$FUTURE_STRING"}}}, "waiting": true},
         {"name": "a PID written as a string", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": "$LIVE_STRING", "deadline": "$FUTURE"}}}, "waiting": false},
         {"name": "PID 1", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": 1, "deadline": "$FUTURE"}}}, "waiting": false},
         {"name": "a PID too large for the operating system", "files": {"$LOCK.writer-waiting": {"json": {"schema": 1, "pid": 4294967297, "deadline": "$FUTURE"}}}, "waiting": false},

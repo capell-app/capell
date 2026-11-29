@@ -2,6 +2,7 @@
 """Exercise native Composer and Docker dispatch against the host release gate."""
 
 import fcntl
+import hashlib
 import importlib.util
 import json
 import os
@@ -160,10 +161,27 @@ class ReleaseVerificationLockTest(unittest.TestCase):
             if spec.get('directory'):
                 path.mkdir()
             elif 'raw' in spec:
-                path.write_text(spec['raw'])
+                raw = spec['raw']
+                for placeholder in ('$LIVE', '$DEAD'):
+                    raw = raw.replace(placeholder, str(values[placeholder]))
+                path.write_text(raw)
             else:
                 path.write_text(json.dumps(substitute(spec['json'])))
         return lock
+
+    # The reader and the format are copied byte for byte between repositories (App carries the format and its own
+    # reader). Change them in App, Core and Packages together and update this pin in each: a copy edited in one
+    # repository alone fails here.
+    SHARED_BLOBS = {
+        'scripts/release-gate-writer.php': 'c9185e8589727e38e478b35c3af741bfcdd91820',
+        'scripts/testing/release-gate-writer-announcement.json': 'ed7e8a6f5915fca10908df6128adf1c73ade6c97',
+    }
+
+    def test_the_shared_reader_and_format_match_the_copies_in_the_other_repositories(self):
+        for relative, blob in self.SHARED_BLOBS.items():
+            contents = (ROOT / relative).read_bytes()
+            with self.subTest(relative):
+                self.assertEqual(hashlib.sha1(b'blob %d\0' % len(contents) + contents).hexdigest(), blob)
 
     def test_both_readers_agree_with_the_shared_announcement_format(self):
         cases = json.loads((ROOT / 'scripts/testing/release-gate-writer-announcement.json').read_text())
@@ -172,7 +190,9 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         finished.wait()
         now = time.time()
         values = {'$LIVE': os.getpid(), '$LIVE_STRING': str(os.getpid()), '$DEAD': finished.pid,
-                  '$FUTURE': now + 3600.5, '$FUTURE_INT': int(now) + 3600, '$PAST': now - 60}
+                  '$FUTURE': now + 3600.5, '$FUTURE_INT': int(now) + 3600, '$FUTURE_STRING': str(now + 3600.5),
+                  '$PAST': now - 60}
+        self.assertEqual(set(values), set(cases['placeholders']) - {'$LOCK'})
         locks = [self.materialise(case, values) for case in cases['cases']]
         specification = importlib.util.spec_from_file_location('with_release_lock',
                                                                ROOT / 'scripts/testing/with-release-lock.py')
@@ -244,11 +264,17 @@ class ReleaseVerificationLockTest(unittest.TestCase):
                 self.assertNotIn('queued for the host gate', error)
 
     def test_the_release_that_owns_the_gate_does_not_queue_behind_a_writer(self):
+        # The release's own lanes run with its owner token while it may still be announced as a waiting writer.
         self.announce()
-        child = self.helper(CAPELL_RELEASE_VERIFICATION_OWNER='a' * 32)
-        output, error = child.communicate(timeout=self.ceiling())
-        self.assertEqual(child.returncode, 0, error)
-        self.assertEqual(output, 'ran\n')
+        for command in [[self.php, str(ROOT / 'scripts/with-lock.php'), 'capell-release-verification', '--'],
+                        ['python3', str(ROOT / 'scripts/testing/with-release-lock.py'), '--']]:
+            with self.subTest(command[1]):
+                child = self.start([*command, self.php, '-r', 'echo "ran\\n";'],
+                                   CAPELL_RELEASE_VERIFICATION_OWNER='a' * 32)
+                output, error = child.communicate(timeout=self.ceiling())
+                self.assertEqual(child.returncode, 0, error)
+                self.assertEqual(output, 'ran\n')
+                self.assertNotIn('queued for the host gate', error)
 
     def test_native_helper_waits_and_preserves_wrong_owner_record(self):
         with self.path.open('w+') as lock:

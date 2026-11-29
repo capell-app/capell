@@ -3,6 +3,7 @@
 
 import fcntl
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -94,8 +95,9 @@ def writer_live(marker, now):
         deadline = float(deadline)
     except (OSError, ValueError, KeyError, TypeError):
         return False
+    # json.loads accepts Infinity and NaN, and float() accepts "inf": a writer must never be waited for unbounded.
     return (isinstance(record, dict) and type(record.get('schema')) is int and record['schema'] == 1
-            and writer_alive(record.get('pid')) and now < deadline)
+            and math.isfinite(deadline) and writer_alive(record.get('pid')) and now < deadline)
 
 
 def writer_waiting(path):
