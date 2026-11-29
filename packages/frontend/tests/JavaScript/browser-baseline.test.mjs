@@ -12,7 +12,8 @@ import { parse } from 'acorn'
 //
 // Vite lowers syntax to the build target in vite.config.js, but it never adds built-ins, and
 // it leaves regular expressions as written. A script PHP inlines as written, or a Blade view
-// writes inline, is not lowered at all.
+// writes inline, is not lowered at all. So every script in the package is held to the
+// baseline as written, bundled or not.
 
 const packageRoot = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -59,143 +60,16 @@ const filesUnder = (directory, extension) =>
 
 const relative = (filename) => path.relative(packageRoot, filename)
 
-// Discovery fails closed: every `.js` string in the package's PHP (src, routes, config, Blade
-// views; everything but tests) that names a file under resources/js or publishes/build,
-// however the path is built, is treated as a script PHP inlines as written, unless it is
-// listed here as only named, never read into a page. The test fails if PHP reads a listed file.
-const namedOnly = new Map([
-    [
-        'resources/js/capell-vite-inputs.js',
-        "imported by an application's vite.config.js, which runs in Node",
-    ],
-    [
-        'resources/js/capell-frontend.js',
-        'a Vite input; browsers get its built bundle, scanned below',
-    ],
-    [
-        'resources/js/agent-bridge.js',
-        'a Vite input; browsers get its built bundle, scanned below',
-    ],
-])
-
-const scriptDirectories = ['resources/js/', 'publishes/build/']
-
-const existingFile = (filename) => {
-    try {
-        return readdirSync(path.dirname(filename)).includes(
-            path.basename(filename),
-        )
-    } catch {
-        return false
-    }
-}
-
-// The package file a PHP string names, from a resources/js or publishes/build segment, or
-// from a bare name such as '/x.js' joined to a directory constant.
-const resolveScriptPath = (literal) => {
-    for (const directory of scriptDirectories) {
-        const at = literal.lastIndexOf(directory)
-        if (at !== -1) {
-            const filename = path.join(packageRoot, literal.slice(at))
-            return existingFile(filename) ? filename : null
-        }
-    }
-    const name = literal.replace(/^\.?\//, '')
-    if (!/^[\w.-]+\.js$/.test(name) || name === '.js') return null
-    return (
-        scriptDirectories
-            .map((directory) => path.join(packageRoot, directory, name))
-            .find(existingFile) ?? null
-    )
-}
-
-const packagePhp = filesUnder(packageRoot, '.php').filter(
-    (filename) => !relative(filename).startsWith('tests/'),
-)
-
-const jsLiteralPattern = /(['"])((?:(?!\1)[^\\\n]|\\.)*?\.js)\1/g
-
-// The arguments of every call that reads a file into PHP, up to the end of the statement.
-const readCallPattern =
-    /\b(?:file_get_contents|readfile|fopen|file|File::get|files->get|Storage::get|include|include_once|require|require_once)\s*\(([^;]*)/g
-
-// Whether PHP reads the file a literal names: the literal sits in a read call, or it is
-// assigned to a variable, property or constant, or returned from a method, whose name a
-// read call in the same file uses. Longer chains are a documented limit.
-const readsLiteral = (php, index, quoted) => {
-    const readArguments = [...php.matchAll(readCallPattern)]
-        .map((match) => match[1])
-        .join('\n')
-    const before = php.slice(0, index)
-    const statementStart = Math.max(
-        before.lastIndexOf(';'),
-        before.lastIndexOf('{'),
-        before.lastIndexOf('}'),
-    )
-    const end = php.indexOf(';', index)
-    const statement = php.slice(
-        statementStart + 1,
-        end === -1 ? undefined : end,
-    )
-    if (readArguments.includes(quoted)) return true
-    const constant = statement.match(/\bconst\s+(?:\w+\s+)?(\w+)\s*=/)
-    if (constant) return new RegExp(`::${constant[1]}\\b`).test(readArguments)
-    const variable = statement.match(
-        /^\s*(?:(?:private|protected|public|static|readonly|\??[\w\\|]+)\s+)*\$(\w+)\s*=/,
-    )
-    if (variable) {
-        return new RegExp(`(?:\\$|->)${variable[1]}\\b(?!\\s*\\()`).test(
-            readArguments,
-        )
-    }
-    if (/^\s*return\b/.test(statement)) {
-        const method = [...before.matchAll(/\bfunction\s+(\w+)\s*\(/g)].at(-1)
-        return (
-            method !== undefined &&
-            new RegExp(`\\b${method[1]}\\s*\\(`).test(readArguments)
-        )
-    }
-    return false
-}
-
-const phpScriptReferences = packagePhp.flatMap((filename) => {
-    const php = readFileSync(filename, 'utf8')
-    return [...php.matchAll(jsLiteralPattern)].map((match) => ({
-        php: relative(filename),
-        literal: match[2],
-        read: readsLiteral(php, match.index, match[0]),
-        resolved: resolveScriptPath(match[2]),
+// Every JavaScript file in the package, outside its tests. PHP can inline any of them as
+// written, so all of them are held to the baseline, whether or not anything names them today.
+// That includes sources Vite bundles: they must not rely on Vite lowering newer syntax either.
+const packageScripts = filesUnder(packageRoot, '.js')
+    .filter((filename) => !relative(filename).startsWith('tests/'))
+    .map((filename) => ({
+        name: relative(filename),
+        code: readFileSync(filename, 'utf8'),
+        sourceType: null,
     }))
-})
-
-// A script PHP reads with file_get_contents must be a file the scan can find.
-const unresolvedReads = phpScriptReferences
-    .filter(({ read, resolved }) => read && resolved === null)
-    .map(
-        ({ php, literal }) =>
-            `${php} reads ${literal}, which is not a package file`,
-    )
-
-// A named-only file PHP reads is inlined after all, so its reason no longer holds.
-const readNamedOnly = phpScriptReferences
-    .filter(
-        ({ read, resolved }) =>
-            read && resolved !== null && namedOnly.has(relative(resolved)),
-    )
-    .map(
-        ({ php, literal }) =>
-            `${php} reads ${literal}, which is listed as named only`,
-    )
-
-const referencedScripts = new Set(
-    phpScriptReferences
-        .filter(({ resolved }) => resolved !== null)
-        .map(({ resolved }) => relative(resolved)),
-)
-
-const inlinedRuntimes = [...referencedScripts]
-    .filter((name) => !namedOnly.has(name))
-    .map((name) => path.join(packageRoot, name))
 
 // Executable inline scripts in Blade views: no src, and no data type such as application/json.
 const bladeScripts = filesUnder(
@@ -223,49 +97,26 @@ const bladeScripts = filesUnder(
         })),
 )
 
-const fileScript = (filename, sourceType) => ({
-    name: relative(filename),
-    code: readFileSync(filename, 'utf8'),
-    sourceType,
-})
+const allScripts = [...packageScripts, ...bladeScripts]
 
-const inlinedNames = new Set(inlinedRuntimes.map(relative))
-
-// Built entries load as modules, except a build output PHP inlines as a classic script.
-const builtRuntimes = filesUnder(
-    path.join(packageRoot, 'publishes/build'),
-    '.js',
-).map((filename) =>
-    fileScript(
-        filename,
-        inlinedNames.has(relative(filename)) ? 'script' : 'module',
-    ),
-)
-
-// What a browser receives exactly as written.
-const shippedAsWritten = [
-    ...inlinedRuntimes
-        .filter((filename) => relative(filename).startsWith('resources/js/'))
-        .map((filename) => fileScript(filename, 'script')),
-    ...builtRuntimes,
-    ...bladeScripts,
-]
-
-// Every runtime source, which Vite bundles or PHP inlines, so a new one is covered as soon
-// as it is added. Sources may use newer syntax that Vite lowers, so they parse at the latest
-// version for the built-in scan.
-const runtimeSources = filesUnder(
-    path.join(packageRoot, 'resources/js'),
-    '.js',
-).map((filename) =>
-    fileScript(
-        filename,
-        inlinedNames.has(relative(filename)) ? 'script' : 'module',
-    ),
-)
-
-const parseScript = ({ code, sourceType }, ecmaVersion) =>
-    parse(code, { ecmaVersion, sourceType, locations: true })
+// A file's delivery decides whether it runs as a module or a classic script, so a file parses
+// if either reading accepts it. A Blade script's type attribute fixes its reading.
+const parseScript = ({ code, sourceType }, ecmaVersion) => {
+    const readings = sourceType === null ? ['module', 'script'] : [sourceType]
+    let firstError = null
+    for (const reading of readings) {
+        try {
+            return parse(code, {
+                ecmaVersion,
+                sourceType: reading,
+                locations: true,
+            })
+        } catch (error) {
+            firstError ??= error
+        }
+    }
+    throw firstError
+}
 
 const walk = (node, visit) => {
     if (node === null || typeof node !== 'object') return
@@ -354,47 +205,33 @@ const viteBuildConfig = async () => {
     return resolved.build ?? {}
 }
 
-test('every script the PHP names is scanned or listed as named only', () => {
-    assert.deepEqual(unresolvedReads, [])
-    assert.deepEqual(readNamedOnly, [])
-    for (const name of namedOnly.keys()) {
-        assert.ok(
-            referencedScripts.has(name),
-            `${name} is listed as named only, but no PHP names it any more`,
-        )
-    }
-})
-
-test('the scan finds the scripts it guards', () => {
-    const shipped = shippedAsWritten.map(({ name }) => name)
+test('the scan covers every runtime the package ships', () => {
+    const names = allScripts.map(({ name }) => name)
     for (const expected of [
         'resources/js/activity-beacon.js',
         'resources/js/privacy-runtime.js',
+        'resources/js/agent-bridge.js',
+        'resources/js/widget-runtime.js',
         'publishes/build/stylesheet-recovery.js',
     ]) {
-        assert.ok(shipped.includes(expected), `${expected} not in ${shipped}`)
+        assert.ok(names.includes(expected), `${expected} not in ${names}`)
     }
     assert.ok(
-        shipped.some((name) =>
+        names.some((name) => name.startsWith('publishes/build/assets/')),
+        'no built bundle found in publishes/build/assets',
+    )
+    assert.ok(
+        names.some((name) =>
             name.startsWith(
                 'resources/views/components/language-suggestion-banner.blade.php',
             ),
         ),
-        shipped.join(),
-    )
-    assert.ok(
-        builtRuntimes.some(({ sourceType }) => sourceType === 'module'),
-        'no built module found in publishes/build',
-    )
-    assert.ok(
-        runtimeSources.some(
-            ({ name }) => name === 'resources/js/widget-runtime.js',
-        ),
+        names.join(),
     )
 })
 
-test('every script shipped as written parses as ES2021, which Safari 14 supports', () => {
-    const failures = shippedAsWritten.flatMap((script) => {
+test('every script parses as ES2021, which Safari 14 supports', () => {
+    const failures = allScripts.flatMap((script) => {
         try {
             parseScript(script, baselineEcmaVersion)
             return []
@@ -405,13 +242,8 @@ test('every script shipped as written parses as ES2021, which Safari 14 supports
     assert.deepEqual(failures, [])
 })
 
-test('no runtime uses a built-in or regular expression feature newer than Safari 14', () => {
-    const found = [
-        ...runtimeSources,
-        ...builtRuntimes,
-        ...bladeScripts,
-    ].flatMap(newerBuiltIns)
-    assert.deepEqual(found, [])
+test('no script uses a built-in or regular expression feature newer than Safari 14', () => {
+    assert.deepEqual(allScripts.flatMap(newerBuiltIns), [])
 })
 
 test('the build lowers bundled scripts and styles to Safari 14', async () => {

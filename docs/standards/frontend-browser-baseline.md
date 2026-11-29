@@ -28,21 +28,19 @@ These are flagged wherever they are called: directly, through `?.`, by a compute
 
 Avoid `Array.prototype.with()` (Safari 16) as well. The guard does not flag it, because `.with(` is a common method name in the libraries the bundles import, so copy the array and assign the index instead.
 
-A script shipped as written must also parse as ES2021, which Safari 14 supports in full. That rules out class fields and private members (`#name`), `#name in object`, top-level `await` and class static blocks. Safari 14.0 does accept public instance fields, but the guard refuses them along with the rest of ES2022.
+Every script must also parse as ES2021, which Safari 14 supports in full. That rules out class fields and private members (`#name`), `#name in object`, top-level `await` and class static blocks. Safari 14.0 does accept public instance fields, but the guard refuses them along with the rest of ES2022.
+
+This holds for sources Vite bundles too, even though Vite would lower that syntax. PHP can read any file in the package and inline it as written, so no script may depend on being bundled.
 
 ## How it is enforced
 
 `packages/frontend/tests/JavaScript/browser-baseline.test.mjs` parses scripts with acorn rather than matching text, so comments and strings never trip it and other spellings of a call are not missed. It checks that:
 
-- every script shipped as written parses at ES2021. That covers every bundle under `publishes/build`, every executable inline `<script>` in `resources/views`, and every file under `resources/js` or `publishes/build` that a string in the package's PHP names (`src`, `routes`, `config` and Blade views; everything but `tests`), however the path is built (`dirname(__DIR__, n) . '/…'`, `__DIR__ . "/../../…"`, a constant or a bare `'/x.js'`). Discovery fails closed: a named file is treated as inlined unless the test lists it as named only, with the reason (a Vite input whose built bundle is scanned, or the Node-side `capell-vite-inputs.js`). The test fails when a listed file is no longer named by any PHP, when PHP reads a listed file, and when PHP reads a `.js` path the scan cannot resolve;
-- no source under `resources/js`, no built bundle (including the libraries it imports) and no inline Blade script calls a built-in or uses a regular expression feature listed above;
+- every `.js` file in the package, outside `tests`, `node_modules` and `vendor`, parses at ES2021 as a module or as a classic script. That covers every source under `resources/js`, every bundle under `publishes/build` and the build config. Every executable inline `<script>` in `resources/views` parses at ES2021 as its `type` attribute says;
+- none of those scripts calls a built-in or uses a regular expression feature listed above, including the libraries the bundles import;
 - the build config that `vite.config.js` produces still targets `safari14` and `ios14`, for both `build.target` and `build.cssTarget`.
 
-The scan reads PHP as text, so it has known limits. Keep runtime paths in a plain single- or double-quoted string, and call the read on that string, or on a variable, constant or method that holds it. The scan cannot see:
-
-- a path written in a heredoc or nowdoc;
-- a file name built entirely at run time, such as from a variable or config value, with no `.js` string in the PHP;
-- a read that reaches the path through more than one variable, constant or method.
+The guard does not look for which scripts PHP inlines. Every script is held to the baseline, so a file is covered whether or not anything names it, and however PHP builds its path.
 
 It runs with the other frontend runtime tests:
 
@@ -51,4 +49,4 @@ cd packages/frontend
 node --experimental-vm-modules --test tests/JavaScript/*.test.mjs
 ```
 
-A new runtime is covered as soon as it is added under `resources/js`, wired in by PHP or written inline in a view. An inline Blade script must hold plain JavaScript, with no Blade echoes, so that it can be parsed; pass data to it through `data-` attributes instead. If you need a feature on the list, raise the baseline deliberately: change this page, the build target and the test together.
+A new runtime is covered as soon as it is added to the package or written inline in a view. An inline Blade script must hold plain JavaScript, with no Blade echoes, so that it can be parsed; pass data to it through `data-` attributes instead. If you need a feature on the list, raise the baseline deliberately: change this page, the build target and the test together.
