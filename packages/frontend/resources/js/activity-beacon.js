@@ -53,10 +53,11 @@
     // A light pre-filter, so most names of a machine never leave the browser: a name with no
     // dot, an IP address, or a wildcard-DNS name carrying one (10.0.0.5.nip.io). The server's
     // ActivitySource::referrerKey is the authority and also drops undelegated top-level domains.
+    // No lookbehind: the beacon must parse on Safari 14 (see the beacon's baseline test).
     const mayBePublicHost = (host) =>
         hostName.test(host) &&
         host.includes('.') &&
-        !/(?<![0-9])[0-9]{1,3}(?:[.-][0-9]{1,3}){3}(?![0-9])/.test(host)
+        !/(?:^|[^0-9])[0-9]{1,3}(?:[.-][0-9]{1,3}){3}(?![0-9])/.test(host)
 
     // Where the visit arrived from: another site's hostname, never the referring path or query,
     // and the landing address's utm values. A reload or a step back or forward is the same

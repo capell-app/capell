@@ -8,6 +8,26 @@ const source = readFileSync(
     'utf8',
 )
 
+// The beacon is inlined into public pages exactly as written, with no transpiling, so it
+// must parse and run on the oldest browser it supports: Safari and iOS Safari 14. Syntax a
+// browser cannot parse throws a SyntaxError for the whole script, which then counts nothing
+// and reports nothing. Each entry is newer than that baseline.
+const newerThanBaseline = [
+    ['(?<=', 'regex lookbehind (Safari 16.4)'],
+    ['(?<!', 'negative regex lookbehind (Safari 16.4)'],
+    ['static {', 'class static blocks (Safari 16.4)'],
+    ['.at(', 'Array and String at() (Safari 15.4)'],
+    ['.findLast', 'findLast() and findLastIndex() (Safari 15.4)'],
+    ['Object.hasOwn(', 'Object.hasOwn() (Safari 15.4)'],
+    ['structuredClone(', 'structuredClone() (Safari 15.4)'],
+]
+
+test('the beacon uses no syntax or built-in newer than Safari 14', () => {
+    for (const [needle, feature] of newerThanBaseline) {
+        assert.ok(!source.includes(needle), `the beacon uses ${feature}`)
+    }
+})
+
 // The server substitutes the site's first-party counter setting into this line.
 const withCounter = (enabled) =>
     source.replace(
@@ -418,6 +438,15 @@ test('a referrer that names a machine rather than a site is not sent', () => {
             page({ referrer }).sent,
             [{ type: 'page_view', path: '/about' }],
             referrer,
+        )
+    }
+})
+
+test('a public name with dates or longer digit runs is still sent', () => {
+    for (const host of ['2026-11-29.example.com', 'web-1234-5-6-7.example.com']) {
+        assert.deepEqual(
+            page({ referrer: `https://${host}/` }).sent[0].source,
+            { referrer: host },
         )
     }
 })
