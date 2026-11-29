@@ -442,6 +442,36 @@ test('a referrer that names a machine rather than a site is not sent', () => {
     }
 })
 
+test('a referrer under a common private or reserved suffix is not sent', () => {
+    for (const suffix of [
+        'local',
+        'localhost',
+        'lan',
+        'home',
+        'corp',
+        'internal',
+        'localdomain',
+        'intranet',
+        'test',
+        'example',
+        'invalid',
+        'onion',
+        'arpa',
+    ]) {
+        const referrer = `http://nas.${suffix}/`
+        assert.deepEqual(
+            page({ referrer }).sent,
+            [{ type: 'page_view', path: '/about' }],
+            referrer,
+        )
+    }
+    // A public name that only contains one of those words is still sent.
+    assert.deepEqual(
+        page({ referrer: 'https://the.local.news/' }).sent[0].source,
+        { referrer: 'the.local.news' },
+    )
+})
+
 test('a public name with dates or longer digit runs is still sent', () => {
     for (const host of ['2026-11-29.example.com', 'web-1234-5-6-7.example.com']) {
         assert.deepEqual(

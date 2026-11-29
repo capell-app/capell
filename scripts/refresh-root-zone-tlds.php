@@ -16,20 +16,24 @@ const TARGET = __DIR__ . '/../packages/core/resources/data/root-zone-tlds.php';
 // The root zone has held well over a thousand TLDs since the 2012 gTLD round.
 const MINIMUM_COUNT = 1000;
 
+$fail = static function (string $message): never {
+    fwrite(STDERR, $message . PHP_EOL);
+    exit(1);
+};
+
 $input = $argv[1] ?? SOURCE;
-$text = file_get_contents($input);
+$context = stream_context_create(['http' => ['timeout' => 20]]);
+$text = @file_get_contents($input, false, $context);
 
 if (! is_string($text) || $text === '') {
-    fwrite(STDERR, 'Could not read ' . $input . PHP_EOL);
-    exit(1);
+    $fail('Could not read ' . $input);
 }
 
 $lines = preg_split('~\R~', trim($text)) ?: [];
 $version = array_shift($lines);
 
 if (! is_string($version) || ! str_starts_with($version, '# Version ')) {
-    fwrite(STDERR, $input . ' does not start with the IANA version line.' . PHP_EOL);
-    exit(1);
+    $fail($input . ' does not start with the IANA version line.');
 }
 
 $tlds = [];
@@ -38,16 +42,14 @@ foreach ($lines as $line) {
     $tld = strtolower(trim($line));
 
     if (preg_match('~\A(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})\z~', $tld) !== 1) {
-        fwrite(STDERR, 'Unexpected line in ' . $input . ': ' . $line . PHP_EOL);
-        exit(1);
+        $fail('Unexpected line in ' . $input . ': ' . $line);
     }
 
     $tlds[] = $tld;
 }
 
 if (count($tlds) < MINIMUM_COUNT) {
-    fwrite(STDERR, 'Only ' . count($tlds) . ' TLDs read from ' . $input . '; refusing to write a short list.' . PHP_EOL);
-    exit(1);
+    $fail('Only ' . count($tlds) . ' TLDs read from ' . $input . '; refusing to write a short list.');
 }
 
 sort($tlds);
@@ -64,9 +66,42 @@ foreach ($tlds as $tld) {
 
 $php .= "];\n";
 
-if (! is_dir(dirname(TARGET))) {
-    mkdir(dirname(TARGET), 0o755, true);
+if (! is_dir(dirname(TARGET)) && ! mkdir(dirname(TARGET), 0o755, true) && ! is_dir(dirname(TARGET))) {
+    $fail('Could not create ' . dirname(TARGET));
 }
 
-file_put_contents(TARGET, $php);
+// Write beside the target, read the written file back, and only then replace the target, so
+// a failed or partial write never leaves Core with a broken list.
+$temporary = @tempnam(dirname(TARGET), '.root-zone-tlds-');
+
+// tempnam() falls back to the system temporary directory when the target's is not writable.
+if ($temporary === false || realpath(dirname($temporary)) !== realpath(dirname(TARGET))) {
+    if (is_string($temporary)) {
+        unlink($temporary);
+    }
+
+    $fail('Could not create a temporary file in ' . dirname(TARGET));
+}
+
+// Exiting skips finally blocks, so the temporary file is removed at shutdown instead.
+register_shutdown_function(static function () use ($temporary): void {
+    if (is_file($temporary)) {
+        unlink($temporary);
+    }
+});
+
+if (file_put_contents($temporary, $php) !== strlen($php)) {
+    $fail('Could not write ' . $temporary);
+}
+
+$written = require $temporary;
+
+if (! is_array($written) || count($written) !== count($tlds)) {
+    $fail('The written list did not read back as ' . count($tlds) . ' TLDs.');
+}
+
+if (! chmod($temporary, 0o644) || ! rename($temporary, TARGET)) {
+    $fail('Could not replace ' . TARGET);
+}
+
 fwrite(STDOUT, 'Wrote ' . count($tlds) . ' TLDs to ' . realpath(TARGET) . PHP_EOL);

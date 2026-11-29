@@ -50,19 +50,13 @@ final class ActivitySource
      */
     private const string EMBEDDED_IPV4_PATTERN = '~(?<!\d)\d{1,3}(?:[.-]\d{1,3}){3}(?!\d)~';
 
-    /** The generated list of top-level domains delegated in the DNS root zone. */
-    private const string ROOT_ZONE_TLDS = __DIR__ . '/../../../resources/data/root-zone-tlds.php';
-
-    /** @var array<string, int>|null */
-    private static ?array $rootZoneTlds = null;
-
     /**
      * A referring host, or null when it does not name a public site. A trailing dot (a fully
      * qualified name) is removed. The host is dropped when it:
      * - is not a valid hostname, or has no dot;
-     * - is under a top-level domain that is not delegated in the DNS root zone, so it names a
-     *   private network (`.local`, `.lan`, `.home`, `.corp`, `.internal`, `.localdomain`) or
-     *   an IP address;
+     * - is under a top-level domain that {@see RootZoneTopLevelDomains} does not list as
+     *   delegated in the DNS root zone, so it names a private network (`.local`, `.lan`,
+     *   `.home`, `.corp`, `.internal`, `.localdomain`) or an IP address;
      * - is under `.arpa`, the infrastructure domain that holds `home.arpa`;
      * - carries an IPv4 address, as wildcard-DNS services such as nip.io and sslip.io do.
      *
@@ -83,7 +77,7 @@ final class ActivitySource
 
         $tld = substr($host, (int) strrpos($host, '.') + 1);
 
-        if ($tld === 'arpa' || ! isset(self::rootZoneTlds()[$tld])) {
+        if ($tld === 'arpa' || ! resolve(RootZoneTopLevelDomains::class)->isDelegated($tld)) {
             return null;
         }
 
@@ -120,18 +114,6 @@ final class ActivitySource
         $parts = explode(self::CAMPAIGN_SEPARATOR, $key, 3) + ['', '', ''];
 
         return ['source' => $parts[0], 'medium' => $parts[1], 'campaign' => $parts[2]];
-    }
-
-    /** @return array<string, int> */
-    private static function rootZoneTlds(): array
-    {
-        if (self::$rootZoneTlds === null) {
-            /** @var list<string> $tlds */
-            $tlds = require self::ROOT_ZONE_TLDS;
-            self::$rootZoneTlds = array_flip($tlds);
-        }
-
-        return self::$rootZoneTlds;
     }
 
     private static function campaignValue(mixed $value): ?string

@@ -18,6 +18,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityClickSubject;
+use Capell\Core\Support\Activity\RootZoneTopLevelDomains;
 use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Frontend\Http\Controllers\ActivityBeaconController;
 use Capell\Frontend\Support\Http\CrawlerDetector;
@@ -26,6 +27,7 @@ use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\RateLimiter;
 
 function makeActivityBeaconControllerForTest(bool $enabled = true, ?ConsentDecisionProvider $consent = null): ActivityBeaconController
@@ -487,6 +489,32 @@ it('counts a source posted to the activity route as the beacon sends it', functi
         'campaign newsletter|email|' => 1,
     ]);
 });
+
+it('reports a broken root zone list once and still counts the page view, its campaign and the visitor', function (string $contents): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    Exceptions::fake();
+    $list = tempnam(sys_get_temp_dir(), 'capell-tlds-');
+    file_put_contents($list, $contents);
+    app()->instance(RootZoneTopLevelDomains::class, new RootZoneTopLevelDomains($list));
+    $source = ['referrer' => 'news.example.com', 'utm_source' => 'newsletter'];
+
+    try {
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+        makeActivityBeaconControllerForTest()(activitySourceRequestForTest($source));
+    } finally {
+        unlink($list);
+    }
+
+    Exceptions::assertReportedCount(1);
+    expect(ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::PageView)->sum('count'))->toEqual(2)
+        ->and(ActivityVisitor::query()->exists())->toBeTrue()
+        ->and(activitySourceCountsForTest())->toBe(['campaign newsletter||' => 2]);
+})->with([
+    'it throws' => ['<?php throw new RuntimeException("Broken list");'],
+    'it is not a list of names' => ['<?php return ["com" => true];'],
+    'it is empty' => ['<?php return [];'],
+]);
 
 it('does not count the site itself as where a visit came from', function (): void {
     config(['capell.privacy.consent.defaults.analytics' => 'granted']);
