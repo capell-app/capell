@@ -24,7 +24,7 @@ Vite never adds missing built-ins and never rewrites regular expressions, so no 
 - regex lookbehind, `(?<=…)` or `(?<!…)`: match the preceding character with `(?:^|[^…])` instead;
 - the regex `d` and `v` flags.
 
-These are flagged wherever they are called: directly, through `?.`, by a computed name such as `list['at'](-1)`, or on `window`, `globalThis` or `self`, as in `window.structuredClone(value)`. A `RegExp(...)` pattern or flags written as a string or a template literal is read too. Feature detection that does not call the method, such as `if (Array.prototype.at)`, is not flagged.
+These are flagged wherever they are called: directly, through `?.`, by a computed name such as `list['at']`, or on `window`, `globalThis` or `self`, as in `window.structuredClone(value)`. A `RegExp(...)` pattern or flags written as a string or a template literal is read too. Feature detection that does not call the method, such as `if (Array.prototype.at)`, is not flagged.
 
 Avoid `Array.prototype.with()` (Safari 16) as well. The guard does not flag it, because `.with(` is a common method name in the libraries the bundles import, so copy the array and assign the index instead.
 
