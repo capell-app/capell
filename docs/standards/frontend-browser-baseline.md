@@ -36,7 +36,7 @@ This holds for sources Vite bundles too, even though Vite would lower that synta
 
 `packages/frontend/tests/JavaScript/browser-baseline.test.mjs` parses scripts with acorn rather than matching text, so comments and strings never trip it and other spellings of a call are not missed. It checks that:
 
-- every `.js`, `.mjs` and `.cjs` file in the package, outside `tests`, `node_modules` and `vendor`, parses at ES2021 as a module or as a classic script. That covers every source under `resources/js` and every bundle under `publishes/build`. Every executable inline `<script>` in `resources/views` parses at ES2021 as its `type` attribute says;
+- every `.js`, `.mjs` and `.cjs` file in the package, outside the `tests`, `node_modules` and `vendor` directories at its root, parses at ES2021 as a module or as a classic script. That covers every source under `resources/js`, including any directory deeper in named `vendor`, and every bundle under `publishes/build`. Every executable inline `<script>` in `resources/views` parses at ES2021 as its `type` attribute says;
 - none of those scripts calls a built-in or uses a regular expression feature listed above, including the libraries the bundles import;
 - the build config that `vite.config.js` produces still targets `safari14` and `ios14`, for both `build.target` and `build.cssTarget`.
 

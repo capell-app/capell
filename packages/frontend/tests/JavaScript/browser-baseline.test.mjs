@@ -45,20 +45,23 @@ const newerMethods = new Map([
 // Array with() (Safari 16) is left out: `.with(` is a common method name in libraries, so a
 // name match would flag them. The baseline doc tells authors to avoid it.
 
+const relative = (filename) => path.relative(packageRoot, filename)
+
+// The package's own installed dependencies, skipped only at the package root. A directory of
+// the same name deeper in, such as resources/js/vendor or resources/views/vendor, is part of
+// what the package ships, so it is scanned.
 const skippedDirectories = new Set(['node_modules', 'vendor'])
 
 const filesUnder = (directory, pattern) =>
     readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
         const filename = path.join(directory, entry.name)
         if (entry.isDirectory()) {
-            return skippedDirectories.has(entry.name)
+            return skippedDirectories.has(relative(filename))
                 ? []
                 : filesUnder(filename, pattern)
         }
         return pattern.test(entry.name) ? [filename] : []
     })
-
-const relative = (filename) => path.relative(packageRoot, filename)
 
 // Files that only Node runs, never a browser: the Vite config, and the helper an application's
 // own Vite config imports to find Capell's inputs. They may use anything Node supports, such
