@@ -20,19 +20,8 @@ foreach ($markdownFiles as $markdownFile) {
 
     $sourceDirectory = dirname($markdownFile);
     $lines = preg_split('/\r\n|\r|\n/', $contents) ?: [];
-    $insideFencedCodeBlock = false;
 
-    foreach ($lines as $lineIndex => $lineContents) {
-        if (isFencedCodeBlockDelimiter($lineContents)) {
-            $insideFencedCodeBlock = ! $insideFencedCodeBlock;
-
-            continue;
-        }
-
-        if ($insideFencedCodeBlock) {
-            continue;
-        }
-
+    foreach (linesWithoutCode($lines) as $lineIndex => $lineContents) {
         if (preg_match_all('/\]\(([^)]+)\)/', $lineContents, $matches) === false) {
             continue;
         }
@@ -338,17 +327,11 @@ function anchorsForMarkdownFile(string $markdownFile): array
 
     $anchors = [];
     $headingOccurrences = [];
-    $insideFencedCodeBlock = false;
     $lines = preg_split('/\r\n|\r|\n/', $contents) ?: [];
+    $fenced = fencedLines($lines);
 
-    foreach ($lines as $line) {
-        if (isFencedCodeBlockDelimiter($line)) {
-            $insideFencedCodeBlock = ! $insideFencedCodeBlock;
-
-            continue;
-        }
-
-        if ($insideFencedCodeBlock) {
+    foreach ($lines as $lineIndex => $line) {
+        if ($fenced[$lineIndex]) {
             continue;
         }
 
@@ -372,9 +355,151 @@ function anchorsForMarkdownFile(string $markdownFile): array
     return $anchors;
 }
 
-function isFencedCodeBlockDelimiter(string $line): bool
+/**
+ * Which lines belong to a fenced code block, delimiters included. A fence opens with three or
+ * more backticks (whose info string holds no backtick) or tildes, and closes only with a line
+ * of the same character, at least as long, and nothing else; an unclosed fence runs to the end.
+ *
+ * @param  list<string>  $lines
+ * @return list<bool>
+ */
+function fencedLines(array $lines): array
 {
-    return preg_match('/^ {0,3}(`{3,}|~{3,})/', $line) === 1;
+    $fenced = [];
+    $fence = null;
+
+    foreach ($lines as $line) {
+        if ($fence !== null) {
+            $fenced[] = true;
+
+            if (preg_match('/^ {0,3}(`{3,}|~{3,})[ \t]*$/', $line, $closing) === 1
+                && $closing[1][0] === $fence[0]
+                && strlen($closing[1]) >= strlen($fence)) {
+                $fence = null;
+            }
+
+            continue;
+        }
+
+        if (preg_match('/^ {0,3}(`{3,})[^`]*$/', $line, $opening) === 1
+            || preg_match('/^ {0,3}(~{3,})/', $line, $opening) === 1) {
+            $fence = $opening[1];
+            $fenced[] = true;
+
+            continue;
+        }
+
+        $fenced[] = false;
+    }
+
+    return $fenced;
+}
+
+/**
+ * The lines with code removed, so an example such as `list['at'](-1)` is never read as a link.
+ * Fenced lines are emptied. A code span opens with a run of backticks and closes with the next
+ * run of the same length in the same block, so it can wrap onto the next line; its characters
+ * become spaces and its newlines stay, so line numbers still match. A backslash-escaped
+ * backtick opens nothing. Blocks end at a blank line, a fence, a heading, a table row or a
+ * list item.
+ *
+ * @param  list<string>  $lines
+ * @return list<string>
+ */
+function linesWithoutCode(array $lines): array
+{
+    $fenced = fencedLines($lines);
+    $result = [];
+    $block = [];
+
+    foreach ($lines as $lineIndex => $line) {
+        if ($fenced[$lineIndex] || trim($line) === '') {
+            array_push($result, ...blockWithoutCodeSpans($block));
+            $block = [];
+            $result[] = '';
+
+            continue;
+        }
+
+        $standsAlone = preg_match('/^ {0,3}(#{1,6}(\s|$)|\|)/', $line) === 1;
+
+        if ($standsAlone || preg_match('/^\s*([-*+]|\d+[.)])\s/', $line) === 1) {
+            array_push($result, ...blockWithoutCodeSpans($block));
+            $block = [];
+        }
+
+        $block[] = $line;
+
+        if ($standsAlone) {
+            array_push($result, ...blockWithoutCodeSpans($block));
+            $block = [];
+        }
+    }
+
+    array_push($result, ...blockWithoutCodeSpans($block));
+
+    return $result;
+}
+
+/**
+ * @param  list<string>  $block
+ * @return list<string>
+ */
+function blockWithoutCodeSpans(array $block): array
+{
+    if ($block === []) {
+        return [];
+    }
+
+    $text = implode("\n", $block);
+    $length = strlen($text);
+    $index = 0;
+
+    while ($index < $length) {
+        if ($text[$index] === '\\') {
+            $index += 2;
+
+            continue;
+        }
+
+        if ($text[$index] !== '`') {
+            $index++;
+
+            continue;
+        }
+
+        $run = strspn($text, '`', $index);
+        $search = $index + $run;
+        $closing = null;
+
+        while (($candidate = strpos($text, str_repeat('`', $run), $search)) !== false) {
+            $candidateRun = strspn($text, '`', $candidate);
+
+            if ($candidateRun === $run) {
+                $closing = $candidate;
+
+                break;
+            }
+
+            $search = $candidate + $candidateRun;
+        }
+
+        if ($closing === null) {
+            $index += $run;
+
+            continue;
+        }
+
+        for ($position = $index; $position < $closing + $run; $position++) {
+            if ($text[$position] !== "\n") {
+                $text[$position] = ' ';
+            }
+        }
+
+        $index = $closing + $run;
+    }
+
+    return explode("\n", $text);
 }
 
 function githubSlug(string $heading): string
