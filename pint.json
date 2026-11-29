@@ -73,6 +73,7 @@
         "admin/resources/views/pages/frontend-resource-diagnostics.blade.php",
         "admin/resources/views/livewire/publish-status-panel.blade.php",
         "frontend/resources/views/components/app/head/index.blade.php",
-        "frontend/resources/views/components/dropdown/index.blade.php"
+        "frontend/resources/views/components/dropdown/index.blade.php",
+        "#^[^/]+/database/(migrations|settings)/#"
     ]
 }

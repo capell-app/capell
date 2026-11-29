@@ -334,6 +334,9 @@ def main():
         env = clean_environment()
         # The config's first hook refuses any run that did not come through this runner.
         env['CAPELL_NO_STASH_HOOK'] = '1'
+        # The snapshot borrows the caller's objects but has no refs of its own, so a hook that compares with a branch,
+        # a release tag or MERGE_HEAD resolves them in the caller's repository.
+        env['CAPELL_PRE_COMMIT_SOURCE'] = str(root)
         preferred_php = Path('/opt/homebrew/opt/php@8.4/bin/php')
         if preferred_php.is_file() and os.access(preferred_php, os.X_OK):
             env['PATH'] = str(preferred_php.parent) + os.pathsep + env.get('PATH', '')

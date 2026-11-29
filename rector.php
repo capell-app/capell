@@ -121,6 +121,11 @@ return $configuration
         AssertElementToAssertContainsElementRule::class,
     ])
     ->withSkip([
+        // A migration or settings migration a release has shipped must never change
+        // (scripts/guards/migration-edit-guard.py), so no tool may rewrite one: a rule
+        // that started to would fail the Rector check while the guard refused its fix.
+        __DIR__ . '/packages/*/database/migrations/*',
+        __DIR__ . '/packages/*/database/settings/*',
         // SiteScope keeps its former opt-out argument so installed extensions
         // using named arguments continue to load; it can no longer disable access.
         RemoveUnusedPublicMethodParameterRector::class => [

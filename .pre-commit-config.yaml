@@ -41,6 +41,14 @@ repos:
         language: script
         always_run: true
         pass_filenames: false
+      - id: migration-edit-guard
+        name: Migrations a release has shipped are not edited
+        entry: python3 -B scripts/guards/migration-edit-guard.py --staged
+        language: system
+        # pre-commit leaves deletions out of its file list, so a files: pattern would skip a deleted migration.
+        always_run: true
+        pass_filenames: false
+        stages: [pre-commit]
       - id: hook-safety-regression
         name: Git hook safety regression
         entry: python3 -B tests/Shell/test_safe_pre_commit.py
