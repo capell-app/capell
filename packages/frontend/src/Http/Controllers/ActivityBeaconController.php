@@ -109,7 +109,7 @@ final class ActivityBeaconController
 
             if ($subject === ActivityBucketSubjectEnum::Click) {
                 $keys = array_map(
-                    static fn (string $name): string => ActivityClickSubject::key((int) $pageUrl->getKey(), $name),
+                    static fn (string $name): string => ActivityClickSubject::storableKey((int) $pageUrl->getKey(), $name),
                     $this->servedDestinations($site, $clickNames),
                 );
 
@@ -139,7 +139,7 @@ final class ActivityBeaconController
     }
 
     /**
-     * The batch's valid click names, in order. A name that is not one of the allowed shapes is
+     * The batch's valid click names, in order. A name a genuine beacon could never send is
      * dropped rather than stored, so a crafted request cannot record free text; a batch over
      * the limit is refused whole.
      *
@@ -154,8 +154,8 @@ final class ActivityBeaconController
         }
 
         return array_values(array_filter(
-            $names,
-            static fn (mixed $name): bool => is_string($name) && ActivityClickSubject::isValidName($name),
+            array_map(ActivityClickSubject::normalise(...), $names),
+            static fn (?string $name): bool => $name !== null,
         ));
     }
 

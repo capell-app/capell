@@ -100,6 +100,7 @@ test('sends nothing when it cannot read consent', () => {
 // navigate() runs the script again in the same window, as Livewire's wire:navigate does.
 function page({ privacy = decides(true), counter = false } = {}) {
     const sent = []
+    const warnings = []
     const listeners = {}
     const listen = (name, handler) => {
         listeners[name] = [...(listeners[name] ?? []), handler]
@@ -122,6 +123,7 @@ function page({ privacy = decides(true), counter = false } = {}) {
         document,
         URL,
         Symbol,
+        console: { warn: (message) => warnings.push(message) },
         navigator: {
             sendBeacon: (url, body) => sent.push(JSON.parse(body.parts[0])),
         },
@@ -150,6 +152,7 @@ function page({ privacy = decides(true), counter = false } = {}) {
         clicks: () => sent.filter((body) => body.type === 'click'),
         listens: (name) => (listeners[name] ?? []).length,
         sent,
+        warnings,
     }
 }
 
@@ -203,6 +206,8 @@ test('a click is named by where it went or which control it was, never by its te
     view.click(element({ tag: 'A', href: 'mailto:jane.smith@example.com' }))
     view.click(element({ tag: 'A', href: 'tel:+441234567890' }))
     view.click(element({ tag: 'A', href: 'javascript:void(0)' }))
+    // A host the server would refuse, such as an IPv6 literal, is an other link.
+    view.click(element({ tag: 'A', href: 'http://[::1]/admin' }))
     view.click(element({ tag: 'BUTTON' }))
     // A child of a link counts as the link.
     view.click(element({ parent: element({ tag: 'A', href: '/contact' }) }))
@@ -222,6 +227,7 @@ test('a click is named by where it went or which control it was, never by its te
                 'mailto',
                 'tel',
                 'link',
+                'link',
                 'button',
                 '/contact',
                 'track:hero-signup',
@@ -240,18 +246,34 @@ test('a click is named by where it went or which control it was, never by its te
     }
 })
 
-test('a click on nothing interactive, or a label that could carry free text, is not a tracked name', () => {
+test('a click on nothing interactive is not counted', () => {
     const view = page()
 
     view.click(element())
     // A label on a wrapper names its controls, not every click on the text around them.
     view.click(element({ parent: element({ track: 'pricing' }) }))
-    view.click(element({ track: 'Signed up: jane@example.com', tag: 'BUTTON' }))
     view.hide()
 
-    assert.deepEqual(view.clicks(), [
-        { type: 'click', path: '/about', names: ['button'] },
-    ])
+    assert.deepEqual(view.clicks(), [])
+})
+
+test('a label outside the slug format is not sent, and the author is told why', () => {
+    const view = page()
+
+    for (const track of [
+        'Signed up: jane@example.com',
+        'Hero Signup',
+        'a'.repeat(65),
+    ]) {
+        view.click(element({ tag: 'BUTTON', track }))
+    }
+    view.click(element({ tag: 'BUTTON', track: 'Hero Signup' }))
+    view.hide()
+
+    assert.deepEqual(view.clicks(), [])
+    assert.equal(view.warnings.length, 3, 'one warning per label')
+    assert.match(view.warnings[1], /Hero Signup/)
+    assert.match(view.warnings[1], /lowercase letters, digits and hyphens/)
 })
 
 test('clicks are batched, and a full batch is sent without waiting for the page to hide', () => {

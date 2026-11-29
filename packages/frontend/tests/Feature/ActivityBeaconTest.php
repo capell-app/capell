@@ -302,13 +302,48 @@ it('counts each click by its page and name, and stores no free text or visitor',
 
     expect($counts)->toEqualCanonicalizing([
         $pageUrlId . ' /pricing' => 2,
-        $pageUrlId . ' external:partner.example.com' => 1,
+        // A host is lowercased, as a browser reports it.
+        $pageUrlId . ' external:partner.example.com' => 2,
         $pageUrlId . ' track:hero-signup' => 1,
         $pageUrlId . ' mailto' => 1,
         $pageUrlId . ' button' => 1,
     ])
         ->and(ActivityBucket::query()->where('subject_type', 'page_view')->exists())->toBeFalse()
         ->and(ActivityVisitor::query()->exists())->toBeFalse();
+});
+
+it('stores nothing for a click name a genuine beacon could never send', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest([
+        'track:Jane Smith 07700 900123',
+        'track:Hero-Signup',
+        'track:' . str_repeat('a', 65),
+        'external:partner.example.com/offer',
+        'external:jane@example.com',
+        'external:partner.example.com:8080',
+        'external:partner example.com',
+        'external:-partner.example.com',
+        'external:' . str_repeat('a', 64) . '.com',
+    ]));
+
+    expect(ActivityBucket::query()->where('subject_type', 'click')->exists())->toBeFalse();
+});
+
+it('counts a real host too long to store as an other link, and the rest of its batch', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    $pageUrlId = PageUrl::query()->where('url', '/about')->value('id');
+    $longHost = implode('.', array_fill(0, 4, str_repeat('a', 50)));
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest(['external:' . $longHost, 'button']));
+
+    expect(ActivityBucket::query()->where('subject_type', 'click')->pluck('count', 'subject_key')->map(fn (mixed $count): int => (int) $count)->all())
+        ->toEqualCanonicalizing([
+            $pageUrlId . ' link' => 1,
+            $pageUrlId . ' button' => 1,
+        ]);
 });
 
 it('keeps a same-site path only when it is a page the site serves', function (): void {

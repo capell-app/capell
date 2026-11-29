@@ -54,7 +54,11 @@
 
     // The server keeps the same limit and the same name shapes.
     const maxClicks = 20
-    const trackLabel = /^[A-Za-z0-9][A-Za-z0-9 ._:/-]{0,79}$/
+    const trackLabel = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/
+    const hostLabel = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
+    const hostName = new RegExp(
+        `^(?=[a-z0-9.-]{1,253}$)${hostLabel}(?:\\.${hostLabel})*$`,
+    )
     const sitePath = /^\/[A-Za-z0-9\-._~%!$&'()*+,;=:@/]{0,119}$/
 
     const linkName = (link) => {
@@ -70,11 +74,22 @@
         if (url.origin === window.location.origin) {
             return sitePath.test(url.pathname) ? url.pathname : 'link'
         }
-        return url.hostname === '' ? 'link' : `external:${url.hostname}`
+        return hostName.test(url.hostname) ? `external:${url.hostname}` : 'link'
+    }
+
+    // A label the server would refuse is not sent, and the author is told once in the console.
+    const warned = new Set()
+    const refuseLabel = (label) => {
+        if (warned.has(label) || typeof console === 'undefined') return
+        warned.add(label)
+        console.warn(
+            `Capell click counting ignored data-capell-track="${label}": use lowercase letters, digits and hyphens, starting and ending with a letter or digit, up to 64 characters.`,
+        )
     }
 
     // Only a click on a link, button or submit input counts. A site's own label, on the
-    // control or around it, names the control in place of its destination.
+    // control or around it, names the control in place of its destination; a label outside
+    // the slug format means the click is not sent.
     const clickName = (target) => {
         if (!target || typeof target.closest !== 'function') return null
         const control = target.closest(
@@ -83,7 +98,11 @@
         if (!control) return null
         const tracked = target.closest('[data-capell-track]')
         const label = tracked?.getAttribute('data-capell-track')?.trim()
-        if (label && trackLabel.test(label)) return `track:${label}`
+        if (label) {
+            if (trackLabel.test(label)) return `track:${label}`
+            refuseLabel(label)
+            return null
+        }
         return control.tagName === 'A' ? linkName(control) : 'button'
     }
 
