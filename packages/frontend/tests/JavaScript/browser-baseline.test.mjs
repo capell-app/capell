@@ -21,6 +21,8 @@ const newerBuiltIns = [
     ['.findLast', 'findLast() and findLastIndex() (Safari 15.4)'],
     ['Object.hasOwn(', 'Object.hasOwn() (Safari 15.4)'],
     ['structuredClone(', 'structuredClone() (Safari 15.4)'],
+    // An optional call with a fallback, crypto.randomUUID?.() || ..., is safe and not matched.
+    ['crypto.randomUUID(', 'crypto.randomUUID() (Safari 15.4)'],
     ['.toSorted(', 'Array toSorted() (Safari 16)'],
     ['.toReversed(', 'Array toReversed() (Safari 16)'],
     ['.toSpliced(', 'Array toSpliced() (Safari 16)'],

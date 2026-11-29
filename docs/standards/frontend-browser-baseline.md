@@ -17,6 +17,7 @@ Vite never adds missing built-ins and never rewrites regular expressions, so no 
 
 - `Array.prototype.at()` or `String.prototype.at()`: use `list[list.length - 1]`;
 - `Object.hasOwn()`: use `Object.prototype.hasOwnProperty.call(object, key)`;
+- `crypto.randomUUID()` called directly: use `crypto.randomUUID?.()` with a fallback, as the widget runtime does;
 - `findLast()`, `findLastIndex()`, `structuredClone()`, `toSorted()`, `toReversed()`, `toSpliced()`, `Object.groupBy()` or `Promise.withResolvers()`;
 - regex lookbehind, `(?<=…)` or `(?<!…)`: match the preceding character with `(?:^|[^…])` instead.
 
