@@ -26,7 +26,6 @@
     if (!counts()) return
 
     const endpoint = '/_capell/activity'
-    const path = window.location.pathname
     const send = (body) => {
         const payload = JSON.stringify(body)
         if (navigator.sendBeacon) {
@@ -45,9 +44,13 @@
         }).catch(() => {})
     }
 
-    send({ type: 'page_view', path })
+    send({ type: 'page_view', path: window.location.pathname })
 
-    if (typeof document === 'undefined') return
+    // Livewire's wire:navigate runs this script again on every page it swaps in. The page view
+    // above is sent each time; the click listeners below are installed only once per document.
+    const installed = Symbol.for('capell.activity.clicks')
+    if (typeof document === 'undefined' || window[installed]) return
+    window[installed] = true
 
     // The server keeps the same limit and the same name shapes.
     const maxClicks = 20
@@ -70,24 +73,32 @@
         return url.hostname === '' ? 'link' : `external:${url.hostname}`
     }
 
+    // Only a click on a link, button or submit input counts. A site's own label, on the
+    // control or around it, names the control in place of its destination.
     const clickName = (target) => {
         if (!target || typeof target.closest !== 'function') return null
-        const tracked = target.closest('[data-capell-track]')
-        const label = tracked?.getAttribute('data-capell-track')?.trim()
-        if (label && trackLabel.test(label)) return `track:${label}`
         const control = target.closest(
             'a[href], button, input[type="submit"], input[type="button"]',
         )
         if (!control) return null
+        const tracked = target.closest('[data-capell-track]')
+        const label = tracked?.getAttribute('data-capell-track')?.trim()
+        if (label && trackLabel.test(label)) return `track:${label}`
         return control.tagName === 'A' ? linkName(control) : 'button'
     }
 
+    // Each click keeps the path it happened on, since navigation can change it before a flush.
     let clicks = []
     const flush = () => {
         if (clicks.length === 0) return
-        const names = clicks
+        const pending = clicks
         clicks = []
-        if (counts()) send({ type: 'click', path, names })
+        if (!counts()) return
+        const byPath = new Map()
+        for (const { path, name } of pending) {
+            byPath.set(path, [...(byPath.get(path) ?? []), name])
+        }
+        for (const [path, names] of byPath) send({ type: 'click', path, names })
     }
 
     document.addEventListener(
@@ -95,11 +106,12 @@
         (event) => {
             const name = clickName(event.target)
             if (name === null) return
-            clicks.push(name)
+            clicks.push({ path: window.location.pathname, name })
             if (clicks.length >= maxClicks) flush()
         },
         { capture: true, passive: true },
     )
+    document.addEventListener('livewire:navigating', flush)
     window.addEventListener('pagehide', flush)
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'hidden') flush()

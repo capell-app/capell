@@ -185,6 +185,31 @@ it('counts clicks and names the top clicks by control and page, never by a raw k
         ]);
 });
 
+it('fills the top clicks from the next rows when a leading row names a page that is gone', function (): void {
+    $fixture = dashboardClickSiteForTest();
+    $settings = AdminSettings::instance();
+    $settings->analytics_top_n_limit = 2;
+    $settings->save();
+
+    $missingPageUrlId = (int) PageUrl::query()->max('id') + 100;
+
+    foreach ([' button' => 90, ' link' => 80] as $name => $count) {
+        ActivityBucket::query()->create([
+            'site_id' => $fixture['site']->getKey(),
+            'language' => 'en',
+            'subject_type' => ActivityBucketSubjectEnum::Click,
+            'subject_key' => $missingPageUrlId . $name,
+            'bucket_started_at' => CarbonImmutable::now('UTC')->subMinutes(5),
+            'count' => $count,
+        ]);
+    }
+
+    $snapshot = resolve(BuildDashboardAnalyticsSnapshotAction::class)
+        ->handle(ScopedAdminUser::make(collect([$fixture['site']->getKey()])), 'today');
+
+    expect(array_column($snapshot->topClicks, 'name'))->toBe(['track:hero-signup', '/pricing']);
+});
+
 it('shows clicks on the analytics overview and top clicks in the insights', function (): void {
     dashboardClickSiteForTest();
     test()->actingAs(test()->createUserWithRole('super_admin'));

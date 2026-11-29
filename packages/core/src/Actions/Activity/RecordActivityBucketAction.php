@@ -17,6 +17,17 @@ final class RecordActivityBucketAction
 {
     public function __construct(private readonly DatabaseManager $database) {}
 
+    /** The start of the five-minute bucket a moment falls in, now when none is given. */
+    public static function bucketStart(?CarbonImmutable $occurredAt = null): CarbonImmutable
+    {
+        // Floor after converting to UTC so the persisted identity is timezone-independent.
+        $utcOccurredAt = ($occurredAt ?? CarbonImmutable::now('UTC'))->utc();
+
+        return $utcOccurredAt
+            ->startOfMinute()
+            ->subMinutes($utcOccurredAt->minute % 5);
+    }
+
     public function execute(
         Site $site,
         string $language,
@@ -30,12 +41,7 @@ final class RecordActivityBucketAction
         throw_if($language === '' || mb_strlen($language) > 32, InvalidArgumentException::class, 'Activity language must be between 1 and 32 characters.');
         throw_if($subjectKey === '' || mb_strlen($subjectKey) > 191, InvalidArgumentException::class, 'Activity subject must be between 1 and 191 characters.');
 
-        $occurredAt ??= CarbonImmutable::now('UTC');
-        // Floor after converting to UTC so the persisted identity is timezone-independent.
-        $utcOccurredAt = $occurredAt->utc();
-        $bucketStartedAt = $utcOccurredAt
-            ->startOfMinute()
-            ->subMinutes($utcOccurredAt->minute % 5);
+        $bucketStartedAt = self::bucketStart($occurredAt);
 
         $connection = $this->database->connection();
         $table = $connection->getQueryGrammar()->wrapTable((new ActivityBucket)->getTable());

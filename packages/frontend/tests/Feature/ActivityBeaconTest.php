@@ -6,6 +6,7 @@ use Capell\Core\Actions\Activity\RecordActivityBucketAction;
 use Capell\Core\Actions\Activity\RecordActivityVisitorAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
+use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\ConsentDecision;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivityVisitor;
@@ -14,6 +15,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Frontend\Http\Controllers\ActivityBeaconController;
 use Capell\Frontend\Support\Http\CrawlerDetector;
@@ -330,6 +332,27 @@ it('keeps a same-site path only when it is a page the site serves', function ():
             $pageUrlId . ' /pricing' => 1,
             $pageUrlId . ' link' => 3,
         ]);
+});
+
+it('stops adding new click names to a page once its bucket holds the most it may', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    $site = Site::query()->firstOrFail();
+    $pageUrlId = (int) PageUrl::query()->where('url', '/about')->value('id');
+    $record = resolve(RecordActivityBucketAction::class);
+
+    for ($name = 1; $name <= ActivityClickSubject::MAX_NAMES_PER_PAGE_BUCKET; $name++) {
+        $record->execute($site, 'en', ActivityBucketSubjectEnum::Click, ActivityClickSubject::key($pageUrlId, 'track:seen-' . $name));
+    }
+
+    // A forged beacon cannot keep inventing names, but a name already counted still counts.
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest(['track:invented', 'track:seen-1']));
+
+    $click = ActivityBucket::query()->where('subject_type', 'click');
+
+    expect((clone $click)->count())->toBe(ActivityClickSubject::MAX_NAMES_PER_PAGE_BUCKET)
+        ->and((clone $click)->where('subject_key', 'like', '% track:invented')->exists())->toBeFalse()
+        ->and((int) (clone $click)->where('subject_key', ActivityClickSubject::key($pageUrlId, 'track:seen-1'))->value('count'))->toBe(2);
 });
 
 it('refuses a click batch over the limit, or one for a page Capell does not serve', function (): void {

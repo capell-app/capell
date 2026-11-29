@@ -20,6 +20,12 @@ final class ActivityClickSubject
     /** The most clicks one beacon request may carry. */
     public const int MAX_NAMES = 20;
 
+    /**
+     * The most distinct click names one page may gather in a five-minute bucket. A page's real
+     * controls stay well inside it; it stops a forged beacon from inventing names without end.
+     */
+    public const int MAX_NAMES_PER_PAGE_BUCKET = 100;
+
     private const string NAME_PATTERN = '~\A(?:'
         . '/[A-Za-z0-9\-._\~%!$&\'()*+,;=:@/]{0,119}'
         . '|external:[a-z0-9](?:[a-z0-9.-]{0,98}[a-z0-9])?'

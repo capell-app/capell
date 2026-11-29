@@ -160,48 +160,58 @@ final class BuildDashboardAnalyticsSnapshotAction
 
     /**
      * The most clicked controls, each with the page it was on. A bucket whose key is not a
-     * valid click subject, or whose page the actor cannot see, is left out.
+     * valid click subject, or whose page the actor cannot see, is left out, and the next rows
+     * fill its place so the list is not cut short.
      *
      * @param  Builder<ActivityBucket>  $rawClicks
      * @return list<array{page: string, name: string, label: string, count: int}>
      */
     private function topClicks(Builder $rawClicks, Authenticatable $actor): array
     {
-        $rows = (clone $rawClicks)
+        $limit = $this->topLimit();
+        $ranked = (clone $rawClicks)
             ->select('subject_key')
             ->selectRaw('SUM(count) AS total_count')
             ->groupBy('subject_key')
             ->orderByDesc('total_count')
-            ->limit($this->topLimit())
-            ->toBase()
-            ->get();
-        $subjects = $rows->mapWithKeys(static fn (object $row): array => [
-            (string) data_get($row, 'subject_key') => ActivityClickSubject::parse((string) data_get($row, 'subject_key')),
-        ]);
-        $pageUrls = SiteAccess::forActor($actor)->query(PageUrl::class)
-            ->whereIn('id', $subjects->filter()->pluck('pageUrlId')->unique()->values())
-            ->pluck('url', 'id');
+            ->orderBy('subject_key');
         $clicks = [];
+        $offset = 0;
 
-        foreach ($rows as $row) {
-            $subject = $subjects[(string) data_get($row, 'subject_key')] ?? null;
-            $page = $subject === null ? null : ($pageUrls[$subject['pageUrlId']] ?? null);
+        do {
+            $rows = (clone $ranked)->offset($offset)->limit($limit)->toBase()->get();
+            $offset += $limit;
+            $subjects = $rows->mapWithKeys(static fn (object $row): array => [
+                (string) data_get($row, 'subject_key') => ActivityClickSubject::parse((string) data_get($row, 'subject_key')),
+            ]);
+            $pageUrls = SiteAccess::forActor($actor)->query(PageUrl::class)
+                ->whereIn('id', $subjects->filter()->pluck('pageUrlId')->unique()->values())
+                ->pluck('url', 'id');
 
-            if ($subject === null) {
-                continue;
+            foreach ($rows as $row) {
+                $subject = $subjects[(string) data_get($row, 'subject_key')] ?? null;
+                $page = $subject === null ? null : ($pageUrls[$subject['pageUrlId']] ?? null);
+
+                if ($subject === null) {
+                    continue;
+                }
+
+                if (! is_string($page)) {
+                    continue;
+                }
+
+                if (count($clicks) === $limit) {
+                    break 2;
+                }
+
+                $clicks[] = [
+                    'page' => $page,
+                    'name' => $subject['name'],
+                    'label' => $this->clickLabel($subject['name']),
+                    'count' => (int) data_get($row, 'total_count'),
+                ];
             }
-
-            if (! is_string($page)) {
-                continue;
-            }
-
-            $clicks[] = [
-                'page' => $page,
-                'name' => $subject['name'],
-                'label' => $this->clickLabel($subject['name']),
-                'count' => (int) data_get($row, 'total_count'),
-            ];
-        }
+        } while ($rows->count() === $limit && count($clicks) < $limit);
 
         return $clicks;
     }

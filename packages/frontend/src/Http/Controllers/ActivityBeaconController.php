@@ -13,6 +13,7 @@ use Capell\Core\Data\SiteDomains\SiteRequestTargetData;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\ConsentCategory;
 use Capell\Core\Enums\ConsentDecision;
+use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
@@ -107,8 +108,13 @@ final class ActivityBeaconController
             }
 
             if ($subject === ActivityBucketSubjectEnum::Click) {
-                foreach ($this->servedDestinations($site, $clickNames) as $name) {
-                    $this->record->execute($site, $language, $subject, ActivityClickSubject::key((int) $pageUrl->getKey(), $name));
+                $keys = array_map(
+                    static fn (string $name): string => ActivityClickSubject::key((int) $pageUrl->getKey(), $name),
+                    $this->servedDestinations($site, $clickNames),
+                );
+
+                foreach ($this->withinPageNameLimit($site, $language, (int) $pageUrl->getKey(), $keys) as $key) {
+                    $this->record->execute($site, $language, $subject, $key);
                 }
 
                 return response()->json([], 204);
@@ -188,6 +194,40 @@ final class ActivityBeaconController
                 : $name,
             $names,
         );
+    }
+
+    /**
+     * The click keys that may be counted now: every key the page's current bucket already
+     * holds, and new keys only while the bucket has room for them.
+     *
+     * @param  list<string>  $keys
+     * @return list<string>
+     */
+    private function withinPageNameLimit(Site $site, string $language, int $pageUrlId, array $keys): array
+    {
+        $seen = array_flip(array_map(strval(...), ActivityBucket::query()
+            ->where('site_id', $site->getKey())
+            ->where('language', $language)
+            ->where('subject_type', ActivityBucketSubjectEnum::Click)
+            ->where('bucket_started_at', RecordActivityBucketAction::bucketStart()->toDateTimeString())
+            ->where('subject_key', 'like', $pageUrlId . ' %')
+            ->pluck('subject_key')
+            ->all()));
+        $kept = [];
+
+        foreach ($keys as $key) {
+            if (! isset($seen[$key])) {
+                if (count($seen) >= ActivityClickSubject::MAX_NAMES_PER_PAGE_BUCKET) {
+                    continue;
+                }
+
+                $seen[$key] = true;
+            }
+
+            $kept[] = $key;
+        }
+
+        return $kept;
     }
 
     private function resolveSiteDomain(Request $request, string $path = '/'): SiteDomain
