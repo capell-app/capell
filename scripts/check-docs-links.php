@@ -33,7 +33,7 @@ foreach ($markdownFiles as $markdownFile) {
             continue;
         }
 
-        if (preg_match_all('/\]\(([^)]+)\)/', $lineContents, $matches) === false) {
+        if (preg_match_all('/\]\(([^)]+)\)/', withoutInlineCode($lineContents), $matches) === false) {
             continue;
         }
 
@@ -370,6 +370,15 @@ function anchorsForMarkdownFile(string $markdownFile): array
     }
 
     return $anchors;
+}
+
+/**
+ * Code is not a link: an example such as `list['at'](-1)` must not be read as a link to -1.
+ * A code span opens with a run of backticks and closes with a run of the same length.
+ */
+function withoutInlineCode(string $line): string
+{
+    return preg_replace('/(?<!`)(`+)(?!`).*?(?<!`)\\1(?!`)/', '', $line) ?? $line;
 }
 
 function isFencedCodeBlockDelimiter(string $line): bool

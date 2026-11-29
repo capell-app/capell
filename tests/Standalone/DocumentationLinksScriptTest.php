@@ -58,6 +58,31 @@ it('reports a missing heading link target', function (): void {
     }
 });
 
+it('ignores bracket-paren text inside inline code but still reports a broken link beside it', function (): void {
+    $root = documentationLinksFixture([
+        'README.md' => <<<'MARKDOWN'
+# Guide
+
+Flag `list['at'](-1)` and ``a[`b`](c)`` wherever they are called.
+
+Flag `list['at'](-1)` and see [the missing page](docs/missing.md).
+MARKDOWN,
+    ]);
+
+    try {
+        $process = documentationLinksProcess($root);
+
+        $process->run();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($process->getErrorOutput())->toContain('README.md:5 -> docs/missing.md')
+            ->and($process->getErrorOutput())->not->toContain('-> -1')
+            ->and($process->getErrorOutput())->not->toContain('-> c');
+    } finally {
+        documentationLinksDeleteDirectory($root);
+    }
+});
+
 it('reports an in-product docs link whose page or heading is missing', function (string $url, string $problem): void {
     $root = documentationLinksFixture([
         'docs/admin/setup.md' => '# Admin setup',
