@@ -121,7 +121,7 @@ final class RollupActivitySubjectDaysAction
     }
 
     /**
-     * @return array{0: int, 1: string, 2: string} the rows written, the latest bucket read, and
+     * @return array{0: int, 1: string, 2: string} the rows written, the day's bucket range, and
      *                                             a checksum of the day's stored rows
      */
     private function rollup(string $day, CarbonImmutable $start, CarbonImmutable $end): array
@@ -189,11 +189,15 @@ final class RollupActivitySubjectDaysAction
             $written += count($capped);
         }
 
-        $latest = ActivityBucket::query()
+        $range = ActivityBucket::query()
             ->whereIn('subject_type', $types)
             ->where('bucket_started_at', '>=', $start)
             ->where('bucket_started_at', '<', $end)
-            ->max('bucket_started_at');
+            ->toBase()
+            ->selectRaw('MIN(bucket_started_at) AS earliest, MAX(bucket_started_at) AS latest')
+            ->first();
+        $earliest = data_get($range, 'earliest');
+        $latest = data_get($range, 'latest');
         $stored = ActivitySubjectDay::query()
             ->where('day', $day)
             ->orderBy('site_id')
@@ -207,7 +211,8 @@ final class RollupActivitySubjectDaysAction
 
         return [
             $written,
-            'activity-subject:' . ($latest === null ? 'empty' : (string) $latest),
+            // The earliest bucket lets a later recount see that the day's start has been pruned.
+            ActivityRawRetention::bucketWatermark('activity-subject', $earliest === null ? null : (string) $earliest, $latest === null ? null : (string) $latest),
             hash('sha256', json_encode($stored, JSON_THROW_ON_ERROR)),
         ];
     }

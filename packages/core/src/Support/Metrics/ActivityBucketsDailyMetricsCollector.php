@@ -94,6 +94,7 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
         );
         $samples = [];
         $checksum = [];
+        $minBucket = null;
         $maxBucket = null;
 
         foreach ($scopes as $scope) {
@@ -128,15 +129,20 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
                 $checksum[] = [$metricKey, $scope->key(), $count];
             }
 
-            $bucket = ActivityBucket::query()
+            $range = ActivityBucket::query()
                 ->where('site_id', $siteId)
                 ->where('language', $scope->language)
                 ->where('bucket_started_at', '>=', $start->utc())
                 ->where('bucket_started_at', '<', $end->utc())
-                ->max('bucket_started_at');
+                ->toBase()
+                ->selectRaw('MIN(bucket_started_at) AS earliest, MAX(bucket_started_at) AS latest')
+                ->first();
+            $earliest = data_get($range, 'earliest');
+            $latest = data_get($range, 'latest');
 
-            if ($bucket !== null) {
-                $maxBucket = max((string) $maxBucket, (string) $bucket);
+            if ($earliest !== null && $latest !== null) {
+                $minBucket = $minBucket === null ? (string) $earliest : min($minBucket, (string) $earliest);
+                $maxBucket = max((string) $maxBucket, (string) $latest);
             }
         }
 
@@ -145,7 +151,8 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
             day: $day,
             coveredScopes: $scopes,
             samples: $samples,
-            sourceWatermark: 'activity-bucket:' . ($maxBucket ?? 'empty'),
+            // The earliest bucket lets a later recount see that the day's start has been pruned.
+            sourceWatermark: ActivityRawRetention::bucketWatermark('activity-bucket', $minBucket, $maxBucket),
             sourceChecksum: hash('sha256', json_encode($checksum, JSON_THROW_ON_ERROR)),
             reason: null,
         );

@@ -116,6 +116,75 @@ it('refuses to roll up a day again once the prune has removed its buckets, keeps
         ->and((int) ActivitySubjectDay::query()->where('day', '2026-11-10')->sum('count'))->toBe(7);
 });
 
+/**
+ * A site with page views on the 19th: three at 00:10 and two at 12:00, rolled up at 00:25 on the
+ * 20th with a one-day retention.
+ *
+ * @return array{Site, string}
+ */
+function rolledUpDayWithEarlyViews(): array
+{
+    CarbonImmutable::setTestNow('2026-11-20 00:25:00 UTC');
+    $settings = Mockery::mock(ActivitySettingsReader::class);
+    $settings->allows('collectionEnabled')->andReturnTrue();
+    $settings->allows('retentionDays')->andReturn(1);
+    $settings->allows('visitorRetentionDays')->andReturn(30);
+    app()->instance(ActivitySettingsReader::class, $settings);
+    $site = Site::factory()->withTranslations()->create();
+    $language = $site->language->code;
+
+    foreach (['2026-11-19 00:10:00' => 3, '2026-11-19 12:00:00' => 2] as $at => $views) {
+        for ($i = 0; $i < $views; $i++) {
+            resolve(RecordActivityBucketAction::class)->execute($site, $language, ActivityBucketSubjectEnum::PageView, '42', CarbonImmutable::parse($at . ' UTC'));
+        }
+    }
+
+    artisanCommand('capell:activity:rollup')->assertSuccessful();
+
+    return [$site, $language];
+}
+
+function storedPageViews(string $language): mixed
+{
+    return MetricDailyRollup::query()->whereDate('day', '2026-11-19')->where('metric_key', 'page_views')->where('language', $language)->sole()->value;
+}
+
+it('refuses to recount a day the prune before the upgrade cut through, though its later buckets are held', function (): void {
+    [, $language] = rolledUpDayWithEarlyViews();
+    // The day was rolled up before the earliest bucket was recorded. Then the old prune, which
+    // removed buckets up to a time of day, cut through it at 00:40.
+    MetricCollectionRun::query()->whereDate('day', '2026-11-19')->where('collector_key', 'activity')->update(['source_watermark' => 'activity-bucket:2026-11-19 12:00:00']);
+    ActivityBucket::query()->where('bucket_started_at', '<', CarbonImmutable::parse('2026-11-19 00:40:00 UTC'))->delete();
+    CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+
+    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-19'])
+        ->expectsOutputToContain('2026-11-19 activity: Not rolled up again, because raw activity buckets from the start of the day have been pruned')
+        ->assertFailed();
+
+    expect(storedPageViews($language))->toEqual(5);
+});
+
+it('refuses to recount a day whose first buckets have gone since it was rolled up, and recounts it while they are held', function (): void {
+    [$site, $language] = rolledUpDayWithEarlyViews();
+    CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+
+    // While the whole day is held, a recount is a correction, and picks up a late write.
+    resolve(RecordActivityBucketAction::class)->execute($site, $language, ActivityBucketSubjectEnum::PageView, '42', CarbonImmutable::parse('2026-11-19 23:00:00 UTC'));
+    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-19'])->assertSuccessful();
+
+    expect(storedPageViews($language))->toEqual(6);
+
+    ActivityBucket::query()->where('bucket_started_at', '<', CarbonImmutable::parse('2026-11-19 00:40:00 UTC'))->delete();
+
+    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-19'])
+        ->expectsOutputToContain('2026-11-19 activity: Not rolled up again, because raw activity buckets from the start of the day have been pruned')
+        ->expectsOutputToContain('2026-11-19 activity-subjects: Not rolled up again, because raw activity buckets from the start of the day have been pruned')
+        ->assertFailed();
+
+    expect(storedPageViews($language))->toEqual(6)
+        ->and((int) ActivitySubjectDay::query()->where('day', '2026-11-19')->sum('count'))->toBe(6);
+});
+
 it('refuses to roll up a day again once the prune has removed its visitor markers, keeps its counts and says why', function (): void {
     CarbonImmutable::setTestNow('2026-11-11 00:25:00 UTC');
     $settings = Mockery::mock(ActivitySettingsReader::class);

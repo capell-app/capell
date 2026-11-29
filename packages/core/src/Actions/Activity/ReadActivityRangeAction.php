@@ -226,10 +226,10 @@ final readonly class ReadActivityRangeAction
     private function isWhollyCounted(CarbonImmutable $firstDay, CarbonImmutable $lastDay): bool
     {
         $rolledUp = array_flip($this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay));
-        $oldest = ActivityBucket::query()->min('bucket_started_at');
-        $heldFrom = $oldest === null
-            ? $lastDay->addDay()
-            : $this->retention->bucketCutoff()->max(CarbonImmutable::parse(self::dayString($oldest), 'UTC'));
+        $oldest = $this->retention->earliestBucket();
+        $heldFrom = $oldest instanceof CarbonImmutable
+            ? $this->retention->bucketCutoff()->max(CarbonImmutable::parse(self::dayString($oldest), 'UTC'))
+            : $lastDay->addDay();
 
         for ($day = $firstDay; $day->lessThanOrEqualTo($lastDay); $day = $day->addDay()) {
             if (! isset($rolledUp[$day->toDateString()]) && $day->lessThan($heldFrom)) {

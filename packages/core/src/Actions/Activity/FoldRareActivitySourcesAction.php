@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Counts a referring site or campaign seen fewer than {@see self::MIN_COUNT_PER_DAY} times in a
  * closed day under {@see ActivitySource::OTHER}, so the year of arrival sources keeps no name
- * that only one or two visitors brought.
+ * that brought only one or two arrivals. The counts have no visitor link, so this counts
+ * arrivals, not people: one person arriving three times from a name keeps it.
  *
  * A rare referrer or campaign name is the likeliest to point at one person: a personal site, a
  * private dashboard, a campaign made for one recipient. Kept for a year, it could be matched with

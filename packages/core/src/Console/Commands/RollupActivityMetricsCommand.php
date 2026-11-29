@@ -10,18 +10,17 @@ use Capell\Core\Actions\Metrics\RollupDailyMetricsAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Data\Metrics\MetricScopeData;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
-use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Throwable;
 
 final class RollupActivityMetricsCommand extends Command
@@ -35,7 +34,7 @@ final class RollupActivityMetricsCommand extends Command
     /** The rollups made from the raw activity, as owner:collector keys. */
     private const array ROLLUPS = [self::BUCKETS, self::VISITORS, self::SUBJECTS];
 
-    protected $signature = 'capell:activity:rollup {--day= : Site-local day to roll up in Y-m-d format}';
+    protected $signature = 'capell:activity:rollup {--day= : UTC day to roll up in Y-m-d format}';
 
     protected $description = 'Roll up privacy-safe activity buckets into daily metrics.';
 
@@ -45,6 +44,7 @@ final class RollupActivityMetricsCommand extends Command
         RollupDailyMetricsAction $rollup,
         RollupActivitySubjectDaysAction $subjects,
         FoldRareActivitySourcesAction $sources,
+        ActivityRawRetention $retention,
     ): int {
         try {
             if (! $settings->collectionEnabled()) {
@@ -61,7 +61,7 @@ final class RollupActivityMetricsCommand extends Command
                 ? $dayOption
                 : CarbonImmutable::now('UTC')->subDay()->toDateString();
             $scopes = $this->scopes();
-            $days = $dayGiven ? [$day => self::ROLLUPS] : $this->daysToRollUp($day);
+            $days = $dayGiven ? [$day => self::ROLLUPS] : $this->daysToRollUp($day, $retention);
             $points = 0;
             $subjectRows = 0;
             $failures = [];
@@ -137,15 +137,10 @@ final class RollupActivityMetricsCommand extends Command
      *
      * @return array<string, list<string>>
      */
-    private function daysToRollUp(string $day): array
+    private function daysToRollUp(string $day, ActivityRawRetention $retention): array
     {
         $before = CarbonImmutable::parse($day, 'UTC')->startOfDay();
-        $heldBucketDays = $this->days(ActivityBucket::query()
-            ->where('bucket_started_at', '<', $before)
-            ->select(DB::raw('DATE(bucket_started_at) AS activity_day'))
-            ->distinct()
-            ->pluck('activity_day')
-            ->all());
+        $heldBucketDays = $retention->heldBucketDays($before);
         $heldVisitorDays = $this->days(ActivityVisitor::query()
             ->whereDate('day', '<', $before->toDateString())
             ->distinct()
