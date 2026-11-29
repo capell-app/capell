@@ -108,6 +108,17 @@ final class InstalledPanelRuntimeTransferOriginTest extends AdminTestCase
         $this->assertSame(array_fill_keys(array_keys($urls), $expected), $answers);
     }
 
+    /** A panel's own copy of the download keeps that panel's sign-in, whether or not the export exists. */
+    public function test_a_guest_on_a_panels_copy_of_the_download_is_sent_to_that_panels_sign_in(): void
+    {
+        [, , $export] = $this->exportFrom('studio');
+
+        foreach ([$export->getKey(), 999_999] as $key) {
+            $this->get(URL::signedRoute('filament.studio.capell.exports.download', ['authGuard' => 'web', 'export' => $key, 'format' => 'csv'], absolute: false))
+                ->assertRedirect('/studio/login');
+        }
+    }
+
     /** Another panel's copy of the download does not serve an export it did not start, even to its owner. */
     public function test_another_panels_copy_of_the_export_download_refuses_the_export(): void
     {
