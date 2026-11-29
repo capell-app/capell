@@ -69,8 +69,12 @@ class ReleaseVerificationLockTest(unittest.TestCase):
                                 HEAVY_SWAP_USED_PERCENT='0')
         # Admission and gate state inherited from a parent `heavy run`, a release
         # or the host shell describes the real pool and lock, not this fixture.
-        for name in ['CAPELL_RELEASE_VERIFICATION_OWNER', 'CAPELL_NO_RELEASE_LOCK', 'COMPOSER', 'COMPOSER_VENDOR_DIR',
-                     'HEAVY_SLOT_OWNER', 'HEAVY_SLOT_ENABLED', 'HEAVY_SLOT_GUARD', 'CAPELL_HEAVY_ADMITTED',
+        # `composer test` runs this file under with-lock.php, which marks its
+        # children as gate holders; inherited, that mark stops every helper here
+        # from queueing behind the fixture's writer.
+        for name in ['CAPELL_RELEASE_VERIFICATION_OWNER', 'CAPELL_RELEASE_GATE_HELD', 'CAPELL_NO_RELEASE_LOCK',
+                     'COMPOSER', 'COMPOSER_VENDOR_DIR', 'HEAVY_SLOT_OWNER', 'HEAVY_SLOT_ENABLED', 'HEAVY_SLOT_GUARD',
+                     'CAPELL_HEAVY_ADMITTED',
                      'CAPELL_NO_LOCK', 'CAPELL_HEAVY_WEIGHT', 'CAPELL_HEAVY_LABEL', 'HEAVY_SWAP_USED_FILE',
                      'HEAVY_MIN_FREE_PCT', 'HEAVY_MIN_FREE_PERCENT', 'HEAVY_MAX_SWAP_PERCENT', 'HEAVY_MEMORY_FILE']:
             self.environment.pop(name, None)
