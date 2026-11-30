@@ -6,6 +6,11 @@ composer.lock
 *.md
 README.md
 docs/**
+packages/*/docs/screenshots.json
+scripts/check-doc-screenshot-coverage.js
+scripts/check-filament-action-screenshots.js
+scripts/check-filament-action-screenshots.test.js
+tests/Shell/test_action_screenshot_merge_gate.py
 docs/packages/catalog.md
 phpstan/**
 phpstan.neon
