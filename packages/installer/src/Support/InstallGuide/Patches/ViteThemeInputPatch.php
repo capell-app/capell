@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Installer\Support\InstallGuide\Patches;
 
+use Capell\Core\Support\Install\FilamentThemeViteConfig;
 use Capell\Core\Support\Patching\FilePatchPlan;
 use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Patching\ReviewableFilePatch;
@@ -70,7 +71,7 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
             return PatchStatus::Unsupported;
         }
 
-        if (str_contains($contents, self::THEME_PATH)) {
+        if (str_contains($contents, self::THEME_PATH) || FilamentThemeViteConfig::buildsAdminTheme()) {
             return PatchStatus::AlreadyApplied;
         }
 

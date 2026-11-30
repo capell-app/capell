@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
+use Capell\Core\Support\Install\FilamentThemeViteConfig;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\PanelProviderTargetResolver;
 use Capell\Core\Support\Install\PanelProviderWriter;
@@ -152,7 +153,14 @@ class InstallFilamentPanelAction
             $method = $editor->findMethodInClass(pathinfo($path, PATHINFO_FILENAME), 'panel');
             $statement = $method?->stmts[0] ?? null;
             throw_unless($statement instanceof Return_ && $statement->expr instanceof MethodCall, RuntimeException::class, 'Unable to append panel theme.');
-            $statement->expr = new MethodCall($statement->expr, 'viteTheme', [new Arg(new String_(self::DEFAULT_THEME_PATH))]);
+            $arguments = [new Arg(new String_(self::DEFAULT_THEME_PATH))];
+            // A theme built by vite.config.filament.js lands in its own build directory, which the panel must read.
+            $buildDirectory = FilamentThemeViteConfig::themeBuildDirectory();
+            if ($buildDirectory !== null && $buildDirectory !== 'build') {
+                $arguments[] = new Arg(new String_($buildDirectory));
+            }
+
+            $statement->expr = new MethodCall($statement->expr, 'viteTheme', $arguments);
         }
 
         $plans = [];
