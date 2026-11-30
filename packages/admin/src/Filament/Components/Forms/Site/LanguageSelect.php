@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Site;
 
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Core\Models\Language;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Utilities\Get;
@@ -11,6 +12,8 @@ use Filament\Schemas\Components\Utilities\Set;
 
 class LanguageSelect extends Select
 {
+    use OmitsRequiredDescriptionWhenFilled;
+
     protected function setUp(): void
     {
         parent::setUp();

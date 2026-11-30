@@ -151,10 +151,6 @@ class PageSummaryColumn extends TextColumn
             $page->loadMissing('layout');
         }
 
-        if (! $page->relationLoaded('blueprint')) {
-            $page->loadMissing('blueprint');
-        }
-
         return collect($this->metadataItems($page))
             ->filter(fn (?string $value): bool => filled($value))
             ->map(fn (string $value): string => $this->chip($value))
@@ -167,8 +163,8 @@ class PageSummaryColumn extends TextColumn
     private function metadataItems(Page $page): array
     {
         return [
+            // The page type has its own column, so it is not repeated under the title.
             $this->layoutLabel($page),
-            $this->typeLabel($page),
         ];
     }
 
@@ -223,17 +219,6 @@ class PageSummaryColumn extends TextColumn
         return preg_match('/(?:^|\s)layout$/i', trim($layoutName)) === 1
             ? $layoutName
             : (string) __('capell-admin::table.page_meta_layout_value', ['layout' => $layoutName]);
-    }
-
-    private function typeLabel(Page $page): ?string
-    {
-        $typeName = $page->blueprint->name;
-
-        if (! is_string($typeName) || $typeName === '' || $typeName === 'capell::generic.default') {
-            return null;
-        }
-
-        return $typeName;
     }
 
     private function pageUrl(Page $page): ?PageUrl

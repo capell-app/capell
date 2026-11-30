@@ -154,7 +154,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         return Action::make('schedulePublish')
             ->label(fn (): string => $this->viewData()->isScheduled()
                 ? __('capell-admin::publish_panel.reschedule')
-                : __('capell-admin::publish_panel.schedule'))
+                : __('capell-admin::publish_panel.set_date'))
             ->icon('heroicon-m-calendar')
             ->link()
             ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && ! $this->viewData()->isExpired())

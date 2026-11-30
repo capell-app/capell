@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Filament\Forms\Components\Select;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User;
@@ -11,6 +12,8 @@ use Override;
 
 class UserSelect extends Select
 {
+    use OmitsRequiredDescriptionWhenFilled;
+
     #[Override]
     protected function setUp(): void
     {
