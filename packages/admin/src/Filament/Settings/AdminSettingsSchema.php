@@ -78,6 +78,11 @@ class AdminSettingsSchema implements HasSchema
                                 'capell-admin::form.show_resource_statistics_helper',
                             ),
                             HelperText::apply(
+                                Toggle::make('show_page_list_urls')
+                                    ->label(__('capell-admin::form.show_page_list_urls')),
+                                'capell-admin::form.show_page_list_urls_helper',
+                            ),
+                            HelperText::apply(
                                 Toggle::make('enable_activity_timeline')
                                     ->label(__('capell-admin::form.enable_activity_timeline')),
                                 'capell-admin::form.enable_activity_timeline_helper',

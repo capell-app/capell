@@ -65,7 +65,7 @@ it('stops admin lifecycle commands at the first failed required stage', function
 })->with(function (): iterable {
     $commands = [
         InstallCommand::class => ['capell:publish-migrations', 'migrate', 'capell:publish-migrations', 'migrate', 'filament:clear-cached-components', 'filament:cache-components', 'filament:assets'],
-        UpgradeCommand::class => ['vendor:publish', 'database migrations', 'capell:publish-migrations', 'migrate', 'shield:generate', 'filament:clear-cached-components', 'filament:cache-components', 'filament:assets'],
+        UpgradeCommand::class => ['vendor:publish', 'database migrations', 'capell:publish-migrations', 'migrate', 'capell:publish-migrations', 'migrate', 'shield:generate', 'filament:clear-cached-components', 'filament:cache-components', 'filament:assets'],
         SetupCommand::class => ['capell:publish-migrations', 'migrate', 'shield:super-admin', 'shield:generate'],
     ];
 

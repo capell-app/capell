@@ -126,6 +126,20 @@ it('admin settings schema has a translated hidden-until-opened sidebar option', 
         ->and(__('capell-admin::form.sidebar_collapsible_helper'))->not->toBe('capell-admin::form.sidebar_collapsible_helper');
 });
 
+it('admin settings schema exposes the page list URL control with translated text', function (): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertFormFieldExists('admin.show_page_list_urls');
+
+    foreach (['show_page_list_urls', 'show_page_list_urls_helper'] as $translationKey) {
+        expect(__('capell-admin::form.' . $translationKey))->not->toBe('capell-admin::form.' . $translationKey);
+    }
+});
+
 it('admin settings schema header navigation tree control has translated labels and helper text', function (): void {
     foreach (['enable_header_navigation_tree', 'enable_header_navigation_tree_helper'] as $translationKey) {
         expect(__('capell-admin::form.' . $translationKey))->not->toBe('capell-admin::form.' . $translationKey);

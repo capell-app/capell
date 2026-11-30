@@ -209,7 +209,7 @@ final class RunCapellUpgradeAction
             return false;
         }
 
-        $settings = RunSettingsMigrationsAction::run(dryRun: $dryRun);
+        $settings = RunSettingsMigrationsAction::run(dryRun: $dryRun, includePublished: true);
         $io->line(sprintf('  settings:migrate exit=%d', $settings->exitCode));
         $io->newLine();
 

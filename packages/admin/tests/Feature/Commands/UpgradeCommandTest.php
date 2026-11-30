@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Console\Commands\UpgradeCommand;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
 use Capell\Core\Data\MigrationRunResult;
 use Spatie\Permission\Models\Permission;
@@ -29,6 +30,18 @@ it('runs the required upgrade stages in order and syncs permissions additively',
             expect($arguments)->toBe(['--tag' => 'capell-migrations']);
         }
 
+        if ($child === 'capell:publish-migrations' && ($arguments['--type'] ?? null) === 'settings') {
+            expect($arguments['--items'])->toBe(CapellAdmin::getSettingMigrations());
+            $stages[] = 'settings';
+        }
+
+        if ($child === 'migrate' && in_array('settings', $stages, true) && ! in_array('settings migrate', $stages, true)) {
+            // Only the published admin settings files run, by absolute path.
+            expect($arguments['--path'])->toBe(array_map(static fn (string $migration): string => database_path('settings/' . $migration . '.php'), CapellAdmin::getSettingMigrations()))
+                ->and($arguments['--realpath'])->toBeTrue();
+            $stages[] = 'settings migrate';
+        }
+
         return 0;
     });
     app()->instance(UpgradeCommand::class, $command);
@@ -42,6 +55,10 @@ it('runs the required upgrade stages in order and syncs permissions additively',
         'database migrations',
         'capell:publish-migrations',
         'migrate',
+        'capell:publish-migrations',
+        'settings',
+        'migrate',
+        'settings migrate',
         'shield:generate',
         'filament:clear-cached-components',
         'filament:cache-components',
