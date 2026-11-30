@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Support\AdminRouteProvenance;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\PackageSecurityDenyMiddleware;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\PackageSecurityDenyRuntimeProvider;
-use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Panel;
 use Illuminate\Support\Facades\Route;
@@ -55,7 +55,7 @@ final class InstalledPanelRuntimePathAssociationTest extends AdminTestCase
 
     public function test_the_panel_domain_decides_where_its_path_refuses_host_routes(): void
     {
-        Filament::getPanel('admin')->domains(['admin.capell.test', 'cms.capell.test']);
+        FilamentPanels::get('admin')->domains(['admin.capell.test', 'cms.capell.test']);
         AdminRouteProvenance::host(static fn () => Route::domain('cms.capell.test')->get('/admin/runtime-alias-callback', static fn (): string => self::BODY)->middleware(['web', Authenticate::class]));
         AdminRouteProvenance::host(static fn () => Route::domain('shop.capell.test')->get('/admin/runtime-foreign-callback', static fn (): string => self::BODY)->middleware(['web', Authenticate::class]));
         $this->actingAsAdmin();
@@ -70,7 +70,7 @@ final class InstalledPanelRuntimePathAssociationTest extends AdminTestCase
     public function test_unclassified_routes_match_the_entrypoint_domain_before_its_path(): void
     {
         config()->set('capell-admin.domain', 'admin.example.test');
-        Filament::getPanel('admin')->domains(['admin.example.test']);
+        FilamentPanels::get('admin')->domains(['admin.example.test']);
         Route::domain('shop.example.test')->get('/admin/help', static fn (): string => self::BODY);
         Route::domain('admin.example.test')->get('/admin/unclassified', static fn (): string => self::BODY);
 

@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\BootAuthenticationMiddleware;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\BootAuthenticationRuntimeProvider;
-use Filament\Facades\Filament;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Override;
@@ -70,7 +70,7 @@ final class InstalledPanelRuntimeRouteCoverageTest extends AdminTestCase
 
     public function test_redefining_a_middleware_group_reconciles_the_route_again(): void
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         Route::middlewareGroup('runtime-panel-stack', [...$panel->getMiddleware(), ...$panel->getAuthMiddleware()]);
         Route::middleware('runtime-panel-stack')->group(static fn () => Route::get('/admin/runtime-grouped', static fn (): string => 'panel route served'));
         $this->get('/admin/runtime-grouped')->assertRedirect('/admin/login');
@@ -90,7 +90,7 @@ final class InstalledPanelRuntimeRouteCoverageTest extends AdminTestCase
     /** A route registered in a group carrying the panel's full stack, as a package callback would be. */
     private function panelRoute(string $uri): RoutingRoute
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $route = null;
         Route::middleware([...$panel->getMiddleware(), ...$panel->getAuthMiddleware()])->group(static function () use ($uri, &$route): void {
             $route = Route::get($uri, static fn (): string => 'panel route served');

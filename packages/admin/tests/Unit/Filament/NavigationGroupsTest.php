@@ -23,6 +23,8 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\NavigationLimits;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
@@ -32,7 +34,7 @@ use Illuminate\Support\Collection;
 /** @return Collection<int, NavigationGroup> */
 function bootAdminNavigation(): Collection
 {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     Filament::bootCurrentPanel();
     Filament::setServingStatus();
 
@@ -66,7 +68,7 @@ it('builds the administrator sidebar with the dashboard first and the fixed grou
     test()->actingAsAdmin();
     $groups = bootAdminNavigation();
 
-    $labels = $groups->map(fn (NavigationGroup $group): ?string => $group->getLabel())->all();
+    $labels = $groups->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all();
     $expectedOrder = array_map(fn (NavigationGroupEnum $case): string => $case->getLabel(), NavigationGroupEnum::cases());
 
     expect($labels[0])->toBeNull()
@@ -106,9 +108,9 @@ it('keeps the core sidebar within the agreed limits', function (): void {
 
     foreach ($groups as $group) {
         $count = collect($group->getItems())->count();
-        expect($count)->toBeLessThanOrEqual(NavigationLimits::maxItemsPerGroup(), $group->getLabel() . ' is over the item limit');
+        expect($count)->toBeLessThanOrEqual(NavigationLimits::maxItemsPerGroup(), PlainLabel::from($group->getLabel()) . ' is over the item limit');
 
-        expect($count)->toBeGreaterThanOrEqual(NavigationLimits::minItemsPerGroup(), $group->getLabel() . ' has too few items');
+        expect($count)->toBeGreaterThanOrEqual(NavigationLimits::minItemsPerGroup(), PlainLabel::from($group->getLabel()) . ' has too few items');
     }
 });
 

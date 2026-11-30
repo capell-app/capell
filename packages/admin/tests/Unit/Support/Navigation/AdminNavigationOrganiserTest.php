@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Support\CapellAdminManager;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -23,7 +24,7 @@ function organisedLabels(array $groups): array
 {
     $labels = [];
     foreach ($groups as $group) {
-        $labels[$group->getLabel() ?? ''] = collect($group->getItems())->map(fn (NavigationItem $item): string => $item->getLabel())->values()->all();
+        $labels[PlainLabel::from($group->getLabel()) ?? ''] = collect($group->getItems())->map(fn (NavigationItem $item): string => PlainLabel::from($item->getLabel()))->values()->all();
     }
 
     return $labels;
@@ -90,7 +91,7 @@ it('lists every item in a group beyond the core item limit', function (): void {
 
     $groups = resolve(AdminNavigationOrganiser::class)->organise([NavigationGroup::make()->items($items)]);
 
-    expect(collect($groups[0]->getItems())->map(fn (NavigationItem $item): string => $item->getLabel())->all())
+    expect(collect($groups[0]->getItems())->map(fn (NavigationItem $item): string => PlainLabel::from($item->getLabel()))->all())
         ->toBe(['A', 'B', 'C', 'D', 'E']);
 });
 

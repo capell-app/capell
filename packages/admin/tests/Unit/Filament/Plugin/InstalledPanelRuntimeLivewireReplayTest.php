@@ -8,6 +8,7 @@ use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminRouteProvenance;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\ProvenanceRouteCollection;
@@ -20,7 +21,6 @@ use Capell\Admin\Tests\Fixtures\Filament\Plugin\RuntimeLateForbiddenMiddleware;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\RuntimeWireBlockMiddleware;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
 use Capell\Core\Support\Security\LockdownStore;
-use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\File;
@@ -61,7 +61,7 @@ final class InstalledPanelRuntimeLivewireReplayTest extends AdminTestCase
         $this->replay($payload)->assertOk();
 
         // The replay honours middleware that aborts, as it does a returned response.
-        Filament::getPanel('admin')->middleware([RuntimeWireBlockMiddleware::class]);
+        FilamentPanels::get('admin')->middleware([RuntimeWireBlockMiddleware::class]);
         Livewire::flushState();
 
         $this->replay($payload)->assertForbidden();
@@ -74,7 +74,7 @@ final class InstalledPanelRuntimeLivewireReplayTest extends AdminTestCase
         $payload = $this->render();
         RuntimeCounterComponent::$increments = 0;
 
-        Filament::getPanel('admin')->middleware([$middleware], isPersistent: true);
+        FilamentPanels::get('admin')->middleware([$middleware], isPersistent: true);
         Livewire::addPersistentMiddleware([$middleware]);
         Livewire::flushState();
 
@@ -90,7 +90,7 @@ final class InstalledPanelRuntimeLivewireReplayTest extends AdminTestCase
         $payload = $this->render();
         RuntimeCounterComponent::$increments = 0;
 
-        Filament::getPanel('admin')->middleware([RuntimeDecoratingMiddleware::class], isPersistent: true);
+        FilamentPanels::get('admin')->middleware([RuntimeDecoratingMiddleware::class], isPersistent: true);
         Livewire::addPersistentMiddleware([RuntimeDecoratingMiddleware::class]);
         Livewire::flushState();
 
@@ -227,7 +227,7 @@ final class InstalledPanelRuntimeLivewireReplayTest extends AdminTestCase
     {
         $this->actingAsAdmin();
         Livewire::component('runtime.replay-counter', RuntimeCounterComponent::class);
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         // Routes on the panel's path are registered in a group running the panel's middleware, as the panel's own are.
         $register = static function () use ($uri, $middleware, $panel): void {
             Route::middleware($middleware ?? [...$panel->getMiddleware(), ...$panel->getAuthMiddleware()])

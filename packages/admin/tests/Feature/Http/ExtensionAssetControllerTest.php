@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Extensions\BuildExtensionOperationsSummaryAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionAssetPathAction;
 use Capell\Admin\Support\Extensions\ExtensionAssetUrl;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Data\Manifest\ExtensionScreenshotData;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Marketplace\MarketplaceAssetUrl;
@@ -200,7 +201,7 @@ it('allows panel users without the Extensions page permission', function (): voi
 
 it('uses only the admin panel guard even when another panel is the default', function (bool $otherDefault, bool $adminSession, bool $panelAccess): void {
     config()->set('auth.guards.admin', config('auth.guards.web'));
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     expect($panel)->toBeInstanceOf(Panel::class);
     $panel->authGuard('admin');
 
@@ -226,7 +227,7 @@ it('uses only the admin panel guard even when another panel is the default', fun
     $response = $this->get(extensionAssetUrl('docs/screenshot.png'));
     if (! $adminSession) {
         // Without an admin-guard session the panel's own authentication sends the visitor to sign in.
-        $response->assertRedirect(Filament::getPanel('admin')->getLoginUrl());
+        $response->assertRedirect(FilamentPanels::get('admin')->getLoginUrl());
 
         return;
     }
@@ -242,7 +243,7 @@ it('uses only the admin panel guard even when another panel is the default', fun
 
 it('denies unauthenticated requests when the admin panel uses a separate guard', function (): void {
     config()->set('auth.guards.admin', config('auth.guards.web'));
-    Filament::getPanel('admin')->authGuard('admin');
+    FilamentPanels::get('admin')->authGuard('admin');
 
     $this->getJson(extensionAssetUrl('docs/screenshot.png'))->assertUnauthorized();
 });

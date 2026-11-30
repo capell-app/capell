@@ -6,6 +6,7 @@ namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Contracts\Extenders\AdminPanelExtender;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\FailingBootstrapPanelExtender;
@@ -44,7 +45,7 @@ final class InstalledPanelRuntimeColdInstallTest extends AdminTestCase
 
         $this->assertTrue($this->installPanel($errors), implode("\n", $errors));
         $this->assertSame([], $errors);
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $this->assertContains(LateRuntimeResource::class, $panel->getResources());
         $runtime = resolve(InstalledPanelRuntime::class);
         $this->assertTrue($runtime->isUnavailable('admin'));
