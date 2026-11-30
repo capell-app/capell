@@ -61,8 +61,12 @@ cat > "$fixture/stubs/npm" <<'NPM'
 #!/bin/sh
 echo "$*" >> "$FIXTURE_NPM_LOG"
 [ "$1" = ci ] || exit 0
-mkdir -p node_modules/@capell-app
+mkdir -p node_modules/@capell-app node_modules/acorn node_modules/.bin
 ln -sfn ../../../sibling-tools node_modules/@capell-app/sibling-tools
+# Reproduce the primary's broken links on hosts where the clone falls back to npm ci.
+ln -sfn acorn node_modules/acorn/acorn
+ln -sfn "$FIXTURE_ELSEWHERE" node_modules/acorn/outside
+ln -sfn ../@capell-app/sibling-tools node_modules/.bin/sibling-tools
 NPM
 chmod +x "$fixture/stubs/npm"
 # A cp that refuses copy-on-write clones forces the fallback path on any host.
@@ -74,12 +78,14 @@ exec /bin/cp "$@"
 CP
 chmod +x "$fixture/noclone/cp"
 export FIXTURE_NPM_LOG="$fixture/npm.log"
+export FIXTURE_ELSEWHERE="$fixture/elsewhere"
 PATH="$fixture/stubs:$PATH"
 # The manifest now declares a source namespace absent from the primary vendor metadata.
 mkdir -p "$fixture/nested"
 git worktree add -q "$fixture/nested/worktree" -b fixture-worktree
 cd "$fixture/nested/worktree"
-bash "$script" --host-only
+provision_output=$(bash "$script" --host-only 2>&1)
+printf '%s\n' "$provision_output"
 php -r '$loader=require "vendor/autoload.php"; $actual=(new ReflectionClass("Fixture\\NewSource\\NewSource"))->getFileName(); $expected=getcwd()."/tests/fixtures/new-source/NewSource.php"; if (realpath($actual)!==realpath($expected)) { throw new RuntimeException("New source resolved outside worktree"); } echo "PASS new manifest source resolves inside worktree", PHP_EOL;'
 cmp vendor/pest-plugins.json "$fixture/primary/vendor/pest-plugins.json"
 cmp vendor/.hidden-metadata "$fixture/primary/vendor/.hidden-metadata"
@@ -101,6 +107,8 @@ echo 'PASS third-party packages are real trees isolated from the primary'
 test -e node_modules/@capell-app/sibling-tools
 test "$(readlink node_modules/@capell-app/sibling-tools)" = "$(cd "$fixture/sibling-tools" && pwd -P)"
 echo 'PASS linked sibling packages resolve from the worktree'
+printf '%s\n' "$provision_output" | grep -q 'Dropped node_modules link node_modules/acorn/acorn: it loops back on itself'
+printf '%s\n' "$provision_output" | grep -q 'Dropped node_modules link node_modules/acorn/outside: it points outside this worktree'
 if [ -L node_modules/acorn/acorn ] || [ -L node_modules/acorn/outside ]; then
     echo "FAIL a looping or outside node_modules link was cloned into the worktree" >&2
     exit 1
