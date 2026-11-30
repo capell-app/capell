@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Http\Controllers\AdminAvatarController;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\ComposerPsr4Map;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PanelOwnership;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\ForeignPanelProvider;
@@ -17,7 +18,6 @@ use Capell\Admin\Tests\Fixtures\Filament\Plugin\InspectedRouteController;
 use Capell\CompanionFixture\CompanionAdminController;
 use Capell\CompanionFixture\CompanionWorkspacePage;
 use Composer\Autoload\ClassLoader;
-use Filament\Facades\Filament;
 use Filament\Http\Controllers\RedirectToHomeController;
 use Illuminate\Log\LogManager;
 use Illuminate\Routing\RouteCollection;
@@ -156,7 +156,7 @@ final class InstalledPanelRuntimeUnextendedPanelTest extends AdminTestCase
 
     public function test_the_capell_panel_still_serves_companion_package_pages_under_its_security(): void
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         Route::prefix('admin')->name('filament.admin.')->middleware($panel->getMiddleware())->group(static fn () => Route::get('/companion-workspace', CompanionWorkspacePage::class));
 
         // Not refused: Capell's panel security answers, sending the signed-out visitor to sign in.

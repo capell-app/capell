@@ -6,6 +6,7 @@ use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Enums\NavigationGroupPositionEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\CapellAdminManager;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Filament\Navigation\NavigationGroup;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +18,7 @@ beforeEach(function (): void {
 it('offers the fixed groups in order, keeping only website open', function (): void {
     $groups = collect(CapellAdmin::getNavigationGroups());
 
-    expect($groups->map(fn (NavigationGroup $group): ?string => $group->getLabel())->all())
+    expect($groups->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all())
         ->toBe(['Website', 'Design', 'Marketing', 'Business', 'Reports', 'Users', 'Settings', 'Developer'])
         ->and($groups->map(fn (NavigationGroup $group): bool => $group->isCollapsed())->all())
         ->toBe([false, true, true, true, true, true, true, true])
@@ -39,7 +40,7 @@ it('no longer adds a group when a package registers one', function (): void {
         relativeTo: 'capell-admin::navigation.group_marketing',
     );
 
-    expect(collect(CapellAdmin::getNavigationGroups())->map(fn (NavigationGroup $group): ?string => $group->getLabel())->all())
+    expect(collect(CapellAdmin::getNavigationGroups())->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all())
         ->not->toContain('Bookings');
     $log->shouldHaveReceived('debug')->withArgs(fn (string $message): bool => str_contains($message, 'registerNavigationGroup'))->once();
 });

@@ -6,6 +6,7 @@ namespace Capell\Admin\Http\Agent;
 
 use Capell\Admin\Support\Agent\AgentAdminAuthorization;
 use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Data\Agent\AgentToolDefinitionData;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
@@ -58,7 +59,7 @@ final readonly class AgentAdminToolController
     {
         $user = Filament::auth()->user();
         abort_unless($user instanceof Authenticatable && $user instanceof FilamentUser, 403);
-        abort_unless($user->canAccessPanel(Filament::getPanel('admin')), 403);
+        abort_unless($user->canAccessPanel(FilamentPanels::get('admin')), 403);
 
         return $user;
     }

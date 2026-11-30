@@ -55,6 +55,11 @@ final class CheckAdminPanelAccessAction
         try {
             $panel = Filament::getPanel($panelId);
         } catch (Throwable) {
+            // Filament is not booted, so no panel can be registered.
+            $panel = null;
+        }
+
+        if (! $panel instanceof Panel) {
             $panel = Panel::make()->id($panelId);
             $panelRegistered = false;
         }

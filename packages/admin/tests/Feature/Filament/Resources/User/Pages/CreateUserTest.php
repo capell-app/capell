@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Users\Pages\CreateUser;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Facades\Filament;
 use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -82,5 +82,5 @@ it('admits a user created in the Users resource to the admin panel without Shiel
     $created = User::query()->where('email', 'chosen@example.com')->firstOrFail();
 
     expect($created->hasRole('panel_user'))->toBeTrue()
-        ->and($created->canAccessPanel(Filament::getPanel('admin')))->toBeTrue();
+        ->and($created->canAccessPanel(FilamentPanels::get('admin')))->toBeTrue();
 });

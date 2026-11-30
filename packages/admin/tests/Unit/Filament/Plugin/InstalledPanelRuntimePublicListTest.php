@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\PanelOwnership;
 use Capell\Admin\Tests\AdminTestCase;
@@ -16,7 +17,6 @@ use Filament\Auth\Pages\Login;
 use Filament\Auth\Pages\PasswordReset\RequestPasswordReset;
 use Filament\Auth\Pages\PasswordReset\ResetPassword;
 use Filament\Auth\Pages\Register;
-use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Routing\Middleware\ValidateSignature;
 use Illuminate\Routing\Router;
@@ -107,7 +107,7 @@ final class InstalledPanelRuntimePublicListTest extends AdminTestCase
     {
         $this->panelRoutes(static fn () => Route::get('/admin/runtime-public-script', [FrontendAssets::class, 'returnJavaScriptAsFile']));
         $runtime = resolve(InstalledPanelRuntime::class);
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $runtime->extend($panel);
         resolve(Router::class)->aliasMiddleware('runtime-unused-auth', Authenticate::class);
         $runtime->extend($panel);
@@ -148,7 +148,7 @@ final class InstalledPanelRuntimePublicListTest extends AdminTestCase
     /** Register routes in the admin panel's route group, as Filament registers the panel's own routes. */
     private function panelRoutes(Closure $routes): void
     {
-        Route::middleware(Filament::getPanel('admin')->getMiddleware())->name('filament.admin.')->group($routes);
+        Route::middleware(FilamentPanels::get('admin')->getMiddleware())->name('filament.admin.')->group($routes);
         Route::getRoutes()->refreshNameLookups();
     }
 }

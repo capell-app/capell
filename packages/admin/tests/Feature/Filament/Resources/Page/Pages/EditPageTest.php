@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Tests\Fixtures\Widgets\FormattedFieldFilamentWidget;
@@ -43,7 +44,6 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\Testing\TestAction;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\Builder\Block;
 use Filament\Forms\Components\RichEditor\RichContentRenderer;
 use Filament\Notifications\Notification;
@@ -224,7 +224,7 @@ it('enables Filament unsaved changes alerts for admin editing', function (): voi
         'record' => $page,
     ]))->assertSuccessful();
 
-    expect(Filament::getPanel('admin')->hasUnsavedChangesAlerts())->toBeTrue();
+    expect(FilamentPanels::get('admin')->hasUnsavedChangesAlerts())->toBeTrue();
 });
 
 it('standard page relations survive blueprint relations without duplicates', function (): void {

@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\Extenders\AdminPanelExtender;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Support\AdminSurfaceContributionRegistry;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\LatePanelRuntimeProvider;
@@ -68,7 +69,7 @@ final class InstalledPanelRuntimeAvailabilityTest extends AdminTestCase
         }
 
         // Legacy enable has no runtime event; the table still synchronises its panel.
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(FilamentPanels::get('admin'));
         CapellAdminPlugin::make()->synchronizeCurrentPanelAdminSurface();
         Notification::assertNotified(Notification::make()
             ->title(__('capell-admin::message.extension_panel_refresh_deferred', ['panel' => 'admin']))
@@ -79,8 +80,8 @@ final class InstalledPanelRuntimeAvailabilityTest extends AdminTestCase
             __('capell-admin::message.extension_panel_refresh_deferred', ['panel' => 'admin']),
             ['panel' => 'admin'],
         );
-        $this->assertNotContains(LateRuntimePage::class, Filament::getPanel('admin')->getPages());
-        $this->assertNotContains(LateSecurityMiddleware::class, Filament::getPanel('admin')->getAuthMiddleware());
+        $this->assertNotContains(LateRuntimePage::class, FilamentPanels::get('admin')->getPages());
+        $this->assertNotContains(LateSecurityMiddleware::class, FilamentPanels::get('admin')->getAuthMiddleware());
         $this->assertFailureRemainsContained();
     }
 
@@ -112,7 +113,7 @@ final class InstalledPanelRuntimeAvailabilityTest extends AdminTestCase
             UninstallPackageAction::run($package);
         }
 
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(FilamentPanels::get('admin'));
         ExtensionRecord::refreshTable(new class extends Component {});
         $this->assertFalse(CapellCore::isPackageEnabled($package->name));
         $this->assertSame($operation === 'disable' ? 'disabled' : null, $this->persistedStatus($package->name));
@@ -205,7 +206,7 @@ final class InstalledPanelRuntimeAvailabilityTest extends AdminTestCase
         $this->assertFalse(resolve(InstalledRuntimeLifecycle::class)->isUnavailable());
         $this->get('/admin/login')->assertStatus(503);
         try {
-            resolve(InstalledPanelRuntime::class)->extend(Filament::getPanel('admin'));
+            resolve(InstalledPanelRuntime::class)->extend(FilamentPanels::get('admin'));
             $this->fail('A denied panel must still refuse direct activation.');
         } catch (RuntimeException $runtimeException) {
             $this->assertStringContainsString('fresh application', $runtimeException->getMessage());

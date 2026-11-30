@@ -15,6 +15,7 @@ use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Permissions\PermissionSetData;
 use Capell\Core\Facades\CapellCore;
 use Filament\Facades\Filament;
+use Filament\Widgets\WidgetConfiguration;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\PermissionRegistrar;
@@ -39,7 +40,10 @@ class SyncCapellPermissionsAction
                 Filament::getResources(),
             ),
             pages: array_merge(PageEnum::cases(), CapellAdmin::getAdminSurfaceRegistry()->pages()),
-            widgets: array_merge(FilamentWidgetEnum::cases(), Filament::getWidgets()),
+            widgets: array_merge(FilamentWidgetEnum::cases(), array_map(
+                static fn (string|WidgetConfiguration $widget): string => $widget instanceof WidgetConfiguration ? $widget->widget : $widget,
+                array_values(Filament::getWidgets()),
+            )),
             permissions: array_values(CapellCore::getPackages(withoutCore: false)
                 ->filter(fn (PackageData $package): bool => CapellCore::isPackageEnabled($package->name))
                 ->flatMap(fn (PackageData $package): array => $package->manifest->permissions ?? $package->permissions)

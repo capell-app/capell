@@ -27,6 +27,7 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 
@@ -177,7 +178,7 @@ final class AdminNavigationOrganiser
             return $firstPosition <=> $secondPosition;
         }
 
-        return strnatcasecmp($first->getLabel(), $second->getLabel());
+        return strnatcasecmp(PlainLabel::from($first->getLabel()), PlainLabel::from($second->getLabel()));
     }
 
     private function corePosition(NavigationItem $item): int

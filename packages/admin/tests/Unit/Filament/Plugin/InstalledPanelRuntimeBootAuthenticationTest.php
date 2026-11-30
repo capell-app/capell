@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\BootAuthenticationMiddleware;
@@ -24,7 +25,7 @@ final class InstalledPanelRuntimeBootAuthenticationTest extends AdminTestCase
 {
     public function test_host_authentication_declared_after_the_plugin_is_not_a_package_addition(): void
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
 
         $this->assertContains(BootAuthenticationMiddleware::class, $panel->getAuthMiddleware());
         $this->assertContains(Authenticate::class, $panel->getAuthMiddleware());
@@ -36,7 +37,7 @@ final class InstalledPanelRuntimeBootAuthenticationTest extends AdminTestCase
 
     public function test_security_middleware_installed_after_boot_reaches_standalone_panel_routes(): void
     {
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(FilamentPanels::get('admin'));
         $this->actingAsAdmin();
         $this->get(StandaloneCallbackRouteProvider::URI)->assertOk();
 
