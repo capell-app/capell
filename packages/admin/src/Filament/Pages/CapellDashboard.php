@@ -63,6 +63,7 @@ use Filament\Pages\Dashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
@@ -177,19 +178,22 @@ class CapellDashboard extends Dashboard
                 ->default(null)
                 ->placeholder(__('capell-admin::dashboard.filter_all_languages'))
                 ->selectablePlaceholder(),
-            Select::make('date_range')
-                ->label($this->periodFilterLabel())
-                ->visible(fn (): bool => ! $this->workFirstEnabled() || $this->workFirstShowsPerformance())
-                ->helperText(fn (): ?string => $this->workFirstEnabled() ? (string) __('capell-admin::dashboard.work_first_period_help') : null)
-                ->options(fn (): array => $this->workFirstEnabled() ? [
-                    DashboardDateRangeEnum::Today->value => __('capell-admin::dashboard.work_first_period_1'),
-                    DashboardDateRangeEnum::ThisWeek->value => __('capell-admin::dashboard.work_first_period_7'),
-                    DashboardDateRangeEnum::Last30Days->value => __('capell-admin::dashboard.work_first_period_30'),
-                    DashboardDateRangeEnum::ThisYear->value => __('capell-admin::dashboard.work_first_period_365'),
-                ] : DashboardDateRangeEnum::options())
-                ->selectablePlaceholder(false)
-                ->default(fn (): string => $this->defaultDashboardPeriod()),
+            // The work-first period sits beside the panels it changes (periodFilterForm).
+            ...($this->workFirstEnabled() ? [] : [$this->periodSelect()]),
         ]);
+    }
+
+    /**
+     * The work-first period control, rendered directly above the first visit
+     * panel instead of in the top bar, so it reads as part of those figures.
+     */
+    public function periodFilterForm(Schema $schema): Schema
+    {
+        return $schema
+            ->columns(['default' => 1, 'md' => 3, 'xl' => 4])
+            ->live()
+            ->statePath('filters')
+            ->components([$this->periodSelect()]);
     }
 
     public function mountHasFilters(): void
@@ -209,6 +213,11 @@ class CapellDashboard extends Dashboard
 
         $this->filtersFormMountHasFilters();
         $this->clearHiddenSiteFilter();
+
+        // The top bar no longer holds the period, so its own form supplies the default.
+        if ($this->workFirstEnabled()) {
+            $this->getSchema('periodFilterForm')?->fill($this->filters ?? []);
+        }
     }
 
     public function updatedFilters(): void
@@ -445,7 +454,7 @@ class CapellDashboard extends Dashboard
 
         // The account and framework cards repeat the user menu and add nothing for editors.
         return array_values(array_filter($this->configuredDashboardFilamentWidgets(array_values(array_unique([
-            ...($this->workFirstEnabled() ? [...$this->defaultWorkFirstWidgets(), ContentStatusWidget::class, RecentlyUpdatedWidget::class] : []),
+            ...($this->workFirstEnabled() ? [...$this->defaultWorkFirstWidgets(), PublishingHealthWidget::class, ContentStatusWidget::class, RecentlyUpdatedWidget::class] : []),
             // While a site is being set up the standard dashboard leads with recent updates too.
             ...(! $this->workFirstEnabled() && $this->isFirstRun() ? [RecentlyUpdatedWidget::class] : []),
             ...CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main),
@@ -637,12 +646,36 @@ class CapellDashboard extends Dashboard
             $analyticsNotice = $this->isFirstRun() ? null : $this->analyticsNotice();
         }
 
+        // The period control leads the first visit panel, wherever the layout places it.
+        $firstPerformance = array_find_key($ordered, $this->isWorkFirstAnalyticsWidget(...));
+        $before = $firstPerformance === null ? $ordered : array_slice($ordered, 0, $firstPerformance);
+        $after = $firstPerformance === null ? [] : array_slice($ordered, $firstPerformance);
+
         return $schema->components([
             ...($checklist === [] ? [] : [Grid::make(1)->schema($checklist)->columnSpanFull()]),
             ...$this->filtersContent(),
-            Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($ordered))->columnSpanFull(),
+            Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($before))->columnSpanFull(),
+            // A connected source with no visits yet keeps the control beside its notice, as a longer period may hold some.
+            ...($after !== [] || ($analyticsNotice !== null && $this->workFirstShowsPerformance()) ? [EmbeddedSchema::make('periodFilterForm')->columnSpanFull()] : []),
+            ...($after === [] ? [] : [Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($after))->columnSpanFull()]),
             ...($analyticsNotice === null ? [] : [Text::make($analyticsNotice)->columnSpanFull()]),
         ]);
+    }
+
+    private function periodSelect(): Select
+    {
+        return Select::make('date_range')
+            ->label($this->periodFilterLabel())
+            ->visible(fn (): bool => ! $this->workFirstEnabled() || $this->workFirstShowsPerformance())
+            ->helperText(fn (): ?string => $this->workFirstEnabled() ? (string) __('capell-admin::dashboard.work_first_period_help') : null)
+            ->options(fn (): array => $this->workFirstEnabled() ? [
+                DashboardDateRangeEnum::Today->value => __('capell-admin::dashboard.work_first_period_1'),
+                DashboardDateRangeEnum::ThisWeek->value => __('capell-admin::dashboard.work_first_period_7'),
+                DashboardDateRangeEnum::Last30Days->value => __('capell-admin::dashboard.work_first_period_30'),
+                DashboardDateRangeEnum::ThisYear->value => __('capell-admin::dashboard.work_first_period_365'),
+            ] : DashboardDateRangeEnum::options())
+            ->selectablePlaceholder(false)
+            ->default(fn (): string => $this->defaultDashboardPeriod());
     }
 
     /**
@@ -654,7 +687,7 @@ class CapellDashboard extends Dashboard
      */
     private function filtersContent(): array
     {
-        if ($this->workFirstEnabled() && ! $this->workFirstHasSiteChoice() && count($this->workFirstLanguages()) <= 1 && ! $this->workFirstShowsPerformance()) {
+        if ($this->workFirstEnabled() && ! $this->workFirstHasSiteChoice() && count($this->workFirstLanguages()) <= 1) {
             return [];
         }
 
@@ -1106,7 +1139,6 @@ class CapellDashboard extends Dashboard
             ApprovalsWidget::class,
             AttentionWidget::class,
             PageViewsWidget::class,
-            PublishingHealthWidget::class,
             PopularPagesWidget::class,
             RisingPagesWidget::class,
             TeamActivityWidget::class,

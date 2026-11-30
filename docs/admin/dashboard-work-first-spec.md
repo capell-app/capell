@@ -44,17 +44,17 @@ acceptance checklist across slices; partial implementation is not completion.
 | Urgent summary       | One compact summary ordered by impact, visible until resolved, collapsible detail, survives hiding detailed widgets.                                      |
 | Your work            | Assigned work, requested changes and own unfinished drafts; reason labelled; deadlines and requested changes prioritised; no approvals.                   |
 | Needs your approval  | Direct assignments first; separate team-review count/link; page, submitter, waiting time, deadline where relevant; inspect changes before deciding.       |
-| Site needs attention | Urgent problems separate from evidence-backed improvements; impact, evidence and permitted next action; diagnostics behind a link.                        |
+| Site needs attention | Shown only to the configured developer role (`capell.roles.developer`); others rely on the sidebar badge. Urgent problems separate from improvements.     |
 | Audience figures     | Visitors/page views where supported, accurately labelled counts and valid previous-period comparisons.                                                    |
 | Traffic trend        | Restrained chart, complete comparable periods, accurate source time zone and freshness.                                                                   |
 | Publishing health    | Compact healthy status plus next scheduled items with Ready/Needs approval/Blocked states; link blockers to attention rather than duplicate action lists. |
 | Popular pages        | Managed content ranked by a labelled measure; explain utility/error-page exclusions and link full reports.                                                |
 | Rising pages         | Meaningful absolute and proportional growth, actual counts and percentage; distinguish new pages and insufficient evidence.                               |
-| Team activity        | About five compact meaningful events, actor/action/title/time; group repeated edits; routine system events stay in full log.                              |
+| Team activity        | Shown once someone other than the viewer has changed a page; about five compact events; group repeated edits; routine system events stay in full log.     |
 
 Work and attention lead, with a concise audience overview. Popular/rising pages
-and activity appear lower down. Content status and Recently updated pages are
-available to add but hidden by default. Updated-page rows include title, editor,
+and activity appear lower down. Publishing health, Content status and Recently
+updated pages are available to add but hidden by default. Updated-page rows include title, editor,
 time and permitted edit link. No separate quick-actions widget. Relevant actions
 live in widgets: view public page, inspect performance, edit when permitted.
 
@@ -82,8 +82,9 @@ live in widgets: view public page, inspect performance, edit when permitted.
 
 ## Analytics and scope
 
-- One compact analytics-only period control defaults to the last 30 complete days
-  against the preceding 30. Work and approvals remain current. Upcoming publishing
+- One compact analytics-only period control sits directly above the first visit
+  panel (or the no-visits notice), not in the top site and language bar. It
+  defaults to the last 30 complete days against the preceding 30. Work and approvals remain current. Upcoming publishing
   has a clearly labelled future window. Respect the source reporting time zone.
 - Distinguish disconnected, successful zero, insufficient data, stale and failed
   fetches. Retain last-successful figures with unmistakable stale status and last

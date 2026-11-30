@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Enums;
 
 use Filament\Support\Contracts\HasLabel;
+use Filament\Support\Icons\Heroicon;
 use Override;
 
 /**
@@ -36,6 +37,24 @@ enum NavigationGroupEnum: string implements HasLabel
             self::Users => __('capell-admin::navigation.group_users'),
             self::Settings => __('capell-admin::navigation.group_settings'),
             self::Developer => __('capell-admin::navigation.group_developer'),
+        };
+    }
+
+    /**
+     * Shown only when the sidebar collapses to an icon rail: each group then
+     * shows one icon that opens its items, instead of every item's icon or dot.
+     */
+    public function icon(): Heroicon
+    {
+        return match ($this) {
+            self::Website => Heroicon::OutlinedGlobeAlt,
+            self::Design => Heroicon::OutlinedPaintBrush,
+            self::Marketing => Heroicon::OutlinedMegaphone,
+            self::Business => Heroicon::OutlinedBriefcase,
+            self::Reports => Heroicon::OutlinedChartBar,
+            self::Users => Heroicon::OutlinedUsers,
+            self::Settings => Heroicon::OutlinedCog6Tooth,
+            self::Developer => Heroicon::OutlinedCommandLine,
         };
     }
 

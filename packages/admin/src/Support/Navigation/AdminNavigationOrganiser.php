@@ -28,6 +28,7 @@ use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\PlainLabel;
+use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 
@@ -115,6 +116,11 @@ final class AdminNavigationOrganiser
             $result[] = NavigationGroup::make()->items($ungrouped);
         }
 
+        // Filament shows a group's icon in the collapsed rail with its items in a
+        // flyout; without one it lists every item, as an icon or a dot. Group icons
+        // are only valid alongside item icons when the rail is in use.
+        $railIcons = Filament::getCurrentOrDefaultPanel()?->isSidebarCollapsibleOnDesktop() ?? false;
+
         foreach (NavigationGroupEnum::cases() as $case) {
             $items = $this->prepare($grouped[$case->value] ?? [], $replaced);
             if ($items === []) {
@@ -122,6 +128,7 @@ final class AdminNavigationOrganiser
             }
 
             $result[] = NavigationGroup::make($case->getLabel())
+                ->icon($railIcons ? $case->icon() : null)
                 ->items($items)
                 ->collapsed($case->isCollapsedByDefault());
         }
