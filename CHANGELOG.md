@@ -43,6 +43,7 @@ the `Update Changelog` workflow.
 
 ### Changed
 
+- For metric collector authors: rolling up a day again now replaces the saved daily values only for the scopes the new run lists in `coveredScopes`. A scope it no longer covers, such as a site switched off or a language removed since the day was first rolled up, keeps its earlier values instead of losing them. To clear a scope's values for a day, cover the scope and report no samples for it. This applies to every collector that `RollupDailyMetricsAction` runs, including site stats, insights and the extension cookbook's examples.
 - Moved the public frontend resource contract into Core. A package that adds styles or scripts to public pages now depends only on Core, and needs `capell-app/core` `^1.0.79`. Update your imports; the old Frontend names are removed, with no aliases:
   - `Capell\Frontend\Contracts\FrontendResourceContributor` and `FrontendResourceSourceData` → `Capell\Core\Contracts\Rendering\…`
   - `Capell\Frontend\Data\FrontendResourceContextData` and `FrontendRuntimeManifestData` → `Capell\Core\Data\Rendering\…`

@@ -15,6 +15,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\MySqlConnection;
 use Illuminate\Database\PostgresConnection;
+use Illuminate\Database\SqlServerConnection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 use Symfony\Component\Process\Process;
@@ -135,6 +136,55 @@ it('refuses to take the lock where two runs could each hold one', function (Conn
     ]),
 ]);
 
+it('refuses several write servers in the settings, though the database manager has picked one of them', function (): void {
+    // The database manager builds a connection from one write server it picks at random and
+    // keeps no list, so two runs could each pick a different server and each hold a lock.
+    // Nothing listens on these ports, so a run that reached one fails without the refusal.
+    config()->set('database.connections.activity_lock_primaries', [
+        'driver' => 'mysql',
+        'database' => 'capell',
+        'username' => 'capell',
+        'password' => '',
+        'read' => ['host' => '127.0.0.1', 'port' => 1],
+        'write' => [['host' => '127.0.0.1', 'port' => 2], ['host' => '127.0.0.1', 'port' => 3]],
+    ]);
+
+    try {
+        expect(static fn (): mixed => new ActivityMaintenanceLock(0, DB::connection('activity_lock_primaries'))->run(static fn (): string => 'ran'))
+            ->toThrow(RuntimeException::class, 'several write servers');
+    } finally {
+        DB::purge('activity_lock_primaries');
+    }
+});
+
+it("holds the lock on a session of its own when the work's connection is persistent", function (): void {
+    $default = DB::connection();
+
+    if (! in_array($default->getDriverName(), ['mysql', 'mariadb'], true)) {
+        $this->markTestSkipped('A named lock is held by a session on MySQL and MariaDB.');
+    }
+
+    // PHP hands a persistent connection with the same settings to every connection that asks,
+    // so a lock connection that kept the option would share the work's session.
+    config()->set('database.connections.activity_lock_persistent', [
+        ...$default->getConfig(),
+        'options' => [PDO::ATTR_PERSISTENT => true],
+    ]);
+    $work = DB::connection('activity_lock_persistent');
+    $name = ActivityMaintenanceLock::NAME . ':' . substr(hash('sha256', (string) $work->getDatabaseName()), 0, 16);
+
+    try {
+        $sessions = new ActivityMaintenanceLock(0, $work)->run(static fn (): array => [
+            (int) data_get($work->selectOne('SELECT CONNECTION_ID() AS id'), 'id'),
+            (int) data_get($work->selectOne('SELECT IS_USED_LOCK(?) AS holder', [$name]), 'holder'),
+        ]);
+
+        expect($sessions[1])->toBeGreaterThan(0)->not->toBe($sessions[0]);
+    } finally {
+        DB::purge('activity_lock_persistent');
+    }
+});
+
 it("stops a prune before it removes anything once the lock connection has closed, keeping the work's own error", function (): void {
     $connection = DB::connection();
 
@@ -196,6 +246,18 @@ it('keeps the lock file beside the database a relative path names, wherever the 
 
         rmdir($directory);
     }
+});
+
+it('says it cannot tell whether a rollup or prune is running on a database that keeps no such lock', function (): void {
+    $connection = new SqlServerConnection(static fn (): never => throw new LogicException('Not connected.'), 'capell', '', [
+        'driver' => 'sqlsrv',
+        'database' => 'capell',
+    ]);
+
+    $result = new ActivityMaintenanceLockHealthCheck(new ActivityMaintenanceLock(0, $connection))->run();
+
+    expect($result->summary)->toContain('cannot tell')
+        ->and($result->metrics['heldSeconds'])->toBeNull();
 });
 
 it("reports a lock held for longer than a night's work takes", function (): void {

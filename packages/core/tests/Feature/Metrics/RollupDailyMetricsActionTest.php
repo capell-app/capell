@@ -24,8 +24,10 @@ use Capell\Core\Enums\MetricUnitEnum;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Support\Metrics\MetricCollectorRegistry;
+use Capell\Core\Support\TableName;
 use Capell\Core\Tests\Support\RollupTestMetricCollector;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Schema;
 
 it('atomically stores a complete collector day and replaces an earlier snapshot', function (): void {
     $registry = resolve(MetricCollectorRegistry::class);
@@ -98,3 +100,23 @@ function rollupTestDefinition(): MetricDefinitionData
         ),
     );
 }
+
+it('adds and drops the collection start column again after an upgrade stopped partway', function (): void {
+    $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_11_29_000030_add_collection_started_at_to_metric_collection_runs_table.php';
+    $table = TableName::resolve('metric_collection_runs');
+
+    // On MariaDB and MySQL the column commits on its own, so an upgrade that stops before the
+    // migration is recorded leaves the column there for the next upgrade to add again.
+    $migration->up();
+
+    expect(Schema::hasColumn($table, 'collection_started_at'))->toBeTrue();
+
+    $migration->down();
+    $migration->down();
+
+    expect(Schema::hasColumn($table, 'collection_started_at'))->toBeFalse();
+
+    $migration->up();
+
+    expect(Schema::hasColumn($table, 'collection_started_at'))->toBeTrue();
+});

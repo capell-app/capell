@@ -11,6 +11,12 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // On MariaDB and MySQL the column commits on its own, so an upgrade that stopped before
+        // recording this migration may already have added it.
+        if (Schema::hasColumn(TableName::resolve('metric_collection_runs'), 'collection_started_at')) {
+            return;
+        }
+
         Schema::table(TableName::resolve('metric_collection_runs'), function (Blueprint $table): void {
             // When the collector began reading its source, taken before the read. A run counted
             // its whole day only if this is after the day ended. Runs from before this column
@@ -21,6 +27,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasColumn(TableName::resolve('metric_collection_runs'), 'collection_started_at')) {
+            return;
+        }
+
         Schema::table(TableName::resolve('metric_collection_runs'), function (Blueprint $table): void {
             $table->dropColumn('collection_started_at');
         });

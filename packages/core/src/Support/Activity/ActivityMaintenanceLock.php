@@ -16,6 +16,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Connectors\ConnectionFactory;
 use Illuminate\Support\Sleep;
+use PDO;
 use RuntimeException;
 use Throwable;
 
@@ -118,6 +119,15 @@ final class ActivityMaintenanceLock
     }
 
     /**
+     * Whether this database can say whether the lock is held. One that cannot also refuses every
+     * run, as it offers no lock to keep them apart.
+     */
+    public function canTellWhetherHeld(): bool
+    {
+        return $this->family($this->connection()) instanceof DatabaseFamily;
+    }
+
+    /**
      * How long another process, or this one, has held the lock, in seconds, or null when no one
      * holds it or the database cannot say.
      */
@@ -187,8 +197,39 @@ final class ActivityMaintenanceLock
      */
     private function lockConfig(Connection $connection): array
     {
+        // The database manager builds a connection from one write server it picks at random and
+        // keeps no list of the others, so two runs could each pick a different one. The settings
+        // as configured are checked as well.
+        $name = $connection->getName();
+        $configured = is_string($name) && $name !== '' ? config('database.connections.' . $name) : null;
+
+        if (is_array($configured)) {
+            /** @var array<string, mixed> $configured */
+            $this->narrow($configured);
+        }
+
         /** @var array<string, mixed> $config */
         $config = $connection->getConfig();
+        $config = $this->narrow($config);
+
+        // PHP hands a persistent connection to every connection with the same settings, so the
+        // lock would share the work's session and be lost when the work reconnects.
+        if (is_array($config['options'] ?? null)) {
+            unset($config['options'][PDO::ATTR_PERSISTENT]);
+        }
+
+        return $config;
+    }
+
+    /**
+     * Connection settings narrowed to the one server written to, refusing settings that could let
+     * two runs each hold a lock.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<string, mixed>
+     */
+    private function narrow(array $config): array
+    {
         $except = ['read', 'write', 'sticky'];
 
         // Only PostgreSQL connections declare a pooler and its direct endpoint.

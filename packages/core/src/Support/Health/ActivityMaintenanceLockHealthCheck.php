@@ -45,7 +45,8 @@ final readonly class ActivityMaintenanceLockHealthCheck implements HealthCheck
     #[Override]
     public function run(): HealthCheckResultData
     {
-        $heldFor = $this->lock->heldForSeconds();
+        $canTell = $this->lock->canTellWhetherHeld();
+        $heldFor = $canTell ? $this->lock->heldForSeconds() : null;
         $stale = $heldFor !== null && $heldFor > $this->maximumHeldSeconds;
 
         return new HealthCheckResultData(
@@ -54,6 +55,7 @@ final readonly class ActivityMaintenanceLockHealthCheck implements HealthCheck
             status: $stale ? HealthStatus::Warning : HealthStatus::Healthy,
             severity: $stale ? HealthSeverity::Warning : HealthSeverity::Info,
             summary: match (true) {
+                ! $canTell => 'Capell cannot tell whether an activity rollup or prune is running on this database, as it offers no lock to hold. Each one refuses to start here, so none should be running.',
                 $heldFor === null => 'No activity rollup or prune is running.',
                 $stale => sprintf("An activity rollup or prune has held the maintenance lock for %d minutes, longer than the %d minutes a night's work should take, so the others wait and then give up.", intdiv($heldFor, 60), intdiv($this->maximumHeldSeconds, 60)),
                 default => sprintf('An activity rollup or prune has held the maintenance lock for %d minutes.', intdiv($heldFor, 60)),

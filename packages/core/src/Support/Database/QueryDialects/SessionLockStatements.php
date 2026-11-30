@@ -38,8 +38,12 @@ final class SessionLockStatements
     /** Whether this session still holds the advisory lock. */
     public const string POSTGRES_HELD = "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND classid = 0 AND objid = ? AND objsubid = 1 AND pid = pg_backend_pid() AND granted) AS held";
 
-    /** How long the session holding the advisory lock has been open, in seconds. */
-    public const string POSTGRES_HOLDER_SECONDS = "SELECT CAST(EXTRACT(EPOCH FROM now() - a.backend_start) AS integer) AS seconds FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.classid = 0 AND l.objid = ? AND l.objsubid = 1 AND l.granted";
+    /**
+     * How long the session holding the advisory lock on this database has been open, in seconds.
+     * The server lists the advisory locks of all its databases, and every install takes the same
+     * key, so only this database's lock is read.
+     */
+    public const string POSTGRES_HOLDER_SECONDS = "SELECT CAST(EXTRACT(EPOCH FROM now() - a.backend_start) AS integer) AS seconds FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database()) AND l.classid = 0 AND l.objid = ? AND l.objsubid = 1 AND l.granted";
 
     /** The files an SQLite connection has open, by schema name, so a lock file can sit beside the main one. */
     public const string SQLITE_DATABASE_FILES = 'PRAGMA database_list';
