@@ -212,15 +212,16 @@ it('reads the email_verified_at column from a host replacement users resource mo
         $table->rememberToken();
         $table->timestamps();
     });
-    Relation::morphMap(['host_member' => HostMember::class]);
-    $member = HostMember::query()->create(['name' => 'Wrenfield', 'email' => 'wrenfield@example.test']);
-
+    $morphMap = Relation::morphMap();
     $queries = [];
     DB::listen(function ($query) use (&$queries): void {
         $queries[] = $query->sql;
     });
 
     try {
+        Relation::morphMap(['host_member' => HostMember::class]);
+        $member = HostMember::query()->create(['name' => 'Wrenfield', 'email' => 'wrenfield@example.test']);
+
         $page = Livewire::test(ListHostMembers::class)
             ->assertSuccessful()
             ->assertTableColumnDoesNotExist('email_verified_at')
@@ -231,6 +232,7 @@ it('reads the email_verified_at column from a host replacement users resource mo
         expect(array_keys($page->instance()->getTable()->getFilters()))->not->toContain('email_verified_at')
             ->and(collect($queries)->filter(fn (string $sql): bool => str_contains($sql, 'email_verified_at'))->all())->toBe([]);
     } finally {
+        Relation::morphMap($morphMap, merge: false);
         Schema::drop('host_members');
     }
 });
