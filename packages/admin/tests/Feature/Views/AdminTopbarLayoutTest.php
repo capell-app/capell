@@ -28,6 +28,8 @@ it('keeps mobile header controls in navigation and desktop controls in the topba
 
     $language = Language::factory()->createOne();
     $site = Site::factory()->language($language)->withTranslations()->createOne(['name' => 'Editorial Site With A Long Name']);
+    // The switcher is for installs with more than one site; a single site gets a plain preview link instead.
+    Site::factory()->language($language)->withTranslations()->createOne(['name' => 'Second Site']);
     $page = $editPage ? Page::factory()->site($site)->withTranslations()->createOne() : null;
     $url = $page instanceof Page ? EditPage::getUrl(['record' => $page->getRouteKey()]) : '/admin';
 
