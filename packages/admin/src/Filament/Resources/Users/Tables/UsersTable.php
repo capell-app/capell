@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
 use Filament\Actions\Action;
@@ -18,6 +19,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\BaseFilter;
@@ -27,6 +29,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Schema;
 use Override;
 use Spatie\Permission\Models\Role;
 use STS\FilamentImpersonate\Actions\Impersonate;
@@ -38,6 +41,8 @@ class UsersTable implements TableConfigurator
     {
         // Keep the rendering snapshot on this table, never across requests.
         $scopedRoleIds = null;
+        // Hosts may keep their own users table without Laravel's email_verified_at column.
+        $hasEmailVerifiedAt = self::usersTableHasColumn($table, 'email_verified_at');
 
         return $table
             ->columns([
@@ -59,14 +64,16 @@ class UsersTable implements TableConfigurator
                     ->limit()
                     ->formatStateUsing(static fn (?string $state): string => strip_tags((string) $state))
                     ->toggleable(isToggledHiddenByDefault: true),
-                DateColumn::make('email_verified_at')
-                    ->label(__('capell-admin::table.email_verified_at'))
-                    ->sortable()
-                    ->searchable()
-                    ->size('sm')
-                    ->alignRight()
-                    ->width(0)
-                    ->toggleable(isToggledHiddenByDefault: true),
+                ...($hasEmailVerifiedAt ? [
+                    DateColumn::make('email_verified_at')
+                        ->label(__('capell-admin::table.email_verified_at'))
+                        ->sortable()
+                        ->searchable()
+                        ->size('sm')
+                        ->alignRight()
+                        ->width(0)
+                        ->toggleable(isToggledHiddenByDefault: true),
+                ] : []),
                 DateColumn::make('created_at'),
                 DateColumn::make('updated_at'),
                 ...self::extenderColumns(),
@@ -75,11 +82,13 @@ class UsersTable implements TableConfigurator
                 SelectFilter::make('roles')
                     ->relationship('roles', 'name')
                     ->label(__('capell-admin::table.role')),
-                TernaryFilter::make('email_verified_at')
-                    ->label(__('capell-admin::table.email_verified_at'))
-                    ->trueLabel(__('capell-admin::table.verified'))
-                    ->falseLabel(__('capell-admin::table.unverified'))
-                    ->nullable(),
+                ...($hasEmailVerifiedAt ? [
+                    TernaryFilter::make('email_verified_at')
+                        ->label(__('capell-admin::table.email_verified_at'))
+                        ->trueLabel(__('capell-admin::table.verified'))
+                        ->falseLabel(__('capell-admin::table.unverified'))
+                        ->nullable(),
+                ] : []),
                 ...self::extenderFilters(),
             ])
             ->recordActions([
@@ -148,6 +157,17 @@ class UsersTable implements TableConfigurator
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
             ->emptyStateDescription(__('capell-admin::generic.no_users_description'))
             ->emptyStateIcon('heroicon-o-users');
+    }
+
+    private static function usersTableHasColumn(Table $table, string $column): bool
+    {
+        // Ask the resource the page belongs to: a host may register a replacement users resource with its own model.
+        $livewire = $table->getLivewire();
+        $resource = $livewire instanceof ListRecords ? $livewire::getResource() : UserResource::class;
+        $model = resolve($resource::getModel());
+
+        return $model instanceof Model
+            && Schema::connection($model->getConnectionName())->hasColumn($model->getTable(), $column);
     }
 
     private static function canResendInvitation(Model $record): bool

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 
 use function Pest\Laravel\assertModelExists;
@@ -164,6 +165,37 @@ it('can filter users by verified status', function (): void {
         ->filterTable('email_verified_at', false)
         ->assertCanSeeTableRecords([$unverifiedUser])
         ->assertCanNotSeeTableRecords([$verifiedUser]);
+});
+
+it('lists, searches and sorts users when the host users table has no email_verified_at column', function (): void {
+    $hidden = UserFactory::new()->createOne(['name' => 'Brackenridge']);
+    $found = UserFactory::new()->createOne(['name' => 'Quillfeather']);
+    Schema::table('users', fn ($table) => $table->dropColumn('email_verified_at'));
+
+    // SQLite reads an unknown double-quoted identifier as a string, so a query naming the dropped
+    // column would pass here and fail on MySQL. Assert on the SQL instead.
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    try {
+        Livewire::test(ListUsers::class)
+            ->assertSuccessful()
+            ->assertTableColumnDoesNotExist('email_verified_at')
+            // Searching covers only visible columns, so show every toggleable column first.
+            ->toggleAllTableColumns()
+            ->searchTable('Quillfeather')
+            ->assertCanSeeTableRecords([$found])
+            ->assertCanNotSeeTableRecords([$hidden])
+            ->searchTable('')
+            ->sortTable('name', 'desc')
+            ->assertSuccessful();
+
+        expect(collect($queries)->filter(fn (string $sql): bool => str_contains($sql, 'email_verified_at'))->all())->toBe([]);
+    } finally {
+        Schema::table('users', fn ($table) => $table->timestamp('email_verified_at')->nullable());
+    }
 });
 
 it('distinguishes user assignments from shared role permission editing', function (): void {
