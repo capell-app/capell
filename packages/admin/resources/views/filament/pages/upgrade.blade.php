@@ -30,12 +30,7 @@
                     <h2
                         class="mt-1 text-xl font-semibold text-gray-950 dark:text-white"
                     >
-                        {{
-                            __('capell-admin::generic.current_to_target_version', [
-                                'current' => $this->installedCapellVersion(),
-                                'target' => $this->targetCapellVersion(),
-                            ])
-                        }}
+                        {{ $this->updateStatusHeadline() }}
                     </h2>
                     <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">{{ $this->updateDistanceLabel() }}</p>
                 </div>
@@ -273,41 +268,45 @@
         <section
             class="rounded-lg border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-gray-900"
         >
-            <div class="space-y-3">
-                <div>
-                    <h2
-                        class="text-sm font-semibold text-gray-950 dark:text-white"
-                    >
-                        {{ __('capell-admin::generic.manual_upgrade_command') }}
-                    </h2>
-                    <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
+            <details class="group">
+                <summary
+                    class="cursor-pointer text-sm font-semibold text-gray-950 dark:text-white"
+                >
+                    {{ __('capell-admin::generic.manual_upgrade_command') }}
+                </summary>
+                <div class="mt-3 space-y-3">
+                    <p class="text-sm text-gray-600 dark:text-gray-400">
                         {{ __('capell-admin::generic.manual_upgrade_command_hint') }}
                     </p>
-                </div>
 
-                <dl class="grid gap-3 md:grid-cols-2">
-                    <div>
-                        <dt class="text-xs text-gray-500 dark:text-gray-400">
-                            {{ __('capell-admin::button.preview_changes') }}
-                        </dt>
-                        <dd
-                            class="mt-1 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100"
-                        >
-                            {{ $this->manualUpgradeCommand(dryRun: true) }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-xs text-gray-500 dark:text-gray-400">
-                            {{ __('capell-admin::button.run_safe_update') }}
-                        </dt>
-                        <dd
-                            class="mt-1 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100"
-                        >
-                            {{ $this->manualUpgradeCommand() }}
-                        </dd>
-                    </div>
-                </dl>
-            </div>
+                    <dl class="grid gap-3 md:grid-cols-2">
+                        <div>
+                            <dt
+                                class="text-xs text-gray-500 dark:text-gray-400"
+                            >
+                                {{ __('capell-admin::button.preview_changes') }}
+                            </dt>
+                            <dd
+                                class="mt-1 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100"
+                            >
+                                {{ $this->manualUpgradeCommand(dryRun: true) }}
+                            </dd>
+                        </div>
+                        <div>
+                            <dt
+                                class="text-xs text-gray-500 dark:text-gray-400"
+                            >
+                                {{ __('capell-admin::button.run_safe_update') }}
+                            </dt>
+                            <dd
+                                class="mt-1 overflow-auto rounded-md bg-gray-950 px-3 py-2 font-mono text-xs text-gray-100"
+                            >
+                                {{ $this->manualUpgradeCommand() }}
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </details>
         </section>
 
         <section

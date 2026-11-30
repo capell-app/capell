@@ -44,7 +44,13 @@ final class ManifestContractsCheck extends AbstractDoctorCheck
 
         $warnings = array_filter($results, static fn (array $result): bool => $result['severity'] === 'warning');
 
-        if ($warnings !== []) {
+        // Contract warnings compare what a package's manifest declares with what its providers
+        // register in this process. They are for extension authors, and from a console process
+        // they also report every admin-only or frontend-only contribution that has not booted.
+        // The install summary leaves them out so a first install is not greeted by dozens of
+        // warnings nobody can act on; `capell:doctor --warnings` still lists them, and errors
+        // still fail the install either way.
+        if ($warnings !== [] && ! $installSummary) {
             return new DoctorCheckResultData('Manifest v3 contracts', false, sprintf('%d manifest contract warning(s).', count($warnings)), 'Run php artisan capell:extension-audit.', evidence: ['warning_count' => count($warnings)]);
         }
 

@@ -3,6 +3,15 @@
         class="space-y-6"
         data-testid="capell-site-admin-metrics"
     >
-        @livewire(\Capell\Admin\Filament\Widgets\SiteAdminMetricsOverviewFilamentWidget::class)
+        @if ($this->hasMetrics())
+            @livewire(\Capell\Admin\Filament\Widgets\SiteAdminMetricsOverviewFilamentWidget::class)
+        @else
+            <x-filament::empty-state
+                icon="heroicon-o-chart-bar-square"
+                :heading="__('capell-admin::metrics.empty_heading')"
+                :description="__('capell-admin::metrics.empty_description')"
+                data-testid="capell-site-admin-metrics-empty"
+            />
+        @endif
     </div>
 </x-filament-panels::page>

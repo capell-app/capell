@@ -26,6 +26,14 @@ it('lists block templates', function (): void {
         ->assertCanSeeTableRecords($templates);
 });
 
+it('explains what a block template is when none exist yet', function (): void {
+    Livewire::test(ManageBlockTemplates::class)
+        ->assertSuccessful()
+        ->assertCountTableRecords(0)
+        ->assertSee(__('capell-admin::generic.no_block_templates'))
+        ->assertSee(__('capell-admin::generic.no_block_templates_description'));
+});
+
 it('creates block templates with builder block content', function (): void {
     Livewire::test(ManageBlockTemplates::class)
         ->assertSuccessful()

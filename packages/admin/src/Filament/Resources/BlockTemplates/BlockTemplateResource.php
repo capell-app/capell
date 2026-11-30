@@ -132,6 +132,9 @@ final class BlockTemplateResource extends Resource
                 EditAction::make(),
                 DeleteAction::make(),
             ])
+            ->emptyStateHeading(__('capell-admin::generic.no_block_templates'))
+            ->emptyStateDescription(__('capell-admin::generic.no_block_templates_description'))
+            ->emptyStateIcon('heroicon-o-squares-2x2')
             ->defaultSort('name');
     }
 

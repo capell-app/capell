@@ -114,25 +114,36 @@ class UpgradePage extends Page
 
     public function installedCapellVersion(): string
     {
-        $snapshot = $this->latestAdvisorySnapshot();
-
-        return CapellCore::getInstalledPrettyVersion('capell-app/capell')
-            ?? ($snapshot instanceof UpgradeAdvisorySnapshotData ? $snapshot->capell_version : null)
+        return $this->knownInstalledCapellVersion()
             ?? (string) __('capell-admin::generic.unknown');
     }
 
     public function targetCapellVersion(): string
     {
-        $coreNotice = collect($this->updateNotices())
-            ->merge($this->securityAdvisories())
-            ->merge($this->bugAdvisories())
-            ->first(fn (array $notice): bool => in_array('capell-app/capell', $this->noticeComposerNames($notice), true));
+        return $this->coreUpdateTargetVersion()
+            ?? (string) __('capell-admin::generic.no_core_update_target');
+    }
 
-        if (is_array($coreNotice)) {
-            return $this->noticeRecommendedVersion($coreNotice);
+    /**
+     * One plain sentence for the top of the page: what is installed, and whether Capell knows of anything newer.
+     */
+    public function updateStatusHeadline(): string
+    {
+        $installed = $this->knownInstalledCapellVersion();
+        $target = $this->coreUpdateTargetVersion();
+
+        if ($target !== null) {
+            return (string) __($installed === null ? 'capell-admin::generic.update_status_available_unknown_installed' : 'capell-admin::generic.update_status_available', [
+                'current' => $installed,
+                'target' => $target,
+            ]);
         }
 
-        return (string) __('capell-admin::generic.no_core_update_target');
+        if ($installed === null) {
+            return (string) __('capell-admin::generic.update_status_not_checked');
+        }
+
+        return (string) __('capell-admin::generic.update_status_up_to_date', ['current' => $installed]);
     }
 
     public function updateDistanceLabel(): string
@@ -536,6 +547,24 @@ class UpgradePage extends Page
                 ->modalDescription(__('capell-admin::generic.upgrade_confirm_description'))
                 ->action(fn (): null => $this->runUpgrade(dryRun: false)),
         ];
+    }
+
+    private function knownInstalledCapellVersion(): ?string
+    {
+        $snapshot = $this->latestAdvisorySnapshot();
+
+        return CapellCore::getInstalledPrettyVersion('capell-app/capell')
+            ?? ($snapshot instanceof UpgradeAdvisorySnapshotData ? $snapshot->capell_version : null);
+    }
+
+    private function coreUpdateTargetVersion(): ?string
+    {
+        $coreNotice = collect($this->updateNotices())
+            ->merge($this->securityAdvisories())
+            ->merge($this->bugAdvisories())
+            ->first(fn (array $notice): bool => in_array('capell-app/capell', $this->noticeComposerNames($notice), true));
+
+        return is_array($coreNotice) ? $this->noticeRecommendedVersion($coreNotice) : null;
     }
 
     private function runUpgrade(bool $dryRun): null

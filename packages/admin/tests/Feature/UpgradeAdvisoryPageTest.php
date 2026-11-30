@@ -337,6 +337,7 @@ it('summarises mixed upgrade notices and derives operator commands', function ()
 
     expect($page->latestAdvisorySnapshot()?->capell_version)->toBe('4.2.0')
         ->and($page->targetCapellVersion())->toBe('5.0.0')
+        ->and($page->updateStatusHeadline())->toContain('5.0.0')
         ->and($page->updateSummaryCounts())->toMatchArray([
             'security' => 1,
             'bugfix' => 1,
@@ -394,6 +395,7 @@ it('uses safe fallback values for missing or malformed advisory data', function 
     expect($page->latestAdvisorySnapshot()?->updates)->toBe([])
         ->and($page->updateNotices())->toBe([])
         ->and($page->targetCapellVersion())->toBe(__('capell-admin::generic.no_core_update_target'))
+        ->and($page->updateStatusHeadline())->not->toContain(__('capell-admin::generic.unknown'))->not->toContain(__('capell-admin::generic.no_core_update_target'))
         ->and($page->updateDistanceLabel())->toBe(__('capell-admin::generic.update_distance_unknown'))
         ->and($page->noticeComposerNames($noticeWithoutPackages))->toBe([])
         ->and($page->noticeComposerNamesLabel($noticeWithoutPackages))->toBe(__('capell-admin::generic.unknown'))
