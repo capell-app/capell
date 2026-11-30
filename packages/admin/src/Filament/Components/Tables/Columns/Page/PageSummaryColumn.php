@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Tables\Columns\Page;
 
+use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -79,6 +80,10 @@ class PageSummaryColumn extends TextColumn
 
     private function urlMarkup(Page $page): string
     {
+        if (! AdminSettings::instance()->show_page_list_urls) {
+            return '';
+        }
+
         $pageUrl = $this->pageUrl($page);
 
         if (! $pageUrl instanceof PageUrl) {

@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Actions\Table\ReplicatePageAction;
 use Capell\Admin\Filament\Components\Tables\Actions\VisitUrlAction;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Contracts\Pageable;
@@ -773,4 +774,29 @@ it('can replicate page', function (): void {
     assertDatabaseHas('pages', [
         'name' => $page->name . ' (2)',
     ]);
+});
+
+it('hides the URL line under each page title when the admin setting turns it off', function (): void {
+    $site = Site::factory()
+        ->withTranslations(siteDomainData: ['scheme' => 'https', 'domain' => 'example.test', 'path' => null])
+        ->createOne();
+    $page = Page::factory()->site($site)->withTranslations()->createOne(['name' => 'Welcome page']);
+    $page->pageUrls()->whereNull('type')->update(['url' => '/welcome-line']);
+
+    $summaryText = static function (): string {
+        $html = Livewire::test(ListPages::class)->assertSuccessful()->html();
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+
+        return collect($document->querySelectorAll('.capell-page-summary'))
+            ->map(fn (Element $summary): string => $summary->textContent ?? '')
+            ->first(fn (string $text): bool => str_contains($text, 'Welcome page')) ?? '';
+    };
+
+    expect($summaryText())->toContain('/welcome-line');
+
+    $settings = AdminSettings::instance();
+    $settings->show_page_list_urls = false;
+    $settings->save();
+
+    expect($summaryText())->toContain('Welcome page')->not->toContain('/welcome-line');
 });

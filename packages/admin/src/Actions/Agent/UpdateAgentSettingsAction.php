@@ -34,6 +34,7 @@ final class UpdateAgentSettingsAction
             'show_configurator_path_hints' => 'sometimes|boolean',
             'hide_info_banner' => 'sometimes|boolean',
             'show_resource_statistics' => 'sometimes|boolean',
+            'show_page_list_urls' => 'sometimes|boolean',
             'enable_activity_timeline' => 'sometimes|boolean',
             'enable_header_navigation_tree' => 'sometimes|boolean',
             'my_work_queue_limit' => 'sometimes|integer|min:1|max:100',
