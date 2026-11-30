@@ -5,7 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Filament\Resources\Users\Tables\UsersTable;
-use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Tests\Fixtures\Users\HostMember;
+use Capell\Admin\Tests\Fixtures\Users\ListHostMembers;
 use Capell\Core\Database\Factories\RoleFactory;
 use Capell\Core\Database\Factories\UserFactory;
 use Capell\Tests\Fixtures\Models\User;
@@ -20,7 +21,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
-use Override;
 
 use function Pest\Laravel\assertModelExists;
 use function Pest\Laravel\assertModelMissing;
@@ -311,29 +311,3 @@ it('rechecks role scope and policy at submission after row visibility was cached
         Role::setAllGlobalScopes($originalScopes);
     }
 })->with(['scope', 'policy']);
-
-final class HostMember extends User
-{
-    protected $table = 'host_members';
-}
-
-final class HostMemberResource extends UserResource
-{
-    // Served from the users routes the host's panel already registers.
-    protected static ?string $slug = 'users';
-
-    #[Override]
-    public static function getModel(): string
-    {
-        return HostMember::class;
-    }
-}
-
-final class ListHostMembers extends ListUsers
-{
-    #[Override]
-    public static function getResource(): string
-    {
-        return HostMemberResource::class;
-    }
-}
