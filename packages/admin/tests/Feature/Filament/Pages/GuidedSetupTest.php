@@ -35,6 +35,11 @@ use Capell\Core\ThemeStudio\Data\ThemePresetData;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\FirstRun\GuidedSetupFixtureNavigationRenderer;
+use Filament\Actions\Action;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -133,12 +138,18 @@ it('tells the person where to carry on after skipping, with a link to the site s
 
     Livewire::test(GuidedSetup::class)->call('skip');
 
-    $notification = collect(session('filament.notifications'))->last();
-    $actions = collect($notification['actions'] ?? []);
+    // Read the sent notification the way Filament's own assertNotified() does.
+    resolve(NotificationMailbox::class)->flush();
+    $inbox = new Notifications;
+    $inbox->mount();
+    $inbox->pullNotifications();
 
-    expect($notification['title'] ?? null)->toBe(__('capell-admin::setup.skipped'))
-        ->and($actions->pluck('url')->all())->toContain(SiteResource::getUrl('edit', ['record' => $site]))
-        ->and($actions->pluck('label')->all())->toContain(__('capell-admin::dashboard.first_run_task_site_action'));
+    $notification = $inbox->notifications->first(fn (Notification $sent): bool => $sent->getTitle() === __('capell-admin::setup.skipped'));
+    $actions = collect($notification?->getActions() ?? []);
+
+    expect($notification)->not->toBeNull()
+        ->and($actions->map(fn (Action $action): ?string => $action->getUrl())->all())->toContain(SiteResource::getUrl('edit', ['record' => $site]))
+        ->and($actions->map(fn (Action $action): Htmlable|string|null => $action->getLabel())->all())->toContain(__('capell-admin::dashboard.first_run_task_site_action'));
 });
 
 it('offers installed page sets, defaults to the install suite and counts the chosen pages', function (): void {
