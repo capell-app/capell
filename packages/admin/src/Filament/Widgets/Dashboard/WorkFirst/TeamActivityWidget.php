@@ -6,14 +6,22 @@ namespace Capell\Admin\Filament\Widgets\Dashboard\WorkFirst;
 
 use Capell\Admin\Actions\Dashboard\BuildWorkFirstActivityAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
+use Capell\Admin\Contracts\DashboardReports\ActivityTrailQueryProvider;
 use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasStableDashboardOrder;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
+use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Translation;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Widgets\Widget;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Override;
@@ -41,7 +49,8 @@ final class TeamActivityWidget extends Widget implements CapellFilamentWidgetCon
 
         $evaluator = resolve(DashboardSiteEvaluator::class);
 
-        return collect($evaluator->siteIds($actor))->contains(fn (int $siteId): bool => $evaluator->allows($actor, $siteId, fn (): bool => Gate::forUser($actor)->allows('viewAny', Activity::class)));
+        return collect($evaluator->siteIds($actor))->contains(fn (int $siteId): bool => $evaluator->allows($actor, $siteId, fn (): bool => Gate::forUser($actor)->allows('viewAny', Activity::class)))
+            && self::teammateHasChangedContent($actor);
     }
 
     /** @return list<DashboardActivityItemData> */
@@ -74,6 +83,26 @@ final class TeamActivityWidget extends Widget implements CapellFilamentWidgetCon
     public function activityUrl(): string
     {
         return ActivityResource::getUrl();
+    }
+
+    /**
+     * A site run by one person, or one where nobody else has changed a page yet,
+     * has no team activity to show, so the panel stays off the dashboard.
+     */
+    private static function teammateHasChangedContent(Authenticatable $actor): bool
+    {
+        $query = resolve(ActivityPageAccess::class)->scope(SiteAccess::forActor($actor)->scope(resolve(ActivityTrailQueryProvider::class)->build()), $actor)
+            ->whereNotNull('causer_id')
+            ->whereIn('event', ['created', 'updated', 'deleted'])
+            ->whereIn('subject_type', [(new Page)->getMorphClass(), (new Translation)->getMorphClass()]);
+
+        if ($actor instanceof Model) {
+            $query->whereNot(fn (Builder $own): Builder => $own
+                ->where('causer_type', $actor->getMorphClass())
+                ->where('causer_id', $actor->getKey()));
+        }
+
+        return $query->exists();
     }
 
     private function scopeKey(): string

@@ -67,14 +67,15 @@ it('compares deadline instants across different site time zones and ignores inva
 
 it('retains displayed activity while more than a hundred newer groups await confirmation', function (): void {
     $this->actingAsAdmin();
-    $actor = $this->authenticatedUser();
+    // Team activity is shown once someone other than the viewer has changed a page.
+    $teammate = $this->createUserWithRole(['super_admin']);
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $page = Page::withoutEvents(fn () => Page::factory()->create());
     Activity::query()->delete();
     $attributes = [
         'log_name' => 'default', 'description' => 'updated', 'event' => 'updated',
         'subject_type' => $page->getMorphClass(), 'subject_id' => $page->id,
-        'causer_type' => $actor->getMorphClass(), 'causer_id' => $actor->id,
+        'causer_type' => $teammate->getMorphClass(), 'causer_id' => $teammate->getKey(),
         'properties' => ['attributes' => ['name' => 'Changed']],
     ];
     Activity::query()->create([...$attributes, 'created_at' => now()->subDays(5)]);

@@ -85,8 +85,43 @@ it('groups repeated human content changes while excluding system and irrelevant 
     expect(BuildWorkFirstActivityAction::run($actor, $page->site_id, $language->code))->toHaveCount(1)
         ->and(BuildWorkFirstActivityAction::run($actor, $page->site_id, 'missing-language'))->toBe([]);
     config()->set('capell-admin.dashboard.work_first.enabled', true);
+    recordTeammatePageChange($other);
     Livewire::test(TeamActivityWidget::class, ['pageFilters' => ['site_id' => $page->site_id]])
         ->assertOk()->assertSee($page->name)->assertSee('2 changes grouped');
+});
+
+function recordTeammatePageChange(Page $page): void
+{
+    $teammate = test()->createUserWithRole('super_admin');
+    Activity::query()->create([
+        'log_name' => 'default', 'description' => 'updated', 'event' => 'updated',
+        'subject_type' => $page->getMorphClass(), 'subject_id' => $page->id,
+        'causer_type' => $teammate->getMorphClass(), 'causer_id' => $teammate->id,
+        'properties' => ['attributes' => ['name' => 'Changed'], 'old' => ['name' => 'Previous']],
+        'created_at' => now(),
+    ]);
+}
+
+it('leaves team activity off the dashboard until someone else has changed a page', function (): void {
+    $this->actingAsAdmin();
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
+    $actor = $this->authenticatedUser();
+    $page = Page::withoutEvents(fn () => Page::factory()->create());
+    Activity::query()->delete();
+
+    expect(TeamActivityWidget::canView())->toBeFalse();
+
+    Activity::query()->create([
+        'log_name' => 'default', 'description' => 'updated', 'event' => 'updated',
+        'subject_type' => $page->getMorphClass(), 'subject_id' => $page->id,
+        'causer_type' => $actor->getMorphClass(), 'causer_id' => $actor->id,
+        'properties' => ['attributes' => ['name' => 'Changed'], 'old' => ['name' => 'Previous']],
+        'created_at' => now(),
+    ]);
+    expect(TeamActivityWidget::canView())->toBeFalse();
+
+    recordTeammatePageChange($page);
+    expect(TeamActivityWidget::canView())->toBeTrue();
 });
 
 it('does not fetch publishing or activity data when their widget switches are off', function (): void {

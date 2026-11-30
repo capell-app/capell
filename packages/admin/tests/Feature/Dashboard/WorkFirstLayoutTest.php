@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PublishingHealthWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\UrgentSummaryWidget;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
@@ -102,7 +103,7 @@ it('does not save a changed layout when editing is cancelled', function (): void
 });
 
 it('keeps publishing blockers self-contained when attention is hidden', function (): void {
-    test()->actingAsAdmin();
+    $this->actingAsDeveloper();
     Site::factory()->createOne();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
@@ -203,4 +204,16 @@ it('applies class switches before visibility checks and preserves saved extensio
     $state = collect(new ReflectionMethod($restored, 'layoutFormState')->invoke($restored))->keyBy('key');
     expect($restored->getWidgets())->toContain(WorkFirstMetadataFixtureWidget::class)
         ->and($state->get(WorkFirstMetadataFixtureWidget::class)['visible'])->toBeTrue();
+});
+
+it('leaves publishing health out of a new dashboard but keeps it on offer in Edit dashboard', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
+    $dashboard = new CapellDashboard;
+    $ordered = new ReflectionMethod($dashboard, 'workFirstOrderedWidgets')->invoke($dashboard, $dashboard->getWidgets());
+    $offered = new ReflectionMethod($dashboard, 'layoutWidgetKeys')->invoke($dashboard);
+
+    expect($ordered)->not->toContain(PublishingHealthWidget::class)
+        ->and($offered)->toContain(PublishingHealthWidget::class);
 });
