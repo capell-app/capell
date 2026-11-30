@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'title' => 'Set up your site',
     'skip' => 'Skip for now',
-    'skipped' => 'Setup skipped. You can set the site up from the dashboard whenever you are ready.',
+    'skipped' => 'Setup skipped. Carry on setting up your site from its settings whenever you are ready.',
     'step_business' => 'What kind of business?',
     'business_help' => 'This picks the pages and wording you start with. You can change every page afterwards.',
     'site_name' => 'Site name',

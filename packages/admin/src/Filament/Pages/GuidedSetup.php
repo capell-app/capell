@@ -344,7 +344,17 @@ class GuidedSetup extends FilamentPage
             return;
         }
 
-        Notification::make()->success()->title((string) __('capell-admin::setup.skipped'))->send();
+        // Skipping closes the wizard for good, so the notice says where the setup carries on: the site's settings.
+        Notification::make()
+            ->success()
+            ->title((string) __('capell-admin::setup.skipped'))
+            ->actions([
+                Action::make('openSiteSettings')
+                    ->label((string) __('capell-admin::dashboard.first_run_task_site_action'))
+                    ->url(SiteResource::getUrl('edit', ['record' => $this->site()])),
+            ])
+            ->persistent()
+            ->send();
 
         $this->redirect(CapellDashboard::getUrl(), navigate: false);
     }
