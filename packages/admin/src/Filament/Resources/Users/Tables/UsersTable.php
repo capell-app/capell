@@ -19,6 +19,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\BaseFilter;
@@ -41,7 +42,7 @@ class UsersTable implements TableConfigurator
         // Keep the rendering snapshot on this table, never across requests.
         $scopedRoleIds = null;
         // Hosts may keep their own users table without Laravel's email_verified_at column.
-        $hasEmailVerifiedAt = self::usersTableHasColumn('email_verified_at');
+        $hasEmailVerifiedAt = self::usersTableHasColumn($table, 'email_verified_at');
 
         return $table
             ->columns([
@@ -158,9 +159,12 @@ class UsersTable implements TableConfigurator
             ->emptyStateIcon('heroicon-o-users');
     }
 
-    private static function usersTableHasColumn(string $column): bool
+    private static function usersTableHasColumn(Table $table, string $column): bool
     {
-        $model = resolve(UserResource::getModel());
+        // Ask the resource the page belongs to: a host may register a replacement users resource with its own model.
+        $livewire = $table->getLivewire();
+        $resource = $livewire instanceof ListRecords ? $livewire::getResource() : UserResource::class;
+        $model = resolve($resource::getModel());
 
         return $model instanceof Model
             && Schema::connection($model->getConnectionName())->hasColumn($model->getTable(), $column);
