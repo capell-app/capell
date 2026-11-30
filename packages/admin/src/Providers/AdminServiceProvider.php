@@ -228,6 +228,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\HomePageBlueprintIntercep
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\MaintenancePageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
+use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
 use Capell\Admin\Support\Makers\AdminConfiguratorMaker;
@@ -243,6 +244,7 @@ use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
+use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Support\Properties\PropertyConstraintPageAuthoringValidator;
 use Capell\Admin\Support\ProvenanceRouteCollection;
@@ -348,6 +350,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 
+use function Livewire\after;
 use function Livewire\before;
 
 use Livewire\Component as LivewireComponent;
@@ -589,6 +592,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(DashboardFilamentWidgetRegistry::class);
         $this->app->singleton(MarketingStudioActionRegistry::class);
         $this->app->singleton(UserMenuItemRegistry::class);
+        $this->app->singleton(ResourcePageViewRegistry::class);
         $this->app->singleton(AdminWorkspaceRegistry::class);
         $this->app->singleton(AdminWorkspacePreferenceStore::class);
         $this->app->scoped(AdminWorkspaceNavigator::class);
@@ -745,6 +749,17 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
         on('flush-state', static function (): void {
             resolve(InstalledPanelRuntime::class)->forgetReplayedRoute();
+        });
+        // A host's replacement page view, applied once the page's own mount() or hydrate() has run.
+        after('mount', static function (mixed $component): void {
+            ReplaceResourcePageView::apply($component);
+        });
+        after('hydrate', static function (mixed $component): void {
+            ReplaceResourcePageView::apply($component);
+        });
+        // A lazy page runs its mount() as a call, after hydration; reapply once each call finishes.
+        on('call', static fn (mixed $component): Closure => static function () use ($component): void {
+            ReplaceResourcePageView::apply($component);
         });
 
         BaseFileUpload::configureUsing(

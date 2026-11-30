@@ -140,6 +140,16 @@ CapellAdmin::registerUserMenuItem(
 
 See [User Menu Registry](../../packages/admin/docs/user-menu-registry.md) for the full API, badge rules, and translated package examples.
 
+## Replacing a Page's View
+
+A host application can render its own Blade view in place of a Capell or package page's view. The page keeps its authorisation, record loading, actions and saving:
+
+```php
+CapellAdmin::replacePageView(ViewShopOrder::class, 'admin.orders.show');
+```
+
+See [Replacing a page's view](../../packages/admin/docs/resource-page-views.md) for the rules.
+
 ## Welcome Tour Steps
 
 Packages can add onboarding steps to the Capell admin welcome tour:

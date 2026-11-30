@@ -27,6 +27,7 @@ use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\LivewireRouteComponentClass;
 use Capell\Admin\Support\MarketingStudio\MarketingStudioActionRegistry;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
+use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\Reports\ReportRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
@@ -222,6 +223,7 @@ final class SingletonLifetimeInventory
             DashboardFilamentWidgetRegistry::class => self::boot('Dashboard widgets are package boot registrations.'),
             MarketingStudioActionRegistry::class => self::boot('Marketing actions are package boot registrations.'),
             UserMenuItemRegistry::class => self::boot('User menu definitions are package boot registrations; resolution is scoped.'),
+            ResourcePageViewRegistry::class => self::boot('Host page view replacements are registered once in service provider boot and only read per request.'),
             OverviewStatRegistry::class => self::boot('Overview stats are package boot registrations.'),
             AdminBridgeRegistry::class => self::boot('Admin bridge contributions are package boot registrations.'),
             AdminRuntimeActivator::class => self::boot('Admin activation transitions once per worker and materializes only boot-lifetime registrations.'),
