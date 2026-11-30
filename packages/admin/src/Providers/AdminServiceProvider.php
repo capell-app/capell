@@ -350,6 +350,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 
+use function Livewire\after;
 use function Livewire\before;
 
 use Livewire\Component as LivewireComponent;
@@ -517,7 +518,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             resolve(InstalledPanelRuntime::class)->reconcileMatchedRoute($event->route);
         });
         Livewire::addPersistentMiddleware([EnsureInstalledPanelAvailable::class]);
-        Livewire::componentHook(ReplaceResourcePageView::class);
         $this->app->make(Dispatcher::class)->listen(InstalledRuntimeRefreshed::class, static function (InstalledRuntimeRefreshed $event): void {
             foreach (Filament::getPanels() as $panel) {
                 if ($panel->hasPlugin(CapellAdminPlugin::ID)) {
@@ -749,6 +749,13 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
         on('flush-state', static function (): void {
             resolve(InstalledPanelRuntime::class)->forgetReplayedRoute();
+        });
+        // A host's replacement page view, applied once the page's own mount() or hydrate() has run.
+        after('mount', static function (mixed $component): void {
+            ReplaceResourcePageView::apply($component);
+        });
+        after('hydrate', static function (mixed $component): void {
+            ReplaceResourcePageView::apply($component);
         });
 
         BaseFileUpload::configureUsing(

@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Pages\SitemapPage;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Tests\Fixtures\Filament\Pages\PageRenderingItsOwnView;
+use Capell\Admin\Tests\Fixtures\Filament\Pages\PageSettingItsViewOnMount;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Support\SiteScopedUserFactory;
 use Capell\Core\Database\Factories\UserFactory;
@@ -76,13 +77,17 @@ it('keeps refusing a save once the actor loses the permission after the page loa
     $target = SiteScopedUserFactory::create($site);
     test()->actingAs($actor);
 
-    $page = Livewire::test(EditUser::class, ['record' => $target->getKey()])->assertSeeHtml('data-host-edit-user');
+    $page = Livewire::test(EditUser::class, ['record' => $target->getKey()])
+        ->assertSeeHtml('data-host-edit-user')
+        ->fillForm(['name' => 'Not Saved', 'email' => $target->email])
+        ->assertHasNoFormErrors()
+        ->assertSeeHtml('data-host-edit-user');
 
     PermissionTeamContext::run($site->getKey(), static fn (): mixed => $actor->revokePermissionTo('update_user'));
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
-    // Capell resolves the record again on the update and its scope no longer reaches the user.
-    $page->fillForm(['name' => 'Not Saved', 'email' => $target->email])->call('save')->assertNotFound();
+    // Save is the first request after the revocation, against a snapshot the page accepted.
+    $page->call('save')->assertForbidden();
 
     expect($target->fresh()?->name)->not->toBe('Not Saved');
 });
@@ -155,6 +160,22 @@ it('matches a page registered with a leading backslash or different letter case'
     'leading backslash' => '\\' . EditUser::class,
     'lower case' => strtolower(EditUser::class),
 ]);
+
+it('keeps the replacement when the page sets its own view on mount and on update', function (): void {
+    test()->actingAsAdmin();
+    CapellAdmin::replacePageView(PageSettingItsViewOnMount::class, 'host-admin::host-simple-page');
+
+    Livewire::test(PageSettingItsViewOnMount::class)
+        ->assertSeeHtml('data-host-simple-page')
+        ->call('refresh')
+        ->assertSee('Host page, refreshed 1 times');
+
+    resolve(ResourcePageViewRegistry::class)->forget(PageSettingItsViewOnMount::class);
+});
+
+it('refuses an empty panel name rather than replacing the view in every panel', function (): void {
+    CapellAdmin::replacePageView(EditUser::class, 'host-admin::host-edit-user', panel: '');
+})->throws(ResourcePageViewReplacementException::class, 'is empty');
 
 it('refuses a page that renders a view of its own choosing', function (): void {
     CapellAdmin::replacePageView(PageRenderingItsOwnView::class, 'host-admin::host-edit-user');

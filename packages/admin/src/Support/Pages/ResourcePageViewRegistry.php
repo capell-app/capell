@@ -36,6 +36,8 @@ final class ResourcePageViewRegistry
             throw_if($declaringClass !== BasePage::class, ResourcePageViewReplacementException::rendersItsOwnView($page, $declaringClass, $method));
         }
 
+        throw_if($panel === '', ResourcePageViewReplacementException::emptyPanel($page));
+
         // Lookups use the class name PHP reports at runtime, so store that spelling.
         $page = new ReflectionClass($page)->getName();
 
