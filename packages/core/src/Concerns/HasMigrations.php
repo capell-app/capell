@@ -107,6 +107,8 @@ trait HasMigrations
             '2026_11_19_000010_create_capell_host_load_rollups_table',
             '2026_11_22_000010_store_asset_attachment_keys_as_text',
             '2026_11_29_000010_create_activity_source_days_table',
+            '2026_11_29_000020_create_activity_subject_days_table',
+            '2026_11_29_000030_add_collection_started_at_to_metric_collection_runs_table',
         ];
     }
 

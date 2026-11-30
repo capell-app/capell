@@ -3,6 +3,11 @@
 declare(strict_types=1);
 
 use Capell\Core\Support\Activity\ActivityMaintenanceLock;
+use Capell\Core\Support\Database\DatabasePlatformRegistry;
+use Capell\Core\Support\Database\Platforms\MariaDbDatabasePlatform;
+use Capell\Core\Support\Database\Platforms\MySqlDatabasePlatform;
+use Capell\Core\Support\Database\Platforms\PostgresDatabasePlatform;
+use Capell\Core\Support\Database\Platforms\SqliteDatabasePlatform;
 use Illuminate\Cache\CacheServiceProvider;
 use Illuminate\Config\Repository;
 use Illuminate\Database\Capsule\Manager as Capsule;
@@ -29,7 +34,10 @@ Facade::setFacadeApplication($app);
 $capsule = new Capsule;
 $capsule->addConnection(json_decode((string) file_get_contents($connectionPath), true, flags: JSON_THROW_ON_ERROR), 'activity');
 
-new ActivityMaintenanceLock(0, $capsule->getConnection('activity'))->run(static function () use ($readyPath, $releasePath): void {
+// No Capell application boots here, so the database platforms are given rather than resolved.
+$platforms = new DatabasePlatformRegistry([new MySqlDatabasePlatform, new MariaDbDatabasePlatform, new SqliteDatabasePlatform, new PostgresDatabasePlatform]);
+
+new ActivityMaintenanceLock(0, $capsule->getConnection('activity'), $platforms)->run(static function () use ($readyPath, $releasePath): void {
     touch($readyPath);
     // A ceiling, so a parent that failed cannot leave this process behind.
     $until = hrtime(true) + 60_000_000_000;

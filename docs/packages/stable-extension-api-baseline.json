@@ -361,7 +361,9 @@
         "2026_11_15_000020_add_claim_tokens_to_capell_idempotency_keys_table.php",
         "2026_11_19_000010_create_capell_host_load_rollups_table.php",
         "2026_11_22_000010_store_asset_attachment_keys_as_text.php",
-        "2026_11_29_000010_create_activity_source_days_table.php"
+        "2026_11_29_000010_create_activity_source_days_table.php",
+        "2026_11_29_000020_create_activity_subject_days_table.php",
+        "2026_11_29_000030_add_collection_started_at_to_metric_collection_runs_table.php"
     ],
     "configKeys": []
 }

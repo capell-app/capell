@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Activity;
 
+use Capell\Core\Enums\Database\DatabaseFamily;
+use Capell\Core\Exceptions\UnsupportedDatabaseDriver;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Support\Database\DatabasePlatformRegistry;
+use Capell\Core\Support\Database\QueryDialects\SessionLockStatements;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Container\Container;
@@ -60,6 +64,7 @@ final class ActivityMaintenanceLock
     public function __construct(
         private readonly int $waitSeconds = 15 * 60,
         private readonly ?ConnectionInterface $connection = null,
+        private readonly ?DatabasePlatformRegistry $platforms = null,
     ) {}
 
     /**
@@ -119,18 +124,18 @@ final class ActivityMaintenanceLock
     public function heldForSeconds(): ?int
     {
         $connection = $this->connection();
-        $seconds = match ($connection->getDriverName()) {
+        $seconds = match ($this->family($connection)) {
             // The lock's own connection runs nothing once it holds the lock, so its idle time is
             // how long it has held it.
-            'mysql', 'mariadb' => data_get($connection->selectOne('SELECT p.TIME AS seconds FROM information_schema.PROCESSLIST p WHERE p.ID = IS_USED_LOCK(?)', [$this->lockName($connection)], useReadPdo: false), 'seconds'),
+            DatabaseFamily::MySql, DatabaseFamily::MariaDb => data_get($connection->selectOne(SessionLockStatements::MYSQL_HOLDER_IDLE_SECONDS, [$this->lockName($connection)], useReadPdo: false), 'seconds'),
             // The lock's own connection opens just to hold it.
-            'pgsql' => data_get($connection->selectOne(
-                "SELECT CAST(EXTRACT(EPOCH FROM now() - a.backend_start) AS integer) AS seconds FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid WHERE l.locktype = 'advisory' AND l.classid = 0 AND l.objid = ? AND l.objsubid = 1 AND l.granted",
+            DatabaseFamily::PostgreSql => data_get($connection->selectOne(
+                SessionLockStatements::POSTGRES_HOLDER_SECONDS,
                 [crc32(self::NAME)],
                 useReadPdo: false,
             ), 'seconds'),
-            'sqlite' => $this->fileHeldForSeconds($connection),
-            default => null,
+            DatabaseFamily::Sqlite => $this->fileHeldForSeconds($connection),
+            null => null,
         };
 
         return is_numeric($seconds) ? (int) $seconds : null;
@@ -164,7 +169,7 @@ final class ActivityMaintenanceLock
      */
     private function lockFile(Connection $connection): ?string
     {
-        foreach ($connection->select('PRAGMA database_list') as $database) {
+        foreach ($connection->select(SessionLockStatements::SQLITE_DATABASE_FILES) as $database) {
             if (data_get($database, 'name') === 'main') {
                 $file = (string) data_get($database, 'file');
 
@@ -186,17 +191,16 @@ final class ActivityMaintenanceLock
         $config = $connection->getConfig();
         $except = ['read', 'write', 'sticky'];
 
-        if ($connection->getDriverName() === 'pgsql') {
-            $direct = $config['direct'] ?? null;
+        // Only PostgreSQL connections declare a pooler and its direct endpoint.
+        $direct = $config['direct'] ?? null;
 
-            if (is_array($direct) && $direct !== []) {
-                // A transaction pooler hands each statement to any server session, so a session
-                // lock is taken on the direct endpoint, past the pooler.
-                $config = array_merge($config, $this->single($direct, 'direct endpoints'));
-                $except = [...$except, 'direct', 'pooled', 'connect_via_database', 'connect_via_port'];
-            } elseif (($config['pooled'] ?? false) === true) {
-                throw new RuntimeException('The activity rollup and prunes must run one at a time, which a lock taken through a transaction pooler such as PgBouncer cannot guarantee. Nothing was changed. Give the database connection a direct endpoint.');
-            }
+        if (is_array($direct) && $direct !== []) {
+            // A transaction pooler hands each statement to any server session, so a session lock
+            // is taken on the direct endpoint, past the pooler.
+            $config = array_merge($config, $this->single($direct, 'direct endpoints'));
+            $except = [...$except, 'direct', 'pooled', 'connect_via_database', 'connect_via_port'];
+        } elseif (($config['pooled'] ?? false) === true) {
+            throw new RuntimeException('The activity rollup and prunes must run one at a time, which a lock taken through a transaction pooler such as PgBouncer cannot guarantee. Nothing was changed. Give the database connection a direct endpoint.');
         }
 
         $write = $config['write'] ?? null;
@@ -251,35 +255,51 @@ final class ActivityMaintenanceLock
      */
     private function acquire(Connection $connection): ?array
     {
-        return match ($connection->getDriverName()) {
-            'mysql', 'mariadb' => $this->acquireNamed($connection),
-            'pgsql' => $this->acquireAdvisory($connection),
-            'sqlite' => $this->acquireFile($connection),
-            default => throw new RuntimeException(sprintf('The activity rollup and prunes must run one at a time, which a %s database cannot guarantee, so nothing was changed.', $connection->getDriverName())),
+        // Settings that could let two runs each hold a lock are refused before anything connects.
+        $config = $this->lockConfig($connection);
+
+        return match ($this->family($connection)) {
+            DatabaseFamily::MySql, DatabaseFamily::MariaDb => $this->acquireNamed($connection, $config),
+            DatabaseFamily::PostgreSql => $this->acquireAdvisory($connection, $config),
+            DatabaseFamily::Sqlite => $this->acquireFile($connection),
+            null => throw new RuntimeException('The activity rollup and prunes must run one at a time, which this database cannot guarantee, so nothing was changed.'),
         };
     }
 
-    /** @return array{0: Closure(): bool, 1: Closure(): bool}|null */
-    private function acquireNamed(Connection $connection): ?array
+    /** The connection's database family, or null for a database Capell has no platform for. */
+    private function family(Connection $connection): ?DatabaseFamily
+    {
+        try {
+            return ($this->platforms ?? resolve(DatabasePlatformRegistry::class))->for($connection)->family();
+        } catch (UnsupportedDatabaseDriver) {
+            return null;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @return array{0: Closure(): bool, 1: Closure(): bool}|null
+     */
+    private function acquireNamed(Connection $connection, array $config): ?array
     {
         $name = $this->lockName($connection);
-        $lock = $this->ownConnection($connection);
+        $lock = $this->ownConnection($connection, $config);
         // The connection stays idle while the work runs, so the server must not close it first.
         // The lock lives exactly as long as this session.
-        $lock->statement('SET SESSION wait_timeout = 86400');
+        $lock->statement(SessionLockStatements::MYSQL_KEEP_IDLE_SESSION);
 
-        if ((int) data_get($lock->selectOne('SELECT GET_LOCK(?, ?) AS acquired', [$name, $this->waitSeconds], useReadPdo: false), 'acquired') !== 1) {
+        if ((int) data_get($lock->selectOne(SessionLockStatements::MYSQL_ACQUIRE, [$name, $this->waitSeconds], useReadPdo: false), 'acquired') !== 1) {
             $lock->disconnect();
 
             return null;
         }
 
-        $holder = (int) data_get($lock->selectOne('SELECT CONNECTION_ID() AS id', useReadPdo: false), 'id');
+        $holder = (int) data_get($lock->selectOne(SessionLockStatements::MYSQL_SESSION_ID, useReadPdo: false), 'id');
 
         return [
             static function () use ($lock, $name): bool {
                 try {
-                    return (int) data_get($lock->selectOne('SELECT RELEASE_LOCK(?) AS released', [$name], useReadPdo: false), 'released') === 1;
+                    return (int) data_get($lock->selectOne(SessionLockStatements::MYSQL_RELEASE, [$name], useReadPdo: false), 'released') === 1;
                 } finally {
                     $lock->disconnect();
                 }
@@ -288,7 +308,7 @@ final class ActivityMaintenanceLock
             // time says how long it has held the lock.
             static function () use ($connection, $name, $holder): bool {
                 try {
-                    return (int) data_get($connection->selectOne('SELECT IS_USED_LOCK(?) AS holder', [$name], useReadPdo: false), 'holder') === $holder;
+                    return (int) data_get($connection->selectOne(SessionLockStatements::MYSQL_HOLDER, [$name], useReadPdo: false), 'holder') === $holder;
                 } catch (Throwable) {
                     return false;
                 }
@@ -296,14 +316,17 @@ final class ActivityMaintenanceLock
         ];
     }
 
-    /** @return array{0: Closure(): bool, 1: Closure(): bool}|null */
-    private function acquireAdvisory(Connection $connection): ?array
+    /**
+     * @param  array<string, mixed>  $config
+     * @return array{0: Closure(): bool, 1: Closure(): bool}|null
+     */
+    private function acquireAdvisory(Connection $connection, array $config): ?array
     {
         // Advisory locks are per database, keyed by a number.
         $key = crc32(self::NAME);
-        $lock = $this->ownConnection($connection);
+        $lock = $this->ownConnection($connection, $config);
 
-        if (! $this->retry(static fn (): bool => (bool) data_get($lock->selectOne('SELECT pg_try_advisory_lock(?) AS acquired', [$key], useReadPdo: false), 'acquired'))) {
+        if (! $this->retry(static fn (): bool => (bool) data_get($lock->selectOne(SessionLockStatements::POSTGRES_TRY_ACQUIRE, [$key], useReadPdo: false), 'acquired'))) {
             $lock->disconnect();
 
             return null;
@@ -312,7 +335,7 @@ final class ActivityMaintenanceLock
         return [
             static function () use ($lock, $key): bool {
                 try {
-                    return (bool) data_get($lock->selectOne('SELECT pg_advisory_unlock(?) AS released', [$key], useReadPdo: false), 'released');
+                    return (bool) data_get($lock->selectOne(SessionLockStatements::POSTGRES_RELEASE, [$key], useReadPdo: false), 'released');
                 } finally {
                     $lock->disconnect();
                 }
@@ -320,7 +343,7 @@ final class ActivityMaintenanceLock
             static function () use ($lock, $key): bool {
                 try {
                     return (bool) data_get($lock->selectOne(
-                        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND classid = 0 AND objid = ? AND objsubid = 1 AND pid = pg_backend_pid() AND granted) AS held",
+                        SessionLockStatements::POSTGRES_HELD,
                         [$key],
                         useReadPdo: false,
                     ), 'held');
@@ -406,10 +429,12 @@ final class ActivityMaintenanceLock
      * A connection of its own to the same database, so the lock is not lost when the work's
      * connection reconnects. It reaches the server the work writes to, never a read replica, as
      * a lock taken on a replica keeps nothing apart.
+     *
+     * @param  array<string, mixed>  $config  the work's settings narrowed by lockConfig()
      */
-    private function ownConnection(Connection $connection): Connection
+    private function ownConnection(Connection $connection, array $config): Connection
     {
-        return new ConnectionFactory(new Container)->make($this->lockConfig($connection), $connection->getName() . '-activity-maintenance-lock');
+        return new ConnectionFactory(new Container)->make($config, $connection->getName() . '-activity-maintenance-lock');
     }
 
     /** Tries until $attempt succeeds or the wait is over. */
