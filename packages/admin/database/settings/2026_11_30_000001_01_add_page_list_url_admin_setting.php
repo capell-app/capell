@@ -6,6 +6,7 @@ use Spatie\LaravelSettings\Migrations\SettingsMigration;
 
 return new class extends SettingsMigration
 {
+    #[Override]
     public function up(): void
     {
         if (! $this->migrator->exists('admin.show_page_list_urls')) {

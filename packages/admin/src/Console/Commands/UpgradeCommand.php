@@ -7,6 +7,7 @@ namespace Capell\Admin\Console\Commands;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Console\Commands\Concerns\MigratesAdminSchema;
 use Capell\Admin\Enums\PermissionSyncMode;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
 use Filament\Facades\Filament;
@@ -41,6 +42,22 @@ class UpgradeCommand extends Command
         }
 
         if (! $this->migrateAdminSchema()) {
+            return self::FAILURE;
+        }
+
+        // New admin settings (for example a fresh toggle) are settings migrations, not schema ones.
+        if (! $this->callRequired('capell:publish-migrations', [
+            '--type' => 'settings',
+            '--items' => CapellAdmin::getSettingMigrations(),
+            '--path' => __DIR__ . '/../../../database/settings',
+        ])) {
+            return self::FAILURE;
+        }
+
+        if (! $this->callRequired('migrate', [
+            '--path' => 'database/settings',
+            '--force' => true,
+        ])) {
             return self::FAILURE;
         }
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Console\Commands\UpgradeCommand;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
 use Capell\Core\Data\MigrationRunResult;
 use Spatie\Permission\Models\Permission;
@@ -29,6 +30,11 @@ it('runs the required upgrade stages in order and syncs permissions additively',
             expect($arguments)->toBe(['--tag' => 'capell-migrations']);
         }
 
+        if ($child === 'capell:publish-migrations' && ($arguments['--type'] ?? null) === 'settings') {
+            expect($arguments['--items'])->toBe(CapellAdmin::getSettingMigrations());
+            $stages[] = 'settings';
+        }
+
         return 0;
     });
     app()->instance(UpgradeCommand::class, $command);
@@ -41,6 +47,9 @@ it('runs the required upgrade stages in order and syncs permissions additively',
         'vendor:publish',
         'database migrations',
         'capell:publish-migrations',
+        'migrate',
+        'capell:publish-migrations',
+        'settings',
         'migrate',
         'shield:generate',
         'filament:clear-cached-components',
