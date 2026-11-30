@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Installer\Support\InstallGuide\Patches;
 
+use Capell\Core\Support\Install\FilamentThemeViteConfig;
 use Capell\Core\Support\Patching\FilePatchPlan;
 use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Patching\ReviewableFilePatch;
@@ -18,9 +19,6 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
     private const string THEME_PATH = 'resources/css/filament/admin/theme.css';
 
     private const string VITE_CONFIG_PATH = 'vite.config.js';
-
-    /** The skeleton builds the admin theme through its own Vite config into public/build/filament. */
-    private const string FILAMENT_VITE_CONFIG_PATH = 'vite.config.filament.js';
 
     #[Override]
     public function id(): string
@@ -73,7 +71,7 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
             return PatchStatus::Unsupported;
         }
 
-        if (str_contains($contents, self::THEME_PATH) || $this->filamentConfigBuildsTheme()) {
+        if (str_contains($contents, self::THEME_PATH) || FilamentThemeViteConfig::buildsAdminTheme()) {
             return PatchStatus::AlreadyApplied;
         }
 
@@ -119,23 +117,6 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
             text: true,
             safeAfter: "'" . self::THEME_PATH . "'",
         );
-    }
-
-    private function filamentConfigBuildsTheme(): bool
-    {
-        $path = base_path(self::FILAMENT_VITE_CONFIG_PATH);
-        $contents = is_file($path) ? file_get_contents($path) : false;
-
-        if (! is_string($contents)) {
-            return false;
-        }
-
-        // Only an active build input counts: a commented-out theme path builds nothing.
-        $code = preg_replace(['#/\*.*?\*/#s', '#(^|[^:])//[^\n]*#'], ['', '$1'], $contents) ?? '';
-
-        // Laravel's plugin takes the input as an array or a single string.
-        return preg_match('/\binput\s*:\s*(\[[^\]]*?\]|[\'"][^\'"]*[\'"])/s', $code, $matches) === 1
-            && preg_match('/[\'"]' . preg_quote(self::THEME_PATH, '/') . '[\'"]/', $matches[1]) === 1;
     }
 
     private function inputArrayMatches(string $contents): bool
