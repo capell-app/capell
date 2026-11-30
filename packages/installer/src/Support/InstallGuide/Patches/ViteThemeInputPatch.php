@@ -19,6 +19,9 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
 
     private const string VITE_CONFIG_PATH = 'vite.config.js';
 
+    /** The skeleton builds the admin theme through its own Vite config into public/build/filament. */
+    private const string FILAMENT_VITE_CONFIG_PATH = 'vite.config.filament.js';
+
     #[Override]
     public function id(): string
     {
@@ -70,7 +73,7 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
             return PatchStatus::Unsupported;
         }
 
-        if (str_contains($contents, self::THEME_PATH)) {
+        if (str_contains($contents, self::THEME_PATH) || $this->filamentConfigBuildsTheme()) {
             return PatchStatus::AlreadyApplied;
         }
 
@@ -116,6 +119,14 @@ final class ViteThemeInputPatch implements ReviewableFilePatch
             text: true,
             safeAfter: "'" . self::THEME_PATH . "'",
         );
+    }
+
+    private function filamentConfigBuildsTheme(): bool
+    {
+        $path = base_path(self::FILAMENT_VITE_CONFIG_PATH);
+        $contents = is_file($path) ? file_get_contents($path) : false;
+
+        return is_string($contents) && str_contains($contents, self::THEME_PATH);
     }
 
     private function inputArrayMatches(string $contents): bool
