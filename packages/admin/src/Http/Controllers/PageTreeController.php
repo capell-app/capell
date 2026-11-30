@@ -6,9 +6,9 @@ namespace Capell\Admin\Http\Controllers;
 
 use Capell\Admin\Actions\HeaderNavigation\LoadHeaderNavigationChildrenAction;
 use Capell\Admin\Actions\PageTree\LoadPageTreeBranchAction;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Models\Page;
-use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Http\JsonResponse;
@@ -113,7 +113,7 @@ class PageTreeController
         abort_if(! $actor instanceof Authenticatable || ! $actor instanceof FilamentUser, 403);
 
         abort_unless(
-            $actor->canAccessPanel(Filament::getPanel('admin'))
+            $actor->canAccessPanel(FilamentPanels::get('admin'))
             && Gate::forUser($actor)->allows('viewAny', Page::class),
             403,
         );

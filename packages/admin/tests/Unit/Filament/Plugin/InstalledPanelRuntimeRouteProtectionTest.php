@@ -6,8 +6,8 @@ namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Tests\AdminTestCase;
-use Filament\Facades\Filament;
 use Filament\Http\Middleware\SetUpPanel;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Route as IlluminateRoute;
@@ -94,7 +94,7 @@ final class InstalledPanelRuntimeRouteProtectionTest extends AdminTestCase
 
     private function synchronise(): void
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $plugin = $panel->getPlugin('capell-admin');
         $this->assertInstanceOf(CapellAdminPlugin::class, $plugin);
         $plugin->synchronizePanelAdminSurface($panel);

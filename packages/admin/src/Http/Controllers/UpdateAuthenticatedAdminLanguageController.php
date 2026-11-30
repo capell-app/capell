@@ -6,7 +6,7 @@ namespace Capell\Admin\Http\Controllers;
 
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
 use Capell\Admin\Actions\Users\SetUserPreferredAdminLanguageAction;
-use Filament\Facades\Filament;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Notifications\Notification;
 use Illuminate\Contracts\Translation\Translator;
@@ -25,7 +25,7 @@ final class UpdateAuthenticatedAdminLanguageController
         abort_unless(
             $user instanceof Model
             && $user instanceof FilamentUser
-            && $user->canAccessPanel(Filament::getPanel('admin')),
+            && $user->canAccessPanel(FilamentPanels::get('admin')),
             403,
         );
 

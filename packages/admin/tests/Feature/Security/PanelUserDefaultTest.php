@@ -5,10 +5,10 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\Diagnostics\Checks\AdminPanelUserRoleCheck;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\Security\ShieldPanelUserDefault;
 use Capell\Admin\Tests\Fixtures\Models\WebRegistrationUser;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -45,7 +45,7 @@ it('does not give a user registered in a web request a login to the admin panel'
         ]);
 
         expect($user->roles()->count())->toBe(0)
-            ->and($user->canAccessPanel(Filament::getPanel('admin')))->toBeFalse();
+            ->and($user->canAccessPanel(FilamentPanels::get('admin')))->toBeFalse();
     });
 });
 
@@ -60,7 +60,7 @@ it('admits a user an administrator chose through the grant action', function ():
 
     GrantPanelAccessAction::run($user);
 
-    expect(WebRegistrationUser::query()->whereKey($user->getKey())->firstOrFail()->canAccessPanel(Filament::getPanel('admin')))->toBeTrue();
+    expect(WebRegistrationUser::query()->whereKey($user->getKey())->firstOrFail()->canAccessPanel(FilamentPanels::get('admin')))->toBeTrue();
 });
 
 it('keeps a host config that deliberately enables the panel user role', function (): void {

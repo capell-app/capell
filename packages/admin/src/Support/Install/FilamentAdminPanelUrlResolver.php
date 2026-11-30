@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Install;
 
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Contracts\AdminPanelUrlResolver;
-use Filament\Facades\Filament;
 use Illuminate\Http\Request;
 use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Route;
@@ -16,7 +16,7 @@ final class FilamentAdminPanelUrlResolver implements AdminPanelUrlResolver
     public function resolve(?string $panelId = null): ?string
     {
         try {
-            $panel = Filament::getPanel($panelId ?? (string) config('capell-admin.panel.id', 'admin'));
+            $panel = FilamentPanels::get($panelId ?? (string) config('capell-admin.panel.id', 'admin'));
             $applicationUrl = (string) config('app.url');
             $urls = clone resolve(UrlGenerator::class);
             $urls->setRequest(Request::create($applicationUrl));

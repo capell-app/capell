@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Policies\RolePolicy;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Models\BlockTemplate;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Facades\Filament;
@@ -27,7 +28,7 @@ it('refuses resource access until its Shield permission is granted through a rol
     $role = Role::findOrCreate('restricted-editor', 'web');
     $actor->assignRole($role);
     test()->actingAs($actor);
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     expect(Gate::getPolicyFor($model))->not->toBeNull();
     expect($resource::canViewAny())->toBeFalse();
     expect($resource::canCreate())->toBeFalse();
@@ -56,12 +57,12 @@ it('grants Role access through the default RolePolicy only with the generated pe
 
 it('throws for a future resource with no policy', function (): void {
     test()->actingAs(User::factory()->createOne());
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     expect(fn (): Response => get_authorization_response('viewAny', Model::class))->toThrow(LogicException::class);
 });
 
 it('has an enforcing policy for every registered admin resource', function (): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     Filament::setCurrentPanel($panel);
     expect($panel->isAuthorizationStrict())->toBeTrue();
     foreach ($panel->getResources() as $resource) {
@@ -71,7 +72,7 @@ it('has an enforcing policy for every registered admin resource', function (): v
 
 it('denies existing bulk restore and force-delete operations without permissions', function (string $resource): void {
     test()->actingAs(User::factory()->createOne());
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     expect($resource::canRestoreAny())->toBeFalse()
         ->and($resource::canForceDeleteAny())->toBeFalse();
     $subject = class_basename($resource::getModel());

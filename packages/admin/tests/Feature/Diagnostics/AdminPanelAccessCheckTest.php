@@ -127,3 +127,17 @@ it('contributes the Admin-owned access check to the Core doctor report', functio
 
     expect($checks->where('id', 'core.admin.access'))->toHaveCount(1);
 });
+
+it('reports an unregistered panel instead of treating the missing panel as registered', function (): void {
+    $user = User::factory()->createOne();
+    $user->assignRole(Role::query()->firstOrCreate([
+        'name' => config('filament-shield.super_admin.name', 'super_admin'),
+        'guard_name' => 'web',
+    ]));
+    config()->set('capell-admin.panel.id', 'missing-panel');
+
+    $result = CheckAdminPanelAccessAction::run();
+
+    expect($result->evidence['panel_id'])->toBe('missing-panel')
+        ->and($result->evidence['panel_registered'])->toBeFalse();
+});

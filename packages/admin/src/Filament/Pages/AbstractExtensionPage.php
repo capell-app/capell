@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Pages;
 
 use Capell\Admin\Support\Extensions\ExtensionPageNavigationItemBuilder;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Core\Facades\CapellCore;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -41,7 +42,7 @@ abstract class AbstractExtensionPage extends Page
         $currentUrl = static::getNavigationUrl();
         $actions = collect(resolve(ExtensionPageNavigationItemBuilder::class)->siblingItemsForPage(static::class))
             ->reject(fn (NavigationItem $item): bool => $item->getUrl() === $currentUrl)
-            ->map(fn (NavigationItem $item): Action => Action::make('extensionPage' . Str::studly($item->getLabel()))
+            ->map(fn (NavigationItem $item): Action => Action::make('extensionPage' . Str::studly(PlainLabel::from($item->getLabel())))
                 ->label($item->getLabel())
                 ->icon($item->getIcon())
                 ->color('gray')

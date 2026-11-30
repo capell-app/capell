@@ -8,6 +8,7 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Http\Middleware\SetSitePermissionScope;
 use Capell\Admin\Support\AdminPanelIntegration\AdminPanelProviderEditor;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Tests\Support\AdminPanelProviderFixtures;
 use Capell\Tests\Support\GeneratedPanelProvider;
 use Filament\Http\Middleware\Authenticate;
@@ -52,8 +53,8 @@ it('adds capell panel integration to a clean provider', function (): void {
         ->and($panel->getPages())->toContain(CapellDashboard::class)
         ->and($panel->getAuthMiddleware())->toContain(Authenticate::class, SetSitePermissionScope::class)
         ->and($panel->getWidgets())->toEqualCanonicalizing(CapellAdmin::getWidgets());
-    expect(array_map(static fn (NavigationItem $item): string => $item->getLabel(), $panel->getNavigationItems()))
-        ->toBe(array_map(static fn (NavigationItem $item): string => $item->getLabel(), CapellAdmin::getNavigationItems()));
+    expect(array_map(static fn (NavigationItem $item): string => PlainLabel::from($item->getLabel()), $panel->getNavigationItems()))
+        ->toBe(array_map(static fn (NavigationItem $item): string => PlainLabel::from($item->getLabel()), CapellAdmin::getNavigationItems()));
     $groupLabel = static function (NavigationGroup|string|int $group): string {
         if (! $group instanceof NavigationGroup) {
             return (string) $group;
@@ -62,7 +63,7 @@ it('adds capell panel integration to a clean provider', function (): void {
         $label = $group->getLabel();
         throw_if($label === null, RuntimeException::class, 'Configured navigation groups must have labels.');
 
-        return $label;
+        return PlainLabel::from($label);
     };
     expect(array_map($groupLabel, $panel->getNavigationGroups()))
         ->toBe(array_map($groupLabel, CapellAdmin::getNavigationGroups()));
@@ -142,7 +143,7 @@ PHP);
     $panel = GeneratedPanelProvider::load($path);
 
     expect($result->status)->toBe(AdminPanelChangeStatus::Manual)
-        ->and(array_map(static fn (NavigationItem $item): string => $item->getLabel(), $panel->getNavigationItems()))
+        ->and(array_map(static fn (NavigationItem $item): string => PlainLabel::from($item->getLabel()), $panel->getNavigationItems()))
         ->toBe(['DashboardReports'])
         ->and($panel->getNavigationGroups())->toBe([]);
 });

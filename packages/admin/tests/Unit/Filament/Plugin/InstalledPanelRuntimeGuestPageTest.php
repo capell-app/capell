@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\CustomGuestPage;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\CustomGuestPageRuntimeProvider;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
-use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
@@ -40,8 +40,8 @@ final class InstalledPanelRuntimeGuestPageTest extends AdminTestCase
         $logger->shouldHaveReceived('warning')->with($message, ['pages' => $pages])->once();
 
         $runtime = resolve(InstalledPanelRuntime::class);
-        $runtime->extend(Filament::getPanel('admin'));
-        $runtime->extend(Filament::getPanel('admin'));
+        $runtime->extend(FilamentPanels::get('admin'));
+        $runtime->extend(FilamentPanels::get('admin'));
         $logger->shouldHaveReceived('warning')->with($message, ['pages' => $pages])->once();
 
         $result = resolve(AdminRouteOwnershipCheck::class)->check();
@@ -56,8 +56,8 @@ final class InstalledPanelRuntimeGuestPageTest extends AdminTestCase
 
         // A changed table produces one new aggregate warning, then becomes quiet again.
         Route::get('/runtime-new-public-route', static fn (): string => 'public');
-        $runtime->extend(Filament::getPanel('admin'));
-        $runtime->extend(Filament::getPanel('admin'));
+        $runtime->extend(FilamentPanels::get('admin'));
+        $runtime->extend(FilamentPanels::get('admin'));
         $logger->shouldHaveReceived('warning')->with($message, ['pages' => $pages])->twice();
     }
 
