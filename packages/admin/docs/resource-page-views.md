@@ -6,10 +6,13 @@ Register a replacement view instead. Only the view changes: the page class still
 
 ```php
 use Capell\Admin\Facades\CapellAdmin;
-use Capell\Shop\Filament\Resources\Orders\Pages\ViewOrder;
+use Capell\ShopAdmin\Filament\Resources\ShopOrders\Pages\ViewShopOrder;
 
 // In a service provider's boot() method.
-CapellAdmin::replacePageView(ViewOrder::class, 'admin.orders.show');
+CapellAdmin::replacePageView(ViewShopOrder::class, 'admin.orders.show');
+
+// Or only in one panel, when the page class serves several.
+CapellAdmin::replacePageView(ViewShopOrder::class, 'admin.orders.show', panel: 'admin');
 ```
 
 The view renders as the page, so `$this` is the page component. Use it to reach what the page already loaded and the actions it already authorised:
@@ -18,15 +21,15 @@ The view renders as the page, so `$this` is the page component. Use it to reach 
 <x-filament-panels::page>
     <h2>{{ $this->getRecord()->reference }}</h2>
 
-    {{ $this->form }}
+    {{ $this->infolist }}
 </x-filament-panels::page>
 ```
 
-Wrap the view in `<x-filament-panels::page>` to keep the heading, breadcrumbs, header actions and action modals. Leave it out only when the view renders those itself.
+A View page shows its record through `$this->infolist`; an Edit page uses `$this->form`. Wrap the view in `<x-filament-panels::page>` to keep the heading, breadcrumbs, header actions and action modals. Leave it out only when the view renders those itself.
 
 ## Rules
 
-- The page matches by its exact class. A subclass of the page keeps its own view.
-- `replacePageView()` refuses a class that is not a Filament page, and a page that chooses its view in its own `getView()` method, because the replacement would be ignored there.
-- The view must exist when the page renders. A missing view stops the page with a message naming the view and the page; it never falls back silently.
+- The page matches by its exact class. A subclass of the page keeps its own view. A replacement for a named panel wins over one for every panel.
+- `replacePageView()` refuses a class that is not a Filament page, and a page that chooses its view in its own `getView()` or `render()` method, because the replacement would be ignored there.
+- The view must exist when the page renders. The page still mounts and checks access first, so a user without access gets the usual 403 or 404; for anyone else a missing view stops the page with Laravel's "View not found" error rather than falling back to the stock view.
 - Data the view shows comes from the page. Do not query models in the view that the page's policy has not cleared, and do not show fields the page hides from the current user.

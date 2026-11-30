@@ -145,7 +145,7 @@ See [User Menu Registry](../../packages/admin/docs/user-menu-registry.md) for th
 A host application can render its own Blade view in place of a Capell or package page's view. The page keeps its authorisation, record loading, actions and saving:
 
 ```php
-CapellAdmin::replacePageView(ViewOrder::class, 'admin.orders.show');
+CapellAdmin::replacePageView(ViewShopOrder::class, 'admin.orders.show');
 ```
 
 See [Replacing a page's view](../../packages/admin/docs/resource-page-views.md) for the rules.

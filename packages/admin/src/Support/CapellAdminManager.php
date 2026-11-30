@@ -199,14 +199,14 @@ class CapellAdminManager
     }
 
     /**
-     * Render a host Blade view in place of a Filament page's own view. The page keeps its
-     * authorisation, record loading, actions and saving.
+     * Render a host Blade view in place of a Filament page's own view, in every panel or only
+     * in the panel named. The page keeps its authorisation, record loading, actions and saving.
      *
      * @param  class-string  $page
      */
-    public function replacePageView(string $page, string $view): void
+    public function replacePageView(string $page, string $view, ?string $panel = null): void
     {
-        resolve(ResourcePageViewRegistry::class)->replace($page, $view);
+        resolve(ResourcePageViewRegistry::class)->replace($page, $view, $panel);
     }
 
     public function registerUserMenuItem(
