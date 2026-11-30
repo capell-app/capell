@@ -55,7 +55,7 @@ final readonly class ReadActivityRangeAction
         throw_if($limit < 1, InvalidArgumentException::class, 'The activity range limit must be at least 1.');
 
         $days = (int) $firstDay->diffInDays($lastDay) + 1;
-        $pages = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay, $lastDay);
+        ['counts' => $pages, 'scopes' => $pageScopes] = $this->scopedSubjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay, $lastDay);
         $clicks = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::Click, $firstDay, $lastDay);
         // Trending needs both periods counted in full. Compared with a period whose older days
         // are lost, every page would look as if it had gained. A previous period counted in full
@@ -65,7 +65,7 @@ final readonly class ReadActivityRangeAction
             : null;
         $uncountedBefore = $previousPages === null
             ? []
-            : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), $firstDay, $lastDay, array_map(strval(...), array_keys($pages)));
+            : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), $pageScopes);
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
 
         return new ActivityRangeData(
@@ -157,48 +157,63 @@ final readonly class ReadActivityRangeAction
      */
     private function subjectCounts(array $siteIds, ?string $language, ActivityBucketSubjectEnum $type, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
+        return $this->scopedSubjectCounts($siteIds, $language, $type, $firstDay, $lastDay)['counts'];
+    }
+
+    /**
+     * Each page's or click name's count over the days, busiest first, with the sites and
+     * languages it was counted under. Both come from the same rows, so a rollup finishing
+     * between two reads cannot leave a counted name without its scope.
+     *
+     * @param  list<int>  $siteIds
+     * @return array{counts: array<string, int>, scopes: array<string, array<string, true>>}
+     */
+    private function scopedSubjectCounts(array $siteIds, ?string $language, ActivityBucketSubjectEnum $type, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    {
         $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
         $counts = [];
+        $scopes = [];
+        $add = static function (object $row) use (&$counts, &$scopes): void {
+            $key = (string) data_get($row, 'subject_key');
+            $counts[$key] = ($counts[$key] ?? 0) + (int) data_get($row, 'total_count');
+            $scopes[$key][self::scope($row)] = true;
+        };
 
         if ($rolledUp !== []) {
-            $rows = ActivitySubjectDay::query()
+            ActivitySubjectDay::query()
                 ->whereIn('site_id', $siteIds)
                 ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
                 ->where('subject_type', $type->value)
                 ->whereIn('day', $rolledUp)
-                ->select('subject_key')
+                ->select(['site_id', 'language', 'subject_key'])
                 ->selectRaw('SUM(count) AS total_count')
-                ->groupBy('subject_key')
+                ->groupBy(['site_id', 'language', 'subject_key'])
                 ->toBase()
-                ->get();
-
-            foreach ($rows as $row) {
-                $counts[(string) data_get($row, 'subject_key')] = (int) data_get($row, 'total_count');
-            }
+                ->get()
+                ->each($add);
         }
 
         foreach ($this->rawIntervals($firstDay, $lastDay, $rolledUp) as [$start, $end]) {
-            $rows = ActivityBucket::query()
+            ActivityBucket::query()
                 ->whereIn('site_id', $siteIds)
                 ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
                 ->where('subject_type', $type->value)
                 ->where('bucket_started_at', '>=', $start)
                 ->where('bucket_started_at', '<', $end)
-                ->select('subject_key')
+                ->select(['site_id', 'language', 'subject_key'])
                 ->selectRaw('SUM(count) AS total_count')
-                ->groupBy('subject_key')
+                ->groupBy(['site_id', 'language', 'subject_key'])
                 ->toBase()
-                ->get();
-
-            foreach ($rows as $row) {
-                $key = (string) data_get($row, 'subject_key');
-                $counts[$key] = ($counts[$key] ?? 0) + (int) data_get($row, 'total_count');
-            }
+                ->get()
+                ->each($add);
         }
 
         uksort($counts, static fn (string|int $a, string|int $b): int => [$counts[$b], (string) $a] <=> [$counts[$a], (string) $b]);
 
-        return array_combine(array_map(strval(...), array_keys($counts)), array_values($counts));
+        return [
+            'counts' => array_combine(array_map(strval(...), array_keys($counts)), array_values($counts)),
+            'scopes' => array_combine(array_map(strval(...), array_keys($scopes)), array_values($scopes)),
+        ];
     }
 
     /**
@@ -271,14 +286,14 @@ final readonly class ReadActivityRangeAction
      * never hides a quiet site's trend.
      *
      * @param  list<int>  $siteIds
-     * @param  list<string>  $keys
+     * @param  array<string, array<string, true>>  $pageScopes  each page's sites and languages in the range
      * @return array<string, int>
      */
-    private function uncountedPageViews(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, CarbonImmutable $rangeFirstDay, CarbonImmutable $rangeLastDay, array $keys): array
+    private function uncountedPageViews(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, array $pageScopes): array
     {
         $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
 
-        if ($keys === [] || $rolledUp === []) {
+        if ($pageScopes === [] || $rolledUp === []) {
             return [];
         }
 
@@ -310,6 +325,11 @@ final readonly class ReadActivityRangeAction
         }
 
         $cappedDays = array_values(array_unique(array_merge(...array_map(array_keys(...), array_values($least)))));
+        // Only pages counted under a capped site and language can be reduced, so only they are looked up.
+        $keys = array_values(array_filter(
+            array_map(strval(...), array_keys($pageScopes)),
+            static fn (string $key): bool => array_intersect_key($pageScopes[$key], $least) !== [],
+        ));
         $kept = [];
 
         foreach (array_chunk($keys, 500) as $chunk) {
@@ -320,7 +340,7 @@ final readonly class ReadActivityRangeAction
 
         $uncounted = [];
 
-        foreach ($this->pageScopes($siteIds, $language, $rangeFirstDay, $rangeLastDay, $keys) as $key => $scopes) {
+        foreach ($pageScopes as $key => $scopes) {
             foreach (array_keys($scopes) as $scope) {
                 foreach ($least[$scope] ?? [] as $day => $views) {
                     if (! isset($kept[$scope . "\0" . $day . "\0" . $key])) {
@@ -331,54 +351,6 @@ final readonly class ReadActivityRangeAction
         }
 
         return $uncounted;
-    }
-
-    /**
-     * The sites and languages each page was counted under over the days, from the rolled-up days
-     * and the raw buckets of the rest, as for its count.
-     *
-     * @param  list<int>  $siteIds
-     * @param  list<string>  $keys
-     * @return array<string, array<string, true>>
-     */
-    private function pageScopes(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, array $keys): array
-    {
-        $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
-        $scopes = [];
-        $add = static function (object $row) use (&$scopes): void {
-            $scopes[(string) data_get($row, 'subject_key')][self::scope($row)] = true;
-        };
-
-        foreach (array_chunk($keys, 500) as $chunk) {
-            if ($rolledUp !== []) {
-                ActivitySubjectDay::query()
-                    ->whereIn('site_id', $siteIds)
-                    ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
-                    ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
-                    ->whereIn('day', $rolledUp)
-                    ->whereIn('subject_key', $chunk)
-                    ->distinct()
-                    ->toBase()
-                    ->get(['site_id', 'language', 'subject_key'])
-                    ->each($add);
-            }
-
-            foreach ($this->rawIntervals($firstDay, $lastDay, $rolledUp) as [$start, $end]) {
-                ActivityBucket::query()
-                    ->whereIn('site_id', $siteIds)
-                    ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
-                    ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
-                    ->where('bucket_started_at', '>=', $start)
-                    ->where('bucket_started_at', '<', $end)
-                    ->whereIn('subject_key', $chunk)
-                    ->distinct()
-                    ->toBase()
-                    ->get(['site_id', 'language', 'subject_key'])
-                    ->each($add);
-            }
-        }
-
-        return $scopes;
     }
 
     /** @return list<string> */
