@@ -256,7 +256,10 @@ it('says it cannot tell whether a rollup or prune is running on a database that 
 
     $result = new ActivityMaintenanceLockHealthCheck(new ActivityMaintenanceLock(0, $connection))->run();
 
-    expect($result->summary)->toContain('cannot tell')
+    // The rollup and prunes refuse here every night, so the raw activity is never counted or removed.
+    expect($result->status)->toBe(HealthStatus::Warning)
+        ->and($result->summary)->toContain('cannot tell')
+        ->and($result->remediation)->not->toBeNull()
         ->and($result->metrics['heldSeconds'])->toBeNull();
 });
 

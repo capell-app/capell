@@ -48,19 +48,26 @@ final readonly class ActivityMaintenanceLockHealthCheck implements HealthCheck
         $canTell = $this->lock->canTellWhetherHeld();
         $heldFor = $canTell ? $this->lock->heldForSeconds() : null;
         $stale = $heldFor !== null && $heldFor > $this->maximumHeldSeconds;
+        // Where the database offers no lock, every rollup and prune refuses to start, so the raw
+        // activity is never counted or removed: that is worth a warning too.
+        $warn = $stale || ! $canTell;
 
         return new HealthCheckResultData(
             id: $this->id(),
             category: $this->category(),
-            status: $stale ? HealthStatus::Warning : HealthStatus::Healthy,
-            severity: $stale ? HealthSeverity::Warning : HealthSeverity::Info,
+            status: $warn ? HealthStatus::Warning : HealthStatus::Healthy,
+            severity: $warn ? HealthSeverity::Warning : HealthSeverity::Info,
             summary: match (true) {
-                ! $canTell => 'Capell cannot tell whether an activity rollup or prune is running on this database, as it offers no lock to hold. Each one refuses to start here, so none should be running.',
+                ! $canTell => 'Capell cannot tell whether an activity rollup or prune is running on this database, as it offers no lock to hold. Each one refuses to start here, so the raw activity is neither counted nor removed.',
                 $heldFor === null => 'No activity rollup or prune is running.',
                 $stale => sprintf("An activity rollup or prune has held the maintenance lock for %d minutes, longer than the %d minutes a night's work should take, so the others wait and then give up.", intdiv($heldFor, 60), intdiv($this->maximumHeldSeconds, 60)),
                 default => sprintf('An activity rollup or prune has held the maintenance lock for %d minutes.', intdiv($heldFor, 60)),
             },
-            remediation: $stale ? 'Find the capell:activity process that is still running and check whether it is making progress. Stopping it lets the lock go, and the next scheduled rollup counts what it did not.' : null,
+            remediation: match (true) {
+                ! $canTell => 'Store the activity on MySQL, MariaDB, PostgreSQL or SQLite, where the rollup and prunes can hold their lock.',
+                $stale => 'Find the capell:activity process that is still running and check whether it is making progress. Stopping it lets the lock go, and the next scheduled rollup counts what it did not.',
+                default => null,
+            },
             metrics: ['heldSeconds' => $heldFor, 'maximumHeldSeconds' => $this->maximumHeldSeconds],
         );
     }
