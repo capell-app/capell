@@ -90,7 +90,8 @@ class UpgradeCommand extends Command
             return self::FAILURE;
         }
 
-        if (! $this->callRequired('vendor:publish', ['--tag' => 'capell-frontend-publish', '--force' => true])) {
+        // Without --force, config files the host already has are kept and only missing ones are published.
+        if (! $this->callRequired('vendor:publish', ['--tag' => 'capell-frontend-publish'])) {
             return self::FAILURE;
         }
 

@@ -33,7 +33,7 @@ it('runs frontend upgrade command successfully', function (): void {
             'vendor:publish', ['--tag' => 'capell-frontend-assets', '--force' => true],
         ])
         ->and($calls)->toContain([
-            'vendor:publish', ['--tag' => 'capell-frontend-publish', '--force' => true],
+            'vendor:publish', ['--tag' => 'capell-frontend-publish'],
         ])
         ->and(collect($filesystem->calls)->contains(
             fn (array $call): bool => $call[0] === 'fileExists'
@@ -56,7 +56,7 @@ it('fails before publishing assets when frontend settings migrations fail', func
             'vendor:publish', ['--tag' => 'capell-frontend-assets', '--force' => true],
         ])
         ->not->toContain([
-            'vendor:publish', ['--tag' => 'capell-frontend-publish', '--force' => true],
+            'vendor:publish', ['--tag' => 'capell-frontend-publish'],
         ]);
 });
 
