@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Providers\AdminServiceProvider;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\RuntimeCounterComponent;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\RuntimeForbiddenResponseMiddleware;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Livewire\LivewireServiceProvider;
@@ -32,7 +32,7 @@ final class ShortCircuitingPersistentMiddlewareAdminFirstTest extends AdminTestC
 
         $this->actingAsAdmin();
         Livewire::component('runtime.replay-counter', RuntimeCounterComponent::class);
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         Route::middleware([...$panel->getMiddleware(), ...$panel->getAuthMiddleware()])
             ->group(static fn () => Route::get('/admin/runtime-order', static fn (): string => Livewire::mount('runtime.replay-counter')));
         $html = (string) $this->get('/admin/runtime-order')->assertOk()->getContent();

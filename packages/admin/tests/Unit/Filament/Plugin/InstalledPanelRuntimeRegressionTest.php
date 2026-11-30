@@ -7,6 +7,7 @@ namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 use Capell\Admin\Http\Controllers\AdminAvatarController;
 use Capell\Admin\Support\AdminRouteProvenance;
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\PanelOwnership;
 use Capell\Admin\Tests\AdminTestCase;
@@ -90,7 +91,7 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
     #[TestWith(['/admin/custom-sign-in', StaleCachePublicController::BODY])]
     public function test_panel_unauthenticated_callbacks_and_custom_sign_in_stay_public(string $uri, string $body): void
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $panel->routes(static function (): void {
             Route::get('/oauth/callback', static fn (): string => 'OAuth callback served');
             Route::get('/custom-sign-in', StaleCachePublicController::class);
@@ -112,7 +113,7 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
     #[TestWith(['routes', AdminAvatarController::class])]
     public function test_panel_owned_admin_actions_require_authentication(string $registration, string $action): void
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $register = static fn () => Route::get('/runtime-admin/{initials}', $action);
         if ($registration === 'routes') {
             $panel->routes($register);
@@ -171,7 +172,7 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
 
         Route::get('/runtime-unsynchronised-icons', IconIndexController::class)->middleware('web');
         $this->get('/runtime-unsynchronised-icons')->assertStatus(503);
-        $runtime->extend(Filament::getPanel('admin'));
+        $runtime->extend(FilamentPanels::get('admin'));
         $this->get('/runtime-unsynchronised-icons')->assertRedirect('/admin/login');
     }
 
@@ -213,7 +214,7 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
         InspectedRouteController::$broken = false;
         $route = Route::get('/inspection', InspectedRouteController::class);
         $runtime = resolve(InstalledPanelRuntime::class);
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $runtime->extend($panel);
         InspectedRouteController::$inspections = 0;
 
@@ -239,7 +240,7 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
         InspectedRouteController::$broken = false;
         Route::get('/inspection-dependency', InspectedRouteController::class);
         $runtime = resolve(InstalledPanelRuntime::class);
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         $cache = $this->app->getCachedRoutesPath();
         $this->assertFileDoesNotExist($cache);
         if ($change === 'cache-mtime') {
@@ -302,7 +303,7 @@ final class InstalledPanelRuntimeRegressionTest extends AdminTestCase
         InspectedRouteController::$broken = true;
         $runtime = resolve(InstalledPanelRuntime::class);
         try {
-            $runtime->extend(Filament::getPanel('admin'));
+            $runtime->extend(FilamentPanels::get('admin'));
             $this->assertTrue($runtime->isRouteRefused($route));
             $this->assertFalse($runtime->isUnavailable('admin'));
             $this->get('/broken-inspection')->assertStatus(503)->assertDontSee('inspected route served');

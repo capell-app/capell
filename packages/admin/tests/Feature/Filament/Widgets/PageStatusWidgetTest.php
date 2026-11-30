@@ -19,8 +19,10 @@ it('renders last-seven-day audience stats and hides the inventory counts by defa
     Livewire::test(PageStatusFilamentWidget::class)
         ->assertOk()
         ->assertSee(__('capell-admin::dashboard.widget_capell_overview'))
-        ->assertSee('Visitors')
-        ->assertSee('Views per visitor')
+        ->assertSee(__('capell-admin::dashboard.stat_visitors'))
+        ->assertSee(__('capell-admin::dashboard.stat_views_per_visitor'))
+        // The ratio is page views over the average of each day's distinct visitors.
+        ->assertSee('Views per daily visitor')
         ->assertSee('Last 7 days')
         ->assertDontSee('Total pages')
         ->assertDontSee('Page types');

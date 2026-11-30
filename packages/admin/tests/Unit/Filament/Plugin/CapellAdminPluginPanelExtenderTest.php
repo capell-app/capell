@@ -12,6 +12,7 @@ use Capell\Admin\Http\Middleware\SetSitePermissionScope;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\LatePanelRuntimeProvider;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\LateRuntimePage;
@@ -272,7 +273,7 @@ it('emits the layer-order stylesheet before a registered extension stylesheet', 
 });
 
 it('holds an existing authenticated route to the host stack and the late extender middleware', function (): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     $route = capell_runtime_panel_route('admin', static fn (): IlluminateRoute => Route::get('/admin/runtime-delta-probe', static fn (): string => 'ok')
         ->middleware([Authenticate::class])
         ->name('runtime-delta-probe'));
@@ -324,7 +325,7 @@ it('executes provider-owned lockdown through a real authenticated callback while
         ->middleware($panel->getMiddleware())
         ->middleware($panel->getAuthMiddleware())
         ->name('provider-baseline-callback'));
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAsAdmin();
     $this->get('/admin/provider-baseline-callback')->assertOk()->assertSee('callback-ran');
 
@@ -344,7 +345,7 @@ it('executes provider-owned lockdown through a real authenticated callback while
 });
 
 it('applies a late security extender to an existing panel and its existing authenticated routes', function (bool $compiled): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     Filament::setCurrentPanel($panel);
     $this->actingAsAdmin();
     // The route has already copied the panel middleware before installation.
@@ -372,7 +373,7 @@ it('applies a late security extender to an existing panel and its existing authe
 })->with([false, true]);
 
 it('defers new pages resources and widgets until a fresh application constructs routes', function (): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     CapellCore::registerPackage('test/panel-runtime');
     CapellCore::forcePackageInstalled('test/panel-runtime', false);
     app()->register(LatePanelRuntimeProvider::class);
@@ -385,7 +386,7 @@ it('defers new pages resources and widgets until a fresh application constructs 
 });
 
 it('completes an install whose panel extender changes topology after boot and defers the panel to a fresh application', function (): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     CapellCore::registerPackage('test/panel-topology');
     CapellCore::forcePackageInstalled('test/panel-topology', false);
     app()->register(LateTopologyRuntimeProvider::class);
@@ -581,7 +582,7 @@ it('denies the current response when an install caller catches a partial panel f
 });
 
 it('round three confines failures to admin while unrelated entry points run', function (string $failure): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     Route::get('/runtime-public', static fn (): string => 'public');
     $builder = new ApplicationBuilder(app());
     $builder->withRouting(health: '/up');
@@ -639,7 +640,7 @@ it('round three confines failures to admin while unrelated entry points run', fu
 })->with(['hook', 'panel']);
 
 it('round three permits inherited panel synchronisation after deactivation', function (string $operation): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     CapellCore::registerPackage('test/removed-runtime');
     CapellCore::markPackageInstalled('test/removed-runtime');
     CapellAdminPlugin::make()->synchronizePanelAdminSurface($panel);
@@ -713,7 +714,7 @@ it('keeps an unrelated panel available after a panel-only refresh fails', functi
 });
 
 it('reconciles a real compiled cache for a non-interactive Marketplace installation', function (): void {
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
     CapellCore::registerPackage('test/panel-runtime');
     CapellCore::forcePackageInstalled('test/panel-runtime', false);
     app()->register(LatePanelRuntimeProvider::class);
@@ -748,7 +749,7 @@ it('reconciles a real compiled cache for a non-interactive Marketplace installat
 
 it('does not query site or permission tables from palette hooks before installation', function (): void {
     $this->actingAsUser();
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $panel = Panel::make();
     CapellAdminPlugin::make()->register($panel);
     CapellCore::markPackageUninstalled(AdminServiceProvider::$packageName);

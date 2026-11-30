@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\BootstrapRuntimePage;
@@ -20,7 +21,7 @@ final class InstalledPanelRuntimeBootstrapTest extends AdminTestCase
 {
     public function test_installed_pages_are_contributed_before_fresh_panel_routes_are_constructed(): void
     {
-        $panel = Filament::getPanel('admin');
+        $panel = FilamentPanels::get('admin');
         Filament::setCurrentPanel($panel);
         $this->assertContains(BootstrapRuntimePage::class, $panel->getPages());
         $this->assertTrue(Route::has(BootstrapRuntimePage::getRouteName($panel)));
@@ -31,7 +32,7 @@ final class InstalledPanelRuntimeBootstrapTest extends AdminTestCase
 
     public function test_fresh_application_applies_the_deferred_panel_extender_topology(): void
     {
-        $this->assertContains(LateRuntimeResource::class, Filament::getPanel('admin')->getResources());
+        $this->assertContains(LateRuntimeResource::class, FilamentPanels::get('admin')->getResources());
         $this->assertFalse(resolve(InstalledPanelRuntime::class)->isUnavailable('admin'));
         $this->assertFalse(resolve(InstalledPanelRuntime::class)->requiresFreshApplication('admin'));
         $this->assertTrue(resolve(AdminPermissionSynchronizer::class)->hasBootedPanel());

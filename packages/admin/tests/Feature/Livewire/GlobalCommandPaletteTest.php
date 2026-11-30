@@ -10,6 +10,7 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Livewire\GlobalCommandPalette;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PaletteAccess;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\PaletteWorkspaceResource;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
@@ -30,7 +31,7 @@ use Symfony\Component\Process\Process;
 uses(CreatesAdminUser::class);
 
 it('renders a labelled modal and a labelled search field', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAsUser();
     Livewire::test(GlobalCommandPalette::class)
         ->assertSeeHtml('role="dialog"')
@@ -45,7 +46,7 @@ it('renders a labelled modal and a labelled search field', function (): void {
 });
 
 it('shows a searchable settings command only to users who can access settings', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $permission = Permission::findOrCreate('View:SettingsPage', 'web');
     $this->actingAs($this->createUserWithPermission($permission));
 
@@ -60,7 +61,7 @@ it('shows a searchable settings command only to users who can access settings', 
 });
 
 it('shows destination shortcuts and commands only when the user has access', function (string $target, string $permission): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     config()->set('capell-admin.shortcuts', [[
         'sequence' => 'g x',
         'action' => 'navigate',
@@ -87,7 +88,7 @@ it('shows destination shortcuts and commands only when the user has access', fun
 ]);
 
 it('sorts extension commands together with core commands', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAs($this->createUserWithPermission(Permission::findOrCreate('ViewAny:Page', 'web')));
     CapellAdmin::registerCommand(new PaletteCommandData(id: 'extension.first', label: 'Extension first', sort: 1, visible: static fn (Authenticatable $actor): bool => true));
 
@@ -96,7 +97,7 @@ it('sorts extension commands together with core commands', function (): void {
 });
 
 it('reserves core command ids even when their destination is denied', function (string $id): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAs($this->createUserWithPermission(Permission::findOrCreate('ViewAny:Page', 'web')));
     CapellAdmin::registerCommand(new PaletteCommandData(id: $id, label: 'Replacement pages', url: '/replacement'));
 
@@ -155,7 +156,7 @@ it('retains site scoped commands on a Livewire update', function (): void {
         $site = Site::factory()->createOne();
         $user = SiteScopedUserFactory::create($site, ['View:SettingsPage']);
         $this->actingAs($user)->withSession(['capell.current_site_id' => $site->getKey()]);
-        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Filament::setCurrentPanel(FilamentPanels::get('admin'));
 
         $palette = PermissionTeamContext::run($site->getKey(), fn () => Livewire::test(GlobalCommandPalette::class), $user);
         $palette->assertSeeHtml('href="' . SettingsPage::getUrl() . '"')
@@ -184,7 +185,7 @@ it('does not expose the palette or shortcuts on the login page', function (): vo
 });
 
 it('does not expose commands or palette content in a direct guest Livewire request', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     CapellAdmin::registerCommand(new PaletteCommandData(id: 'extension.secret', label: 'Private extension command', url: '/private-extension-command'));
     config()->set('capell-admin.shortcuts', [['key' => 'x', 'action' => 'custom', 'target' => 'test', 'label' => 'Private shortcut label']]);
 
@@ -200,7 +201,7 @@ it('does not expose commands or palette content in a direct guest Livewire reque
 it('includes authorised themes and publishing studio shortcuts in full page HTML', function (): void {
     $resource = PaletteWorkspaceResource::class;
     CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::resource($resource, 'Workspace'));
-    Filament::getPanel('admin')->resources([$resource]);
+    FilamentPanels::get('admin')->resources([$resource]);
     $role = Role::findOrCreate(Utils::getPanelUserRoleName(), 'web');
     $user = $this->createUserWithRole($role);
     $this->actingAs($user);
@@ -215,7 +216,7 @@ it('includes authorised themes and publishing studio shortcuts in full page HTML
 });
 
 it('retains extension destination shortcuts with arbitrary command IDs and resolved URLs', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     config()->set('capell-admin.shortcuts', [
         ['sequence' => 'g x', 'action' => 'navigate', 'target' => 'extension.other-id', 'label' => 'Extension path shortcut'],
         ['sequence' => 'g y', 'action' => 'navigate', 'target' => 'extension.report', 'label' => 'Extension ID shortcut'],
@@ -232,7 +233,7 @@ it('retains extension destination shortcuts with arbitrary command IDs and resol
 });
 
 it('does not restore a denied core shortcut through an extension id or URL', function (string $id, string $url): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAsUser();
     CapellAdmin::registerCommand(new PaletteCommandData(id: $id, label: 'Extension themes', url: $url));
     config()->set('capell-admin.shortcuts', [[
@@ -247,7 +248,7 @@ it('does not restore a denied core shortcut through an extension id or URL', fun
 ]);
 
 it('evaluates boot registered extension visibility for each actor and its shortcut', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $allowed = $this->createUser();
     $denied = $this->createUser();
     $allowedId = $allowed->getAuthIdentifier();
@@ -272,7 +273,7 @@ it('evaluates boot registered extension visibility for each actor and its shortc
 });
 
 it('requires explicit visibility and an exact extension ID for extension shortcuts', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAsUser();
     CapellAdmin::registerCommand(new PaletteCommandData(id: 'extension.default', label: 'Default extension', url: '/admin/extension-default'));
     CapellAdmin::registerCommand(new PaletteCommandData(
@@ -290,7 +291,7 @@ it('requires explicit visibility and an exact extension ID for extension shortcu
 });
 
 it('filters the rendered list locally without a Livewire request and resets search on close', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAsUser();
     CapellAdmin::registerCommand(new PaletteCommandData(id: 'create', label: 'Create page', description: 'Add content'));
     CapellAdmin::registerCommand(new PaletteCommandData(id: 'media', label: 'Media library', description: 'Find images'));
@@ -369,7 +370,7 @@ it('hides and reports a throwing extension without breaking the admin page or ot
 ]);
 
 it('fails closed for implicit extension destinations and rechecks access when run', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $permission = Permission::findOrCreate('View:SettingsPage', 'web');
     $allowed = $this->createUserWithPermission($permission);
     CapellAdmin::registerCommand(new PaletteCommandData(id: 'implicit.settings', label: 'Implicit settings', url: SettingsPage::getUrl()));
@@ -383,7 +384,7 @@ it('fails closed for implicit extension destinations and rechecks access when ru
 });
 
 it('searches real core commands only when the actor can access them', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAs($this->createUserWithPermission(Permission::findOrCreate('View:SettingsPage', 'web')));
     $html = Livewire::test(GlobalCommandPalette::class)->html();
     throw_if($html === '', RuntimeException::class, 'Expected rendered palette HTML.');
@@ -413,7 +414,7 @@ it('searches real core commands only when the actor can access them', function (
 });
 
 it('resolves an implicit resource create destination using resource access', function (): void {
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     $this->actingAs($this->createUserWithPermission(Permission::findOrCreate('ViewAny:Page', 'web')));
     $resource = AdminSurfaceLookup::resourceIfRegistered(ResourceEnum::Page);
     throw_if($resource === null, RuntimeException::class, 'Expected the pages resource to be registered.');

@@ -9,10 +9,14 @@ use Capell\Core\Data\Metrics\MetricCollectionResultData;
 use Capell\Core\Data\Metrics\MetricSampleData;
 use Capell\Core\Data\Metrics\MetricValueData;
 use Capell\Core\Enums\Metrics\MetricCollectionStatus;
+use Closure;
 use Override;
 
 final class RollupTestMetricCollector implements CollectsDailyMetrics
 {
+    /** Run while the collector reads, as time passing during a long read. */
+    public static ?Closure $whileReading = null;
+
     #[Override]
     public function definitions(): array
     {
@@ -22,6 +26,10 @@ final class RollupTestMetricCollector implements CollectsDailyMetrics
     #[Override]
     public function collect(string $day, array $scopes): MetricCollectionResultData
     {
+        if (self::$whileReading instanceof Closure) {
+            (self::$whileReading)();
+        }
+
         $definition = rollupTestDefinition();
         $scope = $scopes[0];
         $sample = new MetricSampleData(

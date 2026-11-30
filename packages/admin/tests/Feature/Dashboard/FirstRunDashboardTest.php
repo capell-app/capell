@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PopularPagesWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RecentlyUpdatedWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RisingPagesWidget;
@@ -510,7 +511,7 @@ it('shows the work-first visit panels after go-live only once visits are recorde
     expect($html)->toContain(firstRunWidgetMarker(PageViewsWidget::class));
 });
 
-it('keeps the period filter, introduced by a hint, when analytics is connected so a longer period can be chosen', function (): void {
+it('keeps the period filter beside the no-visits notice when analytics is connected so a longer period can be chosen', function (): void {
     workFirstFreshInstall();
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
@@ -520,9 +521,28 @@ it('keeps the period filter, introduced by a hint, when analytics is connected s
 
     Livewire::test(CapellDashboard::class)
         ->assertOk()
-        ->assertSee(__('capell-admin::dashboard.filters_hint'))
-        ->assertSee(__('capell-admin::dashboard.work_first_analytics_period'))
-        ->assertSee(__('capell-admin::dashboard.analytics_no_visits_yet'));
+        ->assertSeeInOrder([
+            __('capell-admin::dashboard.work_first_analytics_period'),
+            __('capell-admin::dashboard.analytics_no_visits_yet'),
+        ]);
+});
+
+it('puts the period filter directly above the visit panels, after the work panels', function (): void {
+    workFirstFreshInstall();
+    $this->actingAsAdmin();
+    [$site] = unpublishedDashboardSite();
+    RecordSitePublishedAction::run($site->id);
+    app()->singleton(DashboardAnalyticsDataProvider::class, RecordedVisitsAnalyticsDataProvider::class);
+    nextDashboardRequest();
+
+    $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
+    $period = strpos($html, (string) __('capell-admin::dashboard.work_first_analytics_period'));
+
+    $drafts = strpos($html, firstRunWidgetMarker(PersonalDraftsWidget::class));
+    $visits = strpos($html, firstRunWidgetMarker(PageViewsWidget::class));
+
+    expect($period)->toBeInt()->and($drafts)->toBeInt()->and($visits)->toBeInt()
+        ->and($drafts < $period && $period < $visits)->toBeTrue('Expected drafts, then the period, then the visit panels');
 });
 
 it('leaves the filters out when nothing on the dashboard could change', function (DashboardAnalyticsAvailabilityEnum $availability): void {

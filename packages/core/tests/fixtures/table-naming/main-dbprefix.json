@@ -33,6 +33,22 @@
             }
         ]
     },
+    "activity_subject_days": {
+        "indexes": [
+            "activity_subject_days_identity_unique",
+            "activity_subject_days_site_type_day_index",
+            "primary"
+        ],
+        "foreign_keys": [
+            {
+                "name": null,
+                "columns": ["site_id"],
+                "foreign_schema": "main",
+                "foreign_table": "dbp_sites",
+                "foreign_columns": ["id"]
+            }
+        ]
+    },
     "activity_visitors": {
         "indexes": [
             "activity_visitors_day_index",

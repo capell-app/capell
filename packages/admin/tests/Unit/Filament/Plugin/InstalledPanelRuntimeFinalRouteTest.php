@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Unit\Filament\Plugin;
 
 use Capell\Admin\Support\AdminRouteProvenance;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Admin\Tests\Fixtures\Filament\Plugin\PackageSecurityDenyMiddleware;
-use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -78,7 +78,7 @@ final class InstalledPanelRuntimeFinalRouteTest extends AdminTestCase
     public function test_fluent_domain_configuration_is_evaluated_from_the_finished_route(bool $synchronise): void
     {
         config()->set('capell-admin.domain', 'admin.example.test');
-        Filament::getPanel('admin')->domains(['admin.example.test']);
+        FilamentPanels::get('admin')->domains(['admin.example.test']);
         $runtime = resolve(InstalledPanelRuntime::class);
         $panel = Panel::make()->id('domain-panel')->path('admin')->domains(['admin.example.test']);
         $runtime->extend($panel);

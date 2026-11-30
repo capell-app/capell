@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Actions\Activity\PruneActivityVisitorsAction;
+use Capell\Core\Support\Activity\ActivityMaintenanceLock;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -14,15 +15,19 @@ final class PruneActivityVisitorsCommand extends Command
 
     protected $description = 'Prune expired privacy-first visitor-day markers.';
 
-    public function handle(PruneActivityVisitorsAction $action): int
+    public function handle(PruneActivityVisitorsAction $action, ActivityMaintenanceLock $lock): int
     {
         try {
-            $days = $this->option('days');
-            $days = is_string($days) && $days !== '' ? (int) $days : null;
-            $count = $action->execute($days, (bool) $this->option('pretend'));
-            $this->info(sprintf('%s %d visitor row(s).', $this->option('pretend') ? 'Would prune' : 'Pruned', $count));
+            // The activity rollup takes the same lock, so nothing is removed while a day is being counted.
+            return $lock->run(function () use ($action): int {
+                $days = $this->option('days');
+                $days = is_string($days) && $days !== '' ? (int) $days : null;
 
-            return self::SUCCESS;
+                $count = $action->execute($days, (bool) $this->option('pretend'));
+                $this->info(sprintf('%s %d visitor row(s).', $this->option('pretend') ? 'Would prune' : 'Pruned', $count));
+
+                return self::SUCCESS;
+            });
         } catch (Throwable $throwable) {
             $this->error($throwable->getMessage());
 

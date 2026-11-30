@@ -40,7 +40,7 @@ final class AttentionWidget extends Widget implements CapellFilamentWidgetContra
     #[Override]
     public static function canView(): bool
     {
-        return self::widgetEnabled('attention');
+        return self::widgetEnabled('attention') && self::actorIsDeveloper();
     }
 
     /** @return list<DashboardAttentionItemData> */
@@ -127,6 +127,22 @@ final class AttentionWidget extends Widget implements CapellFilamentWidgetContra
         resolve(TrackDashboardAttentionRecoveryAction::class)->acknowledge($actor, $this->getDashboardSiteId(), $this->getDashboardLanguage());
         $this->issueResolved = false;
         unset($this->recoveryHistory);
+    }
+
+    /**
+     * Site checks are for the people who fix them. Everyone else sees the
+     * Settings badge in the sidebar, so the dashboard stays on their own work.
+     */
+    private static function actorIsDeveloper(): bool
+    {
+        $actor = auth()->user();
+        $role = config('capell.roles.developer', 'developer');
+
+        return $actor instanceof Model
+            && is_string($role)
+            && $role !== ''
+            && method_exists($actor, 'hasRole')
+            && $actor->hasRole($role) === true;
     }
 
     private function saveDecision(string $key, ?string $until): void

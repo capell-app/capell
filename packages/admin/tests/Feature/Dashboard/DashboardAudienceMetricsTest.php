@@ -32,7 +32,7 @@ function recordVisitorDay(Site $site, string $hash, CarbonImmutable $at, string 
 
 function recordDashboardPageViewRollup(Site $site, string $day, int $views): void
 {
-    $definition = (new ActivityBucketsDailyMetricsCollector)->definitions()[0];
+    $definition = resolve(ActivityBucketsDailyMetricsCollector::class)->definitions()[0];
     $run = resolve(StoreMetricCollectionRunAction::class)->execute(
         day: $day,
         ownerPackage: $definition->identity->ownerPackage,
@@ -74,7 +74,29 @@ it('counts each visitor once per day and never twice within one day', function (
     $snapshot = resolve(BuildDashboardAnalyticsSnapshotAction::class)->handle($actor, 'this_week');
 
     expect(ActivityVisitor::query()->count())->toBe(4)
-        ->and($snapshot->visitors)->toBe(4);
+        ->and($snapshot->visitorDays)->toBe(4)
+        ->and($snapshot->averageDailyVisitors())->toBe(0.6);
+});
+
+it('shows the audience stat as average daily visitors with its visitor-days, never as a number of people', function (): void {
+    $site = Site::factory()->createOne();
+    $now = CarbonImmutable::now('UTC');
+
+    // One person on three days and another on one day: four visitor-days over seven days.
+    foreach ([1, 2, 3] as $daysAgo) {
+        recordVisitorDay($site, str_repeat((string) $daysAgo, 32), $now->subDays($daysAgo));
+    }
+
+    recordVisitorDay($site, str_repeat('b', 32), $now->subDay());
+    test()->actingAs(test()->createUserWithRole('super_admin'));
+
+    $stats = collect(CapellAdmin::getOverviewStats())->keyBy('key');
+    $visitors = $stats->get('capell_overview.visitors');
+    assert($visitors instanceof CapellOverviewStatData);
+
+    expect($visitors->label)->toBe('Average daily visitors')
+        ->and($visitors->value)->toBe('0.6')
+        ->and($visitors->description)->toStartWith('4 visitor-days.');
 });
 
 it('scopes visitors to the sites an actor is assigned', function (): void {
@@ -88,8 +110,8 @@ it('scopes visitors to the sites an actor is assigned', function (): void {
     $actor = ScopedAdminUser::make(collect([$assignedSite->getKey()]));
     $action = resolve(BuildDashboardAnalyticsSnapshotAction::class);
 
-    expect($action->handle($actor, 'this_week')->visitors)->toBe(1)
-        ->and($action->handle($actor, 'this_week', $otherSite->getKey())->visitors)->toBe(0);
+    expect($action->handle($actor, 'this_week')->visitorDays)->toBe(1)
+        ->and($action->handle($actor, 'this_week', $otherSite->getKey())->visitorDays)->toBe(0);
 });
 
 it('suppresses the comparison until a previous period exists', function (): void {
@@ -102,7 +124,7 @@ it('suppresses the comparison until a previous period exists', function (): void
     $fresh = resolve(BuildDashboardAnalyticsSnapshotAction::class)->handle($actor, 'this_week');
 
     expect($fresh->hasPreviousAudiencePeriod)->toBeFalse()
-        ->and($fresh->visitorsChangePercent())->toBeNull();
+        ->and($fresh->dailyVisitorsChangePercent())->toBeNull();
 
     recordVisitorDay($site, str_repeat('b', 32), $now->subDays(9));
     recordVisitorDay($site, str_repeat('c', 32), $now->subDays(10));
@@ -110,8 +132,8 @@ it('suppresses the comparison until a previous period exists', function (): void
     $compared = resolve(BuildDashboardAnalyticsSnapshotAction::class)->handle($actor, 'this_week');
 
     expect($compared->hasPreviousAudiencePeriod)->toBeTrue()
-        ->and($compared->previousVisitors)->toBe(2)
-        ->and($compared->visitorsChangePercent())->toBe(-50.0);
+        ->and($compared->previousVisitorDays)->toBe(2)
+        ->and($compared->dailyVisitorsChangePercent())->toBe(-50.0);
 });
 
 it('derives views per visitor and stays null without visitors', function (): void {
@@ -130,12 +152,12 @@ it('derives views per visitor and stays null without visitors', function (): voi
     $actor = test()->createUserWithRole('super_admin');
     $action = resolve(BuildDashboardAnalyticsSnapshotAction::class);
 
-    expect($action->handle($actor, 'this_week')->viewsPerVisitor())->toBeNull();
+    expect($action->handle($actor, 'this_week')->viewsPerDailyVisitor())->toBeNull();
 
     recordVisitorDay($site, str_repeat('a', 32), $now);
     recordVisitorDay($site, str_repeat('b', 32), $now);
 
-    expect($action->handle($actor, 'this_week')->viewsPerVisitor())->toBe(2.5);
+    expect($action->handle($actor, 'this_week')->viewsPerDailyVisitor())->toBe(2.5);
 });
 
 it('compares equal-length complete UTC day windows for views and visitors', function (): void {
@@ -166,13 +188,13 @@ it('compares equal-length complete UTC day windows for views and visitors', func
 
     expect($snapshot->totalViews)->toBe(110)
         ->and($snapshot->recentViews)->toBe(100)
-        ->and($snapshot->visitors)->toBe(2)
+        ->and($snapshot->visitorDays)->toBe(2)
         ->and($snapshot->audienceViews)->toBe(10)
-        ->and($snapshot->viewsPerVisitor())->toBe(5.0)
+        ->and($snapshot->viewsPerDailyVisitor())->toBe(5.0)
         ->and($snapshot->previousAudienceViews)->toBe(20)
-        ->and($snapshot->previousVisitors)->toBe(2)
+        ->and($snapshot->previousVisitorDays)->toBe(2)
         ->and($snapshot->audienceViewsChangePercent())->toBe(-50.0)
-        ->and($snapshot->visitorsChangePercent())->toBe(0.0)
+        ->and($snapshot->dailyVisitorsChangePercent())->toBe(0.0)
         ->and($snapshot->hasPreviousAudiencePeriod)->toBeTrue();
 });
 
@@ -204,8 +226,8 @@ it('renders audience stats as no data when page-view rollups exist without visit
     $snapshot = resolve(BuildDashboardAnalyticsSnapshotAction::class)->handle($actor, 'this_week');
 
     expect($snapshot->totalViews)->toBe(12)
-        ->and($snapshot->visitors)->toBe(0)
-        ->and($snapshot->previousVisitors)->toBe(0)
+        ->and($snapshot->visitorDays)->toBe(0)
+        ->and($snapshot->previousVisitorDays)->toBe(0)
         ->and($snapshot->hasVisitorSeries())->toBeFalse();
 
     test()->actingAs($actor);

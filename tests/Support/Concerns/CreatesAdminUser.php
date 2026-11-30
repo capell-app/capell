@@ -12,6 +12,7 @@ use Illuminate\Support\Collection;
 use RuntimeException;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * @property-read Application $app
@@ -41,6 +42,14 @@ trait CreatesAdminUser
     public function actingAsAdmin(array $attributes = []): static
     {
         return $this->actingAsRole('super_admin', $attributes);
+    }
+
+    /** A super admin who also holds the configured developer role, which site checks are shown to. */
+    public function actingAsDeveloper(array $attributes = []): static
+    {
+        $developer = resolve(PermissionRegistrar::class)->getRoleClass()::findOrCreate((string) config('capell.roles.developer', 'developer'), 'web');
+
+        return $this->actingAs($this->createUserWithRole(['super_admin', $developer], $attributes));
     }
 
     public function createUser(array $attributes = []): User

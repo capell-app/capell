@@ -30,7 +30,7 @@ use Livewire\Livewire;
 uses(CreatesAdminUser::class);
 
 it('separates live publishing blockers from draft improvements without using content age', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
     $site = Site::factory()->create();
     $otherSite = Site::factory()->create();
@@ -53,7 +53,7 @@ it('separates live publishing blockers from draft improvements without using con
 });
 
 it('lets a person dismiss an improvement but cannot dismiss an urgent issue', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $draft = Page::withoutEvents(fn () => Page::factory()->create([
         'visible_from' => PublishSentinel::draftValue(),
@@ -67,12 +67,12 @@ it('lets a person dismiss an improvement but cannot dismiss an urgent issue', fu
     expect($widget->get('items'))->toHaveCount(1);
     $widget->call('dismiss', 'page-setup-' . $live->id)->assertOk();
     expect($widget->get('items'))->toHaveCount(1);
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     expect(Livewire::test(AttentionWidget::class, ['pageFilters' => ['site_id' => $draft->site_id]])->get('items'))->toHaveCount(2);
 });
 
 it('keeps urgent notices working when the personal attention detail is disabled', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.work_first.widgets.attention', false);
     Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => now()->subDay()]));
@@ -86,7 +86,7 @@ it('keeps urgent notices working when the personal attention detail is disabled'
 });
 
 it('makes snoozed improvements visible again after the reminder expires', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $draft = Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => PublishSentinel::draftValue()]));
     $widget = Livewire::test(AttentionWidget::class, ['pageFilters' => ['site_id' => $draft->site_id]]);
@@ -98,7 +98,7 @@ it('makes snoozed improvements visible again after the reminder expires', functi
 });
 
 it('shares attention retrieval within a request and refreshes it on the next request', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
     Site::factory()->create();
     $contributor = new class implements DashboardAttentionContributor
@@ -127,7 +127,7 @@ it('shares attention retrieval within a request and refreshes it on the next req
 });
 
 it('retains verified recovery after reload and preserves other personal preferences', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $page = Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => PublishSentinel::draftValue()]));
@@ -189,7 +189,7 @@ it('retains verified recovery after reload and preserves other personal preferen
 });
 
 it('does not infer recovery from absence or a change of scope, and rechecks history permissions', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $page = Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => PublishSentinel::draftValue()]));
@@ -262,7 +262,7 @@ it('does not infer recovery from absence or a change of scope, and rechecks hist
 });
 
 it('records page recovery only after the actual blockers are cleared', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $language = Language::factory()->createOne();
     $site = Site::factory()->language($language)->createOne();
@@ -295,7 +295,7 @@ it('records page recovery only after the actual blockers are cleared', function 
 });
 
 it('retains recovery for an authorised same-site replacement page', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     Schema::table('pages', static function (Blueprint $table): void {
         $table->unsignedBigInteger('workspace_id')->default(0);
     });
@@ -324,7 +324,7 @@ it('retains recovery for an authorised same-site replacement page', function ():
 });
 
 it('verifies urgent recovery across the selected language while retaining its scope', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
     $page = Page::withoutEvents(fn () => Page::factory()->create());
     $contributor = new class implements DashboardAttentionContributor, DashboardAttentionRecoveryContributor
@@ -364,7 +364,7 @@ it('verifies urgent recovery across the selected language while retaining its sc
 });
 
 it('bounds retained observations and verified history', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
     $page = Page::withoutEvents(fn () => Page::factory()->create());
     $contributor = new class implements DashboardAttentionContributor, DashboardAttentionRecoveryContributor
@@ -418,7 +418,7 @@ it('bounds retained observations and verified history', function (): void {
 });
 
 it('does not write preferences for an empty or unchanged attention snapshot', function (): void {
-    $this->actingAsAdmin();
+    $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
     $page = Page::withoutEvents(fn () => Page::factory()->create());
     $tracker = resolve(TrackDashboardAttentionRecoveryAction::class);
@@ -436,4 +436,14 @@ it('does not write preferences for an empty or unchanged attention snapshot', fu
     } finally {
         $connection->disableQueryLog();
     }
+});
+
+it('shows site checks only to people with the developer role, leaving the sidebar badge for everyone else', function (): void {
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
+
+    $this->actingAsAdmin();
+    expect(AttentionWidget::canView())->toBeFalse();
+
+    $this->actingAsDeveloper();
+    expect(AttentionWidget::canView())->toBeTrue();
 });

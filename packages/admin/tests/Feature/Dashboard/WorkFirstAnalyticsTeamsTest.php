@@ -56,7 +56,7 @@ it('checks analytics permission independently for each assigned site and restore
     $registrar->setPermissionsTeamId($siteA->id);
     test()->actingAs($user);
 
-    $hash = (new ActivityBucketsDailyMetricsCollector)->definitions()[0]->semanticHash();
+    $hash = resolve(ActivityBucketsDailyMetricsCollector::class)->definitions()[0]->semanticHash();
     $runId = DB::table('metric_collection_runs')->insertGetId([
         'day' => '2026-10-27', 'owner_package' => 'capell-app/core', 'collector_key' => 'activity',
         'definition_hash' => $hash, 'status' => 'completed', 'started_at' => now(), 'completed_at' => now(),

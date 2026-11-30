@@ -26,6 +26,7 @@ use Override;
  * @property string|null $source_checksum
  * @property string|null $error_summary
  * @property CarbonImmutable $started_at
+ * @property CarbonImmutable|null $collection_started_at
  * @property CarbonImmutable|null $completed_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -52,6 +53,7 @@ final class MetricCollectionRun extends Model
         'source_checksum',
         'error_summary',
         'started_at',
+        'collection_started_at',
         'completed_at',
     ];
 
@@ -105,6 +107,7 @@ final class MetricCollectionRun extends Model
             'day' => 'immutable_date',
             'status' => MetricCollectionRunStatus::class,
             'started_at' => 'immutable_datetime',
+            'collection_started_at' => 'immutable_datetime',
             'completed_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

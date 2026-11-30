@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\HeaderNavigation;
 
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Page;
@@ -15,7 +16,6 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
-use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
@@ -36,7 +36,7 @@ final class HeaderNavigationAccessResolver
             return false;
         }
 
-        return ! $actor instanceof FilamentUser || $actor->canAccessPanel(Filament::getPanel('admin'));
+        return ! $actor instanceof FilamentUser || $actor->canAccessPanel(FilamentPanels::get('admin'));
     }
 
     /**

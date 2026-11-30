@@ -11,6 +11,8 @@ use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -26,14 +28,14 @@ beforeEach(function (): void {
 
 it('shows editors a concise task navigation', function (): void {
     test()->actingAsRole('editor');
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     Filament::bootCurrentPanel();
     Filament::setServingStatus();
     $groups = collect(Filament::getNavigation());
     $items = $groups->flatMap(fn (NavigationGroup $group): Collection => collect($group->getItems()));
     $allItems = flattenTaskNavigation($groups->all());
 
-    expect($groups->map(fn (NavigationGroup $group): ?string => $group->getLabel())->all())->toContain('Website')
+    expect($groups->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all())->toContain('Website')
         ->not->toContain('Media')
         ->and(count($allItems))->toBeLessThanOrEqual(10)
         ->and($items->map(fn (NavigationItem $item): ?string => $item->getUrl())->all())->toContain(PageResource::getUrl())
@@ -42,7 +44,7 @@ it('shows editors a concise task navigation', function (): void {
 
 it('keeps administrator destinations reachable', function (): void {
     test()->actingAsAdmin();
-    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     Filament::bootCurrentPanel();
     Filament::setServingStatus();
     $items = collect(Filament::getNavigation())->flatMap(fn (NavigationGroup $group): Collection => collect($group->getItems()));

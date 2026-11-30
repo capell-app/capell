@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Security;
 
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -66,7 +67,7 @@ final class PeekPreviewGrants
         }
 
         try {
-            $panel = Filament::getPanel($grant['panel'], isStrict: true);
+            $panel = FilamentPanels::get($grant['panel']);
         } catch (Throwable) {
             return false;
         }

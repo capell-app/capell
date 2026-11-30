@@ -15,7 +15,7 @@ use InvalidArgumentException;
  * whether it kept a suppression marker, and which records it deliberately kept
  * and why (for example a submission under legal hold, which erasure must not
  * remove). Kept with the request as evidence; it must not contain the erased
- * personal data itself, so kept records are named only by their numeric ids.
+ * personal data itself, so kept records are named only by positive integer ids or canonical UUIDs.
  */
 final readonly class PrivacyErasureReceiptData
 {
@@ -24,7 +24,7 @@ final readonly class PrivacyErasureReceiptData
 
     /**
      * @param  list<string>  $erasedFiles
-     * @param  array<string, list<int>>  $retainedRecords  reason => ids of the records the package kept for that reason
+     * @param  array<string, list<int|string>>  $retainedRecords  reason => ids of the records the package kept for that reason
      */
     public function __construct(
         public string $contributor,
@@ -42,7 +42,12 @@ final readonly class PrivacyErasureReceiptData
             throw_if(! is_array($ids) || $ids === [] || ! array_is_list($ids), InvalidArgumentException::class, 'Retained records must be a non-empty list of ids.');
 
             foreach ($ids as $id) {
-                throw_if(! is_int($id) || $id < 1, InvalidArgumentException::class, 'A retained record is named by a positive integer id.');
+                $valid = is_int($id)
+                    ? $id > 0
+                    : is_string($id)
+                        && $id !== '00000000-0000-0000-0000-000000000000'
+                        && preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\z/', $id) === 1;
+                throw_unless($valid, InvalidArgumentException::class, 'A retained record needs a positive integer id or a canonical UUID.');
             }
         }
     }
@@ -54,7 +59,7 @@ final readonly class PrivacyErasureReceiptData
     }
 
     /**
-     * @return array{contributor: string, mode: string, affected_records: int, erased_files: list<string>, suppression_marker_retained: bool, retained_records: array<string, list<int>>}
+     * @return array{contributor: string, mode: string, affected_records: int, erased_files: list<string>, suppression_marker_retained: bool, retained_records: array<string, list<int|string>>}
      */
     public function toArray(): array
     {

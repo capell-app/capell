@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Tests\Support\Models\TeamScopedPanelUser;
 use Capell\Core\Actions\Install\CreateAdditionalInstallUsersAction;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Tests\Fixtures\Models\User;
-use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -28,7 +28,7 @@ it('lets an install-created editor starter user into the admin panel', function 
 
     $editor = User::query()->where('email', 'editor@example.test')->firstOrFail();
     $superAdmin = User::query()->where('email', 'super-admin@example.test')->firstOrFail();
-    $panel = Filament::getPanel('admin');
+    $panel = FilamentPanels::get('admin');
 
     expect($editor->canAccessPanel($panel))->toBeTrue()
         ->and($editor->hasRole('panel_user'))->toBeTrue()
@@ -45,7 +45,7 @@ it('admits install-created editors even though Shield does not hand the panel us
     $editor = User::query()->where('email', 'editor@example.test')->firstOrFail();
 
     expect($editor->hasRole('panel_user'))->toBeTrue()
-        ->and($editor->canAccessPanel(Filament::getPanel('admin')))->toBeTrue();
+        ->and($editor->canAccessPanel(FilamentPanels::get('admin')))->toBeTrue();
 });
 
 it('keeps the panel user role global when roles are scoped to sites', function (): void {

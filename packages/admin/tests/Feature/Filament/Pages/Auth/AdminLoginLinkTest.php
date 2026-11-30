@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Pages\Auth\RequestLoginLink;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Notifications\AdminLoginLinkNotification;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
+use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Auth\MultiFactor\Contracts\MultiFactorAuthenticationProvider;
@@ -64,7 +65,7 @@ function loginLinkCommand(string $email): array
 
 function adminLoginUrl(): string
 {
-    return (string) Filament::getPanel('admin')->getLoginUrl();
+    return (string) FilamentPanels::get('admin')->getLoginUrl();
 }
 
 /** Sites opt in to the login-page request; the tests for that page turn it on. */
@@ -80,7 +81,7 @@ function issuedLoginLink(User $user): string
 
 function enableTwoFactorFor(User $user): void
 {
-    Filament::getPanel('admin')->multiFactorAuthentication([
+    FilamentPanels::get('admin')->multiFactorAuthentication([
         new readonly class($user->getKey()) implements MultiFactorAuthenticationProvider
         {
             public function __construct(private mixed $userId) {}
@@ -136,7 +137,7 @@ it('prints a link from the command that signs the user in once and only once', f
 
     Livewire::withQueryParams(loginLinkQuery($url))->test(SignInWithLink::class)
         ->call('signIn')
-        ->assertRedirect(Filament::getPanel('admin')->getUrl());
+        ->assertRedirect(FilamentPanels::get('admin')->getUrl());
 
     expect(Filament::auth()->id())->toBe($user->getKey());
 
@@ -371,7 +372,7 @@ it('rate limits sign-in attempts from one connection', function (): void {
 
 it('keeps the login-page request off unless the site turns it on', function (): void {
     loginLinkAdmin();
-    $requestUrl = route(Filament::getPanel('admin')->generateRouteName(RequestLoginLink::ROUTE_NAME));
+    $requestUrl = route(FilamentPanels::get('admin')->generateRouteName(RequestLoginLink::ROUTE_NAME));
 
     $this->get(adminLoginUrl())->assertSuccessful()->assertDontSee(__('capell-admin::login_links.login_page.link'));
     $this->get($requestUrl)->assertNotFound();

@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Extensions;
 use BackedEnum;
 use Capell\Admin\Data\Extensions\ExtensionManagementSurfaceData;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Core\Facades\CapellCore;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -58,10 +59,10 @@ final class ExtensionPageNavigationItemBuilder
             ->filter(fn (string $registeredPage): bool => $this->pageIsAccessible($registeredPage))
             ->sort(fn (string $firstPage, string $secondPage): int => [
                 $firstPage::getNavigationSort() ?? PHP_INT_MAX,
-                mb_strtolower($firstPage::getNavigationLabel()),
+                mb_strtolower(PlainLabel::from($firstPage::getNavigationLabel())),
             ] <=> [
                 $secondPage::getNavigationSort() ?? PHP_INT_MAX,
-                mb_strtolower($secondPage::getNavigationLabel()),
+                mb_strtolower(PlainLabel::from($secondPage::getNavigationLabel())),
             ])
             ->values();
         $surfaceItems = $this->surfaceItemsForPackage($packageName, $pages->count());
@@ -146,10 +147,10 @@ final class ExtensionPageNavigationItemBuilder
     {
         return [
             mb_strtolower($firstRecord['group']),
-            mb_strtolower($firstRecord['page']::getNavigationLabel()),
+            mb_strtolower(PlainLabel::from($firstRecord['page']::getNavigationLabel())),
         ] <=> [
             mb_strtolower($secondRecord['group']),
-            mb_strtolower($secondRecord['page']::getNavigationLabel()),
+            mb_strtolower(PlainLabel::from($secondRecord['page']::getNavigationLabel())),
         ];
     }
 
