@@ -299,6 +299,11 @@ fi
 # ---------------------------------------------------------------------------
 bash "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/repoint-linked-siblings.sh"
 
+# A broken link in the primary's node_modules is cloned into every worktree. A
+# self-referencing one (node_modules/acorn/acorn -> acorn, 2026-11-29) made the
+# pre-commit hook refuse every commit, so drop links that loop or leave the tree.
+python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/prune-node-modules-links.py" "$PWD"
+
 cat <<'EOF'
 
 Done. This vendor/ is owned by this worktree: every package is a copy-on-write

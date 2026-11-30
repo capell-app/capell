@@ -46,6 +46,13 @@ git -c user.name=fixture -c user.email=fixture@example.test commit -qm source
 # a different directory depth, so the cloned link would dangle there.
 mkdir -p "$fixture/sibling-tools" node_modules/@capell-app
 ln -s ../../../sibling-tools node_modules/@capell-app/sibling-tools
+# A self-referencing link (node_modules/acorn/acorn -> acorn, found 2026-11-29) and a
+# link into another tree are cloned with node_modules; the pre-commit hook refuses both.
+mkdir -p node_modules/acorn "$fixture/elsewhere"
+ln -s acorn node_modules/acorn/acorn
+ln -s "$fixture/elsewhere" node_modules/acorn/outside
+mkdir -p node_modules/.bin
+ln -s ../@capell-app/sibling-tools node_modules/.bin/sibling-tools
 # The script clones node_modules on APFS and otherwise falls back to `npm ci`,
 # which needs a lockfile this fixture does not have. Stub npm so the test behaves
 # the same on any host: like the real install it recreates the relative link.
@@ -94,6 +101,12 @@ echo 'PASS third-party packages are real trees isolated from the primary'
 test -e node_modules/@capell-app/sibling-tools
 test "$(readlink node_modules/@capell-app/sibling-tools)" = "$(cd "$fixture/sibling-tools" && pwd -P)"
 echo 'PASS linked sibling packages resolve from the worktree'
+if [ -L node_modules/acorn/acorn ] || [ -L node_modules/acorn/outside ]; then
+    echo "FAIL a looping or outside node_modules link was cloned into the worktree" >&2
+    exit 1
+fi
+test -L node_modules/.bin/sibling-tools
+echo 'PASS looping and outside node_modules links are dropped; sanctioned links stay'
 cd "$fixture/primary"
 test "$(readlink node_modules/@capell-app/sibling-tools)" = "../../../sibling-tools"
 test "$primary_hash" = "$(shasum -a 256 vendor/composer/autoload_psr4.php)"
