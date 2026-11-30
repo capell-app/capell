@@ -251,10 +251,10 @@ PHP);
         ->and(File::exists(resource_path('css/filament/admin/theme.css')))->toBeTrue();
 });
 
-it('points the panel theme at build/filament when vite.config.filament.js builds it', function (): void {
+it('points the panel theme at the build directory vite.config.filament.js writes it to', function (string $buildDirectory): void {
     // The skeleton builds the admin theme through vite.config.filament.js into public/build/filament;
     // a panel reading public/build would fail with "Unable to locate file in Vite manifest".
-    File::put(base_path('vite.config.filament.js'), "export default defineConfig({ plugins: [laravel({ input: ['resources/css/filament/admin/theme.css'], buildDirectory: 'build/filament' })] });");
+    File::put(base_path('vite.config.filament.js'), sprintf("export default defineConfig({ plugins: [laravel({ input: ['resources/css/filament/admin/theme.css'], buildDirectory: '%s' })] });", $buildDirectory));
     File::ensureDirectoryExists(app_path('Providers/Filament'));
     File::put(app_path('Providers/Filament/FilamentInstallTestPanelProvider.php'), <<<'PHP'
 <?php
@@ -288,8 +288,8 @@ PHP);
     InstallRunState::recordScaffoldedPanelProviders([$providerPath]);
     InstallFilamentPanelAction::run(new RecordingInstallProgressReporter);
 
-    expect(File::get($providerPath))->toContain("->viteTheme('resources/css/filament/admin/theme.css', 'build/filament')");
-});
+    expect(File::get($providerPath))->toContain(sprintf("->viteTheme('resources/css/filament/admin/theme.css', '%s')", $buildDirectory));
+})->with(['skeleton' => 'build/filament', 'custom' => 'build/admin']);
 
 it('runs filament install with panel scaffolding when no panel provider exists', function (): void {
     $kernel = Mockery::mock(ConsoleKernel::class);

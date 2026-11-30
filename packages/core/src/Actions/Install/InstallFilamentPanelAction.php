@@ -155,8 +155,9 @@ class InstallFilamentPanelAction
             throw_unless($statement instanceof Return_ && $statement->expr instanceof MethodCall, RuntimeException::class, 'Unable to append panel theme.');
             $arguments = [new Arg(new String_(self::DEFAULT_THEME_PATH))];
             // A theme built by vite.config.filament.js lands in its own build directory, which the panel must read.
-            if (FilamentThemeViteConfig::buildsAdminTheme()) {
-                $arguments[] = new Arg(new String_(FilamentThemeViteConfig::BUILD_DIRECTORY));
+            $buildDirectory = FilamentThemeViteConfig::themeBuildDirectory();
+            if ($buildDirectory !== null && $buildDirectory !== 'build') {
+                $arguments[] = new Arg(new String_($buildDirectory));
             }
 
             $statement->expr = new MethodCall($statement->expr, 'viteTheme', $arguments);
