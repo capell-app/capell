@@ -757,6 +757,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         after('hydrate', static function (mixed $component): void {
             ReplaceResourcePageView::apply($component);
         });
+        // A lazy page runs its mount() as a call, after hydration; reapply once each call finishes.
+        on('call', static fn (mixed $component): Closure => static function () use ($component): void {
+            ReplaceResourcePageView::apply($component);
+        });
 
         BaseFileUpload::configureUsing(
             static function (BaseFileUpload $upload): void {

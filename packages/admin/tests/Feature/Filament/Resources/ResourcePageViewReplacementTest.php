@@ -168,7 +168,10 @@ it('keeps the replacement when the page sets its own view on mount and on update
     Livewire::test(PageSettingItsViewOnMount::class)
         ->assertSeeHtml('data-host-simple-page')
         ->call('refresh')
-        ->assertSee('Host page, refreshed 1 times');
+        ->assertSee('Host page, refreshed 1 times')
+        // A lazy page's mount() runs as a call like this one, after hydration.
+        ->call('chooseOwnView')
+        ->assertSee('Host page, refreshed 2 times');
 
     resolve(ResourcePageViewRegistry::class)->forget(PageSettingItsViewOnMount::class);
 });

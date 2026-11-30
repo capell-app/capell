@@ -24,4 +24,10 @@ final class PageSettingItsViewOnMount extends Page
     {
         $this->refreshes++;
     }
+
+    public function chooseOwnView(): void
+    {
+        $this->refreshes++;
+        $this->view = 'filament-panels::pages.page';
+    }
 }
