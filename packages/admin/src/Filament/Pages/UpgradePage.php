@@ -132,8 +132,12 @@ class UpgradePage extends Page
         $installed = $this->knownInstalledCapellVersion();
         $target = $this->coreUpdateTargetVersion();
 
+        if ($target !== null && $installed === null) {
+            return (string) __('capell-admin::generic.update_status_available_unknown_installed', ['target' => $target]);
+        }
+
         if ($target !== null) {
-            return (string) __($installed === null ? 'capell-admin::generic.update_status_available_unknown_installed' : 'capell-admin::generic.update_status_available', [
+            return (string) __('capell-admin::generic.update_status_available', [
                 'current' => $installed,
                 'target' => $target,
             ]);
