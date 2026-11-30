@@ -55,7 +55,8 @@ class UpgradeCommand extends Command
         }
 
         if (! $this->callRequired('migrate', [
-            '--path' => 'database/settings',
+            '--path' => array_map(static fn (string $migration): string => database_path('settings/' . $migration . '.php'), CapellAdmin::getSettingMigrations()),
+            '--realpath' => true,
             '--force' => true,
         ])) {
             return self::FAILURE;

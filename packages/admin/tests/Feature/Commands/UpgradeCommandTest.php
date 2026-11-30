@@ -35,6 +35,13 @@ it('runs the required upgrade stages in order and syncs permissions additively',
             $stages[] = 'settings';
         }
 
+        if ($child === 'migrate' && in_array('settings', $stages, true) && ! in_array('settings migrate', $stages, true)) {
+            // Only the published admin settings files run, by absolute path.
+            expect($arguments['--path'])->toBe(array_map(static fn (string $migration): string => database_path('settings/' . $migration . '.php'), CapellAdmin::getSettingMigrations()))
+                ->and($arguments['--realpath'])->toBeTrue();
+            $stages[] = 'settings migrate';
+        }
+
         return 0;
     });
     app()->instance(UpgradeCommand::class, $command);
@@ -51,6 +58,7 @@ it('runs the required upgrade stages in order and syncs permissions additively',
         'capell:publish-migrations',
         'settings',
         'migrate',
+        'settings migrate',
         'shield:generate',
         'filament:clear-cached-components',
         'filament:cache-components',

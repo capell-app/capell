@@ -14,7 +14,12 @@ class RunSettingsMigrationsAction
     use AsFake;
     use AsObject;
 
-    public function handle(bool $dryRun = false): MigrationRunResult
+    /**
+     * @param  bool  $includePublished  run every pending settings migration when settings:migrate is absent;
+     *                                  only a full capell:upgrade asks for this, so an unattended update never
+     *                                  applies another package's settings changes
+     */
+    public function handle(bool $dryRun = false, bool $includePublished = false): MigrationRunResult
     {
         if ($dryRun) {
             return new MigrationRunResult(0, '[dry-run] would run the pending settings migrations');
@@ -24,6 +29,10 @@ class RunSettingsMigrationsAction
             $exit = Artisan::call('settings:migrate', ['--force' => true]);
 
             return new MigrationRunResult($exit, Artisan::output());
+        }
+
+        if (! $includePublished) {
+            return new MigrationRunResult(0, 'settings:migrate not available — skipped');
         }
 
         // Spatie Settings has no settings:migrate command; it registers its migration paths with
@@ -50,9 +59,12 @@ class RunSettingsMigrationsAction
         $single = config('settings.migrations_path');
         $configured = is_string($single) && $single !== '' ? [$single] : config('settings.migrations_paths', []);
 
-        return array_values(array_filter(
-            is_array($configured) ? $configured : [],
+        // Capell publishes settings migrations to database/settings whatever Spatie is configured with.
+        $paths = [...(is_array($configured) ? $configured : []), database_path('settings')];
+
+        return array_values(array_unique(array_filter(
+            $paths,
             static fn (mixed $path): bool => is_string($path) && is_dir($path),
-        ));
+        )));
     }
 }

@@ -53,7 +53,7 @@ it('persists a settings migration and leaves settings untouched during a dry run
     }
 })->with(['apply' => false, 'dry run' => true]);
 
-it('runs pending settings migrations through the migrator when settings:migrate is not registered', function (): void {
+it('runs pending settings migrations through the migrator for a full upgrade when settings:migrate is not registered', function (): void {
     expect(Artisan::all())->not->toHaveKey('settings:migrate');
 
     $directory = sys_get_temp_dir() . '/capell-settings-upgrade-' . bin2hex(random_bytes(8));
@@ -81,8 +81,12 @@ it('runs pending settings migrations through the migrator when settings:migrate 
     }
 
     try {
-        $result = RunSettingsMigrationsAction::run();
-        $again = RunSettingsMigrationsAction::run();
+        $unattended = RunSettingsMigrationsAction::run();
+        expect($unattended->output)->toContain('skipped')
+            ->and(DB::table('migrations')->where('migration', $migration)->exists())->toBeFalse();
+
+        $result = RunSettingsMigrationsAction::run(includePublished: true);
+        $again = RunSettingsMigrationsAction::run(includePublished: true);
 
         expect($result->exitCode)->toBe(0)
             ->and($again->exitCode)->toBe(0)
@@ -90,5 +94,39 @@ it('runs pending settings migrations through the migrator when settings:migrate 
             ->and(DB::table('migrations')->where('migration', $migration)->count())->toBe(1);
     } finally {
         File::deleteDirectory($directory);
+    }
+});
+
+it('runs settings migrations Capell published to database/settings when Spatie points elsewhere', function (): void {
+    $published = database_path('settings');
+    File::ensureDirectoryExists($published);
+    $migration = '2099_01_01_000003_published_settings_fixture';
+    $file = $published . '/' . $migration . '.php';
+    File::put($file, <<<'PHP'
+        <?php
+        return new class extends Spatie\LaravelSettings\Migrations\SettingsMigration {
+            #[Override]
+            public function up(): void {
+                $this->migrator->add('upgrade_fixture.published', true);
+            }
+        };
+        PHP);
+    config(['settings.migrations_path' => null, 'settings.migrations_paths' => [sys_get_temp_dir() . '/capell-custom-settings-' . bin2hex(random_bytes(4))]]);
+    if (! Schema::hasTable('settings')) {
+        Schema::create('settings', function (Blueprint $table): void {
+            $table->id();
+            $table->string('group');
+            $table->string('name');
+            $table->boolean('locked')->default(false);
+            $table->json('payload');
+            $table->timestamps();
+        });
+    }
+
+    try {
+        expect(RunSettingsMigrationsAction::run(includePublished: true)->exitCode)->toBe(0)
+            ->and(DB::table('settings')->where('group', 'upgrade_fixture')->where('name', 'published')->exists())->toBeTrue();
+    } finally {
+        File::delete($file);
     }
 });
