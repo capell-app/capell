@@ -507,6 +507,42 @@ it('trends a page only by the views it surely gained when the day before kept on
     )->trendingPages)->toBe([['pageUrlId' => (int) $news, 'count' => 12, 'change' => 7]]);
 });
 
+it("applies a busy site's cap on the day before only to that site's pages", function (): void {
+    CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
+    enableActivityCollection();
+    $language = Language::factory()->createOne(['code' => 'en']);
+    $quiet = Site::factory()->createOne(['language_id' => $language->getKey()]);
+    $busy = Site::factory()->createOne(['language_id' => $language->getKey()]);
+    $page = static fn (Site $site): string => (string) PageUrl::factory()->page(Page::factory()->site($site)->createOne())->language($language)->site($site)->createOne()->getKey();
+    $about = $page($quiet);
+    $news = $page($busy);
+
+    // On the 19th the quiet site was counted in full and About had no views. The busy site kept
+    // only its busiest pages, five views each, so News could have had up to five under other.
+    foreach (range(1, RollupActivitySubjectDaysAction::MAX_SUBJECTS_PER_DAY) as $busiest) {
+        storeSubjectBucket($busy, (string) (900000 + $busiest), '2026-11-19 09:00:00', 5);
+    }
+
+    storeSubjectBucket($busy, $news, '2026-11-19 09:00:00', 4);
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-19');
+    recordSubject($quiet, ActivityBucketSubjectEnum::PageView, $about, '2026-11-20 09:00:00', 10);
+    recordSubject($busy, ActivityBucketSubjectEnum::PageView, $news, '2026-11-20 09:00:00', 12);
+
+    // About gained all ten: the busy site's cap says nothing about the quiet site. News gained at
+    // least seven.
+    expect(resolve(ReadActivityRangeAction::class)->execute(
+        [(int) $quiet->getKey(), (int) $busy->getKey()],
+        'en',
+        CarbonImmutable::parse('2026-11-20 00:00:00 UTC'),
+        CarbonImmutable::parse('2026-11-20 00:00:00 UTC'),
+        10,
+    )->trendingPages)->toBe([
+        ['pageUrlId' => (int) $about, 'count' => 10, 'change' => 10],
+        ['pageUrlId' => (int) $news, 'count' => 12, 'change' => 7],
+    ]);
+});
+
 it('counts a click named other with the clicks beyond the busiest, not instead of them', function (): void {
     CarbonImmutable::setTestNow('2026-11-11 00:30:00 UTC');
     $site = Site::factory()->createOne();

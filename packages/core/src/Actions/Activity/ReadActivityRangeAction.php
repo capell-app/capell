@@ -65,7 +65,7 @@ final readonly class ReadActivityRangeAction
             : null;
         $uncountedBefore = $previousPages === null
             ? []
-            : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), array_keys($pages));
+            : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), $firstDay, $lastDay, array_map(strval(...), array_keys($pages)));
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
 
         return new ActivityRangeData(
@@ -142,6 +142,11 @@ final readonly class ReadActivityRangeAction
     private static function dayString(mixed $value): string
     {
         return $value instanceof DateTimeInterface ? $value->format('Y-m-d') : substr((string) $value, 0, 10);
+    }
+
+    private static function scope(object $row): string
+    {
+        return data_get($row, 'site_id') . "\0" . data_get($row, 'language');
     }
 
     /**
@@ -258,16 +263,18 @@ final readonly class ReadActivityRangeAction
 
     /**
      * The most views each page may have had over the days beyond those counted for it. A day's
-     * page counts keep only its busiest pages, with the rest summed as other, so a page left out
-     * of a day had at most as many views as the least viewed page kept that day, and none
-     * counted. Without this, a page that fell outside the busiest on a day before the range
-     * would look as if it gained all its views.
+     * page counts keep only its busiest pages for each site and language, with the rest summed as
+     * other, so a page left out of a capped day had at most as many views as the least viewed page
+     * kept for its own site and language that day, and none counted. Without this, a page that fell
+     * outside the busiest on a day before the range would look as if it gained all its views. Only
+     * the sites and languages the page was counted under in the range apply, so a busy site's cap
+     * never hides a quiet site's trend.
      *
      * @param  list<int>  $siteIds
      * @param  list<string>  $keys
      * @return array<string, int>
      */
-    private function uncountedPageViews(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, array $keys): array
+    private function uncountedPageViews(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, CarbonImmutable $rangeFirstDay, CarbonImmutable $rangeLastDay, array $keys): array
     {
         $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
 
@@ -280,14 +287,14 @@ final readonly class ReadActivityRangeAction
             ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
             ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
             ->whereIn('day', $rolledUp);
-        $scopeDay = static fn (object $row): string => data_get($row, 'site_id') . "\0" . data_get($row, 'language') . "\0" . self::dayString(data_get($row, 'day'));
+        $scopeDay = static fn (object $row): string => self::scope($row) . "\0" . self::dayString(data_get($row, 'day'));
         $capped = array_flip($rows()->where('subject_key', ActivitySource::OTHER)->toBase()->get(['site_id', 'language', 'day'])->map($scopeDay)->all());
 
         if ($capped === []) {
             return [];
         }
 
-        // The least viewed page kept on each capped day, the most of any site and language.
+        // The least viewed page kept on each capped day, for each site and language.
         $least = [];
 
         foreach ($rows()
@@ -298,30 +305,80 @@ final readonly class ReadActivityRangeAction
             ->toBase()
             ->get() as $row) {
             if (isset($capped[$scopeDay($row)])) {
-                $day = self::dayString(data_get($row, 'day'));
-                $least[$day] = max($least[$day] ?? 0, (int) data_get($row, 'least_count'));
+                $least[self::scope($row)][self::dayString(data_get($row, 'day'))] = (int) data_get($row, 'least_count');
             }
         }
 
+        $cappedDays = array_values(array_unique(array_merge(...array_map(array_keys(...), array_values($least)))));
         $kept = [];
 
         foreach (array_chunk($keys, 500) as $chunk) {
-            foreach ($rows()->whereIn('subject_key', $chunk)->whereIn('day', array_keys($least))->toBase()->get(['subject_key', 'day']) as $row) {
-                $kept[data_get($row, 'subject_key') . "\0" . self::dayString(data_get($row, 'day'))] = true;
+            foreach ($rows()->whereIn('subject_key', $chunk)->whereIn('day', $cappedDays)->toBase()->get(['site_id', 'language', 'subject_key', 'day']) as $row) {
+                $kept[$scopeDay($row) . "\0" . data_get($row, 'subject_key')] = true;
             }
         }
 
         $uncounted = [];
 
-        foreach ($keys as $key) {
-            foreach ($least as $day => $views) {
-                if (! isset($kept[$key . "\0" . $day])) {
-                    $uncounted[$key] = ($uncounted[$key] ?? 0) + $views;
+        foreach ($this->pageScopes($siteIds, $language, $rangeFirstDay, $rangeLastDay, $keys) as $key => $scopes) {
+            foreach (array_keys($scopes) as $scope) {
+                foreach ($least[$scope] ?? [] as $day => $views) {
+                    if (! isset($kept[$scope . "\0" . $day . "\0" . $key])) {
+                        $uncounted[$key] = ($uncounted[$key] ?? 0) + $views;
+                    }
                 }
             }
         }
 
         return $uncounted;
+    }
+
+    /**
+     * The sites and languages each page was counted under over the days, from the rolled-up days
+     * and the raw buckets of the rest, as for its count.
+     *
+     * @param  list<int>  $siteIds
+     * @param  list<string>  $keys
+     * @return array<string, array<string, true>>
+     */
+    private function pageScopes(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, array $keys): array
+    {
+        $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
+        $scopes = [];
+        $add = static function (object $row) use (&$scopes): void {
+            $scopes[(string) data_get($row, 'subject_key')][self::scope($row)] = true;
+        };
+
+        foreach (array_chunk($keys, 500) as $chunk) {
+            if ($rolledUp !== []) {
+                ActivitySubjectDay::query()
+                    ->whereIn('site_id', $siteIds)
+                    ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
+                    ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
+                    ->whereIn('day', $rolledUp)
+                    ->whereIn('subject_key', $chunk)
+                    ->distinct()
+                    ->toBase()
+                    ->get(['site_id', 'language', 'subject_key'])
+                    ->each($add);
+            }
+
+            foreach ($this->rawIntervals($firstDay, $lastDay, $rolledUp) as [$start, $end]) {
+                ActivityBucket::query()
+                    ->whereIn('site_id', $siteIds)
+                    ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
+                    ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
+                    ->where('bucket_started_at', '>=', $start)
+                    ->where('bucket_started_at', '<', $end)
+                    ->whereIn('subject_key', $chunk)
+                    ->distinct()
+                    ->toBase()
+                    ->get(['site_id', 'language', 'subject_key'])
+                    ->each($add);
+            }
+        }
+
+        return $scopes;
     }
 
     /** @return list<string> */
