@@ -8,7 +8,9 @@
     $currentSiteId = request()->integer('site') ?: (int) session('capell.current_site_id', 0);
     $currentSite = $currentSiteId > 0 ? $sites->firstWhere('id', $currentSiteId) : null;
     // One site: there is nothing to switch between, so the header only offers a link to preview it.
-    $singleSitePreviewUrl = $sites->count() === 1 ? $sites->first()->siteDomains->first()?->full_url : null;
+    // Prefer the site's default domain; a site can have several domains and languages in any order.
+    $singleSite = $sites->count() === 1 ? $sites->first() : null;
+    $singleSitePreviewUrl = $singleSite?->defaultDomain?->full_url ?? $singleSite?->siteDomains->first()?->full_url;
 @endphp
 
 @if ($sites->count() === 1)
