@@ -52,6 +52,10 @@ final class RollupDailyMetricsAction
             $collectorScopes = $this->scopesForDefinitions($definitions, $scopes);
             $definitionHash = $this->definitionSetHash($definitions);
 
+            // Taken before the collector reads anything, so a run that began before its day was over
+            // is never mistaken for one that counted the whole day.
+            $collectionStartedAt = CarbonImmutable::now('UTC');
+
             try {
                 $result = $collector->collect($day, $collectorScopes);
                 $this->validateResult($result, $definitions, $collectorScopes);
@@ -83,7 +87,7 @@ final class RollupDailyMetricsAction
             }
 
             try {
-                $written += DB::transaction(function () use ($day, $definitions, $definitionHash, $firstDefinition, $result): int {
+                $written += DB::transaction(function () use ($day, $definitions, $definitionHash, $firstDefinition, $result, $collectionStartedAt): int {
                     $startedAt = CarbonImmutable::now('UTC');
                     $run = $this->storeRun->execute(
                         day: $day,
@@ -92,13 +96,21 @@ final class RollupDailyMetricsAction
                         definitionHash: $definitionHash,
                         status: MetricCollectionRunStatus::Started,
                         startedAt: $startedAt,
+                        collectionStartedAt: $collectionStartedAt,
                     );
 
-                    MetricDailyRollup::query()
-                        ->whereDate('day', $day)
-                        ->where('owner_package', $firstDefinition->identity->ownerPackage)
-                        ->where('collector_key', $firstDefinition->identity->collectorKey)
-                        ->delete();
+                    // Only the scopes this run counted are replaced. A scope it did not cover, such
+                    // as a site switched off since the day was first rolled up, keeps its values.
+                    $coveredScopeKeys = array_map(static fn (MetricScopeData $scope): string => $scope->key(), $result->coveredScopes);
+
+                    foreach (array_chunk($coveredScopeKeys, 500) as $scopeKeys) {
+                        MetricDailyRollup::query()
+                            ->whereDate('day', $day)
+                            ->where('owner_package', $firstDefinition->identity->ownerPackage)
+                            ->where('collector_key', $firstDefinition->identity->collectorKey)
+                            ->whereIn('scope_key', $scopeKeys)
+                            ->delete();
+                    }
 
                     foreach ($result->samples as $sample) {
                         $definition = $definitions[$sample->identity->key()];
@@ -124,6 +136,7 @@ final class RollupDailyMetricsAction
                         sourceWatermark: $result->sourceWatermark,
                         sourceChecksum: $result->sourceChecksum,
                         run: $run,
+                        collectionStartedAt: $collectionStartedAt,
                     );
 
                     return count($result->samples);

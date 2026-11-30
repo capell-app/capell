@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Activity;
 
-use Capell\Core\Contracts\ActivitySettingsReader;
-use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityVisitor;
-use Capell\Core\Models\MetricCollectionRun;
+use Capell\Core\Support\Activity\ActivityMaintenanceLock;
+use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
-use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use RuntimeException;
 
@@ -21,38 +20,42 @@ use RuntimeException;
  */
 final class PruneActivityVisitorsAction
 {
-    public function __construct(private readonly ActivitySettingsReader $settings) {}
+    public function __construct(
+        private readonly ActivityRawRetention $retention,
+        private readonly ActivityMaintenanceUpgrade $upgrade,
+    ) {}
 
     public function execute(?int $days = null, bool $pretend = false): int
     {
-        $days = max(14, min(400, $days ?? $this->settings->visitorRetentionDays()));
-        $cutoff = CarbonImmutable::now('UTC')->subDays($days)->toDateString();
+        $cutoff = $this->retention->visitorCutoff($days)->toDateString();
         $query = ActivityVisitor::query()->whereDate('day', '<', $cutoff);
 
         if ($pretend) {
             return $query->count();
         }
 
-        $daysWithRows = $query
+        $daysWithRows = (clone $query)
             ->distinct()
             ->pluck('day')
             ->map($this->normalizeDay(...))
             ->values()
             ->all();
 
-        if ($daysWithRows !== []) {
-            $completedDays = array_values(array_filter(
-                $daysWithRows,
-                fn (string $day): bool => MetricCollectionRun::query()
-                    ->where('owner_package', ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE)
-                    ->where('collector_key', ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY)
-                    ->where('status', MetricCollectionRunStatus::Completed)
-                    ->whereDate('day', $day)
-                    ->exists(),
-            ));
+        $refusal = $this->upgrade->pruneRefusal('Activity visitors');
 
-            throw_if(array_diff($daysWithRows, $completedDays) !== [], RuntimeException::class, 'Activity visitors were not pruned because one or more expired days lack a completed daily rollup.');
-        }
+        throw_if($refusal !== null, RuntimeException::class, $refusal);
+
+        // A day's markers go only once a rollup from the whole day has counted its site figure
+        // too, so a day rolled up before that figure existed is counted again first.
+        $counted = $this->retention->prunableDays($daysWithRows, [[
+            ActivityVisitorsDailyMetricsCollector::OWNER_PACKAGE,
+            ActivityVisitorsDailyMetricsCollector::COLLECTOR_KEY,
+            ActivityVisitorsDailyMetricsCollector::WATERMARK_PREFIX,
+        ]]);
+
+        throw_if(array_diff($daysWithRows, $counted) !== [], RuntimeException::class, 'Activity visitors were not pruned because one or more expired days have not been rolled up since the day ended. Run capell:activity:rollup, which rolls up every held day still missing one.');
+
+        ActivityMaintenanceLock::assertStillHeld();
 
         return $query->delete();
     }

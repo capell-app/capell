@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Activity;
 
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Contracts\ActivitySettingsReader;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Throwable;
 
 final class AdminActivitySettingsReader implements ActivitySettingsReader
@@ -22,7 +23,7 @@ final class AdminActivitySettingsReader implements ActivitySettingsReader
 
     public function retentionDays(): int
     {
-        return max(1, min(7, $this->settings()->analytics_activity_retention_days));
+        return max(ActivityRawRetention::MIN_BUCKET_DAYS, min(ActivityRawRetention::MAX_BUCKET_DAYS, $this->settings()->analytics_activity_retention_days));
     }
 
     /**
@@ -32,7 +33,7 @@ final class AdminActivitySettingsReader implements ActivitySettingsReader
      */
     public function visitorRetentionDays(): int
     {
-        return max(14, min(400, (int) config('capell.analytics.visitor_retention_days', 30)));
+        return max(ActivityRawRetention::MIN_VISITOR_DAYS, min(ActivityRawRetention::MAX_VISITOR_DAYS, (int) config('capell.analytics.visitor_retention_days', 30)));
     }
 
     private function settings(): AdminSettings

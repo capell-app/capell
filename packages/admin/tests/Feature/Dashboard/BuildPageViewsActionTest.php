@@ -23,7 +23,7 @@ it('requires complete scope coverage and preserves valid zero page views', funct
     $site = Site::factory()->createOne();
     $language = $site->language->code;
     $scope = MetricScopeData::siteLanguage($site->uuid, $language, 'UTC')->key();
-    $hash = (new ActivityBucketsDailyMetricsCollector)->definitions()[0]->semanticHash();
+    $hash = resolve(ActivityBucketsDailyMetricsCollector::class)->definitions()[0]->semanticHash();
     foreach (['2026-10-26' => 4, '2026-10-27' => 0] as $day => $value) {
         $runId = DB::table('metric_collection_runs')->insertGetId([
             'day' => $day, 'owner_package' => 'capell-app/core', 'collector_key' => 'activity',
@@ -109,7 +109,7 @@ it('reads page views from a prefixed Capell schema', function (): void {
     $site = Site::factory()->createOne();
     $language = $site->language->code;
     $scope = MetricScopeData::siteLanguage($site->uuid, $language, 'UTC')->key();
-    $hash = (new ActivityBucketsDailyMetricsCollector)->definitions()[0]->semanticHash();
+    $hash = resolve(ActivityBucketsDailyMetricsCollector::class)->definitions()[0]->semanticHash();
     $runId = DB::table('metric_collection_runs')->insertGetId([
         'day' => '2026-10-27', 'owner_package' => 'capell-app/core', 'collector_key' => 'activity',
         'definition_hash' => $hash, 'status' => 'completed', 'started_at' => now(), 'completed_at' => now(),

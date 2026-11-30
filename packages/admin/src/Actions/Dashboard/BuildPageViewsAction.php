@@ -90,7 +90,7 @@ final class BuildPageViewsAction
                 : new DashboardPageViewsData('failed', null, null, [], null, 0, $sites->count());
         }
 
-        $definition = collect((new ActivityBucketsDailyMetricsCollector)->definitions())
+        $definition = collect(resolve(ActivityBucketsDailyMetricsCollector::class)->definitions())
             ->first(fn ($item): bool => $item->identity->metricKey === ActivityBucketsDailyMetricsCollector::PAGE_VIEWS_METRIC);
         $expectedHash = $definition?->semanticHash();
         $points = [];

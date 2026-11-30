@@ -28,6 +28,7 @@ use Capell\Core\Enums\Metrics\MetricVisibility;
 use Capell\Core\Enums\MetricUnitEnum;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Activity\ActivityRawRetention;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
@@ -42,6 +43,8 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
     public const string SEARCHES_METRIC = 'searches';
 
     public const string CLICKS_METRIC = 'clicks';
+
+    public function __construct(private readonly ActivityRawRetention $retention) {}
 
     /** @return list<MetricDefinitionData> */
     public function definitions(): array
@@ -58,6 +61,44 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
      */
     public function collect(string $day, array $scopes): MetricCollectionResultData
     {
+        // A day that is not over is not counted, and a day whose buckets are gone keeps its
+        // stored totals: counting what is left would replace them with less.
+        $refusal = $this->retention->bucketRollupRefusal($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+
+        if ($refusal !== null) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Failed,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: $refusal,
+            );
+        }
+
+        $siteIds = $this->siteIds($scopes);
+        // A completed run is what lets the prune remove the day's buckets, so it must count all
+        // of them: a site or language left out would be removed uncounted.
+        $uncounted = array_diff(
+            $this->retention->heldBucketScopes($day),
+            array_map(static fn (MetricScopeData $scope): string => $siteIds[$scope->siteUuid] . ':' . $scope->language, $scopes),
+        );
+
+        if ($uncounted !== []) {
+            return new MetricCollectionResultData(
+                status: MetricCollectionStatus::Failed,
+                day: $day,
+                coveredScopes: [],
+                samples: [],
+                sourceWatermark: null,
+                sourceChecksum: null,
+                reason: sprintf('%s was not rolled up, because it holds activity buckets for %d site and language pair(s) that were not asked for. Counted without them, the prune would remove their buckets uncounted.', $day, count($uncounted)),
+            );
+        }
+
+        // With no scopes and nothing held there is nothing to count, and a completed run must
+        // cover something.
         if ($scopes === []) {
             return new MetricCollectionResultData(
                 status: MetricCollectionStatus::Unsupported,
@@ -75,12 +116,17 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
         );
         $samples = [];
         $checksum = [];
+        $minBucket = null;
         $maxBucket = null;
+        // A rollup from before the earliest bucket was recorded may have counted rows pruned
+        // since, so none of its saved totals falls.
+        $floor = $this->retention->bucketFloor($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+        $floored = false;
 
         foreach ($scopes as $scope) {
             $start = CarbonImmutable::parse($day . ' ' . $scope->dayStartsAt, $scope->timezone);
             $end = $start->addDay();
-            $siteId = $this->siteId($scope);
+            $siteId = $siteIds[$scope->siteUuid];
 
             foreach ([
                 self::PAGE_VIEWS_METRIC => ActivityBucketSubjectEnum::PageView,
@@ -94,6 +140,13 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
                     ->where('bucket_started_at', '>=', $start->utc())
                     ->where('bucket_started_at', '<', $end->utc())
                     ->sum('count');
+                $saved = $floor[$scope->key()][$metricKey] ?? 0;
+
+                if ($saved > $count) {
+                    $count = $saved;
+                    $floored = true;
+                }
+
                 $definition = $definitions->get($metricKey);
 
                 throw_unless($definition instanceof MetricDefinitionData, RuntimeException::class, 'Activity metric definition is missing.');
@@ -109,15 +162,20 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
                 $checksum[] = [$metricKey, $scope->key(), $count];
             }
 
-            $bucket = ActivityBucket::query()
+            $range = ActivityBucket::query()
                 ->where('site_id', $siteId)
                 ->where('language', $scope->language)
                 ->where('bucket_started_at', '>=', $start->utc())
                 ->where('bucket_started_at', '<', $end->utc())
-                ->max('bucket_started_at');
+                ->toBase()
+                ->selectRaw('MIN(bucket_started_at) AS earliest, MAX(bucket_started_at) AS latest')
+                ->first();
+            $earliest = data_get($range, 'earliest');
+            $latest = data_get($range, 'latest');
 
-            if ($bucket !== null) {
-                $maxBucket = max((string) $maxBucket, (string) $bucket);
+            if ($earliest !== null && $latest !== null) {
+                $minBucket = $minBucket === null ? (string) $earliest : min($minBucket, (string) $earliest);
+                $maxBucket = max((string) $maxBucket, (string) $latest);
             }
         }
 
@@ -126,7 +184,9 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
             day: $day,
             coveredScopes: $scopes,
             samples: $samples,
-            sourceWatermark: 'activity-bucket:' . ($maxBucket ?? 'empty'),
+            // The earliest bucket lets a later recount see that the day's start has been pruned, and
+            // a kept saved total marks the day partial.
+            sourceWatermark: ActivityRawRetention::bucketWatermark('activity-bucket', $minBucket, $maxBucket, $floored),
             sourceChecksum: hash('sha256', json_encode($checksum, JSON_THROW_ON_ERROR)),
             reason: null,
         );
@@ -154,14 +214,20 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
         );
     }
 
-    private function siteId(MetricScopeData $scope): int
+    /**
+     * The id of each scope's site, a deleted one included: its buckets are held until they are
+     * counted and pruned like any other.
+     *
+     * @param  list<MetricScopeData>  $scopes
+     * @return array<string, int>
+     */
+    private function siteIds(array $scopes): array
     {
-        $siteId = Site::query()
-            ->where('uuid', $scope->siteUuid)
-            ->value('id');
+        $uuids = array_values(array_unique(array_map(static fn (MetricScopeData $scope): string => (string) $scope->siteUuid, $scopes)));
+        $ids = $uuids === [] ? [] : Site::withTrashed()->whereIn('uuid', $uuids)->pluck('id', 'uuid')->map(static fn (mixed $id): int => (int) $id)->all();
 
-        throw_unless(is_int($siteId), RuntimeException::class, 'Activity metric site scope could not be resolved.');
+        throw_if(count($ids) !== count($uuids), RuntimeException::class, 'Activity metric site scope could not be resolved.');
 
-        return $siteId;
+        return $ids;
     }
 }

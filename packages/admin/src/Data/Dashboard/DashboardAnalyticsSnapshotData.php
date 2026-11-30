@@ -24,8 +24,8 @@ final class DashboardAnalyticsSnapshotData extends Data
         public readonly int $recentViews,
         public readonly int $searches,
         public readonly int $activePages,
-        public readonly int $visitors = 0,
-        public readonly int $previousVisitors = 0,
+        public readonly int $visitorDays = 0,
+        public readonly int $previousVisitorDays = 0,
         public readonly int $audienceViews = 0,
         public readonly int $previousAudienceViews = 0,
         public readonly bool $hasPreviousAudiencePeriod = false,
@@ -41,6 +41,7 @@ final class DashboardAnalyticsSnapshotData extends Data
         public readonly DashboardAnalyticsAvailabilityEnum $availability = DashboardAnalyticsAvailabilityEnum::Available,
         public readonly int $liveViews = 0,
         public readonly array $topSources = [],
+        public readonly int $audienceDays = 0,
     ) {}
 
     public function isAvailable(): bool
@@ -55,31 +56,42 @@ final class DashboardAnalyticsSnapshotData extends Data
     }
 
     /**
-     * Visitors counted once per site, per day. The visitor hash is salted with
-     * the UTC day, so the same person on Monday and Tuesday is deliberately
-     * unlinkable and counts twice over a multi-day window. That is the cost of
-     * making cross-day re-identification impossible, and it is the same
-     * definition used on both sides of every period comparison.
+     * Visitors a day, on average, over the audience period.
+     *
+     * {@see self::$visitorDays} counts each visitor once per day. The visitor hash is salted
+     * with the UTC day, so the same person on Monday and Tuesday is deliberately unlinkable and
+     * counts on both days. That is the cost of making cross-day re-identification impossible,
+     * and it is why a multi-day figure is shown as a daily average, never as a number of people.
      */
-    public function viewsPerVisitor(): ?float
+    public function averageDailyVisitors(): ?float
     {
-        return $this->visitors > 0
-            ? round($this->audienceViews / $this->visitors, 1)
+        return $this->audienceDays > 0
+            ? round($this->visitorDays / $this->audienceDays, 1)
+            : null;
+    }
+
+    /** Page views per visitor per day, on average. */
+    public function viewsPerDailyVisitor(): ?float
+    {
+        return $this->visitorDays > 0
+            ? round($this->audienceViews / $this->visitorDays, 1)
             : null;
     }
 
     public function hasVisitorSeries(): bool
     {
-        return $this->visitors > 0 || $this->previousVisitors > 0;
+        return $this->visitorDays > 0 || $this->previousVisitorDays > 0;
     }
 
     /**
      * Null rather than zero when there is nothing to compare against: a fresh
      * install has no previous period, and rendering "-100%" there is a lie.
      */
-    public function visitorsChangePercent(): ?float
+    public function dailyVisitorsChangePercent(): ?float
     {
-        return $this->changePercent($this->visitors, $this->previousVisitors, $this->hasPreviousAudiencePeriod);
+        // Both periods have the same number of days, so the change in visitor-days is the
+        // change in the daily average.
+        return $this->changePercent($this->visitorDays, $this->previousVisitorDays, $this->hasPreviousAudiencePeriod);
     }
 
     public function audienceViewsChangePercent(): ?float

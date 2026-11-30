@@ -195,13 +195,18 @@ it('uses non-zero scheduler-safe command semantics', function (): void {
         #[Override]
         public function make(array|string $command, ?string $cwd = null, ?array $environment = null): Process
         {
-            return new Process([PHP_BINARY, '-r', 'echo $argv[1];', $this->payload]);
+            // Every other registered check is healthy, so the disk warning decides the outcome.
+            $id = is_array($command) ? (string) end($command) : '';
+            $payload = $id === 'core.disk-capacity'
+                ? $this->payload
+                : json_encode(new HealthCheckResultData($id, 'operations', HealthStatus::Healthy, HealthSeverity::Info, 'Healthy.')->toArray(), JSON_THROW_ON_ERROR);
+
+            return new Process([PHP_BINARY, '-r', 'echo $argv[1];', $payload]);
         }
     });
 
     expect(Artisan::call('capell:health', ['--json' => true]))->toBe(1);
     $payload = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
     expect($payload['status'])->toBe('warning')
-        ->and($payload['checks'][0]['id'])->toBe('core.disk-capacity')
-        ->and($payload['checks'][0]['status'])->toBe('warning');
+        ->and(collect($payload['checks'])->firstWhere('id', 'core.disk-capacity')['status'] ?? null)->toBe('warning');
 });

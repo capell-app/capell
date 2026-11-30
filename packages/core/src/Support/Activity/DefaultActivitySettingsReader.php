@@ -20,7 +20,7 @@ final class DefaultActivitySettingsReader implements ActivitySettingsReader
 
     public function retentionDays(): int
     {
-        return max(1, min(7, (int) config('capell.analytics.activity_retention_days', 1)));
+        return max(ActivityRawRetention::MIN_BUCKET_DAYS, min(ActivityRawRetention::MAX_BUCKET_DAYS, (int) config('capell.analytics.activity_retention_days', 1)));
     }
 
     /**
@@ -30,6 +30,6 @@ final class DefaultActivitySettingsReader implements ActivitySettingsReader
      */
     public function visitorRetentionDays(): int
     {
-        return max(14, min(400, (int) config('capell.analytics.visitor_retention_days', 30)));
+        return max(ActivityRawRetention::MIN_VISITOR_DAYS, min(ActivityRawRetention::MAX_VISITOR_DAYS, (int) config('capell.analytics.visitor_retention_days', 30)));
     }
 }

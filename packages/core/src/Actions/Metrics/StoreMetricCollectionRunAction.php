@@ -22,6 +22,7 @@ final class StoreMetricCollectionRunAction
         ?string $sourceChecksum = null,
         ?string $errorSummary = null,
         ?MetricCollectionRun $run = null,
+        ?CarbonImmutable $collectionStartedAt = null,
     ): MetricCollectionRun {
         $run ??= new MetricCollectionRun;
         $run->fill([
@@ -34,6 +35,7 @@ final class StoreMetricCollectionRunAction
             'source_checksum' => $sourceChecksum,
             'error_summary' => $errorSummary,
             'started_at' => $startedAt,
+            'collection_started_at' => $collectionStartedAt,
             'completed_at' => $completedAt,
         ]);
         $run->save();

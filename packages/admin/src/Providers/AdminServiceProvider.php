@@ -1358,10 +1358,13 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'label' => 'stat_visitors',
                 'sort' => 1,
                 'value' => fn (): string => $this->audienceStatValue(
-                    static fn (DashboardAnalyticsSnapshotData $snapshot): string => number_format($snapshot->visitors),
+                    static fn (DashboardAnalyticsSnapshotData $snapshot): string => number_format($snapshot->averageDailyVisitors() ?? 0, 1),
                 ),
                 'description' => fn (): string => $this->audienceStatValue(
-                    fn (DashboardAnalyticsSnapshotData $snapshot): string => $this->changeDescription($snapshot->visitorsChangePercent()),
+                    fn (DashboardAnalyticsSnapshotData $snapshot): string => __('capell-admin::dashboard.overview_stat_visitor_days', [
+                        'count' => number_format($snapshot->visitorDays),
+                        'change' => $this->changeDescription($snapshot->dailyVisitorsChangePercent()),
+                    ]),
                 ),
                 'settingsDescription' => 'overview_stat_visitors_description',
             ],
@@ -1369,9 +1372,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'label' => 'stat_views_per_visitor',
                 'sort' => 2,
                 'value' => fn (): string => $this->audienceStatValue(
-                    static fn (DashboardAnalyticsSnapshotData $snapshot): string => $snapshot->viewsPerVisitor() === null
+                    static fn (DashboardAnalyticsSnapshotData $snapshot): string => $snapshot->viewsPerDailyVisitor() === null
                         ? __('capell-admin::dashboard.overview_stat_no_data')
-                        : number_format($snapshot->viewsPerVisitor(), 1),
+                        : number_format($snapshot->viewsPerDailyVisitor(), 1),
                 ),
                 'description' => fn (): string => $this->audienceStatValue(
                     static fn (DashboardAnalyticsSnapshotData $snapshot): string => __('capell-admin::dashboard.overview_stat_views_per_visitor_description'),
