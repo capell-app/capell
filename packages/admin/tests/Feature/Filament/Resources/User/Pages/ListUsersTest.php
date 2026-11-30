@@ -209,6 +209,8 @@ it('reads the email_verified_at column from a host replacement users resource mo
         $table->string('name');
         $table->string('email')->unique();
         $table->string('password')->nullable();
+        // The users list searches bio too; only email_verified_at is missing from this host table.
+        $table->text('bio')->nullable();
         $table->rememberToken();
         $table->timestamps();
     });
