@@ -154,6 +154,7 @@ Package development and coordinated verification happen in the [capell-app/capel
 | [Event registry](docs/event-registry.md)                                          | Admin lifecycle event subscriptions.                        |
 | [Permissions and approval](docs/permissions-and-approval.md)                      | Role and approval rules around publishing.                  |
 | [Resource registration](docs/resource-registration.md)                            | Contributed resources and admin surface lookup.             |
+| [Replacing a page's view](docs/resource-page-views.md)                            | A host Blade view for a page, keeping its logic.            |
 | [Schema hooks](docs/schemas/hooks.md)                                             | Extending admin form schemas.                               |
 | [Settings schema registry](docs/settings-schema-registry.md)                      | Package settings in the admin settings surface.             |
 | [User menu registry](docs/user-menu-registry.md)                                  | User menu item registration.                                |

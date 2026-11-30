@@ -228,6 +228,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\HomePageBlueprintIntercep
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\MaintenancePageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
+use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
 use Capell\Admin\Support\Makers\AdminConfiguratorMaker;
@@ -243,6 +244,7 @@ use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
+use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Support\Properties\PropertyConstraintPageAuthoringValidator;
 use Capell\Admin\Support\ProvenanceRouteCollection;
@@ -515,6 +517,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             resolve(InstalledPanelRuntime::class)->reconcileMatchedRoute($event->route);
         });
         Livewire::addPersistentMiddleware([EnsureInstalledPanelAvailable::class]);
+        Livewire::componentHook(ReplaceResourcePageView::class);
         $this->app->make(Dispatcher::class)->listen(InstalledRuntimeRefreshed::class, static function (InstalledRuntimeRefreshed $event): void {
             foreach (Filament::getPanels() as $panel) {
                 if ($panel->hasPlugin(CapellAdminPlugin::ID)) {
@@ -589,6 +592,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(DashboardFilamentWidgetRegistry::class);
         $this->app->singleton(MarketingStudioActionRegistry::class);
         $this->app->singleton(UserMenuItemRegistry::class);
+        $this->app->singleton(ResourcePageViewRegistry::class);
         $this->app->singleton(AdminWorkspaceRegistry::class);
         $this->app->singleton(AdminWorkspacePreferenceStore::class);
         $this->app->scoped(AdminWorkspaceNavigator::class);

@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static list<class-string<Widget>> getDashboardFilamentWidgetsByRegion(DashboardEnum $dashboard, DashboardRegionEnum $region)
  * @method static void registerMarketingStudioAction(MarketingStudioActionData $action)
  * @method static array<string, list<MarketingStudioActionData>> getMarketingStudioActions()
+ * @method static void replacePageView(class-string $page, string $view)
  * @method static void registerUserMenuItem(string $key, string|Closure $label, string|Heroicon|null $icon = null, string|Closure|null $url = null, int|string|Closure|null $badge = null, string|Closure|null $badgeColor = null, bool|Closure $visible = true, int $sort = 100, ?string $group = null)
  * @method static array<string, UserMenuItemData> getUserMenuItemDefinitions()
  * @method static array<string, Action> getUserMenuItems(?Authenticatable $user = null)

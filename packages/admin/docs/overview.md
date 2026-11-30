@@ -169,6 +169,7 @@ Keep this prelude in the Filament asset pipeline. Do not copy it into an applica
 - [Marketing dashboard contributions](dashboard-marketing.md)
 - [User resource customisation](user-resource-customization.md)
 - [Resource registration](resource-registration.md)
+- [Replacing a page's view](resource-page-views.md)
 - [Settings schema registry](settings-schema-registry.md)
 - [Presentation and interactions](presentation-and-interactions.md)
 - [User menu registry](user-menu-registry.md)

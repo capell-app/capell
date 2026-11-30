@@ -41,6 +41,7 @@
 /docs/reports.md export-ignore
 /docs/resource-registration.md export-ignore
 /docs/schemas export-ignore
+/docs/resource-page-views.md export-ignore
 /docs/screenshots.json export-ignore
 /docs/settings-schema-registry.md export-ignore
 /docs/upload-ownership.md export-ignore
