@@ -106,7 +106,6 @@ final class RollupActivityMetricsCommand extends Command
         // Until the activity held from before this release is settled, every held day is counted
         // again first, whatever day was asked for.
         $upgrading = ! $upgrade->isComplete();
-        $partialDays = $upgrading ? $upgrade->settleCutDay() : [];
         $enabledScopes = $collecting ? $this->enabledScopes() : [];
         $days = $dayGiven && ! $upgrading
             ? [$day => self::ROLLUPS]
@@ -151,11 +150,12 @@ final class RollupActivityMetricsCommand extends Command
         $this->info(sprintf('Rolled up %d activity metric point(s) and %d page and click count(s) over %d day(s).', $points, $subjectRows, count($days)));
 
         if ($upgrading && $failures === []) {
+            $partialDays = $upgrade->cutDays();
             $upgrade->record($partialDays, array_keys($days));
             $this->info(sprintf(
                 'Counted again the %d day(s) of activity held from before this release, so the prunes can run.%s',
                 count($days),
-                $partialDays === [] ? '' : sprintf(' The prune before this release removed the start of %s, so its saved daily totals were kept and no page trends against it.', implode(', ', $partialDays)),
+                $partialDays === [] ? '' : sprintf(' The prune before this release removed part of %s, so the saved daily totals higher than the activity still held were kept, and no page trends against those days.', implode(', ', $partialDays)),
             ));
         }
 
@@ -205,7 +205,7 @@ final class RollupActivityMetricsCommand extends Command
         $from = $retention->rollupCutoff()->toDateString();
         $heldBucketDays = array_values(array_filter($retention->heldBucketDays($before), static fn (string $held): bool => $held >= $from));
         $heldVisitorDays = array_values(array_filter($this->days(ActivityVisitor::query()
-            ->whereDate('day', '<', $before->toDateString())
+            ->where('day', '<', $before->toDateString())
             ->distinct()
             ->pluck('day')
             ->all()), static fn (string $held): bool => $held >= $from));

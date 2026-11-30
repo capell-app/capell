@@ -11,6 +11,7 @@ use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivityVisitor;
 use Capell\Core\Models\MetricCollectionRun;
+use Capell\Core\Models\MetricDailyRollup;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,22 +58,22 @@ final readonly class ActivityRawRetention
     public const int MAX_VISITOR_DAYS = 400;
 
     /** The range a rollup records for a day whose saved totals were kept rather than counted again. */
-    public const string KEPT = 'kept';
+    public const string FLOORED = 'floored';
 
     public function __construct(private ActivitySettingsReader $settings) {}
 
-    public static function keptWatermark(string $prefix): string
-    {
-        return $prefix . ':' . self::KEPT;
-    }
-
     /**
      * The watermark a rollup from the raw buckets records: the day's earliest and latest bucket,
-     * or `:empty` for a day with none.
+     * or `:empty` for a day with none, marked `floored` when a total saved before was kept
+     * because it is higher than the raw buckets still held.
      */
-    public static function bucketWatermark(string $prefix, ?string $earliest, ?string $latest): string
+    public static function bucketWatermark(string $prefix, ?string $earliest, ?string $latest, bool $floored = false): string
     {
-        return $prefix . ':' . ($earliest === null || $latest === null ? 'empty' : $earliest . '|' . $latest);
+        if ($earliest === null || $latest === null) {
+            return $prefix . ':' . ($floored ? self::FLOORED : 'empty');
+        }
+
+        return $prefix . ':' . $earliest . '|' . $latest . ($floored ? '|' . self::FLOORED : '');
     }
 
     /** Why the day cannot be rolled up yet, or null once it is over. */
@@ -212,10 +213,6 @@ final readonly class ActivityRawRetention
             return null;
         }
 
-        if (str_ends_with((string) $rolledUp->source_watermark, ':' . self::KEPT)) {
-            return "Not rolled up again, because the day's start may have been pruned before this release, so its saved daily totals were kept when the held activity was counted again.";
-        }
-
         $dayStart = CarbonImmutable::parse($day, 'UTC')->startOfDay();
         $earliestNow = $this->earliestBucket($dayStart, $dayStart->addDay());
 
@@ -225,19 +222,88 @@ final readonly class ActivityRawRetention
 
         $recordedEarliest = $this->recordedEarliest($rolledUp);
 
-        if ($recordedEarliest instanceof CarbonImmutable) {
-            // The bucket the rollup counted first is gone, so the day's start has been pruned.
-            $partial = $earliestNow->greaterThan($recordedEarliest);
-        } else {
-            // A rollup from before the earliest bucket was recorded cannot say. The prune used to
-            // remove the raw buckets up to a time of day, so the oldest day held may have lost
-            // its start, unless it is still held from its first bucket, as the upgrade also rules.
-            $partial = $day === $this->earliestBucket()?->toDateString() && ! $earliestNow->equalTo($dayStart);
+        // A rollup from before the earliest bucket was recorded cannot say whether the day's start
+        // is gone, so it proves nothing either way. The day is counted again, and none of its saved
+        // totals falls: see bucketFloor().
+        if (! $recordedEarliest instanceof CarbonImmutable) {
+            return null;
         }
 
-        return $partial
+        // The bucket the rollup counted first is gone, so the day's start has been pruned.
+        return $earliestNow->greaterThan($recordedEarliest)
             ? 'Not rolled up again, because raw activity buckets from the start of the day have been pruned since it was rolled up. Its stored daily totals were kept.'
             : null;
+    }
+
+    /**
+     * The saved totals a recount of the day from the raw buckets must not fall below, by scope
+     * key and metric key, or none when the day's latest rollup recorded its earliest bucket.
+     *
+     * A rollup from before that was recorded may have counted rows a prune has removed since: the
+     * prune before this release cut the raw buckets at a time of day. So its totals are kept where
+     * they are higher than the recount, and the day is marked partial, as is every later recount
+     * of it. Where the recount is higher, it counted what arrived after that rollup read the day,
+     * or a site or language that rollup left out, and it is saved.
+     *
+     * @return array<string, array<string, int>>
+     */
+    public function bucketFloor(string $day, string $ownerPackage, string $collectorKey): array
+    {
+        $rolledUp = $this->latestCompletedRun($day, $ownerPackage, $collectorKey);
+
+        if (! $rolledUp instanceof MetricCollectionRun || $this->wasEmpty($rolledUp)) {
+            return [];
+        }
+
+        if ($this->recordedEarliest($rolledUp) instanceof CarbonImmutable && ! self::wasFloored($rolledUp)) {
+            return [];
+        }
+
+        $floor = [];
+
+        $dayStart = CarbonImmutable::parse($day, 'UTC')->startOfDay();
+
+        MetricDailyRollup::query()
+            ->where('day', '>=', $dayStart->toDateString())
+            ->where('day', '<', $dayStart->addDay()->toDateString())
+            ->where('owner_package', $ownerPackage)
+            ->where('collector_key', $collectorKey)
+            ->whereNotNull('value')
+            ->get(['scope_key', 'metric_key', 'value'])
+            ->each(static function (MetricDailyRollup $rollup) use (&$floor): void {
+                $floor[$rollup->scope_key][$rollup->metric_key] = (int) $rollup->value;
+            });
+
+        return $floor;
+    }
+
+    /**
+     * The days whose latest rollup from the raw buckets kept a saved total higher than the
+     * buckets still held, so part of the day was pruned before it was counted again: from $from up
+     * to but not including $until.
+     *
+     * @return list<string>
+     */
+    public function flooredDays(string $ownerPackage, string $collectorKey, CarbonImmutable $from, CarbonImmutable $until): array
+    {
+        $floored = [];
+
+        MetricCollectionRun::query()
+            ->where('owner_package', $ownerPackage)
+            ->where('collector_key', $collectorKey)
+            ->where('status', MetricCollectionRunStatus::Completed)
+            ->where('day', '>=', $from->toDateString())
+            ->where('day', '<', $until->toDateString())
+            ->orderBy('id')
+            ->get(['day', 'source_watermark'])
+            ->each(static function (MetricCollectionRun $run) use (&$floored): void {
+                $floored[$run->day->format('Y-m-d')] = self::wasFloored($run);
+            });
+
+        $days = array_keys(array_filter($floored));
+        sort($days);
+
+        return $days;
     }
 
     /**
@@ -332,6 +398,13 @@ final readonly class ActivityRawRetention
         return $run->status === MetricCollectionRunStatus::Completed
             && is_string($startedAt)
             && CarbonImmutable::parse($startedAt, 'UTC')->greaterThanOrEqualTo(CarbonImmutable::parse($run->day->format('Y-m-d'), 'UTC')->addDay());
+    }
+
+    private static function wasFloored(MetricCollectionRun $run): bool
+    {
+        $watermark = (string) $run->source_watermark;
+
+        return str_ends_with($watermark, ':' . self::FLOORED) || str_ends_with($watermark, '|' . self::FLOORED);
     }
 
     /**

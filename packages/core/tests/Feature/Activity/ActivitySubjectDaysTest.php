@@ -475,6 +475,64 @@ it('trends a page that gained views after a period counted in full with none', f
     )->trendingPages)->toBe([['pageUrlId' => (int) $about, 'count' => 5, 'change' => 5]]);
 });
 
+it('trends a page only by the views it surely gained when the day before kept only its busiest pages', function (): void {
+    CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
+    resolve(ActivityMaintenanceUpgrade::class)->record([], []);
+    enableActivityCollection();
+    $language = Language::factory()->createOne(['code' => 'en']);
+    $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
+    $page = static fn (): string => (string) PageUrl::factory()->page(Page::factory()->site($site)->createOne())->language($language)->site($site)->createOne()->getKey();
+    $about = $page();
+    $news = $page();
+
+    // On the 19th the busiest pages had five views each, so About's four were counted as other
+    // and News had none. On the 20th About has five and News twelve.
+    foreach (range(1, RollupActivitySubjectDaysAction::MAX_SUBJECTS_PER_DAY) as $busy) {
+        storeSubjectBucket($site, (string) (900000 + $busy), '2026-11-19 09:00:00', 5);
+    }
+
+    storeSubjectBucket($site, $about, '2026-11-19 09:00:00', 4);
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-19');
+    recordSubject($site, ActivityBucketSubjectEnum::PageView, $about, '2026-11-20 09:00:00', 5);
+    recordSubject($site, ActivityBucketSubjectEnum::PageView, $news, '2026-11-20 09:00:00', 12);
+
+    // About may have had up to five views on the 19th, so it may not have gained. News gained
+    // at least seven.
+    expect(resolve(ReadActivityRangeAction::class)->execute(
+        [(int) $site->getKey()],
+        'en',
+        CarbonImmutable::parse('2026-11-20 00:00:00 UTC'),
+        CarbonImmutable::parse('2026-11-20 00:00:00 UTC'),
+        10,
+    )->trendingPages)->toBe([['pageUrlId' => (int) $news, 'count' => 12, 'change' => 7]]);
+});
+
+it('counts a click named other with the clicks beyond the busiest, not instead of them', function (): void {
+    CarbonImmutable::setTestNow('2026-11-11 00:30:00 UTC');
+    $site = Site::factory()->createOne();
+
+    $click = static fn (string $name, int $count): ActivityBucket => ActivityBucket::query()->create([
+        'site_id' => $site->getKey(),
+        'language' => 'en',
+        'subject_type' => ActivityBucketSubjectEnum::Click,
+        'subject_key' => $name,
+        'bucket_started_at' => CarbonImmutable::parse('2026-11-10 09:00:00 UTC'),
+        'count' => $count,
+    ]);
+
+    // The busiest clicks had three each, one a visitor named other had four, and a quiet one
+    // fell beyond the busiest.
+    foreach (range(1, RollupActivitySubjectDaysAction::MAX_SUBJECTS_PER_DAY) as $name) {
+        $click('button-' . $name, 3);
+    }
+
+    $click(ActivitySource::OTHER, 4);
+    $click('quiet', 1);
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-10');
+
+    expect(ActivitySubjectDay::query()->where('subject_type', ActivityBucketSubjectEnum::Click->value)->sum('count'))->toEqual(RollupActivitySubjectDaysAction::MAX_SUBJECTS_PER_DAY * 3 + 4 + 1);
+});
+
 it('shows no trending pages while part of the period itself is unknown', function (): void {
     CarbonImmutable::setTestNow('2026-11-22 10:00:00 UTC');
     enableActivityCollection();

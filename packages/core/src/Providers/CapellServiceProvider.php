@@ -168,6 +168,7 @@ use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Octane\FlushResettableState;
 use Capell\Core\Octane\Resettable;
 use Capell\Core\Settings\CoreSettings;
+use Capell\Core\Support\Activity\ActivityMaintenanceLock;
 use Capell\Core\Support\Activity\DefaultActivitySettingsReader;
 use Capell\Core\Support\Assets\VendorAssetConditionRegistry;
 use Capell\Core\Support\Backup\DatabaseBackupDriverRegistry;
@@ -207,6 +208,7 @@ use Capell\Core\Support\Extensions\Deprecations;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
 use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
+use Capell\Core\Support\Health\ActivityMaintenanceLockHealthCheck;
 use Capell\Core\Support\Health\DiskCapacityHealthCheck;
 use Capell\Core\Support\Health\HealthCheckRegistry;
 use Capell\Core\Support\HostMonitor\DeferrableTaskPolicy;
@@ -881,6 +883,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
                 max(0, (int) config('capell.health.disk.minimum_free_bytes', 1073741824)),
                 max(1, (int) config('capell.health.disk.timeout_seconds', 10)),
             ));
+            $registry->register(new ActivityMaintenanceLockHealthCheck(resolve(ActivityMaintenanceLock::class)));
         });
         $this->app->singleton(PresentationPresetRegistry::class);
         $this->app->singleton(VendorAssetConditionRegistry::class);

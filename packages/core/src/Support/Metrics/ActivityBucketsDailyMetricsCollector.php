@@ -118,6 +118,10 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
         $checksum = [];
         $minBucket = null;
         $maxBucket = null;
+        // A rollup from before the earliest bucket was recorded may have counted rows pruned
+        // since, so none of its saved totals falls.
+        $floor = $this->retention->bucketFloor($day, self::OWNER_PACKAGE, self::COLLECTOR_KEY);
+        $floored = false;
 
         foreach ($scopes as $scope) {
             $start = CarbonImmutable::parse($day . ' ' . $scope->dayStartsAt, $scope->timezone);
@@ -136,6 +140,13 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
                     ->where('bucket_started_at', '>=', $start->utc())
                     ->where('bucket_started_at', '<', $end->utc())
                     ->sum('count');
+                $saved = $floor[$scope->key()][$metricKey] ?? 0;
+
+                if ($saved > $count) {
+                    $count = $saved;
+                    $floored = true;
+                }
+
                 $definition = $definitions->get($metricKey);
 
                 throw_unless($definition instanceof MetricDefinitionData, RuntimeException::class, 'Activity metric definition is missing.');
@@ -173,8 +184,9 @@ final class ActivityBucketsDailyMetricsCollector implements CollectsDailyMetrics
             day: $day,
             coveredScopes: $scopes,
             samples: $samples,
-            // The earliest bucket lets a later recount see that the day's start has been pruned.
-            sourceWatermark: ActivityRawRetention::bucketWatermark('activity-bucket', $minBucket, $maxBucket),
+            // The earliest bucket lets a later recount see that the day's start has been pruned, and
+            // a kept saved total marks the day partial.
+            sourceWatermark: ActivityRawRetention::bucketWatermark('activity-bucket', $minBucket, $maxBucket, $floored),
             sourceChecksum: hash('sha256', json_encode($checksum, JSON_THROW_ON_ERROR)),
             reason: null,
         );

@@ -234,8 +234,9 @@ final class RollupActivitySubjectDaysAction
         $kept = array_slice($counts, 0, self::MAX_SUBJECTS_PER_DAY, true);
         $other = array_sum(array_slice($counts, self::MAX_SUBJECTS_PER_DAY, null, true));
 
+        // A click a visitor named other is counted with the rest, not replaced by them.
         if ($other > 0) {
-            $kept[ActivitySource::OTHER] = $other;
+            $kept[ActivitySource::OTHER] = ($kept[ActivitySource::OTHER] ?? 0) + $other;
         }
 
         return $kept;

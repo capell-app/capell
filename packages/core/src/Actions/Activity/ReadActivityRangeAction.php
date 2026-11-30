@@ -18,6 +18,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Activity\ActivityRawRetention;
+use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -62,6 +63,9 @@ final readonly class ReadActivityRangeAction
         $previousPages = $this->isWhollyCounted($firstDay, $lastDay) && $this->isWhollyCounted($firstDay->subDays($days), $firstDay->subDay())
             ? $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::PageView, $firstDay->subDays($days), $firstDay->subDay())
             : null;
+        $uncountedBefore = $previousPages === null
+            ? []
+            : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), array_keys($pages));
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
 
         return new ActivityRangeData(
@@ -73,7 +77,7 @@ final readonly class ReadActivityRangeAction
             visitorDays: $visitorDays,
             averageDailyVisitors: round($visitorDays / $days, 1),
             topPages: $this->topPages($pages, $limit),
-            trendingPages: $this->trendingPages($pages, $previousPages, $limit),
+            trendingPages: $this->trendingPages($pages, $previousPages, $uncountedBefore, $limit),
             topClicks: $this->topClicks($clicks, $limit),
             topSources: $this->topSources($siteIds, $language, $firstDay, $lastDay, $limit),
         );
@@ -252,6 +256,74 @@ final readonly class ReadActivityRangeAction
         return true;
     }
 
+    /**
+     * The most views each page may have had over the days beyond those counted for it. A day's
+     * page counts keep only its busiest pages, with the rest summed as other, so a page left out
+     * of a day had at most as many views as the least viewed page kept that day, and none
+     * counted. Without this, a page that fell outside the busiest on a day before the range
+     * would look as if it gained all its views.
+     *
+     * @param  list<int>  $siteIds
+     * @param  list<string>  $keys
+     * @return array<string, int>
+     */
+    private function uncountedPageViews(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, array $keys): array
+    {
+        $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
+
+        if ($keys === [] || $rolledUp === []) {
+            return [];
+        }
+
+        $rows = fn (): Builder => ActivitySubjectDay::query()
+            ->whereIn('site_id', $siteIds)
+            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
+            ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
+            ->whereIn('day', $rolledUp);
+        $scopeDay = static fn (object $row): string => data_get($row, 'site_id') . "\0" . data_get($row, 'language') . "\0" . self::dayString(data_get($row, 'day'));
+        $capped = array_flip($rows()->where('subject_key', ActivitySource::OTHER)->toBase()->get(['site_id', 'language', 'day'])->map($scopeDay)->all());
+
+        if ($capped === []) {
+            return [];
+        }
+
+        // The least viewed page kept on each capped day, the most of any site and language.
+        $least = [];
+
+        foreach ($rows()
+            ->where('subject_key', '!=', ActivitySource::OTHER)
+            ->select(['site_id', 'language', 'day'])
+            ->selectRaw('MIN(count) AS least_count')
+            ->groupBy(['site_id', 'language', 'day'])
+            ->toBase()
+            ->get() as $row) {
+            if (isset($capped[$scopeDay($row)])) {
+                $day = self::dayString(data_get($row, 'day'));
+                $least[$day] = max($least[$day] ?? 0, (int) data_get($row, 'least_count'));
+            }
+        }
+
+        $kept = [];
+
+        foreach (array_chunk($keys, 500) as $chunk) {
+            foreach ($rows()->whereIn('subject_key', $chunk)->whereIn('day', array_keys($least))->toBase()->get(['subject_key', 'day']) as $row) {
+                $kept[data_get($row, 'subject_key') . "\0" . self::dayString(data_get($row, 'day'))] = true;
+            }
+        }
+
+        $uncounted = [];
+
+        foreach ($keys as $key) {
+            foreach ($least as $day => $views) {
+                if (! isset($kept[$key . "\0" . $day])) {
+                    $uncounted[$key] = ($uncounted[$key] ?? 0) + $views;
+                }
+            }
+        }
+
+        return $uncounted;
+    }
+
     /** @return list<string> */
     private function completedDays(string $ownerPackage, string $collectorKey, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
@@ -346,13 +418,15 @@ final readonly class ReadActivityRangeAction
     /**
      * Pages viewed more in the range than in the equal range before it, those that gained most
      * first. A page needs at least two views in the range to trend. None trend when either
-     * period is not counted in full, given as null.
+     * period is not counted in full, given as null. A page's gain is the least it can be: its
+     * views before may include up to $uncountedBefore more, counted under other.
      *
      * @param  array<string, int>  $pages
      * @param  array<string, int>|null  $previousPages
+     * @param  array<string, int>  $uncountedBefore
      * @return list<array{pageUrlId: int, count: int, change: int}>
      */
-    private function trendingPages(array $pages, ?array $previousPages, int $limit): array
+    private function trendingPages(array $pages, ?array $previousPages, array $uncountedBefore, int $limit): array
     {
         if ($previousPages === null) {
             return [];
@@ -361,7 +435,7 @@ final readonly class ReadActivityRangeAction
         $changes = [];
 
         foreach ($pages as $key => $count) {
-            $change = $count - ($previousPages[$key] ?? 0);
+            $change = $count - ($previousPages[$key] ?? 0) - ($uncountedBefore[$key] ?? 0);
 
             if ($count >= 2 && $change > 0 && self::pageUrlId((string) $key) !== null) {
                 $changes[(string) $key] = $change;

@@ -8,6 +8,7 @@ use Capell\Core\Models\ActivitySourceDay;
 use Capell\Core\Models\ActivitySubjectDay;
 use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\MetricDailyRollup;
+use Capell\Core\Support\Activity\ActivityMaintenanceLock;
 use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Carbon\CarbonImmutable;
 use RuntimeException;
@@ -45,6 +46,8 @@ final class PruneMetricDailyRollupsAction
         $refusal = $this->upgrade->pruneRefusal('Daily analytics totals');
 
         throw_if($refusal !== null, RuntimeException::class, $refusal);
+
+        ActivityMaintenanceLock::assertStillHeld();
 
         $count = $rollups->delete() + $sources->delete() + $subjects->delete();
         MetricCollectionRun::query()->where('day', '<', $cutoff)->delete();

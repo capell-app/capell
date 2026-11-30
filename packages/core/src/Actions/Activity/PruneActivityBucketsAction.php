@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Activity;
 
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Support\Activity\ActivityMaintenanceLock;
 use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
@@ -49,6 +50,8 @@ final class PruneActivityBucketsAction
         ]);
 
         throw_if(array_diff($daysWithRows, $counted) !== [], RuntimeException::class, 'Activity buckets were not pruned because one or more expired days have not been rolled up since the day ended. Run capell:activity:rollup, which rolls up every held day still missing one.');
+
+        ActivityMaintenanceLock::assertStillHeld();
 
         return $query->delete();
     }

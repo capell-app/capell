@@ -6,6 +6,7 @@ use Capell\Core\Actions\Activity\PruneActivityBucketsAction;
 use Capell\Core\Actions\Activity\PruneActivityVisitorsAction;
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
 use Capell\Core\Actions\Activity\RecordActivityVisitorAction;
+use Capell\Core\Actions\Activity\RollupActivitySubjectDaysAction;
 use Capell\Core\Contracts\ActivitySettingsReader;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
@@ -174,19 +175,22 @@ function storedPageViews(string $language): mixed
     return MetricDailyRollup::query()->whereDate('day', '2026-11-19')->where('metric_key', 'page_views')->where('language', $language)->sole()->value;
 }
 
-it('refuses to recount a day the prune before the upgrade cut through, though its later buckets are held', function (): void {
+it('keeps the saved totals of a day the prune before the upgrade cut through when it is counted again, and marks it partial', function (): void {
     [, $language] = rolledUpDayWithEarlyViews();
     // The day was rolled up before the earliest bucket was recorded. Then the old prune, which
     // removed buckets up to a time of day, cut through it at 00:40.
+    // The release before kept no page counts.
     MetricCollectionRun::query()->whereDate('day', '2026-11-19')->where('collector_key', 'activity')->update(['source_watermark' => 'activity-bucket:2026-11-19 12:00:00']);
+    MetricCollectionRun::query()->whereDate('day', '2026-11-19')->where('collector_key', RollupActivitySubjectDaysAction::COLLECTOR_KEY)->delete();
+    ActivitySubjectDay::query()->delete();
     ActivityBucket::query()->where('bucket_started_at', '<', CarbonImmutable::parse('2026-11-19 00:40:00 UTC'))->delete();
     CarbonImmutable::setTestNow('2026-11-20 10:00:00 UTC');
 
-    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-19'])
-        ->expectsOutputToContain('2026-11-19 activity: Not rolled up again, because raw activity buckets from the start of the day have been pruned')
-        ->assertFailed();
+    // Two views are held, and the rollup saved five, so the five are kept.
+    artisanCommand('capell:activity:rollup', ['--day' => '2026-11-19'])->assertSuccessful();
 
-    expect(storedPageViews($language))->toEqual(5);
+    expect(storedPageViews($language))->toEqual(5)
+        ->and(resolve(ActivityMaintenanceUpgrade::class)->cutDays())->toBe(['2026-11-19']);
 });
 
 it('refuses to recount a day whose first buckets have gone since it was rolled up, and recounts it while they are held', function (): void {

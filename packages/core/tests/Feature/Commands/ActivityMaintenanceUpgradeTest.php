@@ -148,6 +148,48 @@ it('trends no page against the oldest held day the previous prune cut through, a
     )->trendingPages)->toBe([]);
 });
 
+it('counts the held views of a site the previous rollup of the oldest held day left out, so they are not pruned uncounted', function (): void {
+    upgradeSettings(retentionDays: 7);
+    $counted = upgradeSite();
+    $switchedOff = upgradeSite();
+    $scope = MetricScopeData::siteLanguage($counted->uuid, 'en', 'UTC');
+
+    // The previous release counted only the sites switched on, and its prune cut the 13th at a
+    // time of day, so the oldest held day starts after midnight.
+    upgradeViews($counted, '41', '2026-11-13 09:00:00', 3);
+    upgradeViews($switchedOff, '42', '2026-11-13 10:00:00', 4);
+    legacyRollup(ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY, '2026-11-13', '2026-11-14 00:25:30', 'activity-bucket:2026-11-13 09:00:00', [['page_views', $scope, 3], ['searches', $scope, 0], ['clicks', $scope, 0]]);
+
+    CarbonImmutable::setTestNow('2026-11-21 00:25:00 UTC');
+    artisanCommand('capell:activity:rollup');
+    CarbonImmutable::setTestNow('2026-11-21 00:40:00 UTC');
+    artisanCommand('capell:activity:prune');
+
+    expect(ActivityBucket::query()->whereDate('bucket_started_at', '2026-11-13')->count())->toBe(0)
+        ->and(storedValue('2026-11-13', 'page_views', $counted, 'en'))->toBe(3)
+        ->and(storedValue('2026-11-13', 'page_views', $switchedOff, 'en'))->toBe(4);
+});
+
+it('counts the views that arrived after a rollup run before the oldest held day was over, so they are not pruned uncounted', function (): void {
+    upgradeSettings(retentionDays: 7);
+    $site = upgradeSite();
+    $scope = MetricScopeData::siteLanguage($site->uuid, 'en', 'UTC');
+
+    // A rollup run by hand at noon saved three views, four more arrived at 15:00, and no nightly
+    // rollup ran before the upgrade.
+    upgradeViews($site, '42', '2026-11-13 09:00:00', 3);
+    legacyRollup(ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY, '2026-11-13', '2026-11-13 12:00:00', 'activity-bucket:2026-11-13 09:00:00', [['page_views', $scope, 3], ['searches', $scope, 0], ['clicks', $scope, 0]]);
+    upgradeViews($site, '42', '2026-11-13 15:00:00', 4);
+
+    CarbonImmutable::setTestNow('2026-11-21 00:25:00 UTC');
+    artisanCommand('capell:activity:rollup');
+    CarbonImmutable::setTestNow('2026-11-21 00:40:00 UTC');
+    artisanCommand('capell:activity:prune');
+
+    expect(ActivityBucket::query()->whereDate('bucket_started_at', '2026-11-13')->count())->toBe(0)
+        ->and(storedValue('2026-11-13', 'page_views', $site, 'en'))->toBe(7);
+});
+
 it('counts again a day whose previous rollup recorded its start only after reading it, so views after the read are not pruned uncounted', function (): void {
     upgradeSettings(retentionDays: 1);
     $site = upgradeSite();

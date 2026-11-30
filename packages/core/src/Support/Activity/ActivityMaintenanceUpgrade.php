@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Activity;
 
-use Capell\Core\Actions\Metrics\StoreMetricCollectionRunAction;
-use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Enums\Upgrade\UpgradeStepStatus;
-use Capell\Core\Models\MetricCollectionRun;
 use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
@@ -25,10 +22,11 @@ use Carbon\CarbonImmutable;
  * whether collection is on or off and whichever sites are enabled. Every prune refuses until it
  * has finished without a failure and recorded so here.
  *
- * The oldest held day is counted again only when nothing was saved for it. The previous prune may
- * have cut through it, so counting what is left could replace its saved totals with less. Its
- * page and click counts are new, so they come from what is left, and the day is recorded as
- * partial: no page trends against it.
+ * A day is certified only by a run after the upgrade that began once the day was over and covered
+ * every site and language held. Where a saved total is higher than the held buckets now count,
+ * the previous prune removed part of the day, so the saved total is kept and the day is recorded
+ * as partial: its page and click counts come from what is left, and no page trends against it.
+ * Where the count is higher, the previous rollup missed views or a site, and the count is saved.
  */
 final readonly class ActivityMaintenanceUpgrade
 {
@@ -38,10 +36,7 @@ final readonly class ActivityMaintenanceUpgrade
 
     public const string PACKAGE = 'capell-app/core';
 
-    public function __construct(
-        private ActivityRawRetention $retention,
-        private StoreMetricCollectionRunAction $storeRun,
-    ) {}
+    public function __construct(private ActivityRawRetention $retention) {}
 
     public function isComplete(): bool
     {
@@ -70,49 +65,20 @@ final readonly class ActivityMaintenanceUpgrade
     }
 
     /**
-     * Keeps the saved totals of the oldest held day when the previous prune may have cut through
-     * it, and returns it as a partial day. A day whose first bucket is held from its very start
-     * was not cut through and is counted again like the rest.
+     * The days whose page and click counts cover only part of the day, as part of their raw
+     * buckets was pruned before this release: their latest rollup kept a saved total higher than
+     * the buckets still held. Read once every held day has been counted again.
      *
      * @return list<string>
      */
-    public function settleCutDay(): array
+    public function cutDays(): array
     {
-        $oldest = $this->retention->earliestBucket(until: CarbonImmutable::now('UTC')->startOfDay());
-
-        if (! $oldest instanceof CarbonImmutable || $oldest->equalTo($oldest->startOfDay())) {
-            return [];
-        }
-
-        $day = $oldest->toDateString();
-        $owner = ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE;
-        $collector = ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY;
-        $saved = MetricCollectionRun::query()
-            ->where('owner_package', $owner)
-            ->where('collector_key', $collector)
-            ->where('status', MetricCollectionRunStatus::Completed)
-            ->whereDate('day', $day)
-            ->latest('id')
-            ->first();
-
-        if ($saved instanceof MetricCollectionRun && $this->retention->wholeDaysCounted($owner, $collector, [$day]) === []) {
-            $now = CarbonImmutable::now('UTC');
-
-            $this->storeRun->execute(
-                day: $day,
-                ownerPackage: $owner,
-                collectorKey: $collector,
-                definitionHash: $saved->definition_hash,
-                status: MetricCollectionRunStatus::Completed,
-                startedAt: $now,
-                completedAt: $now,
-                sourceWatermark: ActivityRawRetention::keptWatermark('activity-bucket'),
-                sourceChecksum: $saved->source_checksum,
-                collectionStartedAt: $now,
-            );
-        }
-
-        return [$day];
+        return $this->retention->flooredDays(
+            ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE,
+            ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY,
+            $this->retention->rollupCutoff(),
+            CarbonImmutable::now('UTC')->startOfDay(),
+        );
     }
 
     /**

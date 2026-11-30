@@ -49,6 +49,8 @@ final class FoldRareActivitySourcesAction
         $folded = 0;
 
         foreach ($days as $day) {
+            ActivityMaintenanceLock::assertStillHeld();
+
             $folded += DB::transaction(fn (): int => $this->foldDay($day));
         }
 
