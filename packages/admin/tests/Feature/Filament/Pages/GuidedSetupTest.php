@@ -7,6 +7,7 @@ use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Actions\Publishing\PublishRecordAction;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\GuidedSetup;
+use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\FirstRun\MarkFreshInstallSitesAction;
@@ -124,6 +125,20 @@ it('keeps the dashboard once the site has been set up or skipped', function (): 
         ->and(data_get($site->refresh()->meta, 'guided_setup.skipped_at'))->not->toBeNull();
 
     Livewire::test(CapellDashboard::class)->assertNoRedirect();
+});
+
+it('tells the person where to carry on after skipping, with a link to the site settings', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+
+    Livewire::test(GuidedSetup::class)->call('skip');
+
+    $notification = collect(session('filament.notifications'))->last();
+    $actions = collect($notification['actions'] ?? []);
+
+    expect($notification['title'] ?? null)->toBe(__('capell-admin::setup.skipped'))
+        ->and($actions->pluck('url')->all())->toContain(SiteResource::getUrl('edit', ['record' => $site]))
+        ->and($actions->pluck('label')->all())->toContain(__('capell-admin::dashboard.first_run_task_site_action'));
 });
 
 it('offers installed page sets, defaults to the install suite and counts the chosen pages', function (): void {
