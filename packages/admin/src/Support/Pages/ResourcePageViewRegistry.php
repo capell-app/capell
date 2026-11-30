@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Pages;
 
 use Capell\Admin\Exceptions\ResourcePageViewReplacementException;
+use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Filament\Pages\BasePage;
 use ReflectionClass;
 use ReflectionMethod;
@@ -16,13 +17,12 @@ use ReflectionMethod;
  * actions and saves, so a host restyles a Capell or package page, such as an order's details,
  * without copying or overriding its logic. A page matches by its exact class, in every panel
  * or in the one panel named.
+ *
+ * @extends AbstractKeyedRegistry<array<string, string>>
  */
-final class ResourcePageViewRegistry
+final class ResourcePageViewRegistry extends AbstractKeyedRegistry
 {
     private const string ANY_PANEL = '';
-
-    /** @var array<class-string<BasePage>, array<string, string>> */
-    private array $views = [];
 
     /**
      * @param  class-string  $page
@@ -41,12 +41,12 @@ final class ResourcePageViewRegistry
         // Lookups use the class name PHP reports at runtime, so store that spelling.
         $page = new ReflectionClass($page)->getName();
 
-        $this->views[$page][$panel ?? self::ANY_PANEL] = $view;
+        $this->setItem($page, [...$this->getItem($page) ?? [], $panel ?? self::ANY_PANEL => $view]);
     }
 
     public function viewFor(BasePage $page, ?string $panel): ?string
     {
-        $views = $this->views[$page::class] ?? [];
+        $views = $this->getItem($page::class) ?? [];
 
         if ($panel !== null && isset($views[$panel])) {
             return $views[$panel];
@@ -55,10 +55,10 @@ final class ResourcePageViewRegistry
         return $views[self::ANY_PANEL] ?? null;
     }
 
-    /** @return array<class-string<BasePage>, array<string, string>> */
+    /** @return array<string, array<string, string>> */
     public function all(): array
     {
-        return $this->views;
+        return array_filter($this->allItems(), static fn (array $views): bool => $views !== []);
     }
 
     public function forget(string $page): void
@@ -67,6 +67,6 @@ final class ResourcePageViewRegistry
             $page = new ReflectionClass($page)->getName();
         }
 
-        unset($this->views[$page]);
+        $this->setItem($page, []);
     }
 }
