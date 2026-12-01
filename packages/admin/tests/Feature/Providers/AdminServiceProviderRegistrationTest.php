@@ -27,6 +27,8 @@ use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentActivityFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\SecurityAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\SiteStatsOverviewFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ApprovalsWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionActionsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionDependencyGraphFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionDiagnosticsFilamentWidget;
@@ -189,6 +191,8 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         HostLoadAttentionFilamentWidget::class,
         NeedsAttentionFilamentWidget::class,
         SecurityAttentionFilamentWidget::class,
+        ApprovalsWidget::class,
+        PersonalDraftsWidget::class,
         ListPagesFilamentWidget::class,
         RecentActivityFilamentWidget::class,
         SiteStatsOverviewFilamentWidget::class,
