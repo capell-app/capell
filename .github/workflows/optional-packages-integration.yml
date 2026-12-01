@@ -6,14 +6,8 @@ name: Optional packages integration
 # Run locally: CAPELL_PACKAGES_ROOT=<capell-packages checkout> php -d auto_prepend_file=scripts/optional-packages-autoload.php vendor/bin/pest tests/Integration/Feature/GuidedSetupPackagesTest.php --fail-on-skipped
 
 on:
+  # Every PR: views, migrations, dependencies and the test harness all reach this test.
   pull_request:
-    paths:
-      - 'packages/admin/src/**'
-      - 'packages/core/src/**'
-      - 'packages/core/config/**'
-      - 'tests/Integration/Feature/**'
-      - 'scripts/optional-packages-autoload.php'
-      - '.github/workflows/optional-packages-integration.yml'
   merge_group:
     types: [checks_requested]
   push:
