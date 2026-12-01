@@ -26,7 +26,7 @@ final readonly class LivewireStaleSnapshotReloadContributor implements FrontendR
         return [new FrontendResourceContributionData(FrontendResourceData::inlineScript(
             handle: 'capell-app/frontend:livewire-stale-snapshot-reload',
             package: FrontendServiceProvider::$packageName,
-            content: $this->script->source(),
+            content: $this->script->content($context->language?->code),
         ))];
     }
 }

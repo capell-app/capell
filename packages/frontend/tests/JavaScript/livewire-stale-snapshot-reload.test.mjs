@@ -3,13 +3,15 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import vm from 'node:vm'
 
+const prompt = 'Diese Seite ist veraltet.\nMöchten Sie die Seite neu laden?'
+// LivewireStaleSnapshotReloadScript replaces the placeholder with the translated prompt as JSON.
 const source = readFileSync(
     new URL(
         '../../resources/js/livewire-stale-snapshot-reload.js',
         import.meta.url,
     ),
     'utf8',
-)
+).replace("'__CAPELL_STALE_SNAPSHOT_RELOAD_MESSAGE__'", JSON.stringify(prompt))
 
 // Mirrors Livewire 4's request interceptor contract: interceptRequest(callback) keeps every callback
 // and calls each per request with onError(handler); an error handler receives
@@ -74,7 +76,7 @@ for (const livewireFirst of [true, false]) {
 
         assert.equal(visit.livewire.fail(404), true)
         assert.equal(visit.prompts.length, 1)
-        assert.match(visit.prompts[0], /refresh the page/)
+        assert.equal(visit.prompts[0], prompt)
         assert.equal(visit.reloads(), 1)
     })
 }

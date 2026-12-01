@@ -15,8 +15,8 @@
         installed: false,
         declined: false,
     })
-    const message =
-        'This page could not be updated, possibly because it is out of date.\nWould you like to refresh the page?'
+    // Replaced with the translated, JSON-encoded prompt by LivewireStaleSnapshotReloadScript.
+    const message = '__CAPELL_STALE_SNAPSHOT_RELOAD_MESSAGE__'
 
     const install = (livewire) => {
         if (
