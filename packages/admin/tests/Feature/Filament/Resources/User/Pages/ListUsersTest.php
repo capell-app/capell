@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Filament\Resources\Users\Tables\UsersTable;
+use Capell\Admin\Tests\Fixtures\Users\HostMember;
+use Capell\Admin\Tests\Fixtures\Users\ListHostMembers;
 use Capell\Core\Database\Factories\RoleFactory;
 use Capell\Core\Database\Factories\UserFactory;
 use Capell\Tests\Fixtures\Models\User;
@@ -14,6 +16,7 @@ use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -195,6 +198,44 @@ it('lists, searches and sorts users when the host users table has no email_verif
         expect(collect($queries)->filter(fn (string $sql): bool => str_contains($sql, 'email_verified_at'))->all())->toBe([]);
     } finally {
         Schema::table('users', fn ($table) => $table->timestamp('email_verified_at')->nullable());
+    }
+});
+
+it('reads the email_verified_at column from a host replacement users resource model', function (): void {
+    // The host's replacement resource lists its own members table, which has no email_verified_at,
+    // while Capell's default users table still has it.
+    Schema::create('host_members', function ($table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email')->unique();
+        $table->string('password')->nullable();
+        // The users list searches bio too; only email_verified_at is missing from this host table.
+        $table->text('bio')->nullable();
+        $table->rememberToken();
+        $table->timestamps();
+    });
+    $morphMap = Relation::morphMap();
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    try {
+        Relation::morphMap(['host_member' => HostMember::class]);
+        $member = HostMember::query()->create(['name' => 'Wrenfield', 'email' => 'wrenfield@example.test']);
+
+        $page = Livewire::test(ListHostMembers::class)
+            ->assertSuccessful()
+            ->assertTableColumnDoesNotExist('email_verified_at')
+            ->toggleAllTableColumns()
+            ->searchTable('Wrenfield')
+            ->assertCanSeeTableRecords([$member]);
+
+        expect(array_keys($page->instance()->getTable()->getFilters()))->not->toContain('email_verified_at')
+            ->and(collect($queries)->filter(fn (string $sql): bool => str_contains($sql, 'email_verified_at'))->all())->toBe([]);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+        Schema::drop('host_members');
     }
 });
 
