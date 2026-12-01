@@ -72,7 +72,7 @@ final class GuidedSetupPackagesTest extends AdminTestCase
     {
         return [
             ...parent::getPackageProviders($app),
-            ...($this->packagesPresent() ? [FrontendServiceProvider::class, PaginateRouteServiceProvider::class, ...array_values($this->providers())] : []),
+            ...($this->packagesPresent() ? [FrontendServiceProvider::class, PaginateRouteServiceProvider::class, ...$this->metadataProviders(), ...array_values($this->providers())] : []),
         ];
     }
 
@@ -190,6 +190,28 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         }
 
         return $present;
+    }
+
+    /**
+     * An installed app boots each package's capell.json metadata providers too. They register its
+     * migration history, without which a later migration cannot prove the package owns its tables.
+     *
+     * @return list<class-string>
+     */
+    private function metadataProviders(): array
+    {
+        $metadata = [];
+        foreach ($this->providers() as $name => $provider) {
+            $manifest = $this->packageRoot($provider, $name) . '/capell.json';
+            $declared = is_file($manifest) ? data_get(json_decode((string) file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR), 'providers.metadata', []) : [];
+            foreach (is_array($declared) ? $declared : [] as $class) {
+                if (is_string($class) && $class !== $provider && is_subclass_of($class, ServiceProvider::class)) {
+                    $metadata[] = $class;
+                }
+            }
+        }
+
+        return array_values(array_unique($metadata));
     }
 
     private function packagesPresent(): bool
