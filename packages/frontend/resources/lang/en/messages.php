@@ -17,4 +17,5 @@ return [
     'showing' => 'Showing',
     'consent_frame_waiting' => 'This embedded content loads once you allow the cookies it needs.',
     'consent_frame_manage' => 'Choose cookie settings',
+    'livewire_stale_snapshot_reload' => "This page could not be updated, possibly because it is out of date.\nWould you like to refresh the page?",
 ];
