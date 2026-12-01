@@ -150,7 +150,8 @@ it('renders a stable metrics evidence wrapper for an authorized admin', function
         ->assertSee('Visible count')
         ->assertSee('Visible empty')
         ->assertSee('Visible percentage')
-        ->assertSee('Visible trend');
+        ->assertSee('Visible trend')
+        ->assertDontSee(__('capell-admin::metrics.empty_heading'));
 });
 
 it('explains what will appear and when instead of rendering a blank page when there are no metrics', function (): void {
@@ -161,5 +162,6 @@ it('explains what will appear and when instead of rendering a blank page when th
     Livewire::test(SiteAdminMetricsPage::class)
         ->assertSuccessful()
         ->assertSeeHtml('data-testid="capell-site-admin-metrics-empty"')
-        ->assertSee(__('capell-admin::metrics.empty_heading'));
+        ->assertSee(__('capell-admin::metrics.empty_heading'))
+        ->assertSee(__('capell-admin::metrics.empty_description'));
 });
