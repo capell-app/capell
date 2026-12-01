@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   optional-packages:
-    if: github.actor != 'dependabot[bot]'
+    # No Dependabot exclusion: ACCESS_TOKEN is also a Dependabot secret, so dependency updates are covered.
     name: Guided setup with optional packages
     runs-on: ubuntu-latest
     # A hang ceiling only, never a speed assertion.
