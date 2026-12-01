@@ -12,12 +12,16 @@ use Override;
 class FlagIconRenderer implements FlagIconRendererContract
 {
     /**
+     * Emoji flags for England, Scotland and Wales are tag sequences that Chrome on
+     * macOS and Windows draw as a plain black flag, so those codes use the United
+     * Kingdom flag, which every platform draws.
+     *
      * @var array<string, string>
      */
     private const array SUBDIVISION_FLAGS = [
-        'gb-eng' => "\u{1F3F4}",
-        'gb-sct' => "\u{1F3F4}",
-        'gb-wls' => "\u{1F3F4}",
+        'gb-eng' => 'GB',
+        'gb-sct' => 'GB',
+        'gb-wls' => 'GB',
     ];
 
     /**
@@ -62,11 +66,7 @@ class FlagIconRenderer implements FlagIconRendererContract
             return '';
         }
 
-        if (isset(self::SUBDIVISION_FLAGS[$code])) {
-            return self::SUBDIVISION_FLAGS[$code];
-        }
-
-        $countryCode = strtoupper($code);
+        $countryCode = strtoupper(self::SUBDIVISION_FLAGS[$code] ?? $code);
 
         if (! preg_match('/\A[A-Z]{2}\z/', $countryCode)) {
             return strtoupper($code);

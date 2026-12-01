@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Enums\EditorEnum;
-use Filament\Forms\Components\Select;
 use Override;
 
-class HtmlEditorSelect extends Select
+class HtmlEditorSelect extends CapellSelect
 {
     #[Override]
     protected function setUp(): void

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Override;
 
-class ThemeSelect extends Select
+class ThemeSelect extends CapellSelect
 {
     #[Override]
     protected function setUp(): void

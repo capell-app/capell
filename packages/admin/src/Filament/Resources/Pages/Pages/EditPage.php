@@ -772,6 +772,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         return $this->getSaveFormAction()
             ->label(__('capell-admin::button.save'))
+            ->tooltip(fn (): ?string => $this->draftHandler() !== null && ! $this->isLivePublishedRecord() ? (string) __('capell-admin::button.save_page_tooltip') : null)
             ->submit(null)
             ->action(function (): void {
                 $this->save();

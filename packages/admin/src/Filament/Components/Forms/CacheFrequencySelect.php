@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
-use Filament\Forms\Components\Select;
 use Override;
 
-class CacheFrequencySelect extends Select
+class CacheFrequencySelect extends CapellSelect
 {
     #[Override]
     protected function setUp(): void

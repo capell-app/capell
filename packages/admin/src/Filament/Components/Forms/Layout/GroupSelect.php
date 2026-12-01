@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Layout;
 
+use Capell\Admin\Filament\Components\Forms\CapellSelect;
 use Capell\Core\Enums\LayoutGroupEnum;
 use Capell\Core\Models\Layout;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -13,7 +14,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Support\Enums\Width;
 use Illuminate\Validation\Rules\Unique;
 
-class GroupSelect extends Select
+class GroupSelect extends CapellSelect
 {
     protected function setUp(): void
     {

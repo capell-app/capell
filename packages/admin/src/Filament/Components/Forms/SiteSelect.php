@@ -17,7 +17,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Collection as SupportCollection;
 use Override;
 
-class SiteSelect extends Select
+class SiteSelect extends CapellSelect
 {
     protected string $optionKey = 'id';
 

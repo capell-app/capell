@@ -20,16 +20,14 @@ it('renders a flag glyph without the address package', function (): void {
         ->not->toContain('capell-address');
 });
 
-it('renders subdivision flags as flag glyphs', function (): void {
-    $html = resolve(FlagIconRenderer::class)
-        ->render('gb-eng', 'England')
-        ->toHtml();
+it('renders England, Scotland and Wales with the United Kingdom flag so no browser shows a plain black flag', function (string $code): void {
+    $html = resolve(FlagIconRenderer::class)->render($code, 'England')->toHtml();
 
     expect($html)
-        ->toContain("\u{1F3F4}")
-        ->toContain('aria-label="England"')
-        ->not->toContain('<img');
-});
+        ->toContain("\u{1F1EC}\u{1F1E7}")
+        ->not->toContain("\u{1F3F4}")
+        ->toContain('aria-label="England"');
+})->with(['gb-eng', 'gb-sct', 'gb-wls', 'flag-4x3-gb-eng']);
 
 it('keeps optional address package components out of admin blades', function (): void {
     $bladeFiles = collect(File::allFiles(__DIR__ . '/../../../../resources/views'))

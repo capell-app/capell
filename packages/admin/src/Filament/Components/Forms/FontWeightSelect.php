@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Core\Enums\FontWeightEnum;
-use Filament\Forms\Components\Select;
 
-class FontWeightSelect extends Select
+class FontWeightSelect extends CapellSelect
 {
     protected function setUp(): void
     {

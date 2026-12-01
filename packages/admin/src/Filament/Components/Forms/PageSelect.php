@@ -38,7 +38,7 @@ use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Override;
 
-class PageSelect extends Select
+class PageSelect extends CapellSelect
 {
     use AppliesNameSearchRelevance;
     use HasCustomSelectOption;

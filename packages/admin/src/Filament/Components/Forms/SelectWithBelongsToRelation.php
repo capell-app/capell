@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Support\Filament\RawState;
-use Filament\Forms\Components\Select;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -16,7 +15,7 @@ use Override;
 use RuntimeException;
 use Znck\Eloquent\Relations\BelongsToThrough;
 
-class SelectWithBelongsToRelation extends Select
+class SelectWithBelongsToRelation extends CapellSelect
 {
     /**
      * @return BelongsTo<Model, Model>|BelongsToMany<Model, Model>|BelongsToThrough<Model, Model>|HasOneOrMany<Model, Model, mixed>|HasOneOrManyThrough<Model, Model, Model, mixed>|MorphTo<Model, Model>|null

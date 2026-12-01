@@ -130,7 +130,9 @@ class ImageSourcePicker extends Group
                 ? Str::beforeLast($this->sourceStatePath, '.') . '.'
                 : '';
 
-            $mediaField->statePath($prefix . $mediaField->getName());
+            $mediaField->statePath($prefix . $mediaField->getName())
+                // Without this the label is built from the field name and reads "Image id".
+                ->label(Str::headline($this->mediaName));
         }
 
         $this

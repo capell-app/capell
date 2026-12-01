@@ -6,10 +6,9 @@ namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
 use Capell\Core\Enums\CacheTime;
-use Filament\Forms\Components\Select;
 use Override;
 
-class CacheTimeSelect extends Select
+class CacheTimeSelect extends CapellSelect
 {
     #[Override]
     protected function setUp(): void

@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
-use Filament\Forms\Components\Select;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User;
 use Override;
 
-class UserSelect extends Select
+class UserSelect extends CapellSelect
 {
     #[Override]
     protected function setUp(): void

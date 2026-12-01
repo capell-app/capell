@@ -6,10 +6,9 @@ namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Core\Data\AssetData;
 use Capell\Core\Facades\CapellCore;
-use Filament\Forms\Components\Select;
 use Override;
 
-class AssetTypeSelect extends Select
+class AssetTypeSelect extends CapellSelect
 {
     #[Override]
     protected function setUp(): void
