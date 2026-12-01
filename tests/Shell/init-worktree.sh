@@ -107,8 +107,10 @@ echo 'PASS third-party packages are real trees isolated from the primary'
 test -e node_modules/@capell-app/sibling-tools
 test "$(readlink node_modules/@capell-app/sibling-tools)" = "$(cd "$fixture/sibling-tools" && pwd -P)"
 echo 'PASS linked sibling packages resolve from the worktree'
-printf '%s\n' "$provision_output" | grep -q 'Dropped node_modules link node_modules/acorn/acorn: it loops back on itself'
-printf '%s\n' "$provision_output" | grep -q 'Dropped node_modules link node_modules/acorn/outside: it points outside this worktree'
+# Here-strings, not printf | grep -q: grep -q exits at its first match and, under pipefail,
+# the printf it closed on fails the script with "Broken pipe" once the output is long enough.
+grep -q 'Dropped node_modules link node_modules/acorn/acorn: it loops back on itself' <<<"$provision_output"
+grep -q 'Dropped node_modules link node_modules/acorn/outside: it points outside this worktree' <<<"$provision_output"
 if [ -L node_modules/acorn/acorn ] || [ -L node_modules/acorn/outside ]; then
     echo "FAIL a looping or outside node_modules link was cloned into the worktree" >&2
     exit 1
@@ -154,8 +156,8 @@ git worktree add -q "$fixture/nested/drift" -b fixture-drift
 cd "$fixture/nested/drift"
 printf '{"packages":[{"name":"acme/library","version":"2.0.0"}],"packages-dev":[]}\n' > composer.lock
 drift_output=$(PATH="$fixture/composer-installs:$PATH" bash "$script" --host-only 2>&1)
-printf '%s\n' "$drift_output" | grep -q "acme/library: locked 2.0.0, installed none"
-printf '%s\n' "$drift_output" | grep -q "OK: vendor/ matches this branch's composer.lock."
+grep -q "acme/library: locked 2.0.0, installed none" <<<"$drift_output"
+grep -q "OK: vendor/ matches this branch's composer.lock." <<<"$drift_output"
 grep -qx install "$FIXTURE_COMPOSER_LOG"
 php -r '$installed = json_decode(file_get_contents("vendor/composer/installed.json"), true); if (array_column($installed["packages"], "version", "name") !== ["acme/library" => "2.0.0"]) { throw new RuntimeException("vendor/ was not matched to the lock"); }'
 echo 'PASS lock drift is reconciled with this worktree install'
@@ -168,11 +170,14 @@ if failed_output=$(PATH="$fixture/composer-fails:$PATH" bash "$script" --host-on
     echo 'FAIL provisioning succeeded although vendor/ still differs from the lock' >&2
     exit 1
 fi
-printf '%s\n' "$failed_output" | grep -q "FAILED: 'composer install' could not match vendor/"
+grep -q "FAILED: 'composer install' could not match vendor/" <<<"$failed_output"
 echo 'PASS an install that cannot match the lock fails provisioning'
 : > "$FIXTURE_COMPOSER_LOG"
 cd "$fixture/nested/fallback"
-if PATH="$fixture/composer-installs:$PATH" bash "$script" --host-only --force 2>&1 >/dev/null | grep -q 'differs from this branch'; then
+# Capture first: grep -q stops reading at its first match, and under pipefail the writer's
+# SIGPIPE would fail the pipeline and hide the match this check exists to catch.
+no_lock_output="$(PATH="$fixture/composer-installs:$PATH" bash "$script" --host-only --force 2>&1 >/dev/null || true)"
+if grep -q 'differs from this branch' <<<"$no_lock_output"; then
     echo 'FAIL lock drift reported without a composer.lock' >&2
     exit 1
 fi
