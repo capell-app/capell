@@ -187,6 +187,10 @@ return $configuration
             'packages/admin/src/Providers/AdminServiceProvider.php',
             'packages/admin/src/Support/Media/LegacyAwareAdminMediaFieldFactory.php',
             'packages/core/src/Providers/CapellServiceProvider.php',
+            // Filament marks its download authentication middleware @internal, so PHPStan refuses
+            // AuthenticateDownload::class; the name stays a string (it also predates Filament 5.12.1).
+            __DIR__ . '/packages/admin/src/Enums/TransferDownloadEnum.php',
+            'packages/admin/src/Enums/TransferDownloadEnum.php',
         ],
         // PHPUnit's setUp is an inherited method and must retain its Override attribute.
         NoSetupWithParentCallOverrideRector::class => [
