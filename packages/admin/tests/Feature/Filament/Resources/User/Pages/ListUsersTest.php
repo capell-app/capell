@@ -239,6 +239,44 @@ it('reads the email_verified_at column from a host replacement users resource mo
     }
 });
 
+it('lists and searches a host replacement users resource whose table has no bio column', function (): void {
+    Schema::create('host_members', function ($table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email')->unique();
+        $table->string('password')->nullable();
+        $table->timestamp('email_verified_at')->nullable();
+        $table->rememberToken();
+        $table->timestamps();
+    });
+    $morphMap = Relation::morphMap();
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    try {
+        Relation::morphMap(['host_member' => HostMember::class]);
+        $member = HostMember::query()->create(['name' => 'Wrenfield', 'email' => 'wrenfield@example.test']);
+        $hidden = HostMember::query()->create(['name' => 'Brackenridge', 'email' => 'brackenridge@example.test']);
+
+        Livewire::test(ListHostMembers::class)
+            ->assertSuccessful()
+            ->assertTableColumnDoesNotExist('bio')
+            // Searching covers only visible columns, so show every toggleable column first.
+            ->toggleAllTableColumns()
+            ->searchTable('Wrenfield')
+            ->assertCanSeeTableRecords([$member])
+            ->assertCanNotSeeTableRecords([$hidden]);
+
+        // SQLite reads an unknown double-quoted identifier as a string, so assert on the SQL.
+        expect(collect($queries)->filter(fn (string $sql): bool => preg_match('/\bbio\b/', $sql) === 1)->all())->toBe([]);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+        Schema::drop('host_members');
+    }
+});
+
 it('distinguishes user assignments from shared role permission editing', function (): void {
     $role = (new RoleFactory)->create(['name' => 'Shared editor']);
     $user = UserFactory::new()->createOne();
