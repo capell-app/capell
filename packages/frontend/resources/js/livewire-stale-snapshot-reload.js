@@ -1,34 +1,45 @@
 // After a release, a page rendered by the previous release still holds Livewire snapshots that the
-// new release can refuse: a Livewire upgrade can require snapshot fields the old page never wrote,
-// and a removed or renamed component no longer resolves. Livewire answers those updates with a 404,
-// which it would otherwise show as an error modal containing the 404 page. Reloading renders the
-// page afresh, so offer that once instead.
+// new release can refuse (a Livewire upgrade can require snapshot fields the old page never wrote).
+// Livewire answers those updates with a 404, which it would otherwise show as an error modal
+// containing the 404 page. A 404 can also mean the record behind the page has gone, and a reload is
+// the useful answer to both, so offer one. If it is declined, later 404s get Livewire's own modal.
+//
+// wire:navigate re-runs body scripts while keeping the same Livewire runtime, so the state lives on
+// window and the interceptor is registered once per full page load.
 ;(() => {
+    if (window.capellLivewireStaleSnapshotReload) {
+        return
+    }
+
+    const state = (window.capellLivewireStaleSnapshotReload = {
+        installed: false,
+        declined: false,
+    })
     const message =
-        'This page has been updated since you opened it.\nWould you like to refresh the page?'
-    let offered = false
+        'This page could not be updated, possibly because it is out of date.\nWould you like to refresh the page?'
 
     const install = (livewire) => {
-        if (typeof livewire?.interceptRequest !== 'function') {
+        if (
+            state.installed ||
+            typeof livewire?.interceptRequest !== 'function'
+        ) {
             return
         }
 
+        state.installed = true
+
         livewire.interceptRequest(({ onError }) => {
             onError(({ response, preventDefault }) => {
-                if (response?.status !== 404) {
+                if (response?.status !== 404 || state.declined) {
                     return
                 }
 
                 preventDefault()
 
-                if (offered) {
-                    return
-                }
-
-                offered = true
-
                 if (window.confirm(message)) {
                     window.location.reload()
+                } else {
+                    state.declined = true
                 }
             })
         })

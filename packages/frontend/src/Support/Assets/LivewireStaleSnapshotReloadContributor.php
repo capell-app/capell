@@ -9,28 +9,24 @@ use Capell\Core\Data\Rendering\Assets\FrontendResourceContributionData;
 use Capell\Core\Data\Rendering\Assets\FrontendResourceData;
 use Capell\Core\Data\Rendering\FrontendResourceContextData;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use RuntimeException;
 
 /**
- * Offers a reload when a Livewire update from a page rendered by an earlier release is refused
- * with a 404, instead of Livewire's error modal (see resources/js/livewire-stale-snapshot-reload.js).
+ * Adds the stale snapshot reload script (LivewireStaleSnapshotReloadScript) to pages that run Livewire.
  */
-final class LivewireStaleSnapshotReloadContributor implements FrontendResourceContributor
+final readonly class LivewireStaleSnapshotReloadContributor implements FrontendResourceContributor
 {
+    public function __construct(private LivewireStaleSnapshotReloadScript $script) {}
+
     public function resources(FrontendResourceContextData $context): array
     {
         if (! $context->runtime->usesLivewire) {
             return [];
         }
 
-        $source = file_get_contents(dirname(__DIR__, 3) . '/resources/js/livewire-stale-snapshot-reload.js');
-
-        throw_unless(is_string($source) && str_contains($source, 'interceptRequest'), RuntimeException::class, 'The Livewire stale snapshot reload script is missing from the Frontend package.');
-
         return [new FrontendResourceContributionData(FrontendResourceData::inlineScript(
             handle: 'capell-app/frontend:livewire-stale-snapshot-reload',
             package: FrontendServiceProvider::$packageName,
-            content: $source,
+            content: $this->script->source(),
         ))];
     }
 }

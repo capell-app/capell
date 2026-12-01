@@ -123,6 +123,7 @@ use Capell\Frontend\Support\Assets\FrontendResourceRegistry;
 use Capell\Frontend\Support\Assets\FrontendViteInputRegistry;
 use Capell\Frontend\Support\Assets\FrontendVitePluginRegistry;
 use Capell\Frontend\Support\Assets\LivewireStaleSnapshotReloadContributor;
+use Capell\Frontend\Support\Assets\LivewireStaleSnapshotReloadScript;
 use Capell\Frontend\Support\Assets\PublicFrontendAssetUrl;
 use Capell\Frontend\Support\Assets\StylesheetRecoveryRenderer;
 use Capell\Frontend\Support\Assets\ThemeMetaAssetContributor;
@@ -286,6 +287,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         );
         $this->app->tag(WarmCriticalFrontendPagesAction::class, RuntimeRefreshWarmer::TAG);
         $this->app->tag(StylesheetRecoveryRenderer::class, ProvidesCspHashSources::TAG);
+        $this->app->tag(LivewireStaleSnapshotReloadScript::class, ProvidesCspHashSources::TAG);
         $this->app->singletonIf(FrontendResourcePlanRenderer::class, DefaultFrontendResourcePlanRenderer::class);
         $this->app->singletonIf(RedirectResolver::class, NullRedirectResolver::class);
         $this->app->singletonIf(ApplicationNavigationResolver::class, NullApplicationNavigationResolver::class);
