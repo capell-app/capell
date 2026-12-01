@@ -53,6 +53,21 @@ it('leaves the site field out and still saves the only site when there is one si
     expect(Page::query()->where('name', 'Only site page')->value('site_id'))->toBe($site->id);
 });
 
+it('saves the only site even when it is not the default site', function (): void {
+    $site = pageFormClarityStore();
+    $site->forceFill(['default' => false])->save();
+
+    $form = Livewire::test(CreatePage::class)->assertSuccessful();
+
+    expect($form->html())->not->toContain('for="form.site_id"');
+
+    $form->fillForm(['name' => 'Non-default only site page'])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Page::query()->where('name', 'Non-default only site page')->value('site_id'))->toBe($site->id);
+});
+
 it('keeps the site field when people can choose between sites', function (): void {
     pageFormClarityStore(sites: 2);
 
