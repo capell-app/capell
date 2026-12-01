@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use Composer\Autoload\ClassLoader;
 
 /*
  * Prepended (php -d auto_prepend_file=...) so tests that exercise real optional packages, such as
@@ -27,7 +28,20 @@ if ($prefixes === []) {
     throw new RuntimeException(sprintf('optional-packages-autoload: no packages found under %s/packages.', $root));
 }
 
+// Registered as a Composer loader as well, so discovery that walks Composer's registered loaders for
+// capell.json manifests (GuidedSetupThemePreviewTest finds installed themes that way) sees these packages.
 // Appended, so Core's own Composer autoloader still wins for every class it knows.
+$classLoaderFile = dirname(__DIR__) . '/vendor/composer/ClassLoader.php';
+if (is_file($classLoaderFile)) {
+    require_once $classLoaderFile;
+    $packagesLoader = new ClassLoader($root . '/packages');
+    foreach ($prefixes as [$namespace, $directory]) {
+        $packagesLoader->addPsr4($namespace, $directory);
+    }
+
+    $packagesLoader->register(false);
+}
+
 spl_autoload_register(static function (string $class) use ($prefixes): void {
     foreach ($prefixes as [$namespace, $directory]) {
         if (str_starts_with($class, $namespace)) {

@@ -3,7 +3,7 @@ name: Optional packages integration
 # Runs the integration tests that exercise real optional packages (Navigation, Layout Builder,
 # Block Library, Form Builder) from a capell-packages main checkout. Without those packages the
 # tests skip, so the ordinary suites never prove them; --fail-on-skipped makes a skip a failure here.
-# Run locally: CAPELL_PACKAGES_ROOT=<capell-packages checkout> php -d auto_prepend_file=scripts/optional-packages-autoload.php vendor/bin/pest tests/Integration/Feature/GuidedSetupPackagesTest.php --fail-on-skipped
+# Run locally: CAPELL_PACKAGES_ROOT=<capell-packages checkout> php -d auto_prepend_file=scripts/optional-packages-autoload.php vendor/bin/pest tests/Integration/Feature/GuidedSetupPackagesTest.php tests/Integration/Feature/GuidedSetupThemePreviewTest.php --fail-on-skipped
 
 on:
   # Every PR: views, migrations, dependencies and the test harness all reach this test.
@@ -81,4 +81,4 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         env:
           CAPELL_PACKAGES_ROOT: ${{ github.workspace }}/companion-packages
-        run: php -d auto_prepend_file=scripts/optional-packages-autoload.php vendor/bin/pest tests/Integration/Feature/GuidedSetupPackagesTest.php --configuration=phpunit.xml --fail-on-skipped
+        run: php -d auto_prepend_file=scripts/optional-packages-autoload.php vendor/bin/pest tests/Integration/Feature/GuidedSetupPackagesTest.php tests/Integration/Feature/GuidedSetupThemePreviewTest.php --configuration=phpunit.xml --fail-on-skipped
