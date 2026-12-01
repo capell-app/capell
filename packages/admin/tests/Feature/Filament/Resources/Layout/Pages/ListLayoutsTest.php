@@ -87,6 +87,16 @@ it('renders layouts as cards with expandable container metadata', function (): v
         ->assertSee(__('capell-admin::table.last_updated'));
 });
 
+it('labels a layout card without a preview image in plain words', function (): void {
+    Layout::factory()->createOne(['name' => 'Plain layout', 'admin' => []]);
+
+    Livewire::test(ListLayouts::class)
+        ->assertSuccessful()
+        ->assertSee('Plain layout')
+        ->assertSee('No preview image yet')
+        ->assertDontSee('Layout preview fallback');
+});
+
 it('makes disabled and unused layouts obvious in the list', function (): void {
     Layout::factory()->createOne(['status' => false]);
 
