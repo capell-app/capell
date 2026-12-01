@@ -9,7 +9,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 
 it('creates a site with default theme type translation and domain records', function (): void {
-    config(['app.url' => 'https://capell.test/base']);
+    config(['app.url' => 'https://capell.test/base', 'mail.from.address' => 'hello@bloom.test']);
 
     $english = Language::factory()->english()->create();
     $french = Language::factory()->french()->create();
@@ -74,4 +74,21 @@ it('returns an existing site with the same name and completes requested language
         ])
         ->and($existingSite->siteDomains()->where('language_id', $english->id)->exists())->toBeTrue()
         ->and($existingSite->siteDomains()->where('language_id', $french->id)->exists())->toBeTrue();
+});
+
+it('does not publish the framework placeholder sender as the site contact email', function (): void {
+    config(['mail.from.address' => 'hello@example.com']);
+
+    $english = Language::factory()->english()->create();
+    Blueprint::factory()->site()->default()->create();
+
+    $site = CreateSiteAction::run(
+        name: 'Bloom Florist',
+        url: 'https://bloom.test',
+        language: $english,
+        languages: collect([$english]),
+        theme: Theme::factory()->createOne(),
+    );
+
+    expect($site->meta)->not->toHaveKey('email');
 });
