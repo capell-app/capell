@@ -44,8 +44,7 @@ final class ApprovalsWidget extends Widget implements CapellFilamentWidgetContra
         $switches = config('capell-admin.dashboard.work_first.widgets', []);
 
         $actor = auth()->user();
-        if (config('capell-admin.dashboard.work_first.enabled', false) !== true
-            || (is_array($switches) && (($switches['approvals'] ?? true) === false || ($switches[self::class] ?? true) === false))
+        if ((is_array($switches) && (($switches['approvals'] ?? true) === false || ($switches[self::class] ?? true) === false))
             || $actor === null) {
             return false;
         }

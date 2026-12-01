@@ -87,14 +87,23 @@ final class ResolveFirstRunStateAction
                 ->exists(), $siteUrl),
             $this->task('address', $this->hasPublicAddress($access, $siteId), $siteUrl),
         ];
+        // Someone who cannot change the site or edit its home page, a reviewer for example,
+        // gets no setup to-dos: a list of jobs they cannot do only hides the work they can.
+        $builtIn = array_values(array_filter($builtIn, static fn (FirstRunTaskData $task): bool => $task->complete || $task->url !== null));
+
         $contributed = resolve(FirstRunTaskRegistry::class)->contributedTasks(
             new FirstRunTaskContextData($actor, $siteId, (int) $home->getKey()),
             [...self::BUILT_IN_KEYS, 'publish'],
         );
 
+        $tasks = [...$builtIn, ...$contributed, ...($homeUrl === null ? [] : [$this->task('publish', false, $homeUrl)])];
+        if (! array_any($tasks, static fn (FirstRunTaskData $task): bool => ! $task->complete && $task->url !== null)) {
+            return FirstRunStateData::notFirstRun();
+        }
+
         return new FirstRunStateData(
             true,
-            [...$builtIn, ...$contributed, $this->task('publish', false, $homeUrl)],
+            $tasks,
             $actor instanceof Model && resolve(AdminWorkspacePreferenceStore::class)->firstRunChecklistHidden($actor),
             $hasLiveSite,
             count($accessibleSiteIds) > 1 && $site instanceof Site ? $this->siteName($site) : null,

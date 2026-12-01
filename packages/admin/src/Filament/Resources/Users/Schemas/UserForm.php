@@ -11,19 +11,27 @@ use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
+use Capell\Admin\Support\Users\AccountWideRoles;
+use Capell\Admin\Support\Users\RoleLabel;
+use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\HasMedia;
+use Spatie\Permission\Models\Role;
 
 class UserForm implements FormConfigurator
 {
@@ -65,7 +73,7 @@ class UserForm implements FormConfigurator
 
             TextInput::make('password')
                 ->label(__('capell-admin::form.password'))
-                ->helperText(__('capell-admin::generic.user_password_info'))
+                ->helperText(fn (string $operation): string => $operation === 'create' ? (string) __('capell-admin::generic.user_password_info_create') : (string) __('capell-admin::generic.user_password_info'))
                 ->password()
                 ->maxLength(250)
                 ->dehydrated(fn (?string $state): bool => filled($state))
@@ -87,12 +95,18 @@ class UserForm implements FormConfigurator
         $roleFields = [
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::BeforeRoles, $context),
 
-            Select::make('roles')
+            CheckboxList::make('roles')
                 ->label(__('capell-admin::form.roles'))
                 ->helperText(__('capell-admin::generic.user_roles_info'))
-                ->relationship(name: 'roles', titleAttribute: 'name')
-                ->preload()
-                ->multiple()
+                ->relationship(
+                    name: 'roles',
+                    titleAttribute: 'name',
+                    modifyQueryUsing: fn (Builder $query): Builder => $query->orderBy('name'),
+                )
+                ->getOptionLabelFromRecordUsing(fn (Role $record): string => RoleLabel::label($record->name))
+                ->descriptions(fn (): array => self::roleDescriptions())
+                ->columns(['default' => 1, 'lg' => 2])
+                ->gridDirection('row')
                 ->live()
                 ->visible(fn (): bool => self::canManageRoles())
                 ->dehydrated(false)
@@ -146,6 +160,8 @@ class UserForm implements FormConfigurator
                 ->columnSpanFull()
                 ->schema($roleFields),
 
+            ...self::siteAccessSection($context),
+
             Section::make(__('capell-admin::generic.profile'))
                 ->description(__('capell-admin::generic.user_profile_description'))
                 ->columns()
@@ -166,6 +182,45 @@ class UserForm implements FormConfigurator
                 ->mainSchema($mainSections)
                 ->sidebarSchema($sidebarComponents),
         ];
+    }
+
+    /**
+     * Roles can be chosen account-wide above, or per site here. Offered only when the
+     * signed-in person can manage permissions on at least one site.
+     *
+     * @return list<Section>
+     */
+    private static function siteAccessSection(UserSchemaContextData $context): array
+    {
+        if ($context->operation !== 'create' || SiteAccessFields::siteOptions() === []) {
+            return [];
+        }
+
+        return [
+            Section::make(__('capell-admin::site_permissions.assignments'))
+                ->description(__('capell-admin::site_permissions.create_section_description'))
+                ->columnSpanFull()
+                ->schema([
+                    SiteAccessFields::repeater()->columnSpanFull(),
+                    Text::make(fn (Get $get): string => (string) AccountWideRoles::notice(
+                        AccountWideRoles::namesForRoleIds(array_values(array_filter((array) $get('roles')))),
+                    ))
+                        ->color('warning')
+                        ->columnSpanFull()
+                        ->visible(fn (Get $get): bool => filled($get('site_access'))
+                            && AccountWideRoles::namesForRoleIds(array_values(array_filter((array) $get('roles')))) !== []),
+                ]),
+        ];
+    }
+
+    /**
+     * @return array<int, string> role id => one-line description
+     */
+    private static function roleDescriptions(): array
+    {
+        return Role::query()->pluck('name', 'id')
+            ->map(fn (string $name): string => (string) RoleLabel::description($name))
+            ->all();
     }
 
     private static function userModelSupportsMedia(): bool

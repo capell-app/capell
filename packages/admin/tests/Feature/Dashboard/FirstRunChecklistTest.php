@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\CompositionDashboard;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\RecordedVisitsAnalyticsDataProvider;
+use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
@@ -23,6 +24,8 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)->group('widget');
 
@@ -248,3 +251,18 @@ it('ticks Set up your site from guided setup or an imported site spec, and not f
     'guided setup finished' => [['guided_setup' => ['completed_at' => '2026-11-12T10:00:00+00:00']], true],
     'site spec imported' => [['site_spec_applied_hash' => 'abc123'], true],
 ]);
+
+it('gives someone who can neither change the site nor edit its home page no setup to-dos', function (): void {
+    [$site] = firstRunSite();
+    $reviewer = RealSiteScopedAdminResourceUser::query()->whereKey(test()->createUser()->getKey())->firstOrFail();
+    $role = Role::query()->firstOrCreate(['name' => 'reader', 'guard_name' => 'web']);
+    $role->givePermissionTo([
+        Permission::findOrCreate('ViewAny:Page'),
+        Permission::findOrCreate('View:Page'),
+    ]);
+    $reviewer->assignRoleForSite($site, $role);
+    test()->actingAs($reviewer);
+
+    expect(ResolveFirstRunStateAction::run($reviewer)->isFirstRun)->toBeFalse()
+        ->and(FirstRunChecklistFilamentWidget::canView())->toBeFalse();
+});

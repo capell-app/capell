@@ -110,6 +110,8 @@ use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\RecentActivityFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\SecurityAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\SiteStatsOverviewFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ApprovalsWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionActionsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionDependencyGraphFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionDiagnosticsFilamentWidget;
@@ -1312,6 +1314,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         }
 
         CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Overview, SiteStatsOverviewFilamentWidget::class, DashboardEnum::Main);
+        // Each person's own work leads the standard dashboard too: their drafts, and what waits for their review.
+        CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, PersonalDraftsWidget::class, DashboardEnum::Main);
+        CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, ApprovalsWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Pulse, AnalyticsOverviewFilamentWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Trends, AnalyticsTrendFilamentWidget::class, DashboardEnum::Main);
         CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Insights, AnalyticsInsightsFilamentWidget::class, DashboardEnum::Main);

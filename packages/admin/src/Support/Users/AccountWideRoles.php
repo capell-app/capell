@@ -1,0 +1,84 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Support\Users;
+
+use BezhanSalleh\FilamentShield\Support\Utils;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Models\Role;
+
+/**
+ * Roles held account-wide (no site) that stop applying on a site once the person
+ * holds any role on that site. Capell scopes content permissions to the active
+ * site on purpose, so a site role replaces the account-wide content roles there.
+ * The sign-in role and super admin are exempt: both are global by design.
+ */
+final class AccountWideRoles
+{
+    /**
+     * @return list<string> stored role names
+     */
+    public static function namesForUser(Model $user): array
+    {
+        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
+        $roles = (string) config('permission.table_names.roles', 'roles');
+        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+
+        /** @var list<string> $names */
+        $names = DB::table($pivot)
+            ->join($roles, $roles . '.id', '=', $pivot . '.role_id')
+            ->whereIn($pivot . '.model_type', array_values(array_unique([$user::class, $user->getMorphClass()])))
+            ->where($pivot . '.model_id', $user->getKey())
+            ->whereNull($pivot . '.' . $team)
+            ->pluck($roles . '.name')
+            ->all();
+
+        return self::contentRoles($names);
+    }
+
+    /**
+     * @param  array<int|string>  $roleIds
+     * @return list<string> stored role names
+     */
+    public static function namesForRoleIds(array $roleIds): array
+    {
+        if ($roleIds === []) {
+            return [];
+        }
+
+        /** @var list<string> $names */
+        $names = Role::query()->whereKey($roleIds)->pluck('name')->all();
+
+        return self::contentRoles($names);
+    }
+
+    /**
+     * @param  list<string>  $roleNames
+     */
+    public static function notice(array $roleNames): ?string
+    {
+        if ($roleNames === []) {
+            return null;
+        }
+
+        return (string) __('capell-admin::site_permissions.account_wide_notice', [
+            'roles' => implode(', ', array_map(RoleLabel::label(...), $roleNames)),
+        ]);
+    }
+
+    /**
+     * @param  list<string>  $names
+     * @return list<string>
+     */
+    private static function contentRoles(array $names): array
+    {
+        $exempt = [
+            Utils::getPanelUserRoleName(),
+            (string) config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin')),
+        ];
+
+        return array_values(array_diff(array_unique($names), $exempt));
+    }
+}

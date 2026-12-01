@@ -8,6 +8,7 @@ use Capell\Admin\Data\SitePermissions\SitePermissionChangeData;
 use Capell\Admin\Data\SitePermissions\SitePermissionsReviewData;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Data\SitePermissions\UserSiteRoleAssignmentData;
+use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -64,6 +65,32 @@ final class SyncSitePermissionsAction
             resolve(PermissionRegistrar::class)->forgetCachedPermissions();
             $actor->unsetRelation('roles')->unsetRelation('permissions');
         }
+    }
+
+    /**
+     * Gives one person extra roles on a site and leaves everyone else's access as it is.
+     * Adding roles never removes any, so no review step is needed; the same checks as
+     * the Manage site permissions form still apply to the actor, the person and the roles.
+     *
+     * @param  list<int>  $roleIds
+     */
+    public function grant(User $actor, Site $site, User $user, array $roleIds): void
+    {
+        $assignments = [];
+        foreach ($this->currentRows($site) as $row) {
+            $assignments[$row['model_id']][] = $row['role_id'];
+        }
+
+        $userId = (int) $user->getKey();
+        $assignments[$userId] = [...($assignments[$userId] ?? []), ...$roleIds];
+
+        $this->handle($actor, $site, SyncSitePermissionsData::fromArray([
+            'assignments' => array_map(
+                static fn (int $memberId, array $memberRoleIds): array => ['user_id' => $memberId, 'role_ids' => $memberRoleIds],
+                array_keys($assignments),
+                array_values($assignments),
+            ),
+        ]));
     }
 
     public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false): SitePermissionsReviewData
@@ -138,6 +165,7 @@ final class SyncSitePermissionsAction
                     roleName: $role->name,
                     losesSiteAccess: $revoking && $user instanceof User && ! $retainsRole && ! SiteAccess::forActor($user)->isGlobal(),
                     isActor: $userId === (int) $freshActor->getKey(),
+                    accountWideRoles: ! $revoking && $user instanceof User ? AccountWideRoles::namesForUser($user) : [],
                 );
             }
 
