@@ -56,6 +56,6 @@ final class SiteAdminMetricsPage extends Page
         $actor = auth()->user();
 
         return $actor instanceof Authenticatable
-            && ReadSiteAdminMetricSeriesAction::run($actor) !== [];
+            && ReadSiteAdminMetricSeriesAction::make()->hasDefinitions($actor);
     }
 }
