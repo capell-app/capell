@@ -21,6 +21,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Str;
 use Override;
@@ -132,6 +133,16 @@ final class BlockTemplateResource extends Resource
                 EditAction::make(),
                 DeleteAction::make(),
             ])
+            // A search that matches nothing is not a first run, and only someone who can create a template is told to.
+            ->emptyStateHeading(fn (HasTable $livewire): string => (string) ($livewire->hasTableSearch()
+                ? __('capell-admin::generic.no_block_templates_match')
+                : __('capell-admin::generic.no_block_templates')))
+            ->emptyStateDescription(fn (HasTable $livewire): string => (string) match (true) {
+                $livewire->hasTableSearch() => __('capell-admin::generic.no_block_templates_match_description'),
+                self::canCreate() => __('capell-admin::generic.no_block_templates_description'),
+                default => __('capell-admin::generic.no_block_templates_description_read_only'),
+            })
+            ->emptyStateIcon('heroicon-o-squares-2x2')
             ->defaultSort('name');
     }
 

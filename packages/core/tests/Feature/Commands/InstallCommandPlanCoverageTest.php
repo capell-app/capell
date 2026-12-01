@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Artisan;
+use Symfony\Component\Console\Input\InputOption;
+
 it('prints a non-interactive fresh demo install plan without mutating the application', function (): void {
     artisanCommand('capell:install', [
         '--plan' => true,
@@ -29,4 +32,19 @@ it('can explicitly skip all install side effects', function (): void {
     ])
         ->expectsOutputToContain('Skipping all side effects (--no-side-effects).')
         ->assertSuccessful();
+});
+
+it('describes every capell:install option in its help so none is a bare flag', function (): void {
+    $undescribed = collect(Artisan::all()['capell:install']->getDefinition()->getOptions())
+        ->filter(fn (InputOption $option): bool => trim($option->getDescription()) === '')
+        ->keys()
+        ->all();
+
+    expect($undescribed)->toBe([]);
+});
+
+it('warns in the --demo help that it sets up several sites and languages unless they are overridden', function (): void {
+    $description = Artisan::all()['capell:install']->getDefinition()->getOption('demo')->getDescription();
+
+    expect($description)->toContain('three sites')->toContain('--sites')->toContain('--languages');
 });

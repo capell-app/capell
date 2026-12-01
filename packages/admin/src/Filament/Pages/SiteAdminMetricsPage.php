@@ -6,9 +6,11 @@ namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Capell\Admin\Actions\Metrics\ReadSiteAdminMetricSeriesAction;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Override;
 
 final class SiteAdminMetricsPage extends Page
@@ -47,5 +49,13 @@ final class SiteAdminMetricsPage extends Page
     public function getSubheading(): string
     {
         return (string) __('capell-admin::metrics.description');
+    }
+
+    public function hasMetrics(): bool
+    {
+        $actor = auth()->user();
+
+        return $actor instanceof Authenticatable
+            && ReadSiteAdminMetricSeriesAction::make()->hasDefinitions($actor);
     }
 }

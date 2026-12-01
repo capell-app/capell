@@ -153,3 +153,19 @@ it('reports manifest contract warnings as a warning and manifest contract errors
         ->and($failure->severity)->toBe(DoctorCheckSeverity::Critical)
         ->and($failure->message)->toBe('1 manifest contract error(s).');
 });
+
+it('keeps developer-only manifest contract warnings out of the install summary but still fails it on errors', function (): void {
+    $finding = fn (string $severity): array => ['package' => 'acme/package', 'manifest_path' => 'capell.json', 'severity' => $severity, 'message' => 'Contract finding.', 'context' => []];
+
+    bindFakeAction(AuditExtensionContractsAction::class, [$finding('warning'), $finding('warning')]);
+    $installSummary = resolve(ManifestContractsCheck::class)->check(installSummary: true);
+    $fullDoctor = resolve(ManifestContractsCheck::class)->check();
+
+    bindFakeAction(AuditExtensionContractsAction::class, [$finding('warning'), $finding('error')]);
+    $installSummaryWithError = resolve(ManifestContractsCheck::class)->check(installSummary: true);
+
+    expect($installSummary->outcome())->toBe(DoctorCheckOutcome::Passed)
+        ->and($installSummary->evidence)->not->toHaveKey('warning_count')
+        ->and($fullDoctor->evidence)->toBe(['warning_count' => 2])
+        ->and($installSummaryWithError->outcome())->toBe(DoctorCheckOutcome::Failed);
+});
