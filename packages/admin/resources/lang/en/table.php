@@ -67,7 +67,7 @@ return [
     'layout' => 'Layout',
     'layout_containers' => 'Layout containers',
     'layout_no_containers' => 'Layout no containers',
-    'layout_preview_fallback' => 'Layout preview fallback',
+    'layout_preview_fallback' => 'No preview image yet',
     'layout_usage_unused' => 'Unused layout',
     'layout_usage_unused_tooltip' => 'No pages currently use this layout.',
     'link_target' => 'Target URL',
