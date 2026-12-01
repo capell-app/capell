@@ -10,6 +10,8 @@ use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
 
+use Spatie\Permission\Models\Permission;
+
 uses(CreatesAdminUser::class)
     ->group('block-template');
 
@@ -32,6 +34,28 @@ it('explains what a block template is when none exist yet', function (): void {
         ->assertCountTableRecords(0)
         ->assertSee(__('capell-admin::generic.no_block_templates'))
         ->assertSee(__('capell-admin::generic.no_block_templates_description'));
+});
+
+it('says a search matched nothing instead of first-run guidance when templates exist', function (): void {
+    BlockTemplate::factory()->create(['name' => 'Hero banner']);
+
+    Livewire::test(ManageBlockTemplates::class)
+        ->searchTable('Herro')
+        ->assertCountTableRecords(0)
+        ->assertSee(__('capell-admin::generic.no_block_templates_match'))
+        ->assertDontSee(__('capell-admin::generic.no_block_templates_description'));
+});
+
+it('does not point a user who cannot create templates at the New block template button', function (): void {
+    foreach (['ViewAny:BlockTemplate', 'View:BlockTemplate'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    Livewire::actingAs(test()->createUserWithPermission(['ViewAny:BlockTemplate', 'View:BlockTemplate']))
+        ->test(ManageBlockTemplates::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::generic.no_block_templates_description_read_only'))
+        ->assertDontSee(__('capell-admin::generic.no_block_templates_description'));
 });
 
 it('creates block templates with builder block content', function (): void {

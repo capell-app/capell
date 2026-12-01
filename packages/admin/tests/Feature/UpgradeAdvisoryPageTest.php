@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Tests\Support\MarketplaceUpdateAdvisorySnapshotTable;
+use Capell\Core\Facades\CapellCore;
 use Capell\Marketplace\Actions\CheckForUpdatesAction;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Schema\Blueprint;
@@ -428,6 +429,94 @@ it('reports a failed dismissal when the requested notice is not in the current s
         ->assertNotified(__('capell-admin::message.update_notice_dismiss_failed'));
 
     expect(DB::table('marketplace_update_notice_dismissals')->count())->toBe(0);
+});
+
+it('names the split Core version and does not claim no check has run once a check is recorded', function (): void {
+    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+    ensureUpdateNoticeDismissalTable();
+    Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
+
+    // An installed site requires Core as capell-app/core; only this monorepo is installed as capell-app/capell.
+    CapellCore::partialMock()
+        ->shouldReceive('getInstalledPrettyVersion')
+        ->andReturnUsing(fn (string $packageName): ?string => $packageName === 'capell-app/core' ? '4.3.0' : null);
+
+    DB::table('marketplace_update_advisory_snapshots')->insert([
+        'source' => 'capell-api',
+        'checked_at' => now(),
+        'capell_version' => null,
+        'updates' => json_encode([], JSON_THROW_ON_ERROR),
+        'advisories' => json_encode([], JSON_THROW_ON_ERROR),
+        'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    Livewire::test(UpgradePage::class)
+        ->assertSee(__('capell-admin::generic.update_status_up_to_date', ['current' => '4.3.0']))
+        ->assertDontSee(__('capell-admin::generic.update_status_not_checked'));
+});
+
+it('says no update check has run until one is recorded, without claiming no newer version exists', function (): void {
+    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+    ensureUpdateNoticeDismissalTable();
+    Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
+
+    Livewire::test(UpgradePage::class)
+        ->assertSee(__('capell-admin::generic.update_status_not_checked'))
+        ->assertDontSee('No newer version has been reported');
+});
+
+it('keeps saying a Core update is available after its notice is dismissed', function (): void {
+    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+    ensureUpdateNoticeDismissalTable();
+    Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
+
+    DB::table('marketplace_update_advisory_snapshots')->insert([
+        'source' => 'capell-api',
+        'checked_at' => now(),
+        'capell_version' => '4.2.0',
+        'updates' => json_encode([
+            [
+                'notice_id' => 'capell-core-4.3.0',
+                'composer_name' => 'capell-app/core',
+                'title' => 'Core 4.3.0 release',
+                'installed_version' => '4.2.0',
+                'recommended_version' => '4.3.0',
+                'severity' => 'low',
+            ],
+        ], JSON_THROW_ON_ERROR),
+        'advisories' => json_encode([], JSON_THROW_ON_ERROR),
+        'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    Livewire::test(UpgradePage::class)
+        ->call('dismissNotice', 'capell-core-4.3.0')
+        ->assertNotified(__('capell-admin::message.update_notice_dismissed'))
+        ->assertDontSee('Core 4.3.0 release')
+        ->assertSee('Capell 4.3.0 is available.')
+        ->assertDontSee('No newer version has been reported');
+});
+
+it('keeps the server commands collapsed and says the new package versions are deployed first', function (): void {
+    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+    ensureUpdateNoticeDismissalTable();
+    Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
+
+    $html = Livewire::test(UpgradePage::class)->html();
+
+    expect($html)->toMatch('/<details(?![^>]*\bopen\b)[^>]*>\s*<summary[^>]*>\s*' . preg_quote(e(__('capell-admin::generic.manual_upgrade_command')), '/') . '/')
+        ->and(__('capell-admin::generic.manual_upgrade_command_hint'))->toContain('Composer');
 });
 
 function ensureUpdateNoticeDismissalTable(): void

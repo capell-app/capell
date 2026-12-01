@@ -143,8 +143,15 @@ class UpgradePage extends Page
             ]);
         }
 
+        // Whether a check has run comes from the recorded check, not from whether the installed version is known.
+        if (! $this->latestAdvisorySnapshot() instanceof UpgradeAdvisorySnapshotData) {
+            return $installed === null
+                ? (string) __('capell-admin::generic.update_status_not_checked')
+                : (string) __('capell-admin::generic.update_status_not_checked_installed', ['current' => $installed]);
+        }
+
         if ($installed === null) {
-            return (string) __('capell-admin::generic.update_status_not_checked');
+            return (string) __('capell-admin::generic.update_status_up_to_date_unknown_installed');
         }
 
         return (string) __('capell-admin::generic.update_status_up_to_date', ['current' => $installed]);
@@ -557,16 +564,26 @@ class UpgradePage extends Page
     {
         $snapshot = $this->latestAdvisorySnapshot();
 
-        return CapellCore::getInstalledPrettyVersion('capell-app/capell')
+        // Sites install Core as its split package; capell-app/capell is only this monorepo.
+        return CapellCore::getInstalledPrettyVersion('capell-app/core')
+            ?? CapellCore::getInstalledPrettyVersion('capell-app/capell')
             ?? ($snapshot instanceof UpgradeAdvisorySnapshotData ? $snapshot->capell_version : null);
     }
 
     private function coreUpdateTargetVersion(): ?string
     {
-        $coreNotice = collect($this->updateNotices())
-            ->merge($this->securityAdvisories())
-            ->merge($this->bugAdvisories())
-            ->first(fn (array $notice): bool => in_array('capell-app/capell', $this->noticeComposerNames($notice), true));
+        $snapshot = $this->latestAdvisorySnapshot();
+
+        if (! $snapshot instanceof UpgradeAdvisorySnapshotData) {
+            return null;
+        }
+
+        // Read the snapshot before dismissals: hiding a notice must not make a Core release disappear.
+        $coreNotice = collect($snapshot->updates)
+            ->merge(collect($snapshot->advisories)->filter(
+                fn (array $notice): bool => in_array($this->noticeData($notice)->type, ['security', 'bugfix'], true),
+            ))
+            ->first(fn (array $notice): bool => array_intersect(['capell-app/core', 'capell-app/capell'], $this->noticeComposerNames($notice)) !== []);
 
         return is_array($coreNotice) ? $this->noticeRecommendedVersion($coreNotice) : null;
     }
