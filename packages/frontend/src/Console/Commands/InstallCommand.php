@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Console\Commands;
 
+use Capell\Core\Actions\Install\PublishVendorMigrationsAction;
 use Capell\Core\Actions\PublishMigrationsAction;
 use Capell\Core\Console\Commands\Concerns\CallsRequiredCommands;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
+use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Frontend\Actions\GenerateTailwindAssetsAction;
 use Capell\Frontend\Actions\IntegrateViteInputsAction;
@@ -40,6 +42,11 @@ class InstallCommand extends Command
 
             return Command::FAILURE;
         }
+
+        // Every settings migration writes to the Spatie settings table. A Cloud build runs this
+        // command alone, and its deploy then migrates an empty database before capell:install
+        // would publish that table, so publish the table's migration alongside the settings ones.
+        PublishVendorMigrationsAction::run(new NullProgressReporter, only: ['create_settings_table']);
 
         $publishResult = PublishMigrationsAction::run(
             type: 'settings',
