@@ -88,7 +88,7 @@ return [
     'page_children_short' => ':count child|:count children',
     'page_availability' => 'Availability',
     'page_availability_active_url' => 'Has active URL',
-    'page_availability_active_url_tooltip' => 'Visitors can reach this page through an active URL.',
+    'page_availability_active_url_tooltip' => 'This page has an active URL.',
     'page_availability_no_active_url' => 'No active URL',
     'page_availability_no_active_url_tooltip' => 'Visitors cannot reach this page because it has no active URL.',
     'page_availability_some_urls_disabled' => 'Some URLs disabled',
