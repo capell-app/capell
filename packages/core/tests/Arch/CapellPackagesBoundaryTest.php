@@ -159,11 +159,12 @@ it('does not reference the sibling package monorepo outside documentation', func
         'CAPELL_PACKAGES_REPO',
     ];
 
-    // The public golden-path workflow provisions the companion monorepo on
-    // purpose so the editor can be exercised against real companion packages;
-    // every other non-documentation file must stay free of these references.
+    // The public golden-path and optional-packages workflows check out the companion
+    // monorepo on purpose, to exercise Core against real companion packages; every
+    // other non-documentation file must stay free of these references.
     $crossRepositoryWorkflows = [
         $repositoryRoot . '/.github/workflows/editor-public-golden-path.yml',
+        $repositoryRoot . '/.github/workflows/optional-packages-integration.yml',
     ];
 
     foreach (nonDocumentationTextFiles($pathsToInspect) as $filePath) {
