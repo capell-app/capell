@@ -12,13 +12,13 @@ use Override;
 class FlagIconRenderer implements FlagIconRendererContract
 {
     /**
-     * @var array<string, string>
+     * The only subdivision flags emoji define. Each is a black flag followed by
+     * the subdivision code as invisible tag letters and a cancel tag; a bare
+     * black flag on its own is a generic flag that names no country.
+     *
+     * @var list<string>
      */
-    private const array SUBDIVISION_FLAGS = [
-        'gb-eng' => "\u{1F3F4}",
-        'gb-sct' => "\u{1F3F4}",
-        'gb-wls' => "\u{1F3F4}",
-    ];
+    private const array SUBDIVISION_FLAGS = ['gb-eng', 'gb-sct', 'gb-wls'];
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -62,8 +62,8 @@ class FlagIconRenderer implements FlagIconRendererContract
             return '';
         }
 
-        if (isset(self::SUBDIVISION_FLAGS[$code])) {
-            return self::SUBDIVISION_FLAGS[$code];
+        if (in_array($code, self::SUBDIVISION_FLAGS, true)) {
+            return $this->subdivisionFlag($code);
         }
 
         $countryCode = strtoupper($code);
@@ -74,6 +74,17 @@ class FlagIconRenderer implements FlagIconRendererContract
 
         return mb_chr(0x1F1E6 + ord($countryCode[0]) - ord('A'))
             . mb_chr(0x1F1E6 + ord($countryCode[1]) - ord('A'));
+    }
+
+    private function subdivisionFlag(string $code): string
+    {
+        $flag = "\u{1F3F4}";
+
+        foreach (str_split(str_replace('-', '', $code)) as $letter) {
+            $flag .= mb_chr(0xE0000 + ord($letter));
+        }
+
+        return $flag . "\u{E007F}";
     }
 
     private function normaliseFlagCode(?string $flag): string

@@ -49,7 +49,8 @@ beforeEach(function (): void {
 
 it('renders guided setup and publish sections on the create page form', function (): void {
     Language::factory()->createOne();
-    Site::factory()->withTranslations()->createOne();
+    // Two sites, so the site choice and its guidance are shown.
+    Site::factory()->count(2)->withTranslations()->create();
     Blueprint::factory()->page()->default()->createOne();
 
     $form = Livewire::test(CreatePage::class)
@@ -69,7 +70,7 @@ it('renders guided setup and publish sections on the create page form', function
     expect(trim(domText($label)))->toBe(__('capell-admin::form.visible_from'))
         ->and(trim(domText($submit)))->toBe(__('capell-admin::button.save_and_publish'));
 
-    expect(strip_tags($form->html()))->toContain('To schedule a future date, save as draft first, then use Schedule.')
+    expect(strip_tags($form->html()))->toContain('To schedule a future date, save as a draft first, then set Publish on.')
         ->not->toContain('leave it empty and use Publish now');
 });
 

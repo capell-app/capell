@@ -11,6 +11,7 @@ use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Actions\HintEditAction;
 use Capell\Admin\Filament\Concerns\HasCustomSelectOption;
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Admin\Filament\Resources\Pages\Schemas\PageForm;
 use Capell\Admin\Support\Search\AppliesNameSearchRelevance;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -42,6 +43,7 @@ class PageSelect extends Select
 {
     use AppliesNameSearchRelevance;
     use HasCustomSelectOption;
+    use OmitsRequiredDescriptionWhenFilled;
 
     protected null|string|Closure $pageGroup = null;
 

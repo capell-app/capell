@@ -18,7 +18,6 @@ use Capell\Admin\Actions\Pages\SavePageEditorScratchDraftAction;
 use Capell\Admin\Actions\Pages\ValidatePageAuthoringAction;
 use Capell\Admin\Contracts\Extenders\PageEditExtender;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
-use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Data\Pages\DescendantUrlRedirectRequestData;
@@ -64,7 +63,6 @@ use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentStructure;
-use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
@@ -942,20 +940,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** @return list<RecordStateData> */
     private function recordStates(): array
     {
-        $publishStatus = resolve(PageTableStatusResolver::class)->resolve($this->record);
-
+        // The publish status is left out: the Publish panel beside the form already shows it
+        // with the next action, so repeating it here would say Draft twice.
         return array_values(array_filter([
             ResolvePageAvailabilityStateAction::run($this->record)->state(),
-            new RecordStateData(
-                key: 'publish_status',
-                label: $publishStatus->label,
-                shortLabel: $publishStatus->shortLabel,
-                description: $publishStatus->tooltip,
-                color: $publishStatus->color,
-                icon: $publishStatus->icon,
-                priority: 20,
-                isExceptional: $this->record->publishVisibilityState() !== PublishVisibilityStateEnum::published,
-            ),
         ]));
     }
 
