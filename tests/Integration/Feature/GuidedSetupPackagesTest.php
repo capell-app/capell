@@ -20,8 +20,6 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use DOMDocument;
-use DOMXPath;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Queue;
@@ -122,11 +120,6 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         $this->assertSame($withForm, $registry->has('forms'));
 
         $wizard = Livewire::test(GuidedSetup::class);
-        $preview = new DOMDocument;
-        @$preview->loadHTML($wizard->instance()->previewHtml());
-        $links = new DOMXPath($preview)->query('//nav//a');
-        $this->assertNotFalse($links);
-        $this->assertSame(5, $links->length);
         $wizard->fillForm([
             'presetKey' => 'service-business', 'siteName' => 'Hartley Dental',
             'tagline' => 'Family dentist in Leeds', 'primaryColour' => '#0f766e',
@@ -151,7 +144,8 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         // The install's Coming soon home is retained; the completed Home draft is kept in the stored private spec.
         $this->assertSame('private', $spec->initialVisibility);
         $this->assertSame('Welcome', $spec->pages[0]->title);
-        $this->assertSame(8, $site->pages()->count());
+        // Three installer pages (no default /welcome page any more) plus the four new drafts.
+        $this->assertSame(7, $site->pages()->count());
 
         $navigation = $this->modelClass('Capell\\Navigation\\Models\\Navigation')::query()->where('site_id', $site->getKey())->where('key', 'main')->firstOrFail();
         $this->assertSame(array_map(static fn (array $entry): int => (int) $entry['page']->getKey(), array_values($found)), array_column(array_column(json_decode((string) $navigation->getRawOriginal('items'), true, flags: JSON_THROW_ON_ERROR), 'data'), 'pageable_id'));

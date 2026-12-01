@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Pages;
 
-use Capell\Admin\Actions\FirstRun\BuildGuidedSetupPreviewAction;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Core\Actions\FirstRun\AttachGuidedSetupLogoAction;
 use Capell\Core\Actions\FirstRun\BuildGuidedSetupSpecAction;
@@ -42,6 +41,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Schemas\Components\Text;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
@@ -75,8 +75,19 @@ class GuidedSetup extends FilamentPage
     #[Locked]
     public int $createdPageCount = 0;
 
+    /** How many of the created pages are new private drafts, so the finish screen counts what setup really added. */
+    #[Locked]
+    public int $draftPageCount = 0;
+
+    /** The install's home page is still the placeholder, so Publish site will write the preset's home page over it. */
+    #[Locked]
+    public bool $homeIsPlaceholder = false;
+
     #[Locked]
     public ?string $homeUrl = null;
+
+    #[Locked]
+    public ?string $siteUrl = null;
 
     #[Locked]
     public bool $sitePublished = false;
@@ -185,14 +196,14 @@ class GuidedSetup extends FilamentPage
 
         if ($pendingLogo instanceof Site) {
             // Published, but the logo could not be added: offer to add it again.
-            $this->finish($site, self::publishablePageCount($site));
+            $this->finish($site);
             $this->sitePublished = true;
             $this->logoPending = true;
         }
 
         if ($awaiting instanceof Site) {
             // Coming back after the pages were created: go straight to opening the homepage or publishing.
-            $this->finish($site, self::publishablePageCount($site));
+            $this->finish($site);
         }
 
         $state = GuidedSetupStateData::forSite($site);
@@ -221,7 +232,9 @@ class GuidedSetup extends FilamentPage
                         ->label(__('capell-admin::setup.step_business'))
                         ->schema([
                             Radio::make('presetKey')
+                                // The step title already asks the question; the label stays for screen readers.
                                 ->label(__('capell-admin::setup.step_business'))
+                                ->hiddenLabel()
                                 ->hint(__('capell-admin::setup.business_help'))
                                 ->options(fn (): array => collect($this->presets())->mapWithKeys(fn (SiteSpecPresetData $preset): array => [$preset->key => $preset->label])->all())
                                 ->descriptions(fn (): array => collect($this->presets())->mapWithKeys(fn (SiteSpecPresetData $preset): array => [$preset->key => $preset->description])->all())
@@ -266,9 +279,10 @@ class GuidedSetup extends FilamentPage
                     Step::make('pages')
                         ->label(__('capell-admin::setup.step_pages'))
                         ->schema([
+                            Text::make(__('capell-admin::setup.pages_help')),
                             CheckboxList::make('pageSlugs')
                                 ->label(__('capell-admin::setup.step_pages'))
-                                ->helperText(__('capell-admin::setup.pages_help'))
+                                ->hiddenLabel()
                                 // Home is always created (see the help text), so it is not offered:
                                 // a checkbox for it could only ever look unticked.
                                 ->options(fn (): array => array_diff_key($this->pageOptions(), ['home' => true]))
@@ -278,6 +292,8 @@ class GuidedSetup extends FilamentPage
                     Step::make('review')
                         ->label(__('capell-admin::setup.step_review'))
                         ->schema([
+                            View::make('capell-admin::filament.pages.guided-setup-review')
+                                ->viewData(fn (): array => ['summary' => $this->reviewSummary()]),
                             Text::make(fn (): string => $this->reviewBody()),
                             Text::make(fn (): string => $this->contactFormPreview())
                                 ->visible(fn (): bool => $this->contactFormPreview() !== ''),
@@ -331,7 +347,7 @@ class GuidedSetup extends FilamentPage
             return;
         }
 
-        $this->finish($site, count($this->selectedSlugs()));
+        $this->finish($site);
     }
 
     public function skip(): void
@@ -478,42 +494,48 @@ class GuidedSetup extends FilamentPage
         return $descriptions;
     }
 
-    /** The frame gets only rendered site content, never a Livewire snapshot or an editor URL. */
-    public function previewHtml(): string
-    {
-        $preset = $this->selectedPreset();
-
-        if (! $preset instanceof SiteSpecPresetData) {
-            return '';
-        }
-
-        $colour = (string) ($this->data['primaryColour'] ?? '');
-        $themeKey = (string) ($this->data['themeKey'] ?? '');
-        $theme = $themeKey !== '' ? Theme::query()->where('key', $themeKey)->first() : null;
-        $name = trim((string) ($this->data['siteName'] ?? ''));
-
-        return BuildGuidedSetupPreviewAction::run(new GuidedSetupInputData(
-            presetKey: $preset->key,
-            siteName: $name !== '' ? mb_substr($name, 0, 255) : (string) __('capell-admin::setup.preview_empty_name'),
-            tagline: mb_substr((string) ($this->data['tagline'] ?? ''), 0, 500),
-            themeKey: $theme->key ?? $this->site()->theme?->key,
-            primaryColour: preg_match('/^#[0-9a-fA-F]{6}$/', $colour) === 1 ? $colour : null,
-            pageSlugs: $this->selectedSlugs(),
-        ), $this->site());
-    }
-
+    /** What setup will do, in plain words: the new draft pages, any menu or form, and what happens to the current home page. */
     public function reviewBody(): string
     {
         $menu = resolve(SiteSpecApplierRegistry::class)->has('navigation');
         $form = $this->createsContactForm();
-        $count = ['count' => count($this->selectedSlugs())];
+        $count = count($this->newPageSlugs());
 
-        return (string) match (true) {
-            $menu && $form => __('capell-admin::setup.review_body_menu_form', $count),
-            $menu => __('capell-admin::setup.review_body_menu', $count),
-            $form => __('capell-admin::setup.review_body_form', $count),
-            default => __('capell-admin::setup.review_body', $count),
+        $extras = match (true) {
+            $menu && $form => (string) __('capell-admin::setup.review_extras_menu_form'),
+            $menu => (string) __('capell-admin::setup.review_extras_menu'),
+            $form => (string) __('capell-admin::setup.review_extras_form'),
+            default => '',
         };
+
+        return trim(implode(' ', array_filter([
+            trans_choice('capell-admin::setup.review_pages', $count, ['count' => $count]),
+            $extras,
+            (string) __('capell-admin::setup.review_home'),
+        ])));
+    }
+
+    /**
+     * The answers the person is about to create the site from, as label and value pairs.
+     *
+     * @return array<string, string>
+     */
+    public function reviewSummary(): array
+    {
+        $tagline = trim((string) ($this->data['tagline'] ?? ''));
+        $themeKey = (string) ($this->data['themeKey'] ?? '');
+        $theme = $themeKey !== '' ? Theme::query()->where('key', $themeKey)->first() : $this->site()->theme;
+        $colour = (string) ($this->data['primaryColour'] ?? '');
+        $options = $this->pageOptions();
+        $pages = array_map(static fn (string $slug): string => $options[$slug] ?? $slug, $this->newPageSlugs());
+
+        return array_filter([
+            (string) __('capell-admin::setup.site_name') => trim((string) ($this->data['siteName'] ?? '')),
+            (string) __('capell-admin::setup.one_liner') => $tagline !== '' ? $tagline : (string) __('capell-admin::setup.review_not_set'),
+            (string) __('capell-admin::setup.theme') => (string) ($theme->name ?? ''),
+            (string) __('capell-admin::setup.colour') => preg_match('/^#[0-9a-fA-F]{6}$/', $colour) === 1 ? $colour : '',
+            (string) __('capell-admin::setup.review_new_pages') => $pages === [] ? (string) __('capell-admin::setup.review_no_pages') : implode(', ', $pages),
+        ], static fn (string $value): bool => $value !== '');
     }
 
     /** Whether setup will create a contact form: the Form Builder extension is installed and a chosen page holds the preset's form. */
@@ -595,14 +617,23 @@ class GuidedSetup extends FilamentPage
         return null;
     }
 
-    private function finish(Site $site, int $pageCount): void
+    private function finish(Site $site): void
     {
         $actor = auth()->user();
         $home = $actor === null ? null : SiteAccess::forActor($actor)->query(Page::class)->where('site_id', $site->getKey())->homePage()->orderBy('id')->first();
 
         $this->created = true;
-        $this->createdPageCount = $pageCount;
+        $this->createdPageCount = self::publishablePageCount($site);
+        $this->draftPageCount = count(ResolveGuidedSetupStateAction::untouchedSetupPages($site));
+        $this->homeIsPlaceholder = ResolveGuidedSetupStateAction::placeholderHome($site) instanceof Page;
+        $this->siteUrl = $this->publicUrl();
         $this->homeUrl = $home instanceof Page ? GetEditPageResourceUrlAction::run($home) : null;
+    }
+
+    /** @return list<string> the chosen pages setup adds as new drafts; the home page already exists */
+    private function newPageSlugs(): array
+    {
+        return array_values(array_filter($this->selectedSlugs(), static fn (string $slug): bool => $slug !== BuildGuidedSetupSpecAction::HOME_SLUG));
     }
 
     /** @return list<string> */
