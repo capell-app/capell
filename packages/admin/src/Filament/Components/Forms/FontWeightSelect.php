@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Core\Enums\FontWeightEnum;
 use Filament\Forms\Components\Select;
 
 class FontWeightSelect extends Select
 {
+    use OmitsRequiredDescriptionWhenFilled;
+
     protected function setUp(): void
     {
         parent::setUp();

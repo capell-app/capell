@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Data\RecordStateData;
 use Capell\Core\Contracts\Pageable;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Model;
@@ -26,10 +27,10 @@ final class PageAvailabilityColumn extends TextColumn
             ->alignCenter()
             ->width(0)
             ->toggleable()
-            ->getStateUsing(fn (Model&Pageable $record): ?string => $this->stateLabel($record))
-            ->tooltip(fn (Model&Pageable $record): ?string => $this->resolveState($record)?->description)
+            ->getStateUsing(fn (Model&Pageable $record): string => $this->stateLabel($record))
+            ->tooltip(fn (Model&Pageable $record): string => $this->resolveState($record)->description ?? (string) __('capell-admin::table.page_availability_active_url_tooltip'))
             ->color(fn (Model&Pageable $record): string => $this->stateColor($record))
-            ->icon(fn (Model&Pageable $record): BackedEnum|string|Htmlable|null => $this->resolveState($record)?->icon);
+            ->icon(fn (Model&Pageable $record): BackedEnum|string|Htmlable => $this->resolveState($record)->icon ?? Heroicon::OutlinedCheckCircle);
     }
 
     /**
@@ -53,11 +54,14 @@ final class PageAvailabilityColumn extends TextColumn
      *
      * @param  Model&Pageable<TModel>  $page
      */
-    private function stateLabel(Model&Pageable $page): ?string
+    private function stateLabel(Model&Pageable $page): string
     {
         $state = $this->resolveState($page);
 
-        return $state instanceof RecordStateData ? $state->shortLabel ?? $state->label : (null);
+        // A page with no problem still says so, so the column is never a blank cell.
+        return $state instanceof RecordStateData
+            ? $state->shortLabel ?? $state->label
+            : (string) __('capell-admin::table.page_availability_active_url');
     }
 
     /**
@@ -69,6 +73,6 @@ final class PageAvailabilityColumn extends TextColumn
     {
         $state = $this->resolveState($page);
 
-        return $state instanceof RecordStateData ? $state->color : 'gray';
+        return $state instanceof RecordStateData ? $state->color : 'success';
     }
 }

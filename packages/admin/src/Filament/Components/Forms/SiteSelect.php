@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -19,6 +20,8 @@ use Override;
 
 class SiteSelect extends Select
 {
+    use OmitsRequiredDescriptionWhenFilled;
+
     protected string $optionKey = 'id';
 
     protected string $optionLabel = 'name';

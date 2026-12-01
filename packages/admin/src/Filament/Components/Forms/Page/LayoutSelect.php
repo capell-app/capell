@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Pages\BuildPageLayoutOptionsQueryAction;
 use Capell\Admin\Data\RecordRelationshipCountData;
 use Capell\Admin\Data\RecordStateData;
 use Capell\Admin\Filament\Concerns\HasCustomSelectOption;
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Layouts\Tables\LayoutsTable;
 use Capell\Core\Contracts\Pageable;
@@ -29,6 +30,7 @@ use Override;
 class LayoutSelect extends Select
 {
     use HasCustomSelectOption;
+    use OmitsRequiredDescriptionWhenFilled;
 
     private const string GENERATED_PREVIEW_IMAGE = 'generated_preview_image';
 
@@ -95,7 +97,6 @@ class LayoutSelect extends Select
 
                 $data = [
                     'label' => $record->name,
-                    'count' => $pagesCount,
                     'states' => array_values(array_filter([
                         $record->status ? null : new RecordStateData(
                             key: 'disabled',

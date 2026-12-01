@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Core\Data\AssetData;
 use Capell\Core\Facades\CapellCore;
 use Filament\Forms\Components\Select;
@@ -11,6 +12,8 @@ use Override;
 
 class AssetTypeSelect extends Select
 {
+    use OmitsRequiredDescriptionWhenFilled;
+
     #[Override]
     protected function setUp(): void
     {

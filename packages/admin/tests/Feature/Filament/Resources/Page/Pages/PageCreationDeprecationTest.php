@@ -154,7 +154,7 @@ it('explains future dates truthfully on create and scheduling on edit', function
         expect(strip_tags($html))->toContain('To schedule a future date, open the page after saving.')
             ->not->toContain('Save as draft')->not->toContain('Save and Publish')->not->toContain('Publishing');
     } else {
-        expect(strip_tags($html))->toContain('Save as draft', 'Save and Publish', 'To schedule a future date, save as draft first, then use Schedule.')
+        expect(strip_tags($html))->toContain('Save as draft', 'Save and Publish', 'To schedule a future date, save as a draft first, then set Publish on.')
             ->not->toContain('Publishing');
     }
 })->with([
