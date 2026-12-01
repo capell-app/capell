@@ -22,6 +22,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Facades\Schema as DatabaseSchema;
 use Illuminate\Validation\Rule;
 use Spatie\MediaLibrary\HasMedia;
 
@@ -55,7 +56,7 @@ class UserForm implements FormConfigurator
                 ->email()
                 ->required(),
 
-            ...self::adminLanguageField(),
+            ...self::adminLanguageField($schema),
 
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::AfterIdentity, $context),
         ];
@@ -118,9 +119,12 @@ class UserForm implements FormConfigurator
                 ->label(__('capell-admin::form.profile_image'));
         }
 
-        $profileFields[] = Textarea::make('bio')
-            ->label(__('capell-admin::form.biography'))
-            ->columnSpanFull();
+        // Bio is a Capell column; a host's replacement users resource may use a table without it.
+        if (self::formModelHasColumn($schema, 'bio')) {
+            $profileFields[] = Textarea::make('bio')
+                ->label(__('capell-admin::form.biography'))
+                ->columnSpanFull();
+        }
 
         $profileFields = [
             ...$profileFields,
@@ -168,6 +172,17 @@ class UserForm implements FormConfigurator
         ];
     }
 
+    private static function formModelHasColumn(Schema $schema, string $column): bool
+    {
+        $record = $schema->getRecord();
+        $modelClass = $schema->getModel();
+        $model = $record instanceof Model ? $record : (is_string($modelClass) && is_subclass_of($modelClass, Model::class) ? resolve($modelClass) : null);
+
+        // Without a known model, keep the field as before.
+        return ! $model instanceof Model
+            || DatabaseSchema::connection($model->getConnectionName())->hasColumn($model->getTable(), $column);
+    }
+
     private static function userModelSupportsMedia(): bool
     {
         $userModel = config('auth.providers.users.model');
@@ -178,11 +193,12 @@ class UserForm implements FormConfigurator
     /**
      * @return array<int, Component>
      */
-    private static function adminLanguageField(): array
+    private static function adminLanguageField(Schema $form): array
     {
         $schema = resolve(RuntimeSchemaState::class);
 
-        if (! $schema->hasTable('users') || ! $schema->hasColumn('users', 'preferred_admin_language_id')) {
+        if (! $schema->hasTable('users') || ! $schema->hasColumn('users', 'preferred_admin_language_id')
+            || ! self::formModelHasColumn($form, 'preferred_admin_language_id')) {
             return [];
         }
 
