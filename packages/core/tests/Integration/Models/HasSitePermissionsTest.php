@@ -171,3 +171,39 @@ it('reuses the global admin lookup during rendering but observes a revocation im
         ->assertOk()
         ->assertExactJson([[true, true, false, false], 2, false]);
 });
+
+it('observes a global role revoked through a separate writer connection in the same request', function (bool $preserveStickiness): void {
+    config()->set('capell.roles.super_admin', 'render-admin');
+    $admin = makeSitePermissionUserForTest();
+    $admin->assignGlobalRole('render-admin');
+
+    $connection = DB::connection();
+    $connection->forgetRecordModificationState();
+
+    $writerName = DB::getDefaultConnection() . '::write';
+    $writer = DB::connection($writerName);
+    // Keep the connection objects separate while sharing the SQLite test database and transaction.
+    $writer->setPdo($connection->getPdo());
+
+    Route::get('/test-admin-writer-revocation', function () use ($admin, $writer, $preserveStickiness): array {
+        $before = $admin->isGlobalAdmin();
+        $revoke = fn (): int => $writer->table('model_has_roles')
+            ->where('model_type', $admin->getMorphClass())
+            ->where('model_id', $admin->getKey())
+            ->whereNull('team_id')
+            ->delete();
+        if ($preserveStickiness) {
+            $writer->withoutAffectingStickiness($revoke);
+        } else {
+            $revoke();
+        }
+
+        return [$before, $admin->isGlobalAdmin()];
+    });
+
+    try {
+        $this->getJson('/test-admin-writer-revocation')->assertOk()->assertExactJson([true, false]);
+    } finally {
+        DB::purge($writerName);
+    }
+})->with(['ordinary write' => [false], 'stickiness preserved' => [true]]);

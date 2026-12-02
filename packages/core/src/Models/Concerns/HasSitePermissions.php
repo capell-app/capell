@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Core\Models\Concerns;
 
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\GlobalAdminRequestState;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -162,11 +164,12 @@ trait HasSitePermissions
         $request = app()->bound('request') ? resolve('request') : null;
         $connection = DB::connection();
 
-        // Only share decisions within a routed read request. Laravel tracks
-        // writes to the role connection, including direct pivot updates.
+        // A named writer can reach the role database through a different
+        // connection. Recheck after any Laravel-tracked write.
         if (! $request instanceof Request || $request->route() === null
             || ! in_array($request->getRealMethod(), ['GET', 'HEAD'], true)
-            || $connection->hasModifiedRecords()) {
+            || GlobalAdminRequestState::hasDatabaseWrite($request)
+            || array_any(DB::getConnections(), static fn (Connection $resolved): bool => $resolved->hasModifiedRecords())) {
             return $this->hasGlobalRole($superAdminRole);
         }
 
