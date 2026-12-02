@@ -528,3 +528,35 @@ it('lets a global actor attach any account', function (): void {
 
     expect(DB::table('model_has_roles')->where('team_id', $site->getKey())->where('model_id', $foreign->getKey())->exists())->toBeTrue();
 });
+
+it('does not restore a role another admin removes while a grant is waiting for the site lock', function (): void {
+    $site = Site::factory()->createOne();
+    $editorRole = Role::findOrCreate('editor');
+    $adminRole = Role::findOrCreate('admin');
+    $reviewerRole = Role::findOrCreate('reviewer');
+    $actor = makeSitePermissionActionTestUser();
+    $actor->givePermissionTo('ManagePermissions:Site');
+    $actor->assignRole('super_admin');
+
+    $member = makeSitePermissionActionTestUser();
+    foreach ([$editorRole, $adminRole] as $role) {
+        DB::table('model_has_roles')->insert(['role_id' => $role->getKey(), 'model_type' => $member->getMorphClass(), 'model_id' => $member->getKey(), 'team_id' => $site->getKey()]);
+    }
+
+    // Another admin removes the member's editor role at the moment the grant takes the site lock.
+    $removed = false;
+    DB::listen(function ($query) use (&$removed, $site, $member, $editorRole): void {
+        if ($removed || preg_match('/from [`"]sites[`"]/', (string) $query->sql) !== 1) {
+            return;
+        }
+
+        $removed = true;
+        DB::table('model_has_roles')->where('team_id', $site->getKey())->where('model_id', $member->getKey())->where('role_id', $editorRole->getKey())->delete();
+    });
+
+    resolve(SyncSitePermissionsAction::class)->grant($actor, $site, $member, [$reviewerRole->getKey()]);
+
+    expect($removed)->toBeTrue()
+        ->and(DB::table('model_has_roles')->where('team_id', $site->getKey())->where('model_id', $member->getKey())->pluck('role_id')->map(fn ($id): int => (int) $id)->sort()->values()->all())
+        ->toBe(collect([$adminRole->getKey(), $reviewerRole->getKey()])->sort()->values()->all());
+});

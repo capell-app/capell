@@ -106,7 +106,7 @@ final class SiteAccessQueryAllowList
             // This authorised provisioning transaction locks its selected site, then
             // diffs only configured user morphs. Unrelated model pivots stay intact.
             'packages/admin/src/Actions/Sites/SyncSitePermissionsAction.php' => [
-                'handle|$site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail()',
+                'synchronise|$site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail()',
                 'reconcileRows|' . DB::class . '::table($table)->where($teamColumn, $site->getKey())->where(\'model_type\', $row[\'model_type\'])->where(\'model_id\', $row[\'model_id\'])->where(\'role_id\', $row[\'role_id\'])->delete()',
                 'reconcileRows|' . DB::class . '::table($table)->insert([...$row, $teamColumn => $site->getKey()])',
                 'review|$userModel::query()->whereKey($userIds)->when($lock, fn($query) => $query->lockForUpdate())->get()->keyBy(fn(\Illuminate\Foundation\Auth\User $user): int => (int) $user->getKey())',
