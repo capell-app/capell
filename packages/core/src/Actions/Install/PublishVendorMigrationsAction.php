@@ -25,11 +25,18 @@ final class PublishVendorMigrationsAction
         'add_batch_uuid_column_to_activity_log' => 'create_activity_log',
     ];
 
-    public function handle(ProgressReporter $reporter): void
+    /**
+     * @param  list<string>  $only  Migration names to publish (for example `create_settings_table`); every vendor migration when empty.
+     */
+    public function handle(ProgressReporter $reporter, array $only = []): void
     {
         $reporter->step('Publishing vendor migrations…');
 
         foreach ($this->stubs() as [$migrationName, $stubRelativePath, $targetName, $successLabel]) {
+            if ($only !== [] && ! in_array($migrationName, $only, true)) {
+                continue;
+            }
+
             if ($this->registeredPathSuppliesMigration($migrationName) || $this->registeredPathOwnsBaseTable($migrationName)) {
                 $this->removePendingCanonicalMigration($targetName);
 
@@ -73,6 +80,7 @@ final class PublishVendorMigrationsAction
             $destinationPath = database_path('migrations/' . $targetName);
             $source = File::get($stubPath);
             $prepared = PrepareVendorTableMigrationAction::run($migrationName, $source);
+            File::ensureDirectoryExists(dirname($destinationPath));
             $written = File::put($destinationPath, $prepared);
             throw_unless($written === strlen((string) $prepared), RuntimeException::class, 'Failed to publish vendor migration: ' . $targetName);
 
