@@ -101,6 +101,12 @@ export default {
                 email: 'admin@example.com',
                 password: 'password',
             },
+            // Seeded by TemporaryPasswordScreenshotFixture with a temporary password, so the panel
+            // opens on the change-password page for this profile only.
+            'temporary-password': {
+                email: 'temporary.password@example.test',
+                password: 'password',
+            },
         },
     },
     capture: {

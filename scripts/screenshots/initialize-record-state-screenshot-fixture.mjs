@@ -148,6 +148,16 @@ export function commandsForEntries(entries, frontendOrigin = null) {
         )
     }
 
+    if (
+        entries.some(
+            (entry) => entry.id === 'action-coverage-change-temporary-password',
+        )
+    ) {
+        commands.push(
+            'Workbench\\App\\Support\\TemporaryPasswordScreenshotFixture::initialize();',
+        )
+    }
+
     if (hasSiteAdminMetricsSeed(entries)) {
         commands.push(
             'Workbench\\App\\Support\\SiteAdminMetricsScreenshotFixture::initialize();',
