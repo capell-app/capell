@@ -546,7 +546,7 @@ it('does not restore a role another admin removes while a grant is waiting for t
     // Another admin removes the member's editor role at the moment the grant takes the site lock.
     $removed = false;
     DB::listen(function ($query) use (&$removed, $site, $member, $editorRole): void {
-        if ($removed || ! str_contains((string) $query->sql, 'from "sites"')) {
+        if ($removed || preg_match('/from [`"]sites[`"]/', (string) $query->sql) !== 1) {
             return;
         }
 
