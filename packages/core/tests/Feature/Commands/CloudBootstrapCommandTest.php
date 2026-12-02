@@ -238,7 +238,7 @@ it('uses cached cloud configuration without reading runtime environment values',
     });
 });
 
-it('fails installed cloud registration when capell rejects the phone home request', function (): void {
+it('lets the deploy of an installed site continue when capell refuses its registration', function (): void {
     cloudBootstrapEnv('CAPELL_INSTALL_MODE', 'cloud');
     cloudBootstrapEnv('CAPELL_CLOUD_REGISTRATION_URL', 'https://capell.app/api/v1/cloud-instances/1/register');
     cloudBootstrapEnv('CAPELL_REGISTRATION_TOKEN', str_repeat('a', 64));
@@ -246,15 +246,35 @@ it('fails installed cloud registration when capell rejects the phone home reques
 
     Site::factory()->create();
 
+    // A git-push redeploy carries a registration token Capell has retired.
     Http::fake([
         'https://capell.app/api/v1/cloud-instances/1/register' => Http::response([
-            'message' => 'The registration token is invalid.',
+            'message' => 'Registration token has expired.',
+        ], 422),
+    ]);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('the deploy continues')
+        ->assertExitCode(Command::SUCCESS);
+});
+
+it('fails a first install when capell refuses its registration', function (): void {
+    cloudBootstrapEnv('CAPELL_INSTALL_MODE', 'cloud');
+    cloudBootstrapEnv('CAPELL_CLOUD_REGISTRATION_URL', 'https://capell.app/api/v1/cloud-instances/1/register');
+    cloudBootstrapEnv('CAPELL_REGISTRATION_TOKEN', str_repeat('a', 64));
+    cloudBootstrapEnv('CAPELL_SITE_URL', 'https://acme.laravel.cloud');
+
+    Http::fake([
+        'https://capell.app/api/v1/cloud-instances/1/register' => Http::response([
+            'message' => 'Registration token has expired.',
         ], 422),
     ]);
 
     artisanCommand('capell:cloud-bootstrap')
         ->expectsOutputToContain('Capell Cloud bootstrap failed while contacting Capell.')
         ->assertExitCode(Command::FAILURE);
+
+    expect(Site::query()->exists())->toBeFalse();
 });
 
 it('defers install when site URL is not yet assigned and instance is not installed', function (): void {
