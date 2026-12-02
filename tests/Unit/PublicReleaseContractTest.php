@@ -9,7 +9,9 @@ use Capell\Frontend\Providers\FrontendServiceProvider;
 use Capell\Installer\Providers\InstallerServiceProvider;
 use Capell\Marketplace\Providers\MarketplaceServiceProvider;
 use Capell\Tests\Support\CommandFixture;
+use Capell\Tests\Support\ScriptFixture;
 use Composer\Semver\Semver;
+use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
 it('defines the public v1 split package release contract', function (): void {
@@ -218,21 +220,43 @@ it('splits only catalogue packages and removes tags already published when a lat
     }
 });
 
-it('runs the release validator without a Laravel bootstrap', function (): void {
+it('runs the release validator without a Laravel bootstrap', function (bool $valid): void {
     $root = dirname(__DIR__, 2);
-    $output = [];
-    $exitCode = 1;
+    $fixture = new ScriptFixture;
+    $source = str_repeat('a', 40);
+    $tree = new Process(['git', 'rev-parse', 'HEAD:packages/core'], $root);
+    $tree->mustRun();
 
-    exec(sprintf(
-        '%s %s validate %s 2>&1',
-        escapeshellarg(PHP_BINARY),
-        escapeshellarg($root . '/scripts/release.php'),
-        escapeshellarg($root . '/release-plan.json'),
-    ), $output, $exitCode);
+    $entry = [
+        'name' => 'capell-app/core', 'path' => 'packages/core', 'repository' => 'capell-app/core',
+        'version' => '1.0.0', 'previous_version' => null, 'source_commit' => $source,
+        'subtree_hash' => trim($tree->getOutput()), 'direct_capell_dependencies' => [],
+        'resolved_minimum_versions' => [], 'maturity' => 'stable',
+    ];
+    $plan = [
+        'schema_version' => 1, 'source' => ['commit' => $valid ? $source : 'main'],
+        'inventory' => [['name' => $entry['name'], 'path' => $entry['path'], 'repository' => $entry['repository'], 'version' => $entry['version']]],
+        'ledger' => [$entry],
+        'packages' => [[
+            ...$entry, 'split_repository' => $entry['repository'], 'current_version' => null,
+            'proposed_version' => '1.0.0', 'source_tag' => 'core/v1.0.0', 'release_type' => 'baseline',
+            'publication_state' => 'pending', 'tag_sha' => null, 'reason' => 'Initial release.',
+        ]],
+        'dependency_order' => [$entry['name']],
+    ];
 
-    expect($exitCode)->toBe(0, implode(PHP_EOL, $output))
-        ->and(implode(PHP_EOL, $output))->toContain('Plan is valid.');
-});
+    try {
+        $fixture->write('plan.json', json_encode($plan, JSON_THROW_ON_ERROR));
+        $process = new Process([PHP_BINARY, '-n', $root . '/scripts/release.php', 'validate', $fixture->root . '/plan.json'], $root);
+        $process->run();
+
+        expect($process->getExitCode())->toBe($valid ? 0 : 1, $process->getErrorOutput())
+            ->and($process->getOutput() . $process->getErrorOutput())
+            ->toContain($valid ? 'Plan is valid.' : 'Source commit must be an exact SHA.');
+    } finally {
+        $fixture->close();
+    }
+})->with(['valid plan' => true, 'unresolved source ref' => false]);
 
 it('reads public Packagist package slugs from the Packagist catalogue', function (): void {
     $root = dirname(__DIR__, 2);
