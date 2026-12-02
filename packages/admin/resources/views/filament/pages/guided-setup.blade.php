@@ -2,48 +2,55 @@
     @if ($this->presets() === [])
         <p role="note">{{ __('capell-admin::setup.no_presets') }}</p>
     @elseif ($created)
-        <section
-            class="space-y-4"
+        {{-- One calm card: the outcome as its heading, the consequences as muted text and a single primary action. --}}
+        <div
+            class="capell-guided-setup-result"
+            style="max-width: 48rem"
             aria-live="polite"
         >
-            @unless ($sitePublished)
-                <p>{{ trans_choice('capell-admin::setup.created', $draftPageCount, ['count' => $draftPageCount]) }}</p>
-                <p>{{ $homeIsPlaceholder ? __('capell-admin::setup.created_home_placeholder') : __('capell-admin::setup.created_next') }}</p>
-            @endunless
-            <div class="flex flex-wrap gap-3">
-                @if ($homeUrl)
-                    <x-filament::button
-                        tag="a"
-                        :href="$homeUrl"
-                    >
-                        {{ $sitePublished ? __('capell-admin::setup.edit_home') : __('capell-admin::setup.open_home') }}
-                    </x-filament::button>
-                @endif
+            <x-filament::section
+                :heading="$sitePublished
+                    ? __('capell-admin::setup.published')
+                    : trans_choice('capell-admin::setup.created', $draftPageCount, ['count' => $draftPageCount])"
+                :description="$sitePublished
+                    ? null
+                    : ($homeIsPlaceholder ? __('capell-admin::setup.created_home_placeholder') : __('capell-admin::setup.created_next'))"
+            >
+                <x-filament::actions>
+                    @unless ($sitePublished)
+                        {{ $this->publishAction }}
+                    @endunless
 
-                @if ($siteUrl)
-                    <x-filament::button
-                        tag="a"
-                        color="gray"
-                        :href="$siteUrl"
-                        target="_blank"
-                        rel="noopener"
-                    >
-                        {{ __('capell-admin::setup.view_site') }}
-                    </x-filament::button>
-                @endif
+                    @if ($homeUrl)
+                        <x-filament::button
+                            tag="a"
+                            :href="$homeUrl"
+                            :color="$sitePublished ? 'primary' : 'gray'"
+                            :outlined="! $sitePublished"
+                        >
+                            {{ $sitePublished ? __('capell-admin::setup.edit_home') : __('capell-admin::setup.open_home') }}
+                        </x-filament::button>
+                    @endif
 
-                @unless ($sitePublished)
-                    {{ $this->publishAction }}
-                @endunless
+                    @if ($logoPending)
+                        {{ $this->retryLogoAction }}
+                    @endif
 
-                @if ($logoPending)
-                    {{ $this->retryLogoAction }}
-                @endif
-            </div>
-            @if ($sitePublished)
-                <p role="status">{{ __('capell-admin::setup.published') }}</p>
-            @endif
-        </section>
+                    @if ($siteUrl)
+                        <x-filament::link
+                            :href="$siteUrl"
+                            target="_blank"
+                            rel="noopener"
+                            color="gray"
+                            icon="heroicon-m-arrow-top-right-on-square"
+                            icon-position="after"
+                        >
+                            {{ __('capell-admin::setup.view_site') }}
+                        </x-filament::link>
+                    @endif
+                </x-filament::actions>
+            </x-filament::section>
+        </div>
     @else
         <form
             wire:submit="createPages"

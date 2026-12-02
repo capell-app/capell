@@ -196,6 +196,46 @@ it('creates the chosen pages as private drafts and offers to open the homepage o
         ->and($drafts->every(fn (Page $page): bool => $page->publishVisibilityState() === PublishVisibilityStateEnum::draft))->toBeTrue();
 });
 
+it('shows the finished card with Publish site as the only primary action', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite(withSystemPages: true);
+
+    $html = Livewire::test(GuidedSetup::class)
+        ->fillForm([
+            'presetKey' => 'service-business',
+            'siteName' => 'Hartley Dental',
+            'tagline' => 'Family dentist in Leeds',
+            'pageSlugs' => ['about', 'contact'],
+        ])
+        ->call('createPages')
+        ->assertSet('created', true)
+        ->html();
+
+    $document = new DOMDocument;
+    @$document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+    $xpath = new DOMXPath($document);
+    $query = function (string $expression) use ($xpath): DOMNodeList {
+        $nodes = $xpath->query($expression);
+        throw_unless($nodes instanceof DOMNodeList, LogicException::class, 'Invalid XPath: ' . $expression);
+
+        return $nodes;
+    };
+    $card = '//*[contains(concat(" ", normalize-space(@class), " "), " capell-guided-setup-result ")]';
+    $primary = [];
+
+    foreach ($query($card . '//*[contains(@class, "fi-btn") and contains(@class, "fi-color-primary") and not(contains(@class, "fi-outlined"))]') as $button) {
+        $primary[] = trim((string) preg_replace('/\s+/', ' ', $button->textContent));
+    }
+
+    expect($query($card . '//*[contains(@class, "fi-section-header-heading")]')->item(0)?->textContent)
+        ->toContain(trans_choice('capell-admin::setup.created', 2, ['count' => 2]))
+        ->and($query($card . '//*[contains(@class, "fi-section-header-description")]')->item(0)?->textContent)
+        ->toContain(__('capell-admin::setup.created_home_placeholder'))
+        ->and($primary)->toBe([(string) __('capell-admin::setup.publish_site')])
+        ->and($query($card . '//a[contains(@class, "fi-btn") and contains(@class, "fi-outlined") and contains(., "' . __('capell-admin::setup.open_home') . '")]')->length)->toBe(1)
+        ->and($query($card . '//*[contains(@class, "fi-ac")]//a[contains(@class, "fi-link") and @target="_blank" and contains(., "' . __('capell-admin::setup.view_site') . '")]')->length)->toBe(1);
+});
+
 it('requires a site name before anything is created', function (): void {
     $this->actingAsAdmin();
     $site = guidedSetupSite();
