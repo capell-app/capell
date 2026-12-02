@@ -37,13 +37,14 @@ final class ActivityNotFoundSubject
             return ActivitySource::OTHER;
         }
 
-        $url = PageUrl::query()
+        $urls = PageUrl::query()
             ->withTrashed()
             ->where('site_id', $site->getKey())
             ->where('url', $path)
-            ->value('url');
+            ->pluck('url');
 
-        // A case-insensitive collation can match another spelling; only the exact address counts.
-        return is_string($url) && $url === $path ? $url : ActivitySource::OTHER;
+        // Collation-equivalent addresses can coexist (disabled, trashed or in other languages).
+        // Check every candidate for this site and path; only an exact trusted address counts.
+        return $urls->containsStrict($path) ? $path : ActivitySource::OTHER;
     }
 }

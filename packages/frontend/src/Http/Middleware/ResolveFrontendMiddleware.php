@@ -111,9 +111,10 @@ final class ResolveFrontendMiddleware
     {
         $site = $this->state->site();
         $language = $this->state->language();
+        $relativePath = $this->state->relativePath();
 
-        if ($site instanceof Site && $language instanceof Language) {
-            resolve(RecordNotFoundRequestAction::class)->execute($request, $site, $language);
+        if ($site instanceof Site && $language instanceof Language && $relativePath !== null) {
+            resolve(RecordNotFoundRequestAction::class)->execute($request, $site, $language, $relativePath);
         }
     }
 

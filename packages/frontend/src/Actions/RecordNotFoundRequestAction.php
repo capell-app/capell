@@ -36,7 +36,8 @@ final readonly class RecordNotFoundRequestAction
         private RecordNotFoundActivityAction $record,
     ) {}
 
-    public function execute(Request $request, Site $site, Language $language): void
+    /** Counts the resolved site-relative path, with the domain mount already removed. */
+    public function execute(Request $request, Site $site, Language $language, string $relativePath): void
     {
         try {
             if (! $request->isMethod('GET')
@@ -54,7 +55,7 @@ final readonly class RecordNotFoundRequestAction
                 return;
             }
 
-            $this->record->execute($site, $code, $request->getPathInfo());
+            $this->record->execute($site, $code, $relativePath);
         } catch (Throwable $throwable) {
             Log::warning('Capell not-found activity collection failed.', [
                 'exception' => $throwable::class,

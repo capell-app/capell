@@ -78,16 +78,19 @@ function notFoundConsentProvider(ConsentDecision $decision): ConsentDecisionProv
     {
         public function __construct(private ConsentDecision $decision) {}
 
+        #[Override]
         public function categories(): array
         {
             return [];
         }
 
+        #[Override]
         public function purposes(): array
         {
             return [];
         }
 
+        #[Override]
         public function decide(string $purposeOrCategory, Request $request): ConsentDecision
         {
             return $this->decision;
@@ -116,6 +119,31 @@ it('counts a not-found address the site once published under that address and re
         ->and($range->notFound)->toBe(4)
         ->and($range->topNotFoundPaths)->toBe($paths['paths'])
         ->and($range->pageViews)->toBe(0);
+});
+
+it('does not lose or misattribute a mounted-domain not-found request to a nested address', function (bool $nestedAddress): void {
+    [$site, $domain, $page] = notFoundActivitySite();
+    $domain->update(['path' => '/showcase']);
+    notFoundFormerAddress($site, $page, '/old-pricing');
+
+    if ($nestedAddress) {
+        notFoundFormerAddress($site, $page, '/showcase/old-pricing');
+    }
+
+    $this->get($domain->full_url . '/old-pricing?source=mail')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe(['/old-pricing' => 1]);
+})->with(['without a nested address' => false, 'with a competing nested address' => true]);
+
+it('does not let a collation-equivalent historical spelling hide an exact trusted address', function (): void {
+    [$site, $domain, $page] = notFoundActivitySite();
+    notFoundFormerAddress($site, $page, '/Old-Contact');
+    notFoundFormerAddress($site, $page, '/old-contact');
+
+    $this->get($domain->full_url . '/old-contact')->assertNotFound();
+    $this->get($domain->full_url . '/OLD-CONTACT')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toEqualCanonicalizing(['/old-contact' => 1, ActivitySource::OTHER => 1]);
 });
 
 it('never stores a path the site did not publish, however ordinary it looks, but keeps it in the total', function (string $path): void {
