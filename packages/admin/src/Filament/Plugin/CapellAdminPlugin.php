@@ -100,7 +100,6 @@ class CapellAdminPlugin implements Plugin
         return [
             RedirectToInstallerWhenCapellIsNotInstalled::class,
             EnforceLockdownAdminAccess::class,
-            RequireTemporaryPasswordChange::class,
             SetAdminLocale::class,
             ProfileAdminRequest::class,
         ];
@@ -168,6 +167,8 @@ class CapellAdminPlugin implements Plugin
         $hiddenNavigationInitialStateView = 'capell-admin::components.hidden-navigation-initial-state';
 
         $panel->authMiddleware(self::authMiddleware());
+        // Persistent, so Livewire update requests from a page rendered earlier are held back too.
+        $panel->authMiddleware([RequireTemporaryPasswordChange::class], isPersistent: true);
         // Filament's global export and import downloads are served through the panel they were started in.
         $panel->authenticatedRoutes(TransferDownloadEnum::registerPanelRoutes(...));
         // Invited people choose their password here before they have an account session.

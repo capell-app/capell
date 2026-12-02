@@ -9,6 +9,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\Console\Command\Command;
@@ -409,6 +410,65 @@ it('keeps the password of an installed admin who has signed in', function (): vo
     expect($admin->first_signed_in_at)->not->toBeNull()
         ->and(Hash::check('password-in-use', (string) $admin->password))->toBeTrue()
         ->and((bool) $admin->must_change_password)->toBeFalse();
+});
+
+it('keeps the password of an admin who signs in between the bootstrap reading and writing it', function (): void {
+    configureInstalledCloudSite();
+    $admin = User::factory()->create(['email' => 'admin@acme.test', 'password' => 'password-in-use']);
+
+    // The admin signs in (for example through a sign-in link) right after the bootstrap loads them.
+    User::retrieved(static function (User $retrieved) use ($admin): void {
+        if ($retrieved->is($admin)) {
+            DB::table($retrieved->getTable())->where('id', $retrieved->getKey())->update(['first_signed_in_at' => now()]);
+        }
+    });
+
+    fakeCloudRegistration(['name' => 'Cloud Admin', 'email' => 'admin@acme.test', 'password' => 'regenerated-password', 'password_temporary' => true]);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('has already signed in')
+        ->assertExitCode(Command::SUCCESS);
+
+    $stored = User::query()->findOrFail($admin->getKey());
+
+    expect(Hash::check('password-in-use', (string) $stored->password))->toBeTrue()
+        ->and((bool) $stored->must_change_password)->toBeFalse();
+});
+
+it('lets an installed site deploy when Capell cannot be reached and no credentials are waiting', function (int $status): void {
+    configureInstalledCloudSite();
+
+    Http::fake(['https://capell.app/api/v1/cloud-instances/1/register' => Http::response(['message' => 'Unavailable'], $status)]);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('the deploy continues')
+        ->assertExitCode(Command::SUCCESS);
+})->with(['server error' => 500, 'unauthorised' => 401]);
+
+it('lets an installed site deploy when the connection to Capell fails and no credentials are waiting', function (): void {
+    configureInstalledCloudSite();
+
+    Http::fake(['https://capell.app/api/v1/cloud-instances/1/register' => Http::failedConnection()]);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('the deploy continues')
+        ->assertExitCode(Command::SUCCESS);
+});
+
+it('fails an installed site deploy when credentials were waiting and registration then fails', function (): void {
+    configureInstalledCloudSite();
+    User::factory()->create(['email' => 'admin@acme.test']);
+
+    Http::fakeSequence('https://capell.app/api/v1/cloud-instances/1/register')
+        ->push(['data' => [
+            'admin_bootstrap' => ['name' => 'Cloud Admin', 'email' => 'admin@acme.test', 'password' => 'regenerated-password', 'password_temporary' => true],
+            'site_build_compatibility' => ['required' => false],
+        ]])
+        ->push(['message' => 'Unavailable'], 500);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('Capell Cloud bootstrap failed while contacting Capell.')
+        ->assertExitCode(Command::FAILURE);
 });
 
 it('does not ask a customer to change a password they chose themselves', function (): void {

@@ -74,6 +74,43 @@ final class TemporaryAdminPassword
         }
     }
 
+    /**
+     * Set the password only if the person has still never signed in, in one conditional update, so a
+     * sign-in that lands between reading the user and writing cannot lose its password. Returns false
+     * when someone has signed in, and nothing is written.
+     */
+    public function setPasswordIfNeverSignedIn(Model $user, #[SensitiveParameter] string $password, bool $temporary): bool
+    {
+        if (! $this->tracksSignIns($user)) {
+            return false;
+        }
+
+        $values = ['password' => Hash::make($password)];
+
+        if ($this->schema->hasColumn($user->getTable(), self::MUST_CHANGE_COLUMN)) {
+            $values[self::MUST_CHANGE_COLUMN] = $temporary;
+        }
+
+        if ($user->usesTimestamps() && $user->getUpdatedAtColumn() !== null) {
+            $values[$user->getUpdatedAtColumn()] = $user->freshTimestampString();
+        }
+
+        $updated = $user->newQuery()->toBase()
+            ->where($user->getKeyName(), $user->getKey())
+            ->whereNull(self::FIRST_SIGNED_IN_COLUMN)
+            ->update($values);
+
+        if ($updated === 0) {
+            return false;
+        }
+
+        if ($temporary) {
+            $this->enablePasswordPolicyForcedChange();
+        }
+
+        return true;
+    }
+
     public function mustChange(Model $user): bool
     {
         // Read from the loaded attributes: a partially selected user must not throw under strict mode.

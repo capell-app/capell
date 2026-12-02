@@ -15,6 +15,7 @@ use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Json\JsonCodec;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
@@ -27,6 +28,8 @@ use Throwable;
 
 class CloudBootstrapCommand extends Command
 {
+    private const string SIGNED_IN_WARNING = 'The admin has already signed in, so their password was kept. Send them a sign-in link with capell:admin-login-link if they cannot sign in.';
+
     protected $signature = 'capell:cloud-bootstrap';
 
     protected $description = 'Bootstrap and register a Capell install running on Laravel Cloud.';
@@ -58,6 +61,7 @@ class CloudBootstrapCommand extends Command
         }
 
         $instanceId = $this->instanceId($appUrl);
+        $pendingCredentials = false;
 
         try {
             if (! $installed) {
@@ -80,18 +84,20 @@ class CloudBootstrapCommand extends Command
                 $bootstrap = $this->fetchBootstrapCredentials($registrationUrl, $registrationToken, $instanceId, $appUrl);
 
                 if (is_array($bootstrap) && (string) ($bootstrap['password'] ?? '') !== '') {
+                    $pendingCredentials = true;
                     $this->applyCredentialsToInstalledAdmin($bootstrap);
                 }
             }
 
             $this->registerInstance($registrationUrl, $registrationToken, $instanceId, $appUrl);
-        } catch (RequestException $requestException) {
-            if ($installed) {
-                // An installed site needs nothing from Capell to serve. A redeploy Capell did not start (a git
-                // push or a manual deploy) carries a registration token Capell has since retired, so it is
-                // refused; failing here would fail a deploy that is otherwise healthy.
+        } catch (RequestException|ConnectionException $exception) {
+            if ($installed && ! $pendingCredentials) {
+                // An installed site with no credentials waiting needs nothing from Capell to serve. A redeploy
+                // Capell did not start (a git push or a manual deploy) carries a registration token Capell has
+                // since retired, so it is refused; failing here would fail a deploy that is otherwise healthy.
                 Log::warning('Capell Cloud bootstrap could not reach Capell for an installed site; the deploy continues.', [
-                    'status' => $requestException->response->status(),
+                    'status' => $exception instanceof RequestException ? $exception->response->status() : null,
+                    'exception' => $exception::class,
                 ]);
                 $this->components->warn("Capell did not accept this installed site's registration, which is expected for a redeploy Capell did not start. The site is installed, so the deploy continues.");
 
@@ -172,13 +178,19 @@ class CloudBootstrapCommand extends Command
         $temporaryAdminPassword = resolve(TemporaryAdminPassword::class);
 
         if (! $temporaryAdminPassword->tracksSignIns($admin) || $temporaryAdminPassword->hasSignedIn($admin)) {
-            $this->components->warn('The admin has already signed in, so their password was kept. Send them a sign-in link with capell:admin-login-link if they cannot sign in.');
+            $this->components->warn(self::SIGNED_IN_WARNING);
 
             return;
         }
 
         $temporary = $this->passwordIsTemporary($bootstrap);
-        $temporaryAdminPassword->setPassword($admin, (string) $bootstrap['password'], $temporary);
+
+        if (! $temporaryAdminPassword->setPasswordIfNeverSignedIn($admin, (string) $bootstrap['password'], $temporary)) {
+            // The admin signed in after we read them; their password stands.
+            $this->components->warn(self::SIGNED_IN_WARNING);
+
+            return;
+        }
 
         $this->components->info($temporary
             ? 'The admin password was replaced. The admin must choose a new password when they first sign in.'

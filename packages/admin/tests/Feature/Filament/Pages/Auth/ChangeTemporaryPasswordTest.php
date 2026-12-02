@@ -7,6 +7,7 @@ use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Pages\Auth\ChangeTemporaryPassword;
+use Capell\Admin\Http\Middleware\RequireTemporaryPasswordChange;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -89,4 +90,9 @@ it('leaves an admin without a temporary password on the dashboard', function ():
     $this->actingAs(temporaryPasswordAdmin(mustChange: false))
         ->get(adminDashboardUrl())
         ->assertOk();
+});
+
+it('holds back Livewire update requests from an admin with a temporary password', function (): void {
+    // Persistent panel middleware is replayed on every Livewire update, so a page rendered earlier cannot be used.
+    expect(Livewire::getPersistentMiddleware())->toContain(RequireTemporaryPasswordChange::class);
 });
