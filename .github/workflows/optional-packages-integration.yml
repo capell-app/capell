@@ -41,10 +41,10 @@ jobs:
       - name: Decide whether this run can reach the companion packages
         id: scope
         env:
-          IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' && (github.event.pull_request.head.repo.full_name != github.repository || github.actor == 'dependabot[bot]') }}
         run: |
           if [ "$IS_FORK_PR" = "true" ]; then
-            echo "::notice title=Optional packages integration skipped::Pull requests from forks cannot read the private capell-packages repository. A maintainer's merge queue run executes this job before the change lands."
+            echo "::notice title=Optional packages integration skipped::Pull requests from forks and Dependabot cannot read the private capell-packages repository. A maintainer's merge queue run executes this job before the change lands."
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
