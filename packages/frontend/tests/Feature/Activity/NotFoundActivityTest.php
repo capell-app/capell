@@ -3,8 +3,12 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Activity\ReadActivityRangeAction;
+use Capell\Core\Actions\Activity\RecordActivityBucketAction;
+use Capell\Core\Actions\Activity\RecordNotFoundActivityAction;
 use Capell\Core\Actions\Activity\RollupActivitySubjectDaysAction;
+use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
+use Capell\Core\Enums\ConsentDecision;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySubjectDay;
@@ -15,6 +19,8 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityNotFoundSubject;
 use Capell\Core\Support\Activity\ActivitySource;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
 beforeEach(function (): void {
@@ -91,6 +97,9 @@ it('never stores a path that could carry personal data, but keeps it in the tota
     'long number' => '/orders/12345678',
     'token' => '/password/reset/a8f3k2l9q0w8e7r6t5y4u3',
     'ip address' => '/hosts/10.0.0.1',
+    'mixed-case token' => '/invitations/CqUafhJmZaHkWpVrXeNtLyBs',
+    'formatted phone number' => '/phones/07700-900-123',
+    'date of birth' => '/dob/1990-01-01',
 ]);
 
 it('keeps an email address in a path out of the stored key', function (): void {
@@ -145,3 +154,103 @@ it('rolls a day of not-found paths up and reads them from the rollup once the ra
         ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $day, $day, 10))
         ->toBe(['total' => 2, 'paths' => [['path' => '/old-pricing', 'count' => 2]]]);
 });
+
+function notFoundConsentProvider(ConsentDecision $decision): ConsentDecisionProvider
+{
+    return new readonly class($decision) implements ConsentDecisionProvider
+    {
+        public function __construct(private ConsentDecision $decision) {}
+
+        public function categories(): array
+        {
+            return [];
+        }
+
+        public function purposes(): array
+        {
+            return [];
+        }
+
+        public function decide(string $purposeOrCategory, Request $request): ConsentDecision
+        {
+            return $this->decision;
+        }
+    };
+}
+
+it('admits no new path while another request holds the bucket admission, so overlapping requests cannot pass the cap', function (): void {
+    [$site, $domain] = notFoundActivitySite();
+    $language = (string) $site->language?->code;
+
+    for ($i = 0; $i < ActivityNotFoundSubject::MAX_PATHS_PER_BUCKET - 1; $i++) {
+        resolve(RecordActivityBucketAction::class)->execute($site, $language, ActivityBucketSubjectEnum::NotFound, '/seen-' . $i);
+    }
+
+    // Another request is admitting the last free path when this one arrives.
+    $inFlight = Cache::lock(RecordNotFoundActivityAction::admissionLockName($site, $language), 10);
+    expect($inFlight->get())->toBeTrue();
+
+    $this->get($domain->full_url . '/late-arrival')->assertNotFound();
+
+    $inFlight->release();
+    resolve(RecordNotFoundActivityAction::class)->execute($site, $language, '/in-flight');
+
+    $buckets = notFoundBuckets($site);
+    unset($buckets[ActivitySource::OTHER]);
+
+    expect($buckets)->toHaveCount(ActivityNotFoundSubject::MAX_PATHS_PER_BUCKET)
+        ->and($buckets)->toHaveKey('/in-flight')
+        ->and($buckets)->not->toHaveKey('/late-arrival')
+        ->and(notFoundBuckets($site)[ActivitySource::OTHER] ?? 0)->toBe(1);
+});
+
+it('stops counting once the visitor has used up the rate limit', function (): void {
+    config(['capell.analytics.rate_limit_per_minute' => 2]);
+    [$site, $domain] = notFoundActivitySite();
+
+    for ($i = 0; $i < 4; $i++) {
+        $this->get($domain->full_url . '/missing')->assertNotFound();
+    }
+
+    expect(notFoundBuckets($site))->toBe(['/missing' => 2]);
+});
+
+it('counts nothing while activity collection is off', function (): void {
+    config(['capell.analytics.collection_enabled' => false]);
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->get($domain->full_url . '/missing')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe([]);
+});
+
+it('counts nothing for an undecided visitor when the first-party counter is off', function (): void {
+    config(['capell.privacy.first_party_counter' => false]);
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->get($domain->full_url . '/missing')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe([]);
+});
+
+it('counts nothing for a visitor who refused analytics', function (): void {
+    app()->instance(ConsentDecisionProvider::class, notFoundConsentProvider(ConsentDecision::Denied));
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->get($domain->full_url . '/missing')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe([]);
+});
+
+it('lets a browser opt-out signal win over a provider that grants analytics', function (array $headers, array $expected): void {
+    app()->instance(ConsentDecisionProvider::class, notFoundConsentProvider(ConsentDecision::Granted));
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->withHeaders($headers)->get($domain->full_url . '/missing')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe($expected);
+})->with([
+    'granted, no signal' => [[], ['/missing' => 1]],
+    'granted with do not track' => [['DNT' => '1'], []],
+    'granted with global privacy control' => [['Sec-GPC' => '1'], []],
+]);

@@ -10,8 +10,8 @@ namespace Capell\Core\Support\Activity;
  *
  * Anyone can request any path, and the counter runs without consent, so a path is kept only
  * when it cannot plausibly carry personal data or a secret. A path that could (an email
- * address, a long number, a token-like segment, an IP address, or any character a plain path
- * does not need) counts under {@see ActivitySource::OTHER}, so the day's total stays true
+ * address, a number or date with six or more digits, a token-like word, an IP address, or
+ * any character a plain path does not need) counts under {@see ActivitySource::OTHER}, so the day's total stays true
  * while the address itself is never stored.
  */
 final class ActivityNotFoundSubject
@@ -28,8 +28,23 @@ final class ActivityNotFoundSubject
 
     private const string PATH_PATTERN = '~\A/[A-Za-z0-9\-._\~/]{0,119}\z~';
 
-    /** Six or more digits in a row: a phone number, an order number, a date of birth. */
-    private const string LONG_NUMBER_PATTERN = '~\d{6,}~';
+    /** Six or more digits in total. */
+    private const int MAX_DIGITS_IN_NUMBER = 5;
+
+    /**
+     * Digits, alone or joined by `-` or `.`: a phone number (`07700-900-123`), an order number
+     * or a date (`1990-01-01`). One with six or more digits in total is not kept.
+     */
+    private const string NUMBER_PATTERN = '~\d(?:[-.]?\d)*~';
+
+    /**
+     * A word (between `/`, `-`, `_` and `.`) of 12 or more letters and digits with three or more
+     * capitals, or of 32 or more, has the shape of a generated token (`CqUafhJmZaHkWpVrXeNtLyBs`)
+     * rather than a slug.
+     */
+    private const string MIXED_CASE_TOKEN_PATTERN = '~(?:\A|[/\-_.])(?=(?:[a-z0-9]*[A-Z]){3})[A-Za-z0-9]{12,}(?=[/\-_.]|\z)~';
+
+    private const string LONG_WORD_PATTERN = '~[A-Za-z0-9]{32,}~';
 
     /** A segment of 20 or more characters with a digit in it has the shape of a token or ID. */
     private const string TOKEN_SEGMENT_PATTERN = '~(?:\A|/)(?=[^/]*\d)[^/]{20,}(?:/|\z)~';
@@ -44,7 +59,9 @@ final class ActivityNotFoundSubject
 
         if (mb_strlen($path) > self::MAX_PATH_LENGTH
             || preg_match(self::PATH_PATTERN, $path) !== 1
-            || preg_match(self::LONG_NUMBER_PATTERN, $path) === 1
+            || self::hasLongNumber($path)
+            || preg_match(self::MIXED_CASE_TOKEN_PATTERN, $path) === 1
+            || preg_match(self::LONG_WORD_PATTERN, $path) === 1
             || preg_match(self::TOKEN_SEGMENT_PATTERN, $path) === 1
             || preg_match(self::EMBEDDED_IPV4_PATTERN, $path) === 1
         ) {
@@ -52,5 +69,12 @@ final class ActivityNotFoundSubject
         }
 
         return $path;
+    }
+
+    private static function hasLongNumber(string $path): bool
+    {
+        preg_match_all(self::NUMBER_PATTERN, $path, $matches);
+
+        return array_any($matches[0], fn (string $number): bool => strlen((string) preg_replace('~\D~', '', $number)) > self::MAX_DIGITS_IN_NUMBER);
     }
 }
