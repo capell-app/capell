@@ -8,6 +8,7 @@ use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
@@ -39,4 +40,27 @@ it('offers only languages belonging to the selected site', function (): void {
     $options = new ReflectionMethod($dashboard, 'workFirstLanguages')->invoke($dashboard);
 
     expect($options)->toHaveKey('en')->not->toHaveKey('fr');
+});
+
+it('reads the workspace scope and pinned links with one schema lookup', function (): void {
+    $this->actingAsAdmin();
+    $actor = $this->authenticatedUser();
+    $store = resolve(AdminWorkspacePreferenceStore::class);
+    $store->saveDashboardScope($actor, new DashboardScopePreferenceData(17, 'en'));
+    $store->togglePin($actor, 'pages', ['pages']);
+
+    app()->forgetScopedInstances();
+
+    $connection = DB::connection();
+    $connection->enableQueryLog();
+    $connection->flushQueryLog();
+
+    expect(resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor)?->siteId)->toBe(17);
+    $firstReadQueryCount = count($connection->getQueryLog());
+    expect($firstReadQueryCount)->toBeGreaterThan(0);
+
+    expect(resolve(AdminWorkspacePreferenceStore::class)->read($actor)['pinned'])->toBe(['pages'])
+        ->and(resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor)?->language)->toBe('en');
+
+    expect($connection->getQueryLog())->toHaveCount($firstReadQueryCount);
 });

@@ -17,6 +17,7 @@ the `Update Changelog` workflow.
 
 ### Fixed
 
+- Admin pages reuse the global administrator lookup within read requests and check workspace preference column availability once per request. Role checks after database writes still read the current assignment.
 - Rolling up a day again after the activity prune had removed part of it replaced the stored daily page-view, search and click totals with the smaller remainder. `capell:activity:rollup` now refuses to roll up a day again once its raw rows are gone or the earliest bucket it counted has gone, keeps the stored totals and says why. A day rolled up before the upgrade is counted again, and none of its saved totals falls: a total higher than the rows still held is kept and the day is marked partial. A day that had no activity can still be rolled up again. The same applies to unique visitors and the visitor-marker retention. The activity prune now removes whole UTC days.
 - A site-wide visitor figure added up each language's visitors, so a visitor who read two languages counted twice that day. The visitor rollup now keeps a site-wide count as well, and the dashboard reads it.
 - Trending pages could show a page as gaining when it had been counted under `(other)` on an earlier day of a site with more than 200 pages. Trending now counts each page's gain as the least it can be. A click a visitor named `(other)` is now counted with the overflow rather than replaced by it.

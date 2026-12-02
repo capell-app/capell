@@ -7,6 +7,7 @@ namespace Capell\Core\Models\Concerns;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -158,7 +159,33 @@ trait HasSitePermissions
         $configured = config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
         $superAdminRole = is_string($configured) && $configured !== '' ? $configured : 'super_admin';
 
-        return $this->hasGlobalRole($superAdminRole);
+        $request = app()->bound('request') ? resolve('request') : null;
+        $connection = DB::connection();
+
+        // Only share decisions within a routed read request. Laravel tracks
+        // writes to the role connection, including direct pivot updates.
+        if (! $request instanceof Request || $request->route() === null
+            || ! in_array($request->getRealMethod(), ['GET', 'HEAD'], true)
+            || $connection->hasModifiedRecords()) {
+            return $this->hasGlobalRole($superAdminRole);
+        }
+
+        $key = __METHOD__ . serialize([
+            $connection->getName(),
+            $connection->getDatabaseName(),
+            $this->getMorphClass(),
+            $this->getKey(),
+            $superAdminRole,
+        ]);
+        $result = $request->attributes->get($key);
+        if (is_bool($result)) {
+            return $result;
+        }
+
+        $result = $this->hasGlobalRole($superAdminRole);
+        $request->attributes->set($key, $result);
+
+        return $result;
     }
 
     /** Global account capabilities must be checked independently of the selected site. */
