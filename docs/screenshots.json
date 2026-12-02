@@ -1100,6 +1100,26 @@
         },
         {
             "package": "documentation",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": null,
+            "scenario": "admin-form",
+            "colorSchemes": ["light"],
+            "required": true,
+            "id": "action-coverage-change-temporary-password",
+            "title": "Choose your own password after signing in with a temporary one.",
+            "user": "temporary-password",
+            "url": "/admin/change-password",
+            "waitFor": "form",
+            "docsPage": "docs/admin/users-and-roles.md",
+            "output": "docs/images/generated/admin/action-change-temporary-password.png",
+            "covers": [
+                "packages/admin/src/Filament/Pages/Auth/ChangeTemporaryPassword.php"
+            ],
+            "notes": "The page an admin with a temporary password, such as a new Capell Cloud site's owner, sees before anything else."
+        },
+        {
+            "package": "documentation",
             "surface": "frontend",
             "targetType": "frontend-url",
             "target": null,

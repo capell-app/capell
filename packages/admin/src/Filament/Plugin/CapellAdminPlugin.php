@@ -18,6 +18,7 @@ use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\AvatarProviders\InlineSvgAvatarProvider;
 use Capell\Admin\Filament\Pages\AbstractPackageSettingsPage;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
+use Capell\Admin\Filament\Pages\Auth\ChangeTemporaryPassword;
 use Capell\Admin\Filament\Pages\Auth\RequestLoginLink;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
@@ -28,6 +29,7 @@ use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
 use Capell\Admin\Http\Middleware\RedirectToInstallerWhenCapellIsNotInstalled;
+use Capell\Admin\Http\Middleware\RequireTemporaryPasswordChange;
 use Capell\Admin\Http\Middleware\SetAdminLocale;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\Install\AdminInstallState;
@@ -165,6 +167,8 @@ class CapellAdminPlugin implements Plugin
         $hiddenNavigationInitialStateView = 'capell-admin::components.hidden-navigation-initial-state';
 
         $panel->authMiddleware(self::authMiddleware());
+        // Persistent, so Livewire update requests from a page rendered earlier are held back too.
+        $panel->authMiddleware([RequireTemporaryPasswordChange::class], isPersistent: true);
         // Filament's global export and import downloads are served through the panel they were started in.
         $panel->authenticatedRoutes(TransferDownloadEnum::registerPanelRoutes(...));
         // Invited people choose their password here before they have an account session.
@@ -172,6 +176,8 @@ class CapellAdminPlugin implements Plugin
         // One-time sign-in links: asking for one by email, and the page each link opens.
         $panel->routes(RequestLoginLink::registerRoute(...));
         $panel->routes(SignInWithLink::registerRoute(...));
+        // Someone who signed in with a temporary password chooses their own here before anything else.
+        $panel->authenticatedRoutes(ChangeTemporaryPassword::registerRoute(...));
         $panel->renderHook(
             name: PanelsRenderHook::AUTH_LOGIN_FORM_AFTER,
             hook: function (): ?View {

@@ -8,12 +8,14 @@ use Capell\Core\Actions\Install\VerifyCloudSiteBuildCompatibilityEnvelopeAction;
 use Capell\Core\Exceptions\OutboundRequestRefusedException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Auth\TemporaryAdminPassword;
 use Capell\Core\Support\Http\OutboundHttp;
 use Capell\Core\Support\Http\OutboundHttpPolicy;
 use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Json\JsonCodec;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Log;
@@ -26,6 +28,8 @@ use Throwable;
 
 class CloudBootstrapCommand extends Command
 {
+    private const string SIGNED_IN_WARNING = 'The admin has already signed in, so their password was kept. Send them a sign-in link with capell:admin-login-link if they cannot sign in.';
+
     protected $signature = 'capell:cloud-bootstrap';
 
     protected $description = 'Bootstrap and register a Capell install running on Laravel Cloud.';
@@ -57,6 +61,7 @@ class CloudBootstrapCommand extends Command
         }
 
         $instanceId = $this->instanceId($appUrl);
+        $pendingCredentials = false;
 
         try {
             if (! $installed) {
@@ -74,11 +79,31 @@ class CloudBootstrapCommand extends Command
                     $this->cloudConfigString('install_packages'),
                 );
                 $this->installCapell($appUrl, $bootstrap);
-                $this->forceAdminPasswordChange($bootstrap);
+                $this->markInstalledAdmin($bootstrap);
+            } else {
+                $bootstrap = $this->fetchBootstrapCredentials($registrationUrl, $registrationToken, $instanceId, $appUrl);
+
+                if (is_array($bootstrap) && (string) ($bootstrap['password'] ?? '') !== '') {
+                    $pendingCredentials = true;
+                    $this->applyCredentialsToInstalledAdmin($bootstrap);
+                }
             }
 
             $this->registerInstance($registrationUrl, $registrationToken, $instanceId, $appUrl);
-        } catch (RequestException) {
+        } catch (RequestException|ConnectionException $exception) {
+            if ($installed && ! $pendingCredentials) {
+                // An installed site with no credentials waiting needs nothing from Capell to serve. A redeploy
+                // Capell did not start (a git push or a manual deploy) carries a registration token Capell has
+                // since retired, so it is refused; failing here would fail a deploy that is otherwise healthy.
+                Log::warning('Capell Cloud bootstrap could not reach Capell for an installed site; the deploy continues.', [
+                    'status' => $exception instanceof RequestException ? $exception->response->status() : null,
+                    'exception' => $exception::class,
+                ]);
+                $this->components->warn("Capell did not accept this installed site's registration, which is expected for a redeploy Capell did not start. The site is installed, so the deploy continues.");
+
+                return CommandAlias::SUCCESS;
+            }
+
             $this->components->error('Capell Cloud bootstrap failed while contacting Capell.');
 
             return CommandAlias::FAILURE;
@@ -112,66 +137,85 @@ class CloudBootstrapCommand extends Command
     }
 
     /**
-     * Force the freshly provisioned cloud admin to replace their generated
-     * bootstrap password on first login. Decoupled from the Password Policy
-     * package: enables the forced-change policy and flags the admin only when
-     * the package (settings class / users column) is actually installed, so it
-     * is a safe no-op otherwise.
+     * Flag the freshly installed admin for a password change when Capell generated their password.
+     * A password the customer chose themselves stays as it is.
      *
      * @param  array<array-key, mixed>  $bootstrap
      */
-    private function forceAdminPasswordChange(array $bootstrap): void
+    private function markInstalledAdmin(array $bootstrap): void
+    {
+        $admin = $this->bootstrapAdmin($bootstrap);
+
+        if (! $admin instanceof Model) {
+            return;
+        }
+
+        $temporary = $this->passwordIsTemporary($bootstrap);
+        resolve(TemporaryAdminPassword::class)->setPassword($admin, (string) $bootstrap['password'], $temporary);
+
+        if ($temporary) {
+            $this->components->info('The admin must choose a new password when they first sign in.');
+        }
+    }
+
+    /**
+     * Apply credentials Capell supplied again to an install that already exists, for example after an
+     * interrupted first deploy created the admin with a password nobody received. The password is only
+     * replaced while the admin has never signed in, so a password someone uses is never overwritten.
+     *
+     * @param  array<array-key, mixed>  $bootstrap
+     */
+    private function applyCredentialsToInstalledAdmin(array $bootstrap): void
+    {
+        $admin = $this->bootstrapAdmin($bootstrap);
+
+        if (! $admin instanceof Model) {
+            $this->components->warn('Capell supplied admin credentials, but no user has that email address. Nothing was changed.');
+
+            return;
+        }
+
+        $temporaryAdminPassword = resolve(TemporaryAdminPassword::class);
+
+        if (! $temporaryAdminPassword->tracksSignIns($admin) || $temporaryAdminPassword->hasSignedIn($admin)) {
+            $this->components->warn(self::SIGNED_IN_WARNING);
+
+            return;
+        }
+
+        $temporary = $this->passwordIsTemporary($bootstrap);
+
+        if (! $temporaryAdminPassword->setPasswordIfNeverSignedIn($admin, (string) $bootstrap['password'], $temporary)) {
+            // The admin signed in after we read them; their password stands.
+            $this->components->warn(self::SIGNED_IN_WARNING);
+
+            return;
+        }
+
+        $this->components->info($temporary
+            ? 'The admin password was replaced. The admin must choose a new password when they first sign in.'
+            : 'The admin password was replaced.');
+    }
+
+    /** @param  array<array-key, mixed>  $bootstrap */
+    private function passwordIsTemporary(array $bootstrap): bool
+    {
+        return filter_var($bootstrap['password_temporary'] ?? false, FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /** @param  array<array-key, mixed>  $bootstrap */
+    private function bootstrapAdmin(array $bootstrap): ?Model
     {
         $email = (string) ($bootstrap['email'] ?? $this->cloudConfigString('admin_user.email'));
-
-        if ($email === '') {
-            return;
-        }
-
-        $settingsClass = 'Capell\\PasswordPolicy\\Settings\\PasswordPolicySettings';
-
-        if (class_exists($settingsClass)) {
-            try {
-                $settings = resolve($settingsClass);
-
-                if (property_exists($settings, 'force_change_enabled')) {
-                    $settings->force_change_enabled = true;
-                    $settings->save();
-                }
-            } catch (Throwable $throwable) {
-                // Password Policy settings may not be migrated yet, which is a benign
-                // skip. Log it rather than swallowing silently so an unexpected failure
-                // (a genuine bug, not a missing migration) is still discoverable.
-                Log::warning('Capell Cloud bootstrap could not enable forced password change.', [
-                    'exception' => $throwable::class,
-                    'message' => $throwable->getMessage(),
-                ]);
-            }
-        }
-
         $userModel = config('auth.providers.users.model');
 
-        if (! is_string($userModel) || ! class_exists($userModel)) {
-            return;
+        if ($email === '' || (string) ($bootstrap['password'] ?? '') === '' || ! is_string($userModel) || ! is_a($userModel, Model::class, true)) {
+            return null;
         }
 
-        $user = new $userModel;
+        $admin = $userModel::query()->where('email', $email)->first();
 
-        if (! $user instanceof Model) {
-            return;
-        }
-
-        $table = $user->getTable();
-
-        if (! Schema::hasColumn($table, 'must_change_password')) {
-            return;
-        }
-
-        $userModel::query()
-            ->where('email', $email)
-            ->update(['must_change_password' => true]);
-
-        $this->components->info('Bootstrap admin must change password on first login.');
+        return $admin instanceof Model ? $admin : null;
     }
 
     /** @return array<array-key, mixed>|null */
