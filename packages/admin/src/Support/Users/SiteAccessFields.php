@@ -45,7 +45,7 @@ final class SiteAccessFields
      */
     public static function roleOptions(int|string|null $siteId): array
     {
-        if (! filled($siteId)) {
+        if (blank($siteId)) {
             return [];
         }
 
