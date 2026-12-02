@@ -401,7 +401,8 @@ it('keeps case-sensitive not-found addresses separate in both readers and rollup
 
 it('reads and rolls up not-found activity with a Laravel connection table prefix', function (bool $rollupFirst): void {
     // Rename this test's isolated tables before enabling Laravel's physical prefix.
-    foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+    $tables = Schema::getTableListing(schemaQualified: false);
+    foreach ($tables as $table) {
         Schema::rename($table, 'dbp_' . $table);
     }
 
@@ -431,6 +432,9 @@ it('reads and rolls up not-found activity with a Laravel connection table prefix
             ->and($reader->execute($siteIds, null, $day, $day, 1)->topNotFoundPaths)->toBe($expected['paths']);
     } finally {
         DB::connection()->setTablePrefix('');
+        foreach ($tables as $table) {
+            Schema::rename('dbp_' . $table, $table);
+        }
     }
 })->with(['readers first' => false, 'rollup first' => true]);
 
