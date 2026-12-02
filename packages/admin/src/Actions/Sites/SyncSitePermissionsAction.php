@@ -34,37 +34,7 @@ final class SyncSitePermissionsAction
 
     public function handle(User $actor, Site $site, SyncSitePermissionsData $input, ?string $confirmationToken = null): void
     {
-        $changed = DB::transaction(function () use ($actor, $site, $input, $confirmationToken): bool {
-            // Serialise this workflow even when the site currently has no assignments.
-            $site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
-            try {
-                $review = $this->review($actor, $site, $input, lock: true);
-            } catch (AuthorizationException $authorizationException) {
-                if ($confirmationToken !== null) {
-                    $this->stale();
-                }
-
-                throw $authorizationException;
-            }
-
-            if ($confirmationToken !== null) {
-                $confirmed = SitePermissionsReviewData::fromConfirmationToken($confirmationToken);
-                if (! hash_equals($review->fingerprint, $confirmed->fingerprint)) {
-                    $this->stale();
-                }
-            } elseif ($review->revocations !== []) {
-                throw ValidationException::withMessages([
-                    'assignments' => __('capell-admin::site_permissions.review_required'),
-                ]);
-            }
-
-            return $this->reconcileRows($site, $input);
-        });
-
-        if ($changed) {
-            resolve(PermissionRegistrar::class)->forgetCachedPermissions();
-            $actor->unsetRelation('roles')->unsetRelation('permissions');
-        }
+        $this->synchronise($actor, $site, static fn (): SyncSitePermissionsData => $input, $confirmationToken);
     }
 
     /**
@@ -76,21 +46,26 @@ final class SyncSitePermissionsAction
      */
     public function grant(User $actor, Site $site, User $user, array $roleIds): void
     {
-        $assignments = [];
-        foreach ($this->currentRows($site) as $row) {
-            $assignments[$row['model_id']][] = $row['role_id'];
-        }
-
         $userId = (int) $user->getKey();
-        $assignments[$userId] = [...($assignments[$userId] ?? []), ...$roleIds];
 
-        $this->handle($actor, $site, SyncSitePermissionsData::fromArray([
-            'assignments' => array_map(
-                static fn (int $memberId, array $memberRoleIds): array => ['user_id' => $memberId, 'role_ids' => $memberRoleIds],
-                array_keys($assignments),
-                array_values($assignments),
-            ),
-        ]));
+        // Current roles are read after the site lock is taken: reading them first would let a
+        // concurrent role removal be written straight back.
+        $this->synchronise($actor, $site, function () use ($site, $userId, $roleIds): SyncSitePermissionsData {
+            $assignments = [];
+            foreach ($this->currentRows($site, lock: true) as $row) {
+                $assignments[$row['model_id']][] = $row['role_id'];
+            }
+
+            $assignments[$userId] = [...($assignments[$userId] ?? []), ...$roleIds];
+
+            return SyncSitePermissionsData::fromArray([
+                'assignments' => array_map(
+                    static fn (int $memberId, array $memberRoleIds): array => ['user_id' => $memberId, 'role_ids' => $memberRoleIds],
+                    array_keys($assignments),
+                    array_values($assignments),
+                ),
+            ]);
+        });
     }
 
     public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false): SitePermissionsReviewData
@@ -188,6 +163,43 @@ final class SyncSitePermissionsAction
     public function baseline(Site $site): string
     {
         return Crypt::encryptString($this->fingerprint($this->currentRows($site)));
+    }
+
+    /** @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments. */
+    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null): void
+    {
+        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken): bool {
+            // Serialise this workflow even when the site currently has no assignments.
+            $site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
+            $input = $resolveInput();
+            try {
+                $review = $this->review($actor, $site, $input, lock: true);
+            } catch (AuthorizationException $authorizationException) {
+                if ($confirmationToken !== null) {
+                    $this->stale();
+                }
+
+                throw $authorizationException;
+            }
+
+            if ($confirmationToken !== null) {
+                $confirmed = SitePermissionsReviewData::fromConfirmationToken($confirmationToken);
+                if (! hash_equals($review->fingerprint, $confirmed->fingerprint)) {
+                    $this->stale();
+                }
+            } elseif ($review->revocations !== []) {
+                throw ValidationException::withMessages([
+                    'assignments' => __('capell-admin::site_permissions.review_required'),
+                ]);
+            }
+
+            return $this->reconcileRows($site, $input);
+        });
+
+        if ($changed) {
+            resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+            $actor->unsetRelation('roles')->unsetRelation('permissions');
+        }
     }
 
     /**
