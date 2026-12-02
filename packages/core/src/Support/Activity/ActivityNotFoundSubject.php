@@ -45,8 +45,8 @@ final class ActivityNotFoundSubject
             ->value('url');
 
         // Collation-equivalent addresses can coexist (disabled, trashed or in other languages).
-        // Use the oldest stored spelling for all of them, so lookup, upsert and rollup agree
-        // on one address without ever keeping the visitor's spelling.
+        // Use the oldest stored spelling, never the visitor's. The reader and rollup reconcile
+        // historical spellings when that row is edited or a different matching row becomes oldest.
         return is_string($url) ? $url : ActivitySource::OTHER;
     }
 }

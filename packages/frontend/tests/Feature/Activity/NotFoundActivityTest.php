@@ -298,3 +298,59 @@ it('rolls a day of not-found addresses up and reads them from the rollup once th
         ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $day, $day, 10))
         ->toBe(['total' => 2, 'paths' => [['path' => '/old-pricing', 'count' => 2]]]);
 });
+
+it('combines a completed rollup with raw requests after a stored address changes case', function (bool $removeAddress): void {
+    [$site, $domain, $page] = notFoundActivitySite();
+    $address = notFoundFormerAddress($site, $page, '/Old-Contact');
+    $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
+    $this->travelTo($day);
+    $this->get($domain->full_url . '/Old-Contact')->assertNotFound();
+
+    $this->travelTo($day->addDay());
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
+    ActivityBucket::query()->where('site_id', $site->getKey())->delete();
+    $address->update(['url' => '/old-contact']);
+    $this->get($domain->full_url . '/old-contact')->assertNotFound();
+
+    $reader = resolve(ReadActivityRangeAction::class);
+    $siteIds = [(int) $site->getKey()];
+    $combined = ['total' => 2, 'paths' => [['path' => '/old-contact', 'count' => 2]]];
+    expect($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 10))->toBe($combined)
+        ->and($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 1))->toBe($combined);
+
+    if ($removeAddress) {
+        $address->forceDelete();
+    } else {
+        // The current spelling wins even without a request under that spelling yet.
+        $address->update(['url' => '/OLD-CONTACT']);
+    }
+
+    $path = $removeAddress ? '/old-contact' : '/OLD-CONTACT';
+    $expected = ['total' => 2, 'paths' => [['path' => $path, 'count' => 2]]];
+    expect($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 10))->toBe($expected)
+        ->and($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 1))->toBe($expected)
+        ->and($reader->execute($siteIds, null, $day, $day->addDay(), 1)->topNotFoundPaths)->toBe($expected['paths']);
+
+    $this->travelTo($day->addDays(2));
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-21');
+    ActivityBucket::query()->where('site_id', $site->getKey())->delete();
+    expect($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 1))->toBe($expected);
+})->with(['current stored spelling' => false, 'most recent spelling after removal' => true]);
+
+it('merges case-edited raw buckets before the daily rollup chooses its rows', function (): void {
+    [$site, $domain, $page] = notFoundActivitySite();
+    $address = notFoundFormerAddress($site, $page, '/Old-Contact');
+    $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
+    $this->travelTo($day);
+    $this->get($domain->full_url . '/Old-Contact')->assertNotFound();
+    $this->travelTo($day->addMinutes(5));
+    $address->update(['url' => '/old-contact']);
+    $this->get($domain->full_url . '/old-contact')->assertNotFound();
+    $this->travelTo($day->addDay());
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
+
+    expect(ActivitySubjectDay::query()->where('site_id', $site->getKey())
+        ->where('subject_type', ActivityBucketSubjectEnum::NotFound)->get()
+        ->map(static fn (ActivitySubjectDay $row): array => [$row->subject_key, $row->count])->all())
+        ->toBe([['/old-contact', 2]]);
+});

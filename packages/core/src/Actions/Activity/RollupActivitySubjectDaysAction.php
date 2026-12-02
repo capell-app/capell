@@ -9,6 +9,7 @@ use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySubjectDay;
+use Capell\Core\Support\Activity\ActivityNotFoundCounts;
 use Capell\Core\Support\Activity\ActivityNotFoundSubject;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Activity\ActivitySource;
@@ -57,6 +58,7 @@ final class RollupActivitySubjectDaysAction
     {
         return hash('sha256', implode('|', [
             self::COLLECTOR_KEY,
+            ActivityNotFoundCounts::class,
             ...array_map(static fn (ActivityBucketSubjectEnum $type): string => $type->value, self::SUBJECT_TYPES),
             (string) self::MAX_SUBJECTS_PER_DAY,
             ActivitySource::OTHER,
@@ -135,7 +137,7 @@ final class RollupActivitySubjectDaysAction
         $raw = [];
 
         $rows = ActivityBucket::query()
-            ->whereIn('subject_type', $types)
+            ->whereIn('subject_type', array_values(array_diff($types, [ActivityBucketSubjectEnum::NotFound->value])))
             ->where('bucket_started_at', '>=', $start)
             ->where('bucket_started_at', '<', $end)
             ->select(['site_id', 'language', 'subject_type', 'subject_key'])
@@ -147,6 +149,19 @@ final class RollupActivitySubjectDaysAction
         foreach ($rows as $row) {
             $scope = $this->scopeKey($row);
             $raw[$scope][(string) data_get($row, 'subject_key')] = (int) data_get($row, 'total_count');
+        }
+
+        $notFound = ActivityBucket::query()
+            ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
+            ->where('bucket_started_at', '>=', $start)
+            ->where('bucket_started_at', '<', $end)
+            ->select(['site_id', 'language', 'subject_key', 'count as total_count', 'bucket_started_at as last_seen_at'])
+            ->toBase();
+
+        foreach (ActivityNotFoundCounts::query($notFound, perLanguage: true)->get() as $row) {
+            $scope = implode("\0", [(string) $row->site_id, (string) $row->language, ActivityBucketSubjectEnum::NotFound->value]);
+            $path = (string) ($row->current_path ?? $row->subject_key);
+            $raw[$scope][$path] = ($raw[$scope][$path] ?? 0) + (int) $row->total_count;
         }
 
         $storedScopes = ActivitySubjectDay::query()
@@ -189,7 +204,7 @@ final class RollupActivitySubjectDaysAction
                     'count' => $count,
                 ], array_keys($capped), $capped),
                 ['day', 'site_id', 'language', 'subject_type', 'subject_key'],
-                ['count'],
+                $type === ActivityBucketSubjectEnum::NotFound->value ? ['subject_key', 'count'] : ['count'],
             );
             $written += count($capped);
         }
