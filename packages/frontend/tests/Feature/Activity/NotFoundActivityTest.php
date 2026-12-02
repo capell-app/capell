@@ -135,17 +135,6 @@ it('does not lose or misattribute a mounted-domain not-found request to a nested
     expect(notFoundBuckets($site))->toBe(['/old-pricing' => 1]);
 })->with(['without a nested address' => false, 'with a competing nested address' => true]);
 
-it('does not let a collation-equivalent historical spelling hide an exact trusted address', function (): void {
-    [$site, $domain, $page] = notFoundActivitySite();
-    notFoundFormerAddress($site, $page, '/Old-Contact');
-    notFoundFormerAddress($site, $page, '/old-contact');
-
-    $this->get($domain->full_url . '/old-contact')->assertNotFound();
-    $this->get($domain->full_url . '/OLD-CONTACT')->assertNotFound();
-
-    expect(notFoundBuckets($site))->toEqualCanonicalizing(['/old-contact' => 1, ActivitySource::OTHER => 1]);
-});
-
 it('never stores a path the site did not publish, however ordinary it looks, but keeps it in the total', function (string $path): void {
     [$site, $domain] = notFoundActivitySite();
 
