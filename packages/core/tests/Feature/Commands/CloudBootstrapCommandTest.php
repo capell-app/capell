@@ -5,8 +5,11 @@ declare(strict_types=1);
 use Capell\Core\Console\Commands\CloudBootstrapCommand;
 use Capell\Core\Models\Site;
 use Capell\Core\Testing\Http\FakeHostAddressResolver;
+use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\Console\Command\Command;
 
@@ -176,6 +179,11 @@ it('registers an installed cloud site without rerunning the installer', function
     Http::assertSent(function (Request $request): bool {
         $payload = json_decode((string) $request->body(), true, 512, JSON_THROW_ON_ERROR);
 
+        // An installed site first asks for any admin credentials Capell holds, then registers.
+        if (($payload['bootstrap_only'] ?? false) === true) {
+            return false;
+        }
+
         return $request->method() === 'POST'
             && $request->url() === 'https://capell.app/api/v1/cloud-instances/1/register'
             && $payload['registration_token'] === str_repeat('a', 64)
@@ -216,6 +224,11 @@ it('uses cached cloud configuration without reading runtime environment values',
 
     Http::assertSent(function (Request $request): bool {
         $payload = json_decode((string) $request->body(), true, 512, JSON_THROW_ON_ERROR);
+
+        // An installed site first asks for any admin credentials Capell holds, then registers.
+        if (($payload['bootstrap_only'] ?? false) === true) {
+            return false;
+        }
 
         return $request->method() === 'POST'
             && $request->url() === 'https://capell.app/api/v1/cloud-instances/1/register'
@@ -315,6 +328,112 @@ it('fails first install when bootstrap credentials are unavailable', function ()
             && $request->url() === 'https://capell.app/api/v1/cloud-instances/1/register'
             && $payload['bootstrap_only'] === true;
     });
+});
+
+/** @param  array<string, mixed>|null  $bootstrap */
+function fakeCloudRegistration(?array $bootstrap): void
+{
+    Http::fake([
+        'https://capell.app/api/v1/cloud-instances/1/register' => Http::response([
+            'data' => [
+                'cloud_instance_id' => 1,
+                'admin_bootstrap' => $bootstrap,
+                'site_build_compatibility' => ['required' => false],
+            ],
+        ], 200),
+    ]);
+}
+
+function configureInstalledCloudSite(): void
+{
+    cloudBootstrapEnv('CAPELL_INSTALL_MODE', 'cloud');
+    cloudBootstrapEnv('CAPELL_CLOUD_REGISTRATION_URL', 'https://capell.app/api/v1/cloud-instances/1/register');
+    cloudBootstrapEnv('CAPELL_REGISTRATION_TOKEN', str_repeat('a', 64));
+    cloudBootstrapEnv('CAPELL_SITE_URL', 'https://acme.laravel.cloud');
+
+    Site::factory()->create();
+}
+
+it('replaces the password of an installed admin who has never signed in', function (): void {
+    configureInstalledCloudSite();
+    $admin = User::factory()->create(['email' => 'admin@acme.test', 'password' => 'interrupted-deploy-password']);
+    expect($admin->refresh()->first_signed_in_at)->toBeNull();
+
+    fakeCloudRegistration(['name' => 'Cloud Admin', 'email' => 'admin@acme.test', 'password' => 'regenerated-password', 'password_temporary' => true]);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('The admin password was replaced.')
+        ->assertExitCode(Command::SUCCESS);
+
+    $admin->refresh();
+
+    expect(Hash::check('regenerated-password', (string) $admin->password))->toBeTrue()
+        ->and((bool) $admin->must_change_password)->toBeTrue();
+
+    Http::assertSent(fn (Request $request): bool => (json_decode((string) $request->body(), true)['bootstrap_only'] ?? false) === true);
+});
+
+it('keeps the password of an installed admin who has signed in', function (): void {
+    configureInstalledCloudSite();
+    $admin = User::factory()->create(['email' => 'admin@acme.test', 'password' => 'password-in-use']);
+    event(new Login('web', $admin, false));
+
+    fakeCloudRegistration(['name' => 'Cloud Admin', 'email' => 'admin@acme.test', 'password' => 'regenerated-password', 'password_temporary' => true]);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('has already signed in')
+        ->assertExitCode(Command::SUCCESS);
+
+    $admin->refresh();
+
+    expect($admin->first_signed_in_at)->not->toBeNull()
+        ->and(Hash::check('password-in-use', (string) $admin->password))->toBeTrue()
+        ->and((bool) $admin->must_change_password)->toBeFalse();
+});
+
+it('does not ask a customer to change a password they chose themselves', function (): void {
+    configureInstalledCloudSite();
+    $admin = User::factory()->create(['email' => 'admin@acme.test', 'password' => 'interrupted-deploy-password']);
+
+    fakeCloudRegistration(['name' => 'Cloud Admin', 'email' => 'admin@acme.test', 'password' => 'customer-chosen-password']);
+
+    artisanCommand('capell:cloud-bootstrap')->assertExitCode(Command::SUCCESS);
+
+    $admin->refresh();
+
+    expect(Hash::check('customer-chosen-password', (string) $admin->password))->toBeTrue()
+        ->and((bool) $admin->must_change_password)->toBeFalse();
+});
+
+it('flags a freshly installed admin with a generated password for a change at first sign-in', function (): void {
+    cloudBootstrapEnv('CAPELL_INSTALL_MODE', 'cloud');
+    cloudBootstrapEnv('CAPELL_CLOUD_REGISTRATION_URL', 'https://capell.app/api/v1/cloud-instances/1/register');
+    cloudBootstrapEnv('CAPELL_REGISTRATION_TOKEN', str_repeat('a', 64));
+    cloudBootstrapEnv('CAPELL_SITE_URL', 'https://acme.laravel.cloud');
+
+    Artisan::command(
+        'capell:install {--url=} {--package-mode=} {--theme=} {--name=} {--email=} {--password=} {--clear-cache} {--install-welcome-route} {--packages=} {--spec=}',
+        function (): int {
+            $email = $this->option('email');
+            $password = $this->option('password');
+            User::factory()->create(['email' => is_string($email) ? $email : '', 'password' => is_string($password) ? $password : '']);
+            Site::factory()->create();
+
+            return Command::SUCCESS;
+        },
+    );
+
+    fakeCloudRegistration(['name' => 'Cloud Admin', 'email' => 'admin@acme.test', 'password' => 'generated-password', 'password_temporary' => true]);
+
+    artisanCommand('capell:cloud-bootstrap')
+        ->expectsOutputToContain('must choose a new password when they first sign in')
+        ->assertExitCode(Command::SUCCESS);
+
+    $admin = User::query()->where('email', 'admin@acme.test')->firstOrFail();
+
+    expect((bool) $admin->must_change_password)->toBeTrue()
+        ->and($admin->first_signed_in_at)->toBeNull()
+        ->and(Hash::check('generated-password', (string) $admin->password))->toBeTrue();
 });
 
 function cloudBootstrapEnv(string $key, string $value): void
