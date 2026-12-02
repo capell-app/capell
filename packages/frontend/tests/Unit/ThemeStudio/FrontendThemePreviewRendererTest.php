@@ -176,3 +176,49 @@ it('prepares a draft blade preview using the supplied theme domain and hydrated 
         ->and(resolve(FrontendState::class))->toEqual($before)
         ->and($response->getContent())->not->toContain('data-capell-edit')->not->toContain('signed-editor')->not->toContain('authoring');
 });
+
+it('renders an unpersisted status translation only for its own language', function (): void {
+    $language = Language::factory()->english()->create();
+    $otherLanguage = Language::factory()->create();
+    $theme = Theme::factory()->create(['key' => 'error-copy-preview']);
+    $site = Site::factory()->recycle($language)->theme($theme)->withTranslations($language)->create();
+    $layout = Layout::factory()->site($site)->create();
+    $page = Page::factory()->site($site)->layout($layout)->withTranslations($language, ['title' => 'Saved 404'], '/error-preview')->create();
+    $savedTranslation = $page->translations()->where('language_id', $language->id)->firstOrFail();
+    $otherTranslation = $savedTranslation->replicate();
+    $otherTranslation->language_id = $otherLanguage->id;
+    $otherTranslation->title = 'Other language';
+    $otherTranslation->save();
+
+    $statusTranslation = $savedTranslation->replicate();
+    $statusTranslation->title = 'Temporary 500';
+
+    $page->setRelation('translation', $statusTranslation);
+
+    $renderer = new class implements FrontendResponseRenderer
+    {
+        #[Override]
+        public function runtime(): FrontendRuntime
+        {
+            return FrontendRuntime::Blade;
+        }
+
+        #[Override]
+        public function render(FrontendRenderContextData $context): SymfonyResponse
+        {
+            return response($context->page->translation?->title ?? 'No translation');
+        }
+    };
+    resolve(FrontendResponseRendererRegistry::class)->register($renderer);
+    $preview = resolve(FrontendThemePreviewRenderer::class);
+
+    expect($preview->render($theme, $site, $page, $language)->getContent())->toBe('Temporary 500')
+        ->and($savedTranslation->fresh()?->title)->toBe('Saved 404');
+
+    $page->setRelation('translation', $statusTranslation);
+    expect($preview->render($theme, $site, $page, $otherLanguage)->getContent())->toBe('Other language');
+
+    $savedTranslation->title = 'Unsaved edit to persisted model';
+    $page->setRelation('translation', $savedTranslation);
+    expect($preview->render($theme, $site, $page, $language)->getContent())->toBe('Saved 404');
+});

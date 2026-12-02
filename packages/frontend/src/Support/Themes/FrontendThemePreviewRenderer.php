@@ -56,7 +56,13 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
         abort_unless($language instanceof Language, SymfonyResponse::HTTP_NOT_FOUND);
         abort_unless($layout instanceof Layout, SymfonyResponse::HTTP_NOT_FOUND);
 
-        $page->load([
+        // Static error pages supply a render-only copy for the requested status.
+        $suppliedTranslation = $page->relationLoaded('translation') ? $page->getRelation('translation') : null;
+        $preserveTranslation = $suppliedTranslation instanceof Translation
+            && ! $suppliedTranslation->exists
+            && $suppliedTranslation->language_id === $language->getKey();
+
+        $relations = [
             'ancestors.translations',
             'blueprint',
             'canonicalPage.pageUrls',
@@ -64,10 +70,15 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
             'pageUrl' => fn (Relation $query): Relation => $this->enabledPageUrlForLanguage($query, $language),
             'pageUrl.siteDomain',
             'pageUrls.siteDomain.language',
-            'translation' => fn (Relation $query): Relation => $this->translationForLanguage($query, $language),
-            'translation.language',
             'translations.language',
-        ]);
+        ];
+
+        if (! $preserveTranslation) {
+            $relations['translation'] = fn (Relation $query): Relation => $this->translationForLanguage($query, $language);
+        }
+
+        $page->load($relations);
+        $page->loadMissing('translation.language');
 
         $this->seedPreviewContext($theme, $site, $page, $language, $layout, $siteDomain);
         $this->registerThemeViews($theme);
