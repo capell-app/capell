@@ -93,6 +93,17 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: python3 -B scripts/guards/migration-edit-guard.py --base "$BASE_SHA"
+      - name: Test the App migration publish guard
+        run: python3 -B tests/Shell/test_app_migration_publish_guard.py
+      # The App refuses every push while a Core migration has no published copy (Core #1603, App #2867).
+      - name: Refuse a new migration without an App publish pull request
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body"
+          python3 -B scripts/guards/app-migration-publish-guard.py --base "$BASE_SHA" --body-file "$RUNNER_TEMP/pr-body"
 
   quality:
     # Always present as a required check: the scope job decides whether the
