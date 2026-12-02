@@ -29,10 +29,13 @@ use Capell\Admin\Filament\Widgets\Dashboard\RecentlyPublishedFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\SecurityAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\SiteStatsOverviewFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\UpdateAdvisoryFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ApprovalsWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PopularPagesWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RisingPagesWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\UrgentSummaryWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionActionsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionHealthFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidget;
@@ -112,6 +115,8 @@ it('orders dashboard Filament widgets by their filament sort value', function ()
         HostLoadAttentionFilamentWidget::class,
         NeedsAttentionFilamentWidget::class,
         SecurityAttentionFilamentWidget::class,
+        ApprovalsWidget::class,
+        PersonalDraftsWidget::class,
         ListPagesFilamentWidget::class,
         RecentActivityFilamentWidget::class,
         SiteStatsOverviewFilamentWidget::class,
@@ -211,6 +216,8 @@ it('falls back to filament sort values after pinned dashboard Filament widgets w
             HostLoadAttentionFilamentWidget::class,
             NeedsAttentionFilamentWidget::class,
             SecurityAttentionFilamentWidget::class,
+            ApprovalsWidget::class,
+            PersonalDraftsWidget::class,
             ListPagesFilamentWidget::class,
             RecentActivityFilamentWidget::class,
             SiteStatsOverviewFilamentWidget::class,
@@ -465,12 +472,15 @@ function assertOptionalDashboardFilamentWidgetsKeepNativeColumnSpan(array $widge
     }
 }
 
-it('opts existing dashboards into the work-first widget list only when enabled', function (): void {
+it('opts existing dashboards into the work-first layout only when enabled, while every dashboard keeps personal work', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
 
+    // The standard dashboard carries a person's own drafts and reviews but none of the work-first-only panels.
     config()->set('capell-admin.dashboard.work_first.enabled', false);
-    expect((new CapellDashboard)->getWidgets())->not->toContain(PersonalDraftsWidget::class);
+    expect((new CapellDashboard)->getWidgets())->toContain(PersonalDraftsWidget::class)
+        ->not->toContain(UrgentSummaryWidget::class)
+        ->not->toContain(AttentionWidget::class);
 
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     expect((new CapellDashboard)->getWidgets())->toContain(PersonalDraftsWidget::class)

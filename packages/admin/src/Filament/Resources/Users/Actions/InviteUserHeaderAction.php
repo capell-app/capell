@@ -8,8 +8,10 @@ use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Data\Users\UserInvitationData;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
+use Capell\Admin\Support\Users\SiteAccessFields;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
@@ -45,6 +47,14 @@ final class InviteUserHeaderAction
                     ->default(fn (): ?string => self::grantablePresets()[0]->value ?? null)
                     ->in(fn (): array => array_keys(self::presetOptions()))
                     ->required(),
+                Select::make('site_ids')
+                    ->label(__('capell-admin::invitations.form.sites'))
+                    ->helperText(__('capell-admin::invitations.form.sites_help'))
+                    ->options(fn (): array => SiteAccessFields::siteOptions())
+                    ->multiple()
+                    ->in(fn (): array => array_keys(SiteAccessFields::siteOptions()))
+                    ->placeholder(__('capell-admin::invitations.form.sites_placeholder'))
+                    ->visible(fn (): bool => SiteAccessFields::siteOptions() !== []),
             ])
             ->action(function (array $data): void {
                 $actor = self::actor();

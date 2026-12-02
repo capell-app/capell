@@ -5,7 +5,11 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Dashboard\BuildPersonalDraftsAction;
 use Capell\Admin\Contracts\Dashboard\DashboardWorkDataProvider;
 use Capell\Admin\Data\Dashboard\DashboardWorkData;
+use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Enums\DashboardRegionEnum;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ApprovalsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -162,4 +166,13 @@ it('stops an already mounted personal work provider when its class switch is dis
     config()->set('capell-admin.dashboard.work_first.widgets', [PersonalDraftsWidget::class => false]);
     $widget->call('$refresh');
     expect($provider->calls)->toBe($before)->and(PersonalDraftsWidget::canView())->toBeFalse();
+});
+
+it('leads the standard dashboard with the actors own work, not only analytics', function (): void {
+    test()->actingAsAdmin();
+    config()->set('capell-admin.dashboard.work_first.enabled', false);
+
+    expect(PersonalDraftsWidget::canView())->toBeTrue()
+        ->and(CapellAdmin::getDashboardFilamentWidgetsByRegion(DashboardEnum::Main, DashboardRegionEnum::Setup))
+        ->toContain(PersonalDraftsWidget::class, ApprovalsWidget::class);
 });

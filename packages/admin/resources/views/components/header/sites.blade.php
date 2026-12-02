@@ -40,7 +40,7 @@
         <x-slot name="trigger">
             <x-filament::button
                 :icon="Heroicon::OutlinedBuildingStorefront"
-                color="info"
+                color="gray"
                 type="button"
                 :aria-label="__('capell-admin::generic.site_switcher_label', ['site' => $currentSite?->name ?? __('capell-admin::generic.all_sites')])"
                 :class="($inSidebar ?? false) ? 'max-w-full' : null"

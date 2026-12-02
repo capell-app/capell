@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Users\ResolveUserSchemaTypeAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
+use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
 use Capell\Admin\Filament\Resources\Users\Pages\Concerns\InteractsWithUserResourceBridges;
 use Capell\Admin\Filament\Resources\Users\Schemas\UserForm;
 use Capell\Admin\Filament\Resources\Users\UserResource;
@@ -104,6 +105,14 @@ class EditUser extends EditRecord
                 }),
             $this->getCancelFormAction(),
         ];
+    }
+
+    /**
+     * @return array<int, Action>
+     */
+    protected function getBaseHeaderActions(): array
+    {
+        return [GiveSiteAccessAction::make($this->recordModel())->record($this->recordModel())];
     }
 
     private function recordModel(): Model

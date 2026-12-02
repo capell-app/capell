@@ -415,6 +415,22 @@
                 "packages/admin/src/Filament/Components/Forms/RepeaterTabs.php",
                 "packages/admin/src/Filament/Components/Forms/TranslatableFields.php"
             ]
+        },
+        {
+            "id": "admin-user-give-site-access",
+            "title": "Give site access action on the user edit page.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "UserResource/EditUser/giveSiteAccess",
+            "docsPage": "packages/admin/docs/permissions-and-approval.md",
+            "output": "packages/admin/docs/images/screenshots/admin-user-give-site-access.png",
+            "required": false,
+            "notes": "Shows owners granting a person a role on a site so they can see its pages.",
+            "covers": [
+                "packages/admin/src/Filament/Resources/Users/Actions/GiveSiteAccessAction.php",
+                "packages/admin/src/Filament/Resources/Users/Pages/EditUser.php"
+            ]
         }
     ]
 }

@@ -42,7 +42,7 @@ final class PersonalDraftsWidget extends Widget implements CapellFilamentWidgetC
     #[Override]
     public static function canView(): bool
     {
-        return self::widgetEnabled('your_work');
+        return self::widgetEnabled('your_work', requiresWorkFirst: false);
     }
 
     #[Computed]

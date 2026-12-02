@@ -129,7 +129,7 @@ final class InviteUserAction
         }
 
         /** @var Authenticatable&CanResetPassword $user */
-        $user = DB::transaction(function () use ($userModel, $invitation, $role): Model {
+        $user = DB::transaction(function () use ($userModel, $invitation, $role, $actor): Model {
             $user = new $userModel;
             $user->forceFill([
                 'name' => $invitation->name,
@@ -138,7 +138,17 @@ final class InviteUserAction
                 'password' => Hash::make(Str::random(64)),
             ])->save();
 
-            $user->assignRole($role);
+            if ($invitation->siteIds === []) {
+                $user->assignRole($role);
+            } else {
+                // Given on the chosen sites only. An account-wide role would stop applying on a site
+                // where the person holds a site role, leaving them with no pages.
+                GrantUserSiteAccessAction::run(
+                    $actor,
+                    $user,
+                    array_map(static fn (int $siteId): array => ['site_id' => $siteId, 'role_ids' => [(int) $role->getKey()]], $invitation->siteIds),
+                );
+            }
 
             // Shield admits people to the panel through this role, and its assign-on-create hook is off by default.
             GrantPanelAccessAction::run($user, $role->guard_name);

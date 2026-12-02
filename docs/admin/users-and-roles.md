@@ -12,6 +12,8 @@ Use **Invite someone** at the top of the Users list to send a link instead of se
 
 ![The invitation form on the Users list](../images/generated/admin/action-invite-user.png)
 
+Leave **Sites they can work on** empty to give the role on every site. Choose one or more sites to give it on those sites only, so the person sees pages on each.
+
 The person opens the link from their email and chooses their own password.
 
 ![The page where an invited person chooses a password](../images/generated/admin/action-accept-invitation.png)
@@ -46,8 +48,9 @@ Requests from the login page are rate limited. Each address receives at most `ca
 1. Open **Users** in the admin sidebar.
 2. Click the create action.
 3. Fill **Name**, **Email**, and set a **Password** (and **Password confirmation**).
-4. Assign one or more **Roles**.
-5. Save. The user can now sign in to the admin panel (`/admin` by default; see [Admin domain and path](admin-domain.md)).
+4. Tick the **Roles** the person needs. Each role shows what it allows. These roles apply across the whole account.
+5. Under **Site access**, choose the sites this person can work on and the roles they hold there. Skip this to give access later.
+6. Save. The user can now sign in to the admin panel (`/admin` by default; see [Admin domain and path](admin-domain.md)).
 
 ## Change a user's password
 
@@ -68,7 +71,11 @@ Roles are scoped per site. To make someone an editor on just one site:
 2. Click **Manage site permissions**.
 3. Add the user and assign their role for this site.
 
+You can also open a user and choose **Give site access** to add roles on any site you manage, or add a site while creating the user.
+
 The same person can hold a different role on each site, or none.
+
+A role held account-wide (set on the user's own **Roles** field) stops applying on a site where that person has a site role. Capell scopes page permissions to the site being worked on, so give the person every role they need on that site, for example **Editor** as well as **Workspace editor**. Capell warns you when a grant would leave an account-wide role behind.
 
 ## Restrict a page type to certain roles
 

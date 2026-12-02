@@ -11,6 +11,11 @@
                     @forelse ($review->{$kind} as $change)
                         <li>
                             {{ $kind === 'additions' ? __('capell-admin::site_permissions.grant', ['user' => $change->userName, 'role' => $change->roleName]) : __('capell-admin::site_permissions.revoke', ['user' => $change->userName, 'role' => $change->roleName]) }}
+                            @if ($kind === 'additions' && $change->accountWideRoles !== [])
+                                <em
+                                    >{{ __('capell-admin::site_permissions.account_wide_review', ['user' => $change->userName, 'roles' => collect($change->accountWideRoles)->map(\Capell\Admin\Support\Users\RoleLabel::label(...))->implode(', ')]) }}</em
+                                >
+                            @endif
                             @if ($change->losesSiteAccess)
                                 <strong
                                     >{{ $change->isActor ? __('capell-admin::site_permissions.own_access_lost') : __('capell-admin::site_permissions.access_lost') }}</strong

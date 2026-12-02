@@ -275,6 +275,14 @@ final class SiteAccessQueryAllowList
                 // This is a LanguageSelect query returning global language definitions only; its site predicate exposes no site content or count.
                 'getFormSchema|$query->whereHas(\'sites\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(' . TableName::class . '::resolve(\'sites\') . \'.id\', $siteId))',
             ],
+            'packages/admin/src/Actions/Users/GrantUserSiteAccessAction.php' => [
+                // The site is only looked up by id so SyncSitePermissionsAction::grant() can authorise the actor for it; a site the actor cannot manage is refused there and nothing is changed.
+                'handle|' . Site::class . '::query()->find((int) $grant[\'site_id\'])',
+            ],
+            'packages/admin/src/Support/Users/AccountWideRoles.php' => [
+                // Reads only role names assigned with no site (team) value; this is the account-wide role list, not site content.
+                'namesForUser|' . DB::class . '::table($pivot)->join($roles, $roles . \'.id\', \'=\', $pivot . \'.role_id\')->whereIn($pivot . \'.model_type\', array_values(array_unique([$user::class, $user->getMorphClass()])))->where($pivot . \'.model_id\', $user->getKey())->whereNull($pivot . \'.\' . $team)->pluck($roles . \'.name\')->all()',
+            ],
         ];
     }
 }

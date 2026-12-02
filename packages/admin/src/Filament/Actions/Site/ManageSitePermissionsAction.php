@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Actions\Site;
 use Capell\Admin\Actions\Sites\SyncSitePermissionsAction;
 use Capell\Admin\Data\SitePermissions\SitePermissionsReviewData;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
+use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Models\Site;
 use Closure;
@@ -233,7 +234,7 @@ final class ManageSitePermissionsAction extends Action
             ->orderBy('name')
             ->pluck('name', 'id')
             ->mapWithKeys(fn (string $name, mixed $roleId): array => [
-                (int) $roleId => $name,
+                (int) $roleId => RoleLabel::option($name),
             ])
             ->all();
     }

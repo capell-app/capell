@@ -15,5 +15,7 @@ final class SitePermissionChangeData extends Data
         public string $roleName,
         public bool $losesSiteAccess = false,
         public bool $isActor = false,
+        /** @var list<string> Stored names of account-wide roles that stop applying here once this grant lands. */
+        public array $accountWideRoles = [],
     ) {}
 }
