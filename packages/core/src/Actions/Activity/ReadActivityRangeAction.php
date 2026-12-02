@@ -28,7 +28,8 @@ use InvalidArgumentException;
 
 /**
  * Reads what Core's counter recorded for some sites over a range of whole UTC days: page views,
- * clicks, the top and trending pages, the top clicks, where visits came from, and visitor-days.
+ * clicks, the top and trending pages, the top clicks, where visits came from, visitor-days, and
+ * the paths answered with the not-found page.
  * This is the one reader for those figures, so the dashboard and any package that reports them
  * show the same numbers.
  *
@@ -67,6 +68,7 @@ final readonly class ReadActivityRangeAction
             ? []
             : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), $pageScopes);
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
+        $notFound = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::NotFound, $firstDay, $lastDay);
 
         return new ActivityRangeData(
             firstDay: $firstDay->toDateString(),
@@ -80,7 +82,31 @@ final readonly class ReadActivityRangeAction
             trendingPages: $this->trendingPages($pages, $previousPages, $uncountedBefore, $limit),
             topClicks: $this->topClicks($clicks, $limit),
             topSources: $this->topSources($siteIds, $language, $firstDay, $lastDay, $limit),
+            notFound: array_sum($notFound),
+            topNotFoundPaths: $this->topNotFound($notFound, $limit),
         );
+    }
+
+    /**
+     * The requested paths the sites answered with their not-found page over the days, most
+     * requested first, and the total. Paths kept back for privacy or over the cardinality cap
+     * count under {@see ActivitySource::OTHER}, which is left out of the list but kept in the
+     * total.
+     *
+     * @param  list<int>  $siteIds
+     * @return array{total: int, paths: list<array{path: string, count: int}>}
+     */
+    public function notFoundPaths(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, int $limit): array
+    {
+        $firstDay = $firstDay->utc()->startOfDay();
+        $lastDay = $lastDay->utc()->startOfDay();
+
+        throw_if($lastDay->lessThan($firstDay), InvalidArgumentException::class, 'The activity range must end on or after its first day.');
+        throw_if($limit < 1, InvalidArgumentException::class, 'The activity range limit must be at least 1.');
+
+        $counts = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::NotFound, $firstDay, $lastDay);
+
+        return ['total' => array_sum($counts), 'paths' => $this->topNotFound($counts, $limit)];
     }
 
     /**
@@ -147,6 +173,22 @@ final readonly class ReadActivityRangeAction
     private static function scope(object $row): string
     {
         return data_get($row, 'site_id') . "\0" . data_get($row, 'language');
+    }
+
+    /**
+     * @param  array<string, int>  $counts  busiest first
+     * @return list<array{path: string, count: int}>
+     */
+    private function topNotFound(array $counts, int $limit): array
+    {
+        unset($counts[ActivitySource::OTHER]);
+        $top = array_slice($counts, 0, $limit, true);
+
+        return array_map(
+            static fn (string|int $path, int $count): array => ['path' => (string) $path, 'count' => $count],
+            array_keys($top),
+            array_values($top),
+        );
     }
 
     /**

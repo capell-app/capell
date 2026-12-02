@@ -9,6 +9,7 @@ use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Enums\Metrics\MetricCollectionRunStatus;
 use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySubjectDay;
+use Capell\Core\Support\Activity\ActivityNotFoundSubject;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Activity\ActivitySource;
 use Carbon\CarbonImmutable;
@@ -22,7 +23,8 @@ use Throwable;
  * click name, so the top pages, trending pages and top clicks can cover a year while the raw
  * buckets are kept for a few days at most.
  *
- * What is kept is allow-listed. Page views and click names are kept. A search term is free text
+ * What is kept is allow-listed. Page views, click names and not-found paths are kept (a
+ * not-found path has already passed {@see ActivityNotFoundSubject}). A search term is free text
  * a visitor typed and may hold personal data, so it never outlives the raw buckets.
  *
  * Each site, language and kind keeps at most {@see self::MAX_SUBJECTS_PER_DAY} names a day, the
@@ -43,7 +45,7 @@ final class RollupActivitySubjectDaysAction
     public const int MAX_SUBJECTS_PER_DAY = ActivitySource::MAX_NAMES_PER_DAY;
 
     /** @var list<ActivityBucketSubjectEnum> */
-    public const array SUBJECT_TYPES = [ActivityBucketSubjectEnum::PageView, ActivityBucketSubjectEnum::Click];
+    public const array SUBJECT_TYPES = [ActivityBucketSubjectEnum::PageView, ActivityBucketSubjectEnum::Click, ActivityBucketSubjectEnum::NotFound];
 
     public function __construct(
         private readonly StoreMetricCollectionRunAction $storeRun,

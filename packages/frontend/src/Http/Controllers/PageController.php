@@ -7,8 +7,11 @@ namespace Capell\Frontend\Http\Controllers;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\FrontendRuntime;
 use Capell\Core\Enums\PageTypeEnum;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
 use Capell\Core\ThemeStudio\Exceptions\ThemeNotFoundException;
 use Capell\Frontend\Actions\PrepareFrontendRenderAction;
+use Capell\Frontend\Actions\RecordNotFoundRequestAction;
 use Capell\Frontend\Actions\RenderFallbackPublicViewAction;
 use Capell\Frontend\Actions\RenderFrontendUnavailableResponseAction;
 use Capell\Frontend\Actions\ResolveSystemPageAction;
@@ -36,6 +39,10 @@ class PageController extends BaseController
         $page = $context->page();
 
         if ($page !== null) {
+            if ($context->isError()) {
+                $this->countNotFound($context);
+            }
+
             return $this->renderFrontendResponse(
                 $context,
                 new FrontendRenderContextData(
@@ -52,6 +59,8 @@ class PageController extends BaseController
 
         $site = $context->site();
         $language = $context->language();
+
+        $this->countNotFound($context);
 
         if ($site !== null && $language !== null) {
             $errorPage = ResolveSystemPageAction::run(PageTypeEnum::NotFound->value, $site, $language);
@@ -81,6 +90,17 @@ class PageController extends BaseController
         }
 
         return response()->noContent(404);
+    }
+
+    /** Counts the not-found answer in Core's activity buckets when the site and language are known. */
+    private function countNotFound(FrontendContextReader $context): void
+    {
+        $site = $context->site();
+        $language = $context->language();
+
+        if ($site instanceof Site && $language instanceof Language) {
+            resolve(RecordNotFoundRequestAction::class)->execute(request(), $site, $language);
+        }
     }
 
     /**
