@@ -401,7 +401,8 @@ it('keeps case-sensitive not-found addresses separate in both readers and rollup
 
 it('reads and rolls up not-found activity with a Laravel connection table prefix', function (bool $rollupFirst): void {
     // Rename this test's isolated tables before enabling Laravel's physical prefix.
-    $tables = Schema::getTableListing(schemaQualified: false);
+    $schema = DB::connection()->getDriverName() === 'sqlite' ? 'main' : DB::connection()->getDatabaseName();
+    $tables = Schema::getTableListing(schema: $schema, schemaQualified: false);
     foreach ($tables as $table) {
         Schema::rename($table, 'dbp_' . $table);
     }
