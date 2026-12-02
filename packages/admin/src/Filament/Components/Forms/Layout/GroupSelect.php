@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Layout;
 
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Core\Enums\LayoutGroupEnum;
 use Capell\Core\Models\Layout;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -15,6 +16,8 @@ use Illuminate\Validation\Rules\Unique;
 
 class GroupSelect extends Select
 {
+    use OmitsRequiredDescriptionWhenFilled;
+
     protected function setUp(): void
     {
         parent::setUp();

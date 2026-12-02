@@ -43,6 +43,8 @@ class UsersTable implements TableConfigurator
         $scopedRoleIds = null;
         // Hosts may keep their own users table without Laravel's email_verified_at column.
         $hasEmailVerifiedAt = self::usersTableHasColumn($table, 'email_verified_at');
+        // Bio is a Capell column; a host's own users table may not have it, and searching it would fail.
+        $hasBio = self::usersTableHasColumn($table, 'bio');
 
         return $table
             ->columns([
@@ -58,12 +60,14 @@ class UsersTable implements TableConfigurator
                     ->searchable()
                     ->url(fn (string $state): string => 'mailto:' . $state)
                     ->toggleable(isToggledHiddenByDefault: true),
-                TextColumn::make('bio')
-                    ->label(__('capell-admin::table.biography'))
-                    ->searchable()
-                    ->limit()
-                    ->formatStateUsing(static fn (?string $state): string => strip_tags((string) $state))
-                    ->toggleable(isToggledHiddenByDefault: true),
+                ...($hasBio ? [
+                    TextColumn::make('bio')
+                        ->label(__('capell-admin::table.biography'))
+                        ->searchable()
+                        ->limit()
+                        ->formatStateUsing(static fn (?string $state): string => strip_tags((string) $state))
+                        ->toggleable(isToggledHiddenByDefault: true),
+                ] : []),
                 ...($hasEmailVerifiedAt ? [
                     DateColumn::make('email_verified_at')
                         ->label(__('capell-admin::table.email_verified_at'))

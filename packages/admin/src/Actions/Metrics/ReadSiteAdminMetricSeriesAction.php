@@ -49,12 +49,7 @@ final class ReadSiteAdminMetricSeriesAction
      */
     public function handle(Authenticatable $actor): array
     {
-        Gate::forUser($actor)->authorize(self::Permission);
-        throw_unless(
-            SiteAccess::forActor($actor)->isGlobal(),
-            AuthorizationException::class,
-            'Global metrics require a global administrator.',
-        );
+        $this->authorizeActor($actor);
 
         $to = CarbonImmutable::now('UTC')->startOfDay();
         $from = $to->subDays(29);
@@ -74,6 +69,26 @@ final class ReadSiteAdminMetricSeriesAction
                 series: $this->readMetricSeries->execute($definition, $from, $to, $context, $authorizer),
             ))
             ->all());
+    }
+
+    /**
+     * Whether any metric this page can show is registered, without reading a single data point.
+     */
+    public function hasDefinitions(Authenticatable $actor): bool
+    {
+        $this->authorizeActor($actor);
+
+        return $this->definitions()->isNotEmpty();
+    }
+
+    private function authorizeActor(Authenticatable $actor): void
+    {
+        Gate::forUser($actor)->authorize(self::Permission);
+        throw_unless(
+            SiteAccess::forActor($actor)->isGlobal(),
+            AuthorizationException::class,
+            'Global metrics require a global administrator.',
+        );
     }
 
     /**

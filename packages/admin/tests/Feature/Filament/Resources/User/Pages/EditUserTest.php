@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Models\AdminNotificationSubscription;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Admin\Tests\Fixtures\Users\EditHostMember;
+use Capell\Admin\Tests\Fixtures\Users\HostMember;
 use Capell\Admin\Tests\Support\SiteScopedUserFactory;
 use Capell\Core\Database\Factories\UserFactory;
 use Capell\Core\Models\Language;
@@ -14,7 +16,9 @@ use Capell\Tests\Fixtures\Models\UserWithoutMedia;
 use Capell\Tests\Fixtures\Policies\UserPolicy;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -225,4 +229,41 @@ it('does not resolve a foreign site user for editing despite host policy update 
     expect(Gate::allows('update', $foreign))->toBeTrue();
 
     Livewire::test(EditUser::class, ['record' => $foreign->getKey()])->assertNotFound();
+});
+
+it('saves a host replacement users resource member whose table has no bio column', function (): void {
+    Schema::create('host_members', function ($table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email')->unique();
+        $table->string('password')->nullable();
+        $table->timestamp('email_verified_at')->nullable();
+        $table->rememberToken();
+        $table->timestamps();
+    });
+    $morphMap = Relation::morphMap();
+    $queries = [];
+    DB::listen(function ($query) use (&$queries): void {
+        $queries[] = $query->sql;
+    });
+
+    try {
+        Relation::morphMap(['host_member' => HostMember::class]);
+        $member = HostMember::query()->create(['name' => 'Wrenfield', 'email' => 'wrenfield@example.test']);
+
+        Livewire::test(EditHostMember::class, ['record' => $member->getRouteKey()])
+            ->assertSuccessful()
+            ->assertFormFieldDoesNotExist('bio')
+            ->assertFormFieldDoesNotExist('preferred_admin_language_id')
+            ->fillForm(['name' => 'Wrenfield Ashby'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        expect($member->refresh()->name)->toBe('Wrenfield Ashby')
+            // SQLite reads an unknown double-quoted identifier as a string, so assert on the SQL.
+            ->and(collect($queries)->filter(fn (string $sql): bool => preg_match('/\bbio\b/', $sql) === 1)->all())->toBe([]);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+        Schema::drop('host_members');
+    }
 });

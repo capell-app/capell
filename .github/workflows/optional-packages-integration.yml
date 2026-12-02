@@ -1,0 +1,84 @@
+name: Optional packages integration
+
+# Runs the integration tests that exercise real optional packages (Navigation, Layout Builder,
+# Block Library, Form Builder) from a capell-packages main checkout. Without those packages the
+# tests skip, so the ordinary suites never prove them; --fail-on-skipped makes a skip a failure here.
+# Run locally: CAPELL_PACKAGES_ROOT=<capell-packages checkout> php -d auto_prepend_file=scripts/optional-packages-autoload.php vendor/bin/pest tests/Integration/Feature/GuidedSetupPackagesTest.php --fail-on-skipped
+
+on:
+  # Every PR: views, migrations, dependencies and the test harness all reach this test.
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: optional-packages-integration-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  optional-packages:
+    # No Dependabot exclusion: ACCESS_TOKEN is also a Dependabot secret, so dependency updates are covered.
+    name: Guided setup with optional packages
+    runs-on: ubuntu-latest
+    # A hang ceiling only, never a speed assertion.
+    timeout-minutes: 20
+    env:
+      CACHE_STORE: array
+      PAO_DISABLE: 1
+    steps:
+      # A pull request from a fork gets no secrets, so it cannot check out the private companion
+      # packages. Such a PR passes with a notice instead of failing every outside contributor; the
+      # job still runs for same-repository PRs, the merge queue, main and the nightly schedule,
+      # where a missing secret fails the checkout below.
+      - name: Decide whether this run can reach the companion packages
+        id: scope
+        env:
+          IS_FORK_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          if [ "$IS_FORK_PR" = "true" ]; then
+            echo "::notice title=Optional packages integration skipped::Pull requests from forks cannot read the private capell-packages repository. A maintainer's merge queue run executes this job before the change lands."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Checkout companion packages
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: capell-app/capell-packages
+          ref: main
+          token: ${{ secrets.ACCESS_TOKEN }}
+          path: companion-packages
+          persist-credentials: false
+      - name: Setup PHP
+        if: steps.scope.outputs.run == 'true'
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, fileinfo, gd, intl, json, libxml, mbstring, pdo_sqlite, simplexml, sqlite3, zip
+          tools: composer:v2
+          coverage: none
+      - name: Install PHP dependencies
+        if: steps.scope.outputs.run == 'true'
+        run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+      - name: Prepare the PHP autoloader
+        if: steps.scope.outputs.run == 'true'
+        run: composer dump-autoload --no-interaction
+      - name: Run the optional package integration tests
+        if: steps.scope.outputs.run == 'true'
+        env:
+          CAPELL_PACKAGES_ROOT: ${{ github.workspace }}/companion-packages
+        run: php -d auto_prepend_file=scripts/optional-packages-autoload.php vendor/bin/pest tests/Integration/Feature/GuidedSetupPackagesTest.php --configuration=phpunit.xml --fail-on-skipped

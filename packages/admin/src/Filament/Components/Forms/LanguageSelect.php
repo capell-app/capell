@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Actions\SetupSiteLanguageAction;
+use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Admin\Filament\Resources\Languages\Schemas\LanguageForm;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
@@ -24,6 +25,8 @@ use Override;
 
 class LanguageSelect extends Select
 {
+    use OmitsRequiredDescriptionWhenFilled;
+
     protected string $optionKey = 'id';
 
     protected string $optionLabel = 'name';

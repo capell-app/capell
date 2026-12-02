@@ -229,7 +229,6 @@ return [
         'home',
         'error_404',
         'maintenance',
-        'welcome',
     ],
 
     'sitemap' => [

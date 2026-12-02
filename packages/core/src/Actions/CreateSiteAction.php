@@ -42,6 +42,8 @@ class CreateSiteAction
         $theme = $this->resolveTheme($theme);
         $type = $this->resolveSiteType();
 
+        $contactEmail = $this->contactEmail();
+
         /** @var Site $site */
         $site = $siteModel::query()->create([
             'name' => $name,
@@ -50,7 +52,8 @@ class CreateSiteAction
             'blueprint_id' => $type->id,
             'theme_id' => $theme->id,
             'meta' => [
-                'email' => config('mail.from.address'),
+                // The framework's unconfigured sender is a placeholder, not a contact address to publish in the footer.
+                ...($contactEmail === null ? [] : ['email' => $contactEmail]),
                 'mail' => [
                     'use_site_logo' => true,
                 ],
@@ -187,5 +190,16 @@ class CreateSiteAction
         }
 
         return resolve(BlueprintCreator::class)->createSiteType();
+    }
+
+    private function contactEmail(): ?string
+    {
+        $address = config('mail.from.address');
+
+        if (! is_string($address) || filter_var($address, FILTER_VALIDATE_EMAIL) === false) {
+            return null;
+        }
+
+        return strtolower(substr(strrchr($address, '@') ?: '', 1)) === 'example.com' ? null : $address;
     }
 }

@@ -33,3 +33,15 @@ it('creates the welcome landing page', function (): void {
 
     expect($welcome)->not->toBeNull();
 });
+
+it('leaves the members welcome landing page out of the default pages a new site gets', function (): void {
+    $site = Site::factory()->createOne();
+    $language = Language::factory()->createOne();
+
+    CreateDefaultPagesAction::run($site, $language->newCollection([$language]));
+
+    $slugs = Page::query()->where('site_id', $site->id)->with('translations')->get()
+        ->map(fn (Page $page): mixed => $page->translations->first()?->meta['slug'] ?? null)->all();
+
+    expect($slugs)->toContain('/')->not->toContain('welcome');
+});
