@@ -24,6 +24,7 @@ use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
@@ -69,7 +70,7 @@ final readonly class ReadActivityRangeAction
             ? []
             : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), $pageScopes);
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
-        $notFound = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::NotFound, $firstDay, $lastDay);
+        $notFound = $this->notFoundCounts($siteIds, $language, $firstDay, $lastDay, $limit);
 
         return new ActivityRangeData(
             firstDay: $firstDay->toDateString(),
@@ -83,8 +84,8 @@ final readonly class ReadActivityRangeAction
             trendingPages: $this->trendingPages($pages, $previousPages, $uncountedBefore, $limit),
             topClicks: $this->topClicks($clicks, $limit),
             topSources: $this->topSources($siteIds, $language, $firstDay, $lastDay, $limit),
-            notFound: array_sum($notFound),
-            topNotFoundPaths: $this->topNotFound($notFound, $limit),
+            notFound: $notFound['total'],
+            topNotFoundPaths: $notFound['paths'],
         );
     }
 
@@ -105,9 +106,7 @@ final readonly class ReadActivityRangeAction
         throw_if($lastDay->lessThan($firstDay), InvalidArgumentException::class, 'The activity range must end on or after its first day.');
         throw_if($limit < 1, InvalidArgumentException::class, 'The activity range limit must be at least 1.');
 
-        $counts = $this->subjectCounts($siteIds, $language, ActivityBucketSubjectEnum::NotFound, $firstDay, $lastDay);
-
-        return ['total' => array_sum($counts), 'paths' => $this->topNotFound($counts, $limit)];
+        return $this->notFoundCounts($siteIds, $language, $firstDay, $lastDay, $limit);
     }
 
     /**
@@ -177,22 +176,6 @@ final readonly class ReadActivityRangeAction
     }
 
     /**
-     * @param  array<string, int>  $counts  busiest first
-     * @return list<array{path: string, count: int}>
-     */
-    private function topNotFound(array $counts, int $limit): array
-    {
-        unset($counts[ActivitySource::OTHER]);
-        $top = array_slice($counts, 0, $limit, true);
-
-        return array_map(
-            static fn (string|int $path, int $count): array => ['path' => (string) $path, 'count' => $count],
-            array_keys($top),
-            array_values($top),
-        );
-    }
-
-    /**
      * Each page's or click name's count over the days, busiest first.
      *
      * @param  list<int>  $siteIds
@@ -200,10 +183,6 @@ final readonly class ReadActivityRangeAction
      */
     private function subjectCounts(array $siteIds, ?string $language, ActivityBucketSubjectEnum $type, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
-        if ($type === ActivityBucketSubjectEnum::NotFound) {
-            return $this->notFoundCounts($siteIds, $language, $firstDay, $lastDay);
-        }
-
         return $this->scopedSubjectCounts($siteIds, $language, $type, $firstDay, $lastDay)['counts'];
     }
 
@@ -211,9 +190,9 @@ final readonly class ReadActivityRangeAction
      * Merge completed days and raw intervals before choosing display spellings and ranking.
      *
      * @param  list<int>  $siteIds
-     * @return array<string, int>
+     * @return array{total: int, paths: list<array{path: string, count: int}>}
      */
-    private function notFoundCounts(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    private function notFoundCounts(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, int $limit): array
     {
         $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
         $rows = ActivitySubjectDay::query()
@@ -221,7 +200,7 @@ final readonly class ReadActivityRangeAction
             ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
             ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
             ->whereIn('day', $rolledUp)
-            ->select(['site_id', 'language', 'subject_key', 'count as total_count', 'day as last_seen_at'])
+            ->select(['site_id', 'language', 'subject_key', 'count as total_count'])
             ->toBase();
 
         foreach ($this->rawIntervals($firstDay, $lastDay, $rolledUp) as [$start, $end]) {
@@ -231,20 +210,30 @@ final readonly class ReadActivityRangeAction
                 ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
                 ->where('bucket_started_at', '>=', $start)
                 ->where('bucket_started_at', '<', $end)
-                ->select(['site_id', 'language', 'subject_key', 'count as total_count', 'bucket_started_at as last_seen_at'])
+                ->select(['site_id', 'language', 'subject_key', 'count as total_count'])
                 ->toBase());
         }
 
-        $counts = [];
+        $counts = ActivityNotFoundCounts::query($rows);
+        $ranked = $rows->newQuery()->fromSub($counts, 'counts')
+            ->select(['subject_key', 'total_count'])
+            ->selectRaw('SUM(total_count) OVER () AS range_total')
+            // Other contributes to the total but never consumes a named path's place.
+            ->selectRaw('ROW_NUMBER() OVER (ORDER BY CASE WHEN subject_key = ? THEN 1 ELSE 0 END, total_count DESC, subject_key) AS path_rank', [ActivitySource::OTHER]);
+        $top = $rows->newQuery()->fromSub($ranked, 'ranked')
+            ->where(fn (QueryBuilder $query): QueryBuilder => $query->where('path_rank', '<=', $limit)->orWhere('subject_key', ActivitySource::OTHER))
+            ->orderBy('path_rank')
+            ->limit($limit + 1)
+            ->get();
+        $paths = [];
 
-        foreach (ActivityNotFoundCounts::query($rows)->get() as $row) {
-            $path = (string) ($row->current_path ?? $row->subject_key);
-            $counts[$path] = ($counts[$path] ?? 0) + (int) $row->total_count;
+        foreach ($top as $row) {
+            if ($row->subject_key !== ActivitySource::OTHER) {
+                $paths[] = ['path' => (string) $row->subject_key, 'count' => (int) $row->total_count];
+            }
         }
 
-        uksort($counts, static fn (string|int $a, string|int $b): int => [$counts[$b], (string) $a] <=> [$counts[$a], (string) $b]);
-
-        return $counts;
+        return ['total' => (int) ($top->first()->range_total ?? 0), 'paths' => $paths];
     }
 
     /**

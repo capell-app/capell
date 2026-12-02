@@ -155,13 +155,13 @@ final class RollupActivitySubjectDaysAction
             ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
             ->where('bucket_started_at', '>=', $start)
             ->where('bucket_started_at', '<', $end)
-            ->select(['site_id', 'language', 'subject_key', 'count as total_count', 'bucket_started_at as last_seen_at'])
+            ->select(['site_id', 'language', 'subject_key', 'count as total_count'])
             ->toBase();
 
         foreach (ActivityNotFoundCounts::query($notFound, perLanguage: true)->get() as $row) {
             $scope = implode("\0", [(string) $row->site_id, (string) $row->language, ActivityBucketSubjectEnum::NotFound->value]);
-            $path = (string) ($row->current_path ?? $row->subject_key);
-            $raw[$scope][$path] = ($raw[$scope][$path] ?? 0) + (int) $row->total_count;
+            $path = (string) $row->subject_key;
+            $raw[$scope][$path] = (int) $row->total_count;
         }
 
         $storedScopes = ActivitySubjectDay::query()

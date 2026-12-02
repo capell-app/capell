@@ -20,8 +20,11 @@ use Capell\Core\Support\Activity\ActivityNotFoundSubject;
 use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Frontend\Settings\FrontendSettings;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Schema;
 
 beforeEach(function (): void {
     config([
@@ -70,6 +73,16 @@ function notFoundBuckets(Site $site): array
         ->pluck('count', 'subject_key')
         ->map(static fn (mixed $count): int => (int) $count)
         ->all();
+}
+
+/** Give the SQLite fixtures the case-insensitive identity used by MariaDB's default. */
+function notFoundNoCaseColumns(): void
+{
+    foreach ([[new PageUrl, 'url'], [new ActivityBucket, 'subject_key'], [new ActivitySubjectDay, 'subject_key']] as [$model, $column]) {
+        Schema::table($model->getTable(), function (Blueprint $table) use ($column): void {
+            $table->string($column, 191)->collation('NOCASE')->change();
+        });
+    }
 }
 
 function notFoundConsentProvider(ConsentDecision $decision): ConsentDecisionProvider
@@ -300,6 +313,7 @@ it('rolls a day of not-found addresses up and reads them from the rollup once th
 });
 
 it('combines a completed rollup with raw requests after a stored address changes case', function (bool $removeAddress): void {
+    notFoundNoCaseColumns();
     [$site, $domain, $page] = notFoundActivitySite();
     $address = notFoundFormerAddress($site, $page, '/Old-Contact');
     $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
@@ -325,7 +339,7 @@ it('combines a completed rollup with raw requests after a stored address changes
         $address->update(['url' => '/OLD-CONTACT']);
     }
 
-    $path = $removeAddress ? '/old-contact' : '/OLD-CONTACT';
+    $path = $removeAddress ? '/Old-Contact' : '/OLD-CONTACT';
     $expected = ['total' => 2, 'paths' => [['path' => $path, 'count' => 2]]];
     expect($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 10))->toBe($expected)
         ->and($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 1))->toBe($expected)
@@ -335,9 +349,10 @@ it('combines a completed rollup with raw requests after a stored address changes
     resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-21');
     ActivityBucket::query()->where('site_id', $site->getKey())->delete();
     expect($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 1))->toBe($expected);
-})->with(['current stored spelling' => false, 'most recent spelling after removal' => true]);
+})->with(['current stored spelling' => false, 'SQL minimum spelling after removal' => true]);
 
 it('merges case-edited raw buckets before the daily rollup chooses its rows', function (): void {
+    notFoundNoCaseColumns();
     [$site, $domain, $page] = notFoundActivitySite();
     $address = notFoundFormerAddress($site, $page, '/Old-Contact');
     $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
@@ -353,4 +368,91 @@ it('merges case-edited raw buckets before the daily rollup chooses its rows', fu
         ->where('subject_type', ActivityBucketSubjectEnum::NotFound)->get()
         ->map(static fn (ActivitySubjectDay $row): array => [$row->subject_key, $row->count])->all())
         ->toBe([['/old-contact', 2]]);
+});
+
+it('keeps case-sensitive not-found addresses separate in both readers and rollup', function (): void {
+    [$site, , $page] = notFoundActivitySite();
+    notFoundFormerAddress($site, $page, '/A');
+    notFoundFormerAddress($site, $page, '/a');
+    $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
+    $this->travelTo($day);
+    $record = resolve(RecordNotFoundActivityAction::class);
+    $record->execute($site, 'en', '/A');
+    $record->execute($site, 'en', '/a');
+    $record->execute($site, 'en', '/a');
+
+    $reader = resolve(ReadActivityRangeAction::class);
+    $siteIds = [(int) $site->getKey()];
+    $expected = ['total' => 3, 'paths' => [['path' => '/a', 'count' => 2], ['path' => '/A', 'count' => 1]]];
+    expect($reader->notFoundPaths($siteIds, null, $day, $day, 10))->toBe($expected)
+        ->and($reader->execute($siteIds, null, $day, $day, 10)->topNotFoundPaths)->toBe($expected['paths']);
+
+    $this->travelTo($day->addDay());
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
+    expect(ActivitySubjectDay::query()->where('site_id', $site->getKey())->where('subject_type', ActivityBucketSubjectEnum::NotFound)
+        ->orderBy('subject_key')->pluck('count', 'subject_key')->all())->toBe(['/A' => 1, '/a' => 2]);
+    ActivityBucket::query()->where('site_id', $site->getKey())->delete();
+    expect($reader->notFoundPaths($siteIds, null, $day, $day, 10))->toBe($expected);
+});
+
+it('reads and rolls up not-found activity with a Laravel connection table prefix', function (bool $rollupFirst): void {
+    // Rename this test's isolated SQLite tables before enabling Laravel's physical prefix.
+    foreach (Schema::getTableListing(schemaQualified: false) as $table) {
+        Schema::rename($table, 'dbp_' . $table);
+    }
+
+    DB::connection()->setTablePrefix('dbp_');
+    try {
+        [$site, , $page] = notFoundActivitySite();
+        notFoundFormerAddress($site, $page, '/old-pricing');
+        $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
+        $this->travelTo($day);
+        resolve(RecordNotFoundActivityAction::class)->execute($site, 'en', '/old-pricing');
+        $reader = resolve(ReadActivityRangeAction::class);
+        $siteIds = [(int) $site->getKey()];
+        $expected = ['total' => 1, 'paths' => [['path' => '/old-pricing', 'count' => 1]]];
+        if ($rollupFirst) {
+            $this->travelTo($day->addDay());
+            resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
+        }
+
+        expect($reader->notFoundPaths($siteIds, null, $day, $day, 1))->toBe($expected)
+            ->and($reader->execute($siteIds, null, $day, $day, 1)->topNotFoundPaths)->toBe($expected['paths']);
+        $this->travelTo($day->addDay());
+        resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
+        expect(ActivitySubjectDay::query()->where('site_id', $site->getKey())->where('subject_type', ActivityBucketSubjectEnum::NotFound)
+            ->pluck('count', 'subject_key')->all())->toBe(['/old-pricing' => 1]);
+        ActivityBucket::query()->where('site_id', $site->getKey())->delete();
+        expect($reader->notFoundPaths($siteIds, null, $day, $day, 1))->toBe($expected)
+            ->and($reader->execute($siteIds, null, $day, $day, 1)->topNotFoundPaths)->toBe($expected['paths']);
+    } finally {
+        DB::connection()->setTablePrefix('');
+    }
+})->with(['readers first' => false, 'rollup first' => true]);
+
+it('groups equivalent not-found keys across sites in SQL before the range limit', function (): void {
+    notFoundNoCaseColumns();
+    [$site, , $page] = notFoundActivitySite();
+    $secondSite = Site::factory()->language($site->language)->createOne();
+    $secondPage = Page::factory()->site($secondSite)->createOne();
+    notFoundFormerAddress($site, $page, '/old-contact');
+    notFoundFormerAddress($secondSite, $secondPage, '/OLD-CONTACT');
+    notFoundFormerAddress($site, $page, '/popular');
+    $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
+    $this->travelTo($day);
+    $record = resolve(RecordNotFoundActivityAction::class);
+    $record->execute($site, 'en', '/old-contact');
+    $this->travelTo($day->addDay());
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
+    ActivityBucket::query()->delete();
+    $record->execute($site, 'en', '/old-contact');
+    $record->execute($secondSite, 'en', '/OLD-CONTACT');
+    $record->execute($site, 'en', '/popular');
+    $record->execute($site, 'en', '/popular');
+
+    $reader = resolve(ReadActivityRangeAction::class);
+    $siteIds = [(int) $site->getKey(), (int) $secondSite->getKey()];
+    $expected = ['total' => 5, 'paths' => [['path' => '/OLD-CONTACT', 'count' => 3]]];
+    expect($reader->notFoundPaths($siteIds, null, $day, $day->addDay(), 1))->toBe($expected)
+        ->and($reader->execute($siteIds, null, $day, $day->addDay(), 1)->topNotFoundPaths)->toBe($expected['paths']);
 });
