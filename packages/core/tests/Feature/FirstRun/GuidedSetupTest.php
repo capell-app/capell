@@ -102,14 +102,14 @@ function installedSite(): Site
     return $site->refresh();
 }
 
-/** The installer's pages beside the home page: not found, maintenance and welcome. */
-const INSTALLER_EXTRA_PAGES = 3;
+/** The installer's pages beside the home page: not found and maintenance. */
+const INSTALLER_EXTRA_PAGES = 2;
 
 /** @return array<int, Page> the pages guided setup added, without the install's own pages */
 function guidedSetupPages(Site $site): array
 {
     return Page::query()->where('site_id', $site->getKey())->with('translations')->get()
-        ->reject(fn (Page $page): bool => in_array($page->translations->first()?->meta['slug'] ?? null, ['/', 'not-found', 'maintenance', 'welcome'], true))
+        ->reject(fn (Page $page): bool => in_array($page->translations->first()?->meta['slug'] ?? null, ['/', 'not-found', 'maintenance'], true))
         ->values()->all();
 }
 
@@ -186,7 +186,7 @@ it('creates the chosen pages as private drafts on the existing site and records 
         ->filter()->sort()->values()->all();
 
     expect($site->name)->toBe('Hartley Dental')
-        ->and($slugs)->toBe(['/', 'about', 'contact', 'maintenance', 'not-found', 'welcome'])
+        ->and($slugs)->toBe(['/', 'about', 'contact', 'maintenance', 'not-found'])
         ->and(collect(guidedSetupPages($site))->every(fn (Page $page): bool => $page->publishVisibilityState() !== PublishVisibilityStateEnum::published))->toBeTrue()
         ->and($site->pages()->homePage()->firstOrFail()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published)
         ->and(data_get($site->meta, 'guided_setup.preset_key'))->toBe('service-business')

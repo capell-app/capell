@@ -8,6 +8,8 @@ use Capell\Admin\Actions\Pages\ReconcilePageSiteTranslationsAction;
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
 use Capell\Admin\Data\Pages\PageSiteTranslationsData;
 use Capell\Admin\Filament\Components\Forms\SiteSelect as BaseSiteSelect;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -34,7 +36,10 @@ class SiteSelect extends BaseSiteSelect
             })
             ->reactive()
             ->default(fn (): ?int => ResolvePageCreationSiteAction::run()?->id)
-            ->hiddenOn(['edit', 'editOption'])
+            // Nobody needs to choose between one option, so the field is left out and its
+            // default (the only site) is still saved with the page.
+            ->hidden(fn (string $operation): bool => in_array($operation, ['edit', 'editOption'], true) || $this->hasOnlyOneSite())
+            ->dehydratedWhenHidden(fn (string $operation): bool => ! in_array($operation, ['edit', 'editOption'], true))
             ->rules([
                 fn (Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get): void {
                     $transition = $this->translationsForSite($get);
@@ -99,6 +104,11 @@ class SiteSelect extends BaseSiteSelect
     public static function getDefaultName(): ?string
     {
         return 'site_id';
+    }
+
+    private function hasOnlyOneSite(): bool
+    {
+        return SiteAccess::current()->query(Site::class)->limit(2)->count() === 1;
     }
 
     private function translationsForSite(Get $get, bool $removeUnsupported = false): ?PageSiteTranslationsData

@@ -60,7 +60,7 @@ it('shows an Active badge instead of a publish-status badge', function (): void 
 
     statusOnlyPanel($record)
         ->assertSee(__('capell-admin::publish_panel.status_active'))
-        ->assertDontSee(__('capell-admin::publish_panel.not_published'));
+        ->assertDontSee('Not published yet');
 });
 
 it('ignores a saved page with the same identifier as a non-page resource', function (): void {

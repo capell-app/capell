@@ -19,6 +19,17 @@ final class ResolvePageCreationSiteAction
         $siteId ??= request()->integer('site_id') ?: request()->integer('site')
             ?: session()->get('capell.current_site_id');
 
-        return SiteAccess::current()->site(is_numeric($siteId) ? (int) $siteId : null);
+        $access = SiteAccess::current();
+        $site = $access->site(is_numeric($siteId) ? (int) $siteId : null);
+
+        if ($site instanceof Site) {
+            return $site;
+        }
+
+        // With no default site in reach (an editor limited to one non-default site), the only
+        // site they can use is still the answer: the page form hides the Site field in that case.
+        $sites = $access->query(Site::class)->limit(2)->get();
+
+        return $sites->count() === 1 ? $sites->first() : null;
     }
 }

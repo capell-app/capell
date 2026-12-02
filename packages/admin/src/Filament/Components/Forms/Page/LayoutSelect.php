@@ -95,7 +95,6 @@ class LayoutSelect extends CapellSelect
 
                 $data = [
                     'label' => $record->name,
-                    'count' => $pagesCount,
                     'states' => array_values(array_filter([
                         $record->status ? null : new RecordStateData(
                             key: 'disabled',

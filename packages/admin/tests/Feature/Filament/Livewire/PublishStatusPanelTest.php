@@ -267,7 +267,7 @@ it('shows an unknown publication date honestly for an immediately published or e
     ]);
     $panel = panelFor($page)
         ->assertSee('Date not recorded')
-        ->assertDontSee(__('capell-admin::publish_panel.not_published'));
+        ->assertDontSee('Not published yet');
 
     expect($panel->instance()->viewData->publishedAt)->toBeNull()
         ->and($panel->instance()->viewData->isExpired())->toBe($expired)
@@ -288,7 +288,7 @@ it('refreshes cached readiness when the panel itself publishes', function (): vo
         ->and($component->readiness->currentState->value)->toBe('published');
 });
 
-it('retains unpublished date wording for drafts and scheduled pages', function (bool $scheduled): void {
+it('does not add a Published row for a page that was never published', function (bool $scheduled): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create([
         'visible_from' => $scheduled ? now()->addDay() : PagePublishSentinel::draftValue(),
@@ -296,7 +296,8 @@ it('retains unpublished date wording for drafts and scheduled pages', function (
     ]);
 
     panelFor($page)
-        ->assertSee(__('capell-admin::publish_panel.not_published'))
+        ->assertDontSee(__('capell-admin::publish_panel.published_label'))
+        ->assertDontSee('Not published yet')
         ->assertDontSee('Date not recorded');
 })->with([false, true]);
 
@@ -308,7 +309,7 @@ it('retains the recorded publication date for a dated live page', function (): v
     panelFor($page)
         ->assertSee($publishedAt->translatedFormat('j M Y, H:i'))
         ->assertDontSee('Date not recorded')
-        ->assertDontSee(__('capell-admin::publish_panel.not_published'));
+        ->assertDontSee('Not published yet');
 });
 
 it('shows the workspace row only when the draft handler finds an active saved draft', function (int $draftCount): void {

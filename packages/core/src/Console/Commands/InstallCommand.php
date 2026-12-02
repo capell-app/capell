@@ -112,7 +112,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--build-assets : Install frontend dependencies and build assets after confirmation}
         {--save-profile= : Save reviewed non-secret settings to a named installation profile}
         {--update-app-url : Set APP_URL to the reviewed site address after confirmation}
-        {--demo}
+        {--demo : Set up an evaluation install with sample content: three sites in English, French, German and the app language. Use --sites and --languages to choose your own}
         {--minimal : Install Core, Admin, Frontend and the default theme only, with no sample content, Marketplace or developer tooling}
         {--preset= : Start from a site type: its packages, theme and sample content (for example marketing, blog or docs)}
         {--publish : Publish the draft pages of the new site at the end of the install}

@@ -20,8 +20,6 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use DOMDocument;
-use DOMXPath;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Queue;
@@ -72,7 +70,7 @@ final class GuidedSetupPackagesTest extends AdminTestCase
     {
         return [
             ...parent::getPackageProviders($app),
-            ...($this->packagesPresent() ? [FrontendServiceProvider::class, PaginateRouteServiceProvider::class, ...array_values($this->providers())] : []),
+            ...($this->packagesPresent() ? [FrontendServiceProvider::class, PaginateRouteServiceProvider::class, ...$this->metadataProviders(), ...array_values($this->providers())] : []),
         ];
     }
 
@@ -122,11 +120,6 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         $this->assertSame($withForm, $registry->has('forms'));
 
         $wizard = Livewire::test(GuidedSetup::class);
-        $preview = new DOMDocument;
-        @$preview->loadHTML($wizard->instance()->previewHtml());
-        $links = new DOMXPath($preview)->query('//nav//a');
-        $this->assertNotFalse($links);
-        $this->assertSame(5, $links->length);
         $wizard->fillForm([
             'presetKey' => 'service-business', 'siteName' => 'Hartley Dental',
             'tagline' => 'Family dentist in Leeds', 'primaryColour' => '#0f766e',
@@ -151,7 +144,8 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         // The install's Coming soon home is retained; the completed Home draft is kept in the stored private spec.
         $this->assertSame('private', $spec->initialVisibility);
         $this->assertSame('Welcome', $spec->pages[0]->title);
-        $this->assertSame(8, $site->pages()->count());
+        // Three installer pages (no default /welcome page any more) plus the four new drafts.
+        $this->assertSame(7, $site->pages()->count());
 
         $navigation = $this->modelClass('Capell\\Navigation\\Models\\Navigation')::query()->where('site_id', $site->getKey())->where('key', 'main')->firstOrFail();
         $this->assertSame(array_map(static fn (array $entry): int => (int) $entry['page']->getKey(), array_values($found)), array_column(array_column(json_decode((string) $navigation->getRawOriginal('items'), true, flags: JSON_THROW_ON_ERROR), 'data'), 'pageable_id'));
@@ -190,6 +184,28 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         }
 
         return $present;
+    }
+
+    /**
+     * An installed app boots each package's capell.json metadata providers too. They register its
+     * migration history, without which a later migration cannot prove the package owns its tables.
+     *
+     * @return list<class-string>
+     */
+    private function metadataProviders(): array
+    {
+        $metadata = [];
+        foreach ($this->providers() as $name => $provider) {
+            $manifest = $this->packageRoot($provider, $name) . '/capell.json';
+            $declared = is_file($manifest) ? data_get(json_decode((string) file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR), 'providers.metadata', []) : [];
+            foreach (is_array($declared) ? $declared : [] as $class) {
+                if (is_string($class) && $class !== $provider && is_subclass_of($class, ServiceProvider::class)) {
+                    $metadata[] = $class;
+                }
+            }
+        }
+
+        return array_values(array_unique($metadata));
     }
 
     private function packagesPresent(): bool

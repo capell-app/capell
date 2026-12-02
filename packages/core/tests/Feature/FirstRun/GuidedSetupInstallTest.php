@@ -96,7 +96,7 @@ it('offers guided setup to the site a first install made, beside the pages packa
     $site->refresh();
     $state = ResolveGuidedSetupStateAction::run(installAdmin());
 
-    expect(Page::query()->where('site_id', $site->getKey())->count())->toBe(5)
+    expect(Page::query()->where('site_id', $site->getKey())->count())->toBe(4)
         ->and(ResolveGuidedSetupStateAction::isFreshInstall($site))->toBeTrue()
         ->and($state->needsSetup)->toBeTrue()
         ->and($state->siteId)->toBe((int) $site->getKey());

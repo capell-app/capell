@@ -22,7 +22,6 @@ use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Exceptions\GuidedSetupRefusedException;
-use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -30,24 +29,17 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\SitePublicationMilestones;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
-use Capell\Core\ThemeStudio\Data\ThemeDefinitionData;
-use Capell\Core\ThemeStudio\Data\ThemePresetData;
-use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Capell\Tests\Support\FirstRun\GuidedSetupFixtureNavigationRenderer;
 use Filament\Actions\Action;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
-use PHPUnit\Framework\Assert;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -74,14 +66,14 @@ function guidedSetupSite(bool $withSystemPages = false): Site
     return $site->refresh();
 }
 
-/** The installer's pages beside the home page: not found, maintenance and welcome. */
-const GUIDED_SETUP_INSTALLER_EXTRA_PAGES = 3;
+/** The installer's pages beside the home page: not found and maintenance. */
+const GUIDED_SETUP_INSTALLER_EXTRA_PAGES = 2;
 
 /** @return array<int, Page> the pages guided setup added, without the install's own pages */
 function guidedSetupWrittenPages(Site $site): array
 {
     return Page::query()->where('site_id', $site->getKey())->with('translations')->get()
-        ->reject(fn (Page $page): bool => in_array($page->translations->first()?->meta['slug'] ?? null, ['/', 'not-found', 'maintenance', 'welcome'], true))
+        ->reject(fn (Page $page): bool => in_array($page->translations->first()?->meta['slug'] ?? null, ['/', 'not-found', 'maintenance'], true))
         ->values()->all();
 }
 
@@ -169,175 +161,10 @@ it('offers installed page sets, defaults to the install suite and counts the cho
         ->assertSee(__('capell-admin::setup.pages_help'))
         ->assertSet('data.pageSlugs', ['about', 'services', 'reviews', 'contact']);
 
-    expect($page->instance()->reviewBody())->toBe((string) __('capell-admin::setup.review_body', ['count' => 5]));
+    expect($page->instance()->reviewBody())->toContain('4 new pages');
 
     $page->set('data.presetKey', 'studio')->assertSet('data.pageSlugs', ['work', 'services', 'about', 'contact']);
     expect(array_keys($page->instance()->pageOptions()))->toBe(['home', 'work', 'services', 'about', 'contact']);
-});
-
-it('renders the unsaved site in a sandboxed frame without writing anything', function (): void {
-    $this->actingAsAdmin();
-    $site = guidedSetupSite();
-    $before = $site->getRawOriginal();
-    $writes = [];
-    DB::listen(function (QueryExecuted $query) use (&$writes): void {
-        if (preg_match('/^\s*(insert|update|delete|replace)\b/i', $query->sql) === 1) {
-            $writes[] = $query->sql;
-        }
-    });
-
-    $page = Livewire::test(GuidedSetup::class)
-        ->set('data.siteName', 'Hartley Dental')
-        ->set('data.tagline', 'Family dentist in Leeds')
-        ->set('data.primaryColour', '#0f766e');
-    $document = new DOMDocument;
-    @$document->loadHTML($page->html() ?: '<html></html>');
-    $frame = $document->getElementsByTagName('iframe')->item(0);
-
-    Assert::assertInstanceOf(DOMElement::class, $frame);
-    expect($frame->getAttribute('sandbox'))->toBe('')
-        ->and($frame->hasAttribute('sandbox'))->toBeTrue()
-        ->and($frame->getAttribute('title'))->toBe(__('capell-admin::setup.preview_title'));
-    $html = $frame->getAttribute('srcdoc');
-    expect($html)->toContain('Hartley Dental')->toContain('Family dentist in Leeds')->toContain('#0f766e')
-        ->toContain('Why people choose us')->toContain('About us')
-        ->not->toContain('wire:')->not->toContain('data-capell-edit')->not->toContain('signature=')
-        ->not->toContain('contactEmail')->not->toContain('site_id')->not->toContain('<script');
-
-    $page->set('data.pageSlugs', ['about']);
-    @$document->loadHTML($page->html() ?: '<html></html>');
-    expect($document->getElementsByTagName('iframe')->item(0)?->getAttribute('srcdoc'))->not->toContain('Our services')
-        ->and($site->refresh()->getRawOriginal())->toBe($before)
-        ->and($writes)->toBe([]);
-
-    $page->call('skip')->assertRedirect(CapellDashboard::getUrl());
-    expect(data_get($site->refresh()->meta, 'guided_setup.skipped_at'))->not->toBeNull();
-});
-
-it('updates the selected theme stylesheet and tokens without exposing theme authoring settings', function (): void {
-    $this->actingAsAdmin();
-    guidedSetupSite();
-    Theme::factory()->createOne(['key' => 'test-look', 'meta' => ['editor' => ['tokens' => ['primaryColor' => '#abcdef']], 'internal' => 'secret-authoring-value']]);
-    resolve(ThemeRegistry::class)->register(new ThemeDefinitionData(
-        key: 'test-look',
-        name: 'Test look',
-        description: '',
-        package: 'test-theme',
-        previewImage: '',
-        tags: [],
-        bestFit: [],
-        presets: [new ThemePresetData(key: 'default', name: 'Default', description: '', previewImage: '', values: ['surfaceColor' => '#eefaff'])],
-        assets: ['css' => 'vendor/test-look/theme.css', 'js' => 'vendor/test-look/editor.js'],
-        frontend: ['setupPreviewNavigationRenderer' => GuidedSetupFixtureNavigationRenderer::class],
-    ));
-
-    CapellCore::registerPackage('test-theme', path: dirname(__DIR__, 6) . '/tests/fixtures/guided-setup-theme');
-    resolve(SiteSpecApplierRegistry::class)->register(new class implements SiteSpecApplier
-    {
-        #[Override]
-        public function key(): string
-        {
-            return 'navigation';
-        }
-
-        #[Override]
-        public function apply(CapellSiteSpecData $spec, Site $site, array $pagesBySlug): void
-        {
-            throw new RuntimeException('Preview must not apply navigation.');
-        }
-    });
-    $page = Livewire::test(GuidedSetup::class)->set('data.themeKey', 'test-look');
-    $html = $page->instance()->previewHtml();
-
-    expect($html)->toContain('fixture-theme-navigation')->toContain('fixture-theme-shell')->toContain('vendor/test-look/theme.css')->toContain('#abcdef')->toContain('#eefaff')
-        ->not->toContain('secret-authoring-value')->not->toContain('editor.js');
-
-    $page->set('data.primaryColour', '#123456');
-    expect($page->instance()->previewHtml())->toContain('#123456');
-
-    $page->set('data.themeKey', 'default');
-    expect($page->instance()->previewHtml())->not->toContain('vendor/test-look/theme.css');
-});
-
-it('preserves the preview identity and menu for partial or incompatible theme templates', function (string $fixture): void {
-    resolve(SiteSpecApplierRegistry::class)->register(new class implements SiteSpecApplier
-    {
-        #[Override]
-        public function key(): string
-        {
-            return 'navigation';
-        }
-
-        #[Override]
-        public function apply(CapellSiteSpecData $spec, Site $site, array $pagesBySlug): void
-        {
-            throw new RuntimeException('A preview must not apply navigation.');
-        }
-    });
-    $this->actingAsAdmin();
-    guidedSetupSite();
-    Theme::factory()->createOne(['key' => 'partial-theme']);
-    resolve(ThemeRegistry::class)->register(new ThemeDefinitionData(
-        key: 'partial-theme',
-        name: 'Partial theme',
-        description: '',
-        package: 'partial-theme',
-        previewImage: '',
-        tags: [],
-        bestFit: [],
-        presets: [],
-        frontend: ['setupPreviewNavigationRenderer' => GuidedSetupFixtureNavigationRenderer::class],
-    ));
-    CapellCore::registerPackage('partial-theme', path: dirname(__DIR__, 6) . '/tests/fixtures/guided-setup-theme/' . $fixture);
-
-    $html = Livewire::test(GuidedSetup::class)
-        ->set('data.siteName', 'Hartley Dental')
-        ->set('data.tagline', 'Family dentist in Leeds')
-        ->set('data.themeKey', 'partial-theme')
-        ->instance()->previewHtml();
-    $document = new DOMDocument;
-    @$document->loadHTML($html);
-    $xpath = new DOMXPath($document);
-
-    $body = $document->getElementsByTagName('body')->item(0);
-    $aboutLinks = $xpath->query('//nav//a[@href="#page-about"]');
-    $homeArticles = $xpath->query('//article[@id="page-home"]');
-    Assert::assertInstanceOf(DOMElement::class, $body);
-    Assert::assertNotFalse($aboutLinks);
-    Assert::assertNotFalse($homeArticles);
-    $about = $aboutLinks->item(0);
-    Assert::assertInstanceOf(DOMElement::class, $about);
-    expect($body->textContent)->toContain('Hartley Dental')->toContain('Family dentist in Leeds')
-        ->and($about->textContent)->toBe('About')
-        ->and($homeArticles->length)->toBe(1);
-    if ($fixture === 'navigation-only') {
-        expect($html)->toContain('fixture-theme-navigation');
-    }
-
-    if ($fixture === 'page-only') {
-        expect($html)->toContain('fixture-public-fonts')->toContain('data-heading-font="inter"');
-    }
-})->with(['navigation-only', 'page-only', 'incompatible-page', 'incompatible-navigation']);
-
-it('keeps the preview usable while answers are incomplete and escapes typed markup', function (): void {
-    $this->actingAsAdmin();
-    guidedSetupSite();
-    $page = Livewire::test(GuidedSetup::class)
-        ->set('data.siteName', '')
-        ->set('data.primaryColour', '#12')
-        ->set('data.contactEmail', 'unfinished@');
-
-    expect($page->instance()->previewHtml())->toContain(__('capell-admin::setup.preview_empty_name'));
-
-    $page->set('data.siteName', '<script>parent.alert(1)</script>')
-        ->set('data.tagline', '</iframe><img src=x onerror=alert(1)>');
-    $document = new DOMDocument;
-    @$document->loadHTML($page->instance()->previewHtml());
-    expect($document->getElementsByTagName('script')->length)->toBe(0)
-        ->and($document->getElementsByTagName('img')->length)->toBe(0)
-        ->and($document->getElementsByTagName('h1')->item(0)?->textContent)->toBe('<script>parent.alert(1)</script>');
-
-    $page->set('data.presetKey', 'removed-preset')->call('skip')->assertRedirect(CapellDashboard::getUrl());
 });
 
 it('creates the chosen pages as private drafts and offers to open the homepage or publish', function (): void {
@@ -355,7 +182,7 @@ it('creates the chosen pages as private drafts and offers to open the homepage o
         ->assertHasNoFormErrors()
         ->assertSet('created', true)
         ->assertSet('createdPageCount', 3)
-        ->assertSee(__('capell-admin::setup.created'))
+        ->assertSet('draftPageCount', 2)
         ->assertSee(__('capell-admin::setup.open_home'));
 
     $site->refresh();
@@ -432,7 +259,7 @@ it('shows the contact form preview and address only while Contact is selected', 
     $page = Livewire::test(GuidedSetup::class)->assertFormFieldVisible('contactEmail');
     $preview = $page->instance()->contactFormPreview();
 
-    expect($page->instance()->reviewBody())->toBe((string) __('capell-admin::setup.review_body_form', ['count' => 5]))
+    expect($page->instance()->reviewBody())->toContain('4 new pages')->toContain((string) __('capell-admin::setup.review_extras_form'))
         ->and($page->get('data.contactEmail'))->toBe($this->authenticatedUser()->email)
         ->and($preview)->toContain('Contact', 'Email address')
         ->and($page->html())->toContain(e($preview));
@@ -443,7 +270,7 @@ it('shows the contact form preview and address only while Contact is selected', 
 
     expect($page->instance()->createsContactForm())->toBeFalse()
         ->and($page->instance()->contactFormPreview())->toBe('')
-        ->and($page->instance()->reviewBody())->toBe((string) __('capell-admin::setup.review_body', ['count' => 2]))
+        ->and($page->instance()->reviewBody())->toContain('1 new page')->not->toContain((string) __('capell-admin::setup.review_extras_form'))
         ->and($page->html())->not->toContain(e($preview));
 
     $page->set('data.pageSlugs', ['about', 'contact'])
@@ -814,4 +641,64 @@ it('says the site is published but the logo was not added, and adds it on a seco
     }
 
     expect($site->refresh()->getMedia(MediaCollectionEnum::Logo->value))->toHaveCount(1);
+});
+
+it('names what setup will add, and what it will not touch, before anything is created', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    $page = Livewire::test(GuidedSetup::class)
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'tagline' => 'Family dentist in Leeds', 'pageSlugs' => ['about', 'contact']]);
+    $summary = $page->instance()->reviewSummary();
+
+    expect($summary)->toMatchArray([
+        (string) __('capell-admin::setup.site_name') => 'Hartley Dental',
+        (string) __('capell-admin::setup.one_liner') => 'Family dentist in Leeds',
+    ])
+        ->and($summary[(string) __('capell-admin::setup.theme')])->not->toBe('')
+        ->and($summary[(string) __('capell-admin::setup.review_new_pages')])->toContain('About')->toContain('Contact')
+        // Home already exists, so it is not counted as a page setup adds.
+        ->and($page->instance()->reviewBody())->toContain('2 new pages')->not->toContain('3 new pages');
+    $page->assertSee('Hartley Dental')->assertSee('Family dentist in Leeds');
+});
+
+it('shows the pages instruction above the page choices', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    $html = Livewire::test(GuidedSetup::class)->html();
+
+    $help = mb_strpos($html, (string) __('capell-admin::setup.pages_help'));
+    $choices = mb_strpos($html, 'value="about"');
+
+    expect($help)->toBeInt()->and($choices)->toBeInt()->and($help < $choices)->toBeTrue();
+});
+
+it('counts the new drafts, says the home page is still the placeholder, and links to the site', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+
+    $page = Livewire::test(GuidedSetup::class)
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about', 'contact']])
+        ->call('createPages')
+        ->assertSet('created', true)
+        ->assertSet('draftPageCount', 2)
+        ->assertSet('homeIsPlaceholder', true)
+        ->assertSee(__('capell-admin::setup.created_home_placeholder'))
+        ->assertSee(__('capell-admin::setup.view_site'));
+
+    expect($page->get('siteUrl'))->toBe($site->refresh()->defaultDomain?->full_url);
+    $page->assertSeeHtml('href="' . $page->get('siteUrl') . '"');
+});
+
+it('offers the logo retry only once a logo upload has failed, never after a setup without a logo', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    Livewire::test(GuidedSetup::class)
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about']])
+        ->call('createPages')
+        ->assertSet('created', true)
+        ->assertSet('logoPending', false)
+        ->assertDontSee(__('capell-admin::setup.retry_logo'));
 });

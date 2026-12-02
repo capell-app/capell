@@ -102,7 +102,8 @@ trait InteractsWithUserResourceBridges
 
         $schema = resolve(RuntimeSchemaState::class);
 
-        if (! $schema->hasTable('users') || ! $schema->hasColumn('users', 'preferred_admin_language_id')) {
+        // A host's replacement users resource may keep its members in a table without this column.
+        if (! $schema->hasTable($record->getTable()) || ! $schema->hasColumn($record->getTable(), 'preferred_admin_language_id')) {
             return;
         }
 

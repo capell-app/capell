@@ -43,27 +43,27 @@
 @endif
 
 @if ($view->isPublishable())
-    {{-- Published --}}
-    <div class="flex items-center gap-2">
-        @svg(Heroicon::OutlinedCheckCircle->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
-        <span class="{{ $labelClass }}">
-            {{ __('capell-admin::publish_panel.published_label') }}
-        </span>
-        @if ($view->publishedAt !== null)
-            <span
-                class="{{ $valueClass }}"
-                title="{{ $view->publishedAt->translatedFormat($titleFormat) }}"
-            >
-                {{ $view->publishedAt->translatedFormat($displayFormat) }}
+    {{-- Published: a page that was never published is already described by the summary line above --}}
+    @if ($view->publishedAt !== null || $view->isLive() || $view->isExpired())
+        <div class="flex items-center gap-2">
+            @svg(Heroicon::OutlinedCheckCircle->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
+            <span class="{{ $labelClass }}">
+                {{ __('capell-admin::publish_panel.published_label') }}
             </span>
-        @else
-            <span class="ml-auto text-gray-400 dark:text-gray-500">
-                {{ $view->isLive() || $view->isExpired()
-                    ? __('capell-admin::publish_panel.publication_date_unknown')
-                    : __('capell-admin::publish_panel.not_published') }}
-            </span>
-        @endif
-    </div>
+            @if ($view->publishedAt !== null)
+                <span
+                    class="{{ $valueClass }}"
+                    title="{{ $view->publishedAt->translatedFormat($titleFormat) }}"
+                >
+                    {{ $view->publishedAt->translatedFormat($displayFormat) }}
+                </span>
+            @else
+                <span class="ml-auto text-gray-400 dark:text-gray-500">
+                    {{ __('capell-admin::publish_panel.publication_date_unknown') }}
+                </span>
+            @endif
+        </div>
+    @endif
 
     {{-- Goes live / schedule reveal (hidden once live or expired) --}}
     @if (! $view->isLive() && ! $view->isExpired())
@@ -79,6 +79,10 @@
                         title="{{ $view->goesLiveAt->translatedFormat($titleFormat) }}"
                     >
                         {{ $view->goesLiveAt->diffForHumans() }}
+                    </span>
+                @else
+                    <span class="text-gray-400 dark:text-gray-500">
+                        {{ __('capell-admin::publish_panel.not_scheduled') }}
                     </span>
                 @endif
 

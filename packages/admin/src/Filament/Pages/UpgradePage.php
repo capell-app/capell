@@ -114,25 +114,47 @@ class UpgradePage extends Page
 
     public function installedCapellVersion(): string
     {
-        $snapshot = $this->latestAdvisorySnapshot();
-
-        return CapellCore::getInstalledPrettyVersion('capell-app/capell')
-            ?? ($snapshot instanceof UpgradeAdvisorySnapshotData ? $snapshot->capell_version : null)
+        return $this->knownInstalledCapellVersion()
             ?? (string) __('capell-admin::generic.unknown');
     }
 
     public function targetCapellVersion(): string
     {
-        $coreNotice = collect($this->updateNotices())
-            ->merge($this->securityAdvisories())
-            ->merge($this->bugAdvisories())
-            ->first(fn (array $notice): bool => in_array('capell-app/capell', $this->noticeComposerNames($notice), true));
+        return $this->coreUpdateTargetVersion()
+            ?? (string) __('capell-admin::generic.no_core_update_target');
+    }
 
-        if (is_array($coreNotice)) {
-            return $this->noticeRecommendedVersion($coreNotice);
+    /**
+     * One plain sentence for the top of the page: what is installed, and whether Capell knows of anything newer.
+     */
+    public function updateStatusHeadline(): string
+    {
+        $installed = $this->knownInstalledCapellVersion();
+        $target = $this->coreUpdateTargetVersion();
+
+        if ($target !== null && $installed === null) {
+            return (string) __('capell-admin::generic.update_status_available_unknown_installed', ['target' => $target]);
         }
 
-        return (string) __('capell-admin::generic.no_core_update_target');
+        if ($target !== null) {
+            return (string) __('capell-admin::generic.update_status_available', [
+                'current' => $installed,
+                'target' => $target,
+            ]);
+        }
+
+        // Whether a check has run comes from the recorded check, not from whether the installed version is known.
+        if (! $this->latestAdvisorySnapshot() instanceof UpgradeAdvisorySnapshotData) {
+            return $installed === null
+                ? (string) __('capell-admin::generic.update_status_not_checked')
+                : (string) __('capell-admin::generic.update_status_not_checked_installed', ['current' => $installed]);
+        }
+
+        if ($installed === null) {
+            return (string) __('capell-admin::generic.update_status_up_to_date_unknown_installed');
+        }
+
+        return (string) __('capell-admin::generic.update_status_up_to_date', ['current' => $installed]);
     }
 
     public function updateDistanceLabel(): string
@@ -536,6 +558,34 @@ class UpgradePage extends Page
                 ->modalDescription(__('capell-admin::generic.upgrade_confirm_description'))
                 ->action(fn (): null => $this->runUpgrade(dryRun: false)),
         ];
+    }
+
+    private function knownInstalledCapellVersion(): ?string
+    {
+        $snapshot = $this->latestAdvisorySnapshot();
+
+        // Sites install Core as its split package; capell-app/capell is only this monorepo.
+        return CapellCore::getInstalledPrettyVersion('capell-app/core')
+            ?? CapellCore::getInstalledPrettyVersion('capell-app/capell')
+            ?? ($snapshot instanceof UpgradeAdvisorySnapshotData ? $snapshot->capell_version : null);
+    }
+
+    private function coreUpdateTargetVersion(): ?string
+    {
+        $snapshot = $this->latestAdvisorySnapshot();
+
+        if (! $snapshot instanceof UpgradeAdvisorySnapshotData) {
+            return null;
+        }
+
+        // Read the snapshot before dismissals: hiding a notice must not make a Core release disappear.
+        $coreNotice = collect($snapshot->updates)
+            ->merge(collect($snapshot->advisories)->filter(
+                fn (array $notice): bool => in_array($this->noticeData($notice)->type, ['security', 'bugfix'], true),
+            ))
+            ->first(fn (array $notice): bool => array_intersect(['capell-app/core', 'capell-app/capell'], $this->noticeComposerNames($notice)) !== []);
+
+        return is_array($coreNotice) ? $this->noticeRecommendedVersion($coreNotice) : null;
     }
 
     private function runUpgrade(bool $dryRun): null
