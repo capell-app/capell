@@ -24,9 +24,11 @@ return new class extends Migration
 
             // Nobody recorded sign-ins before this column, so an existing user's history is unknown.
             // Treat every existing user as having signed in: the bootstrap then leaves them alone.
-            DB::table('users')->whereNull('first_signed_in_at')->update([
-                'first_signed_in_at' => DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)'),
-            ]);
+            $signedInAt = Schema::hasColumn('users', 'created_at')
+                ? DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)')
+                : now();
+
+            DB::table('users')->whereNull('first_signed_in_at')->update(['first_signed_in_at' => $signedInAt]);
         }
 
         if (! Schema::hasColumn('users', 'must_change_password')) {
