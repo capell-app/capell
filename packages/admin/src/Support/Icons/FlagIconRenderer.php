@@ -12,13 +12,17 @@ use Override;
 class FlagIconRenderer implements FlagIconRendererContract
 {
     /**
-     * The only subdivision flags emoji define. Each is a black flag followed by
-     * the subdivision code as invisible tag letters and a cancel tag; a bare
-     * black flag on its own is a generic flag that names no country.
+     * Emoji flags for England, Scotland and Wales are tag sequences that Chrome on
+     * macOS and Windows draw as a plain black flag, so those codes use the United
+     * Kingdom flag, which every platform draws.
      *
-     * @var list<string>
+     * @var array<string, string>
      */
-    private const array SUBDIVISION_FLAGS = ['gb-eng', 'gb-sct', 'gb-wls'];
+    private const array SUBDIVISION_FLAGS = [
+        'gb-eng' => 'GB',
+        'gb-sct' => 'GB',
+        'gb-wls' => 'GB',
+    ];
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -62,11 +66,7 @@ class FlagIconRenderer implements FlagIconRendererContract
             return '';
         }
 
-        if (in_array($code, self::SUBDIVISION_FLAGS, true)) {
-            return $this->subdivisionFlag($code);
-        }
-
-        $countryCode = strtoupper($code);
+        $countryCode = strtoupper(self::SUBDIVISION_FLAGS[$code] ?? $code);
 
         if (! preg_match('/\A[A-Z]{2}\z/', $countryCode)) {
             return strtoupper($code);
@@ -74,17 +74,6 @@ class FlagIconRenderer implements FlagIconRendererContract
 
         return mb_chr(0x1F1E6 + ord($countryCode[0]) - ord('A'))
             . mb_chr(0x1F1E6 + ord($countryCode[1]) - ord('A'));
-    }
-
-    private function subdivisionFlag(string $code): string
-    {
-        $flag = "\u{1F3F4}";
-
-        foreach (str_split(str_replace('-', '', $code)) as $letter) {
-            $flag .= mb_chr(0xE0000 + ord($letter));
-        }
-
-        return $flag . "\u{E007F}";
     }
 
     private function normaliseFlagCode(?string $flag): string

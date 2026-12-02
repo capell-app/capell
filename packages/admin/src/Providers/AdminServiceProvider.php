@@ -73,6 +73,7 @@ use Capell\Admin\Enums\TransferDownloadEnum;
 use Capell\Admin\Events\ServingAdmin;
 use Capell\Admin\Exceptions\PanelTopologyRefreshRequiredException;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Components\Forms\CapellSelect;
 use Capell\Admin\Filament\Components\Forms\FileUpload as AdminFileUpload;
 use Capell\Admin\Filament\Components\Forms\SpatieMediaLibraryFileUpload as AdminSpatieMediaLibraryFileUpload;
 use Capell\Admin\Filament\Imports\RedirectImporter;
@@ -547,6 +548,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             },
         );
         $this->app->singletonIf(FlagIconRendererContract::class, FlagIconRenderer::class);
+        $this->app->bind(Select::class, CapellSelect::class);
         $this->app->singletonIf(PageTableStatusResolver::class, DefaultPageTableStatusResolver::class);
         $this->app->bind(ActivitySettingsReader::class, AdminActivitySettingsReader::class);
 

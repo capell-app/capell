@@ -20,22 +20,14 @@ it('renders a flag glyph without the address package', function (): void {
         ->not->toContain('capell-address');
 });
 
-it('renders subdivision flags as full tag sequences, never a bare black flag', function (string $code, string $tags): void {
-    $html = resolve(FlagIconRenderer::class)
-        ->render($code, 'Label')
-        ->toHtml();
+it('renders England, Scotland and Wales with the United Kingdom flag so no browser shows a plain black flag', function (string $code): void {
+    $html = resolve(FlagIconRenderer::class)->render($code, 'England')->toHtml();
 
     expect($html)
-        ->toContain("\u{1F3F4}" . $tags . "\u{E007F}")
-        ->toContain('aria-label="Label"')
-        ->not->toContain('<img');
-
-    expect($html)->not->toContain(">\u{1F3F4}<");
-})->with([
-    'england' => ['gb-eng', "\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}"],
-    'scotland' => ['gb-sct', "\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}"],
-    'wales' => ['gb-wls', "\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}"],
-]);
+        ->toContain("\u{1F1EC}\u{1F1E7}")
+        ->not->toContain("\u{1F3F4}")
+        ->toContain('aria-label="England"');
+})->with(['gb-eng', 'gb-sct', 'gb-wls', 'flag-4x3-gb-eng']);
 
 it('keeps optional address package components out of admin blades', function (): void {
     $bladeFiles = collect(File::allFiles(__DIR__ . '/../../../../resources/views'))

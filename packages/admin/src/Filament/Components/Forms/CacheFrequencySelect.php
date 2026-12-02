@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
-use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
-use Filament\Forms\Components\Select;
 use Override;
 
-class CacheFrequencySelect extends Select
+class CacheFrequencySelect extends CapellSelect
 {
-    use OmitsRequiredDescriptionWhenFilled;
-
     #[Override]
     protected function setUp(): void
     {

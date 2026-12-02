@@ -5,14 +5,10 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Enums\EditorEnum;
-use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
-use Filament\Forms\Components\Select;
 use Override;
 
-class HtmlEditorSelect extends Select
+class HtmlEditorSelect extends CapellSelect
 {
-    use OmitsRequiredDescriptionWhenFilled;
-
     #[Override]
     protected function setUp(): void
     {

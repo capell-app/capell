@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
-use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Admin\Filament\Resources\Themes\Schemas\ThemeForm;
 use Capell\Core\Models\Theme;
 use Filament\Actions\Action;
@@ -18,10 +17,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use Override;
 
-class ThemeSelect extends Select
+class ThemeSelect extends CapellSelect
 {
-    use OmitsRequiredDescriptionWhenFilled;
-
     #[Override]
     protected function setUp(): void
     {

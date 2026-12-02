@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
-use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Core\Enums\ContentStructure;
-use Filament\Forms\Components\Select;
 use Override;
 
-class ContentStructureSelect extends Select
+class ContentStructureSelect extends CapellSelect
 {
-    use OmitsRequiredDescriptionWhenFilled;
-
     #[Override]
     protected function setUp(): void
     {

@@ -5,14 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Actions\SetupSiteLanguageAction;
-use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Admin\Filament\Resources\Languages\Schemas\LanguageForm;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Services\RelationshipJoiner;
@@ -23,10 +21,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Override;
 
-class LanguageSelect extends Select
+class LanguageSelect extends CapellSelect
 {
-    use OmitsRequiredDescriptionWhenFilled;
-
     protected string $optionKey = 'id';
 
     protected string $optionLabel = 'name';

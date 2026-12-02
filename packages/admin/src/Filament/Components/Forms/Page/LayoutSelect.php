@@ -7,8 +7,8 @@ namespace Capell\Admin\Filament\Components\Forms\Page;
 use Capell\Admin\Actions\Pages\BuildPageLayoutOptionsQueryAction;
 use Capell\Admin\Data\RecordRelationshipCountData;
 use Capell\Admin\Data\RecordStateData;
+use Capell\Admin\Filament\Components\Forms\CapellSelect;
 use Capell\Admin\Filament\Concerns\HasCustomSelectOption;
-use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Layouts\Tables\LayoutsTable;
 use Capell\Core\Contracts\Pageable;
@@ -19,7 +19,6 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Closure;
 use Filament\Actions\Action;
-use Filament\Forms\Components\Select;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,10 +26,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 use Override;
 
-class LayoutSelect extends Select
+class LayoutSelect extends CapellSelect
 {
     use HasCustomSelectOption;
-    use OmitsRequiredDescriptionWhenFilled;
 
     private const string GENERATED_PREVIEW_IMAGE = 'generated_preview_image';
 

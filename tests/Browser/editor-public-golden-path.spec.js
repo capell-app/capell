@@ -149,7 +149,7 @@ test.describe('CAP-0266 editor to anonymous golden path', () => {
         await diagnostics.step('preview draft privately', async () => {
             const previewPagePromise = adminContext.waitForEvent('page')
             await adminPage
-                .getByRole('link', { name: 'Preview draft', exact: true })
+                .getByRole('link', { name: 'Preview saved draft', exact: true })
                 .click()
             const previewPage = await previewPagePromise
             diagnostics.registerPage(previewPage, 'draft-preview')

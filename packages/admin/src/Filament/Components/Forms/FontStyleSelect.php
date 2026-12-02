@@ -4,14 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
-use Capell\Admin\Filament\Concerns\OmitsRequiredDescriptionWhenFilled;
 use Capell\Core\Enums\FontStyleEnum;
-use Filament\Forms\Components\Select;
 
-class FontStyleSelect extends Select
+class FontStyleSelect extends CapellSelect
 {
-    use OmitsRequiredDescriptionWhenFilled;
-
     protected function setUp(): void
     {
         parent::setUp();
