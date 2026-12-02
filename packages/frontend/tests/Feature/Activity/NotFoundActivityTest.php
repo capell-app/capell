@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Activity\ReadActivityRangeAction;
-use Capell\Core\Actions\Activity\RecordActivityBucketAction;
 use Capell\Core\Actions\Activity\RecordNotFoundActivityAction;
 use Capell\Core\Actions\Activity\RollupActivitySubjectDaysAction;
 use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
@@ -14,6 +13,7 @@ use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\ActivitySubjectDay;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityNotFoundSubject;
@@ -21,7 +21,6 @@ use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Frontend\Settings\FrontendSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
 beforeEach(function (): void {
@@ -35,7 +34,7 @@ beforeEach(function (): void {
 });
 
 /**
- * @return array{Site, SiteDomain}
+ * @return array{Site, SiteDomain, Page}
  */
 function notFoundActivitySite(): array
 {
@@ -50,7 +49,16 @@ function notFoundActivitySite(): array
     $meta = is_array($translation->meta) ? $translation->meta : [];
     $translation->update(['title' => 'About', 'content' => '<p>About body</p>', 'meta' => array_replace($meta, ['slug' => 'about'])]);
 
-    return [$site, $site->siteDomains()->sole()];
+    return [$site, $site->siteDomains()->sole(), $page];
+}
+
+/** An address the site once published and no longer serves: a disabled page URL. */
+function notFoundFormerAddress(Site $site, Page $page, string $url): PageUrl
+{
+    return PageUrl::factory()->site($site)->language($site->language)->page($page)->createOne([
+        'url' => $url,
+        'status' => false,
+    ]);
 }
 
 /** @return array<string, int> */
@@ -63,134 +71,6 @@ function notFoundBuckets(Site $site): array
         ->map(static fn (mixed $count): int => (int) $count)
         ->all();
 }
-
-it('counts each not-found answer under its path and reads it back, while a served page counts no not-found', function (): void {
-    [$site, $domain] = notFoundActivitySite();
-
-    $this->get($domain->full_url . '/old-pricing?utm_source=mail')->assertNotFound();
-    $this->get($domain->full_url . '/old-pricing/')->assertNotFound();
-    $this->get($domain->full_url . '/gone-page')->assertNotFound();
-    $this->get($domain->full_url . '/about')->assertOk();
-
-    expect(notFoundBuckets($site))->toEqualCanonicalizing(['/gone-page' => 1, '/old-pricing' => 2]);
-
-    $today = CarbonImmutable::now('UTC');
-    $paths = resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $today, $today, 10);
-    $range = resolve(ReadActivityRangeAction::class)->execute([(int) $site->getKey()], null, $today, $today, 10);
-
-    expect($paths)->toBe(['total' => 3, 'paths' => [['path' => '/old-pricing', 'count' => 2], ['path' => '/gone-page', 'count' => 1]]])
-        ->and($range->notFound)->toBe(3)
-        ->and($range->topNotFoundPaths)->toBe($paths['paths'])
-        ->and($range->pageViews)->toBe(0);
-});
-
-it('never stores a path that could carry personal data, but keeps it in the total', function (string $path): void {
-    [$site, $domain] = notFoundActivitySite();
-
-    $this->get($domain->full_url . $path)->assertNotFound();
-
-    $today = CarbonImmutable::now('UTC');
-
-    expect(notFoundBuckets($site))->toBe([ActivitySource::OTHER => 1])
-        ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $today, $today, 10))
-        ->toBe(['total' => 1, 'paths' => []]);
-})->with([
-    'long number' => '/orders/12345678',
-    'token with digits' => '/password/reset/a8f3k2l9q0w8e7r6t5y4u3',
-    'long lowercase token' => '/password/reset/abcdefghijklmnopqrstuvwx',
-    'ip address' => '/hosts/10.0.0.1',
-    'mixed-case token' => '/invitations/CqUafhJmZaHkWpVrXeNtLyBs',
-    'formatted phone number' => '/phones/07700-900-123',
-    'hyphenated date' => '/dob/1990-01-01',
-    'date as segments' => '/dob/1990/01/01',
-    'underscored date' => '/dob/01_01_1990',
-    'too many segments' => '/a/b/c/d/e/f/g/h/i',
-]);
-
-it('keeps an email address in a path out of the stored key', function (): void {
-    // The frontend route refuses such a path before the not-found page, so the subject rule is the backstop.
-    expect(ActivityNotFoundSubject::storableKey('/users/jane%40example.com'))->toBe(ActivitySource::OTHER)
-        ->and(ActivityNotFoundSubject::storableKey('/old-pricing/?a=1'))->toBe('/old-pricing');
-});
-
-it('stores the path of an ordinary broken link as it was requested', function (string $path): void {
-    [$site, $domain] = notFoundActivitySite();
-
-    $this->get($domain->full_url . $path)->assertNotFound();
-
-    $today = CarbonImmutable::now('UTC');
-
-    expect(notFoundBuckets($site))->toBe([$path => 1])
-        ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $today, $today, 10))
-        ->toBe(['total' => 1, 'paths' => [['path' => $path, 'count' => 1]]]);
-})->with([
-    '/old-pricing',
-    '/blog/2024/my-post',
-    '/docs/v2/install',
-    '/features/page-layouts',
-    '/2024/annual-report',
-    '/team/report2024',
-    '/top-10-tips',
-    '/iphone-15',
-]);
-
-it('counts a not-found answer exactly once when custom error pages are off', function (): void {
-    $settings = resolve(FrontendSettings::class);
-    $settings->custom_error_page_enabled = false;
-    $settings->save();
-    [$site, $domain] = notFoundActivitySite();
-
-    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
-
-    expect(notFoundBuckets($site))->toBe(['/old-pricing' => 1]);
-});
-
-it('counts nothing for a crawler or a visitor who opted out', function (array $headers): void {
-    [$site, $domain] = notFoundActivitySite();
-
-    $this->withHeaders($headers)->get($domain->full_url . '/missing')->assertNotFound();
-
-    expect(notFoundBuckets($site))->toBe([]);
-})->with([
-    'crawler' => [['User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)']],
-    'do not track' => [['DNT' => '1']],
-    'global privacy control' => [['Sec-GPC' => '1']],
-]);
-
-it('caps the distinct paths a flood can add to one bucket, counting the rest as other', function (): void {
-    [$site, $domain] = notFoundActivitySite();
-
-    for ($i = 0; $i < ActivityNotFoundSubject::MAX_PATHS_PER_BUCKET + 3; $i++) {
-        $this->get($domain->full_url . '/flood-' . $i)->assertNotFound();
-    }
-
-    $buckets = notFoundBuckets($site);
-
-    expect($buckets)->toHaveCount(ActivityNotFoundSubject::MAX_PATHS_PER_BUCKET + 1)
-        ->and($buckets[ActivitySource::OTHER])->toBe(3)
-        ->and(array_sum($buckets))->toBe(ActivityNotFoundSubject::MAX_PATHS_PER_BUCKET + 3);
-});
-
-it('rolls a day of not-found paths up and reads them from the rollup once the raw buckets are gone', function (): void {
-    [$site, $domain] = notFoundActivitySite();
-    $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
-
-    $this->travelTo($day);
-    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
-    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
-
-    $this->travelTo($day->addDay());
-    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
-    ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::NotFound)->delete();
-
-    expect(ActivitySubjectDay::query()
-        ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
-        ->pluck('count', 'subject_key')
-        ->map(static fn (mixed $count): int => (int) $count)
-        ->all())->toBe(['/old-pricing' => 2])
-        ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $day, $day, 10))
-        ->toBe(['total' => 2, 'paths' => [['path' => '/old-pricing', 'count' => 2]]]);
-});
 
 function notFoundConsentProvider(ConsentDecision $decision): ConsentDecisionProvider
 {
@@ -215,31 +95,119 @@ function notFoundConsentProvider(ConsentDecision $decision): ConsentDecisionProv
     };
 }
 
-it('admits no new path while another request holds the bucket admission, so overlapping requests cannot pass the cap', function (): void {
-    [$site, $domain] = notFoundActivitySite();
-    $language = (string) $site->language?->code;
+it('counts a not-found address the site once published under that address and reads it back', function (): void {
+    [$site, $domain, $page] = notFoundActivitySite();
+    notFoundFormerAddress($site, $page, '/old-pricing');
+    notFoundFormerAddress($site, $page, '/features/page-layouts');
 
-    for ($i = 0; $i < ActivityNotFoundSubject::MAX_PATHS_PER_BUCKET - 1; $i++) {
-        resolve(RecordActivityBucketAction::class)->execute($site, $language, ActivityBucketSubjectEnum::NotFound, '/seen-' . $i);
+    $this->get($domain->full_url . '/old-pricing?utm_source=mail')->assertNotFound();
+    $this->get($domain->full_url . '/old-pricing/')->assertNotFound();
+    $this->get($domain->full_url . '/features/page-layouts')->assertNotFound();
+    $this->get($domain->full_url . '/never-published')->assertNotFound();
+    $this->get($domain->full_url . '/about')->assertOk();
+
+    expect(notFoundBuckets($site))->toEqualCanonicalizing(['/old-pricing' => 2, '/features/page-layouts' => 1, ActivitySource::OTHER => 1]);
+
+    $today = CarbonImmutable::now('UTC');
+    $paths = resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $today, $today, 10);
+    $range = resolve(ReadActivityRangeAction::class)->execute([(int) $site->getKey()], null, $today, $today, 10);
+
+    expect($paths)->toBe(['total' => 4, 'paths' => [['path' => '/old-pricing', 'count' => 2], ['path' => '/features/page-layouts', 'count' => 1]]])
+        ->and($range->notFound)->toBe(4)
+        ->and($range->topNotFoundPaths)->toBe($paths['paths'])
+        ->and($range->pageViews)->toBe(0);
+});
+
+it('never stores a path the site did not publish, however ordinary it looks, but keeps it in the total', function (string $path): void {
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->get($domain->full_url . $path)->assertNotFound();
+
+    $today = CarbonImmutable::now('UTC');
+
+    expect(notFoundBuckets($site))->toBe([ActivitySource::OTHER => 1])
+        ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $today, $today, 10))
+        ->toBe(['total' => 1, 'paths' => []]);
+})->with([
+    'a name in a slug' => '/patients/jane-smith',
+    'a hex token in a slug' => '/reset/deadbeefcafebabe',
+    'an ordinary slug' => '/old-pricing',
+    'a long number' => '/orders/12345678',
+    'a token with digits' => '/password/reset/a8f3k2l9q0w8e7r6t5y4u3',
+    'a long lowercase token' => '/password/reset/abcdefghijklmnopqrstuvwx',
+    'an ip address' => '/hosts/10.0.0.1',
+    'a mixed-case token' => '/invitations/CqUafhJmZaHkWpVrXeNtLyBs',
+    'a formatted phone number' => '/phones/07700-900-123',
+    'a hyphenated date' => '/dob/1990-01-01',
+    'a date as segments' => '/dob/1990/01/01',
+    'an underscored date' => '/dob/01_01_1990',
+]);
+
+it('does not store an address another site published', function (): void {
+    [$site, $domain] = notFoundActivitySite();
+    $other = Site::factory()->createOne();
+    PageUrl::factory()->site($other)->createOne(['url' => '/their-page', 'status' => false]);
+
+    $this->get($domain->full_url . '/their-page')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe([ActivitySource::OTHER => 1]);
+});
+
+it('counts a path longer than an address can be once, as other, without looking it up', function (): void {
+    [$site, $domain] = notFoundActivitySite();
+    // Eight plain slug segments, 208 characters: every part looks ordinary, the whole is too long.
+    $path = str_repeat('/abcdefghijklmnopqrst-abcd', 8);
+    expect(strlen($path))->toBeGreaterThan(ActivityNotFoundSubject::MAX_PATH_LENGTH);
+
+    $this->get($domain->full_url . $path)->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe([ActivitySource::OTHER => 1]);
+});
+
+it('stores a published address of exactly the longest length and sends one character more to other', function (): void {
+    [$site, , $page] = notFoundActivitySite();
+    $language = (string) $site->language?->code;
+    $longest = '/' . str_repeat('a', ActivityNotFoundSubject::MAX_PATH_LENGTH - 1);
+    notFoundFormerAddress($site, $page, $longest);
+
+    expect(resolve(RecordNotFoundActivityAction::class)->execute($site, $language, $longest))->toBe($longest)
+        ->and(resolve(RecordNotFoundActivityAction::class)->execute($site, $language, $longest . 'a'))->toBe(ActivitySource::OTHER)
+        ->and(notFoundBuckets($site))->toEqualCanonicalizing([$longest => 1, ActivitySource::OTHER => 1]);
+});
+
+it('adds a single other row however many invented paths a flood requests', function (): void {
+    [$site, $domain] = notFoundActivitySite();
+
+    for ($i = 0; $i < 120; $i++) {
+        $this->get($domain->full_url . '/flood-' . $i)->assertNotFound();
     }
 
-    // Another request is admitting the last free path when this one arrives.
-    $inFlight = Cache::lock(RecordNotFoundActivityAction::admissionLockName($site, $language), 10);
-    expect($inFlight->get())->toBeTrue();
-
-    $this->get($domain->full_url . '/late-arrival')->assertNotFound();
-
-    $inFlight->release();
-    resolve(RecordNotFoundActivityAction::class)->execute($site, $language, '/in-flight');
-
-    $buckets = notFoundBuckets($site);
-    unset($buckets[ActivitySource::OTHER]);
-
-    expect($buckets)->toHaveCount(ActivityNotFoundSubject::MAX_PATHS_PER_BUCKET)
-        ->and($buckets)->toHaveKey('/in-flight')
-        ->and($buckets)->not->toHaveKey('/late-arrival')
-        ->and(notFoundBuckets($site)[ActivitySource::OTHER] ?? 0)->toBe(1);
+    expect(notFoundBuckets($site))->toBe([ActivitySource::OTHER => 120]);
 });
+
+it('counts a not-found answer exactly once when custom error pages are off', function (): void {
+    $settings = resolve(FrontendSettings::class);
+    $settings->custom_error_page_enabled = false;
+    $settings->save();
+    [$site, $domain, $page] = notFoundActivitySite();
+    notFoundFormerAddress($site, $page, '/old-pricing');
+
+    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe(['/old-pricing' => 1]);
+});
+
+it('counts nothing for a crawler or a visitor who opted out', function (array $headers): void {
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->withHeaders($headers)->get($domain->full_url . '/missing')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe([]);
+})->with([
+    'crawler' => [['User-Agent' => 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)']],
+    'do not track' => [['DNT' => '1']],
+    'global privacy control' => [['Sec-GPC' => '1']],
+]);
 
 it('stops counting once the visitor has used up the rate limit', function (): void {
     config(['capell.analytics.rate_limit_per_minute' => 2]);
@@ -249,7 +217,7 @@ it('stops counting once the visitor has used up the rate limit', function (): vo
         $this->get($domain->full_url . '/missing')->assertNotFound();
     }
 
-    expect(notFoundBuckets($site))->toBe(['/missing' => 2]);
+    expect(notFoundBuckets($site))->toBe([ActivitySource::OTHER => 2]);
 });
 
 it('counts nothing while activity collection is off', function (): void {
@@ -287,7 +255,29 @@ it('lets a browser opt-out signal win over a provider that grants analytics', fu
 
     expect(notFoundBuckets($site))->toBe($expected);
 })->with([
-    'granted, no signal' => [[], ['/missing' => 1]],
+    'granted, no signal' => [[], [ActivitySource::OTHER => 1]],
     'granted with do not track' => [['DNT' => '1'], []],
     'granted with global privacy control' => [['Sec-GPC' => '1'], []],
 ]);
+
+it('rolls a day of not-found addresses up and reads them from the rollup once the raw buckets are gone', function (): void {
+    [$site, $domain, $page] = notFoundActivitySite();
+    notFoundFormerAddress($site, $page, '/old-pricing');
+    $day = CarbonImmutable::parse('2026-11-20 10:00:00', 'UTC');
+
+    $this->travelTo($day);
+    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
+    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
+
+    $this->travelTo($day->addDay());
+    resolve(RollupActivitySubjectDaysAction::class)->execute('2026-11-20');
+    ActivityBucket::query()->where('subject_type', ActivityBucketSubjectEnum::NotFound)->delete();
+
+    expect(ActivitySubjectDay::query()
+        ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
+        ->pluck('count', 'subject_key')
+        ->map(static fn (mixed $count): int => (int) $count)
+        ->all())->toBe(['/old-pricing' => 2])
+        ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $day, $day, 10))
+        ->toBe(['total' => 2, 'paths' => [['path' => '/old-pricing', 'count' => 2]]]);
+});
