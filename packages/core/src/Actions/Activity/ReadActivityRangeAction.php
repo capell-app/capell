@@ -17,18 +17,21 @@ use Capell\Core\Models\MetricDailyRollup;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Activity\ActivityMaintenanceUpgrade;
+use Capell\Core\Support\Activity\ActivityNotFoundCounts;
 use Capell\Core\Support\Activity\ActivityRawRetention;
 use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Core\Support\Metrics\ActivityVisitorsDailyMetricsCollector;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
  * Reads what Core's counter recorded for some sites over a range of whole UTC days: page views,
- * clicks, the top and trending pages, the top clicks, where visits came from, and visitor-days.
+ * clicks, the top and trending pages, the top clicks, where visits came from, visitor-days, and
+ * the paths answered with the not-found page.
  * This is the one reader for those figures, so the dashboard and any package that reports them
  * show the same numbers.
  *
@@ -67,6 +70,7 @@ final readonly class ReadActivityRangeAction
             ? []
             : $this->uncountedPageViews($siteIds, $language, $firstDay->subDays($days), $firstDay->subDay(), $pageScopes);
         $visitorDays = $this->visitorDays($siteIds, $language, $firstDay, $lastDay);
+        $notFound = $this->notFoundCounts($siteIds, $language, $firstDay, $lastDay, $limit);
 
         return new ActivityRangeData(
             firstDay: $firstDay->toDateString(),
@@ -80,7 +84,29 @@ final readonly class ReadActivityRangeAction
             trendingPages: $this->trendingPages($pages, $previousPages, $uncountedBefore, $limit),
             topClicks: $this->topClicks($clicks, $limit),
             topSources: $this->topSources($siteIds, $language, $firstDay, $lastDay, $limit),
+            notFound: $notFound['total'],
+            topNotFoundPaths: $notFound['paths'],
         );
+    }
+
+    /**
+     * The requested paths the sites answered with their not-found page over the days, most
+     * requested first, and the total. Paths kept back for privacy or over the cardinality cap
+     * count under {@see ActivitySource::OTHER}, which is left out of the list but kept in the
+     * total.
+     *
+     * @param  list<int>  $siteIds
+     * @return array{total: int, paths: list<array{path: string, count: int}>}
+     */
+    public function notFoundPaths(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, int $limit): array
+    {
+        $firstDay = $firstDay->utc()->startOfDay();
+        $lastDay = $lastDay->utc()->startOfDay();
+
+        throw_if($lastDay->lessThan($firstDay), InvalidArgumentException::class, 'The activity range must end on or after its first day.');
+        throw_if($limit < 1, InvalidArgumentException::class, 'The activity range limit must be at least 1.');
+
+        return $this->notFoundCounts($siteIds, $language, $firstDay, $lastDay, $limit);
     }
 
     /**
@@ -158,6 +184,56 @@ final readonly class ReadActivityRangeAction
     private function subjectCounts(array $siteIds, ?string $language, ActivityBucketSubjectEnum $type, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
     {
         return $this->scopedSubjectCounts($siteIds, $language, $type, $firstDay, $lastDay)['counts'];
+    }
+
+    /**
+     * Merge completed days and raw intervals before choosing display spellings and ranking.
+     *
+     * @param  list<int>  $siteIds
+     * @return array{total: int, paths: list<array{path: string, count: int}>}
+     */
+    private function notFoundCounts(array $siteIds, ?string $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay, int $limit): array
+    {
+        $rolledUp = $this->completedDays(RollupActivitySubjectDaysAction::OWNER_PACKAGE, RollupActivitySubjectDaysAction::COLLECTOR_KEY, $firstDay, $lastDay);
+        $rows = ActivitySubjectDay::query()
+            ->whereIn('site_id', $siteIds)
+            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
+            ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
+            ->whereIn('day', $rolledUp)
+            ->select(['site_id', 'language', 'subject_key', 'count as total_count'])
+            ->toBase();
+
+        foreach ($this->rawIntervals($firstDay, $lastDay, $rolledUp) as [$start, $end]) {
+            $rows->unionAll(ActivityBucket::query()
+                ->whereIn('site_id', $siteIds)
+                ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language))
+                ->where('subject_type', ActivityBucketSubjectEnum::NotFound->value)
+                ->where('bucket_started_at', '>=', $start)
+                ->where('bucket_started_at', '<', $end)
+                ->select(['site_id', 'language', 'subject_key', 'count as total_count'])
+                ->toBase());
+        }
+
+        $counts = ActivityNotFoundCounts::query($rows);
+        $ranked = $rows->newQuery()->fromSub($counts, 'counts')
+            ->select(['subject_key', 'total_count'])
+            ->selectRaw('SUM(total_count) OVER () AS range_total')
+            // Other contributes to the total but never consumes a named path's place.
+            ->selectRaw('ROW_NUMBER() OVER (ORDER BY CASE WHEN subject_key = ? THEN 1 ELSE 0 END, total_count DESC, subject_key) AS path_rank', [ActivitySource::OTHER]);
+        $top = $rows->newQuery()->fromSub($ranked, 'ranked')
+            ->where(fn (QueryBuilder $query): QueryBuilder => $query->where('path_rank', '<=', $limit)->orWhere('subject_key', ActivitySource::OTHER))
+            ->orderBy('path_rank')
+            ->limit($limit + 1)
+            ->get();
+        $paths = [];
+
+        foreach ($top as $row) {
+            if ($row->subject_key !== ActivitySource::OTHER) {
+                $paths[] = ['path' => (string) $row->subject_key, 'count' => (int) $row->total_count];
+            }
+        }
+
+        return ['total' => (int) ($top->first()->range_total ?? 0), 'paths' => $paths];
     }
 
     /**

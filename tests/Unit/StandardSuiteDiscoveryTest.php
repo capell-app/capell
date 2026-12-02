@@ -107,7 +107,7 @@ final class StandardSuiteDiscoveryTest extends TestCase
             }
         }
 
-        $this->assertSame([$proof, 'packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest.php', 'packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php', 'packages/core/tests/MariaDB/AssetAttachmentKeysTest.php'], $declaredFiles);
+        $this->assertSame(['packages/frontend/tests/MariaDB/NotFoundActivityCollationTest.php', $proof, 'packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest.php', 'packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php', 'packages/core/tests/MariaDB/AssetAttachmentKeysTest.php'], $declaredFiles);
     }
 
     private function matchesPath(string $path, string $pattern): bool
@@ -124,6 +124,7 @@ final class StandardSuiteDiscoveryTest extends TestCase
         // tests require the deliberately separate phpunit.mariadb.xml harness.
         // Fixtures are autoloaded collaborators, not executable test classes.
         $exceptions = [
+            '~^packages/frontend/tests/MariaDB/NotFoundActivityCollationTest\\.php$~' => 'Opt-in MariaDB not-found address collation proof in phpunit.mariadb.xml',
             '~(?:^|/)Browser/~' => 'Separate browser runner and services',
             '~^tests/MariaDB/MariaDbMigrationCompatibilityTest\.php$~' => 'Separate MariaDB compatibility harness',
             '~^packages/core/tests/MariaDB/ImplicitTimestampRepairTest\.php$~' => 'Opt-in MariaDB legacy implicit timestamp proof in phpunit.mariadb.xml',

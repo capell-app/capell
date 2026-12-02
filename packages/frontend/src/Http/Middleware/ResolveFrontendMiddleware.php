@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Capell\Frontend\Http\Middleware;
 
 use Capell\Core\Exceptions\ThemeNotFoundException;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
+use Capell\Frontend\Actions\RecordNotFoundRequestAction;
 use Capell\Frontend\Actions\RenderFallbackPublicViewAction;
 use Capell\Frontend\Actions\RenderFrontendUnavailableResponseAction;
 use Capell\Frontend\Contracts\FrontendKernelInterface;
@@ -37,7 +40,19 @@ final class ResolveFrontendMiddleware
         // response body is already rendered by the time the stack unwinds, so
         // restoring here is both safe and deterministic.
         try {
-            return $this->resolve($request, $next);
+            try {
+                $response = $this->resolve($request, $next);
+            } catch (NotFoundHttpException $notFoundHttpException) {
+                $this->countNotFound($request);
+
+                throw $notFoundHttpException;
+            }
+
+            if ($response->getStatusCode() === Response::HTTP_NOT_FOUND) {
+                $this->countNotFound($request);
+            }
+
+            return $response;
         } finally {
             $this->localeScope->restore();
         }
@@ -84,6 +99,23 @@ final class ResolveFrontendMiddleware
         }
 
         return $next($request);
+    }
+
+    /**
+     * Every public not-found answer passes here once, whether the site's not-found page
+     * rendered it, the plain fallback view did, or the framework will (a thrown not-found
+     * when custom error pages are off), so each is counted exactly once. Only a request whose
+     * site and language were resolved can be counted.
+     */
+    private function countNotFound(Request $request): void
+    {
+        $site = $this->state->site();
+        $language = $this->state->language();
+        $relativePath = $this->state->relativePath();
+
+        if ($site instanceof Site && $language instanceof Language && $relativePath !== null) {
+            resolve(RecordNotFoundRequestAction::class)->execute($request, $site, $language, $relativePath);
+        }
     }
 
     private function fallbackViewResponse(Request $request): ?Response

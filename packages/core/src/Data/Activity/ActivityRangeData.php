@@ -21,6 +21,7 @@ final readonly class ActivityRangeData
      * @param  list<array{pageUrlId: int, count: int, change: int}>  $trendingPages
      * @param  list<array{pageUrlId: int, name: string, count: int}>  $topClicks
      * @param  list<array{type: string, name: string, count: int}>  $topSources
+     * @param  list<array{path: string, count: int}>  $topNotFoundPaths  requested paths answered with the not-found page
      */
     public function __construct(
         public string $firstDay,
@@ -34,5 +35,7 @@ final readonly class ActivityRangeData
         public array $trendingPages,
         public array $topClicks,
         public array $topSources,
+        public int $notFound = 0,
+        public array $topNotFoundPaths = [],
     ) {}
 }
