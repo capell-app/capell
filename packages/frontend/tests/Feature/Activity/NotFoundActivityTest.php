@@ -18,6 +18,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityNotFoundSubject;
 use Capell\Core\Support\Activity\ActivitySource;
+use Capell\Frontend\Settings\FrontendSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -95,17 +96,53 @@ it('never stores a path that could carry personal data, but keeps it in the tota
         ->toBe(['total' => 1, 'paths' => []]);
 })->with([
     'long number' => '/orders/12345678',
-    'token' => '/password/reset/a8f3k2l9q0w8e7r6t5y4u3',
+    'token with digits' => '/password/reset/a8f3k2l9q0w8e7r6t5y4u3',
+    'long lowercase token' => '/password/reset/abcdefghijklmnopqrstuvwx',
     'ip address' => '/hosts/10.0.0.1',
     'mixed-case token' => '/invitations/CqUafhJmZaHkWpVrXeNtLyBs',
     'formatted phone number' => '/phones/07700-900-123',
-    'date of birth' => '/dob/1990-01-01',
+    'hyphenated date' => '/dob/1990-01-01',
+    'date as segments' => '/dob/1990/01/01',
+    'underscored date' => '/dob/01_01_1990',
+    'too many segments' => '/a/b/c/d/e/f/g/h/i',
 ]);
 
 it('keeps an email address in a path out of the stored key', function (): void {
     // The frontend route refuses such a path before the not-found page, so the subject rule is the backstop.
     expect(ActivityNotFoundSubject::storableKey('/users/jane%40example.com'))->toBe(ActivitySource::OTHER)
         ->and(ActivityNotFoundSubject::storableKey('/old-pricing/?a=1'))->toBe('/old-pricing');
+});
+
+it('stores the path of an ordinary broken link as it was requested', function (string $path): void {
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->get($domain->full_url . $path)->assertNotFound();
+
+    $today = CarbonImmutable::now('UTC');
+
+    expect(notFoundBuckets($site))->toBe([$path => 1])
+        ->and(resolve(ReadActivityRangeAction::class)->notFoundPaths([(int) $site->getKey()], null, $today, $today, 10))
+        ->toBe(['total' => 1, 'paths' => [['path' => $path, 'count' => 1]]]);
+})->with([
+    '/old-pricing',
+    '/blog/2024/my-post',
+    '/docs/v2/install',
+    '/features/page-layouts',
+    '/2024/annual-report',
+    '/team/report2024',
+    '/top-10-tips',
+    '/iphone-15',
+]);
+
+it('counts a not-found answer exactly once when custom error pages are off', function (): void {
+    $settings = resolve(FrontendSettings::class);
+    $settings->custom_error_page_enabled = false;
+    $settings->save();
+    [$site, $domain] = notFoundActivitySite();
+
+    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
+
+    expect(notFoundBuckets($site))->toBe(['/old-pricing' => 1]);
 });
 
 it('counts nothing for a crawler or a visitor who opted out', function (array $headers): void {

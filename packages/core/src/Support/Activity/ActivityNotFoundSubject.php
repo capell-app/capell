@@ -6,13 +6,22 @@ namespace Capell\Core\Support\Activity;
 
 /**
  * The bucket subject for a request the site answered with its not-found page: the requested
- * path, without its query string.
+ * path, without its query string or trailing slash.
  *
  * Anyone can request any path, and the counter runs without consent, so a path is kept only
- * when it cannot plausibly carry personal data or a secret. A path that could (an email
- * address, a number or date with six or more digits, a token-like word, an IP address, or
- * any character a plain path does not need) counts under {@see ActivitySource::OTHER}, so the day's total stays true
- * while the address itself is never stored.
+ * when it has the plain shape of a page address, and anything else counts under
+ * {@see ActivitySource::OTHER}. This is an allowlist: a path is never kept for not matching a
+ * known bad shape, only for matching the good one, so a new kind of token or number cannot
+ * slip through. The day's total stays true while an unusual address is never stored.
+ *
+ * A kept path has at most {@see self::MAX_SEGMENTS} segments of at most
+ * {@see self::MAX_SEGMENT_LENGTH} characters. Every segment is parts joined by single hyphens,
+ * each part either a lowercase word of at most 20 letters optionally ending in up to 4 digits
+ * (`page`, `v2`, `report2024`) or up to 4 digits alone (`10` in `top-10-tips`), with at most
+ * one all-digit part per segment. The whole path holds at most {@see self::MAX_DIGITS} digits,
+ * counting digits inside words. A path with three or more all-digit segments has the shape of
+ * a date and is not kept, so `1990-01-01`, `1990/01/01` and `07700-900-123` count as other.
+ * Capitals, `_`, `.`, `@`, `%` and every other character are not kept.
  */
 final class ActivityNotFoundSubject
 {
@@ -23,58 +32,77 @@ final class ActivityNotFoundSubject
      */
     public const int MAX_PATHS_PER_BUCKET = 100;
 
-    /** The longest path kept. Longer ones are rarely real links and count as other. */
-    public const int MAX_PATH_LENGTH = 120;
+    public const int MAX_SEGMENTS = 8;
 
-    private const string PATH_PATTERN = '~\A/[A-Za-z0-9\-._\~/]{0,119}\z~';
+    public const int MAX_SEGMENT_LENGTH = 60;
 
-    /** Six or more digits in total. */
-    private const int MAX_DIGITS_IN_NUMBER = 5;
+    /** The most all-digit segments a kept path may have; three looks like a date. */
+    private const int MAX_NUMERIC_SEGMENTS = 2;
 
-    /**
-     * Digits, alone or joined by `-` or `.`: a phone number (`07700-900-123`), an order number
-     * or a date (`1990-01-01`). One with six or more digits in total is not kept.
-     */
-    private const string NUMBER_PATTERN = '~\d(?:[-.]?\d)*~';
+    /** The most digits a kept path may hold in all; more could be a phone or account number. */
+    private const int MAX_DIGITS = 6;
 
-    /**
-     * A word (between `/`, `-`, `_` and `.`) of 12 or more letters and digits with three or more
-     * capitals, or of 32 or more, has the shape of a generated token (`CqUafhJmZaHkWpVrXeNtLyBs`)
-     * rather than a slug.
-     */
-    private const string MIXED_CASE_TOKEN_PATTERN = '~(?:\A|[/\-_.])(?=(?:[a-z0-9]*[A-Z]){3})[A-Za-z0-9]{12,}(?=[/\-_.]|\z)~';
+    private const string WORD = '[a-z]{1,20}[0-9]{0,4}';
 
-    private const string LONG_WORD_PATTERN = '~[A-Za-z0-9]{32,}~';
+    private const string NUMBER = '[0-9]{1,4}';
 
-    /** A segment of 20 or more characters with a digit in it has the shape of a token or ID. */
-    private const string TOKEN_SEGMENT_PATTERN = '~(?:\A|/)(?=[^/]*\d)[^/]{20,}(?:/|\z)~';
-
-    private const string EMBEDDED_IPV4_PATTERN = '~(?<!\d)\d{1,3}(?:[.-]\d{1,3}){3}(?!\d)~';
-
-    /** The key to count a requested path under: the path itself, or other when it is unsafe to keep. */
+    /** The key to count a requested path under: the path itself, or other when it is not plainly a page address. */
     public static function storableKey(string $path): string
     {
-        $path = rawurldecode(explode('?', $path, 2)[0]);
-        $path = $path === '/' ? '/' : (rtrim($path, '/') ?: '/');
+        $path = explode('?', $path, 2)[0];
 
-        if (mb_strlen($path) > self::MAX_PATH_LENGTH
-            || preg_match(self::PATH_PATTERN, $path) !== 1
-            || self::hasLongNumber($path)
-            || preg_match(self::MIXED_CASE_TOKEN_PATTERN, $path) === 1
-            || preg_match(self::LONG_WORD_PATTERN, $path) === 1
-            || preg_match(self::TOKEN_SEGMENT_PATTERN, $path) === 1
-            || preg_match(self::EMBEDDED_IPV4_PATTERN, $path) === 1
-        ) {
+        if ($path === '/') {
+            return '/';
+        }
+
+        $path = rtrim($path, '/');
+
+        if (! str_starts_with($path, '/')) {
             return ActivitySource::OTHER;
         }
 
-        return $path;
+        $segments = explode('/', substr($path, 1));
+
+        if (count($segments) > self::MAX_SEGMENTS) {
+            return ActivitySource::OTHER;
+        }
+
+        $numeric = 0;
+
+        foreach ($segments as $segment) {
+            if (strlen($segment) > self::MAX_SEGMENT_LENGTH || ! self::isPlainSegment($segment)) {
+                return ActivitySource::OTHER;
+            }
+
+            if (preg_match('~\A' . self::NUMBER . '\z~', $segment) === 1) {
+                $numeric++;
+            }
+        }
+
+        if (preg_match_all('~\d~', $path) > self::MAX_DIGITS) {
+            return ActivitySource::OTHER;
+        }
+
+        return $numeric > self::MAX_NUMERIC_SEGMENTS ? ActivitySource::OTHER : $path;
     }
 
-    private static function hasLongNumber(string $path): bool
+    /** Parts joined by single hyphens, each a word or a short number, with at most one number. */
+    private static function isPlainSegment(string $segment): bool
     {
-        preg_match_all(self::NUMBER_PATTERN, $path, $matches);
+        $numbers = 0;
 
-        return array_any($matches[0], fn (string $number): bool => strlen((string) preg_replace('~\D~', '', $number)) > self::MAX_DIGITS_IN_NUMBER);
+        foreach (explode('-', $segment) as $part) {
+            if (preg_match('~\A' . self::NUMBER . '\z~', $part) === 1) {
+                $numbers++;
+
+                continue;
+            }
+
+            if (preg_match('~\A' . self::WORD . '\z~', $part) !== 1) {
+                return false;
+            }
+        }
+
+        return $numbers <= 1;
     }
 }
