@@ -87,7 +87,17 @@ is created, and refuses anything it cannot prove.
   `php artisan capell:html-cache:edge-purge:verify`, and run the upgrade again. Run `capell:upgrade`
   against the new release before switching traffic to it, as described in
   [Deploys and cache refresh](deploy-and-cache-refresh.md#refresh-public-html-in-the-right-order).
-  Regenerate static HTML exports (`capell:generate-html`) after upgrading.
+  Static export manifests record their Livewire version. If the configured export
+  directory contains an older or unstamped export, `capell:frontend-upgrade` fails.
+  Run `capell:generate-html` without site or URL filters from the new current release,
+  then retry the upgrade. The complete export removes obsolete HTML and records the
+  installed version. Gate external export publication with
+  `capell:generate-html --check` and replace the complete externally hosted copy;
+  Capell cannot withdraw previously uploaded exports.
+  If a pre-switch upgrade finds a stale shared export directory, configure a new
+  empty `CAPELL_FRONTEND_STATIC_ARTIFACTS_PATH` for the new release and retry. Once
+  it is current, generate and publish its complete export. The generator refuses
+  to write from a release other than `current` when a deployment symlink exists.
 
 ## Admin upload ownership registry
 
