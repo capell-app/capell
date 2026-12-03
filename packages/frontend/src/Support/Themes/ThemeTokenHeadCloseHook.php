@@ -57,6 +57,14 @@ final class ThemeTokenHeadCloseHook implements RenderHookExtensionInterface
                     ),
                 ];
             }
+
+            $site = $this->application->bound(FrontendContextReader::class)
+                ? $this->application->make(FrontendContextReader::class)->site()
+                : null;
+            $themeOverrides[$theme->key] = [
+                ...($themeOverrides[$theme->key] ?? []),
+                ...($site?->brandingForTheme($theme)->themeTokens() ?? []),
+            ];
         }
 
         if (! is_string($activePreset) || $activePreset === '') {

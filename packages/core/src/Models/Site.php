@@ -8,6 +8,7 @@ use Bkwld\Cloner\Cloneable;
 use Capell\Core\Concerns\HasCapellMedia;
 use Capell\Core\Concerns\HasCapellTable;
 use Capell\Core\Contracts\Media\HasMediaContract;
+use Capell\Core\Data\SiteBrandingData;
 use Capell\Core\Database\Factories\SiteFactory;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\MediaCollectionEnum;
@@ -331,9 +332,18 @@ class Site extends Model implements Blueprintable, Defaultable, HasMedia, HasMed
         return $this->belongsToJson(self::class, 'meta->related');
     }
 
+    public function brandingForTheme(Theme $theme): SiteBrandingData
+    {
+        $branding = $this->meta['branding'] ?? null;
+
+        return is_array($branding) && ($branding['theme_key'] ?? null) === $theme->key
+            ? SiteBrandingData::fromStoredColors($branding['colors'] ?? null)
+            : new SiteBrandingData;
+    }
+
     public function getThemeColor(string $color): ?string
     {
-        return $this->theme->colors[$color] ?? null;
+        return $this->brandingForTheme($this->theme)->colors()[$color] ?? $this->theme->colors[$color] ?? null;
     }
 
     public function getFirstPageByType(string $key): ?Page

@@ -131,7 +131,7 @@ final class BuildPublicHeadDataAction
 
         $color = data_get($siteMeta, 'color');
 
-        $colors = GetThemeColorsAction::run($theme);
+        $colors = GetThemeColorsAction::run($theme, $site);
 
         $fonts = PublicModelMeta::get($theme, 'fonts');
 
