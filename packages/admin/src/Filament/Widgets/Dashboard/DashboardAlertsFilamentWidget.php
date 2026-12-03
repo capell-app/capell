@@ -8,9 +8,9 @@ use Capell\Admin\Actions\Dashboard\BuildDashboardAlertsAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
-use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
-use Filament\Widgets\Widget;
-use Illuminate\Contracts\View\View;
+use Capell\Admin\Settings\AdminSettings;
+use Filament\Widgets\StatsOverviewWidget;
+use Filament\Widgets\StatsOverviewWidget\Stat;
 use Livewire\Attributes\Computed;
 use Override;
 
@@ -18,10 +18,9 @@ use Override;
  * The status strip at the top of the dashboard: one small card per area (health, updates and security,
  * content, and whatever packages add), each green when fine and amber or red when someone is needed.
  */
-final class DashboardAlertsFilamentWidget extends Widget implements CapellFilamentWidgetContract
+final class DashboardAlertsFilamentWidget extends StatsOverviewWidget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
-    use HasDashboardDateRange;
 
     protected static string $settingsKey = 'status_strip';
 
@@ -29,8 +28,6 @@ final class DashboardAlertsFilamentWidget extends Widget implements CapellFilame
     protected static array $rolesConfigKeys = [];
 
     protected static bool $isLazy = true;
-
-    protected string $view = 'capell-admin::widgets.dashboard.status-strip';
 
     protected int|string|array $columnSpan = 'full';
 
@@ -46,12 +43,41 @@ final class DashboardAlertsFilamentWidget extends Widget implements CapellFilame
     {
         $actor = auth()->user();
 
-        return $actor === null ? [] : BuildDashboardAlertsAction::run($actor, $this->getDashboardSiteId());
+        return $actor === null ? [] : BuildDashboardAlertsAction::run($actor, null);
     }
 
     #[Override]
-    public function placeholder(): View
+    protected function getPollingInterval(): ?string
     {
-        return view('capell-admin::widgets.dashboard.status-strip-placeholder', ['count' => 4]);
+        $seconds = max(0, min(3600, AdminSettings::instance()->cache_health_refresh_interval_seconds));
+
+        return $seconds > 0 ? $seconds . 's' : null;
+    }
+
+    /** @return list<Stat> */
+    #[Override]
+    protected function getStats(): array
+    {
+        return array_map(static function (DashboardAlertData $card): Stat {
+            $state = $card->state();
+            $color = match ($state->value) {
+                'critical' => 'danger',
+                'attention' => 'warning',
+                'healthy' => 'success',
+                default => 'gray',
+            };
+
+            return Stat::make($card->title, $card->value())
+                ->description($card->explanation())
+                ->color($color)
+                ->url($card->url)
+                ->extraAttributes(['data-status-card' => $card->key, 'data-state' => $state->value]);
+        }, $this->cards());
+    }
+
+    #[Override]
+    protected function getHeading(): string
+    {
+        return (string) __('capell-admin::dashboard.alerts.heading');
     }
 }

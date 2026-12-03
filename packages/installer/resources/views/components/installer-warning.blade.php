@@ -97,7 +97,8 @@
                                 <x-filament::link
                                     tag="button"
                                     type="button"
-                                    x-on:click="navigator.clipboard.writeText(@js($removalCommand)).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
+                                    :data-command="$removalCommand"
+                                    x-on:click="navigator.clipboard.writeText($el.dataset.command).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
                                 >
                                     <span
                                         x-show="! copied"

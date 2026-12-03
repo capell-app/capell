@@ -27,9 +27,9 @@ final readonly class ContentDashboardAlertContributor implements DashboardAlertC
     public function alerts(Authenticatable $actor, ?int $siteId): array
     {
         $signals = [];
-        $approvals = $this->approvals->build($actor, $siteId, 0);
+        $approvals = $this->approvals->build($actor, $siteId, 1);
         if ($approvals->available && $approvals->canReview) {
-            $waiting = $approvals->teamReviewCount;
+            $waiting = $approvals->assignedReviewCount + $approvals->teamReviewCount;
             $signals[] = new DashboardAlertSignalData(
                 key: 'awaiting-review',
                 label: trans_choice('capell-admin::dashboard.alerts.content.awaiting_review', $waiting, ['count' => $waiting]),

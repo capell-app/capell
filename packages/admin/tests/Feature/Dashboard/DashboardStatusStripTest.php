@@ -4,17 +4,24 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\BuildDashboardAlertsAction;
 use Capell\Admin\Actions\Dashboard\BuildDashboardKpisAction;
+use Capell\Admin\Actions\Dashboard\BuildWorkFirstPublishingAction;
+use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardKpiContributor;
 use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Capell\Admin\Data\Dashboard\DashboardAlertSignalData;
+use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Data\Dashboard\DashboardKpiData;
 use Capell\Admin\Enums\DashboardAlertStateEnum;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
 use Capell\Admin\Support\Dashboard\Alerts\HealthDashboardAlertContributor;
 use Capell\Admin\Tests\Support\MarketplaceUpdateAdvisorySnapshotTable;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Contracts\Auth\Access\Authorizable;
@@ -78,10 +85,14 @@ function statusStripHealth(int $failing, int $critical = 0): void
 it('leads the dashboard with the status strip and KPI row', function (): void {
     test()->actingAsAdmin();
 
+    // Installation reconciles missing widget keys before the first dashboard request.
+    SyncDashboardFilamentWidgetSettingsAction::run();
+
     $page = Livewire::test(CapellDashboard::class)
         ->assertSuccessful()
         ->assertSeeLivewire(DashboardAlertsFilamentWidget::class)
-        ->assertSeeLivewire(DashboardKpisFilamentWidget::class);
+        ->assertSeeLivewire(DashboardKpisFilamentWidget::class)
+        ->assertSeeLivewire(DashboardRecentChangesTable::class);
 
     // Rendered once, at the top, never again inside the "More panels" section.
     expect(substr_count((string) $page->html(), 'wire:name="capell.admin.filament.widgets.dashboard.dashboard-alerts-filament-widget"'))->toBe(1);
@@ -103,7 +114,65 @@ it('marks each card amber or red when something needs attention', function (): v
         ->tap(statusStripCard('status', 'updates', 'state', 'critical'))
         ->assertSee('1 security advisory · 1 package update available')
         ->tap(statusStripCard('status', 'content', 'state', 'healthy'))
-        ->assertSee(__('capell-admin::dashboard.alerts.caption'));
+        ->assertSee(__('capell-admin::dashboard.alerts.heading'));
+});
+
+it('extends the native publishing schedule to fourteen days without changing the seven day publishing summary', function (): void {
+    test()->actingAsAdmin();
+    $site = Site::factory()->createOne();
+    $soon = Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->addDays(2)]));
+    $later = Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->addDays(12)]));
+
+    $actor = test()->authenticatedUser();
+    expect(array_column(BuildWorkFirstPublishingAction::run($actor, $site->id, null), 'pageId'))->toBe([$soon->id])
+        ->and(array_column(BuildWorkFirstPublishingAction::run($actor, $site->id, null, 14), 'pageId'))->toBe([$soon->id, $later->id]);
+
+    Livewire::test(DashboardScheduledPublishingTable::class, ['pageFilters' => ['site_id' => $site->id]])
+        ->assertOk()
+        ->assertSee(__('capell-admin::dashboard.scheduled_publishing'));
+});
+
+it('rebuilds the editorial panels when the selected site gains or loses scheduled work', function (): void {
+    test()->actingAsAdmin();
+    $site = Site::factory()->createOne();
+    $empty = Site::factory()->createOne();
+    Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->addDays(12)]));
+    SyncDashboardFilamentWidgetSettingsAction::run();
+
+    Livewire::test(CapellDashboard::class)
+        ->assertSeeLivewire(DashboardScheduledPublishingTable::class)
+        ->set('filters.site_id', $empty->id)
+        ->assertSee(__('capell-admin::dashboard.scheduled_empty'))
+        ->set('filters.site_id', $site->id)
+        ->assertSeeLivewire(DashboardScheduledPublishingTable::class);
+});
+
+it('remounts scoped native tables when the dashboard period changes', function (): void {
+    test()->actingAsAdmin();
+    $dashboard = Livewire::test(CapellDashboard::class);
+    $dashboard->set('filters.date_range', 'this_week');
+
+    $before = $dashboard->instance()->getWidgetsSchemaComponents([DashboardRecentChangesTable::class])[0]->getKey(isAbsolute: false);
+    $dashboard->set('filters.date_range', 'last_30_days');
+    $after = $dashboard->instance()->getWidgetsSchemaComponents([DashboardRecentChangesTable::class])[0]->getKey(isAbsolute: false);
+
+    expect($after)->not->toBe($before);
+});
+
+it('counts the actors assigned review in the content status', function (): void {
+    test()->actingAsAdmin();
+    app()->instance(DashboardApprovalsDataProvider::class, new class implements DashboardApprovalsDataProvider
+    {
+        #[Override]
+        public function build(Authenticatable $actor, ?int $siteId, int $limit, ?string $language = null, array $retainedPageIds = []): DashboardApprovalsData
+        {
+            return new DashboardApprovalsData(true, true, false, $limit > 0 ? 1 : 0, 0, null, []);
+        }
+    });
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->tap(statusStripCard('status', 'content', 'state', 'attention'))
+        ->assertSee('1 draft awaiting review');
 });
 
 it('shows every Core card green with its all-clear line when nothing needs anyone', function (): void {
@@ -182,7 +251,7 @@ it('renders contributed KPIs with their trend against the previous period and a 
     Livewire::test(DashboardKpisFilamentWidget::class)
         ->tap(statusStripCard('kpi', 'orders', 'trend', 'good'))
         ->assertSee('12% up on the previous 30 days')
-        ->assertSeeHtml('<polyline')
+        ->assertSeeHtml('statsOverviewStatChart(')
         ->tap(statusStripCard('kpi', 'refunds', 'trend', 'bad'))
         ->assertSee('50% up on the previous 30 days')
         ->assertSee(__('capell-admin::dashboard.kpis.caption'));

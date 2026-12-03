@@ -73,6 +73,16 @@
             "contractTestId": null
         },
         {
+            "id": "admin.contract.dashboard-audience-widget",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardAudienceWidget",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Shows audience widgets only for authorised scopes with recorded traffic.",
+            "contractTestId": null
+        },
+        {
             "id": "admin.contract.dashboard-kpi-contributor",
             "kind": "contract",
             "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardKpiContributor",
@@ -110,6 +120,16 @@
             "stability": "experimental",
             "introducedVersion": "1.0.0",
             "summary": "Permission-aware work-first dashboard publishing contributor.",
+            "contractTestId": null
+        },
+        {
+            "id": "admin.contract.dashboard-publishing-horizon-contributor",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardPublishingHorizonContributor",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Adds authorised upcoming publications for a requested planning horizon.",
             "contractTestId": null
         },
         {

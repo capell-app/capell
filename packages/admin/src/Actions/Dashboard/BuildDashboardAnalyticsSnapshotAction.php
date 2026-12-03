@@ -184,6 +184,23 @@ final class BuildDashboardAnalyticsSnapshotAction
         );
     }
 
+    /** @return array<string, int> Views per complete UTC day within the authorised scope. */
+    public function dailyViews(Authenticatable $actor, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): array
+    {
+        $raw = $this->authorizedActivityQuery($actor, $siteId)
+            ->where('bucket_started_at', '>=', $start)->where('bucket_started_at', '<', $end)
+            ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
+            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language));
+        $trend = $this->trend($raw, null, $actor, $start, $end, 2, $siteId, $language);
+
+        $views = [];
+        foreach ($trend as $row) {
+            $views[substr($row['bucket'], 0, 10)] = $row['views'];
+        }
+
+        return $views;
+    }
+
     /**
      * The most clicked controls, each with the page it was on. A click on a page the actor
      * cannot see is left out.

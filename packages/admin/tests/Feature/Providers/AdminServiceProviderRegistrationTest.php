@@ -21,7 +21,12 @@ use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellAccountFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellInfoFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardApprovalsTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTopPagesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\HostLoadAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
@@ -190,7 +195,12 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         CapellAccountFilamentWidget::class,
         CapellInfoFilamentWidget::class,
         DashboardAlertsFilamentWidget::class,
+        DashboardApprovalsTable::class,
         DashboardKpisFilamentWidget::class,
+        DashboardRecentChangesTable::class,
+        DashboardScheduledPublishingTable::class,
+        DashboardTopPagesTable::class,
+        DashboardTrafficChart::class,
         FirstRunChecklistFilamentWidget::class,
         HostLoadAttentionFilamentWidget::class,
         NeedsAttentionFilamentWidget::class,
