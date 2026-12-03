@@ -17,6 +17,13 @@ Use the words the intended reader uses for the task. Explain necessary technical
 
 For example, instead of “A valid, unexpired operator bootstrap secret is required. Ask the server operator to configure a new grant”, use: “To protect your site, enter a temporary access code before starting the installer.” Follow it with: “Need a code? Ask the person who manages your server. If that is you, follow the instructions to create one.” Link directly to those instructions.
 
+## Introduce Capell names in public copy
+
+- Lead with the reader’s task. Use phrases such as “structure content in Capell” and explain that pages, URLs and layouts share a content model. When readers need the technical name, introduce Capell Core as the package that defines that model.
+- Introduce Capell packages as extensions people add to their Laravel application for a particular job. Name individual packages when a reader needs to recognise or install one. Keep the publisher clear when describing third-party Marketplace listings.
+- Use **Capell Foundation theme** when referring to the theme. In introductory installation copy, call the free CMS components **the free Capell CMS packages**. Use an exact product-group label or Composer name where readers must match an existing listing, manifest or command.
+- Name onward links by what readers can do there. For example, “Manage several websites and domains” makes the next step clearer than “Sites and domains”. Add a short explanation where the distinction matters to someone learning Capell.
+
 ## Name navigation after what people manage
 
 Sidebar groups and items name the thing the person looks after, in plain words:

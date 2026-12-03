@@ -1,6 +1,6 @@
 # Layout Builder
 
-> **Heads up:** Layout Builder is an approved, optional **Capell Foundation** package. It is a Composer package you add to an app, not core host behaviour. Install it only when a site needs visual page composition.
+> Layout Builder is an optional free Capell package. Add it with Composer when a site needs visual page composition.
 
 Layout Builder is the visual layout and widget composition engine behind content-first page editing. It provides:
 

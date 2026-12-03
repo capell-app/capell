@@ -30,7 +30,7 @@ First-party package information pages in this host repo:
 
 ## Capell Foundation
 
-Foundation add-ons such as content sections, navigation, frontend authoring, media, HTML cache, discovery, and Socials (`capell-app/socials`) are documented in the generated extension catalogue. Core documentation may mention them as examples, but their inventory and product grouping stay package-owned.
+The free Capell CMS add-ons in this product group include content sections, navigation, frontend authoring, media, HTML cache, discovery and Socials (`capell-app/socials`). The generated extension catalogue lists the available packages and their product groups.
 
 ## Capell Operations
 

@@ -1,6 +1,6 @@
 # Install Capell
 
-Start a new project with the starter kit or add the current 1.x Capell Foundation to an existing Laravel application with the Installer package. The Installer selects and requires the public packages, runs their lifecycle commands, configures Admin and Frontend, creates the first site and user, and refuses to report success when required health checks fail.
+Start a new project with the starter kit or add the free Capell 1.x CMS packages to an existing Laravel application with the Capell Installer. The installer selects the public packages, runs their lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
 
 [![Capell guided installer showing environment and package checks](../images/generated/package-surfaces/install-guide-page.png)](../images/generated/package-surfaces/install-guide-page.png)
 
@@ -10,7 +10,7 @@ Working locally? Start with [Mac and Windows local development](local-developmen
 
 ## New project from the starter kit
 
-The [starter kit](https://github.com/capell-app/starter-kit) is a complete Laravel application with Core, Admin and Frontend already installed. It needs PHP 8.4+, Composer, SQLite and the [Laravel installer](https://laravel.com/docs/installation), with no Node build or queue worker.
+The [starter kit](https://github.com/capell-app/starter-kit) is a complete Laravel application with the Capell Core, Admin and Frontend packages already installed. It needs PHP 8.4+, Composer, SQLite and the [Laravel installer](https://laravel.com/docs/installation), with no Node build or queue worker.
 
 ```bash
 laravel new my-studio --using=capell-app/starter-kit
@@ -77,9 +77,9 @@ php artisan migrate:status
 
 ### 2. Install the public foundation
 
-Capell Foundation is MIT-licensed. Core, Admin, Frontend, Installer, and Marketplace install from public Packagist repositories without a Capell account or marketplace credentials.
+The free Capell CMS packages are MIT-licensed. Capell Core, Admin, Frontend, Installer and Marketplace install from public Packagist repositories without a Capell account or Marketplace credentials.
 
-Paid marketplace packages use separate commercial terms and entitlement-scoped Composer access. The credentials supplied for an entitled customer organisation are scoped to protected packages and are not needed for Foundation.
+Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access. A customer organisation uses those credentials to install its protected packages.
 
 ```bash
 composer require capell-app/installer
