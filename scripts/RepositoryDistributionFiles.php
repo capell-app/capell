@@ -214,13 +214,20 @@ final class RepositoryDistributionFiles
             unset($environment[$key]);
         }
 
+        // proc_open drops empty values from associative environments, but Git
+        // requires every declared GIT_CONFIG_VALUE entry, even an empty one.
+        $environmentEntries = [];
+        foreach ($environment as $key => $value) {
+            $environmentEntries[] = $key . '=' . $value;
+        }
+
         $paths = ['docs', ...array_map(static fn (string $package): string => $package . '/docs', $this->packagePaths)];
         $process = proc_open(
             ['git', '--literal-pathspecs', '-C', $this->root, 'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', ...$paths],
             [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
             $this->root,
-            $environment,
+            $environmentEntries,
         );
         if (! is_resource($process)) {
             throw new RuntimeException('Unable to read Git documentation paths: cannot start Git.');
