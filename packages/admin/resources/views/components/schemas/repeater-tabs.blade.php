@@ -196,7 +196,11 @@
             @if (! $isVertical)
                 <div
                     aria-live="polite"
-                    class="text-sm text-gray-600 dark:text-gray-400"
+                    @class([
+                        'text-sm text-gray-600 dark:text-gray-400',
+                        'px-6' => $isContained && ! $isCompact,
+                        'px-10' => $isContained && $isCompact,
+                    ])
                 >
                     @foreach ($items as $itemKey => $item)
                         @php
