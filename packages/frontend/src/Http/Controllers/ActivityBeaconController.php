@@ -24,6 +24,7 @@ use Capell\Core\Support\Activity\ActivityClickSubject;
 use Capell\Core\Support\Activity\ActivitySource;
 use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Core\Support\Privacy\DefaultConsentDecisionProvider;
+use Capell\Core\Support\Url\UrlPathNormalizer;
 use Capell\Frontend\Support\Http\CrawlerDetector;
 use Capell\Frontend\Support\Loader\SiteLoader;
 use Illuminate\Http\JsonResponse;
@@ -91,7 +92,7 @@ final class ActivityBeaconController
             $pageUrl = PageUrl::query()
                 ->where('site_id', $site->getKey())
                 ->where('language_id', $siteDomain->language_id ?? $site->language_id)
-                ->where('url', rtrim($path, '/') ?: '/')
+                ->where('url', $this->pagePath($path))
                 ->whereNull('type')
                 ->enabled()
                 ->with(['language', 'pageable'])
@@ -211,6 +212,16 @@ final class ActivityBeaconController
     }
 
     /**
+     * A path in the spelling page addresses are stored and resolved in, so a browser's
+     * `%c3%a9`, an unencoded `é` or a `%3A` for a stored `:` still finds its page, as it
+     * does when the page is served.
+     */
+    private function pagePath(string $path): string
+    {
+        return UrlPathNormalizer::canonicalEncoding(rtrim($path, '/') ?: '/');
+    }
+
+    /**
      * A same-site path is kept only when it is the address of one of the site's pages: any
      * other path can carry a token or a person's name (`/password/reset/…`, `/users/jane`),
      * and a forged beacon could otherwise store any path it liked. Such a click counts as
@@ -221,7 +232,7 @@ final class ActivityBeaconController
      */
     private function servedDestinations(Site $site, array $names): array
     {
-        $normalise = static fn (string $path): string => rtrim($path, '/') ?: '/';
+        $normalise = $this->pagePath(...);
         $paths = array_values(array_unique(array_map(
             $normalise,
             array_filter($names, static fn (string $name): bool => str_starts_with($name, '/')),
