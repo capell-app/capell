@@ -33,7 +33,7 @@
                                     class="inline-block size-2 rounded-full"
                                     style="background: {{ $tone }}"
                                 ></span>
-                                {{ __('capell-admin::dashboard.alerts.state.' . $state->value) }}
+                                {{ match ($state->value) { 'critical' => __('capell-admin::dashboard.alerts.state.critical'), 'attention' => __('capell-admin::dashboard.alerts.state.attention'), 'healthy' => __('capell-admin::dashboard.alerts.state.healthy'), default => __('capell-admin::dashboard.alerts.state.unavailable') } }}
                             </span>
                         </div>
                         <p class="mt-1 text-2xl font-semibold text-gray-950 tabular-nums dark:text-white">{{ $card->value() }}</p>

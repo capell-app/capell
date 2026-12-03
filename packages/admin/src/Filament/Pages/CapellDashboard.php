@@ -297,7 +297,7 @@ class CapellDashboard extends Dashboard
             $components[] = Grid::make(1)->schema($checklist)->columnSpanFull();
         }
 
-        array_push($components, ...$this->filtersContent());
+        array_push($components, ...$this->filtersContent(), ...$this->statusComponents());
         $components[] = $this->getWidgetsContentComponent();
 
         return $schema->components($components);
@@ -310,7 +310,7 @@ class CapellDashboard extends Dashboard
             && ! $this->isWelcomeWidget($widget)
             && ! in_array($this->normalizeWidgetClass($widget), [NeedsAttentionFilamentWidget::class, FirstRunChecklistFilamentWidget::class, DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class], true)
             && (! $this->isAnalyticsWidget($widget) || (! $this->isFirstRun() && $this->analyticsReportsData()))));
-        $regions = $this->statusComponents();
+        $regions = [];
 
         // What a person checks first sits directly under the filters: page counts as one row of cards,
         // then the getting-started list beside what needs attention, so the rest can collapse below.

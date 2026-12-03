@@ -39,7 +39,7 @@
                                     aria-hidden="true"
                                     >{{ $change > 0 ? '↑' : ($change < 0 ? '↓' : '→') }}</span
                                 >
-                                {{ __($change >= 0 ? 'capell-admin::dashboard.kpis.up' : 'capell-admin::dashboard.kpis.down', ['percent' => abs($change), 'comparison' => $kpi->comparisonLabel]) }}
+                                {{ $change >= 0 ? __('capell-admin::dashboard.kpis.up', ['percent' => abs($change), 'comparison' => $kpi->comparisonLabel]) : __('capell-admin::dashboard.kpis.down', ['percent' => abs($change), 'comparison' => $kpi->comparisonLabel]) }}
                             @endif
                         </p>
                         @if ($points !== null)

@@ -20,6 +20,8 @@ use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsRecentActivityFilamentWidge
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellAccountFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellInfoFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\HostLoadAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
@@ -187,6 +189,8 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         AnalyticsRecentActivityFilamentWidget::class,
         CapellAccountFilamentWidget::class,
         CapellInfoFilamentWidget::class,
+        DashboardAlertsFilamentWidget::class,
+        DashboardKpisFilamentWidget::class,
         FirstRunChecklistFilamentWidget::class,
         HostLoadAttentionFilamentWidget::class,
         NeedsAttentionFilamentWidget::class,

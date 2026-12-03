@@ -16,7 +16,7 @@ use Capell\Core\Support\Health\HealthCheckRegistry;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Override;
 use Throwable;
@@ -121,16 +121,11 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
         }
 
         try {
-            $table = config('queue.connections.' . $connection . '.table', 'jobs');
-            $table = is_string($table) ? $table : 'jobs';
-            if (! Schema::hasTable($table)) {
-                return null;
-            }
-
-            $count = DB::table($table)
-                ->whereNull('reserved_at')
-                ->where('available_at', '<=', now()->subMinutes(self::BACKLOG_MINUTES)->getTimestamp())
-                ->count();
+            $queue = Queue::connection(is_string($connection) ? $connection : null);
+            $oldest = method_exists($queue, 'creationTimeOfOldestPendingJob') ? $queue->creationTimeOfOldestPendingJob() : null;
+            $count = is_int($oldest) && $oldest <= now()->subMinutes(self::BACKLOG_MINUTES)->getTimestamp() && method_exists($queue, 'pendingSize')
+                ? (int) $queue->pendingSize()
+                : 0;
         } catch (Throwable) {
             return null;
         }
