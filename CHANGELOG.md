@@ -17,6 +17,7 @@ the `Update Changelog` workflow.
 
 ### Fixed
 
+- Two site spec imports for different sites on an install with no default language could each create a default language. The default check and the creates now run under one lock, so exactly one language becomes the default.
 - A site that cannot be loaded is logged once per site and language per cache window, not on every request, so a misconfigured site no longer writes a log line for each Insights beacon. The request still fails and its caller still reports it.
 - Admin pages reuse the global administrator lookup within read requests and check workspace preference column availability once per request. Role checks after tracked database writes, including writes through a separate connection, still read the current assignment.
 - Rolling up a day again after the activity prune had removed part of it replaced the stored daily page-view, search and click totals with the smaller remainder. `capell:activity:rollup` now refuses to roll up a day again once its raw rows are gone or the earliest bucket it counted has gone, keeps the stored totals and says why. A day rolled up before the upgrade is counted again, and none of its saved totals falls: a total higher than the rows still held is kept and the day is marked partial. A day that had no activity can still be rolled up again. The same applies to unique visitors and the visitor-marker retention. The activity prune now removes whole UTC days.
