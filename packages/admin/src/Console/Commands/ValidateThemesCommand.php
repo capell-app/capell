@@ -51,6 +51,10 @@ final class ValidateThemesCommand extends Command
             foreach ($diagnostics->warnings as $warning) {
                 $this->warn('  - ' . $warning);
             }
+
+            foreach ($diagnostics->fixes as $fix) {
+                $this->line('    ' . $fix);
+            }
         }
 
         return $hasErrors ? self::FAILURE : self::SUCCESS;

@@ -12,6 +12,7 @@ final class ThemeDiagnosticsData extends Data
      * @param  list<string>  $warnings
      * @param  list<string>  $errors
      * @param  list<string>  $missingAssets
+     * @param  list<string>  $fixes  One next step for each problem, in the order the problems are listed
      */
     public function __construct(
         public string $themeKey,
@@ -23,6 +24,7 @@ final class ThemeDiagnosticsData extends Data
         public array $warnings = [],
         public array $errors = [],
         public array $missingAssets = [],
+        public array $fixes = [],
     ) {}
 
     public function hasWarnings(): bool
