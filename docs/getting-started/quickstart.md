@@ -2,15 +2,15 @@
 
 > **Learn Capell · Stage 2 of 8 · about 20 min** · Previous: [Why Capell](why-capell.md) · [All stages](capell-learn.md) · Next: [Your first session](first-session.md)
 
-Start a new Laravel project with the starter kit, or use the guided Installer route below for a disposable Foundation 1.x demo. Then open the styled Pages screen, publish your own page and inspect its history.
+Start a new Laravel project with the starter kit, or use the guided Installer route below for a disposable Capell 1.x demo. Then open the styled Pages screen, publish your own page and inspect its history.
 
-The current 1.x Capell Foundation release is MIT-licensed and available through public Packagist packages without a Capell account. Paid marketplace packages use separate commercial terms and entitlement-scoped Composer access.
+The free Capell CMS packages are MIT-licensed and available from public Packagist repositories without a Capell account. Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access.
 
 For a new project you intend to keep, use the [starter kit](install.md#new-project-from-the-starter-kit). For an existing application, use the [Install guide](install.md#existing-laravel-applications) and take a database and media backup before running migrations.
 
 ## Start a new project with the starter kit
 
-The starter kit includes Core, Admin and Frontend. It needs PHP 8.4+, Composer, SQLite and the Laravel installer, with no Node build or queue worker.
+The starter kit includes the Capell Core, Admin and Frontend packages for content, Filament editing and public rendering. It needs PHP 8.4+, Composer, SQLite and the Laravel installer, with no Node build or queue worker.
 
 ```bash
 laravel new my-studio --using=capell-app/starter-kit
@@ -69,7 +69,7 @@ composer require capell-app/installer
 php artisan capell:install --demo --package-mode=all --theme=default --url=http://localhost:8000 --update-app-url
 ```
 
-This command selects the full Foundation and default theme explicitly, skipping the suite question. `--url` sets the browser address and `--update-app-url` writes it to `.env`.
+This command selects the full set of free Capell CMS packages and the Capell Foundation theme. `--url` sets the browser address and `--update-app-url` writes it to `.env`.
 
 For this disposable local application:
 

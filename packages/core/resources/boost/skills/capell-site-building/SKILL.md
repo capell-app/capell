@@ -27,7 +27,7 @@ php artisan list --raw | grep '^capell'
 
 ## 2. Theme
 
-- Pick an installed theme first: the Foundation theme (`default`) ships with Capell, and more themes are Marketplace packages.
+- Pick an installed theme first. The Capell Foundation theme uses the `default` key. Other themes are available as packages in the Capell Marketplace.
 - A site uses one theme. Switch it with `php artisan capell:theme:activate <key>` (add `--site=<id>` when there is more than one site, and `--default` to make it the theme new sites start with), or in the admin panel under Themes.
 - For a new look, create a child theme: `php artisan capell:make:theme <key> --local --extends=default`, then follow the generated README to require it with Composer, check it with `php artisan capell:themes:validate <key>` and activate it.
 - Decide what is theme markup and what is editable data with the `capell-theme-scale` skill, and build themes with `capell-theme-development`.

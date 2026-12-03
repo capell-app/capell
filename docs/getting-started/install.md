@@ -1,6 +1,6 @@
 # Install Capell
 
-Start a new project with the starter kit or add the current 1.x Capell Foundation to an existing Laravel application with the Installer package. The Installer selects and requires the public packages, runs their lifecycle commands, configures Admin and Frontend, creates the first site and user, and refuses to report success when required health checks fail.
+Start a new project with the starter kit or add the free Capell 1.x CMS packages to an existing Laravel application with the Capell Installer. The installer selects the public packages, runs their lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
 
 [![Capell guided installer showing environment and package checks](../images/generated/package-surfaces/install-guide-page.png)](../images/generated/package-surfaces/install-guide-page.png)
 
@@ -10,7 +10,7 @@ Working locally? Start with [Mac and Windows local development](local-developmen
 
 ## New project from the starter kit
 
-The [starter kit](https://github.com/capell-app/starter-kit) is a complete Laravel application with Core, Admin and Frontend already installed. It needs PHP 8.4+, Composer, SQLite and the [Laravel installer](https://laravel.com/docs/installation), with no Node build or queue worker.
+The [starter kit](https://github.com/capell-app/starter-kit) is a complete Laravel application with the Capell Core, Admin and Frontend packages already installed. It needs PHP 8.4+, Composer, SQLite and the [Laravel installer](https://laravel.com/docs/installation), with no Node build or queue worker.
 
 ```bash
 laravel new my-studio --using=capell-app/starter-kit
@@ -75,11 +75,11 @@ php artisan about
 php artisan migrate:status
 ```
 
-### 2. Install the public foundation
+### 2. Install the free Capell CMS packages
 
-Capell Foundation is MIT-licensed. Core, Admin, Frontend, Installer, and Marketplace install from public Packagist repositories without a Capell account or marketplace credentials.
+The free Capell CMS packages are MIT-licensed. Capell Core, Admin, Frontend, Installer and Marketplace install from public Packagist repositories without a Capell account or Marketplace credentials.
 
-Paid marketplace packages use separate commercial terms and entitlement-scoped Composer access. The credentials supplied for an entitled customer organisation are scoped to protected packages and are not needed for Foundation.
+Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access. A customer organisation uses those credentials to install its protected packages.
 
 ```bash
 composer require capell-app/installer
@@ -199,10 +199,10 @@ access, licence, compatibility or connectivity guidance. For a local Core path
 repository, targeted downloads explicitly include Core with the application's
 existing constraint so Composer can resolve the path package during its partial update.
 
-For a fresh full-foundation install, select:
+For a fresh install of the full free Capell CMS, select:
 
-- all foundation packages;
-- the default theme, or no theme when the host application already owns presentation;
+- all the free CMS packages;
+- the Capell Foundation theme, or no theme when the host application already owns presentation;
 - the public site URL;
 - a new first administrator;
 - cache clearing after installation;
@@ -340,7 +340,7 @@ composer require capell-app/installer
 php artisan capell:install --plan
 ```
 
-Then run the guided installer and select only the required foundation packages. Point `--user` at an existing account's email address when that person should become the global administrator and default author:
+Then run the guided installer and select the Capell CMS packages your application needs. Point `--user` at an existing account's email address when that person should become the global administrator and default author:
 
 ```bash
 php artisan capell:install \
@@ -354,10 +354,10 @@ Review the Installer's changes to the user model and Filament panel provider bef
 
 ## Manual package selection
 
-Use this path when a build pipeline must pin the package set before Artisan runs. Core is the foundation dependency; Admin, Frontend, and Marketplace are separate responsibilities.
+Use this path when a build pipeline must pin the package set before Artisan runs. Capell Core provides the shared CMS model. Admin handles editing, Frontend delivers the public site, and Marketplace manages extensions.
 
 ```bash
-# Full public foundation without the temporary Installer package
+# Install the free Capell CMS packages directly with Composer
 composer require \
   capell-app/core \
   capell-app/admin \

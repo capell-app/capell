@@ -22,7 +22,7 @@ Capell is an open-source Laravel CMS, built from the ground up on Filament. It c
 - **Verified extensions you can trust.** Each verified extension shows its migrations, data access and removal path before you install it.
 - **A planned upgrade process.** Upgrades run through Capell's own commands, with logged steps, health checks and declared rollback rules. Public API baselines are tracked between releases, and you can rehearse an upgrade on a copy of your site before you apply it.
 
-### In the free, MIT-licensed Foundation
+### Included with the free Capell CMS packages
 
 - **Page history and recovery.** Compare revisions, then roll back or forward with the audit trail intact.
 - **Preview on your real theme.** Unsaved edits render through a private, expiring link.
@@ -39,7 +39,7 @@ Custom Filament resources are a good fit for a few stable records. Capell earns
 its place when Pages, URLs, previews, history, upgrades and extensions need one
 maintained contract.
 
-| Recurring CMS work | Custom Laravel and Filament build                                                               | With Capell Foundation                                                                                      |
+| Recurring CMS work | Custom Laravel and Filament build                                                               | With Capell CMS                                                                                             |
 | ------------------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Page families      | Design fields, forms, URLs, redirects and templates again for every new family.                 | Define one blueprint and URL contract, then let the application render every page of that type.             |
 | Preview            | Build and maintain a second rendering path that can drift from the public site.                 | Preview unsaved content through the application's real theme and templates.                                 |
@@ -117,9 +117,9 @@ _The Page holds identity and hierarchy. Its blueprint defines structure, its tra
 
 [Canonical Mermaid source](docs/images/capell-page-identity-graph.mmd) · [Detailed Core relationship map](docs/reference/core-erd.md)
 
-Capell Foundation is MIT-licensed and installs from public Packagist repositories without a Capell account. Paid marketplace packages remain commercially licensed and use separate commercial terms and entitlement-scoped Composer access; the [licensing page](https://capell.app/licensing) explains the split.
+The free Capell CMS packages are MIT-licensed and install from public Packagist repositories without a Capell account. Paid marketplace packages remain commercially licensed and use separate commercial terms and entitlement-scoped Composer access; the [licensing page](https://capell.app/licensing) explains the split.
 
-The public foundation is five packages:
+The free Capell CMS consists of five packages:
 
 | Package     | Composer name            | Responsibility                                                                                                                             |
 | ----------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -186,7 +186,7 @@ For the shipped 1.x line, each minor receives security fixes for at least 24 mon
 - [Security policy](SECURITY.md)
 - [MIT licence](LICENSE.md)
 
-Commercial facts live on the Capell website so this README does not preserve stale prices, package counts, discounts, or checkout claims. Capell Foundation is MIT-licensed. Paid marketplace packages remain commercially licensed under their separate terms; public visibility never grants protected package access. See [LICENSE.md](LICENSE.md) for the Foundation terms.
+Commercial facts live on the Capell website so this README does not preserve stale prices, package counts, discounts, or checkout claims. The free Capell CMS packages are MIT-licensed. Paid marketplace packages remain commercially licensed under their separate terms; public visibility never grants protected package access. See [LICENSE.md](LICENSE.md) for the free packages’ terms.
 
 ## Contributing to this repository
 
