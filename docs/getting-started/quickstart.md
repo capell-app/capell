@@ -69,7 +69,7 @@ composer require capell-app/installer
 php artisan capell:install --demo --package-mode=all --theme=default --url=http://localhost:8000 --update-app-url
 ```
 
-This command selects the full Foundation and default theme explicitly, skipping the suite question. `--url` sets the browser address and `--update-app-url` writes it to `.env`.
+This command selects the full set of free Capell CMS packages and the Capell Foundation theme. `--url` sets the browser address and `--update-app-url` writes it to `.env`.
 
 For this disposable local application:
 

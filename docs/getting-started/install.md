@@ -199,10 +199,10 @@ access, licence, compatibility or connectivity guidance. For a local Core path
 repository, targeted downloads explicitly include Core with the application's
 existing constraint so Composer can resolve the path package during its partial update.
 
-For a fresh full-foundation install, select:
+For a fresh install of the full free Capell CMS:
 
-- all foundation packages;
-- the default theme, or no theme when the host application already owns presentation;
+- select all the free CMS packages;
+- select the Capell Foundation theme, or select no theme when the host application already owns presentation;
 - the public site URL;
 - a new first administrator;
 - cache clearing after installation;
@@ -340,7 +340,7 @@ composer require capell-app/installer
 php artisan capell:install --plan
 ```
 
-Then run the guided installer and select only the required foundation packages. Point `--user` at an existing account's email address when that person should become the global administrator and default author:
+Then run the guided installer and select the Capell CMS packages your application needs. Point `--user` at an existing account's email address when that person should become the global administrator and default author:
 
 ```bash
 php artisan capell:install \
@@ -354,10 +354,10 @@ Review the Installer's changes to the user model and Filament panel provider bef
 
 ## Manual package selection
 
-Use this path when a build pipeline must pin the package set before Artisan runs. Core is the foundation dependency; Admin, Frontend, and Marketplace are separate responsibilities.
+Use this path when a build pipeline must pin the package set before Artisan runs. Capell Core provides the shared CMS model. Admin handles editing, Frontend delivers the public site, and Marketplace manages extensions.
 
 ```bash
-# Full public foundation without the temporary Installer package
+# Install the free Capell CMS packages directly with Composer
 composer require \
   capell-app/core \
   capell-app/admin \
