@@ -29,7 +29,14 @@ final class UpdatesDashboardAlertContributor implements DashboardAlertContributo
 
         $snapshot = ReadLatestUpgradeSnapshotAction::run();
         $signals = [];
-        if ($snapshot !== null) {
+        if ($snapshot === null) {
+            $signals[] = new DashboardAlertSignalData(
+                key: 'update-check',
+                label: (string) __('capell-admin::dashboard.alerts.updates.not_checked'),
+                count: 0,
+                state: DashboardAlertStateEnum::Unavailable,
+            );
+        } else {
             $updates = count($snapshot->updates);
             $security = array_values(array_filter($snapshot->advisories, static fn (array $notice): bool => ($notice['type'] ?? null) === 'security'));
             $severe = array_filter($security, static fn (array $notice): bool => in_array($notice['severity'] ?? null, ['critical', 'high'], true));

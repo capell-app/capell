@@ -52,3 +52,20 @@ it('keeps the card out of the red for an active licence or a staging site', func
         ->assertDontSee(SiteLicenceState::Expired->noticeHeading())
         ->tap(licenceDashboardCard('status', 'updates', 'state', 'critical', present: false));
 })->with([SiteLicenceState::Licensed, SiteLicenceState::NonProduction]);
+
+it('keeps unchecked updates visible alongside the licence status', function (SiteLicenceState $licenceState, string $cardState): void {
+    actingAsUpgradeViewer();
+    storeLicenceAnswer($licenceState);
+
+    $card = Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->tap(licenceDashboardCard('status', 'updates', 'state', $cardState))
+        ->assertSee(__('capell-admin::dashboard.alerts.updates.not_checked'))
+        ->assertDontSee(__('capell-admin::dashboard.alerts.updates.healthy'));
+
+    if ($licenceState === SiteLicenceState::Expired) {
+        $card->assertSee(SiteLicenceState::Expired->noticeHeading());
+    }
+})->with([
+    'active licence' => [SiteLicenceState::Licensed, 'unavailable'],
+    'expired licence' => [SiteLicenceState::Expired, 'critical'],
+]);

@@ -47,23 +47,22 @@ final class DashboardAlertData extends Data
         ));
     }
 
-    /** One line: what needs attention, or the card's all-clear sentence. */
+    /** One line: what needs attention, what is unknown, or the card's all-clear sentence. */
     public function explanation(): string
     {
         $flagged = array_values(array_filter($this->signals, static fn (DashboardAlertSignalData $signal): bool => $signal->state->needsAttention()));
+        $unavailable = array_values(array_filter($this->signals, static fn (DashboardAlertSignalData $signal): bool => $signal->state === DashboardAlertStateEnum::Unavailable));
         if ($flagged !== []) {
             usort($flagged, static fn (DashboardAlertSignalData $left, DashboardAlertSignalData $right): int => $right->state->weight() <=> $left->state->weight());
 
-            return implode(' · ', array_map(static fn (DashboardAlertSignalData $signal): string => $signal->label, $flagged));
+            return implode(' · ', array_map(static fn (DashboardAlertSignalData $signal): string => $signal->label, [...$flagged, ...$unavailable]));
         }
 
         if ($this->signals === []) {
             return $this->emptyMessage ?? $this->healthyMessage;
         }
 
-        $unavailable = array_values(array_filter($this->signals, static fn (DashboardAlertSignalData $signal): bool => $signal->state === DashboardAlertStateEnum::Unavailable));
-
-        return $unavailable === [] ? $this->healthyMessage : $this->healthyMessage . ' · ' . implode(' · ', array_map(static fn (DashboardAlertSignalData $signal): string => $signal->label, $unavailable));
+        return $unavailable === [] ? $this->healthyMessage : implode(' · ', array_map(static fn (DashboardAlertSignalData $signal): string => $signal->label, $unavailable));
     }
 
     public function merge(self $other): self
