@@ -7,8 +7,8 @@ namespace Capell\Admin\Actions\Dashboard;
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
@@ -18,17 +18,14 @@ use Throwable;
  */
 final class BuildDashboardAlertsAction
 {
+    use AsFake;
     use AsObject;
-
-    public const int CACHE_SECONDS = 60;
 
     /** @return list<DashboardAlertData> */
     public function handle(Authenticatable $actor, ?int $siteId): array
     {
-        $key = sprintf('capell-admin.dashboard-alerts.%s.%s.%s', (string) $actor->getAuthIdentifier(), $siteId ?? 'all', app()->getLocale());
-
-        /** @var list<DashboardAlertData> */
-        return Cache::remember($key, self::CACHE_SECONDS, fn (): array => $this->build($actor, $siteId));
+        // Contributors must check current authority, including role and team changes.
+        return $this->build($actor, $siteId);
     }
 
     /** @return list<DashboardAlertData> */

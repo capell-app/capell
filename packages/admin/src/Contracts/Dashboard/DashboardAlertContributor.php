@@ -10,7 +10,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 /**
  * Adds status cards, or signals on an existing card (same key), to the dashboard's status strip.
  * Core cards: `health`, `updates`, `content`. Return nothing the actor may not see; keep it cheap,
- * since it runs on every dashboard view (the strip is cached for a minute per actor and site).
+ * since authority is checked on every dashboard view. Cache raw measurements, not authorised cards.
  *
  * @experimental
  */

@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Dashboard\BuildDashboardAlertsAction;
+use Capell\Admin\Actions\Dashboard\BuildDashboardKpisAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardKpiContributor;
 use Capell\Admin\Data\Dashboard\DashboardAlertData;
@@ -15,6 +17,7 @@ use Capell\Admin\Support\Dashboard\Alerts\HealthDashboardAlertContributor;
 use Capell\Admin\Tests\Support\MarketplaceUpdateAdvisorySnapshotTable;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
@@ -191,4 +194,30 @@ it('renders no KPI row when no package contributes a figure', function (): void 
     Livewire::test(DashboardKpisFilamentWidget::class)
         ->assertOk()
         ->assertDontSee(__('capell-admin::dashboard.kpis.heading'));
+});
+
+it('rechecks authority for alerts and KPIs after the actors role is removed', function (): void {
+    test()->actingAsAdmin();
+    statusStripHealth(failing: 2);
+    $actor = test()->authenticatedUser();
+
+    app()->bind('test.restricted-kpi', fn (): DashboardKpiContributor => new class implements DashboardKpiContributor
+    {
+        #[Override]
+        public function kpis(Authenticatable $actor, ?int $siteId): array
+        {
+            return $actor instanceof Authorizable && $actor->can('View:SiteHealthPage')
+                ? [new DashboardKpiData('restricted', 'Restricted total', '12', 12, 10, 'the previous 30 days')]
+                : [];
+        }
+    });
+    app()->tag(['test.restricted-kpi'], DashboardKpiContributor::TAG);
+
+    expect(array_column(BuildDashboardAlertsAction::run($actor, null), 'key'))->toContain('health')
+        ->and(array_column(BuildDashboardKpisAction::run($actor, null), 'key'))->toContain('restricted');
+
+    $actor->removeRole('super_admin');
+
+    expect(array_column(BuildDashboardAlertsAction::run($actor, null), 'key'))->not->toContain('health')
+        ->and(BuildDashboardKpisAction::run($actor, null))->toBe([]);
 });
