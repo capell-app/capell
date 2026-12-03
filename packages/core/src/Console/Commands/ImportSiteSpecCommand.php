@@ -6,6 +6,7 @@ namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Actions\ApplySiteSpecToSiteAction;
 use Capell\Core\Actions\BuildSiteFromSpecFileAction;
+use Capell\Core\Actions\FindIgnoredSiteSpecFieldsAction;
 use Capell\Core\Actions\PlanSiteSpecAction;
 use Capell\Core\Actions\PublishSiteSpecSiteAction;
 use Capell\Core\Actions\ReadSiteSpecFileAction;
@@ -51,6 +52,8 @@ final class ImportSiteSpecCommand extends Command
 
             return CommandAlias::FAILURE;
         }
+
+        $this->warnIgnoredFields($path);
 
         $planOnly = (bool) $this->option('plan') || (bool) $this->option('diff');
         $siteOption = $this->option('site');
@@ -98,6 +101,27 @@ final class ImportSiteSpecCommand extends Command
         ]));
 
         return CommandAlias::SUCCESS;
+    }
+
+    /**
+     * Says which fields of the spec the import will not use, before anything is
+     * planned or written. A file that cannot be read or decoded is left to the
+     * import, which reports why.
+     */
+    private function warnIgnoredFields(string $path): void
+    {
+        $contents = is_file($path) ? file_get_contents($path) : false;
+        $payload = is_string($contents) ? json_decode($contents, true) : null;
+
+        if (! is_array($payload)) {
+            return;
+        }
+
+        $ignored = FindIgnoredSiteSpecFieldsAction::run($payload);
+
+        if ($ignored !== []) {
+            $this->components->warn((string) __('capell-core::message.site_spec_import_ignored_fields', ['fields' => implode(', ', $ignored)]));
+        }
     }
 
     private function planOrApply(string $path, bool $planOnly, ?string $siteOption): int

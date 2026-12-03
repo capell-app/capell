@@ -93,6 +93,7 @@ final class ExportSiteSpecCommand extends Command
             $warnings[] = (string) match ($part) {
                 SiteSpecExportData::OMITTED_PROPERTIES => __('capell-core::message.site_spec_export_omitted_properties', $replace),
                 SiteSpecExportData::OMITTED_MEDIA => __('capell-core::message.site_spec_export_omitted_media', $replace),
+                SiteSpecExportData::OMITTED_BLOCK_MEDIA => __('capell-core::message.site_spec_export_omitted_block_media', $replace),
                 default => __('capell-core::message.site_spec_export_omitted_part', $replace),
             };
         }

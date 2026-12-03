@@ -48,7 +48,17 @@ final class CapellSiteSpecSchema
                             'type' => ['type' => 'string'], 'content' => ['type' => 'string', 'maxLength' => CapellSiteSpecConstraints::MAX_SECTION_CONTENT_LENGTH],
                             'title' => $nullableString, 'summary' => $nullableString, 'order' => ['type' => 'integer', 'default' => 0],
                             'meta' => ['type' => 'object'],
-                        ]]], 'visibility' => ['type' => 'object'],
+                        ]]],
+                        'blocks' => [
+                            'type' => 'array',
+                            'description' => 'The page body as blocks, in order, for a page with contentStructure "blocks". Each block names its type as a block provider registers it and carries that block\'s data. Text holding HTML is sanitised as section content is.',
+                            'maxItems' => CapellSiteSpecConstraints::MAX_PAGE_BLOCKS,
+                            'items' => ['type' => 'object', 'required' => ['type'], 'additionalProperties' => false, 'properties' => [
+                                'type' => ['type' => 'string', 'pattern' => CapellSiteSpecConstraints::BLOCK_TYPE_PATTERN],
+                                'data' => ['type' => 'object'],
+                            ]],
+                        ],
+                        'visibility' => ['type' => 'object'],
                         'meta' => [
                             'type' => 'object',
                             'description' => 'Free-form page metadata. Keys listed under propertyNames have a field of their own: visibility, initialVisibility (indexing) and media.images. A slug, when given, is the slug the page is stored under.',

@@ -186,10 +186,14 @@ final class ApplySiteSpecToSiteAction
             ApplySiteSpecPagePropertiesAction::run($page, $pageSpec->slug, $pageSpec->properties, $translation->language_id);
         }
 
+        if (in_array('content', $item->changes, true)) {
+            SiteSpecPageContent::matchContentStructure($page, $pageSpec);
+        }
+
         $translationChanges = array_filter([
             'title' => in_array('title', $item->changes, true) ? $pageSpec->title : null,
-            'content' => in_array('content', $item->changes, true) ? SiteSpecPageContent::html($pageSpec) : null,
-        ], static fn (?string $value): bool => $value !== null);
+            'content' => in_array('content', $item->changes, true) ? SiteSpecPageContent::body($pageSpec) : null,
+        ], static fn (string|array|null $value): bool => $value !== null);
 
         if ($translationChanges !== []) {
             $translation->update($translationChanges);

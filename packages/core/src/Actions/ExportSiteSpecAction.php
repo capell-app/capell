@@ -71,7 +71,7 @@ final class ExportSiteSpecAction
             $home = in_array($page->getKey(), $homePageIds, true) || $page->layout?->key === 'home';
             $reason = match (true) {
                 ! $page->blueprint instanceof Blueprint => SiteSpecExportData::OMITTED_NO_PAGE_TYPE,
-                ! is_string($translation->content) && $translation->content !== null => SiteSpecExportData::OMITTED_NOT_HTML,
+                ! is_string($translation->content) && $translation->content !== null && ! SiteSpecPageContent::isBlockList($translation->content) => SiteSpecExportData::OMITTED_NOT_HTML,
                 $this->isPlaceholder($site, $page, $translation, $home) => SiteSpecExportData::OMITTED_PLACEHOLDER,
                 // A public spec creates missing pages live, so only pages that are live and open to everyone may travel in one.
                 $public && ($page->publishVisibilityState() !== PublishVisibilityStateEnum::published || filled($page->meta['visibility'] ?? null)) => SiteSpecExportData::OMITTED_NOT_PUBLIC,
@@ -82,6 +82,12 @@ final class ExportSiteSpecAction
                 $omitted[$reason][] = $page->name;
 
                 continue;
+            }
+
+            $blockMedia = $this->blockMediaKeys($translation->content);
+
+            if ($blockMedia !== []) {
+                $omittedParts[SiteSpecExportData::OMITTED_BLOCK_MEDIA][] = $page->name . ': ' . implode(', ', $blockMedia);
             }
 
             $properties = ExportSiteSpecPagePropertiesAction::run($page, (int) $language->getKey(), $public);
@@ -206,12 +212,52 @@ final class ExportSiteSpecAction
         return $home && ($translation->content === SiteSpecPageDataFactory::PLACEHOLDER_CONTENT || ResolveGuidedSetupStateAction::isPlaceholderHome($site, $page));
     }
 
+    /**
+     * The block types whose images are kept with the page rather than in the block,
+     * which the spec does not carry.
+     *
+     * @return list<string>
+     */
+    private function blockMediaKeys(mixed $content): array
+    {
+        if (! SiteSpecPageContent::isBlockList($content)) {
+            return [];
+        }
+
+        /** @var list<array{type: string, data?: array<string, mixed>}> $content */
+        $types = [];
+
+        foreach ($content as $block) {
+            if (filled($block['data']['media_key'] ?? null)) {
+                $types[] = $block['type'];
+            }
+        }
+
+        return array_values(array_unique($types));
+    }
+
     /** @return array<string, mixed> */
     private function page(Page $page, Blueprint $pageType, Translation $translation, string $slug): array
     {
+        $title = filled($translation->title) ? (string) $translation->title : $page->name;
+
+        if (SiteSpecPageContent::isBlockList($translation->content)) {
+            /** @var list<array<string, mixed>> $blocks */
+            $blocks = $translation->content;
+
+            return [
+                'name' => $page->name,
+                'slug' => $slug,
+                'title' => $title,
+                'pageType' => $pageType->key,
+                'contentStructure' => 'blocks',
+                // The blocks as an import would store them, so applying the export back changes nothing.
+                'blocks' => SiteSpecPageContent::sanitisedBlocks($blocks),
+            ];
+        }
+
         // The body as an import would store it, so applying the export back changes nothing.
         $content = SiteSpecPageContent::sanitisedBody((string) $translation->content);
-        $title = filled($translation->title) ? (string) $translation->title : $page->name;
 
         return [
             'name' => $page->name,

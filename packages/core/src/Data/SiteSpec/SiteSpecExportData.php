@@ -15,7 +15,7 @@ final class SiteSpecExportData extends Data
     /** The page has no page type to export. */
     public const string OMITTED_NO_PAGE_TYPE = 'no_page_type';
 
-    /** The body is built from blocks, which a SiteSpec page cannot carry. */
+    /** The body is stored in a form that is neither HTML nor a list of blocks, so a SiteSpec page cannot carry it. */
     public const string OMITTED_NOT_HTML = 'not_html';
 
     /** A public export leaves out pages that are not live, or whose visibility is restricted, because applying it would create them live and open. */
@@ -30,9 +30,12 @@ final class SiteSpecExportData extends Data
     /** Images an import could not download from the address the spec would give. */
     public const string OMITTED_MEDIA = 'media';
 
+    /** Images a block keeps with its page rather than in its data, which the spec does not carry. */
+    public const string OMITTED_BLOCK_MEDIA = 'block_media';
+
     /**
      * @param  array<string, list<string>>  $omittedPages  Names of pages left out, keyed by why (one of the `OMITTED_*` constants), sorted.
-     * @param  array<string, list<string>>  $omittedParts  Notes on what a part of the site could not carry, keyed by the part: `properties`, `media` or a package exporter's key.
+     * @param  array<string, list<string>>  $omittedParts  Notes on what a part of the site could not carry, keyed by the part: `properties`, `media`, `block_media` or a package exporter's key.
      */
     public function __construct(
         public readonly CapellSiteSpecData $spec,

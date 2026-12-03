@@ -15,7 +15,6 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
-use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecPageContent;
 use Capell\Core\Support\SiteSpec\SiteSpecPageSlug;
@@ -91,7 +90,7 @@ final class PlanSiteSpecAction
 
     private function pageItem(CapellSiteSpecPageData $pageSpec, ?Page $page, ?Translation $translation, bool $privateSpec, ?Site $site, CapellSiteSpecData $spec): SiteSpecPlanItemData
     {
-        $proposed = ['name' => $pageSpec->name, 'title' => $pageSpec->title, 'content' => SiteSpecPageContent::html($pageSpec)];
+        $proposed = ['name' => $pageSpec->name, 'title' => $pageSpec->title, 'content' => SiteSpecPageContent::comparable(SiteSpecPageContent::body($pageSpec))];
 
         if (! $page instanceof Page || ! $translation instanceof Translation) {
             return new SiteSpecPlanItemData('page', $pageSpec->slug, SiteSpecPlanAction::Create, differences: array_map(
@@ -102,13 +101,13 @@ final class PlanSiteSpecAction
         }
 
         // The body is compared after the sanitising an apply would do, so content that
-        // differs only in markup the import would strip is not rewritten. A block body
-        // never matches an HTML spec.
-        $content = $translation->content;
+        // differs only in markup the import would strip is not rewritten. Blocks compare
+        // with their keys sorted, as a spec file writes them. A block body never matches
+        // an HTML spec.
         $current = [
             'name' => $page->name,
             'title' => $translation->title,
-            'content' => is_string($content) || $content === null ? SiteSpecPageContent::sanitisedBody((string) $content) : JsonCodec::encode((array) $content),
+            'content' => SiteSpecPageContent::comparable($translation->content),
         ];
         $differences = [];
 

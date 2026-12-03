@@ -110,7 +110,8 @@ final class PublishSiteSpecSiteAction
                 // publishing writes the spec's home page over it. A home page anyone has changed is left as it is.
                 if ($target['home'] && ResolveGuidedSetupStateAction::isPlaceholderHome($site, $target['page'])) {
                     $target['page']->update(['name' => $target['spec']->name]);
-                    $target['translation']->update(['title' => $target['spec']->title, 'content' => SiteSpecPageContent::html($target['spec'])]);
+                    SiteSpecPageContent::matchContentStructure($target['page'], $target['spec']);
+                    $target['translation']->update(['title' => $target['spec']->title, 'content' => SiteSpecPageContent::body($target['spec'])]);
                 }
 
                 $this->liftPrivateState($target['spec'], $target['page'], $target['translation'], $language, $target['home']);
@@ -180,6 +181,7 @@ final class PublishSiteSpecSiteAction
 
         if ($placeholder) {
             // Only the untouched placeholder is replaced; an editor's own homepage is kept.
+            SiteSpecPageContent::matchContentStructure($page, $pageSpec);
             $translation->forceFill([
                 'title' => $publicTranslation['title'],
                 'content' => $publicTranslation['content'],

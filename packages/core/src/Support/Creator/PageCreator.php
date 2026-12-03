@@ -302,6 +302,7 @@ class PageCreator implements PageCreatable
             'parent_id' => $data['parent_id'] ?? null,
             'meta' => $meta,
             'visible_from' => $data['visible_from'] ?? null,
+            'content_structure_override' => $data['content_structure_override'] ?? null,
         ];
 
         /** @var Page $page */
