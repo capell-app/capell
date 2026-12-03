@@ -2,13 +2,14 @@
 
 declare(strict_types=1);
 
+use Composer\Semver\Intervals;
 use Composer\Semver\Semver;
 use Composer\Semver\VersionParser;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * Check exact locked release admission and require a decision when audited holds drift.
+ * Check locked release admission, the supported Filament floor and audited holds.
  * Registry freshness is deliberately a separate release-time audit.
  */
 final class ComposerMajorConstraints
@@ -39,7 +40,12 @@ final class ComposerMajorConstraints
             $declared[$name] = true;
 
             try {
-                $parser->parseConstraints($constraint);
+                $parsed = $parser->parseConstraints($constraint);
+
+                if (str_starts_with($name, 'filament/')
+                    && Intervals::haveIntersections($parsed, $parser->parseConstraints('<5.12.1'))) {
+                    $failures[] = sprintf('%s: %s %s admits releases below the supported Filament floor 5.12.1.', $path, $name, $constraint);
+                }
 
                 if (isset($versions[$name]) && ! Semver::satisfies($versions[$name], $constraint)) {
                     $failures[] = sprintf('%s: %s %s excludes locked %s.', $path, $name, $constraint, $versions[$name]);
