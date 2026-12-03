@@ -114,6 +114,49 @@ it('reports theme install state as unknown, without the database error text, whe
     }
 });
 
+function registerAgentDoctorProbePackage(): void
+{
+    CapellCore::registerPackage('vendor/doctor-probe-package');
+}
+
+it('reports a non-core package as not installed when it has no extension record', function (): void {
+    registerAgentDoctorProbePackage();
+
+    $packages = collect(agentDoctorReport()['packages']);
+
+    expect($packages->firstWhere('name', 'vendor/doctor-probe-package')['installed'])->toBeFalse()
+        ->and($packages->firstWhere('name', 'capell-app/core')['installed'])->toBeTrue();
+});
+
+it('reports non-core package install state as unknown, without the database error text, when the extension records cannot be read', function (): void {
+    registerAgentDoctorProbePackage();
+    failAgentDoctorDatabaseReads();
+
+    $json = Artisan::call('capell:agent:doctor', ['--json' => true]) === 0 ? Artisan::output() : '';
+    $report = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+    $packages = collect($report['packages']);
+    $ids = array_column($report['diagnostics'], 'id');
+
+    expect($packages->firstWhere('name', 'vendor/doctor-probe-package')['installed'])->toBeNull()
+        // Core does not depend on the extension records.
+        ->and($packages->firstWhere('name', 'capell-app/core')['installed'])->toBeTrue()
+        ->and($ids)->toContain('packages.records-unreadable')
+        ->and(collect($report['diagnostics'])->firstWhere('id', 'packages.records-unreadable')['message'])->toContain('SQLSTATE HY000');
+
+    Artisan::call('capell:agent:doctor');
+    $table = Artisan::output();
+
+    expect($table)->toMatch('/vendor\/doctor-probe-package\b.*\bunknown\b/')
+        ->toContain('Install state of non-core packages is unknown');
+
+    foreach ([$json, $table] as $output) {
+        expect($output)->not->toContain('db-secret.internal')
+            ->not->toContain('capell_secret_user')
+            ->not->toContain('hunter2-secret')
+            ->not->toContain('Connection refused');
+    }
+});
+
 it('tells an agent how to get MCP when Agent Bridge is missing', function (): void {
     $mcp = agentDoctorReport()['mcp'];
 
