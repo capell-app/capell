@@ -75,7 +75,7 @@ php artisan about
 php artisan migrate:status
 ```
 
-### 2. Install the public foundation
+### 2. Install the free Capell CMS packages
 
 The free Capell CMS packages are MIT-licensed. Capell Core, Admin, Frontend, Installer and Marketplace install from public Packagist repositories without a Capell account or Marketplace credentials.
 

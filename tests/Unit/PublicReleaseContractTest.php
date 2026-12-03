@@ -388,9 +388,9 @@ it('documents one public distribution and commercial licensing story', function 
     $supportPolicy = file_get_contents($root . '/packages/core/README.md');
 
     expect($readme)
-        ->toContain('Capell Foundation is MIT-licensed and installs from public Packagist repositories without a Capell account.')
+        ->toContain('The free Capell CMS packages are MIT-licensed and install from public Packagist repositories without a Capell account.')
         ->toContain('For the shipped 1.x line')
-        ->toContain('Capell Foundation is MIT-licensed')
+        ->toContain('The free Capell CMS packages are MIT-licensed')
         ->toContain('Paid marketplace packages remain commercially licensed')
         ->not->toContain('not published through a public source repository')
         ->not->toContain('distributed through private Composer access')
@@ -400,7 +400,7 @@ it('documents one public distribution and commercial licensing story', function 
         ->toContain('public Packagist repositories without a Capell account')
         ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access')
         ->and($install)
-        ->toContain('Install the public foundation')
+        ->toContain('Install the free Capell CMS packages')
         ->toContain('free Capell 1.x CMS packages')
         ->toContain('The free Capell CMS packages are MIT-licensed')
         ->toContain('install from public Packagist repositories without a Capell account or Marketplace credentials')

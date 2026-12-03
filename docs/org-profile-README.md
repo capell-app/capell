@@ -62,7 +62,7 @@ See the [main repository](https://github.com/capell-app/capell) for the full REA
 
 Start with the free Capell CMS packages. Add free or paid extensions from the [Capell Marketplace](https://capell.app/extensions) when a project needs them.
 
-### In Foundation
+### Included with the free CMS packages
 
 - **Page editing and recovery.** Compare page revisions, then roll back or forward with the audit trail intact. Preview unsaved edits on your live theme through a private, expiring link.
 - **Structured pages.** Use page types, approved layouts and a block library of reusable sections. Editors compose pages, and your templates decide how they look.
