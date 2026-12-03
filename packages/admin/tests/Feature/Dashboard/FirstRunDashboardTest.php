@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
+use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
 use Capell\Admin\Contracts\Dashboard\FirstRunTaskContributor;
 use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
@@ -12,11 +13,12 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsInsightsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsOverviewFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
-use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PopularPagesWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RecentlyUpdatedWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RisingPagesWidget;
@@ -27,6 +29,8 @@ use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\FailingFirstRunTaskContributor;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\RecordedVisitsAnalyticsDataProvider;
 use Capell\Core\Actions\FirstRun\RecordSitePublishedAction;
+use Capell\Core\Enums\ActivityBucketSubjectEnum;
+use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
@@ -468,6 +472,7 @@ it('names no site in the checklist heading when the person has only one', functi
 function workFirstFreshInstall(): void
 {
     config()->set('capell-admin.dashboard.work_first.enabled', true);
+    SyncDashboardFilamentWidgetSettingsAction::run();
 }
 
 it('holds the work-first visit panels back while the site is being set up', function (): void {
@@ -502,13 +507,14 @@ it('shows the work-first visit panels after go-live only once visits are recorde
         expect($html)->not->toContain(firstRunWidgetMarker($visitPanel));
     }
 
+    ActivityBucket::query()->create(['site_id' => $site->id, 'language' => $site->language->code, 'subject_type' => ActivityBucketSubjectEnum::PageView, 'subject_key' => 'native-chart-fixture', 'bucket_started_at' => CarbonImmutable::yesterday('UTC')->addHour(), 'count' => 3]);
     app()->singleton(DashboardAnalyticsDataProvider::class, RecordedVisitsAnalyticsDataProvider::class);
     app()->forgetInstance(DashboardAnalyticsDataProvider::class);
     nextDashboardRequest();
 
     $html = Livewire::test(CapellDashboard::class)->assertOk()->assertDontSee(__('capell-admin::dashboard.analytics_no_visits_yet'))->html();
 
-    expect($html)->toContain(firstRunWidgetMarker(PageViewsWidget::class));
+    expect($html)->toContain(firstRunWidgetMarker(DashboardTrafficChart::class));
 });
 
 it('keeps the period filter beside the no-visits notice when analytics is connected so a longer period can be chosen', function (): void {
@@ -532,17 +538,36 @@ it('puts the period filter directly above the visit panels, after the work panel
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
     RecordSitePublishedAction::run($site->id);
+    ActivityBucket::query()->create(['site_id' => $site->id, 'language' => $site->language->code, 'subject_type' => ActivityBucketSubjectEnum::PageView, 'subject_key' => 'native-chart-fixture', 'bucket_started_at' => CarbonImmutable::yesterday('UTC')->addHour(), 'count' => 3]);
     app()->singleton(DashboardAnalyticsDataProvider::class, RecordedVisitsAnalyticsDataProvider::class);
     nextDashboardRequest();
 
     $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
     $period = strpos($html, (string) __('capell-admin::dashboard.work_first_analytics_period'));
 
-    $drafts = strpos($html, firstRunWidgetMarker(PersonalDraftsWidget::class));
-    $visits = strpos($html, firstRunWidgetMarker(PageViewsWidget::class));
+    $recent = strpos($html, firstRunWidgetMarker(DashboardRecentChangesTable::class));
+    $visits = strpos($html, firstRunWidgetMarker(DashboardTrafficChart::class));
 
-    expect($period)->toBeInt()->and($drafts)->toBeInt()->and($visits)->toBeInt()
-        ->and($drafts < $period && $period < $visits)->toBeTrue('Expected drafts, then the period, then the visit panels');
+    expect($period)->toBeInt()->and($recent)->toBeInt()->and($visits)->toBeInt()
+        ->and($recent < $period && $period < $visits)->toBeTrue('Expected recent changes, then the period, then the visit panels');
+});
+
+it('keeps a saved page views panel under its period without a false no-visits notice', function (): void {
+    workFirstFreshInstall();
+    $this->actingAsAdmin();
+    [$site] = unpublishedDashboardSite();
+    RecordSitePublishedAction::run($site->id);
+    app()->singleton(DashboardAnalyticsDataProvider::class, RecordedVisitsAnalyticsDataProvider::class);
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($this->authenticatedUser(), true, [PageViewsWidget::class], [], []);
+    nextDashboardRequest();
+
+    $html = Livewire::test(CapellDashboard::class)->assertOk()
+        ->assertDontSee(__('capell-admin::dashboard.analytics_no_visits_yet'))->html();
+    $period = strpos($html, (string) __('capell-admin::dashboard.work_first_analytics_period'));
+    $views = strpos($html, firstRunWidgetMarker(PageViewsWidget::class));
+
+    expect($period)->toBeInt()->and($views)->toBeInt()
+        ->and($period < $views)->toBeTrue('The saved page views panel follows its period control');
 });
 
 it('leaves the filters out when nothing on the dashboard could change', function (DashboardAnalyticsAvailabilityEnum $availability): void {

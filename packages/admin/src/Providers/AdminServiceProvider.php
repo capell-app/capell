@@ -28,8 +28,10 @@ use Capell\Admin\Contracts\Backup\PageExporter;
 use Capell\Admin\Contracts\Bridges\UserResourceBridge;
 use Capell\Admin\Contracts\Cache\StaticSiteGenerationDispatcher;
 use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
+use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
+use Capell\Admin\Contracts\Dashboard\DashboardKpiContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardPageLanguageMatcher;
 use Capell\Admin\Contracts\Dashboard\DashboardPageRankingProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardVisitorsProvider;
@@ -104,6 +106,13 @@ use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsRecentActivityFilamentWidge
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellAccountFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellInfoFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardApprovalsTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTopPagesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\HostLoadAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
@@ -190,6 +199,9 @@ use Capell\Admin\Support\Cache\UnavailableStaticSiteGenerationDispatcher;
 use Capell\Admin\Support\CapellAdminManager;
 use Capell\Admin\Support\ContentGraph\SharedDeleteImpact;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
+use Capell\Admin\Support\Dashboard\Alerts\ContentDashboardAlertContributor;
+use Capell\Admin\Support\Dashboard\Alerts\HealthDashboardAlertContributor;
+use Capell\Admin\Support\Dashboard\Alerts\UpdatesDashboardAlertContributor;
 use Capell\Admin\Support\Dashboard\DashboardFilamentWidgetRegistry;
 use Capell\Admin\Support\Dashboard\DefaultDashboardAnalyticsDataProvider;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
@@ -613,6 +625,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(AdminSchemaExtensionPipeline::class);
         $this->app->singleton(ImportEntryRegistry::class);
 
+        $this->app->tag([HealthDashboardAlertContributor::class, UpdatesDashboardAlertContributor::class, ContentDashboardAlertContributor::class], DashboardAlertContributor::TAG);
+        $this->app->tag([], DashboardKpiContributor::TAG);
         $this->app->tag([], PageTableExtender::TAG);
         $this->app->tag([], PageEditExtender::TAG);
         $this->app->tag([], PageExportExtender::TAG);
@@ -1275,6 +1289,13 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     {
         $widgets = [
             DashboardEnum::Main->value => [
+                DashboardAlertsFilamentWidget::class,
+                DashboardKpisFilamentWidget::class,
+                DashboardScheduledPublishingTable::class,
+                DashboardRecentChangesTable::class,
+                DashboardApprovalsTable::class,
+                DashboardTopPagesTable::class,
+                DashboardTrafficChart::class,
                 SecurityAttentionFilamentWidget::class,
                 HostLoadAttentionFilamentWidget::class,
                 SiteStatsOverviewFilamentWidget::class,

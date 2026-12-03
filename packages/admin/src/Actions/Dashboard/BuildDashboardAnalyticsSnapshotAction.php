@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Dashboard;
 
 use Capell\Admin\Data\Dashboard\DashboardAnalyticsSnapshotData;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Core\Actions\Activity\ReadActivityRangeAction;
 use Capell\Core\Actions\Activity\RecordActivityBucketAction;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
@@ -182,6 +183,42 @@ final class BuildDashboardAnalyticsSnapshotAction
             topSources: $topSources,
             audienceDays: $days,
         );
+    }
+
+    /** @return array<string, int> Views per complete UTC day within the authorised scope. */
+    public function dailyViews(Authenticatable $actor, CarbonImmutable $start, CarbonImmutable $end, ?int $siteId, ?string $language): array
+    {
+        $evaluator = resolve(DashboardSiteEvaluator::class);
+        $views = [];
+        foreach ($evaluator->siteIds($actor, $siteId) as $candidate) {
+            if (! resolve(CanViewWorkFirstAnalyticsAction::class)->handle($actor, $candidate)) {
+                continue;
+            }
+
+            $siteViews = $evaluator->run($actor, $candidate, fn (): array => $this->dailyViewsForSite($actor, $start, $end, $candidate, $language));
+            foreach ($siteViews as $day => $count) {
+                $views[$day] = ($views[$day] ?? 0) + $count;
+            }
+        }
+
+        return $views;
+    }
+
+    /** @return array<string, int> */
+    private function dailyViewsForSite(Authenticatable $actor, CarbonImmutable $start, CarbonImmutable $end, int $siteId, ?string $language): array
+    {
+        $raw = $this->authorizedActivityQuery($actor, $siteId)
+            ->where('bucket_started_at', '>=', $start)->where('bucket_started_at', '<', $end)
+            ->where('subject_type', ActivityBucketSubjectEnum::PageView->value)
+            ->when($language !== null, fn (Builder $query): Builder => $query->where('language', $language));
+        $trend = $this->trend($raw, null, $actor, $start, $end, 2, $siteId, $language);
+
+        $views = [];
+        foreach ($trend as $row) {
+            $views[substr($row['bucket'], 0, 10)] = $row['views'];
+        }
+
+        return $views;
     }
 
     /**

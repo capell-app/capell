@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Dashboard;
 
 use Capell\Admin\Contracts\Dashboard\DashboardPublishingContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardPublishingHorizonContributor;
 use Capell\Admin\Data\Dashboard\DashboardPublicationItemData;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -17,18 +18,19 @@ use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
+/** @method static list<DashboardPublicationItemData> run(Authenticatable $actor, ?int $siteId, ?string $language, int $horizonDays = 7) */
 final class BuildWorkFirstPublishingAction
 {
     use AsFake;
     use AsObject;
 
     /** @return list<DashboardPublicationItemData> */
-    public function handle(Authenticatable $actor, ?int $siteId, ?string $language): array
+    public function handle(Authenticatable $actor, ?int $siteId, ?string $language, int $horizonDays = 7): array
     {
         $items = [];
         $evaluator = resolve(DashboardSiteEvaluator::class);
         foreach ($evaluator->siteIds($actor, $siteId) as $candidate) {
-            $items = [...$items, ...$evaluator->run($actor, $candidate, fn (): array => $this->handleSite($actor, $candidate, $language))];
+            $items = [...$items, ...$evaluator->run($actor, $candidate, fn (): array => $this->handleSite($actor, $candidate, $language, $horizonDays))];
         }
 
         usort($items, static fn ($left, $right): int => [CarbonImmutable::parse($left->scheduledAt)->getTimestamp(), $left->key] <=> [CarbonImmutable::parse($right->scheduledAt)->getTimestamp(), $right->key]);
@@ -37,14 +39,14 @@ final class BuildWorkFirstPublishingAction
     }
 
     /** @return list<DashboardPublicationItemData> */
-    private function handleSite(Authenticatable $actor, ?int $siteId, ?string $language): array
+    private function handleSite(Authenticatable $actor, ?int $siteId, ?string $language, int $horizonDays): array
     {
         if (! Gate::forUser($actor)->allows('viewAny', Page::class)) {
             return [];
         }
 
         $pages = SiteAccess::forActor($actor)->query(Page::class)->scheduled()
-            ->where('visible_from', '<=', CarbonImmutable::now()->addDays(7))
+            ->where('visible_from', '<=', CarbonImmutable::now()->addDays(max(1, min(365, $horizonDays))))
             ->when($siteId !== null, fn (Builder $query): Builder => $query->where('site_id', $siteId))
             ->when($language !== null, fn (Builder $query): Builder => resolve(ConstrainDashboardPageLanguageAction::class)->handle($query, SiteAccess::forActor($actor), $language))
             ->with(['site', 'blueprint', 'layout'])
@@ -83,7 +85,10 @@ final class BuildWorkFirstPublishingAction
 
         foreach (app()->tagged(DashboardPublishingContributor::TAG) as $contributor) {
             if ($contributor instanceof DashboardPublishingContributor) {
-                foreach ($contributor->build($actor, $siteId, $language) as $item) {
+                $contribution = $contributor instanceof DashboardPublishingHorizonContributor
+                    ? $contributor->buildForHorizon($actor, $siteId, $language, $horizonDays)
+                    : $contributor->build($actor, $siteId, $language);
+                foreach ($contribution as $item) {
                     if ($item instanceof DashboardPublicationItemData && resolve(CanViewDashboardItemAction::class)->handle($actor, $item->siteId, $siteId, $item->pageId, $language)) {
                         $items[] = $item;
                     }
