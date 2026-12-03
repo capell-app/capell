@@ -322,10 +322,16 @@ final class BuildCapellSiteFromSpecAction
         return Language::query()->default()->where('code', '!=', $code)->get();
     }
 
+    /**
+     * A theme the install already has keeps its name and layout defaults; the spec only owns the settings
+     * it states, which the merge applies. Only a theme the install lacks is created from the key.
+     */
     private function buildTheme(CapellSiteSpecData $spec): Theme
     {
+        $existing = Theme::query()->where('key', $spec->theme->key)->first();
+
         return MergeSiteSpecThemeSettingsAction::run(
-            CreateThemeAction::run($spec->theme->key, ucfirst($spec->theme->key)),
+            $existing instanceof Theme ? $existing : CreateThemeAction::run($spec->theme->key, ucfirst($spec->theme->key)),
             $spec,
         );
     }
