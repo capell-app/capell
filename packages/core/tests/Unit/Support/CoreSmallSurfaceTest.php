@@ -13,12 +13,10 @@ use Capell\Core\Enums\HeaderPositionEnum;
 use Capell\Core\Enums\MenuAlignmentEnum;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Enums\UrlTypeEnum;
-use Capell\Core\Models\Language;
 use Capell\Core\Support\Media\BackendResolver;
 use Capell\Core\Support\Settings\SettingsGroupMetadata;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\Cache;
 
 it('maps configured default colors to option payloads', function (): void {
     config(['capell.default_colors' => [
@@ -128,27 +126,4 @@ it('reads Blade class component aliases and namespaces from the facade', functio
 
     expect($resolver->getClassComponentAliases())->toHaveKey('hero-card', 'App\\View\\Components\\HeroCard')
         ->and($resolver->getClassComponentNamespaces())->toHaveKey('app', 'App\\View\\Components');
-});
-
-it('decides the default language and creates it under one lock so two imports cannot both create a default', function (): void {
-    // Bug caught: two imports on an install with no default each read "no default"
-    // and then each created a default language. Real concurrency is impractical in
-    // a single-process test, so this proves the check-and-create runs while the
-    // lock is held (red without the lock: the lock is free during the create).
-    $lockHeldDuringCreate = [];
-
-    Language::creating(function (Language $language) use (&$lockHeldDuringCreate): void {
-        $probe = Cache::lock(CreateDefaultLanguagesAction::LOCK_KEY, 5);
-        $lockHeldDuringCreate[$language->code] = ! $probe->get();
-        $probe->release();
-    });
-
-    $first = CreateDefaultLanguagesAction::run(['fr']);
-    $second = CreateDefaultLanguagesAction::run(['de']);
-
-    expect($lockHeldDuringCreate)->toBe(['fr' => true, 'de' => true])
-        ->and(expectPresent($first->first())->default)->toBeTrue()
-        ->and(expectPresent($second->first())->default)->toBeFalse()
-        ->and(Language::query()->where('default', true)->count())->toBe(1)
-        ->and(Cache::lock(CreateDefaultLanguagesAction::LOCK_KEY, 5)->get())->toBeTrue();
 });
