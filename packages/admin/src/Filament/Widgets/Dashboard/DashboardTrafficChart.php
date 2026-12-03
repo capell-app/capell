@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Dashboard\CanViewWorkFirstAnalyticsAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Contracts\Dashboard\DashboardAudienceWidget;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Carbon\CarbonImmutable;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
@@ -45,13 +46,13 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
     {
         $actor = auth()->user();
 
-        return $actor !== null && static::allowed($actor);
+        return $actor !== null && static::authorisedSiteIds($actor, null) !== [];
     }
 
     #[Override]
     public static function hasRecordedVisits(Authenticatable $actor, string $period, ?int $siteId, ?string $language): bool
     {
-        if (! static::allowed($actor)) {
+        if (static::authorisedSiteIds($actor, $siteId) === []) {
             return false;
         }
 
@@ -85,9 +86,17 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
             : __('capell-admin::dashboard.traffic_up', $parameters));
     }
 
-    protected static function allowed(Authenticatable $actor): bool
+    protected static function allowed(Authenticatable $actor, ?int $siteId = null): bool
     {
-        return resolve(CanViewWorkFirstAnalyticsAction::class)->handle($actor);
+        return resolve(CanViewWorkFirstAnalyticsAction::class)->handle($actor, $siteId);
+    }
+
+    /** @return list<int> */
+    protected static function authorisedSiteIds(Authenticatable $actor, ?int $siteId): array
+    {
+        $evaluator = resolve(DashboardSiteEvaluator::class);
+
+        return array_values(array_filter($evaluator->siteIds($actor, $siteId), fn (int $candidate): bool => $evaluator->allows($actor, $candidate, fn (): bool => static::allowed($actor, $candidate))));
     }
 
     protected static function days(string $period): int
@@ -160,7 +169,7 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
         $start = $end->subDays($days);
         $previousStart = $start->subDays($days);
         $actor = auth()->user();
-        $byDay = $actor !== null && static::allowed($actor) ? $this->dailyViews($actor, $previousStart, $end, $this->getDashboardSiteId(), $this->getDashboardLanguage()) : [];
+        $byDay = $actor !== null && static::authorisedSiteIds($actor, $this->getDashboardSiteId()) !== [] ? $this->dailyViews($actor, $previousStart, $end, $this->getDashboardSiteId(), $this->getDashboardLanguage()) : [];
         $current = [];
         $previous = [];
         $dates = [];

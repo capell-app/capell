@@ -56,10 +56,6 @@ final class DashboardScheduledPublishingTable extends TableWidget implements Cap
         if ($actor !== null && self::canView()) {
             foreach (BuildWorkFirstPublishingAction::run($actor, $this->getDashboardSiteId(), $this->getDashboardLanguage(), 14) as $item) {
                 $at = CarbonImmutable::parse($item->scheduledAt);
-                if ($at->toDateString() >= CarbonImmutable::today()->addDays(14)->toDateString()) {
-                    continue;
-                }
-
                 $rows[] = ['day' => $at->toDateString(), 'title' => $item->title, 'time' => $at->format('H:i T'), 'readiness' => $item->readinessLabel ?? (string) ($item->readiness === 'ready' ? __('capell-admin::dashboard.scheduled_ready') : __('capell-admin::dashboard.scheduled_blocked')), 'ready' => $item->readiness === 'ready', 'reasons' => implode(' · ', $item->reasons), 'url' => $item->url];
             }
         }

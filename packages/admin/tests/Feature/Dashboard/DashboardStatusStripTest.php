@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\BuildDashboardAlertsAction;
+use Capell\Admin\Actions\Dashboard\BuildDashboardAnalyticsSnapshotAction;
 use Capell\Admin\Actions\Dashboard\BuildDashboardKpisAction;
 use Capell\Admin\Actions\Dashboard\BuildWorkFirstPublishingAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
@@ -19,19 +20,32 @@ use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTopPagesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Support\Dashboard\Alerts\HealthDashboardAlertContributor;
+use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Support\MarketplaceUpdateAdvisorySnapshotTable;
+use Capell\Core\Enums\ActivityBucketSubjectEnum;
+use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Metrics\ActivityBucketsDailyMetricsCollector;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
@@ -118,18 +132,26 @@ it('marks each card amber or red when something needs attention', function (): v
 });
 
 it('extends the native publishing schedule to fourteen days without changing the seven day publishing summary', function (): void {
-    test()->actingAsAdmin();
-    $site = Site::factory()->createOne();
-    $soon = Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->addDays(2)]));
-    $later = Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->addDays(12)]));
+    Date::setTestNow(today()->addHours(12));
+    try {
+        test()->actingAsAdmin();
+        $site = Site::factory()->createOne();
+        $soon = Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->addDays(2)]));
+        $later = Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->addDays(12)]));
 
-    $actor = test()->authenticatedUser();
-    expect(array_column(BuildWorkFirstPublishingAction::run($actor, $site->id, null), 'pageId'))->toBe([$soon->id])
-        ->and(array_column(BuildWorkFirstPublishingAction::run($actor, $site->id, null, 14), 'pageId'))->toBe([$soon->id, $later->id]);
+        $boundary = Page::withoutEvents(fn () => Page::factory()->createOne(['site_id' => $site->id, 'name' => 'Final horizon item', 'visible_from' => now()->addDays(14)->subMinute()]));
 
-    Livewire::test(DashboardScheduledPublishingTable::class, ['pageFilters' => ['site_id' => $site->id]])
-        ->assertOk()
-        ->assertSee(__('capell-admin::dashboard.scheduled_publishing'));
+        $actor = test()->authenticatedUser();
+        expect(array_column(BuildWorkFirstPublishingAction::run($actor, $site->id, null), 'pageId'))->toBe([$soon->id])
+            ->and(array_column(BuildWorkFirstPublishingAction::run($actor, $site->id, null, 14), 'pageId'))->toBe([$soon->id, $later->id, $boundary->id]);
+
+        Livewire::test(DashboardScheduledPublishingTable::class, ['pageFilters' => ['site_id' => $site->id]])
+            ->assertOk()
+            ->assertSee(__('capell-admin::dashboard.scheduled_publishing'))
+            ->assertSee('Final horizon item');
+    } finally {
+        Date::setTestNow();
+    }
 });
 
 it('rebuilds the editorial panels when the selected site gains or loses scheduled work', function (): void {
@@ -157,6 +179,66 @@ it('remounts scoped native tables when the dashboard period changes', function (
     $after = $dashboard->instance()->getWidgetsSchemaComponents([DashboardRecentChangesTable::class])[0]->getKey(isAbsolute: false);
 
     expect($after)->not->toBe($before);
+});
+
+it('keeps native traffic and top pages within the sites where the actor has analytics authority', function (): void {
+    $registrar = resolve(PermissionRegistrar::class);
+    $oldRole = config('capell.roles.admin');
+    config(['permission.teams' => true, 'capell.roles.admin' => 'native-analytics-admin']);
+    $registrar->teams = true;
+    $registrar->setPermissionsTeamId(null);
+    $registrar->forgetCachedPermissions();
+    try {
+        $siteA = Site::factory()->createOne();
+        $siteB = Site::factory()->createOne();
+        $admin = Role::query()->firstOrCreate(['name' => 'native-analytics-admin', 'guard_name' => 'web']);
+        $editor = Role::query()->firstOrCreate(['name' => 'native-analytics-editor', 'guard_name' => 'web']);
+        foreach (['ViewAny:Page', 'View:Page'] as $ability) {
+            $permission = Permission::findOrCreate($ability, 'web');
+            $admin->givePermissionTo($permission);
+            $editor->givePermissionTo($permission);
+        }
+
+        $actor = new RealSiteScopedAdminResourceUser;
+        $actor->forceFill(['name' => 'Mixed site roles', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')])->save();
+        $actor->refresh();
+        $actor->assignRoleForSite($siteA, $admin);
+        $actor->assignRoleForSite($siteB, $editor);
+        $registrar->setPermissionsTeamId($siteB->id);
+        test()->actingAs($actor);
+        SyncDashboardFilamentWidgetSettingsAction::run();
+        $definitionHash = resolve(ActivityBucketsDailyMetricsCollector::class)->definitions()[0]->semanticHash();
+        $runId = DB::table('metric_collection_runs')->insertGetId(['day' => CarbonImmutable::today('UTC')->subDays(2)->toDateString(), 'owner_package' => ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE, 'collector_key' => ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY, 'definition_hash' => $definitionHash, 'status' => 'completed', 'started_at' => now(), 'completed_at' => now()]);
+        foreach ([[$siteA, 3, 2, '/allowed-native-page'], [$siteB, 900, 700, '/private-native-page']] as [$site, $raw, $rollup, $path]) {
+            SiteDomain::factory()->site($site)->language($site->language)->createOne(['default' => true]);
+            $page = Page::withoutEvents(fn () => Page::factory()->site($site)->createOne());
+            $url = PageUrl::factory()->page($page)->language($site->language)->site($site)->state(['url' => $path])->createOne();
+            ActivityBucket::query()->create(['site_id' => $site->id, 'language' => $site->language->code, 'subject_type' => ActivityBucketSubjectEnum::PageView, 'subject_key' => (string) $url->id, 'bucket_started_at' => CarbonImmutable::yesterday('UTC')->addHours(12), 'count' => $raw]);
+            DB::table('metric_daily_rollups')->insert(['metric_collection_run_id' => $runId, 'day' => CarbonImmutable::today('UTC')->subDays(2)->toDateString(), 'owner_package' => ActivityBucketsDailyMetricsCollector::OWNER_PACKAGE, 'collector_key' => ActivityBucketsDailyMetricsCollector::COLLECTOR_KEY, 'metric_key' => ActivityBucketsDailyMetricsCollector::PAGE_VIEWS_METRIC, 'scope_key' => 'native-permission-' . $site->id, 'scope_type' => 'site', 'site_id' => $site->id, 'site_uuid' => $site->uuid, 'language' => $site->language->code, 'timezone' => 'UTC', 'day_starts_at' => '00:00:00', 'unit' => 'count', 'value_type' => 'integer', 'value' => (string) $rollup, 'point_state' => 'present', 'definition_hash' => $definitionHash, 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $action = resolve(BuildDashboardAnalyticsSnapshotAction::class);
+        $start = CarbonImmutable::today('UTC')->subDays(30);
+        $end = CarbonImmutable::today('UTC');
+        expect(array_sum($action->dailyViews($actor, $start, $end, null, null)))->toBe(5)
+            ->and(array_sum($action->dailyViews($actor, $start, $end, $siteA->id, null)))->toBe(5)
+            ->and($action->dailyViews($actor, $start, $end, $siteB->id, null))->toBe([])
+            ->and(DashboardTrafficChart::hasRecordedVisits($actor, 'last_30_days', $siteB->id, null))->toBeFalse();
+        Livewire::test(DashboardTrafficChart::class, ['pageFilters' => ['site_id' => null, 'date_range' => 'last_30_days']])->assertSee('5 views.');
+        Livewire::test(DashboardTrafficChart::class, ['pageFilters' => ['site_id' => $siteB->id, 'date_range' => 'last_30_days']])->assertSee('0 views.');
+        Livewire::test(DashboardTopPagesTable::class, ['pageFilters' => ['site_id' => null, 'date_range' => 'last_30_days']])->assertSee('/allowed-native-page')->assertDontSee('/private-native-page');
+        Livewire::test(DashboardTopPagesTable::class, ['pageFilters' => ['site_id' => $siteB->id, 'date_range' => 'last_30_days']])->assertDontSee('/private-native-page');
+        expect($registrar->getPermissionsTeamId())->toBe($siteB->id);
+        $actor->removeRoleForSite($siteA, $admin);
+        expect($action->dailyViews($actor, $start, $end, null, null))->toBe([])
+            ->and(DashboardTrafficChart::hasRecordedVisits($actor, 'last_30_days', null, null))->toBeFalse();
+    } finally {
+        auth()->logout();
+        $registrar->setPermissionsTeamId(null);
+        $registrar->teams = false;
+        $registrar->forgetCachedPermissions();
+        config(['permission.teams' => false, 'capell.roles.admin' => $oldRole]);
+    }
 });
 
 it('counts the actors assigned review in the content status', function (): void {
