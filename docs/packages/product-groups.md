@@ -4,7 +4,7 @@ Capell packages are grouped by customer-facing value, not by internal implementa
 
 ## Free Foundation
 
-The free Capell CMS packages belong to the **Capell Foundation** product group. They cover the capabilities most sites expect from a CMS:
+The free Capell CMS starts with Core, Admin, Frontend, Installer and Marketplace. The table shows free Capell packages that cover common CMS needs. Each catalogue listing shows its current product group and tier.
 
 | Package            | Composer name                   | Why it is free                                                                                                        |
 | ------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -48,7 +48,7 @@ Every first-party `capell.json` should include these fields:
 }
 ```
 
-Use `product.tier: "free"` for Capell Foundation packages and explicitly free support packages. Use `product.tier: "premium"` for paid product-group packages.
+Use `product.tier: "free"` for free packages. Use `product.tier: "premium"` for paid packages.
 
 The `product.bundle` value is a stable machine key. The `product.group` value is display copy and may appear in marketplace, installer, and documentation surfaces.
 

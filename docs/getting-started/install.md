@@ -199,10 +199,10 @@ access, licence, compatibility or connectivity guidance. For a local Core path
 repository, targeted downloads explicitly include Core with the application's
 existing constraint so Composer can resolve the path package during its partial update.
 
-For a fresh install of the full free Capell CMS:
+For a fresh install of the full free Capell CMS, select:
 
-- select all the free CMS packages;
-- select the Capell Foundation theme, or select no theme when the host application already owns presentation;
+- all the free CMS packages;
+- the Capell Foundation theme, or no theme when the host application already owns presentation;
 - the public site URL;
 - a new first administrator;
 - cache clearing after installation;

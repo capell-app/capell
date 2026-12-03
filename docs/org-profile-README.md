@@ -60,7 +60,7 @@ See the [main repository](https://github.com/capell-app/capell) for the full REA
 
 ## What Capell includes
 
-The free Capell CMS packages form the Capell Foundation product group. Add free or paid extensions from the [Capell Marketplace](https://capell.app/extensions) when a project needs them.
+Start with the free Capell CMS packages. Add free or paid extensions from the [Capell Marketplace](https://capell.app/extensions) when a project needs them.
 
 ### In Foundation
 

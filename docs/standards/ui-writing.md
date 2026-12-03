@@ -20,7 +20,7 @@ For example, instead of “A valid, unexpired operator bootstrap secret is requi
 ## Introduce Capell names in public copy
 
 - Lead with the reader’s task. Use phrases such as “structure content in Capell” and explain that pages, URLs and layouts share a content model. When readers need the technical name, introduce Capell Core as the package that defines that model.
-- Introduce Capell packages as extensions people add to their Laravel application for a particular job. Name individual packages when a reader needs to recognise or install one. Keep the publisher clear when describing third-party Marketplace listings.
+- Explain the job that an optional Capell package adds to a Laravel application. Name individual packages when a reader needs to recognise or install one. Keep the publisher clear when describing third-party Marketplace listings.
 - Use **Capell Foundation theme** when referring to the theme. In introductory installation copy, call the free CMS components **the free Capell CMS packages**. Use an exact product-group label or Composer name where readers must match an existing listing, manifest or command.
 - Name onward links by what readers can do there. For example, “Manage several websites and domains” makes the next step clearer than “Sites and domains”. Add a short explanation where the distinction matters to someone learning Capell.
 
