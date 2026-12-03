@@ -13,6 +13,7 @@ use Capell\Frontend\Support\Application\ApplicationAreaRegistry;
 use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
 use Capell\Frontend\Support\Static\StaticPageArtifactPathResolver;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
+use Composer\InstalledVersions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -22,6 +23,12 @@ use Illuminate\Support\Facades\Route;
 beforeEach(function (): void {
     config(['capell-frontend.html_cache' => false, 'capell-frontend.write_html_cache' => false, 'cache.default' => 'array']);
     Cache::flush();
+
+    // These cases exercise privacy changes within a compatible export tree.
+    resolve(StaticPageArtifactStore::class)->writeManifest([
+        'livewire_version' => InstalledVersions::getVersion('livewire/livewire'),
+        'artifacts' => [],
+    ]);
 
     $this->site = Site::factory()->withTranslations(siteDomainData: [
         'domain' => 'localhost', 'scheme' => 'http', 'path' => null, 'default' => true,

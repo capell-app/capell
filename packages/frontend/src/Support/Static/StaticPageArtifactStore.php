@@ -7,6 +7,7 @@ namespace Capell\Frontend\Support\Static;
 use Capell\Core\Contracts\PublicRead\PublicArtefactFence;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Closure;
+use Composer\InstalledVersions;
 use Illuminate\Support\Facades\File;
 use InvalidArgumentException;
 use Override;
@@ -30,6 +31,73 @@ final class StaticPageArtifactStore implements PublicArtefactFence
     public function manifestPath(): string
     {
         return $this->root() . '/manifest.json';
+    }
+
+    public function livewireVersion(): string
+    {
+        $version = InstalledVersions::getVersion('livewire/livewire');
+        throw_unless(is_string($version) && $version !== '', RuntimeException::class, 'The installed Livewire version cannot be determined.');
+
+        return $version;
+    }
+
+    public function hasCurrentLivewireVersion(): bool
+    {
+        if (File::exists($this->manifestPath())) {
+            return ($this->readManifest()['livewire_version'] ?? null) === $this->livewireVersion();
+        }
+
+        if (! File::isDirectory($this->root())) {
+            return true;
+        }
+
+        // An absent receipt does not make previously exported snapshots safe.
+        return ! Finder::create()->files()->ignoreDotFiles(false)->ignoreVCS(false)->name('/\.html$/i')->in($this->root())->hasResults();
+    }
+
+    public function assertCurrentLivewireVersion(): void
+    {
+        throw_unless($this->hasCurrentLivewireVersion(), RuntimeException::class, __('capell-frontend::messages.static_livewire_version_changed'));
+    }
+
+    public function invalidateStaleLivewireExport(): bool
+    {
+        return $this->exclusive(function (): bool {
+            if ($this->hasCurrentLivewireVersion()) {
+                return false;
+            }
+
+            // Keep the publication gate closed even after all old HTML is gone.
+            // Invalidate before withdrawing bytes, so an interrupted purge fails closed.
+            $manifest = $this->readManifest();
+            $manifest['livewire_version'] = null;
+            $this->writeManifest($manifest);
+            // The web server serves these files without consulting the manifest.
+            $this->forgetObsoleteHtml([]);
+
+            return true;
+        });
+    }
+
+    /** @param list<string> $retainedFiles */
+    public function forgetObsoleteHtml(array $retainedFiles): void
+    {
+        $this->withOwnershipLock(function (array $ownership) use ($retainedFiles): void {
+            $retained = array_fill_keys($retainedFiles, true);
+
+            foreach (Finder::create()->files()->ignoreDotFiles(false)->ignoreVCS(false)->name('/\.html$/i')->in($this->root()) as $file) {
+                $relative = $file->getRelativePathname();
+                if (isset($retained[$relative])) {
+                    continue;
+                }
+
+                $this->forgetHtml($relative);
+                throw_if(File::exists($file->getPathname()), RuntimeException::class, __('capell-frontend::messages.static_artifact_write_failed', ['path' => $relative]));
+                unset($ownership[$relative]);
+            }
+
+            $this->writeOwnership($ownership);
+        });
     }
 
     /**
@@ -121,7 +189,10 @@ final class StaticPageArtifactStore implements PublicArtefactFence
             }
 
             $manifest['artifacts'] = array_values(array_filter($manifest['artifacts'] ?? [], fn (array $artifact): bool => ! isset($remove[ltrim($artifact['file'] ?? '', '/')])));
-            $this->writeManifest($manifest);
+            if (File::exists($this->manifestPath())) {
+                $this->writeManifest($manifest);
+            }
+
             $this->writeOwnership($ownership);
         });
     }

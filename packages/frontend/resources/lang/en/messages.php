@@ -7,6 +7,7 @@ return [
     'static_page_url_unmatched' => ':url: no eligible published page URL matched the explicit export request.',
     'static_generation_incomplete' => "Static generation failed. No new manifest was published. Fix these pages and retry:\n:failures",
     'static_artifact_write_failed' => 'Could not publish static artifact [:path]. Check directory permissions and available disk space, then retry.',
+    'static_livewire_version_changed' => 'Static exports need to be regenerated for the installed Livewire version. Run php artisan capell:generate-html without site or URL filters from the current release, then replace any externally hosted export before publishing.',
     'frontend_migration_publish_failed' => 'Frontend migration publishing failed.',
     'frontend_schema_migrations_failed' => 'Frontend schema migrations failed.',
     'frontend_settings_migrations_failed' => 'Frontend settings migrations failed.',
