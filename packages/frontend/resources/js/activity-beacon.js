@@ -105,7 +105,7 @@
         return Object.keys(source).length > 0 ? source : null
     }
 
-    // Livewire's wire:navigate runs this script again on every page it swaps in. A page view
+    // Livewire's page-to-page navigation runs this script again on every page it swaps in. A page view
     // is sent each time, but only a document's first one carries where the visit came from.
     const view = { type: 'page_view', path: window.location.pathname }
     const sourced = Symbol.for('capell.activity.sourced')
