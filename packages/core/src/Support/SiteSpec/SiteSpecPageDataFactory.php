@@ -17,7 +17,7 @@ final class SiteSpecPageDataFactory
     /** @return array<string, mixed> */
     public static function make(CapellSiteSpecPageData $page, Language $language, bool $first, bool $public): array
     {
-        $content = SiteSpecPageContent::html($page);
+        $content = SiteSpecPageContent::body($page);
 
         if (! $public && $first) {
             $content = self::PLACEHOLDER_CONTENT;
@@ -25,6 +25,8 @@ final class SiteSpecPageDataFactory
 
         return [
             'name' => $page->name,
+            // Set only when the stored body is blocks, so the page reads it as blocks whatever its page type's default.
+            'content_structure_override' => is_array($content) ? 'blocks' : null,
             'type_key' => $page->pageType,
             'layout_key' => $first ? 'home' : 'default',
             'visible_from' => $public || $first ? now()->subDay()->toDateString() : PublishSentinel::draftValue()->toDateString(),
