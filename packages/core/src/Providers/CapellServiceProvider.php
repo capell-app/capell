@@ -259,6 +259,7 @@ use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\ExtensionQuarantineGate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
+use Capell\Core\Support\Permissions\GlobalAdminRequestState;
 use Capell\Core\Support\Plugins\PluginPackagesFetcher;
 use Capell\Core\Support\Presentation\PresentationPresetRegistry;
 use Capell\Core\Support\Privacy\ConsentSettings;
@@ -347,6 +348,7 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint as SchemaBlueprint;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
@@ -396,6 +398,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->bindManagers();
         $this->app->scoped(RuntimeSchemaState::class);
         $this->app->scoped(PublicReadRequestMemo::class);
+        Event::listen(QueryExecuted::class, GlobalAdminRequestState::recordWrite(...));
         // A write anywhere may change a memoised page lookup; forget them all.
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'], static function (): void {
             if (app()->resolved(PublicReadRequestMemo::class)) {

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Capell\Core\Models\Concerns;
 
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\GlobalAdminRequestState;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
+use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Role;
@@ -158,7 +161,34 @@ trait HasSitePermissions
         $configured = config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
         $superAdminRole = is_string($configured) && $configured !== '' ? $configured : 'super_admin';
 
-        return $this->hasGlobalRole($superAdminRole);
+        $request = app()->bound('request') ? resolve('request') : null;
+        $connection = DB::connection();
+
+        // A named writer can reach the role database through a different
+        // connection. Recheck after any Laravel-tracked write.
+        if (! $request instanceof Request || $request->route() === null
+            || ! in_array($request->getRealMethod(), ['GET', 'HEAD'], true)
+            || GlobalAdminRequestState::hasDatabaseWrite($request)
+            || array_any(DB::getConnections(), static fn (Connection $resolved): bool => $resolved->hasModifiedRecords())) {
+            return $this->hasGlobalRole($superAdminRole);
+        }
+
+        $key = __METHOD__ . serialize([
+            $connection->getName(),
+            $connection->getDatabaseName(),
+            $this->getMorphClass(),
+            $this->getKey(),
+            $superAdminRole,
+        ]);
+        $result = $request->attributes->get($key);
+        if (is_bool($result)) {
+            return $result;
+        }
+
+        $result = $this->hasGlobalRole($superAdminRole);
+        $request->attributes->set($key, $result);
+
+        return $result;
     }
 
     /** Global account capabilities must be checked independently of the selected site. */

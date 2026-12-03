@@ -6,10 +6,10 @@ namespace Capell\Admin\Support\Workspace;
 
 use Capell\Admin\Data\Dashboard\DashboardAdvisoryDecisionData;
 use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
+use Capell\Core\Support\Database\RuntimeSchemaState;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 final class AdminWorkspacePreferenceStore
@@ -314,7 +314,7 @@ final class AdminWorkspacePreferenceStore
         }
 
         try {
-            return Schema::hasTable($actor->getTable()) && Schema::hasColumn($actor->getTable(), self::COLUMN);
+            return resolve(RuntimeSchemaState::class)->hasColumn($actor->getTable(), self::COLUMN);
         } catch (Throwable) {
             return false;
         }
