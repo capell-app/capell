@@ -22,6 +22,7 @@ use Capell\Frontend\Settings\FrontendSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
@@ -70,8 +71,9 @@ function notFoundBuckets(Site $site): array
     return ActivityBucket::query()
         ->where('site_id', $site->getKey())
         ->where('subject_type', ActivityBucketSubjectEnum::NotFound)
-        ->pluck('count', 'subject_key')
-        ->map(static fn (mixed $count): int => (int) $count)
+        ->get(['subject_key', 'count'])
+        ->groupBy('subject_key')
+        ->map(static fn (Collection $buckets): int => (int) $buckets->sum('count'))
         ->all();
 }
 
@@ -209,6 +211,7 @@ it('stores a published address of exactly the longest length and sends one chara
 });
 
 it('adds a single other row however many invented paths a flood requests', function (): void {
+    $this->freezeTime();
     [$site, $domain] = notFoundActivitySite();
 
     for ($i = 0; $i < 120; $i++) {
@@ -216,6 +219,32 @@ it('adds a single other row however many invented paths a flood requests', funct
     }
 
     expect(notFoundBuckets($site))->toBe([ActivitySource::OTHER => 120]);
+});
+
+it('counts every not-found request per subject across a bucket boundary', function (): void {
+    $beforeBoundary = CarbonImmutable::parse('2026-11-20 10:04:59', 'UTC');
+    $this->travelTo($beforeBoundary);
+    [$site, $domain, $page] = notFoundActivitySite();
+    notFoundFormerAddress($site, $page, '/old-pricing');
+
+    for ($i = 0; $i < 5; $i++) {
+        if ($i === 2) {
+            $this->travelTo($beforeBoundary->addSecond());
+        }
+
+        $this->get($domain->full_url . '/flood-' . $i)->assertNotFound();
+        $this->get($domain->full_url . '/old-pricing')->assertNotFound();
+    }
+
+    $buckets = ActivityBucket::query()
+        ->where('site_id', $site->getKey())
+        ->where('subject_type', ActivityBucketSubjectEnum::NotFound)
+        ->get();
+
+    expect($buckets)->toHaveCount(4)
+        ->and($buckets->pluck('bucket_started_at')->map(static fn (CarbonImmutable $start): string => $start->toDateTimeString())->unique()->values()->all())
+        ->toEqualCanonicalizing(['2026-11-20 10:00:00', '2026-11-20 10:05:00'])
+        ->and(notFoundBuckets($site))->toEqualCanonicalizing([ActivitySource::OTHER => 5, '/old-pricing' => 5]);
 });
 
 it('counts a not-found answer exactly once when custom error pages are off', function (): void {
