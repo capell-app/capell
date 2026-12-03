@@ -395,10 +395,16 @@ it('documents one public distribution and commercial licensing story', function 
         ->not->toContain('not published through a public source repository')
         ->not->toContain('distributed through private Composer access')
         ->and($quickstart)
-        ->toContain('current 1.x Capell Foundation release is MIT-licensed and available through public Packagist packages without a Capell account')
+        ->toContain('Capell 1.x demo')
+        ->toContain('The free Capell CMS packages are MIT-licensed')
+        ->toContain('public Packagist repositories without a Capell account')
+        ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access')
         ->and($install)
         ->toContain('Install the public foundation')
-        ->toContain('Paid marketplace packages use separate commercial terms and entitlement-scoped Composer access')
+        ->toContain('free Capell 1.x CMS packages')
+        ->toContain('The free Capell CMS packages are MIT-licensed')
+        ->toContain('install from public Packagist repositories without a Capell account or Marketplace credentials')
+        ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access')
         ->not->toContain('Configure private Capell access')
         ->not->toContain('Do not substitute public Packagist')
         ->and($supportPolicy)
@@ -410,7 +416,7 @@ it('documents one public distribution and commercial licensing story', function 
     }
 });
 
-it('keeps Foundation AI claims separate from optional delivery packages', function (): void {
+it('keeps free CMS AI claims separate from optional delivery packages', function (): void {
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');
     $aiReadyGuide = file_get_contents($root . '/docs/getting-started/ai-ready.md');
@@ -419,7 +425,9 @@ it('keeps Foundation AI claims separate from optional delivery packages', functi
         ->toContain('optional packages add focused capabilities when the project earns')
         ->not->toContain('Publish your pages to answer engines as clean, RAG-ready JSON')
         ->and($aiReadyGuide)
-        ->toContain('Capell Foundation gives optional AI packages structured, permissioned CMS context and a safe public-rendering boundary before a provider is added.')
+        ->toContain('The free Capell CMS packages give optional AI packages')
+        ->toContain('structured CMS context, permission checks and a public-rendering boundary')
+        ->toContain('before you add a provider')
         ->not->toContain('Capell is AI-ready because')
         ->not->toContain('`llms.txt`');
 });
