@@ -59,6 +59,7 @@ function statusStripCard(string $kind, string $key, string $attribute, string $v
 }
 
 beforeEach(function (): void {
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
     Site::factory()->createOne();
     MarketplaceUpdateAdvisorySnapshotTable::ensure();
     if (! Schema::hasTable('failed_jobs')) {

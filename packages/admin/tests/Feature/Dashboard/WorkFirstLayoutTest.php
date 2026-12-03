@@ -5,17 +5,18 @@ declare(strict_types=1);
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PublishingHealthWidget;
-use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\UrgentSummaryWidget;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Widgets\WidgetConfiguration;
 use Livewire\Livewire;
 use Sinnbeck\DomAssertions\Support\DomParser;
 
@@ -26,14 +27,9 @@ it('saves an allowed personal order and rejects tampered widget keys', function 
     Site::factory()->createOne();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
-    $classes = array_values(array_map(
-        static fn (string|WidgetConfiguration $widget): string => $widget instanceof WidgetConfiguration ? $widget->widget : $widget,
-        array_filter((new CapellDashboard)->getWidgets(), static function (string|WidgetConfiguration $widget): bool {
-            $class = $widget instanceof WidgetConfiguration ? $widget->widget : $widget;
-
-            return $class !== UrgentSummaryWidget::class && $class::canView();
-        }),
-    ));
+    $classes = new ReflectionMethod(CapellDashboard::class, 'layoutWidgetKeys')->invoke(new CapellDashboard);
+    expect($classes)->not->toContain(DashboardAlertsFilamentWidget::class)
+        ->not->toContain(DashboardKpisFilamentWidget::class);
     $order = array_reverse($classes);
     $form = new ReflectionMethod(CapellDashboard::class, 'layoutFormData')->invoke(new CapellDashboard);
     $form['widgets'] = array_map(static fn (string $key): array => ['key' => $key, 'size' => $key === PersonalDraftsWidget::class ? 'wide' : 'standard'], $order);
@@ -172,9 +168,12 @@ it('offers configured extension metadata safely in its group without adding it b
     $html = $options[WorkFirstMetadataFixtureWidget::class];
     expect($html)->toContain('&lt;img src=x&gt;')->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
         ->toContain('&lt;b&gt;Provider&lt;/b&gt;')->not->toContain('<script>')
-        ->and($options[PageViewsWidget::class])->toContain('Added')->toContain('visitor provider and mapping');
+        ->and($options[PageViewsWidget::class])->toContain('Preview')->toContain('visitor provider and mapping')
+        ->and($options[DashboardTrafficChart::class])->toContain('Added');
     $form = new ReflectionMethod($dashboard, 'layoutFormData')->invoke($dashboard);
-    expect($form['selected_performance'])->not->toContain(WorkFirstMetadataFixtureWidget::class);
+    expect($form['selected_performance'])->not->toContain(WorkFirstMetadataFixtureWidget::class)
+        ->not->toContain(PageViewsWidget::class)
+        ->toContain(DashboardTrafficChart::class);
 });
 
 it('applies class switches before visibility checks and preserves saved extension preferences', function (): void {
