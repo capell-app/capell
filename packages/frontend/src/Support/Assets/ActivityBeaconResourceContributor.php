@@ -13,7 +13,6 @@ use Capell\Core\Models\Page;
 use Capell\Core\Support\Privacy\ConsentSettings;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use Capell\Frontend\Support\Http\CrawlerDetector;
 use Illuminate\Contracts\Routing\UrlGenerator;
 use RuntimeException;
 
@@ -26,7 +25,6 @@ final class ActivityBeaconResourceContributor implements FrontendResourceContrib
     public function __construct(
         private readonly ActivitySettingsReader $settings,
         private readonly FrontendContextReader $frontendContext,
-        private readonly CrawlerDetector $crawlers,
         private readonly UrlGenerator $url,
         private readonly ConsentSettings $consentSettings,
     ) {}
@@ -35,12 +33,13 @@ final class ActivityBeaconResourceContributor implements FrontendResourceContrib
     {
         $request = request();
 
-        if (app()->runningInConsole()
-            || ! $this->settings->collectionEnabled()
+        // The page is cached and served to every visitor, so nothing here may depend on who
+        // rendered it: a static page artifact is built from the console and a crawler can be
+        // the first visitor of a cached page. The beacon endpoint refuses crawlers itself.
+        if (! $this->settings->collectionEnabled()
             || $this->frontendContext->isError()
             || ! $context->page instanceof Page
             || ! $context->page->shouldLogVisit()
-            || $this->crawlers->isCrawler($request->userAgent())
             || $request->query('signature') !== null
             || $request->query('__theme_preview') !== null
         ) {
