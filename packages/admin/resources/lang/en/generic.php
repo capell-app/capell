@@ -614,6 +614,7 @@ return [
     'translation_complete_info' => 'Every field is filled in and nothing has changed in the default language since this translation was saved.',
     'translation_coverage_info' => 'Shows pages that are not fully translated.',
     'translation_incomplete_info' => 'Some fields in this language are still empty.',
+    'translation_incomplete_meta_title_info' => 'Meta title is still empty in this language.',
     'translation_outdated' => 'May be outdated',
     'translation_outdated_info' => 'The default language changed after this translation was last saved. Check whether this language needs the same change.',
     'translation_outdated_fields_info' => 'Changed in the default language since this translation was last saved: :fields. Update these fields here, then save.',

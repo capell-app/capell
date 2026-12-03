@@ -135,10 +135,8 @@ class TranslationsRepeater extends RepeaterTabs
                 /**
                  * Keys come from the item's own schema, bound to the Translation record, so
                  * relationship-bound fields never resolve against the parent model.
-                 * CheckTranslationCompletenessAction accepts the nested key shape generated
-                 * by GetFlatComponentKeysAction, but its static contract is narrower.
                  *
-                 * @var array<string, array<int, string>|null> $keys
+                 * @var array<string, mixed> $keys
                  */
                 $keys = GetFlatComponentKeysAction::run($item);
                 // Fields edited away from the tabs, such as the SEO tab's, count for each language too.
@@ -338,7 +336,7 @@ class TranslationsRepeater extends RepeaterTabs
      * has the repeater item uuid, so this method names the record-level contract
      * it delegates to and keeps it directly testable.
      *
-     * @param  array<string, array<int, string>|null>  $keys
+     * @param  array<string, mixed>  $keys
      * @return array{label: ?string, color: string, tooltip: string}|null
      */
     public function resolveItemBadge(Translation $record, array $keys): ?array
@@ -347,7 +345,8 @@ class TranslationsRepeater extends RepeaterTabs
             return null;
         }
 
-        $percent = CheckTranslationCompletenessAction::run($record, $keys);
+        $completeness = resolve(CheckTranslationCompletenessAction::class)->calculate($record, $keys);
+        $percent = $completeness->percentage;
 
         if ($percent === null) {
             return null;
@@ -394,7 +393,9 @@ class TranslationsRepeater extends RepeaterTabs
         return [
             'label' => $percent . '%',
             'color' => $percent >= 75 ? 'info' : ($percent >= 50 ? 'warning' : 'danger'),
-            'tooltip' => __('capell-admin::generic.translation_incomplete_info'),
+            'tooltip' => $completeness->missingPaths === ['meta.title']
+                ? __('capell-admin::generic.translation_incomplete_meta_title_info')
+                : __('capell-admin::generic.translation_incomplete_info'),
         ];
     }
 
@@ -650,7 +651,7 @@ class TranslationsRepeater extends RepeaterTabs
      * (see SetupSiteLanguageAction), so a byte-identical row is untranslated
      * rather than complete.
      *
-     * @param  array<string, array<int, string>|null>  $keys
+     * @param  array<string, mixed>  $keys
      */
     private function mirrorsDefault(Translation $record, Translation $defaultTranslation, array $keys): bool
     {
