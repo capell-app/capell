@@ -31,6 +31,10 @@ class SiteObserver
             $site->unsetRelation('blueprint');
         }
 
+        if ($site->isDirty('theme_id')) {
+            $site->unsetRelation('theme');
+        }
+
         ValidateStoredViewSelectorsAction::run($site);
     }
 
@@ -113,7 +117,8 @@ class SiteObserver
         ]);
         LoadSiteRoutingCandidatesAction::forgetAfterCommit($site->getConnection());
 
-        if ($site->wasChanged('theme_id')) {
+        if ($site->wasChanged('theme_id') || ($site->wasChanged('meta')
+            && data_get($site->getOriginal('meta'), 'branding') !== data_get($site->meta, 'branding'))) {
             event(new FrontendSurrogateKeysInvalidated(['site-' . $site->getKey()]));
         }
     }

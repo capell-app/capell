@@ -50,7 +50,7 @@ final readonly class ErrorPageRegenerationFingerprint
             'site' => Site::query()
                 ->whereKey($siteId)
                 ->toBase()
-                ->get(['id', 'name', 'theme_id', 'language_id', 'status'])
+                ->get(['id', 'name', 'theme_id', 'language_id', 'status', 'meta->branding as branding'])
                 ->map($this->row(...))
                 ->all(),
             'domains' => SiteDomain::query()
