@@ -17,6 +17,7 @@ the `Update Changelog` workflow.
 
 ### Fixed
 
+- Upgrade readiness refused the web upgrade only when the default queue connection was named `sync` or `database`. It now applies the same checks as the queued installers to the default connection, whatever it is called, so a sync driver, a connection that is not configured, or a database queue with no jobs table blocks the web upgrade and points to the manual command.
 - Two site spec imports for different sites on an install with no default language could each create a default language. The default check and the creates now run under one lock, so exactly one language becomes the default.
 - A site that cannot be loaded is logged once per site and language per cache window, not on every request, so a misconfigured site no longer writes a log line for each Insights beacon. The request still fails and its caller still reports it.
 - Admin pages reuse the global administrator lookup within read requests and check workspace preference column availability once per request. Role checks after tracked database writes, including writes through a separate connection, still read the current assignment.

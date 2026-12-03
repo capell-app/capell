@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Upgrade;
 
+use Capell\Core\Actions\AssertQueueConnectionReadyAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Upgrade\UpgradeReadinessCheckData;
 use Capell\Core\Data\Upgrade\UpgradeReadinessReportData;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\Upgrade\UpgradeReadinessResult;
+use Capell\Core\Exceptions\QueueConnectionNotReadyException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\TableName;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
@@ -32,8 +34,7 @@ final class BuildUpgradeReadinessReportAction
         $checks = [
             $this->databaseConnectivityCheck(),
             $this->operationTablesCheck(),
-            $this->queueDriverCheck(),
-            $this->databaseQueueTableCheck(),
+            $this->queueConnectionCheck(),
             $this->cacheLockCheck(),
             $this->migrationLockPathCheck(),
             ...$this->legacyUpgradeCommandChecks(),
@@ -88,52 +89,29 @@ final class BuildUpgradeReadinessReportAction
         );
     }
 
-    private function queueDriverCheck(): UpgradeReadinessCheckData
+    /**
+     * The upgrade job runs on the default queue connection, whatever it is named, so the
+     * same readiness rules the queued installers use decide whether the web upgrade can run.
+     */
+    private function queueConnectionCheck(): UpgradeReadinessCheckData
     {
-        $driver = Queue::getDefaultDriver();
+        $connection = Queue::getDefaultDriver();
 
-        if ($driver === 'sync') {
+        try {
+            AssertQueueConnectionReadyAction::run($connection);
+        } catch (QueueConnectionNotReadyException $queueConnectionNotReadyException) {
             return new UpgradeReadinessCheckData(
-                key: 'queue_driver',
+                key: 'queue_connection',
                 passed: false,
-                message: 'Queue driver is sync; run the upgrade manually from the server shell.',
+                message: $queueConnectionNotReadyException->getMessage() . ' Or run the upgrade manually from the server shell.',
                 blocking: true,
             );
         }
 
         return new UpgradeReadinessCheckData(
-            key: 'queue_driver',
+            key: 'queue_connection',
             passed: true,
-            message: sprintf('Queue driver "%s" can run background upgrade jobs.', $driver),
-        );
-    }
-
-    private function databaseQueueTableCheck(): UpgradeReadinessCheckData
-    {
-        if (Queue::getDefaultDriver() !== 'database') {
-            return new UpgradeReadinessCheckData(
-                key: 'database_queue_table',
-                passed: true,
-                message: 'Database queue table check skipped for non-database queue driver.',
-            );
-        }
-
-        $table = config('queue.connections.database.table', 'jobs');
-        $table = is_string($table) && $table !== '' ? $table : 'jobs';
-
-        if (! Schema::hasTable($table)) {
-            return new UpgradeReadinessCheckData(
-                key: 'database_queue_table',
-                passed: false,
-                message: sprintf('Database queue table "%s" is missing.', $table),
-                blocking: true,
-            );
-        }
-
-        return new UpgradeReadinessCheckData(
-            key: 'database_queue_table',
-            passed: true,
-            message: sprintf('Database queue table "%s" exists.', $table),
+            message: sprintf('Queue connection "%s" can run background upgrade jobs.', $connection),
         );
     }
 
