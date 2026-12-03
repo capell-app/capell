@@ -78,7 +78,11 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
 
         $difference = $current - $previous;
 
-        return (string) __($difference < 0 ? 'capell-admin::dashboard.traffic_down' : 'capell-admin::dashboard.traffic_up', ['views' => number_format($current), 'difference' => number_format(abs($difference)), 'percent' => abs((int) round($difference / $previous * 100))]);
+        $parameters = ['views' => number_format($current), 'difference' => number_format(abs($difference)), 'percent' => abs((int) round($difference / $previous * 100))];
+
+        return (string) ($difference < 0
+            ? __('capell-admin::dashboard.traffic_down', $parameters)
+            : __('capell-admin::dashboard.traffic_up', $parameters));
     }
 
     protected static function allowed(Authenticatable $actor): bool

@@ -59,7 +59,9 @@ final class DashboardKpisFilamentWidget extends StatsOverviewWidget implements C
             $change = $kpi->changePercent();
             $description = $change === null
                 ? __('capell-admin::dashboard.kpis.no_comparison', ['comparison' => $kpi->comparisonLabel])
-                : __($change < 0 ? 'capell-admin::dashboard.kpis.down' : 'capell-admin::dashboard.kpis.up', ['percent' => abs($change), 'comparison' => $kpi->comparisonLabel]);
+                : ($change < 0
+                    ? __('capell-admin::dashboard.kpis.down', ['percent' => abs($change), 'comparison' => $kpi->comparisonLabel])
+                    : __('capell-admin::dashboard.kpis.up', ['percent' => abs($change), 'comparison' => $kpi->comparisonLabel]));
             $color = match ($kpi->trendTone()) {
                 'good' => 'success',
                 'bad' => 'danger',

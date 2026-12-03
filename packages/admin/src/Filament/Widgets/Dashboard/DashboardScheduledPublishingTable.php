@@ -60,7 +60,7 @@ final class DashboardScheduledPublishingTable extends TableWidget implements Cap
                     continue;
                 }
 
-                $rows[] = ['day' => $at->toDateString(), 'title' => $item->title, 'time' => $at->format('H:i T'), 'readiness' => $item->readinessLabel ?? (string) __($item->readiness === 'ready' ? 'capell-admin::dashboard.scheduled_ready' : 'capell-admin::dashboard.scheduled_blocked'), 'ready' => $item->readiness === 'ready', 'reasons' => implode(' · ', $item->reasons), 'url' => $item->url];
+                $rows[] = ['day' => $at->toDateString(), 'title' => $item->title, 'time' => $at->format('H:i T'), 'readiness' => $item->readinessLabel ?? (string) ($item->readiness === 'ready' ? __('capell-admin::dashboard.scheduled_ready') : __('capell-admin::dashboard.scheduled_blocked')), 'ready' => $item->readiness === 'ready', 'reasons' => implode(' · ', $item->reasons), 'url' => $item->url];
             }
         }
 
