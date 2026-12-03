@@ -593,7 +593,10 @@ format before reading it. A theme's `installed` is `true` or `false`, or `null`
 when the theme records could not be read. Then `diagnostics` holds an entry with
 the id `themes.records-unreadable` that names the database connection and its
 SQLSTATE code, never the driver's message. Version 1 reported every theme as not
-installed in that case.
+installed in that case. A non-core package's `installed` follows the same rule:
+`null` when the extension records that decide it could not be read, with a
+`packages.records-unreadable` diagnostic. Core packages do not depend on those
+records and keep their answer.
 
 ### `capell:health`
 
