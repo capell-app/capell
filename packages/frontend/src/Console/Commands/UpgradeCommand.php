@@ -36,7 +36,9 @@ class UpgradeCommand extends Command
     public function handle(): int
     {
         try {
-            resolve(StaticPageArtifactStore::class)->assertCurrentLivewireVersion();
+            if (resolve(StaticPageArtifactStore::class)->invalidateStaleLivewireExport()) {
+                $this->warn(__('capell-frontend::messages.static_livewire_version_changed'));
+            }
         } catch (RuntimeException $runtimeException) {
             $this->error($runtimeException->getMessage());
 

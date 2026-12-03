@@ -7,8 +7,12 @@ use Capell\Core\Data\MigrationRunResult;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Frontend\Console\Commands\UpgradeCommand;
+use Capell\Frontend\Support\Static\StaticPageArtifactStore;
+use Composer\InstalledVersions;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 
@@ -43,6 +47,62 @@ it('runs frontend upgrade command successfully', function (): void {
                 ),
         ))->toBeTrue();
 });
+
+it('withdraws stale exports during upgrade before switching and regenerating', function (?string $version): void {
+    $store = resolve(StaticPageArtifactStore::class);
+    config(['capell-frontend.static_artifacts_path' => $store->root()]);
+    File::ensureDirectoryExists($store->root());
+    File::put($store->root() . '/old.html', '<html>Old Livewire snapshot</html>');
+    File::put($store->root() . '/asset.txt', 'Retained asset');
+    $manifest = ['artifacts' => [['file' => 'old.html']]];
+    if ($version !== null) {
+        $manifest['livewire_version'] = $version;
+    }
+
+    $store->writeManifest($manifest);
+
+    $deploymentRoot = sys_get_temp_dir() . '/capell-export-deploy-' . bin2hex(random_bytes(8));
+    $incoming = $deploymentRoot . '/releases/incoming';
+    $previous = $deploymentRoot . '/releases/previous';
+    File::ensureDirectoryExists($incoming);
+    File::ensureDirectoryExists($previous);
+    symlink($previous, $deploymentRoot . '/current');
+    $originalBasePath = app()->basePath();
+    app()->useStoragePath(app()->storagePath());
+    // Boot Artisan from the real application before simulating a release base path.
+    Artisan::all();
+    app()->setBasePath($incoming);
+
+    try {
+        expect(Artisan::call('capell:generate-html'))->toBe(Command::FAILURE)
+            ->and(Artisan::output())->toContain('stale release');
+
+        $calls = [];
+        app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
+        expect(makeFrontendUpgradeCommand($calls)->handle())->toBe(Command::SUCCESS)
+            ->and(File::exists($store->root() . '/old.html'))->toBeFalse()
+            ->and($store->hasCurrentLivewireVersion())->toBeFalse()
+            ->and($calls)->toContain([
+                'vendor:publish', ['--tag' => 'capell-frontend-assets', '--force' => true],
+            ]);
+
+        File::delete($deploymentRoot . '/current');
+        symlink($incoming, $deploymentRoot . '/current');
+        clearstatcache(true);
+
+        expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(Command::FAILURE)
+            ->and(Artisan::call('capell:generate-html', ['--site' => 1]))->toBe(Command::FAILURE)
+            ->and(Artisan::call('capell:generate-html'))->toBe(Command::SUCCESS)
+            ->and($store->readManifest()['livewire_version'] ?? null)->toBe(InstalledVersions::getVersion('livewire/livewire'))
+            ->and(File::get($store->root() . '/asset.txt'))->toBe('Retained asset')
+            ->and(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(Command::SUCCESS);
+    } finally {
+        app()->setBasePath($originalBasePath);
+        File::delete($deploymentRoot . '/current');
+        File::deleteDirectory($deploymentRoot);
+        File::deleteDirectory($store->root());
+    }
+})->with(['unstamped' => [null], 'old Livewire version' => ['4.4.8.0']]);
 
 it('fails before publishing assets when frontend settings migrations fail', function (): void {
     $calls = [];
@@ -110,6 +170,7 @@ function makeFrontendUpgradeCommand(
             parent::__construct();
         }
 
+        #[Override]
         public function call(mixed $command, array $arguments = []): int
         {
             $this->calls[] = [$command, $arguments];

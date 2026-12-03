@@ -714,11 +714,14 @@ php artisan capell:generate-html --check
 | `--check` | Check the export's Livewire version without rendering |
 
 Completed manifests record `livewire_version`. After a Livewire version change,
-`capell:frontend-upgrade` and `--check` fail until you run `capell:generate-html`
-without site or URL filters. That complete regeneration replaces the version stamp
-and removes obsolete HTML from the export directory; other assets are kept. A
-filtered generation cannot certify an older export tree. Legacy exports without a
-version stamp or manifest also need a complete regeneration.
+`capell:frontend-upgrade` clears the stale export's version stamp, withdraws its HTML
+and continues with a warning. Run `capell:generate-html` without site or URL filters
+from the new current release after switching. That complete regeneration replaces
+the version stamp and removes obsolete HTML from the stale export directory,
+including foreign `.html` files Capell did not generate. Keep the export root
+dedicated to this output; non-HTML assets are kept. `--check` and filtered generation
+fail until a successful complete regeneration certifies the export. Legacy exports
+without a version stamp or manifest also need a complete regeneration.
 
 Use `--check` as a required step before publishing exports. Replace the complete
 export at its external host after regeneration, including removal of obsolete

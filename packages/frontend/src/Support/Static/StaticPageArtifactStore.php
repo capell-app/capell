@@ -60,6 +60,25 @@ final class StaticPageArtifactStore implements PublicArtefactFence
         throw_unless($this->hasCurrentLivewireVersion(), RuntimeException::class, __('capell-frontend::messages.static_livewire_version_changed'));
     }
 
+    public function invalidateStaleLivewireExport(): bool
+    {
+        return $this->exclusive(function (): bool {
+            if ($this->hasCurrentLivewireVersion()) {
+                return false;
+            }
+
+            // Keep the publication gate closed even after all old HTML is gone.
+            // Invalidate before withdrawing bytes, so an interrupted purge fails closed.
+            $manifest = $this->readManifest();
+            $manifest['livewire_version'] = null;
+            $this->writeManifest($manifest);
+            // The web server serves these files without consulting the manifest.
+            $this->forgetObsoleteHtml([]);
+
+            return true;
+        });
+    }
+
     /** @param list<string> $retainedFiles */
     public function forgetObsoleteHtml(array $retainedFiles): void
     {
@@ -170,7 +189,10 @@ final class StaticPageArtifactStore implements PublicArtefactFence
             }
 
             $manifest['artifacts'] = array_values(array_filter($manifest['artifacts'] ?? [], fn (array $artifact): bool => ! isset($remove[ltrim($artifact['file'] ?? '', '/')])));
-            $this->writeManifest($manifest);
+            if (File::exists($this->manifestPath())) {
+                $this->writeManifest($manifest);
+            }
+
             $this->writeOwnership($ownership);
         });
     }

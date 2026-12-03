@@ -62,7 +62,7 @@ afterEach(function (): void {
     app()->forgetInstance(SiteAccessPolicyRegistry::class);
 });
 
-it('gates checking and upgrading an export made with another Livewire version', function (?string $version, string $command, array $arguments): void {
+it('gates checking an export made with another Livewire version', function (?string $version, string $command, array $arguments): void {
     $store = resolve(StaticPageArtifactStore::class);
     $store->writeManifest(['livewire_version' => $version, 'artifacts' => []]);
 
@@ -74,8 +74,6 @@ it('gates checking and upgrading an export made with another Livewire version', 
 })->with([
     [null, 'capell:generate-html', ['--check' => true]],
     ['4.4.8.0', 'capell:generate-html', ['--check' => true]],
-    [null, 'capell:frontend-upgrade', []],
-    ['4.4.8.0', 'capell:frontend-upgrade', []],
 ]);
 
 it('does not certify legacy HTML that has no export manifest', function (): void {
@@ -121,6 +119,18 @@ it('rebuilds the complete export before certifying the installed Livewire versio
 
 it('allows version checks when no static export exists', function (): void {
     expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(0);
+});
+
+it('keeps version checks clean after purging a site that never exported', function (): void {
+    $store = resolve(StaticPageArtifactStore::class);
+    File::deleteDirectory($store->root());
+
+    expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(0);
+
+    $store->purgeSite(1);
+
+    expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(0)
+        ->and(File::exists($store->manifestPath()))->toBeFalse();
 });
 
 it('fails incomplete static exports without replacing the previous manifest', function (bool $includeSuccessfulPage): void {
