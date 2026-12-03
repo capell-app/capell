@@ -56,6 +56,11 @@ class GenerateStaticPageArtifactsAction
      */
     public function handle(?int $siteId = null, array $urls = []): array
     {
+        $refreshLivewireVersion = ! $this->store->hasCurrentLivewireVersion();
+        if ($siteId !== null || $urls !== []) {
+            $this->store->assertCurrentLivewireVersion();
+        }
+
         $artifacts = [];
         $failures = [];
         $withheld = [];
@@ -188,12 +193,21 @@ class GenerateStaticPageArtifactsAction
 
         $manifest = [
             'generated_at' => Date::now()->toIso8601String(),
+            'livewire_version' => $this->store->livewireVersion(),
             'artifacts' => $artifacts,
             // Pages served only by Laravel: private responses, and pages the current public-read rules keep from export.
             'withheld' => $withheld,
         ];
 
-        $this->store->writeManifest($manifest);
+        $this->store->exclusive(function () use ($manifest, $artifacts, $refreshLivewireVersion): void {
+            // A filtered receipt cannot account for orphaned files from earlier
+            // exports. Only a complete successful rebuild can certify the tree.
+            if ($refreshLivewireVersion) {
+                $this->store->forgetObsoleteHtml(array_column($artifacts, 'file'));
+            }
+
+            $this->store->writeManifest($manifest);
+        });
 
         return $manifest;
     }

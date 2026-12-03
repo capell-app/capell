@@ -6,6 +6,7 @@ namespace Capell\Frontend\Console\Commands;
 
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Frontend\Actions\GenerateStaticPageArtifactsAction;
+use Capell\Frontend\Support\Static\StaticPageArtifactStore;
 use Illuminate\Console\Command;
 use Throwable;
 
@@ -13,7 +14,7 @@ final class GenerateHtmlCommand extends Command
 {
     use DescribesCommandOptions;
 
-    protected $signature = 'capell:generate-html {--site= : Limit generation to a site id} {--url=* : Limit generation to one or more public URLs}';
+    protected $signature = 'capell:generate-html {--site= : Limit generation to a site id} {--url=* : Limit generation to one or more public URLs} {--check : Check the export Livewire version without generating HTML}';
 
     protected $description = 'Generate static HTML artifacts and metadata for published Capell frontend pages';
 
@@ -34,6 +35,12 @@ final class GenerateHtmlCommand extends Command
 
         $siteId = $this->option('site');
         try {
+            if ($this->option('check')) {
+                resolve(StaticPageArtifactStore::class)->assertCurrentLivewireVersion();
+
+                return self::SUCCESS;
+            }
+
             $manifest = GenerateStaticPageArtifactsAction::run(
                 siteId: is_numeric($siteId) ? (int) $siteId : null,
                 urls: array_values(array_filter((array) $this->option('url'), is_string(...))),

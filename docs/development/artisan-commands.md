@@ -704,12 +704,28 @@ separate subsystem owned by `capell-app/html-cache`.
 php artisan capell:generate-html
 php artisan capell:generate-html --site=1
 php artisan capell:generate-html --url=/ --url=/about
+php artisan capell:generate-html --check
 ```
 
-| Option    | Use it for                                           |
-| --------- | ---------------------------------------------------- |
-| `--site=` | Limit generation to one site ID                      |
-| `--url=`  | Limit generation to specific public URLs; repeatable |
+| Option    | Use it for                                            |
+| --------- | ----------------------------------------------------- |
+| `--site=` | Limit generation to one site ID                       |
+| `--url=`  | Limit generation to specific public URLs; repeatable  |
+| `--check` | Check the export's Livewire version without rendering |
+
+Completed manifests record `livewire_version`. After a Livewire version change,
+`capell:frontend-upgrade` clears the stale export's version stamp, withdraws its HTML
+and continues with a warning. Run `capell:generate-html` without site or URL filters
+from the new current release after switching. That complete regeneration replaces
+the version stamp and removes obsolete HTML from the stale export directory,
+including foreign `.html` files Capell did not generate. Keep the export root
+dedicated to this output; non-HTML assets are kept. `--check` and filtered generation
+fail until a successful complete regeneration certifies the export. Legacy exports
+without a version stamp or manifest also need a complete regeneration.
+
+Use `--check` as a required step before publishing exports. Replace the complete
+export at its external host after regeneration, including removal of obsolete
+HTML. Capell cannot withdraw copies already uploaded to a CDN or object store.
 
 On multi-server hosting the artifacts land on whichever node ran the command. See [Web server configuration](../operations/web-server.md).
 

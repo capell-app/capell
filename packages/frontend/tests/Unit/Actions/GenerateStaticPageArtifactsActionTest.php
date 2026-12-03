@@ -41,6 +41,7 @@ use Capell\Frontend\Support\State\FrontendState;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
 use Capell\Frontend\Tests\Support\PublishesStaticArtefacts;
 use Carbon\CarbonImmutable;
+use Composer\InstalledVersions;
 use Illuminate\Cache\ArrayLock;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
@@ -61,6 +62,77 @@ afterEach(function (): void {
     app()->forgetInstance(SiteAccessPolicyRegistry::class);
 });
 
+it('gates checking an export made with another Livewire version', function (?string $version, string $command, array $arguments): void {
+    $store = resolve(StaticPageArtifactStore::class);
+    $store->writeManifest(['livewire_version' => $version, 'artifacts' => []]);
+
+    $previousBytes = File::get($store->manifestPath());
+
+    expect(Artisan::call($command, $arguments))->toBe(1)
+        ->and(Artisan::output())->toContain('capell:generate-html', 'Livewire')
+        ->and(File::get($store->manifestPath()))->toBe($previousBytes);
+})->with([
+    [null, 'capell:generate-html', ['--check' => true]],
+    ['4.4.8.0', 'capell:generate-html', ['--check' => true]],
+]);
+
+it('does not certify legacy HTML that has no export manifest', function (): void {
+    $store = resolve(StaticPageArtifactStore::class);
+    PublishesStaticArtefacts::write(fn (PublicArtefactPermit $permit) => $store->putHtml($permit, 'legacy/index.html', '<html>Old snapshot</html>'));
+
+    expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain('Livewire')
+        ->and(File::get($store->root() . '/legacy/index.html'))->toBe('<html>Old snapshot</html>');
+});
+
+it('does not relabel an old export tree after generating only selected pages', function (bool $limitSite): void {
+    [, $site, $renderData] = staticPageArtifactsRenderData('/current-static-test');
+    app()->instance(Kernel::class, staticExportKernel($renderData));
+    $store = resolve(StaticPageArtifactStore::class);
+    $store->writeManifest(['livewire_version' => '4.4.8.0', 'artifacts' => []]);
+
+    $previousBytes = File::get($store->manifestPath());
+
+    expect(fn (): array => GenerateStaticPageArtifactsAction::run(
+        siteId: $limitSite ? $site->id : null,
+        urls: $limitSite ? [] : ['/current-static-test'],
+    ))->toThrow(RuntimeException::class, 'capell:generate-html')
+        ->and(File::get($store->manifestPath()))->toBe($previousBytes)
+        ->and(File::exists($store->root() . '/https.example.test/current-static-test/index.html'))->toBeFalse();
+})->with([false, true]);
+
+it('rebuilds the complete export before certifying the installed Livewire version', function (): void {
+    [, , $renderData] = staticPageArtifactsRenderData('/current-static-test');
+    app()->instance(Kernel::class, staticExportKernel($renderData));
+    $store = resolve(StaticPageArtifactStore::class);
+    $store->writeManifest(['livewire_version' => '4.4.8.0', 'artifacts' => []]);
+    PublishesStaticArtefacts::write(fn (PublicArtefactPermit $permit) => $store->putHtml($permit, 'retired-host/removed-page/index.html', '<html>Old snapshot</html>'));
+    File::put($store->root() . '/asset.txt', 'Keep this asset');
+
+    expect(Artisan::call('capell:generate-html'))->toBe(0)
+        ->and($store->readManifest()['livewire_version'] ?? null)->toBe(InstalledVersions::getVersion('livewire/livewire'))
+        ->and(File::exists($store->root() . '/retired-host/removed-page/index.html'))->toBeFalse()
+        ->and(File::get($store->root() . '/https.example.test/current-static-test/index.html'))->toBe('<html>Static</html>')
+        ->and(File::get($store->root() . '/asset.txt'))->toBe('Keep this asset')
+        ->and(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(0);
+});
+
+it('allows version checks when no static export exists', function (): void {
+    expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(0);
+});
+
+it('keeps version checks clean after purging a site that never exported', function (): void {
+    $store = resolve(StaticPageArtifactStore::class);
+    File::deleteDirectory($store->root());
+
+    expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(0);
+
+    $store->purgeSite(1);
+
+    expect(Artisan::call('capell:generate-html', ['--check' => true]))->toBe(0)
+        ->and(File::exists($store->manifestPath()))->toBeFalse();
+});
+
 it('fails incomplete static exports without replacing the previous manifest', function (bool $includeSuccessfulPage): void {
     staticPageArtifactsRenderData('/failed-static-test');
     $urls = ['/failed-static-test'];
@@ -71,7 +143,7 @@ it('fails incomplete static exports without replacing the previous manifest', fu
     }
 
     $store = resolve(StaticPageArtifactStore::class);
-    $previousManifest = ['generated_at' => 'previous-generation', 'artifacts' => [['file' => 'previous/index.html']]];
+    $previousManifest = ['generated_at' => 'previous-generation', 'livewire_version' => InstalledVersions::getVersion('livewire/livewire'), 'artifacts' => [['file' => 'previous/index.html']]];
     PublishesStaticArtefacts::write(fn (PublicArtefactPermit $permit) => $store->putHtml($permit, 'previous/index.html', '<html>Previous valid export</html>'));
     $store->writeManifest($previousManifest);
 
@@ -134,7 +206,7 @@ it('fails explicit exports when requested URLs are missing or ineligible', funct
         '/redirect-static-test',
     ];
     $store = resolve(StaticPageArtifactStore::class);
-    $previousManifest = ['generated_at' => 'previous-generation', 'artifacts' => [['file' => 'previous/index.html']]];
+    $previousManifest = ['generated_at' => 'previous-generation', 'livewire_version' => InstalledVersions::getVersion('livewire/livewire'), 'artifacts' => [['file' => 'previous/index.html']]];
     $store->writeManifest($previousManifest);
     $previousBytes = File::get($store->manifestPath());
     $kernel = Mockery::mock(Kernel::class);
@@ -235,7 +307,8 @@ it('generates static html artifacts and writes a metadata manifest for published
     $manifest = GenerateStaticPageArtifactsAction::run(siteId: $site->id, urls: ['/static-test']);
     $store = resolve(StaticPageArtifactStore::class);
 
-    expect($manifest['artifacts'])->toHaveCount(1)
+    expect($manifest['livewire_version'] ?? null)->toBe(InstalledVersions::getVersion('livewire/livewire'))
+        ->and($manifest['artifacts'])->toHaveCount(1)
         ->and($manifest['artifacts'][0]['file'])->toBe('https.example.test/static-test/index.html')
         ->and($manifest['artifacts'][0]['surrogateKeys'])->toBe([])
         ->and($manifest['artifacts'][0]['headers'])->not->toHaveKey('surrogate-key')

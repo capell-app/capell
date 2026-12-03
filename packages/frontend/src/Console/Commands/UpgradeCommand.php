@@ -8,7 +8,9 @@ use Capell\Core\Actions\PublishMigrationsAction;
 use Capell\Core\Actions\Upgrade\RunPublishedDatabaseMigrationsAction;
 use Capell\Core\Console\Commands\Concerns\CallsRequiredCommands;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
+use Capell\Frontend\Support\Static\StaticPageArtifactStore;
 use Illuminate\Console\Command;
+use RuntimeException;
 
 class UpgradeCommand extends Command
 {
@@ -33,6 +35,16 @@ class UpgradeCommand extends Command
      */
     public function handle(): int
     {
+        try {
+            if (resolve(StaticPageArtifactStore::class)->invalidateStaleLivewireExport()) {
+                $this->warn(__('capell-frontend::messages.static_livewire_version_changed'));
+            }
+        } catch (RuntimeException $runtimeException) {
+            $this->error($runtimeException->getMessage());
+
+            return self::FAILURE;
+        }
+
         $migrationPublishExitCode = $this->call('vendor:publish', ['--tag' => 'capell-migrations']);
 
         if ($migrationPublishExitCode !== self::SUCCESS) {
