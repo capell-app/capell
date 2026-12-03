@@ -22,6 +22,8 @@ use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsRecentActivityFilamentWidge
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellAccountFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellInfoFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
@@ -306,9 +308,9 @@ class CapellDashboard extends Dashboard
     {
         $widgets = array_values(array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget)::canView()
             && ! $this->isWelcomeWidget($widget)
-            && ! in_array($this->normalizeWidgetClass($widget), [NeedsAttentionFilamentWidget::class, FirstRunChecklistFilamentWidget::class], true)
+            && ! in_array($this->normalizeWidgetClass($widget), [NeedsAttentionFilamentWidget::class, FirstRunChecklistFilamentWidget::class, DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class], true)
             && (! $this->isAnalyticsWidget($widget) || (! $this->isFirstRun() && $this->analyticsReportsData()))));
-        $regions = [];
+        $regions = $this->statusComponents();
 
         // What a person checks first sits directly under the filters: page counts as one row of cards,
         // then the getting-started list beside what needs attention, so the rest can collapse below.
@@ -654,12 +656,37 @@ class CapellDashboard extends Dashboard
         return $schema->components([
             ...($checklist === [] ? [] : [Grid::make(1)->schema($checklist)->columnSpanFull()]),
             ...$this->filtersContent(),
+            ...$this->statusComponents(),
             Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($before))->columnSpanFull(),
             // A connected source with no visits yet keeps the control beside its notice, as a longer period may hold some.
             ...($after !== [] || ($analyticsNotice !== null && $this->workFirstShowsPerformance()) ? [EmbeddedSchema::make('periodFilterForm')->columnSpanFull()] : []),
             ...($after === [] ? [] : [Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($after))->columnSpanFull()]),
             ...($analyticsNotice === null ? [] : [Text::make($analyticsNotice)->columnSpanFull()]),
         ]);
+    }
+
+    /**
+     * The status strip and KPI row lead the dashboard on both layouts, once the site is past first run,
+     * so whether anything needs someone is the first thing read under the filters.
+     *
+     * @return list<Component>
+     */
+    private function statusComponents(): array
+    {
+        if ($this->isFirstRun()) {
+            return [];
+        }
+
+        $registered = array_map($this->normalizeWidgetClass(...), $this->getWidgets());
+        $status = array_values(array_filter(
+            [DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class],
+            static fn (string $class): bool => in_array($class, $registered, true) && $class::canView(),
+        ));
+
+        return array_map(
+            fn (string $class): Grid => Grid::make(1)->schema($this->getWidgetsSchemaComponents([$class]))->columnSpanFull(),
+            $status,
+        );
     }
 
     private function periodSelect(): Select

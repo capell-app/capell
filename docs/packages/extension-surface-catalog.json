@@ -33,6 +33,16 @@
             "contractTestId": null
         },
         {
+            "id": "admin.contract.dashboard-alert-contributor",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardAlertContributor",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Adds permission-aware status cards, or signals on an existing card, to the dashboard status strip.",
+            "contractTestId": null
+        },
+        {
             "id": "admin.contract.dashboard-approvals-data-provider",
             "kind": "contract",
             "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider",
@@ -60,6 +70,16 @@
             "stability": "experimental",
             "introducedVersion": "1.0.0",
             "summary": "Explicit verification of resolved dashboard attention issues.",
+            "contractTestId": null
+        },
+        {
+            "id": "admin.contract.dashboard-kpi-contributor",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardKpiContributor",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Adds permission-aware headline figures with a period comparison to the dashboard KPI row.",
             "contractTestId": null
         },
         {

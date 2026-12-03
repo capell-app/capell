@@ -318,4 +318,43 @@ return [
     'first_run_hidden_body' => 'Other people still see it. To bring it back, open your account menu and choose Help: Get your site ready.',
     'first_run_help_menu_item' => 'Help: Get your site ready',
     'analytics_no_visits_yet' => 'No visits were recorded in this period. Choose a longer period above, or check back once people have visited your site.',
+    'alerts' => [
+        'heading' => 'Status',
+        'caption' => 'Checked now: health checks, failed jobs this week, the queue, the last update check and content waiting on someone.',
+        'open' => 'Open :title',
+        'state' => [
+            'healthy' => 'Healthy',
+            'attention' => 'Needs attention',
+            'critical' => 'Urgent',
+            'unavailable' => 'Not measured',
+        ],
+        'health' => [
+            'title' => 'Health',
+            'healthy' => 'All checks pass and the queue is clear',
+            'checks_failing' => '{0} No failing checks|{1} :count failing check|[2,*] :count failing checks',
+            'failed_jobs' => '{0} No failed jobs this week|{1} :count failed job this week|[2,*] :count failed jobs this week',
+            'backlog' => '{0} Queue clear|{1} :count job waiting over :minutes minutes|[2,*] :count jobs waiting over :minutes minutes',
+            'backlog_not_measured' => 'queue backlog not measured on this queue driver',
+        ],
+        'updates' => [
+            'title' => 'Updates and security',
+            'healthy' => 'Up to date, with no security advisories',
+            'not_checked' => 'Updates have not been checked yet',
+            'advisories' => '{0} No security advisories|{1} :count security advisory|[2,*] :count security advisories',
+            'updates' => '{0} No updates|{1} :count package update available|[2,*] :count package updates available',
+        ],
+        'content' => [
+            'title' => 'Content',
+            'healthy' => '{0} Nothing waiting; nothing scheduled this week|{1} Nothing waiting; :count page scheduled this week|[2,*] Nothing waiting; :count pages scheduled this week',
+            'awaiting_review' => '{0} No drafts awaiting review|{1} :count draft awaiting review|[2,*] :count drafts awaiting review',
+            'scheduled_blocked' => '{0} Scheduled pages are ready|{1} :count scheduled page cannot publish yet|[2,*] :count scheduled pages cannot publish yet',
+        ],
+    ],
+    'kpis' => [
+        'heading' => 'Last 30 days',
+        'caption' => 'Each figure covers the last 30 full days, compared with the 30 days before.',
+        'up' => ':percent% up on :comparison',
+        'down' => ':percent% down on :comparison',
+        'no_comparison' => 'Nothing to compare with in :comparison',
+    ],
 ];

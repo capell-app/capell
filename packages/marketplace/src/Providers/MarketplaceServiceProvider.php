@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Providers;
 
+use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistry;
 use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
@@ -29,6 +30,7 @@ use Capell\Marketplace\Jobs\RecordMarketplaceWorkerHeartbeatJob;
 use Capell\Marketplace\Settings\MarketplaceSettings;
 use Capell\Marketplace\Support\ArtisanMarketplaceRuntimeRefresher;
 use Capell\Marketplace\Support\ComposerInstalledPackageVersionResolver;
+use Capell\Marketplace\Support\Dashboard\LicenceDashboardAlertContributor;
 use Capell\Marketplace\Support\MarketplaceComposerChangePublisherRegistry;
 use Capell\Marketplace\Support\MarketplaceExtensionEntitlements;
 use Capell\Marketplace\Support\MarketplaceInstanceResolver;
@@ -110,6 +112,7 @@ class MarketplaceServiceProvider extends AbstractPackageServiceProvider
             $this->app->bind(MarketplaceComposerChangePublisherRegistry::class);
             $this->app->singletonIf(MarketplaceRuntimeRefresher::class, ArtisanMarketplaceRuntimeRefresher::class);
             $this->app->scoped(ExtensionEntitlements::class, MarketplaceExtensionEntitlements::class);
+            $this->app->tag([LicenceDashboardAlertContributor::class], DashboardAlertContributor::TAG);
         }
     }
 

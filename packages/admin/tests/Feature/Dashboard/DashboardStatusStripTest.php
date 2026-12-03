@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
+use Capell\Admin\Contracts\Dashboard\DashboardKpiContributor;
+use Capell\Admin\Data\Dashboard\DashboardAlertData;
+use Capell\Admin\Data\Dashboard\DashboardAlertSignalData;
+use Capell\Admin\Data\Dashboard\DashboardKpiData;
+use Capell\Admin\Enums\DashboardAlertStateEnum;
+use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
+use Capell\Admin\Support\Dashboard\Alerts\HealthDashboardAlertContributor;
+use Capell\Admin\Tests\Support\MarketplaceUpdateAdvisorySnapshotTable;
+use Capell\Core\Models\Site;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+uses(CreatesAdminUser::class);
+
+/** Asserts a dashboard card carries the given state, whatever the attribute line breaks. */
+function statusStripCard(string $kind, string $key, string $attribute, string $value, bool $present = true): Closure
+{
+    return static function (Testable $component) use ($kind, $key, $attribute, $value, $present): void {
+        $pattern = sprintf('/data-%s-card="%s"\s+data-%s="%s"/', $kind, $key, $attribute, $value);
+        expect((bool) preg_match($pattern, (string) $component->html()))->toBe($present);
+    };
+}
+
+beforeEach(function (): void {
+    Site::factory()->createOne();
+    MarketplaceUpdateAdvisorySnapshotTable::ensure();
+    if (! Schema::hasTable('failed_jobs')) {
+        Schema::create('failed_jobs', function (Blueprint $table): void {
+            $table->id();
+            $table->string('uuid')->unique();
+            $table->text('connection');
+            $table->text('queue');
+            $table->longText('payload');
+            $table->longText('exception');
+            $table->timestamp('failed_at')->useCurrent();
+        });
+    }
+});
+
+/**
+ * @param  list<array<string, string>>  $advisories
+ * @param  list<array<string, string>>  $updates
+ */
+function statusStripSnapshot(array $advisories, array $updates = []): void
+{
+    DB::table('marketplace_update_advisory_snapshots')->insert([
+        'source' => 'heartbeat',
+        'checked_at' => now(),
+        'advisories' => json_encode($advisories, JSON_THROW_ON_ERROR),
+        'updates' => json_encode($updates, JSON_THROW_ON_ERROR),
+        'metadata' => json_encode([], JSON_THROW_ON_ERROR),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+}
+
+function statusStripHealth(int $failing, int $critical = 0): void
+{
+    Cache::put(HealthDashboardAlertContributor::CHECKS_CACHE_KEY, ['failing' => $failing, 'critical' => $critical, 'total' => 6], 300);
+}
+
+it('leads the dashboard with the status strip and KPI row', function (): void {
+    test()->actingAsAdmin();
+
+    $page = Livewire::test(CapellDashboard::class)
+        ->assertSuccessful()
+        ->assertSeeLivewire(DashboardAlertsFilamentWidget::class)
+        ->assertSeeLivewire(DashboardKpisFilamentWidget::class);
+
+    // Rendered once, at the top, never again inside the "More panels" section.
+    expect(substr_count((string) $page->html(), 'wire:name="capell.admin.filament.widgets.dashboard.dashboard-alerts-filament-widget"'))->toBe(1);
+});
+
+it('marks each card amber or red when something needs attention', function (): void {
+    test()->actingAsAdmin();
+    statusStripHealth(failing: 2);
+    DB::table('failed_jobs')->insert(['uuid' => 'job-1', 'connection' => 'database', 'queue' => 'default', 'payload' => '{}', 'exception' => 'boom', 'failed_at' => now()->subDay()]);
+    statusStripSnapshot(
+        advisories: [['notice_id' => 'SA-1', 'type' => 'security', 'severity' => 'critical', 'title' => 'Editor bypass']],
+        updates: [['notice_id' => 'u-1', 'type' => 'update', 'title' => 'Blog 1.5.0']],
+    );
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->assertOk()
+        ->tap(statusStripCard('status', 'health', 'state', 'attention'))
+        ->assertSee('2 failing checks · 1 failed job this week')
+        ->tap(statusStripCard('status', 'updates', 'state', 'critical'))
+        ->assertSee('1 security advisory · 1 package update available')
+        ->tap(statusStripCard('status', 'content', 'state', 'healthy'))
+        ->assertSee(__('capell-admin::dashboard.alerts.caption'));
+});
+
+it('shows every Core card green with its all-clear line when nothing needs anyone', function (): void {
+    test()->actingAsAdmin();
+    statusStripHealth(failing: 0);
+    statusStripSnapshot(advisories: []);
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->tap(statusStripCard('status', 'health', 'state', 'healthy'))
+        ->assertSee(__('capell-admin::dashboard.alerts.health.healthy'))
+        ->tap(statusStripCard('status', 'updates', 'state', 'healthy'))
+        ->assertSee(__('capell-admin::dashboard.alerts.updates.healthy'))
+        ->tap(statusStripCard('status', 'content', 'state', 'healthy'));
+});
+
+it('says updates have not been checked rather than calling them healthy', function (): void {
+    test()->actingAsAdmin();
+    statusStripHealth(failing: 0);
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->tap(statusStripCard('status', 'updates', 'state', 'unavailable'))
+        ->assertSee(__('capell-admin::dashboard.alerts.updates.not_checked'));
+});
+
+it('hides health and update cards from people who cannot act on them', function (): void {
+    test()->actingAsUser();
+    statusStripHealth(failing: 3, critical: 1);
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->assertDontSeeHtml('data-status-card="health"')
+        ->assertDontSeeHtml('data-status-card="updates"')
+        ->assertSeeHtml('data-status-card="content"');
+});
+
+it('merges a package signal into a Core card and skips a contributor that fails', function (): void {
+    test()->actingAsAdmin();
+    statusStripHealth(failing: 0);
+    statusStripSnapshot(advisories: []);
+    app()->bind('test.licence-alert', fn (): DashboardAlertContributor => new class implements DashboardAlertContributor
+    {
+        public function alerts(Authenticatable $actor, ?int $siteId): array
+        {
+            return [new DashboardAlertData('updates', 'ignored', 'ignored', [new DashboardAlertSignalData('licence', 'Licence expired', 1, DashboardAlertStateEnum::Critical)])];
+        }
+    });
+    app()->bind('test.broken-alert', fn (): DashboardAlertContributor => new class implements DashboardAlertContributor
+    {
+        public function alerts(Authenticatable $actor, ?int $siteId): array
+        {
+            throw new RuntimeException('package down');
+        }
+    });
+    app()->tag(['test.licence-alert', 'test.broken-alert'], DashboardAlertContributor::TAG);
+
+    Livewire::test(DashboardAlertsFilamentWidget::class)
+        ->tap(statusStripCard('status', 'updates', 'state', 'critical'))
+        ->assertSee('Licence expired')
+        ->assertSee(__('capell-admin::dashboard.alerts.updates.title'))
+        ->tap(statusStripCard('status', 'health', 'state', 'healthy'));
+});
+
+it('renders contributed KPIs with their trend against the previous period and a sparkline', function (): void {
+    test()->actingAsAdmin();
+    app()->bind('test.kpi', fn (): DashboardKpiContributor => new class implements DashboardKpiContributor
+    {
+        public function kpis(Authenticatable $actor, ?int $siteId): array
+        {
+            return [
+                new DashboardKpiData('orders', 'Orders', '112', 112, 100, 'the previous 30 days', [3, 4, 2, 5]),
+                new DashboardKpiData('refunds', 'Refunds', '9', 9, 6, 'the previous 30 days', [], higherIsBetter: false),
+            ];
+        }
+    });
+    app()->tag(['test.kpi'], DashboardKpiContributor::TAG);
+
+    Livewire::test(DashboardKpisFilamentWidget::class)
+        ->tap(statusStripCard('kpi', 'orders', 'trend', 'good'))
+        ->assertSee('12% up on the previous 30 days')
+        ->assertSeeHtml('<polyline')
+        ->tap(statusStripCard('kpi', 'refunds', 'trend', 'bad'))
+        ->assertSee('50% up on the previous 30 days')
+        ->assertSee(__('capell-admin::dashboard.kpis.caption'));
+});
+
+it('renders no KPI row when no package contributes a figure', function (): void {
+    test()->actingAsAdmin();
+
+    Livewire::test(DashboardKpisFilamentWidget::class)
+        ->assertOk()
+        ->assertDontSee(__('capell-admin::dashboard.kpis.heading'));
+});

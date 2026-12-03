@@ -26,4 +26,7 @@ return [
         'no_paid_packages' => 'No paid packages are installed, so there is nothing to check and nothing was sent.',
         'state' => 'Licence check finished: :state.',
     ],
+    'dashboard' => [
+        'active' => 'Licence active for this site',
+    ],
 ];
