@@ -110,10 +110,15 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
             $systemPages = (bool) $systemPages;
         }
 
+        // Count with the listing resource's own blueprint constraint, so a
+        // subclass such as Articles shows how many articles each site has,
+        // not how many pages.
+        $resource = static::getResource();
+
         $query->whereHas(
             'blueprint',
-            function (BuilderContract $query) use ($systemPages): void {
-                PageResource::applyTypeAdminResourceConstraint(
+            function (BuilderContract $query) use ($resource, $systemPages): void {
+                $resource::applyTypeAdminResourceConstraint(
                     $query,
                     $systemPages,
                 );
