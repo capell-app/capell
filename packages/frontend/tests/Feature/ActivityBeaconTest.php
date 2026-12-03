@@ -379,6 +379,60 @@ it('keeps a same-site path only when it is a page the site serves', function ():
         ]);
 });
 
+it('counts a page view for an address however the browser spells its percent-encoding', function (string $stored, string $sent): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    activityBeaconServedPageForTest($stored);
+    $pageUrlId = PageUrl::query()->where('url', $stored)->value('id');
+
+    $request = Request::create('http://localhost/_capell/activity', Symfony\Component\HttpFoundation\Request::METHOD_POST, ['type' => 'page_view', 'path' => $sent], server: ['REMOTE_ADDR' => '203.0.113.50', 'HTTP_USER_AGENT' => 'Mozilla/5.0']);
+
+    makeActivityBeaconControllerForTest()($request);
+
+    expect(ActivityBucket::query()->where('subject_type', 'page_view')->pluck('count', 'subject_key')->map(fn (mixed $count): int => (int) $count)->all())
+        ->toBe([(string) $pageUrlId => 1]);
+})->with([
+    'upper-case hex, as a browser sends it' => ['/caf%C3%A9', '/caf%C3%A9'],
+    'lower-case hex' => ['/caf%C3%A9', '/caf%c3%a9'],
+    'unencoded characters' => ['/caf%C3%A9', '/café'],
+    'an encoded character stored literally' => ['/EV%20Show%20Plates:%20Display-Only', '/EV%20Show%20Plates%3A%20Display-Only'],
+    'a trailing slash' => ['/caf%C3%A9', '/caf%C3%A9/'],
+]);
+
+it('keeps a click destination whose address is percent-encoded, stored in the page address spelling', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    activityBeaconServedPageForTest('/caf%C3%A9');
+    activityBeaconServedPageForTest('/EV%20Show%20Plates:%20Display-Only');
+    $pageUrlId = PageUrl::query()->where('url', '/about')->value('id');
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest([
+        '/caf%c3%a9/',
+        '/EV%20Show%20Plates%3A%20Display-Only',
+        // Not a page of this site, whatever its spelling.
+        '/caf%C3%A9-unknown',
+    ]));
+
+    expect(ActivityBucket::query()->where('subject_type', 'click')->pluck('count', 'subject_key')->map(fn (mixed $count): int => (int) $count)->all())
+        ->toEqualCanonicalizing([
+            $pageUrlId . ' /caf%C3%A9' => 1,
+            $pageUrlId . ' /EV%20Show%20Plates:%20Display-Only' => 1,
+            $pageUrlId . ' link' => 1,
+        ]);
+});
+
+it('counts a click from a page whose own address is percent-encoded', function (): void {
+    config(['capell.privacy.consent.defaults.analytics' => 'granted']);
+    activityBeaconPageForTest();
+    activityBeaconServedPageForTest('/caf%C3%A9');
+    $pageUrlId = PageUrl::query()->where('url', '/caf%C3%A9')->value('id');
+
+    makeActivityBeaconControllerForTest()(activityClickRequestForTest(['button'], path: '/caf%c3%a9'));
+
+    expect(ActivityBucket::query()->where('subject_type', 'click')->pluck('count', 'subject_key')->map(fn (mixed $count): int => (int) $count)->all())
+        ->toBe([$pageUrlId . ' button' => 1]);
+});
+
 it('stops adding new click names to a page once its bucket holds the most it may', function (): void {
     config(['capell.privacy.consent.defaults.analytics' => 'granted']);
     activityBeaconPageForTest();
