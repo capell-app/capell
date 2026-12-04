@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Tests\Support\OwnedApplicationPaths;
+use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -12,9 +13,15 @@ beforeEach(function (): void {
     $this->workspace = new OwnedApplicationPaths(app());
     $this->originalDefaultConnection = config('database.default');
     $this->originalSettingsPaths = [config('settings.migrations_path'), config('settings.migrations_paths')];
+
+    $this->migrator = resolve(Migrator::class);
+    $this->originalMigrationPaths = $this->migrator->paths();
+    // This empty Cloud host has no harness fixtures supplying its settings table.
+    new ReflectionProperty($this->migrator, 'paths')->setValue($this->migrator, []);
 });
 
 afterEach(function (): void {
+    new ReflectionProperty($this->migrator, 'paths')->setValue($this->migrator, $this->originalMigrationPaths);
     DB::purge('cloud_empty');
     config([
         'database.default' => $this->originalDefaultConnection,
@@ -53,7 +60,8 @@ it('migrates an empty database after only the Cloud build step has run', functio
 
     artisanCommand('capell:frontend-install', ['--no-interaction' => true])->assertExitCode(0);
 
-    expect(Schema::hasTable('settings'))->toBeFalse();
+    expect(File::glob(database_path('migrations/*_create_settings_table.php')))->toHaveCount(1)
+        ->and(Schema::hasTable('settings'))->toBeFalse();
 
     $exitCode = Artisan::call('migrate', [
         '--force' => true,
