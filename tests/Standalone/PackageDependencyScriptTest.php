@@ -208,6 +208,29 @@ it('rejects Filament constraints admitting releases below the patched floor even
         'patched comparator' => ['>=5.12.1 <6.0', true],
     ]);
 
+it('fails the Composer constraint command for an unsafe Filament floor with a patched lock', function (): void {
+    withComposerConstraintFixture(function (string $root): void {
+        $process = new Process(
+            [PHP_BINARY, dirname(__DIR__, 2) . '/scripts/check-composer-major-constraints.php'],
+            $root,
+            ['CAPELL_COMPOSER_CONSTRAINT_ROOT' => $root],
+        );
+        $process->setTimeout(300);
+
+        writeComposerConstraintFixture($root, 'manifest', '^5.12.0', 'filament/filament');
+        $process->run();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($process->getErrorOutput())->toContain('composer.json: filament/filament ^5.12.0 admits releases below the supported Filament floor 5.12.1.');
+
+        writeComposerConstraintFixture($root, 'manifest', '^5.12.1', 'filament/filament');
+        $process->run();
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($process->getErrorOutput())->toBe('');
+    }, 'filament/filament', 'v5.12.2');
+});
+
 it('reports rejected constraint syntax even when the dependency is absent from the lock', function (string $source, string $constraint, string $lockedName): void {
     withComposerConstraintFixture(function (string $root) use ($source, $constraint): void {
         $path = writeComposerConstraintFixture($root, $source, $constraint);
