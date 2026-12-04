@@ -160,6 +160,10 @@ class SiteLoader
             self::trackLoadedModelRelation($site, 'blueprint');
         }
 
+        if (! $site instanceof Site) {
+            return null;
+        }
+
         self::loadSiteRelation($site);
 
         return $site;

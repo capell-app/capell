@@ -132,7 +132,7 @@ it('shows the manual upgrade command instead of running inline when queue is syn
         ->assertSet('lastExitCode', null)
         ->assertSet('lastOutput', fn (string $output): bool => str_contains($output, (string) __('capell-admin::message.upgrade_manual_required', [
             'command' => 'php artisan capell:upgrade --force --no-clear-cache',
-        ])) && str_contains($output, 'Queue driver is sync'))
+        ])) && str_contains($output, 'uses the sync driver'))
         ->assertSee('php artisan capell:upgrade --force --no-clear-cache');
 
     expect(UpgradeRun::query()->where('status', UpgradeRunStatus::ManualRequired)->exists())->toBeTrue();

@@ -29,13 +29,16 @@ final class ValidateThemeDefinitionAction
 
         $warnings = [];
         $errors = [];
+        $fixes = [];
 
         if (! $theme instanceof Theme) {
             $warnings[] = __('capell-admin::theme-library.diagnostics.not_installed');
+            $fixes[] = __('capell-admin::theme-library.fixes.not_installed', ['key' => $themeKey]);
         }
 
         if (! $definition instanceof ThemeDefinitionData) {
             $errors[] = __('capell-admin::theme-library.diagnostics.missing_definition');
+            $fixes[] = __('capell-admin::theme-library.fixes.missing_definition', ['key' => $themeKey]);
 
             return new ThemeDiagnosticsData(
                 themeKey: $themeKey,
@@ -46,6 +49,7 @@ final class ValidateThemeDefinitionAction
                 hasPreviewImage: false,
                 warnings: $this->stringList($warnings),
                 errors: $this->stringList($errors),
+                fixes: $this->stringList($fixes),
             );
         }
 
@@ -56,10 +60,12 @@ final class ValidateThemeDefinitionAction
 
         if (! $extendsResolved) {
             $errors[] = __('capell-admin::theme-library.diagnostics.missing_parent', ['theme' => $definition->extends]);
+            $fixes[] = __('capell-admin::theme-library.fixes.missing_parent', ['parent' => $definition->extends]);
         }
 
         if (! $hasPresets) {
             $errors[] = __('capell-admin::theme-library.diagnostics.missing_presets');
+            $fixes[] = __('capell-admin::theme-library.fixes.missing_presets', ['package' => $definition->package]);
         }
 
         $validator = resolve(ThemeTokenValidator::class);
@@ -70,17 +76,20 @@ final class ValidateThemeDefinitionAction
                     'preset' => $preset->key,
                     'fonts' => implode(', ', $unknown),
                 ]);
+                $fixes[] = __('capell-admin::theme-library.fixes.unknown_fonts', ['preset' => $preset->key]);
             }
         }
 
         if (! $hasPreviewImage) {
             $warnings[] = __('capell-admin::theme-library.diagnostics.missing_preview_image');
+            $fixes[] = __('capell-admin::theme-library.fixes.missing_preview_image', ['package' => $definition->package]);
         }
 
         if ($missingAssets !== []) {
             $warnings[] = __('capell-admin::theme-library.diagnostics.missing_assets', [
                 'assets' => implode(', ', $missingAssets),
             ]);
+            $fixes[] = __('capell-admin::theme-library.fixes.missing_assets', ['package' => $definition->package]);
         }
 
         return new ThemeDiagnosticsData(
@@ -93,6 +102,7 @@ final class ValidateThemeDefinitionAction
             warnings: $this->stringList($warnings),
             errors: $this->stringList($errors),
             missingAssets: $missingAssets,
+            fixes: $this->stringList($fixes),
         );
     }
 

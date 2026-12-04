@@ -29,7 +29,11 @@ final class AgentDoctorCommand extends Command
 
         $this->line('Packages');
         $this->table(['Package', 'Version', 'Installed'], array_map(
-            fn (array $package): array => [$package['name'], $package['version'] ?? '-', $package['installed'] ? 'yes' : 'no'],
+            fn (array $package): array => [$package['name'], $package['version'] ?? '-', match ($package['installed']) {
+                true => 'yes',
+                false => 'no',
+                null => 'unknown',
+            }],
             $report->packages,
         ));
 

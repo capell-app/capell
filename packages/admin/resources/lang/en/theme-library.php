@@ -20,6 +20,15 @@ return [
         'missing_assets' => 'Theme does not declare frontend assets: :assets.',
         'unknown_fonts' => 'Preset [:preset] uses fonts that are not in the font catalogue: :fonts. Choose catalogue fonts so the preset does not fall back to the default face.',
     ],
+    'fixes' => [
+        'not_installed' => 'Fix: php artisan capell:theme:activate :key --site=<id> creates the theme record and puts it live on that site.',
+        'missing_definition' => 'Fix: install the theme package with composer require <vendor/package> and php artisan capell:extension-install <vendor/package>, or create it with php artisan capell:make:theme :key --local.',
+        'missing_parent' => 'Fix: install the :parent theme package, or remove "extends" from this theme\'s capell.json.',
+        'missing_presets' => 'Fix: add at least one preset to the presets list in the capell.json of :package.',
+        'missing_preview_image' => 'Fix: set previewImage in the capell.json of :package.',
+        'missing_assets' => 'Fix: declare the frontend assets in the capell.json of :package; the README that capell:make:theme generates shows the shape.',
+        'unknown_fonts' => 'Fix: replace the unknown fonts in preset [:preset] with fonts from the catalogue.',
+    ],
     'filters' => [
         'all' => 'All themes',
         'installed' => 'Installed',

@@ -14,6 +14,7 @@ use Capell\Core\Data\PageTypeData;
 use Capell\Core\Enums\ExtensionContributionType;
 use Capell\Core\Enums\PackageCapability;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\ThemeStudio\Data\ThemeDefinitionData;
@@ -89,6 +90,7 @@ final class BuildAgentDoctorReportAction
     public function handle(): AgentDoctorReportData
     {
         $themeRecords = $this->themeRecords();
+        $extensionRecords = $this->extensionRecords();
 
         return new AgentDoctorReportData(
             versions: [
@@ -96,25 +98,30 @@ final class BuildAgentDoctorReportAction
                 'laravel' => Application::VERSION,
                 'php' => PHP_VERSION,
             ],
-            packages: $this->packages(),
+            packages: $this->packages($extensionRecords['readable']),
             themes: $this->themes($themeRecords['keys']),
             pageTypes: $this->pageTypes(),
             widgets: $this->widgets(),
             makers: $this->makers(),
             mcp: $this->mcp(),
             commands: $this->commands(),
-            diagnostics: $themeRecords['diagnostic'] === null ? [] : [$themeRecords['diagnostic']],
+            diagnostics: array_values(array_filter([$themeRecords['diagnostic'], $extensionRecords['diagnostic']])),
         );
     }
 
-    /** @return list<array{name: string, version: ?string, installed: bool, type: string, tier: ?string}> */
-    private function packages(): array
+    /**
+     * @param  bool  $extensionRecordsReadable  False when the extension lifecycle records could not be read.
+     * @return list<array{name: string, version: ?string, installed: ?bool, type: string, tier: ?string}>
+     */
+    private function packages(bool $extensionRecordsReadable): array
     {
         return array_values(CapellCore::getPackages(withoutCore: false)
             ->map(fn (PackageData $package): array => [
                 'name' => $package->name,
                 'version' => $package->version,
-                'installed' => CapellCore::isPackageInstalled($package->name),
+                // Unknown rather than false: a failed read of the lifecycle records says nothing
+                // about what is installed. Core does not depend on those records.
+                'installed' => $package->isCore() || $extensionRecordsReadable ? CapellCore::isPackageInstalled($package->name) : null,
                 'type' => $package->type->value,
                 'tier' => $package->tier,
             ])
@@ -166,20 +173,58 @@ final class BuildAgentDoctorReportAction
                 'diagnostic' => null,
             ];
         } catch (Throwable $throwable) {
-            $connection = $theme->getConnectionName() ?? (string) config('database.default');
-            $sqlState = $throwable instanceof QueryException || $throwable instanceof PDOException
-                ? (string) $throwable->getCode()
-                : '';
-
-            return ['keys' => null, 'diagnostic' => [
-                'id' => 'themes.records-unreadable',
-                'message' => sprintf(
-                    'Theme install state is unknown: the theme records could not be read from the [%s] database connection%s. Run php artisan capell:doctor to check the database.',
-                    $connection,
-                    preg_match('/\A[0-9A-Z]{5}\z/', $sqlState) === 1 ? sprintf(' (SQLSTATE %s)', $sqlState) : '',
-                ),
-            ]];
+            return ['keys' => null, 'diagnostic' => $this->unreadableRecords($throwable, $theme->getConnectionName(), 'themes.records-unreadable', 'Theme install state', 'theme')];
         }
+    }
+
+    /**
+     * Whether the extension lifecycle records, which decide a non-core package's install state,
+     * can be read. With no non-core package, or no table yet (before the first install), there are no records to read.
+     *
+     * @return array{readable: bool, diagnostic: array{id: string, message: string}|null}
+     */
+    private function extensionRecords(): array
+    {
+        if (CapellCore::getPackages(withoutCore: false)->every(fn (PackageData $package): bool => $package->isCore())) {
+            return ['readable' => true, 'diagnostic' => null];
+        }
+
+        $extension = new CapellExtension;
+
+        try {
+            if (Schema::connection($extension->getConnectionName())->hasTable($extension->getTable())) {
+                CapellExtension::query()->limit(1)->pluck('composer_name');
+            }
+
+            return ['readable' => true, 'diagnostic' => null];
+        } catch (Throwable $throwable) {
+            return ['readable' => false, 'diagnostic' => $this->unreadableRecords($throwable, $extension->getConnectionName(), 'packages.records-unreadable', 'Install state of non-core packages', 'extension')];
+        }
+    }
+
+    /**
+     * A diagnostic that names the connection and SQLSTATE but never the exception message,
+     * which can carry hosts, credentials, paths or SQL.
+     *
+     * @return array{id: string, message: string}
+     */
+    private function unreadableRecords(Throwable $throwable, ?string $connectionName, string $id, string $subject, string $records): array
+    {
+        $connection = $connectionName ?? (string) config('database.default');
+        $sqlState = $throwable instanceof QueryException || $throwable instanceof PDOException
+            ? (string) $throwable->getCode()
+            : '';
+
+        return [
+            'id' => $id,
+            'message' => sprintf(
+                '%s is unknown: the %s records could not be read from the [%s] database connection%s. Run php artisan capell:doctor to check the database.',
+                $subject,
+                $records,
+                $connection,
+                preg_match('/\A[0-9A-Z]{5}\z/', $sqlState) === 1 ? sprintf(' (SQLSTATE %s)', $sqlState) : '',
+            ),
+        ];
     }
 
     /** @return list<array{name: string, label: string, model: ?string}> */

@@ -31,10 +31,10 @@ Capell is a Laravel CMS built from the ground up on Filament. Install it into a 
 
 It covers what you expect from a CMS: pages, media, menus, previews, multilingual sites and publishing. Beyond that, it provides the structure that keeps a long-lived site maintainable.
 
-- **Separate layers, each with one job.** Core holds the content model. Admin is the Filament workspace where editors work. Frontend handles public routing, themes and delivery. Editing state never reaches public pages, and your application keeps its own presentation.
+- **Separate layers, each with one job.** Capell Core holds the content model. Capell Admin gives editors a Filament workspace. Capell Frontend handles public routing, themes and delivery. Editing state stays in the admin, and your application keeps its own presentation.
 - **Structure you define once.** Page types, shared layouts and approved widgets let editors build polished pages without one-off templates. When you improve a page type, every page that uses it improves too.
-- **Extension points instead of patches.** Packages add fields, widgets, themes, workflows and integrations through typed registries and stable contracts. You never edit Core to add a feature.
-- **Verified extensions you can trust.** The MIT-licensed **Capell Foundation** is free. Every verified extension shows its migrations, data access and removal path, so you can review it before it reaches production.
+- **Extension points instead of patches.** Add Capell packages for fields, widgets, themes, workflows and integrations. They use typed registries and stable extension contracts.
+- **Verified extensions you can trust.** The free Capell CMS packages are MIT-licensed. Every verified extension shows its migrations, data access and removal path, so you can review it before it reaches production.
 - **A planned upgrade process.** Upgrades run through Capell's own commands, with logged steps, health checks and declared rollback rules. Public API baselines are tracked between releases, and you can rehearse an upgrade on a copy of your site before you apply it.
 - **Page history that keeps every version.** Compare a page with an earlier version and roll back. The restore is saved as a new version, so the history you came from stays intact.
 - **Readable by people and AI agents.** Every published page is also available in a form agents can read. Agents can prepare admin changes, but a person approves them before anything goes live.
@@ -60,9 +60,9 @@ See the [main repository](https://github.com/capell-app/capell) for the full REA
 
 ## What Capell includes
 
-Capell Foundation is free and MIT-licensed. The other features come from free or paid extensions in the [Capell Marketplace](https://capell.app/extensions), and you install each one only when a project needs it.
+Start with the free Capell CMS packages. Add free or paid extensions from the [Capell Marketplace](https://capell.app/extensions) when a project needs them.
 
-### In Foundation
+### Included with the free CMS packages
 
 - **Page editing and recovery.** Compare page revisions, then roll back or forward with the audit trail intact. Preview unsaved edits on your live theme through a private, expiring link.
 - **Structured pages.** Use page types, approved layouts and a block library of reusable sections. Editors compose pages, and your templates decide how they look.
@@ -87,12 +87,12 @@ Media Library, Navigation, Blog, Tags, sitemaps and site discovery, the HTML cac
 
 ## The foundation packages
 
-| Package     | Composer name                                                   | What it does                                                                               |
-| ----------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| Core        | [`capell-app/core`](https://github.com/capell-app/core)               | Laravel CMS content, publishing, extension, install, and upgrade foundations for Capell.    |
-| Admin       | [`capell-app/admin`](https://github.com/capell-app/admin)             | Filament administration, page editing, recovery, settings, and operations for Capell CMS.   |
-| Frontend    | [`capell-app/frontend`](https://github.com/capell-app/frontend)       | Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS.           |
-| Installer   | [`capell-app/installer`](https://github.com/capell-app/installer)     | Guided browser and CLI installation for Capell CMS on Laravel.                              |
-| Marketplace | [`capell-app/marketplace`](https://github.com/capell-app/marketplace) | Extension marketplace browsing and acquisition for Capell CMS.                              |
+| Package     | Composer name                                                         | What it does                                                                              |
+| ----------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Core        | [`capell-app/core`](https://github.com/capell-app/core)               | Laravel CMS content, publishing, extension, install, and upgrade foundations for Capell.  |
+| Admin       | [`capell-app/admin`](https://github.com/capell-app/admin)             | Filament administration, page editing, recovery, settings, and operations for Capell CMS. |
+| Frontend    | [`capell-app/frontend`](https://github.com/capell-app/frontend)       | Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS.        |
+| Installer   | [`capell-app/installer`](https://github.com/capell-app/installer)     | Guided browser and CLI installation for Capell CMS on Laravel.                            |
+| Marketplace | [`capell-app/marketplace`](https://github.com/capell-app/marketplace) | Extension marketplace browsing and acquisition for Capell CMS.                            |
 
 Descriptions above are copied verbatim from each package's own `composer.json`.

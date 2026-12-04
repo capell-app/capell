@@ -4,7 +4,7 @@ Capell packages are grouped by customer-facing value, not by internal implementa
 
 ## Free Foundation
 
-**Capell Foundation** is the free baseline. It contains the capabilities most sites expect from a practical CMS:
+The free Capell CMS starts with Core, Admin, Frontend, Installer and Marketplace. The table shows free Capell packages that cover common CMS needs. Each catalogue listing shows its current product group and tier.
 
 | Package            | Composer name                   | Why it is free                                                                                                        |
 | ------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -32,7 +32,7 @@ Paid groups are capabilities that save operational time, reduce publishing risk,
 | Capell Growth         | `growth`         | Insights, CampaignStudio                                                         | Measure traffic, build campaigns, track conversions, and report marketing performance.                                                                                               |
 | Capell Communications | `communications` | Email Studio                                                                     | Give transactional email a proper command centre: templates, profiles, audit trails, suppressions, provider events, replies, and tracking diagnostics.                               |
 | Capell Search & SEO   | `search-seo`     | SEO Suite, Search                                                                | Improve discoverability with audits, structured data, AI SEO assistance, search, and search insights.                                                                                |
-| Capell Themes         | `themes`         | Agency Theme, Corporate Theme, Estate Agents Theme, Restaurant Theme, SaaS Theme | Launch polished branded sites faster with independently installable paid themes.                                                                                                  |
+| Capell Themes         | `themes`         | Agency Theme, Corporate Theme, Estate Agents Theme, Restaurant Theme, SaaS Theme | Launch polished branded sites faster with independently installable paid themes.                                                                                                     |
 
 ## Manifest Fields
 
@@ -48,7 +48,7 @@ Every first-party `capell.json` should include these fields:
 }
 ```
 
-Use `product.tier: "free"` for Capell Foundation packages and explicitly free support packages. Use `product.tier: "premium"` for paid product-group packages.
+Use `product.tier: "free"` for free packages. Use `product.tier: "premium"` for paid packages.
 
 The `product.bundle` value is a stable machine key. The `product.group` value is display copy and may appear in marketplace, installer, and documentation surfaces.
 

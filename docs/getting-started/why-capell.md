@@ -44,7 +44,7 @@ That final boundary matters: Capell can restore a page revision, but the host ap
 
 Filament is an excellent admin framework. A custom Filament resource is often the right answer for small, stable CRUD. Capell earns its place when the team is repeatedly building the surrounding CMS system.
 
-| Problem             | Custom Filament build                                                                       | Capell foundation                                                                   |
+| Problem             | Custom Filament build                                                                       | Capell CMS                                                                          |
 | ------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | Page structure      | Design nested pages, moves, slugs, canonical URLs, redirects, and breadcrumbs               | Shared page, URL-history, redirect, and move contracts                              |
 | Content recovery    | Decide what a revision owns, how to diff it, and how rollback avoids conflicts              | Page-owned state history, rollback preview, validation, roll back, and roll forward |
@@ -88,7 +88,7 @@ A case study can have a Client name field even though Core has no built-in clien
 
 ## Check an optional package before adopting it
 
-The public foundation consists of Core, Admin, Frontend, Installer, and Marketplace. Optional capabilities may exist as Released, Beta, Labs, private, or source-only packages.
+The free Capell CMS packages are Core, Admin, Frontend, Installer and Marketplace. Optional capabilities may exist as Released, Beta, Labs, private, or source-only packages.
 
 Do not infer availability from a documentation page or source directory. Before adopting an optional package, verify:
 

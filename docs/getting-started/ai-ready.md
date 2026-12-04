@@ -1,6 +1,6 @@
 # AI-Ready Capell
 
-Capell Foundation gives optional AI packages structured, permissioned CMS context and a safe public-rendering boundary before a provider is added.
+The free Capell CMS packages give optional AI packages structured CMS context, permission checks and a public-rendering boundary before you add a provider.
 
 AI features work best when they have trustworthy context: page records, URLs, language state, media metadata, package boundaries, workflow state, permissions, queues, cache dependencies, and a clear public output contract. Capell gives Laravel teams that foundation before an AI provider is added.
 

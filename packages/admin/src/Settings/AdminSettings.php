@@ -100,6 +100,13 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
     public static function defaultWidgetOrder(): array
     {
         return [
+            'status_strip' => 0,
+            'kpi_row' => 1,
+            'scheduled_publishing' => 2,
+            'approval_queue' => 3,
+            'top_pages' => 4,
+            'recent_changes' => 3,
+            'traffic_comparison' => 4,
             'account' => 0,
             'filament_info' => 10,
             'list_pages' => 20,

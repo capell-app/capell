@@ -19,6 +19,20 @@ it('keeps generated split repository policies aligned with their shared sources'
     expect($process->getOutput())->toContain('Split repository health files are aligned.');
 });
 
+it('reads split distribution paths with an explicitly empty Git config value', function (): void {
+    $root = dirname(__DIR__, 2);
+    $process = new Process([PHP_BINARY, 'scripts/sync-split-repository-health.php', '--check'], $root, [
+        'GIT_CONFIG_COUNT' => '1',
+        'GIT_CONFIG_KEY_0' => 'core.hooksPath',
+        'GIT_CONFIG_VALUE_0' => '',
+    ]);
+    $process->setTimeout(300);
+
+    $process->mustRun();
+
+    expect($process->getOutput())->toContain('Split repository health files are aligned.');
+});
+
 it('covers every repository ecosystem with a cooldown and pins every external workflow action', function (): void {
     $root = dirname(__DIR__, 2);
     /** @var list<array{path: string}> $packages */

@@ -33,6 +33,16 @@
             "contractTestId": null
         },
         {
+            "id": "admin.contract.dashboard-alert-contributor",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardAlertContributor",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Adds permission-aware status cards, or signals on an existing card, to the dashboard status strip.",
+            "contractTestId": null
+        },
+        {
             "id": "admin.contract.dashboard-approvals-data-provider",
             "kind": "contract",
             "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardApprovalsDataProvider",
@@ -63,6 +73,26 @@
             "contractTestId": null
         },
         {
+            "id": "admin.contract.dashboard-audience-widget",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardAudienceWidget",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Shows audience widgets only for authorised scopes with recorded traffic.",
+            "contractTestId": null
+        },
+        {
+            "id": "admin.contract.dashboard-kpi-contributor",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardKpiContributor",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Adds permission-aware headline figures with a period comparison to the dashboard KPI row.",
+            "contractTestId": null
+        },
+        {
             "id": "admin.contract.dashboard-page-language-matcher",
             "kind": "contract",
             "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardPageLanguageMatcher",
@@ -90,6 +120,16 @@
             "stability": "experimental",
             "introducedVersion": "1.0.0",
             "summary": "Permission-aware work-first dashboard publishing contributor.",
+            "contractTestId": null
+        },
+        {
+            "id": "admin.contract.dashboard-publishing-horizon-contributor",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardPublishingHorizonContributor",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Adds authorised upcoming publications for a requested planning horizon.",
             "contractTestId": null
         },
         {

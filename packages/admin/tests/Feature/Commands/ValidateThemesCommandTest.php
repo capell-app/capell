@@ -34,7 +34,37 @@ it('fails validation when no theme matches the filter', function (): void {
         ->and(Artisan::output())->toContain('No theme definitions matched.');
 });
 
-function validateThemesCommandDefinition(string $key): ThemeDefinitionData
+it('prints the command that installs a registered theme with no theme record', function (): void {
+    $registry = new ThemeRegistry;
+    $registry->register(
+        definition: validateThemesCommandDefinition('console-theme'),
+    );
+    app()->instance(ThemeRegistry::class, $registry);
+
+    $exitCode = Artisan::call('capell:themes:validate', ['themeKey' => 'console-theme']);
+
+    expect($exitCode)->toBe(0)
+        ->and(Artisan::output())
+        ->toContain('no theme record is installed')
+        ->toContain('Fix: php artisan capell:theme:activate console-theme --site=<id>');
+});
+
+it('prints how to fix a theme definition that has no presets', function (): void {
+    $registry = new ThemeRegistry;
+    $registry->register(
+        definition: validateThemesCommandDefinition('presetless-theme', presets: false),
+    );
+    app()->instance(ThemeRegistry::class, $registry);
+
+    $exitCode = Artisan::call('capell:themes:validate', ['themeKey' => 'presetless-theme']);
+
+    expect($exitCode)->toBe(1)
+        ->and(Artisan::output())
+        ->toContain('[ERROR] Console Theme (presetless-theme)')
+        ->toContain('Fix: add at least one preset to the presets list in the capell.json of capell-app/presetless-theme.');
+});
+
+function validateThemesCommandDefinition(string $key, bool $presets = true): ThemeDefinitionData
 {
     return new ThemeDefinitionData(
         key: $key,
@@ -44,7 +74,7 @@ function validateThemesCommandDefinition(string $key): ThemeDefinitionData
         previewImage: '/themes/console.jpg',
         tags: [],
         bestFit: [],
-        presets: [
+        presets: $presets ? [
             new ThemePresetData(
                 key: 'default',
                 name: 'Default',
@@ -52,7 +82,7 @@ function validateThemesCommandDefinition(string $key): ThemeDefinitionData
                 previewImage: '/themes/console.jpg',
                 values: [],
             ),
-        ],
+        ] : [],
         includedSections: ['navigation', 'hero', 'features', 'footer'],
         assets: ['frontend' => '/themes/console.css'],
     );

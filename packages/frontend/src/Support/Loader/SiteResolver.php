@@ -14,7 +14,9 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Exception;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
+use Throwable;
 
 class SiteResolver
 {
@@ -87,16 +89,15 @@ class SiteResolver
         $site->setRelation('translation', $translation);
         $site->setRelation('siteDomain', $siteDomain);
 
-        $site = SiteLoader::loadSite($site, $language);
+        $loadedSite = SiteLoader::loadSite($site, $language);
 
-        if (! $site instanceof Site) {
-            $logger->error('Frontend: site could not be loaded', [
-                'site_domain_id' => $siteDomain->id,
-                'url' => $fullUrl,
-            ]);
+        if (! $loadedSite instanceof Site) {
+            self::logSiteLoadFailureOnce($logger, $site, $language, $siteDomain, $fullUrl);
 
             throw new UrlSiteDomainNotFoundException($fullUrl);
         }
+
+        $site = $loadedSite;
 
         // The cached site is shared by all domains for this site and language.
         // Restore request-specific relations after loading that shared model.
@@ -104,5 +105,41 @@ class SiteResolver
         $site->setRelation('siteDomain', $siteDomain);
 
         return [$site, $language, $siteDomain, $url];
+    }
+
+    /**
+     * A site that cannot be loaded fails the same way for every request, and
+     * callers such as the Insights beacon resolve it many times a minute, so the
+     * log line is written once per site and language per cache window. Callers
+     * still receive the exception and report it themselves.
+     */
+    private static function logSiteLoadFailureOnce(
+        FrontendLogger $logger,
+        Site $site,
+        Language $language,
+        SiteDomain $siteDomain,
+        string $fullUrl,
+    ): void {
+        try {
+            $first = Cache::add(
+                sprintf('capell:frontend:site-load-failed:%d:%d', $site->id, $language->id),
+                true,
+                max(1, (int) config('capell.cache_ttl', 60)),
+            );
+        } catch (Throwable) {
+            // Without a working cache, logging on every request beats never logging.
+            $first = true;
+        }
+
+        if (! $first) {
+            return;
+        }
+
+        $logger->error('Frontend: site could not be loaded', [
+            'site_id' => $site->id,
+            'language_id' => $language->id,
+            'site_domain_id' => $siteDomain->id,
+            'url' => $fullUrl,
+        ]);
     }
 }

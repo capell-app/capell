@@ -16,7 +16,32 @@ it('blocks queued admin upgrades when the queue driver is sync', function (): vo
     $report = BuildUpgradeReadinessReportAction::run();
 
     expect($report->result)->toBe(UpgradeReadinessResult::ManualRequired)
-        ->and($report->errors)->toContain('Queue driver is sync; run the upgrade manually from the server shell.');
+        ->and(implode("\n", $report->errors))->toContain('Queue connection "sync" uses the sync driver');
+});
+
+it('blocks queued admin upgrades when a differently named queue connection uses the sync driver', function (): void {
+    // Bug caught: only a connection literally named "sync" was refused, so a connection
+    // named "web" with the sync driver passed and the upgrade ran inside the web request.
+    config(['queue.default' => 'web', 'queue.connections.web' => ['driver' => 'sync']]);
+
+    $report = BuildUpgradeReadinessReportAction::run();
+
+    expect($report->result)->toBe(UpgradeReadinessResult::ManualRequired)
+        ->and(implode("\n", $report->errors))->toContain('Queue connection "web" uses the sync driver');
+});
+
+it('blocks database queue upgrades when a differently named connection has no jobs table', function (): void {
+    // Bug caught: the jobs table was only checked for a connection named "database" and
+    // under the default table name, so a renamed connection with a missing table passed.
+    config([
+        'queue.default' => 'operations',
+        'queue.connections.operations' => ['driver' => 'database', 'table' => 'missing_operations_jobs', 'queue' => 'default', 'retry_after' => 90],
+    ]);
+
+    $report = BuildUpgradeReadinessReportAction::run();
+
+    expect($report->result)->toBe(UpgradeReadinessResult::ManualRequired)
+        ->and(implode("\n", $report->errors))->toContain('"missing_operations_jobs" table is missing');
 });
 
 it('blocks database queue upgrades when the jobs table is missing', function (): void {
@@ -26,11 +51,11 @@ it('blocks database queue upgrades when the jobs table is missing', function ():
     $report = BuildUpgradeReadinessReportAction::run();
 
     expect($report->result)->toBe(UpgradeReadinessResult::ManualRequired)
-        ->and(implode("\n", $report->errors))->toContain('Database queue table "jobs" is missing.');
+        ->and(implode("\n", $report->errors))->toContain('Queue connection "database" uses the database driver, but its "jobs" table is missing');
 });
 
 it('passes readiness checks for an asynchronous queue driver', function (): void {
-    config(['queue.default' => 'array']);
+    config(['queue.default' => 'background', 'queue.connections.background' => ['driver' => 'array']]);
 
     $report = BuildUpgradeReadinessReportAction::run();
 
@@ -39,7 +64,7 @@ it('passes readiness checks for an asynchronous queue driver', function (): void
 });
 
 it('blocks queued upgrades when the readiness cache lock is already held', function (): void {
-    config(['queue.default' => 'array']);
+    config(['queue.default' => 'background', 'queue.connections.background' => ['driver' => 'array']]);
     $lock = new DatabaseUpgradeLock;
     $token = $lock->acquire('capell:upgrade', 60);
 
@@ -73,7 +98,7 @@ it('passes the database queue table check when jobs table exists', function (): 
 });
 
 it('warns when a legacy manifest upgrade command is missing', function (): void {
-    config(['queue.default' => 'array']);
+    config(['queue.default' => 'background', 'queue.connections.background' => ['driver' => 'array']]);
 
     CapellCore::registerPackage(
         name: 'test',
@@ -88,7 +113,7 @@ it('warns when a legacy manifest upgrade command is missing', function (): void 
 });
 
 it('blocks queued upgrades when operation tables are missing', function (): void {
-    config(['queue.default' => 'array']);
+    config(['queue.default' => 'background', 'queue.connections.background' => ['driver' => 'array']]);
     Schema::dropIfExists('capell_upgrade_run_events');
     Schema::dropIfExists('capell_upgrade_runs');
 
@@ -125,7 +150,7 @@ it('blocks queued upgrades when database connectivity fails', function (): void 
 });
 
 it('blocks queued upgrades when the migration lock path is not writable', function (): void {
-    config(['queue.default' => 'array']);
+    config(['queue.default' => 'background', 'queue.connections.background' => ['driver' => 'array']]);
 
     $originalStoragePath = storage_path();
     $storagePath = tempnam(sys_get_temp_dir(), 'capell-upgrade-readiness-');

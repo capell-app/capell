@@ -6,6 +6,7 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Support\CapellSiteSpecConstraints;
+use Capell\Core\Support\SiteSpec\SiteSpecPageContent;
 use Closure;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -46,6 +47,7 @@ final class ValidateSiteSpecAction
                     $validator->errors()->add('acknowledgePublic', 'Public site specs require explicit acknowledgement.');
                 }
 
+                $this->validatePageBlocks($validator, $payload);
                 $this->validatePageReferences($validator, $payload);
                 $this->validatePageMeta($validator, $payload);
                 $this->validateMediaSource($validator, $payload);
@@ -112,6 +114,10 @@ final class ValidateSiteSpecAction
             'pages.*.sections.*.summary' => ['nullable', 'string', 'max:5000'],
             'pages.*.sections.*.order' => ['sometimes', 'integer', 'min:0'],
             'pages.*.sections.*.meta' => ['sometimes', 'array'],
+            'pages.*.blocks' => ['sometimes', 'array', 'list', 'max:' . CapellSiteSpecConstraints::MAX_PAGE_BLOCKS],
+            'pages.*.blocks.*' => ['array'],
+            'pages.*.blocks.*.type' => ['required', 'string', 'max:100', CapellSiteSpecConstraints::validationRegex(CapellSiteSpecConstraints::BLOCK_TYPE_PATTERN)],
+            'pages.*.blocks.*.data' => ['sometimes', 'array'],
             'pages.*.visibility' => ['sometimes', 'array'],
             'pages.*.meta' => ['sometimes', 'array'],
             'pages.*.meta.slug' => ['sometimes', 'string', CapellSiteSpecConstraints::validationRegex(CapellSiteSpecConstraints::STORED_SLUG_PATTERN)],
@@ -140,6 +146,61 @@ final class ValidateSiteSpecAction
             'packageData' => ['sometimes', 'array', 'max:' . CapellSiteSpecConstraints::MAX_EXTENSIONS],
             'packageData.*' => ['array'],
         ];
+    }
+
+    /**
+     * Blocks are the body of a `blocks` page, so they need that structure, and an
+     * HTML page with blocks would silently drop them.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function validatePageBlocks(LaravelValidator $validator, array $payload): void
+    {
+        foreach ($payload['pages'] ?? [] as $index => $page) {
+            if (! is_array($page)) {
+                continue;
+            }
+
+            $blocks = ($page['contentStructure'] ?? 'html') === 'blocks';
+
+            if (! $blocks && ($page['blocks'] ?? []) !== []) {
+                $validator->errors()->add(sprintf('pages.%s.blocks', $index), 'Blocks need "contentStructure": "blocks" on the page; an HTML page is built from its sections.');
+            }
+
+            if ($blocks && ($page['sections'] ?? []) !== []) {
+                $validator->errors()->add(sprintf('pages.%s.sections', $index), 'A page with "contentStructure": "blocks" is built from its blocks; move the sections into blocks or remove them.');
+            }
+
+            foreach (is_array($page['blocks'] ?? null) ? $page['blocks'] : [] as $blockIndex => $block) {
+                $path = $this->scriptUrlPath(is_array($block) ? ($block['data'] ?? []) : []);
+
+                if ($path !== null) {
+                    $validator->errors()->add(sprintf('pages.%s.blocks.%s.data.%s', $index, $blockIndex, $path), 'A block may not link to a javascript:, vbscript: or non-image data: address.');
+                }
+            }
+        }
+    }
+
+    /** The dotted path of the first value that is a script address, or null. */
+    private function scriptUrlPath(mixed $data): ?string
+    {
+        if (! is_array($data)) {
+            return null;
+        }
+
+        foreach ($data as $key => $value) {
+            if (is_string($value) && SiteSpecPageContent::isScriptUrl($value)) {
+                return (string) $key;
+            }
+
+            $nested = $this->scriptUrlPath($value);
+
+            if ($nested !== null) {
+                return $key . '.' . $nested;
+            }
+        }
+
+        return null;
     }
 
     /** @param array<string, mixed> $payload */
@@ -311,6 +372,10 @@ final class ValidateSiteSpecAction
                 if (is_array($section) && is_string($section['content'] ?? null)) {
                     $length += mb_strlen($section['content']);
                 }
+            }
+
+            if (is_array($page['blocks'] ?? null)) {
+                $length += mb_strlen((string) json_encode($page['blocks'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
             }
         }
 

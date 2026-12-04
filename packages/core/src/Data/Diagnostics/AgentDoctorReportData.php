@@ -17,7 +17,7 @@ final class AgentDoctorReportData extends Data
 
     /**
      * @param  array{capell: ?string, laravel: string, php: string}  $versions
-     * @param  list<array{name: string, version: ?string, installed: bool, type: string, tier: ?string}>  $packages
+     * @param  list<array{name: string, version: ?string, installed: ?bool, type: string, tier: ?string}>  $packages
      * @param  list<array{key: string, name: string, extends: ?string, package: string, runtime: string, installed: ?bool}>  $themes
      * @param  list<array{name: string, label: string, model: ?string}>  $pageTypes
      * @param  list<array{type: string, key: string, package: string}>  $widgets
