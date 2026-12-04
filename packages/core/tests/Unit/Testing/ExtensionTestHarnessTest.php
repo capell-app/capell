@@ -203,7 +203,7 @@ PHP);
             'security' => [
                 'riskTier' => 'low',
                 'publicSurface' => ['auth' => 'public'],
-                'sensitiveData' => [],
+                'sensitiveData' => ['encryptedFields' => []],
                 'publicOutput' => [
                     'cacheSafe' => true,
                     'forbidAuthoringSurface' => true,

@@ -170,7 +170,7 @@ it('fails when theme Blade uses root-relative asset urls', function (): void {
             'security' => [
                 'riskTier' => 'low',
                 'publicSurface' => ['auth' => 'public'],
-                'sensitiveData' => [],
+                'sensitiveData' => ['encryptedFields' => []],
                 'publicOutput' => [
                     'cacheSafe' => true,
                     'forbidAuthoringSurface' => true,
