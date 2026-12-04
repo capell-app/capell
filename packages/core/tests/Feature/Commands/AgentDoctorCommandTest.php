@@ -183,12 +183,14 @@ it('preserves a boot extension read failure after the database recovers', functi
 
         public int $failed = 0;
     };
-    failAgentDoctorDatabaseReads(function (string $query) use ($reads, $failurePoint): bool {
+    // Use the active driver's identifier quoting (and any configured table prefix).
+    $extensionTable = DB::connection()->getQueryGrammar()->wrapTable('capell_extensions');
+    failAgentDoctorDatabaseReads(function (string $query) use ($reads, $failurePoint, $extensionTable): bool {
         if ($reads->recovered) {
             return false;
         }
 
-        if ($failurePoint !== 'schema' && ! str_contains($query, '"capell_extensions"')) {
+        if ($failurePoint !== 'schema' && ! str_contains($query, $extensionTable)) {
             return false;
         }
 
