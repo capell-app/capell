@@ -28,7 +28,9 @@ class SafePreCommitTest(unittest.TestCase):
         self.root.mkdir()
         self.events = Path(self.temp.name) / 'events'
         self.events.mkdir()
-        self.env = {**BASE_ENV, 'HOOK_TEST_EVENTS': str(self.events), 'PRE_COMMIT_HOME': str(self.events / 'precommit-cache')}
+        self.env = {**BASE_ENV, 'HOOK_TEST_EVENTS': str(self.events), 'PRE_COMMIT_HOME': str(self.events / 'precommit-cache'),
+                    'XDG_CONFIG_HOME': str(self.events / 'config')}
+        self.env.pop('TURBO', None)  # A developer's turbo switch must not change these push tests.
         self.git('init', '-q')
         self.git('config', 'user.name', 'Hook test')
         self.git('config', 'user.email', 'hook-test@example.invalid')
