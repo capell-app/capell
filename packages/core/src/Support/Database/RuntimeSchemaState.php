@@ -6,7 +6,7 @@ namespace Capell\Core\Support\Database;
 
 use Capell\Core\Enums\SchemaProbeResult;
 use Capell\Core\Exceptions\SchemaProbeFailedException;
-use Illuminate\Support\Facades\Cache;
+use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Throwable;
@@ -289,7 +289,9 @@ final class RuntimeSchemaState
         $key = $this->sharedListingKey();
 
         try {
-            $cached = Cache::get($key);
+            // Registration can precede deferred cache bindings. A failed resolution must not
+            // leave Laravel's Cache facade holding a root from before its provider registered.
+            $cached = resolve(Factory::class)->store()->get($key);
 
             if (is_array($cached)) {
                 return array_values($cached);
@@ -301,7 +303,7 @@ final class RuntimeSchemaState
         $names = array_values(Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false));
 
         try {
-            Cache::put($key, $names, self::SHARED_LISTING_TTL_SECONDS);
+            resolve(Factory::class)->store()->put($key, $names, self::SHARED_LISTING_TTL_SECONDS);
         } catch (Throwable) {
             // A cache that cannot store the listing only costs the next request a probe.
         }
@@ -312,7 +314,7 @@ final class RuntimeSchemaState
     private function forgetSharedTableListing(): void
     {
         try {
-            Cache::forget($this->sharedListingKey());
+            resolve(Factory::class)->store()->forget($this->sharedListingKey());
         } catch (Throwable) {
             // Nothing cached can be read back either.
         }

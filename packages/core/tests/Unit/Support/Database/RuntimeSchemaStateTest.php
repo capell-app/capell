@@ -15,11 +15,23 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
     Cache::flush();
     $this->schemaDiagnostics = new SchemaDiagnosticRecorder;
     Event::listen(MessageLogged::class, $this->schemaDiagnostics->record(...));
+});
+
+it('keeps the cache store usable after a second application boots in the same process', function (): void {
+    $process = new Process([PHP_BINARY, dirname(__DIR__, 3) . '/fixtures/runtime-schema-cache-boot.php'], env: [
+        'APP_PACKAGES_CACHE' => false,
+        'APP_SERVICES_CACHE' => false,
+    ]);
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getErrorOutput())
+        ->and(json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR))->toBe([null, 1, null, 2]);
 });
 
 it('preserves a table snapshot until explicitly refreshed', function (): void {
