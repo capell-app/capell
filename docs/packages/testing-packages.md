@@ -21,11 +21,12 @@ composer require --dev \
   pestphp/pest-plugin-laravel:^5.0
 ```
 
-Match the Capell line you target: Capell 1.x runs PHP 8.4+, Laravel 13, Filament `^5.7.6`, PHPUnit 13, and Pest 5. Pest 4 and Pest 5 are not interchangeable here.
+Match the Capell line you target: Capell 1.x runs PHP 8.4+, Laravel 13, Filament `^5.12.1`, PHPUnit 13, and Pest 5. Pest 4 and Pest 5 are not interchangeable here.
 
 ### 2. `phpunit.xml.dist`
 
 <!-- tutorial-file: phpunit.xml.dist -->
+
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -160,9 +161,9 @@ That works in tests and in a real application, and keeps the manifest entry as t
 
 Add the providers for the surfaces your package uses:
 
-| Your package                                  | Also register                                                                                                                                                                                                                                                                                                |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Registers render hooks or renders public HTML | `Capell\Frontend\Providers\FrontendServiceProvider`                                                                                                                                                                                                                                                          |
+| Your package                                  | Also register                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registers render hooks or renders public HTML | `Capell\Frontend\Providers\FrontendServiceProvider`                                                                                                                                                                                                                                                                                                         |
 | Registers admin pages, resources, or widgets  | `Capell\Admin\Providers\AdminServiceProvider`, the Filament set (`FilamentServiceProvider`, `FormsServiceProvider`, `SchemasServiceProvider`, `SupportServiceProvider`, `TablesServiceProvider`, `WidgetsServiceProvider`, `ActionsServiceProvider`, `NotificationsServiceProvider`), plus `Livewire\LivewireServiceProvider` and a Filament panel provider |
 
 `RenderHookRegistry` is bound by the frontend provider, so a package that calls `app(RenderHookRegistry::class)` during boot fails without it.
@@ -212,6 +213,7 @@ protected function migratePackageSettings(): void
 ### 5. `tests/Pest.php`
 
 <!-- tutorial-file: tests/Pest.php -->
+
 ```php
 <?php
 
@@ -337,37 +339,37 @@ Save this as `.github/workflows/tests.yml` in the package repository. It install
 name: Tests
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+    push:
+        branches: [main]
+    pull_request:
 
 jobs:
-  pest:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['8.4']
-        capell-core: ['^1.0']
-        dependencies: [highest]
-    name: PHP ${{ matrix.php }}, capell-app/core ${{ matrix.capell-core }} (${{ matrix.dependencies }})
-    steps:
-      - uses: actions/checkout@v4
+    pest:
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                php: ['8.4']
+                capell-core: ['^1.0']
+                dependencies: [highest]
+        name: PHP ${{ matrix.php }}, capell-app/core ${{ matrix.capell-core }} (${{ matrix.dependencies }})
+        steps:
+            - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          extensions: pdo_sqlite, intl, gd
-          coverage: none
+            - uses: shivammathur/setup-php@v2
+              with:
+                  php-version: ${{ matrix.php }}
+                  extensions: pdo_sqlite, intl, gd
+                  coverage: none
 
-      - name: Pin the Capell Core range
-        run: composer require "capell-app/core:${{ matrix.capell-core }}" --no-update --no-interaction
+            - name: Pin the Capell Core range
+              run: composer require "capell-app/core:${{ matrix.capell-core }}" --no-update --no-interaction
 
-      - name: Install dependencies
-        run: composer update --prefer-dist --no-interaction --no-progress ${{ matrix.dependencies == 'lowest' && '--prefer-lowest' || '' }}
+            - name: Install dependencies
+              run: composer update --prefer-dist --no-interaction --no-progress ${{ matrix.dependencies == 'lowest' && '--prefer-lowest' || '' }}
 
-      - name: Run tests
-        run: composer test -- --fail-on-risky
+            - name: Run tests
+              run: composer test -- --fail-on-risky
 ```
 
 To prove the package still works on the oldest Core release it claims to support, raise the `capell-app/core` floor in `composer.json` to that release and add `lowest` to `dependencies`. The scaffold writes `^1.0`, whose floor predates parts of the test harness, so a `lowest` run fails until you raise it. To test specific Core lines as well, add them to `capell-core` with Composer constraint syntax, for example `['~1.0.78', '^1.0']`. Keep each entry inside the range your `composer.json` declares, or Composer refuses to resolve it. The generated `phpunit.xml.dist` already uses SQLite in memory, so the job needs no database service. A full-profile package resolves `capell-app/admin`, `capell-app/frontend` and `capell-app/layout-builder` from Packagist in the same way.

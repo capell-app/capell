@@ -144,11 +144,11 @@ function withComposerConstraintFixture(Closure $assertion, string $name = 'symfo
     }
 }
 
-function writeComposerConstraintFixture(string $root, string $source, string $constraint): string
+function writeComposerConstraintFixture(string $root, string $source, string $constraint, string $name = 'symfony/html-sanitizer'): string
 {
     if ($source === 'manifest') {
         file_put_contents($root . '/composer.json', json_encode([
-            'require' => ['symfony/html-sanitizer' => $constraint],
+            'require' => [$name => $constraint],
         ], JSON_THROW_ON_ERROR));
 
         return 'composer.json';
@@ -156,9 +156,9 @@ function writeComposerConstraintFixture(string $root, string $source, string $co
 
     if ($source === 'matrix') {
         $workflow = "jobs:\n  test:\n    strategy:\n      matrix:\n        sanitizer: [" . json_encode($constraint, JSON_THROW_ON_ERROR) . "]\n"
-            . "    steps:\n      - run: |\n          composer require \"symfony/html-sanitizer:" . '${{ matrix.sanitizer }}' . "\"\n";
+            . "    steps:\n      - run: |\n          composer require \"" . $name . ':' . '${{ matrix.sanitizer }}' . "\"\n";
     } else {
-        $workflow = "jobs:\n  test:\n    steps:\n      - run: |\n          composer require \"symfony/html-sanitizer:" . $constraint . "\"\n";
+        $workflow = "jobs:\n  test:\n    steps:\n      - run: |\n          composer require \"" . $name . ':' . $constraint . "\"\n";
     }
 
     file_put_contents($root . '/.github/workflows/test.yml', $workflow);
@@ -188,6 +188,48 @@ it('evaluates the full Composer constraint against the exact locked release', fu
     'hyphen range' => ['7 - 8', true],
     'wildcard union' => ['^7.0 || *', true],
 ]);
+
+it('rejects Filament constraints admitting releases below the patched floor even with a safe lock', function (string $source, string $name, string $constraint, bool $safe): void {
+    withComposerConstraintFixture(function (string $root) use ($source, $name, $constraint, $safe): void {
+        $path = writeComposerConstraintFixture($root, $source, $constraint, $name);
+
+        expect(ComposerMajorConstraints::failures($root))->toBe($safe ? [] : [
+            $path . ': ' . $name . ' ' . $constraint . ' admits releases below the supported Filament floor 5.12.1.',
+        ]);
+    }, $name, 'v5.12.2');
+})->with(['manifest', 'workflow', 'matrix'])
+    ->with(['filament/filament', 'filament/support', 'filament/spatie-laravel-media-library-plugin'])
+    ->with([
+        'old caret' => ['^5.7.6', false],
+        'last unpatched release' => ['>=5.12.0', false],
+        'unsafe union' => ['^5.9 || ^5.12.1', false],
+        'wildcard union' => ['^5.12.1 || *', false],
+        'patched caret' => ['^5.12.1', true],
+        'patched comparator' => ['>=5.12.1 <6.0', true],
+    ]);
+
+it('fails the Composer constraint command for an unsafe Filament floor with a patched lock', function (): void {
+    withComposerConstraintFixture(function (string $root): void {
+        $process = new Process(
+            [PHP_BINARY, dirname(__DIR__, 2) . '/scripts/check-composer-major-constraints.php'],
+            $root,
+            ['CAPELL_COMPOSER_CONSTRAINT_ROOT' => $root],
+        );
+        $process->setTimeout(300);
+
+        writeComposerConstraintFixture($root, 'manifest', '^5.12.0', 'filament/filament');
+        $process->run();
+
+        expect($process->getExitCode())->toBe(1)
+            ->and($process->getErrorOutput())->toContain('composer.json: filament/filament ^5.12.0 admits releases below the supported Filament floor 5.12.1.');
+
+        writeComposerConstraintFixture($root, 'manifest', '^5.12.1', 'filament/filament');
+        $process->run();
+
+        expect($process->getExitCode())->toBe(0)
+            ->and($process->getErrorOutput())->toBe('');
+    }, 'filament/filament', 'v5.12.2');
+});
 
 it('reports rejected constraint syntax even when the dependency is absent from the lock', function (string $source, string $constraint, string $lockedName): void {
     withComposerConstraintFixture(function (string $root) use ($source, $constraint): void {
