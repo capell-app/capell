@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -22,26 +23,33 @@ use Sinnbeck\DomAssertions\Support\DomParser;
 
 uses(CreatesAdminUser::class);
 
-it('saves an allowed personal order and rejects tampered widget keys', function (): void {
-    test()->actingAsAdmin();
-    Site::factory()->createOne();
+it('saves an allowed personal order and rejects tampered widget keys', function (bool $allSites): void {
+    test()->actingAsAdmin(['id' => 4007]);
+    $site = Site::factory()->createOne(['id' => 1009]);
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
-    $classes = new ReflectionMethod(CapellDashboard::class, 'layoutWidgetKeys')->invoke(new CapellDashboard);
+    $store = resolve(AdminWorkspacePreferenceStore::class);
+    $store->saveDashboardScope($user, new DashboardScopePreferenceData($allSites ? null : $site->id, null));
+    $store->saveDashboardPreferences($user, $allSites, [PersonalDraftsWidget::class, PageViewsWidget::class], [], []);
+
+    $component = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')
+        ->assertActionMounted('editWorkFirstLayout');
+    $form = $component->get('mountedActions.0.data');
+    $classes = array_column($form['widgets'], 'key');
+    expect($form['selected_performance'])->toContain(PageViewsWidget::class);
     expect($classes)->not->toContain(DashboardAlertsFilamentWidget::class)
         ->not->toContain(DashboardKpisFilamentWidget::class);
     $order = array_reverse($classes);
-    $form = new ReflectionMethod(CapellDashboard::class, 'layoutFormData')->invoke(new CapellDashboard);
     $form['widgets'] = array_map(static fn (string $key): array => ['key' => $key, 'size' => $key === PersonalDraftsWidget::class ? 'wide' : 'standard'], $order);
     $form['selected_performance'] = array_values(array_diff($form['selected_performance'], [PageViewsWidget::class]));
-    $component = Livewire::test(CapellDashboard::class);
-    $component->callAction('editWorkFirstLayout', data: $form)
+    $component->fillForm($form)->callMountedAction()
         ->assertRedirect(CapellDashboard::getUrl(parameters: ['filters' => $component->get('filters')]));
+    $user->refresh();
 
-    $store = resolve(AdminWorkspacePreferenceStore::class);
-    expect($store->dashboardLayout($user, true))->toBe($order)
-        ->and($store->dashboardOptions($user, true)['hidden'])->toContain(PageViewsWidget::class)
-        ->and($store->dashboardOptions($user, true)['sizes'][PersonalDraftsWidget::class])->toBe('wide');
+    expect($store->dashboardLayout($user, $allSites))->toBe($order)
+        ->and($store->dashboardLayout($user, ! $allSites))->toBeNull()
+        ->and($store->dashboardOptions($user, $allSites)['hidden'])->toContain(PageViewsWidget::class)
+        ->and($store->dashboardOptions($user, $allSites)['sizes'][PersonalDraftsWidget::class])->toBe('wide');
     $widget = new PersonalDraftsWidget;
     $widget->dashboardSize = 'wide';
 
@@ -52,8 +60,9 @@ it('saves an allowed personal order and rejects tampered widget keys', function 
     Livewire::test(CapellDashboard::class)->callAction('editWorkFirstLayout', data: [
         'widgets' => array_map(static fn (string $key): array => ['key' => $key], $tampered),
     ]);
-    expect($store->dashboardLayout($user, true))->toBe($order);
-});
+    $user->refresh();
+    expect($store->dashboardLayout($user, $allSites))->toBe($order);
+})->with(['all sites' => true, 'one site' => false]);
 
 it('renders translated and safely escaped widget names in the layout editor', function (): void {
     test()->actingAsAdmin();
