@@ -99,6 +99,7 @@ final class CapellManifestData
         public array $installTips = [],
         public array $legacyTables = [],
         public string $launchStatus = 'shipped',
+        public ?string $uninstallDataBehaviour = null,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -194,6 +195,7 @@ final class CapellManifestData
                 self::arrayList(is_array($data['install'] ?? null) ? ($data['install']['legacyTables'] ?? null) : null),
             ),
             launchStatus: self::launchStatus($data['launchStatus'] ?? null),
+            uninstallDataBehaviour: self::stringValue($data['uninstall']['dataBehaviour'] ?? null),
         );
     }
 
@@ -248,6 +250,10 @@ final class CapellManifestData
             'commercial' => $this->commercial->toArray(),
             'marketplace' => $marketplace,
         ];
+
+        if ($this->uninstallDataBehaviour !== null) {
+            $data['uninstall'] = ['dataBehaviour' => $this->uninstallDataBehaviour];
+        }
 
         if ($this->actions !== []) {
             $data['actions'] = $this->actions;

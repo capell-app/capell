@@ -1,0 +1,276 @@
+{
+    "manifest-version": 3,
+    "name": "capell-app/theme-portfolio",
+    "slug": "theme-portfolio",
+    "displayName": "Theme Portfolio",
+    "kind": "theme",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "launchStatus": "preview",
+    "description": "Case study pages for projects, with an image viewer, credits and a next-project link, in a light look or a dark brown one.",
+    "product": {
+        "group": "Capell Themes",
+        "tier": "premium",
+        "bundle": "themes"
+    },
+    "namespace": "Capell\\ThemePortfolio",
+    "surfaces": ["frontend"],
+    "dependencies": {
+        "requires": [
+            "capell-app/core",
+            "capell-app/theme-foundation",
+            "capell-app/frontend"
+        ],
+        "supports": ["capell-app/form-builder", "capell-app/newsletter"],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": ["Capell\\ThemePortfolio\\PortfolioThemeServiceProvider"],
+        "install": [
+            "Capell\\ThemePortfolio\\Providers\\ConsoleServiceProvider"
+        ],
+        "runtime": ["Capell\\ThemePortfolio\\PortfolioThemeServiceProvider"],
+        "admin": [],
+        "frontend": []
+    },
+    "contributes": [
+        {
+            "type": "admin-page",
+            "class": "Capell\\ThemePortfolio\\Manifest\\ThemeManagementPageContribution",
+            "pageClass": "Capell\\Marketplace\\Filament\\Pages\\ThemeExtensionPage",
+            "pageParameters": {
+                "themeKey": "portfolio"
+            },
+            "labelKey": "capell-marketplace::marketplace.theme_extension.management_entry_label"
+        }
+    ],
+    "database": {
+        "migrations": false,
+        "settings": false,
+        "requiredTables": []
+    },
+    "commands": {
+        "install": null,
+        "setup": null,
+        "demo": "capell:theme-portfolio-demo",
+        "demoParams": ["url", "languages", "sites"],
+        "doctor": null
+    },
+    "settings": [],
+    "permissions": [],
+    "capabilities": ["frontend-surface", "frontend-assets"],
+    "security": {
+        "riskTier": "low",
+        "publicSurface": {
+            "routeNames": [],
+            "auth": "none",
+            "csrfExemptRoutes": [],
+            "signedRoutes": [],
+            "tokenizedRoutes": [],
+            "webhookRoutes": [],
+            "throttledRoutes": []
+        },
+        "sensitiveData": {
+            "encryptedFields": [],
+            "hashedTokenFields": [],
+            "redactedOutputClasses": [
+                "Capell\\ThemePortfolio\\Support\\Demo\\PortfolioDemoContent"
+            ],
+            "plaintextJustifications": []
+        },
+        "publicOutput": {
+            "forbidAuthoringSurface": true,
+            "forbidSecrets": true,
+            "forbidPublicBladeQueries": true,
+            "cacheSafe": true
+        },
+        "externalHttpClients": {
+            "requiresTimeouts": false,
+            "requiresSecretRedaction": false,
+            "clients": []
+        },
+        "adminSurface": {
+            "authorization": "none",
+            "permissions": []
+        }
+    },
+    "performance": {
+        "criticalCss": {
+            "required": true,
+            "parityViewports": ["mobile", "tablet", "desktop"]
+        },
+        "frontendRenderBudgetMs": 20,
+        "adminQueryBudget": 0,
+        "cacheTags": ["theme-portfolio"],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": ["site", "locale"],
+            "sensitiveOutput": false,
+            "invalidationSources": [],
+            "queueInvalidation": false
+        }
+    },
+    "healthChecks": [
+        {
+            "key": "theme-portfolio.package-health",
+            "label": "Portfolio package surfaces, providers, and install health are discoverable by Diagnostics.",
+            "class": "Capell\\ThemePortfolio\\Health\\ThemePortfolioHealthCheck",
+            "severity": "critical",
+            "surface": "frontend"
+        }
+    ],
+    "commercial": {
+        "proposedLicense": "paid",
+        "requestedCertification": "first-party",
+        "supportPolicy": "priority",
+        "privateDocsRequested": true
+    },
+    "marketplace": {
+        "summary": "A case study page for each project, from cover image to credits, on a warm off-white page or a brown-black one.",
+        "description": "Case study pages for studios and agencies, in a warm off-white look or the dark Midnight Atelier look. You add the projects yourself, because the theme holds none.",
+        "problem": "My projects sit in a flat gallery and visitors never see how the work was made or who made it.",
+        "outcome": "A visitor can follow one project from its cover to its credits and then move on to the next project you chose.",
+        "faq": [
+            {
+                "question": "Does the theme keep my project records?",
+                "answer": "No. It holds no project records, so you supply the cards, credits and process notes yourself. The project cards block shows nothing until you add projects."
+            },
+            {
+                "question": "How many images can one project show?",
+                "answer": "Up to twenty. Visitors step through them with a strip of thumbnails, by mouse or by keyboard."
+            },
+            {
+                "question": "Do the form and newsletter blocks need other packages?",
+                "answer": "Yes. The form block appears only with Form Builder installed, and the newsletter block only with the Newsletter package."
+            },
+            {
+                "question": "Is there a dark look?",
+                "answer": "Midnight Atelier is the dark look, with a brown-black page. On a device set to dark, the Portfolio look also turns its text cream and its accents orange."
+            }
+        ],
+        "screenshots": [
+            {
+                "path": "docs/screenshots/portfolio-homepage.webp",
+                "alt": "A case-study directory home page with a black hero beside an office photo, discipline links, case cards and a sign-up",
+                "caption": "A directory home page leading to fresh case studies, credits and tools."
+            },
+            {
+                "path": "docs/screenshots/portfolio-landing.webp",
+                "alt": "A case study page with a road photo, a thumbnail strip, a team section with credits, a timeline and related case studies",
+                "caption": "One project told in steps, with credits, tools and similar projects."
+            },
+            {
+                "path": "docs/screenshots/portfolio-listing.webp",
+                "alt": "A directory page with a dark hero beside a hallway photo, discipline links and three case study cards with photos",
+                "caption": "Three case study cards with a year each, then a list of other pages from the archive."
+            },
+            {
+                "path": "docs/screenshots/portfolio-search.webp",
+                "alt": "A page headed No case studies match that filter with a dark empty panel, discipline links and a featured team section",
+                "caption": "What visitors see when a filter finds nothing, with disciplines to try instead."
+            }
+        ],
+        "categories": ["frontend", "themes"]
+    },
+    "extends": "default",
+    "themeKey": "portfolio",
+    "contributionTraceability": {
+        "contributions": [
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.content-listing",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.creator-hero",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.credits-grid-roster",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.credits-tools",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.cta",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.discipline-carousel-browse",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.discipline-filters",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.filmstrip-project-showcase",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.footer",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.form",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.hero",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.navigation",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.newsletter",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.next-project-cta",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.process-notes",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.process-notes-timeline",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.project-feed",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.proof",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell.widget.portfolio.related-projects",
+                "providerBucket": "runtime"
+            }
+        ]
+    }
+}

@@ -1,0 +1,300 @@
+{
+    "manifest-version": 3,
+    "name": "capell-app/html-cache",
+    "slug": "html-cache",
+    "displayName": "HTML Cache",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "launchStatus": "shipped",
+    "description": "Serve anonymous visitors a stored copy of each public page, refresh only what changed, and see what is cached from the Capell admin.",
+    "product": {
+        "group": "Capell Essentials",
+        "tier": "free",
+        "bundle": "foundation"
+    },
+    "namespace": "Capell\\HtmlCache",
+    "surfaces": ["admin", "frontend"],
+    "dependencies": {
+        "requires": [
+            "capell-app/admin",
+            "capell-app/core",
+            "capell-app/discovery-foundation",
+            "capell-app/frontend"
+        ],
+        "supports": ["capell-app/site-discovery"],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [
+            "Capell\\HtmlCache\\Providers\\MigrationMetadataServiceProvider"
+        ],
+        "install": [],
+        "runtime": ["Capell\\HtmlCache\\Providers\\HtmlCacheServiceProvider"],
+        "admin": [],
+        "frontend": []
+    },
+    "contributes": [
+        {
+            "type": "admin-resource",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheAdminResourcesContribution",
+            "resourceClass": "Capell\\HtmlCache\\Filament\\Resources\\CachedModelUrls\\CachedModelUrlResource"
+        },
+        {
+            "type": "admin-page",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheAdminPagesContribution",
+            "pageClass": "Capell\\HtmlCache\\Filament\\Pages\\MaintenanceCachePage",
+            "labelKey": "capell-html-cache::admin.maintenance_cache"
+        },
+        {
+            "type": "admin-page",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheAdminPagesContribution",
+            "pageClass": "Capell\\HtmlCache\\Filament\\Pages\\UncachedPagesPage",
+            "labelKey": "capell-html-cache::admin.uncached_pages"
+        },
+        {
+            "type": "dashboard-widget",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheDashboardFilamentWidgetsContribution",
+            "widgetClasses": [
+                "Capell\\HtmlCache\\Filament\\Widgets\\HtmlCacheOverviewFilamentWidget",
+                "Capell\\HtmlCache\\Filament\\Widgets\\CacheCoverageUrlsFilamentWidget",
+                "Capell\\HtmlCache\\Filament\\Widgets\\HtmlCacheStaleQueueFilamentWidget"
+            ]
+        },
+        {
+            "type": "model",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheModelsContribution",
+            "modelClasses": [
+                "Capell\\HtmlCache\\Models\\CachedModelUrl",
+                "Capell\\HtmlCache\\Models\\HtmlCacheGenerationRun",
+                "Capell\\HtmlCache\\Models\\StaleCachedUrl"
+            ],
+            "tables": [
+                "cached_model_urls",
+                "html_cache_generation_runs",
+                "stale_cached_urls"
+            ]
+        },
+        {
+            "type": "route",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheFrontendRoutesContribution",
+            "routes": [],
+            "middlewareAliases": [
+                "frontend.cache",
+                "frontend.model_events",
+                "frontend.no_session_cookies_on_cache"
+            ]
+        },
+        {
+            "type": "scheduled-job",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheStaleProcessingScheduleContribution",
+            "command": "capell:html-cache:process-stale",
+            "frequencyConfig": "capell-html-cache.invalidation.schedule",
+            "defaultFrequency": "everyFiveMinutes",
+            "enabledWhen": "capell-html-cache.invalidation.mode=scheduled"
+        },
+        {
+            "type": "scheduled-job",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCachePrivateRoutePurgeScheduleContribution",
+            "name": "capell-html-cache:deliver-private-route-purges",
+            "actionClass": "Capell\\HtmlCache\\Actions\\DeliverPrivateRoutePurgesAction",
+            "frequency": "everyFiveMinutes"
+        },
+        {
+            "type": "console-command",
+            "class": "Capell\\HtmlCache\\Manifest\\HtmlCacheConsoleCommandsContribution",
+            "commands": [
+                "capell:html-cache:clear",
+                "capell:html-cache:diagnose",
+                "capell:html-cache:edge-purge:verify",
+                "capell:html-cache:process-stale",
+                "capell:html-cache:retire-private-routes",
+                "capell:static-site"
+            ],
+            "commandClasses": [
+                "Capell\\HtmlCache\\Console\\Commands\\ClearHtmlCacheCommand",
+                "Capell\\HtmlCache\\Console\\Commands\\DiagnoseHtmlCacheCommand",
+                "Capell\\HtmlCache\\Console\\Commands\\VerifyEdgeCachePurgeCommand",
+                "Capell\\HtmlCache\\Console\\Commands\\ProcessStaleHtmlCacheCommand",
+                "Capell\\HtmlCache\\Console\\Commands\\RetirePrivateRoutesCommand",
+                "Capell\\HtmlCache\\Console\\Commands\\StaticSiteCommand"
+            ]
+        }
+    ],
+    "database": {
+        "migrations": true,
+        "settings": false,
+        "requiredTables": [
+            "cached_model_urls",
+            "html_cache_dependency_tracking_epochs",
+            "html_cache_generation_runs",
+            "html_cache_model_withdrawals",
+            "html_cache_private_route_purges",
+            "html_cache_request_observations",
+            "stale_cached_urls"
+        ]
+    },
+    "commands": {
+        "install": null,
+        "setup": null,
+        "demo": null,
+        "doctor": null,
+        "clear": "capell:html-cache:clear",
+        "diagnose": "capell:html-cache:diagnose",
+        "processStale": "capell:html-cache:process-stale",
+        "retirePrivateRoutes": "capell:html-cache:retire-private-routes",
+        "staticSite": "capell:static-site",
+        "verifyEdgePurge": "capell:html-cache:edge-purge:verify"
+    },
+    "settings": [],
+    "permissions": [
+        "capell-html-cache.view",
+        "capell-html-cache.clear",
+        "capell-html-cache.maintenance.manage"
+    ],
+    "capabilities": ["cache-blocking"],
+    "security": {
+        "riskTier": "standard",
+        "publicSurface": {
+            "routeNames": [],
+            "auth": "none",
+            "csrfExemptRoutes": [],
+            "signedRoutes": [],
+            "tokenizedRoutes": [],
+            "webhookRoutes": [],
+            "throttledRoutes": []
+        },
+        "sensitiveData": {
+            "encryptedFields": [],
+            "hashedTokenFields": [
+                "cached_model_urls.url_hash",
+                "html_cache_private_route_purges.url_hash",
+                "html_cache_request_observations.url_hash",
+                "stale_cached_urls.url_hash"
+            ],
+            "redactedOutputClasses": [],
+            "plaintextJustifications": [
+                "stale_cached_urls.claim_token: Reviewed package field; not stored as a reusable secret by this package contract."
+            ]
+        },
+        "publicOutput": {
+            "cacheSafe": true,
+            "forbidAuthoringSurface": true,
+            "forbidSecrets": true,
+            "forbidPublicBladeQueries": true
+        },
+        "externalHttpClients": {
+            "requiresTimeouts": true,
+            "requiresSecretRedaction": true,
+            "clients": [
+                "Capell\\HtmlCache\\Data\\EdgePurgeResponseData",
+                "Capell\\HtmlCache\\Providers\\HtmlCacheServiceProvider",
+                "Capell\\HtmlCache\\Support\\Cache\\Purgers\\CloudflareCachePurger",
+                "Capell\\HtmlCache\\Support\\Cache\\Purgers\\HttpSurrogateKeyCachePurger",
+                "Capell\\HtmlCache\\Support\\StaticSite\\StaticSiteRequestObserver"
+            ]
+        },
+        "adminSurface": {
+            "authorization": "permissions",
+            "permissions": [
+                "capell-html-cache.view",
+                "capell-html-cache.clear",
+                "capell-html-cache.maintenance.manage"
+            ]
+        }
+    },
+    "performance": {
+        "frontendRenderBudgetMs": 20,
+        "adminQueryBudget": 40,
+        "cacheTags": ["html-cache"],
+        "cacheSafety": {
+            "cacheable": true,
+            "variesBy": ["site", "locale"],
+            "sensitiveOutput": false,
+            "invalidationSources": [
+                {
+                    "model": "Capell\\Core\\Models\\Page",
+                    "events": ["saved", "deleted"]
+                },
+                {
+                    "model": "Capell\\Core\\Models\\PageUrl",
+                    "events": ["saved", "deleted"]
+                },
+                {
+                    "model": "Capell\\Core\\Models\\SiteDomain",
+                    "events": ["saved", "deleted"]
+                },
+                {
+                    "model": "Capell\\Core\\Models\\Translation",
+                    "events": ["saved", "deleted"]
+                },
+                {
+                    "model": "Capell\\HtmlCache\\Models\\CachedModelUrl",
+                    "events": ["saved", "deleted"]
+                },
+                {
+                    "model": "Capell\\HtmlCache\\Models\\StaleCachedUrl",
+                    "events": ["saved", "deleted"]
+                }
+            ],
+            "queueInvalidation": true
+        }
+    },
+    "healthChecks": [
+        {
+            "key": "html-cache.package-health",
+            "label": "HTML Cache package surfaces, providers, and install health are discoverable by Diagnostics.",
+            "class": "Capell\\HtmlCache\\Health\\HtmlCacheHealthCheck",
+            "severity": "critical",
+            "surface": "admin"
+        }
+    ],
+    "commercial": {
+        "proposedLicense": "free",
+        "requestedCertification": "first-party",
+        "supportPolicy": "capell-first-party",
+        "privateDocsRequested": false
+    },
+    "marketplace": {
+        "summary": "Public pages served from stored copies, refreshed only where content changed, with a cached pages list and maintenance pages.",
+        "description": "Keep the public side of your site quick when visitors arrive in bursts. Anonymous visits are answered from stored page files, most saves refresh only the addresses they touch, and signed-in editors always see the live site. Your admin panel gains a cached pages list, an uncached pages report, dashboard cards and ready-made holding pages for planned maintenance.",
+        "problem": "Busy periods slow the site because every visit rebuilds the page.",
+        "outcome": "Visitors get stored pages and editors still see live ones.",
+        "faq": [
+            {
+                "question": "Will editors see an old copy of a page they just changed?",
+                "answer": "No. Signed-in people always see the live page, so editors previewing a change never get a stale copy. Only visitors who are not signed in get the stored copy."
+            },
+            {
+                "question": "When I change something, how much of the cache is cleared?",
+                "answer": "Usually only the pages that show it, so changing opening hours refreshes the pages showing hours, at once or in batches every five minutes. Adding a page, changing a site's web address, switching a site off, publishing a hidden page or changing who can see a protected area clears every stored page."
+            },
+            {
+                "question": "What does my server need for HTML Cache to work?",
+                "answer": "The site's scheduled tasks and background jobs need to be running, which your developer or host sets up."
+            },
+            {
+                "question": "Can I clear a single page from the admin?",
+                "answer": "Yes. Super Admins, and anyone you give the cache permissions to, get a Cached pages list with a clear button for each address. The optional column in the pages list also puts a tick beside cached pages, and clicking it clears that page."
+            }
+        ],
+        "screenshots": [
+            {
+                "path": "docs/screenshots/html-cache-maintenance-cache-page.png",
+                "alt": "Maintenance cache page with an Off status, one site marked Not generated yet and Prepare and Prepare pages buttons",
+                "caption": "Prepare holding pages for each site so they are ready to switch on while you work."
+            },
+            {
+                "path": "docs/assets/marketplace/extension-card.jpg",
+                "alt": "Marketplace card titled HTML Cache with maintenance and cached address screens beside a render, cache and purge diagram",
+                "caption": "The card that represents HTML Cache on its Marketplace listing."
+            }
+        ],
+        "categories": ["admin", "foundation", "frontend"]
+    },
+    "scopes": ["backend", "frontend"],
+    "order": 45,
+    "contributionTraceability": {
+        "deferredContributions": []
+    }
+}

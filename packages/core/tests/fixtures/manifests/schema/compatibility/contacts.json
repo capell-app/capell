@@ -1,0 +1,286 @@
+{
+    "manifest-version": 3,
+    "name": "capell-app/contacts",
+    "slug": "contacts",
+    "displayName": "Contacts",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "launchStatus": "preview",
+    "description": "One list of the people who've been in touch through your site, with each person's history and leads.",
+    "product": {
+        "group": "Capell Engagement & CRM",
+        "tier": "premium",
+        "bundle": "engagement-crm"
+    },
+    "namespace": "Capell\\Contacts",
+    "surfaces": ["admin"],
+    "dependencies": {
+        "requires": ["capell-app/admin", "capell-app/core"],
+        "supports": [
+            "capell-app/access-gate",
+            "capell-app/campaign-studio",
+            "capell-app/comments",
+            "capell-app/events",
+            "capell-app/form-builder",
+            "capell-app/newsletter",
+            "capell-app/privacy-center",
+            "capell-app/shopify-commerce"
+        ],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [
+            "Capell\\Contacts\\Providers\\MigrationMetadataServiceProvider"
+        ],
+        "install": [],
+        "runtime": ["Capell\\Contacts\\Providers\\ContactsServiceProvider"],
+        "admin": ["Capell\\Contacts\\Providers\\AdminServiceProvider"],
+        "frontend": []
+    },
+    "contributes": [
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Contacts\\Manifest\\ContactsAdminResourcesContribution",
+            "resourceClasses": [
+                "Capell\\Contacts\\Filament\\Resources\\Contacts\\ContactResource",
+                "Capell\\Contacts\\Filament\\Resources\\Organisations\\OrganisationResource",
+                "Capell\\Contacts\\Filament\\Resources\\Leads\\LeadResource",
+                "Capell\\Contacts\\Filament\\Resources\\Activities\\ContactActivityResource"
+            ]
+        },
+        {
+            "type": "model",
+            "class": "Capell\\Contacts\\Manifest\\ContactsModelsContribution",
+            "modelClasses": [
+                "Capell\\Contacts\\Models\\Contact",
+                "Capell\\Contacts\\Models\\ContactTag",
+                "Capell\\Contacts\\Models\\Organisation",
+                "Capell\\Contacts\\Models\\Lead",
+                "Capell\\Contacts\\Models\\ContactActivity"
+            ]
+        },
+        {
+            "type": "dashboard-widget",
+            "class": "Capell\\Contacts\\Manifest\\ContactsOverviewFilamentWidgetContribution",
+            "widgetClass": "Capell\\Contacts\\Filament\\Widgets\\ContactsOverviewStatsFilamentWidget"
+        },
+        {
+            "type": "migration",
+            "class": "Capell\\Contacts\\Manifest\\ContactsMigrationsContribution",
+            "migrationFiles": [
+                "2026_05_31_000001_create_contacts_table",
+                "2026_05_31_000002_create_contact_organisations_table",
+                "2026_05_31_000003_create_contact_organisation_memberships_table",
+                "2026_05_31_000004_create_contact_leads_table",
+                "2026_05_31_000005_create_contact_activities_table",
+                "2026_05_31_000006_add_source_identity_to_contacts_table",
+                "2026_06_06_000001_add_site_last_seen_index_to_contacts_table",
+                "2026_06_07_000001_create_contact_tags_tables",
+                "2026_10_04_000001_remove_implicit_timestamp_updates_from_contacts",
+                "2026_11_06_000001_create_contact_source_identities",
+                "2026_11_12_000001_add_sync_operation_hash_to_contact_leads_and_activities",
+                "2026_11_12_000002_demote_proximity_proven_shopify_ownership",
+                "2026_11_12_000003_merge_phone_duplicates_and_add_unique_phone_index"
+            ]
+        },
+        {
+            "type": "admin-page",
+            "class": "Capell\\Contacts\\Manifest\\ContactsClusterContribution",
+            "pageClass": "Capell\\Contacts\\Filament\\Clusters\\ContactsCluster",
+            "labelKey": "capell-contacts::cluster.label"
+        }
+    ],
+    "database": {
+        "migrations": true,
+        "settings": false,
+        "requiredTables": [
+            "contacts",
+            "contact_source_identities",
+            "contact_tag_memberships",
+            "contact_tags",
+            "contact_organisations",
+            "contact_organisation_memberships",
+            "contact_leads",
+            "contact_activities"
+        ]
+    },
+    "commands": {
+        "install": null,
+        "setup": null,
+        "demo": null,
+        "doctor": null,
+        "privacy": "capell-contacts:privacy"
+    },
+    "settings": [],
+    "actions": {
+        "anonymizeContact": "Capell\\Contacts\\Actions\\AnonymizeContactAction",
+        "anonymizeContactWithAudit": "Capell\\Contacts\\Actions\\AnonymizeContactWithAuditAction",
+        "auditContactPrivacyExport": "Capell\\Contacts\\Actions\\AuditContactPrivacyExportAction",
+        "buildContactPrivacyExport": "Capell\\Contacts\\Actions\\BuildContactPrivacyExportAction",
+        "buildContactsOverviewStats": "Capell\\Contacts\\Actions\\BuildContactsOverviewStatsAction",
+        "findOrCreateContact": "Capell\\Contacts\\Actions\\FindOrCreateContactAction",
+        "recordContactActivity": "Capell\\Contacts\\Actions\\RecordContactActivityAction",
+        "syncAccessGateRegistrationContact": "Capell\\Contacts\\Actions\\SyncAccessGateRegistrationContactAction",
+        "syncCampaignConversionContact": "Capell\\Contacts\\Actions\\SyncCampaignConversionContactAction",
+        "syncCommentContact": "Capell\\Contacts\\Actions\\SyncCommentContactAction",
+        "syncEventRegistrationContact": "Capell\\Contacts\\Actions\\SyncEventRegistrationContactAction",
+        "syncFormSubmissionContact": "Capell\\Contacts\\Actions\\SyncFormSubmissionContactAction",
+        "syncShopifyCustomerContact": "Capell\\Contacts\\Bridges\\ShopifyCommerce\\SyncShopifyCustomerContactAction",
+        "syncContactSourceRecord": "Capell\\Contacts\\Actions\\SyncContactSourceRecordAction",
+        "tagContact": "Capell\\Contacts\\Actions\\TagContactAction"
+    },
+    "permissions": [
+        "ExportPrivacy:Contact",
+        "AnonymizePrivacy:Contact",
+        "View:Contact",
+        "View:Organisation",
+        "View:Lead",
+        "View:ContactActivity"
+    ],
+    "capabilities": [
+        "contacts",
+        "contacts-access-gate-source-adapter",
+        "contacts-campaign-studio-source-adapter",
+        "contacts-comments-source-adapter",
+        "contacts-events-source-adapter",
+        "contacts-form-builder-source-adapter",
+        "contacts-newsletter-source-adapter",
+        "contacts-shopify-commerce-source-adapter",
+        "contacts-tags"
+    ],
+    "security": {
+        "riskTier": "sensitive",
+        "publicSurface": {
+            "routeNames": [],
+            "auth": "none",
+            "csrfExemptRoutes": [],
+            "signedRoutes": [],
+            "tokenizedRoutes": [],
+            "webhookRoutes": [],
+            "throttledRoutes": []
+        },
+        "sensitiveData": {
+            "encryptedFields": [
+                "Capell\\Contacts\\Models\\Contact::$display_name",
+                "Capell\\Contacts\\Models\\Contact::$email",
+                "Capell\\Contacts\\Models\\Contact::$first_name",
+                "Capell\\Contacts\\Models\\Contact::$last_name",
+                "Capell\\Contacts\\Models\\Contact::$phone",
+                "Capell\\Contacts\\Models\\Contact::$profile",
+                "Capell\\Contacts\\Models\\Contact::$source_identifier",
+                "Capell\\Contacts\\Models\\ContactActivity::$payload",
+                "Capell\\Contacts\\Models\\ContactActivity::$summary",
+                "Capell\\Contacts\\Models\\Lead::$context",
+                "Capell\\Contacts\\Models\\Organisation::$profile"
+            ],
+            "hashedTokenFields": [
+                "contact_activities.sync_operation_hash",
+                "contact_leads.sync_operation_hash",
+                "contact_source_identities.email_hash",
+                "contact_source_identities.identifier_hash",
+                "contacts.email_hash",
+                "contacts.phone_hash",
+                "contacts.phone_identity_hash",
+                "contacts.source_identifier_hash"
+            ],
+            "redactedOutputClasses": [
+                "Capell\\Contacts\\Bridges\\ShopifyCommerce\\EraseContactsFromShopifyRedaction",
+                "Capell\\Contacts\\Bridges\\ShopifyCommerce\\RehashShopifyContactIdentities",
+                "Capell\\Contacts\\Bridges\\ShopifyCommerce\\ShopifyCommerceSourceAdapter"
+            ],
+            "plaintextJustifications": []
+        },
+        "publicOutput": {
+            "cacheSafe": false,
+            "forbidAuthoringSurface": true,
+            "forbidSecrets": true,
+            "forbidPublicBladeQueries": true
+        },
+        "externalHttpClients": {
+            "requiresTimeouts": false,
+            "requiresSecretRedaction": false,
+            "clients": []
+        },
+        "adminSurface": {
+            "authorization": "permissions",
+            "permissions": [
+                "ExportPrivacy:Contact",
+                "AnonymizePrivacy:Contact",
+                "View:Contact",
+                "View:Organisation",
+                "View:Lead",
+                "View:ContactActivity"
+            ]
+        }
+    },
+    "performance": {
+        "frontendRenderBudgetMs": 0,
+        "adminQueryBudget": 40,
+        "cacheTags": ["contacts"],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": ["site"],
+            "sensitiveOutput": true,
+            "invalidationSources": [],
+            "queueInvalidation": true
+        }
+    },
+    "healthChecks": [
+        {
+            "key": "contacts.package-health",
+            "label": "Contacts models, migrations, and privacy-sensitive storage are discoverable.",
+            "class": "Capell\\Contacts\\Health\\ContactsHealthCheck",
+            "severity": "critical",
+            "surface": "admin"
+        }
+    ],
+    "commercial": {
+        "proposedLicense": "paid",
+        "requestedCertification": "first-party",
+        "supportPolicy": "priority",
+        "privateDocsRequested": true
+    },
+    "marketplace": {
+        "summary": "Everyone who contacts you through your site, matched by email, with a timeline of what they did and simple lead stages.",
+        "description": "Everyone who gets in touch through your site gathers in one list, and each person has a timeline of what they've done, from enquiries to comments and bookings. People are added as they act. On each site one email address stays one person. You can jot a note on a contact, move a lead on to qualified and later mark it won or lost. If someone was added twice, merging the two keeps all their history and leads together. When a person asks to see their details or be forgotten, you can export or anonymise them from the list.",
+        "problem": "The same customer appears in several places and nobody can see what they've done on the site.",
+        "outcome": "Each person appears once with their full history, notes and lead stage, ready to follow up.",
+        "faq": [
+            {
+                "question": "Can I add a contact by hand?",
+                "answer": "No. The list fills itself when people send a form or comment on a post, and your Shopify customers join them if you sell there. Within one site, the same email address always means the same person."
+            },
+            {
+                "question": "Does Contacts send emails to the people on the list?",
+                "answer": "No. Nothing here sends email to a contact, so following up is still yours to do. You can add a note such as sent price list to remind yourself."
+            },
+            {
+                "question": "What if the same person has ended up on the list twice?",
+                "answer": "Merge the two entries from the list. Their history and leads join the one you keep."
+            },
+            {
+                "question": "Can I give someone a copy of their details, or remove them?",
+                "answer": "Yes, for one person at a time. From the list, people whose role allows it can export that person's details or anonymise them."
+            }
+        ],
+        "screenshots": [
+            {
+                "path": "docs/screenshots/contacts-contact-index.png",
+                "label": "Contacts admin index",
+                "alt": "Contacts list with four people, their email addresses, an Active status, a last seen date and View and Merge links.",
+                "caption": "Everyone who has been in touch is listed once, and a typo duplicate can be merged from the row."
+            },
+            {
+                "path": "docs/screenshots/contacts-activity-index.png",
+                "label": "Contact activities",
+                "alt": "Contact Activities list with form, newsletter, event, comment, note and campaign entries for four contacts, with dates.",
+                "caption": "Every way people got in touch is logged here with who it was and when."
+            }
+        ],
+        "categories": ["admin", "crm", "contacts"]
+    },
+    "contributionTraceability": {
+        "deferredContributions": []
+    }
+}

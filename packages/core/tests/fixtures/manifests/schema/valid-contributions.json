@@ -1,0 +1,93 @@
+{
+    "manifest-version": 3,
+    "name": "vendor/package",
+    "slug": "package",
+    "displayName": "Example package",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "product": {
+        "group": "Examples",
+        "tier": "free"
+    },
+    "surfaces": ["admin"],
+    "dependencies": {
+        "requires": [],
+        "supports": [],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [],
+        "install": [],
+        "runtime": [],
+        "admin": [],
+        "frontend": []
+    },
+    "contributes": [
+        {
+            "type": "scheduled-job",
+            "class": "Vendor\\Package\\RefreshJob",
+            "command": "example:refresh",
+            "frequency": "hourly"
+        },
+        {
+            "type": "scheduled-job",
+            "class": "Vendor\\Package\\CleanupJob",
+            "name": "Clean expired entries",
+            "frequency": "daily"
+        },
+        {
+            "type": "admin-resource",
+            "class": "Vendor\\Package\\Entries",
+            "key": "entries",
+            "label": "Entries"
+        },
+        {
+            "type": "admin-page",
+            "class": "Vendor\\Package\\Settings",
+            "label": "Example settings"
+        },
+        {
+            "type": "scheduled-job",
+            "class": "Vendor\\Package\\LegacyJob",
+            "schedule": "hourly"
+        },
+        {
+            "type": "scheduled-job",
+            "class": "Vendor\\Package\\ClassOnlyJob"
+        }
+    ],
+    "performance": {
+        "frontendRenderBudgetMs": 0,
+        "adminQueryBudget": 0,
+        "cacheTags": [],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": [],
+            "sensitiveOutput": false,
+            "invalidationSources": [],
+            "queueInvalidation": false
+        },
+        "cssSizeBudgetBytes": 25000,
+        "jsSizeBudgetBytes": 50000,
+        "requiresLivewire": true,
+        "cacheabilityProfile": "dynamic",
+        "criticalCssEligible": false,
+        "publicQueryRisk": false
+    },
+    "healthChecks": [],
+    "commercial": {
+        "proposedLicense": "free",
+        "requestedCertification": "community",
+        "supportPolicy": "community",
+        "privateDocsRequested": false
+    },
+    "marketplace": {
+        "summary": "An example package.",
+        "screenshots": [],
+        "categories": []
+    },
+    "uninstall": {
+        "dataBehaviour": "keeps"
+    }
+}

@@ -97,6 +97,8 @@ final class ManifestLoader
             discoverySource: $discoverySource ?? 'manifest file ' . $path,
         );
 
+        $this->validator->validateJsonSchema($contents);
+
         return CapellManifestData::fromArray(
             $data,
             $realManifestDirectory !== false ? $realManifestDirectory : $manifestDirectory,

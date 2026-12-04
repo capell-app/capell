@@ -1,0 +1,484 @@
+{
+    "manifest-version": 3,
+    "name": "capell-app/blog",
+    "slug": "blog",
+    "displayName": "Blog",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "launchStatus": "shipped",
+    "description": "Dated news posts that publish themselves on the day, with pages by month, tag and author so readers can find older news.",
+    "product": {
+        "group": "Capell Publishing",
+        "tier": "free",
+        "bundle": "publishing"
+    },
+    "namespace": "Capell\\Blog",
+    "surfaces": ["admin", "frontend", "console"],
+    "dependencies": {
+        "requires": [
+            "capell-app/admin",
+            "capell-app/content-sections",
+            "capell-app/core",
+            "capell-app/discovery-foundation",
+            "capell-app/frontend",
+            "capell-app/html-cache",
+            "capell-app/layout-builder",
+            "capell-app/tags",
+            "capell-app/theme-foundation"
+        ],
+        "supports": [
+            "capell-app/comments",
+            "capell-app/navigation",
+            "capell-app/insights",
+            "capell-app/publishing-studio",
+            "capell-app/search",
+            "capell-app/site-discovery",
+            "capell-app/url-manager"
+        ],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [
+            "Capell\\Blog\\Providers\\BlogServiceProvider",
+            "Capell\\Blog\\Providers\\MigrationMetadataServiceProvider"
+        ],
+        "install": ["Capell\\Blog\\Providers\\ConsoleServiceProvider"],
+        "runtime": ["Capell\\Blog\\Providers\\BlogServiceProvider"],
+        "admin": ["Capell\\Blog\\Providers\\AdminServiceProvider"],
+        "frontend": ["Capell\\Blog\\Providers\\FrontendServiceProvider"]
+    },
+    "contributes": [
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Blog\\Manifest\\BlogAdminResourcesContribution",
+            "resourceClasses": [
+                "Capell\\Blog\\Filament\\Resources\\Articles\\ArticleResource"
+            ],
+            "groups": ["Page"]
+        },
+        {
+            "type": "configurator",
+            "class": "Capell\\Blog\\Manifest\\BlogConfiguratorsContribution",
+            "configuratorClasses": [
+                "Capell\\Blog\\Filament\\Configurators\\Articles\\ArticlePageConfigurator",
+                "Capell\\Blog\\Filament\\Configurators\\Widgets\\ArticleWidgetConfigurator",
+                "Capell\\Blog\\Filament\\Configurators\\Widgets\\RelatedWidgetConfigurator"
+            ],
+            "groups": ["Page", "Widget"]
+        },
+        {
+            "type": "model",
+            "class": "Capell\\Blog\\Manifest\\BlogModelsContribution",
+            "modelClass": "Capell\\Blog\\Models\\Article"
+        },
+        {
+            "type": "permission",
+            "class": "Capell\\Blog\\Manifest\\BlogPermissionsContribution",
+            "permissions": [],
+            "resolver": "permissions",
+            "subjects": {
+                "Article": [
+                    "view_any",
+                    "view",
+                    "create",
+                    "update",
+                    "delete",
+                    "delete_any",
+                    "restore",
+                    "restore_any",
+                    "force_delete",
+                    "force_delete_any",
+                    "replicate",
+                    "reorder"
+                ],
+                "Tag": [
+                    "view_any",
+                    "view",
+                    "create",
+                    "update",
+                    "delete",
+                    "delete_any",
+                    "replicate"
+                ]
+            }
+        },
+        {
+            "type": "page-type",
+            "class": "Capell\\Blog\\Manifest\\BlogPageTypesContribution",
+            "name": "article",
+            "modelClass": "Capell\\Blog\\Models\\Article"
+        },
+        {
+            "type": "page-variation",
+            "class": "Capell\\Blog\\Manifest\\BlogPageTypesContribution",
+            "name": "article",
+            "modelClass": "Capell\\Blog\\Models\\Article",
+            "resourceName": "article"
+        },
+        {
+            "type": "frontend-component",
+            "class": "Capell\\Blog\\Manifest\\BlogFrontendComponentsContribution",
+            "componentClasses": [
+                "Capell\\Blog\\Livewire\\Page\\Archive",
+                "Capell\\Blog\\Livewire\\Page\\Author",
+                "Capell\\Blog\\Livewire\\Page\\Blog",
+                "Capell\\Blog\\Livewire\\Page\\Tag"
+            ]
+        },
+        {
+            "type": "render-hook",
+            "class": "Capell\\Blog\\Manifest\\BlogRenderHooksContribution",
+            "hookClasses": [
+                "Capell\\Blog\\Support\\RenderHooks\\FooterTagsRenderHook",
+                "Capell\\Blog\\Support\\RenderHooks\\FooterPagesRenderHook",
+                "Capell\\Blog\\Support\\RenderHooks\\ArticleMetaRenderHook",
+                "Capell\\Blog\\Support\\RenderHooks\\BeforeContentTagsRenderHook",
+                "Capell\\Blog\\Support\\RenderHooks\\AfterTitleRenderHook"
+            ],
+            "keys": [
+                "footer-tags",
+                "footer-pages",
+                "article-meta",
+                "before-content-tags",
+                "after-title"
+            ]
+        },
+        {
+            "type": "route",
+            "class": "Capell\\Blog\\Manifest\\BlogRoutesContribution",
+            "routes": [
+                "capell.blog.feed.atom",
+                "capell.blog.feed.rss",
+                "capell.blog.feed.xml",
+                "capell.blog.tag.feed.atom",
+                "capell.blog.tag.feed.rss",
+                "capell.blog.tag.feed.xml"
+            ],
+            "prefix": "blog",
+            "middleware": ["web"]
+        },
+        {
+            "type": "migration",
+            "class": "Capell\\Blog\\Manifest\\BlogMigrationsContribution",
+            "tables": ["articles"],
+            "migrationFiles": [
+                "2026_05_10_190842_01_create_articles_table",
+                "2026_08_28_000003_change_article_visibility_to_datetime"
+            ]
+        },
+        {
+            "type": "console-command",
+            "class": "Capell\\Blog\\Manifest\\BlogConsoleCommandsContribution",
+            "commands": [
+                "capell:blog-create-pages",
+                "capell:blog-demo",
+                "capell:blog-faker",
+                "capell:hero-demo",
+                "capell:blog-install",
+                "capell:blog-setup"
+            ],
+            "commandClasses": [
+                "Capell\\Blog\\Console\\Commands\\CreateBlogPagesCommand",
+                "Capell\\Blog\\Console\\Commands\\DemoCommand",
+                "Capell\\Blog\\Console\\Commands\\FakerCommand",
+                "Capell\\Blog\\Console\\Commands\\HeroDemoCommand",
+                "Capell\\Blog\\Console\\Commands\\InstallCommand",
+                "Capell\\Blog\\Console\\Commands\\SetupCommand"
+            ]
+        },
+        {
+            "type": "health-check",
+            "class": "Capell\\Blog\\Health\\BlogHealthCheck"
+        }
+    ],
+    "database": {
+        "migrations": true,
+        "settings": false,
+        "requiredTables": ["articles"]
+    },
+    "commands": {
+        "install": "capell:blog-install",
+        "setup": "capell:blog-setup",
+        "demo": "capell:blog-demo",
+        "demoParams": ["sites", "languages", "force"],
+        "doctor": null
+    },
+    "actions": {
+        "install": "Capell\\Blog\\Actions\\InstallBlogPackageAction",
+        "sanitizeBlogHtml": "Capell\\Blog\\Actions\\SanitizeBlogHtmlAction"
+    },
+    "settings": [],
+    "permissions": [
+        "ViewAny:Article",
+        "View:Article",
+        "Create:Article",
+        "Update:Article",
+        "Delete:Article",
+        "DeleteAny:Article",
+        "Restore:Article",
+        "RestoreAny:Article",
+        "ForceDelete:Article",
+        "ForceDeleteAny:Article",
+        "Replicate:Article",
+        "Reorder:Article",
+        "ViewAny:Tag",
+        "View:Tag",
+        "Create:Tag",
+        "Update:Tag",
+        "Delete:Tag",
+        "DeleteAny:Tag",
+        "Replicate:Tag"
+    ],
+    "capabilities": [
+        "blog",
+        "block-rich-text-render-sanitization",
+        "requires-livewire",
+        "cache-invalidation"
+    ],
+    "security": {
+        "riskTier": "standard",
+        "publicSurface": {
+            "routeNames": [
+                "GET /blog/feed.atom (capell.blog.feed.atom)",
+                "GET /blog/feed.rss (capell.blog.feed.rss)",
+                "GET /blog/feed.xml (capell.blog.feed.xml)",
+                "GET /blog/tag/{slug}/feed.atom (capell.blog.tag.feed.atom)",
+                "GET /blog/tag/{slug}/feed.rss (capell.blog.tag.feed.rss)",
+                "GET /blog/tag/{slug}/feed.xml (capell.blog.tag.feed.xml)"
+            ],
+            "auth": "public",
+            "csrfExemptRoutes": [],
+            "signedRoutes": [],
+            "tokenizedRoutes": [],
+            "webhookRoutes": [],
+            "throttledRoutes": []
+        },
+        "sensitiveData": {
+            "encryptedFields": [],
+            "hashedTokenFields": [],
+            "redactedOutputClasses": [
+                "Capell\\Blog\\Actions\\BuildBlogFeedXmlAction"
+            ],
+            "plaintextJustifications": []
+        },
+        "publicOutput": {
+            "cacheSafe": true,
+            "forbidAuthoringSurface": true,
+            "forbidSecrets": true,
+            "forbidPublicBladeQueries": true
+        },
+        "externalHttpClients": {
+            "requiresTimeouts": false,
+            "requiresSecretRedaction": false,
+            "clients": []
+        },
+        "adminSurface": {
+            "authorization": "permissions",
+            "permissions": [
+                "ViewAny:Article",
+                "View:Article",
+                "Create:Article",
+                "Update:Article",
+                "Delete:Article",
+                "DeleteAny:Article",
+                "Restore:Article",
+                "RestoreAny:Article",
+                "ForceDelete:Article",
+                "ForceDeleteAny:Article",
+                "Replicate:Article",
+                "Reorder:Article",
+                "ViewAny:Tag",
+                "View:Tag",
+                "Create:Tag",
+                "Update:Tag",
+                "Delete:Tag",
+                "DeleteAny:Tag",
+                "Replicate:Tag"
+            ]
+        }
+    },
+    "performance": {
+        "frontendRenderBudgetMs": 20,
+        "adminQueryBudget": 40,
+        "cacheTags": ["blog"],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": ["site", "locale"],
+            "sensitiveOutput": false,
+            "invalidationSources": [
+                {
+                    "model": "Capell\\Blog\\Models\\Article",
+                    "events": [
+                        "created",
+                        "updated",
+                        "deleted",
+                        "restored",
+                        "forceDeleted"
+                    ]
+                },
+                {
+                    "model": "Capell\\Tags\\Models\\Tag",
+                    "events": ["created", "updated", "deleted"]
+                }
+            ],
+            "queueInvalidation": true
+        }
+    },
+    "healthChecks": [
+        {
+            "key": "blog.package-health",
+            "label": "Blog publishing, cache invalidation, rendering, sitemap, and static export diagnostics are discoverable by Diagnostics.",
+            "class": "Capell\\Blog\\Health\\BlogHealthCheck",
+            "severity": "critical",
+            "surface": "admin"
+        }
+    ],
+    "commercial": {
+        "proposedLicense": "free",
+        "requestedCertification": "first-party",
+        "supportPolicy": "priority",
+        "privateDocsRequested": true
+    },
+    "marketplace": {
+        "summary": "Write a post ahead, date it and leave it to appear, then let readers browse past news by month, by tag or by author.",
+        "description": "Write a news post now, give it next week's date and it stays off your blog until then. If you use page caching, the scheduler checks for due posts every minute and a queue worker clears cached pages. Readers browse older posts by month, by tag or by author, and each author page lists their posts without an email address. Posts are grouped with tags, as there are no separate categories. Setting up creates the blog, month and tag pages for every site and language you run. Readers who follow blogs through an app that gathers new posts get your latest 20 as short summaries with a link back.",
+        "problem": "Our news has to go out on the right day, even when nobody's in, and readers can't find last year's posts.",
+        "outcome": "Posts appear on their date without anyone pressing publish, and readers find older news by month, tag or author.",
+        "faq": [
+            {
+                "question": "Do I need to be there on the day a scheduled post goes out?",
+                "answer": "No. The post stays out of your blog until its date and then appears by itself. If you use page caching, keep the scheduler and a queue worker running. The scheduler checks for due posts every minute, and cached pages update after the worker processes the invalidation job."
+            },
+            {
+                "question": "What happens if I leave the publish date empty?",
+                "answer": "The article publishes straight away. To keep one back while you write, save it as a draft or give it a later date."
+            },
+            {
+                "question": "Can I sort posts into categories?",
+                "answer": "No. Posts are grouped with tags, and each tag gets its own page. Each month also gets a page, so readers can open April for everything published then."
+            },
+            {
+                "question": "Does an author's page show their email address?",
+                "answer": "No. Each author gets a page listing the posts they wrote, and their email address never appears on it."
+            }
+        ],
+        "screenshots": [
+            {
+                "path": "docs/assets/marketplace/extension-card.jpg",
+                "alt": "Blog card with two empty Articles lists, one light and one dark, above steps labelled Draft, Schedule and Publish.",
+                "caption": "The card sums the package up as three steps, draft, schedule and publish."
+            },
+            {
+                "path": "docs/screenshots/blog-page-frontend-output.png",
+                "alt": "Public blog page with four article cards, each with a photo and date, beside a Popular Articles column.",
+                "caption": "Readers see each article as a card with a date, a short summary and a Read article link.",
+                "required": true
+            },
+            {
+                "path": "docs/screenshots/articles-admin-index.png",
+                "alt": "Articles list with an SEO Overview strip above four published articles, their languages and last updated times.",
+                "caption": "Check which articles are published and in which languages, then add a new one or import."
+            },
+            {
+                "path": "docs/screenshots/articles-admin-index-dark.png",
+                "alt": "Dark theme Articles list with the SEO Overview strip, four published articles and New article and Import buttons.",
+                "caption": "The same article list in the dark admin theme."
+            },
+            {
+                "path": "docs/screenshots/create-edit-article-form.png",
+                "alt": "Create Article form with a title, a text editor, collapsed Extra Content and SEO Settings sections and a Publish area.",
+                "caption": "Write the article in the editor, then choose its layout and publish date further down."
+            },
+            {
+                "path": "docs/screenshots/create-edit-article-form-dark.png",
+                "alt": "Dark theme Create Article form with the title field, text editor, and Extra Content and SEO Settings sections.",
+                "caption": "The article form in the dark admin theme, with the same fields and actions."
+            }
+        ],
+        "categories": ["admin", "console", "frontend", "publishing"]
+    },
+    "contributionTraceability": {
+        "deferredContributions": [],
+        "contributions": [
+            {
+                "type": "content-widget",
+                "key": "component:Widget:Archives",
+                "providerBucket": "admin"
+            },
+            {
+                "type": "content-widget",
+                "key": "component:Widget:Article",
+                "providerBucket": "admin"
+            },
+            {
+                "type": "content-widget",
+                "key": "component:Widget:PageRelated",
+                "providerBucket": "admin"
+            },
+            {
+                "type": "content-widget",
+                "key": "component:Widget:Tags",
+                "providerBucket": "admin"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell-blog::widget.page.archives",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell-blog::widget.page.article",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell-blog::widget.page.related",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:layout-widget:capell-blog::widget.tag.tags",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:page:capell-blog::page.archive",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:page:capell-blog::page.author",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:page:capell-blog::page.blog",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "content-widget",
+                "key": "renderable:page:capell-blog::page.tag",
+                "providerBucket": "runtime"
+            },
+            {
+                "type": "render-hook",
+                "key": "feed-autodiscovery",
+                "providerBucket": "frontend"
+            },
+            {
+                "type": "render-hook",
+                "key": "pagination-rel-links",
+                "providerBucket": "frontend"
+            }
+        ]
+    },
+    "install": {
+        "tips": [
+            {
+                "variant": "package_blog",
+                "priority": 10
+            }
+        ]
+    }
+}
