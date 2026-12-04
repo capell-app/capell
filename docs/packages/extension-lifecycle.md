@@ -101,7 +101,7 @@ Keep the Composer-discovered provider safe. It can publish metadata, but it shou
         "setupParams": [],
         "demo": null,
         "demoParams": [],
-        "health": null
+        "doctor": null
     },
     "settings": [],
     "permissions": [],

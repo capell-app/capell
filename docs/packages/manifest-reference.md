@@ -18,10 +18,10 @@ The **Required** column describes valid manifests. The **Default** column shows 
 | `kind`             | Yes      | string         | —                                    | Classifies the extension as `package`, `plugin`, `theme`, `integration` or `bundle`.                                                                                |
 | `capellApiVersion` | Yes      | string         | —                                    | The Composer version constraint for the Capell extension API the package supports. See [Extension API versioning](extension-api-versioning.md).                     |
 | `version`          | Yes      | string         | —                                    | The package version as a non-empty string.                                                                                                                          |
-| `description`      | No       | string         | `null`                               | One-line description shown with the package.                                                                                                                        |
+| `description`      | No       | string or null | `null`                               | One-line description shown with the package.                                                                                                                        |
 | `documentationUrl` | No       | string         | Composer `support.docs`, then `null` | URI for the package documentation, stored on the package registry entry.                                                                                            |
 | `visibility`       | No       | string         | `"catalogue"`                        | Use `catalogue` to list the package as a product choice or `support` to hide it as a standalone choice while allowing installation through `dependencies.supports`. |
-| `launchStatus`     | No       | string         | `"shipped"`                          | Use `shipped` for a released package, `preview` to list it with a Preview badge, or `hidden` to keep it off every public listing until it is ready. |
+| `launchStatus`     | No       | string         | `"shipped"`                          | Use `shipped` for a released package, `preview` to list it with a Preview badge, or `hidden` to keep it off every public listing until it is ready.                 |
 | `namespace`        | No       | string or null | `null`                               | Root PHP namespace, such as `Acme\Gallery\`. Consumers of the resolved namespace can infer it from the first suitable provider class.                               |
 | `product`          | Yes      | object         | —                                    | `group`, `tier` (`free`, `premium` or `core`) and an optional `bundle`. See [Package product groups](product-groups.md).                                            |
 
@@ -45,6 +45,7 @@ The **Required** column describes valid manifests. The **Default** column shows 
 | `commands`        | No       | object          | Empty map                             | Legacy artisan command names for lifecycle phases, plus `doctor`, which `capell:doctor` runs. Web-triggered installs refuse a package that declares only `commands`.                                                                                  |
 | `database`        | No       | object          | Empty map                             | `migrations` and `settings` (booleans) say whether installing runs migrations or settings migrations; `requiredTables` lists tables the readiness report checks for.                                                                                  |
 | `install`         | No       | object          | Empty `tips` and `legacyTables` lists | `tips` shown in the hand-off at the end of an install, and `legacyTables` the installer's table-collision check treats as belonging to this package.                                                                                                  |
+| `uninstall`       | No       | object          | No declaration                        | `dataBehaviour` is `deletes` or `keeps`, describing what the uninstall Action does to package data.                                                                                                                                                   |
 | `demo`            | No       | boolean         | `false`                               | Marks a demo-content package for selection when demo content is requested.                                                                                                                                                                            |
 | `defaultSelected` | No       | boolean         | `false`                               | Preselects the package in the installer.                                                                                                                                                                                                              |
 | `roles`           | No       | list of strings | `[]`                                  | Jobs the package performs for Core, so Core finds it by role instead of by name: `default-theme`, `workflow-final`, `developer-tooling`, `site-social-fields` or `scaffold-full-profile`.                                                             |
@@ -85,6 +86,48 @@ The **Required** column describes valid manifests. The **Default** column shows 
 | ------------- | -------- | ------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `commercial`  | Yes      | object | —       | `proposedLicense`, `requestedCertification`, `supportPolicy` and `privateDocsRequested`. Use the licence, certification and support policy values listed in the schema. Marketplace review decides the licence and certification. |
 | `marketplace` | Yes      | object | —       | Provides listing copy and media through `summary`, `categories` and `screenshots`, with optional `problem`, `outcome` and `faq`. Set `hidden` to `true` to hide the listing. It defaults to `false`.                              |
+
+## Nested fields and declaration metadata
+
+`ManifestValidator` enforces the published JSON Schema as well as the semantic
+checks for namespace ownership, contribution contracts, cache invalidation and
+other cross-field rules. Unknown fields in closed objects fail validation.
+Contribution objects remain open because their typed contracts consume additional
+metadata. Empty PHP arrays at known object positions are accepted as empty maps;
+JSON fixture validation preserves the distinction between objects and lists.
+
+- `commercial.privateDocsRequested` is required. `proposedLicense`,
+  `requestedCertification` and `supportPolicy` are optional proposals; omitted
+  values become `null` when hydrated.
+- `actions` reads `install`, `uninstall`, `setup` and `afterInstall` as lifecycle
+  Action class names. A `null` value means that phase has no declared Action.
+- `database` reads `migrations`, `settings` and `requiredTables`.
+- `commands` reads nullable command names for `install`, `setup`, `demo`,
+  `afterInstall`, `upgrade`, `doctor` and `faker`. The `installParams`,
+  `setupParams`, `demoParams`, `afterInstallParams` and `fakerParams` fields are
+  lists of command arguments.
+- `performance` also reads the optional `cssSizeBudgetBytes`, `jsSizeBudgetBytes`,
+  `requiresLivewire`, `cacheabilityProfile`, `criticalCssEligible` and
+  `publicQueryRisk` fields. Absent values round-trip as `null`. Size budgets are
+  positive integers when declared; the other fields are booleans or, for
+  `cacheabilityProfile`, a non-empty string.
+- Every contribution needs `type` and `class`. `key` is a non-empty identifier;
+  only `content-widget` requires the dotted, vendor-prefixed key format.
+  `providerBucket` selects one of the manifest provider buckets.
+- `admin-resource` and `admin-page` contributions can declare `label`, a plain
+  buyer-readable name such as `Entries` or `Delivery settings`.
+- A `scheduled-job` contribution can declare `command` or `name` together with
+  `frequency`, for example `"command": "example:refresh", "frequency": "hourly"`.
+  These describe the job; they do not register a Laravel schedule. The required
+  `class` still implements `RunsScheduledExtensionJob`. Existing `schedule`
+  metadata used by the extension test harness remains supported.
+- `uninstall.dataBehaviour` declares `deletes` or `keeps`. It describes whether
+  uninstalling removes package data; it does not execute or authorise deletion.
+  Lifecycle Actions still own the uninstall operation.
+
+No existing declared schema key is removed: the inventory includes deliberate
+validation metadata such as Marketplace outcome copy and security declarations,
+as well as fields retained by the manifest Data objects.
 
 ## Keeping this page complete
 

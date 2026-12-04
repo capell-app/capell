@@ -85,6 +85,7 @@ final class ManifestValidator
         'roles',
         'rolePriority',
         'install',
+        'uninstall',
         'demo',
         'order',
         'installPath',
@@ -123,6 +124,8 @@ final class ManifestValidator
 
     private readonly ManifestValidationRules $rules;
 
+    private readonly ManifestSchemaValidator $schemaValidator;
+
     /** @var list<ManifestSectionValidator> Run before the health check declarations are judged. */
     private readonly array $sectionValidatorsBeforeHealthChecks;
 
@@ -132,6 +135,7 @@ final class ManifestValidator
     public function __construct()
     {
         $this->rules = new ManifestValidationRules;
+        $this->schemaValidator = new ManifestSchemaValidator;
         $this->sectionValidatorsBeforeHealthChecks = [
             new SecuritySectionValidator($this->rules),
             new PerformanceSectionValidator($this->rules),
@@ -270,6 +274,14 @@ final class ManifestValidator
         foreach ($this->sectionValidatorsAfterHealthChecks as $sectionValidator) {
             $sectionValidator->validate($data);
         }
+
+        $this->schemaValidator->validate($data);
+    }
+
+    /** Preserve JSON objects and lists when validating a manifest file. */
+    public function validateJsonSchema(string $json): void
+    {
+        $this->schemaValidator->validateJson($json);
     }
 
     /**

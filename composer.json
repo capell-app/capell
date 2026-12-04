@@ -227,6 +227,7 @@
         "livewire/blaze": "^1.0",
         "lorisleiva/laravel-actions": "^2.8",
         "michaloravec/laravel-paginateroute": "^1.0",
+        "opis/json-schema": "^2.4.1",
         "pboivin/filament-peek": "^4.1",
         "saade/filament-adjacency-list": "^4.0.2",
         "spatie/laravel-activitylog": "^4.0 || ^5.0",

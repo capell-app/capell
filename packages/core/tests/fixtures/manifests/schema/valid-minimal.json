@@ -1,0 +1,52 @@
+{
+    "manifest-version": 3,
+    "name": "vendor/package",
+    "slug": "package",
+    "displayName": "Example package",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "product": {
+        "group": "Examples",
+        "tier": "free"
+    },
+    "surfaces": ["admin"],
+    "dependencies": {
+        "requires": [],
+        "supports": [],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [],
+        "install": [],
+        "runtime": [],
+        "admin": [],
+        "frontend": []
+    },
+    "contributes": [],
+    "performance": {
+        "frontendRenderBudgetMs": 0,
+        "adminQueryBudget": 0,
+        "cacheTags": [],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": [],
+            "sensitiveOutput": false,
+            "invalidationSources": [],
+            "queueInvalidation": false
+        }
+    },
+    "healthChecks": [],
+    "commercial": {
+        "proposedLicense": "free",
+        "requestedCertification": "community",
+        "supportPolicy": "community",
+        "privateDocsRequested": false
+    },
+    "marketplace": {
+        "summary": "An example package.",
+        "screenshots": [],
+        "categories": []
+    },
+    "security": {}
+}
