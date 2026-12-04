@@ -116,10 +116,10 @@ it('rejects unsafe public cache variance in a frontend manifest', function (): v
         ]],
         overrides: [
             'performance' => [
+                'cacheTags' => ['fixture-cache'],
                 'cacheSafety' => [
                     'cacheable' => true,
                     'variesBy' => ['user'],
-                    'cacheTags' => ['fixture-cache'],
                     'invalidationSources' => [['model' => Page::class, 'events' => ['saved']]],
                 ],
             ],
