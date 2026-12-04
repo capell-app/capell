@@ -63,10 +63,15 @@ def test_groups(path):
                     result |= groups(statement)
                 continue
             targets = re.findall(r'->in\s*\((.*?)\)', statement, re.S)
-            for target in [t for block in targets for t in re.findall(r'[\'"]([^\'"]+)[\'"]', block)]:
-                directory = (config.parent / target).resolve()
-                if Path(path).resolve().is_relative_to(directory):
-                    result |= groups(statement)
+            for block in targets:
+                for expression in block.split(','):
+                    expression = expression.strip().replace('__DIR__', repr(str(config.parent.resolve())))
+                    if not re.fullmatch(r"['\"][^'\"]*['\"](?:\s*\.\s*['\"][^'\"]*['\"])*", expression):
+                        continue
+                    target = ''.join(re.findall(r"['\"]([^'\"]*)['\"]", expression))
+                    directory = (config.parent / target).resolve()
+                    if Path(path).resolve().is_relative_to(directory):
+                        result |= groups(statement)
     return result
 
 

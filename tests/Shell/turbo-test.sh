@@ -81,6 +81,8 @@ class TurboTest(unittest.TestCase):
         self.write('tests/Unit/Actions/WidgetTest.php', '<?php\n')
         self.write('tests/Pest.php', "<?php\npest()->group('mysql')->in('Unit/Actions');\n")
         self.assertIn('mysql group: tests/Unit/Actions/WidgetTest.php', self.select('src/Actions/Widget.php'))
+        self.write('tests/Pest.php', "<?php\npest()->group('mysql')->in(__DIR__ . '/Unit/Actions');\n")
+        self.assertIn('mysql group: tests/Unit/Actions/WidgetTest.php', self.select('src/Actions/Widget.php'))
         self.write('tests/Pest.php', '<?php\n')
         self.write('tests/Unit/Actions/WidgetTest.php', "<?php\n#[Group('mysql')]\nclass WidgetTest {}\n")
         self.assertIn('mysql group:', self.select('src/Actions/Widget.php'))
