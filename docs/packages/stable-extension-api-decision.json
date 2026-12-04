@@ -1,6 +1,6 @@
 {
     "schemaVersion": 1,
     "decision": "accepted",
-    "reason": "RenderHookRegistry now accepts the Core-owned RenderHookExtensionInterface and RenderHookContext. Frontend keeps its previous interface and context names as class aliases loaded by Composer in both the aggregate and standalone package, including authoritative classmaps. Existing hooks retain type identity and render unchanged; runtime packages can implement the public hook contract without requiring Frontend. The Frontend Core floor advances to 1.0.79 to ensure these types exist. Registration, placement, cache safety and rendering remain in Frontend.",
-    "drift": ["changed public signature: frontend.registry.render-hook"]
+    "reason": "Core now requires filament/support ^5.12.1, and the aggregate, Admin and CI install overrides share that patched floor. Earlier Filament 5 releases are excluded because they have security advisories; existing locked 5.12.2 releases remain supported. This raises the minimum supported dependency without changing the 1.x API line. The frozen baseline is retained so the dependency change remains explicit and reviewable.",
+    "drift": ["packageConstraints"]
 }

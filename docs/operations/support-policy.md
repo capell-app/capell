@@ -43,7 +43,7 @@ The [public roadmap](https://capell.app/roadmap) lists what Capell plans to buil
 
 ## PHP, Laravel and Filament compatibility
 
-The aggregate [Composer manifest](../../composer.json) currently requires PHP `^8.4`, Laravel `^13.0` and Filament `^5.7.6`. The [installation requirements](../getting-started/install.md#requirements) describe the required runtime and extensions. The [Core support policy](../../packages/core/README.md#requirements-and-support-policy) covers the declared dependency ranges and says that an upstream dependency reaching end of life may require a dependency upgrade to receive a safe fix. These constraints do not promise adoption of an upstream release on a particular date.
+The aggregate [Composer manifest](../../composer.json) currently requires PHP `^8.4`, Laravel `^13.0` and Filament `^5.12.1`. The [installation requirements](../getting-started/install.md#requirements) describe the required runtime and extensions. The [Core support policy](../../packages/core/README.md#requirements-and-support-policy) covers the declared dependency ranges and says that an upstream dependency reaching end of life may require a dependency upgrade to receive a safe fix. These constraints do not promise adoption of an upstream release on a particular date.
 
 Capell's own support dates are not derived from upstream PHP, Laravel or Filament end dates.
 

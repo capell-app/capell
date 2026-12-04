@@ -26,14 +26,14 @@ The following Installer route selects Core, Admin, Frontend, Installer and Marke
 
 Allow about ten minutes for the first Composer install.
 
-| Requirement | Supported value                                                         |
-| ----------- | ----------------------------------------------------------------------- |
-| PHP         | 8.4+                                                                    |
-| Laravel     | 13.x                                                                    |
-| Filament    | Installed by the selected Capell Admin package; supported line `^5.7.6` |
-| Node.js     | 20+                                                                     |
-| Composer    | 2.7+                                                                    |
-| Database    | MySQL 8+, MariaDB 10.5+, PostgreSQL 16+, or SQLite                      |
+| Requirement | Supported value                                                          |
+| ----------- | ------------------------------------------------------------------------ |
+| PHP         | 8.4+                                                                     |
+| Laravel     | 13.x                                                                     |
+| Filament    | Installed by the selected Capell Admin package; supported line `^5.12.1` |
+| Node.js     | 20+                                                                      |
+| Composer    | 2.7+                                                                     |
+| Database    | MySQL 8+, MariaDB 10.5+, PostgreSQL 16+, or SQLite                       |
 
 Required PHP extensions: `fileinfo`, `intl`, `mbstring`, `openssl`, `curl`, `simplexml`, `PDO`, and either `gd` or `imagick`. Enable the PDO driver for the database you selected: `pdo_sqlite` for SQLite, `pdo_mysql` for MySQL or MariaDB, or `pdo_pgsql` for PostgreSQL.
 
