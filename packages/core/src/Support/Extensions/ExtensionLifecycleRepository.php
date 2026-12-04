@@ -9,6 +9,7 @@ use Capell\Core\Data\ExtensionRuntimeGateData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\ExtensionProviderRecoveryStateEnum;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Exceptions\SchemaProbeFailedException;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Marketplace\ExtensionCommercialPolicy;
@@ -31,8 +32,8 @@ final class ExtensionLifecycleRepository
 
     private bool $recordsPreloaded = false;
 
-    /** Whether a lifecycle read failed since the caches were last cleared, so an answer rests on a missing record. */
-    private bool $readFailed = false;
+    /** The first failed lifecycle read since the caches were last cleared. */
+    private ?Throwable $readFailure = null;
 
     /**
      * The resolved lifecycle table name. Every installed-package check probes
@@ -296,7 +297,33 @@ final class ExtensionLifecycleRepository
      */
     public function recordsLoaded(): bool
     {
-        return $this->recordsPreloaded && ! $this->readFailed;
+        return $this->recordsPreloaded && ! $this->readFailure instanceof Throwable;
+    }
+
+    /**
+     * Read through the lifecycle cache if boot has not done so yet. Recovery must not
+     * hide a failure that affected this runtime's package decisions; clear() starts a new snapshot.
+     *
+     * @param  Collection<string, PackageData>  $packages
+     */
+    public function readFailure(Collection $packages): ?Throwable
+    {
+        if (! $this->readFailure instanceof Throwable) {
+            $this->preloadRecords($packages);
+
+            // Packages registered after preload still need their first lifecycle read.
+            foreach ($packages as $package) {
+                if ($this->readFailure instanceof Throwable) {
+                    break;
+                }
+
+                if (! $package->isCore()) {
+                    $this->record($package->name, $packages);
+                }
+            }
+        }
+
+        return $this->readFailure;
     }
 
     public function connectionName(): string
@@ -310,7 +337,7 @@ final class ExtensionLifecycleRepository
         $this->runtimeGateCache = [];
         $this->recordCache = [];
         $this->recordsPreloaded = false;
-        $this->readFailed = false;
+        $this->readFailure = null;
 
         // Forget only a name this repository resolved: resolving here would
         // make a clear throw on invalid table configuration.
@@ -345,8 +372,8 @@ final class ExtensionLifecycleRepository
             return $this->recordCache[$name] = CapellExtension::query()
                 ->where('composer_name', $name)
                 ->first();
-        } catch (Throwable) {
-            $this->readFailed = true;
+        } catch (Throwable $throwable) {
+            $this->readFailure ??= $throwable;
 
             return null;
         }
@@ -381,15 +408,22 @@ final class ExtensionLifecycleRepository
             }
 
             $this->recordsPreloaded = true;
-        } catch (Throwable) {
+        } catch (Throwable $throwable) {
+            $this->readFailure ??= $throwable;
             $this->recordCache = [];
         }
     }
 
     private function tableExists(bool $refresh = false): bool
     {
-        return app()->bound('db')
-            && $this->schemaState->hasTable($this->tableName(), refresh: $refresh);
+        try {
+            return app()->bound('db')
+                && $this->schemaState->hasTableOrFail($this->tableName(), refresh: $refresh);
+        } catch (SchemaProbeFailedException $schemaProbeFailedException) {
+            $this->readFailure ??= $schemaProbeFailedException->getPrevious() ?? $schemaProbeFailedException;
+
+            return false;
+        }
     }
 
     private function tableName(): string

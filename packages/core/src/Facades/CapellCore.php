@@ -25,6 +25,8 @@ use DateTimeInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Facade;
+use Override;
+use Throwable;
 
 /**
  * @method static void flushOctaneState()
@@ -80,6 +82,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static bool hasPackage(string $name)
  * @method static PackageData getPackage(string $name)
  * @method static bool isPackageInstalled(string $name)
+ * @method static ?Throwable getExtensionRecordsReadFailure()
  * @method static bool isPackageEnabled(string $name)
  * @method static bool isPackageAvailable(string $name)
  * @method static Collection<string, PackageData> getInstalledPackages()
@@ -124,6 +127,7 @@ use Illuminate\Support\Facades\Facade;
  */
 class CapellCore extends Facade
 {
+    #[Override]
     protected static function getFacadeAccessor(): string
     {
         return CapellCoreManager::class;

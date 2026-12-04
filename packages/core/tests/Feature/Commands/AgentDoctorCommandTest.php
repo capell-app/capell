@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Capell\Core\Actions\Diagnostics\BuildAgentDoctorReportAction;
 use Capell\Core\Data\PageTypeData;
 use Capell\Core\Enums\ExtensionContributionType;
+use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\PackageCapability;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
@@ -33,10 +35,14 @@ function registerAgentDoctorProbeTheme(): void
     ));
 }
 
-/** Make every database read fail the way an unreachable server does, with secrets in the driver message. */
-function failAgentDoctorDatabaseReads(): void
+/** Fail selected database reads like an unreachable server, with secrets in the driver message. */
+function failAgentDoctorDatabaseReads(?Closure $shouldFail = null): void
 {
-    DB::connection()->beforeExecuting(function (string $query, array $bindings): never {
+    DB::connection()->beforeExecuting(function (string $query, array $bindings) use ($shouldFail): void {
+        if ($shouldFail instanceof Closure && ! $shouldFail($query)) {
+            return;
+        }
+
         $driverError = new class('SQLSTATE[HY000] [2002] Connection refused: db-secret.internal:3306 user=capell_secret_user password=hunter2-secret') extends PDOException
         {
             /** @var string PDO reports the SQLSTATE as the exception code. */
@@ -155,6 +161,93 @@ it('reports non-core package install state as unknown, without the database erro
             ->not->toContain('hunter2-secret')
             ->not->toContain('Connection refused');
     }
+});
+
+it('preserves a boot extension read failure after the database recovers', function (string $failurePoint): void {
+    CapellCore::clearExtensionCache();
+    if ($failurePoint === 'individual record') {
+        CapellCore::registerPackage('vendor/preloaded-probe');
+        CapellCore::isPackageInstalled('vendor/preloaded-probe');
+    }
+
+    registerAgentDoctorProbePackage();
+    // Another worker's record write does not clear this runtime's lifecycle snapshot.
+    DB::table('capell_extensions')->insert([
+        'composer_name' => 'vendor/doctor-probe-package',
+        'status' => ExtensionStatusEnum::Enabled->value,
+        'installed_at' => now(),
+    ]);
+    $reads = new class
+    {
+        public bool $recovered = false;
+
+        public int $failed = 0;
+    };
+    failAgentDoctorDatabaseReads(function (string $query) use ($reads, $failurePoint): bool {
+        if ($reads->recovered) {
+            return false;
+        }
+
+        if ($failurePoint !== 'schema' && ! str_contains($query, '"capell_extensions"')) {
+            return false;
+        }
+
+        if ($failurePoint === 'preload only' && $reads->failed > 0) {
+            return false;
+        }
+
+        $reads->failed++;
+        throw_if($failurePoint === 'records' && $reads->failed > 1, RuntimeException::class, 'A later extension read also failed.');
+
+        return true;
+    });
+
+    // This is the lifecycle read used to decide provider admission during boot.
+    CapellCore::isPackageInstalled('vendor/doctor-probe-package');
+    expect($reads->failed)->toBeGreaterThan(0);
+    $reads->recovered = true;
+    expect(CapellExtension::query()->where('composer_name', 'vendor/doctor-probe-package')->exists())->toBeTrue();
+
+    $report = agentDoctorReport();
+    $packages = collect($report['packages']);
+    expect($packages->firstWhere('name', 'vendor/doctor-probe-package')['installed'])->toBeNull()
+        ->and($packages->firstWhere('name', 'capell-app/core')['installed'])->toBeTrue()
+        ->and(collect($report['diagnostics'])->firstWhere('id', 'packages.records-unreadable')['message'])->toContain('SQLSTATE HY000');
+
+    Artisan::call('capell:agent:doctor');
+    $table = Artisan::output();
+    expect($table)->toMatch('/vendor\/doctor-probe-package\b.*\bunknown\b/');
+
+    foreach ([json_encode($report, JSON_THROW_ON_ERROR), $table] as $output) {
+        expect($output)->not->toContain('db-secret.internal')
+            ->not->toContain('capell_secret_user')
+            ->not->toContain('hunter2-secret')
+            ->not->toContain('Connection refused');
+    }
+
+    // A deliberate runtime refresh starts a new lifecycle snapshot.
+    CapellCore::clearExtensionCache();
+    $refreshed = agentDoctorReport();
+    expect(collect($refreshed['packages'])->firstWhere('name', 'vendor/doctor-probe-package')['installed'])->toBeTrue()
+        ->and($refreshed['diagnostics'])->toBe([]);
+})->with(['records', 'preload only', 'individual record', 'schema']);
+
+it('reports unknown when a package registered after preload first fails to read inside doctor', function (): void {
+    CapellCore::registerPackage('vendor/preloaded-probe');
+    CapellCore::isPackageInstalled('vendor/preloaded-probe');
+    registerAgentDoctorProbePackage();
+    // Preserve the first package's preload, as with a record written by another worker.
+    DB::table('capell_extensions')->insert([
+        'composer_name' => 'vendor/doctor-probe-package',
+        'status' => ExtensionStatusEnum::Enabled->value,
+        'installed_at' => now(),
+    ]);
+    failAgentDoctorDatabaseReads();
+
+    $report = agentDoctorReport();
+
+    expect(collect($report['packages'])->firstWhere('name', 'vendor/doctor-probe-package')['installed'])->toBeNull()
+        ->and(collect($report['diagnostics'])->firstWhere('id', 'packages.records-unreadable')['message'])->toContain('SQLSTATE HY000');
 });
 
 it('tells an agent how to get MCP when Agent Bridge is missing', function (): void {

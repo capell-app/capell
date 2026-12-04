@@ -11,6 +11,7 @@ use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\ServiceProvider;
+use Throwable;
 
 trait HasPackages
 {
@@ -66,6 +67,11 @@ trait HasPackages
     public function isPackageInstalled(string $name): bool
     {
         return resolve(CapellPackageRegistry::class)->isPackageInstalled($name);
+    }
+
+    public function getExtensionRecordsReadFailure(): ?Throwable
+    {
+        return resolve(CapellPackageRegistry::class)->getExtensionRecordsReadFailure();
     }
 
     public function isPackageEnabled(string $name): bool
