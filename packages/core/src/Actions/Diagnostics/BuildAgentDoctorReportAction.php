@@ -179,7 +179,8 @@ final class BuildAgentDoctorReportAction
 
     /**
      * Whether the extension lifecycle records, which decide a non-core package's install state,
-     * can be read. With no non-core package, or no table yet (before the first install), there are no records to read.
+     * could be read by this runtime. Reuse the lifecycle read and its original failure so
+     * a recovered database cannot hide a failed boot read. Before the first install, no table is normal.
      *
      * @return array{readable: bool, diagnostic: array{id: string, message: string}|null}
      */
@@ -189,17 +190,12 @@ final class BuildAgentDoctorReportAction
             return ['readable' => true, 'diagnostic' => null];
         }
 
-        $extension = new CapellExtension;
+        $failure = CapellCore::getExtensionRecordsReadFailure();
 
-        try {
-            if (Schema::connection($extension->getConnectionName())->hasTable($extension->getTable())) {
-                CapellExtension::query()->limit(1)->pluck('composer_name');
-            }
-
-            return ['readable' => true, 'diagnostic' => null];
-        } catch (Throwable $throwable) {
-            return ['readable' => false, 'diagnostic' => $this->unreadableRecords($throwable, $extension->getConnectionName(), 'packages.records-unreadable', 'Install state of non-core packages', 'extension')];
-        }
+        return [
+            'readable' => $failure === null,
+            'diagnostic' => $failure === null ? null : $this->unreadableRecords($failure, (new CapellExtension)->getConnectionName(), 'packages.records-unreadable', 'Install state of non-core packages', 'extension'),
+        ];
     }
 
     /**

@@ -277,6 +277,11 @@ trait ManagesPackages
         return $this->packages[$name];
     }
 
+    public function getExtensionRecordsReadFailure(): ?Throwable
+    {
+        return $this->extensionLifecycle()->readFailure(collect($this->packages));
+    }
+
     public function isPackageInstalled(string $name): bool
     {
         // A runtime failure can be recorded at any moment of a request, so it is never memoised.

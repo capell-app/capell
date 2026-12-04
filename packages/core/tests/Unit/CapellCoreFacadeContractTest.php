@@ -24,6 +24,7 @@ function capellCoreFacadeContract(): array
             'clearPackages' => '(): void',
             'forcePackageInstalled' => '(string $name, bool $installed = true): void',
             'getDependentInstalledPackages' => '(string $name): Illuminate\\Support\\Collection',
+            'getExtensionRecordsReadFailure' => '(): ?Throwable',
             'getInstalledExtensionNames' => '(): array',
             'getInstalledPackages' => '(): Illuminate\\Support\\Collection',
             'getMissingRequirements' => '(string $name): array',
