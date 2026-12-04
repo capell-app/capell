@@ -44,6 +44,8 @@ vendor/bin/pest packages/frontend/tests/Unit/Security/PublicHtmlSafetyInspectorT
 
 Use the [command index](commands.md) for a short grouped reference and [artisan commands](artisan-commands.md) when you need install option details.
 
+To test only what a change touches, run [`tooling/turbo-test`](../testing/turbo-test.md): it picks the Pest files for the changed paths and runs Pint and scoped PHPStan on them.
+
 ## Capell Artisan Commands
 
 Check the installed app first:
