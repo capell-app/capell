@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="/opt/homebrew/opt/php@8.4/bin:$PATH"
+exec python3 "$(dirname "$0")/turbo/runner.py" "$@"
