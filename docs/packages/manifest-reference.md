@@ -93,7 +93,10 @@ The **Required** column describes valid manifests. The **Default** column shows 
 checks for namespace ownership, contribution contracts, cache invalidation and
 other cross-field rules. Unknown fields in closed objects fail validation.
 Contribution objects remain open because their typed contracts consume additional
-metadata. Empty PHP arrays at known object positions are accepted as empty maps;
+metadata. The `commands`, `database`, `actions` and `performance` sections also
+accept extension metadata, matching Core's section validators and readers.
+`actions` accepts objects and arrays. Marketplace screenshot entries accept
+additional metadata such as `label` and `required`. Empty PHP arrays at known object positions are accepted as empty maps;
 JSON fixture validation preserves the distinction between objects and lists.
 
 - `commercial.privateDocsRequested` is required. `proposedLicense`,
@@ -116,8 +119,8 @@ JSON fixture validation preserves the distinction between objects and lists.
   `providerBucket` selects one of the manifest provider buckets.
 - `admin-resource` and `admin-page` contributions can declare `label`, a plain
   buyer-readable name such as `Entries` or `Delivery settings`.
-- A `scheduled-job` contribution can declare `command` or `name` together with
-  `frequency`, for example `"command": "example:refresh", "frequency": "hourly"`.
+- A `scheduled-job` contribution can declare optional `command`, `name` and
+  `frequency` metadata, for example `"command": "example:refresh", "frequency": "hourly"`.
   These describe the job; they do not register a Laravel schedule. The required
   `class` still implements `RunsScheduledExtensionJob`. Existing `schedule`
   metadata used by the extension test harness remains supported.

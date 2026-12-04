@@ -218,30 +218,6 @@
                                     "minLength": 1,
                                     "pattern": "\\S"
                                 }
-                            },
-                            "if": {
-                                "anyOf": [
-                                    {
-                                        "required": ["command"]
-                                    },
-                                    {
-                                        "required": ["name"]
-                                    },
-                                    {
-                                        "required": ["frequency"]
-                                    }
-                                ]
-                            },
-                            "then": {
-                                "required": ["frequency"],
-                                "anyOf": [
-                                    {
-                                        "required": ["command"]
-                                    },
-                                    {
-                                        "required": ["name"]
-                                    }
-                                ]
                             }
                         }
                     }
@@ -314,7 +290,6 @@
         },
         "database": {
             "type": "object",
-            "additionalProperties": false,
             "properties": {
                 "migrations": {
                     "type": "boolean"
@@ -330,7 +305,6 @@
         "commands": {
             "type": "object",
             "description": "Legacy artisan command names for package lifecycle phases. CLI-only: web-triggered installs reject legacy commands. New packages should declare `actions` instead.",
-            "additionalProperties": false,
             "properties": {
                 "install": {
                     "type": ["string", "null"]
@@ -371,7 +345,7 @@
             }
         },
         "actions": {
-            "type": "object",
+            "type": ["object", "array"],
             "description": "Package lifecycle Action class-strings implementing Capell\\Core\\Contracts\\PackageLifecycleAction. Preferred over `commands`, and required for web-triggered installs.",
             "properties": {
                 "install": {
@@ -386,8 +360,7 @@
                 "afterInstall": {
                     "type": ["string", "null"]
                 }
-            },
-            "additionalProperties": false
+            }
         },
         "contributionTraceability": {
             "oneOf": [
@@ -668,7 +641,6 @@
         },
         "performance": {
             "type": "object",
-            "additionalProperties": false,
             "required": [
                 "frontendRenderBudgetMs",
                 "adminQueryBudget",
@@ -853,7 +825,6 @@
                     "type": "array",
                     "items": {
                         "type": "object",
-                        "additionalProperties": false,
                         "required": ["path", "alt", "caption"],
                         "properties": {
                             "path": {

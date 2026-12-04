@@ -1,0 +1,314 @@
+{
+    "manifest-version": 3,
+    "name": "capell-app/payments",
+    "slug": "payments",
+    "displayName": "Payments",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "launchStatus": "preview",
+    "description": "Record Stripe and PayPal payments, refunds, disputes and paid downloads in the admin, with Stripe refunds issued by staff.",
+    "product": {
+        "group": "Capell Commerce",
+        "tier": "premium",
+        "bundle": "commerce"
+    },
+    "namespace": "Capell\\Payments",
+    "surfaces": ["admin", "frontend", "console"],
+    "dependencies": {
+        "requires": ["capell-app/admin", "capell-app/core"],
+        "supports": [
+            "capell-app/access-gate",
+            "capell-app/customer-portal",
+            "capell-app/privacy-center"
+        ],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [
+            "Capell\\Payments\\Providers\\MigrationMetadataServiceProvider"
+        ],
+        "install": [],
+        "runtime": ["Capell\\Payments\\Providers\\PaymentsServiceProvider"],
+        "admin": ["Capell\\Payments\\Providers\\AdminServiceProvider"],
+        "frontend": []
+    },
+    "contributes": [
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Payments\\Manifest\\PaymentCustomerResourceContribution",
+            "resourceClass": "Capell\\Payments\\Filament\\Resources\\Customers\\PaymentCustomerResource"
+        },
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Payments\\Manifest\\CheckoutSessionResourceContribution",
+            "resourceClass": "Capell\\Payments\\Filament\\Resources\\CheckoutSessions\\CheckoutSessionResource"
+        },
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Payments\\Manifest\\PaymentIntentResourceContribution",
+            "resourceClass": "Capell\\Payments\\Filament\\Resources\\PaymentIntents\\PaymentIntentResource"
+        },
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Payments\\Manifest\\SubscriptionResourceContribution",
+            "resourceClass": "Capell\\Payments\\Filament\\Resources\\Subscriptions\\SubscriptionResource"
+        },
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Payments\\Manifest\\PaymentRefundResourceContribution",
+            "resourceClass": "Capell\\Payments\\Filament\\Resources\\Refunds\\PaymentRefundResource"
+        },
+        {
+            "type": "admin-resource",
+            "class": "Capell\\Payments\\Manifest\\PaymentDisputeResourceContribution",
+            "resourceClass": "Capell\\Payments\\Filament\\Resources\\Disputes\\PaymentDisputeResource"
+        },
+        {
+            "type": "model",
+            "class": "Capell\\Payments\\Manifest\\PaymentsModelsContribution",
+            "modelClasses": [
+                "Capell\\Payments\\Models\\PaymentCustomer",
+                "Capell\\Payments\\Models\\CheckoutSession",
+                "Capell\\Payments\\Models\\PaymentIntent",
+                "Capell\\Payments\\Models\\Subscription",
+                "Capell\\Payments\\Models\\PaymentRefund",
+                "Capell\\Payments\\Models\\PaymentRefundOperation",
+                "Capell\\Payments\\Models\\PaymentDispute",
+                "Capell\\Payments\\Models\\PaymentDownloadEntitlement"
+            ]
+        },
+        {
+            "type": "route",
+            "class": "Capell\\Payments\\Manifest\\PaymentsFrontendRoutesContribution",
+            "routes": [
+                "capell-payments.paid-downloads.show",
+                "capell-payments.portal.billing",
+                "capell-payments.portal.history",
+                "capell-payments.stripe-webhook"
+            ]
+        },
+        {
+            "type": "setting",
+            "class": "Capell\\Payments\\Manifest\\PaymentsSettingsContribution",
+            "settingsClass": "Capell\\Payments\\Settings\\PaymentsSettings",
+            "settingsGroup": "payments",
+            "settingsSchema": "Capell\\Payments\\Filament\\Settings\\PaymentsSettingsSchema"
+        },
+        {
+            "type": "health-check",
+            "class": "Capell\\Payments\\Manifest\\PaymentsHealthContribution",
+            "checkClass": "Capell\\Payments\\Health\\PaymentsHealthCheck"
+        },
+        {
+            "type": "admin-page",
+            "class": "Capell\\Payments\\Manifest\\PaymentsClusterContribution",
+            "pageClass": "Capell\\Payments\\Filament\\Clusters\\PaymentsCluster",
+            "labelKey": "capell-payments::cluster.label"
+        }
+    ],
+    "database": {
+        "migrations": true,
+        "settings": true,
+        "requiredTables": [
+            "payment_customers",
+            "payment_checkout_sessions",
+            "payment_intents",
+            "payment_subscriptions",
+            "payment_refunds",
+            "payment_refund_operations",
+            "payment_disputes",
+            "payment_download_entitlements"
+        ],
+        "protectedTables": [
+            "payment_customers",
+            "payment_checkout_sessions",
+            "payment_intents",
+            "payment_subscriptions",
+            "payment_refunds",
+            "payment_refund_operations",
+            "payment_disputes",
+            "payment_download_entitlements"
+        ]
+    },
+    "commands": {
+        "install": null,
+        "setup": null,
+        "demo": null,
+        "doctor": null
+    },
+    "actions": {
+        "checkout": "Capell\\Payments\\Actions\\CreateCheckoutSessionAction",
+        "billingPortal": "Capell\\Payments\\Actions\\CreateBillingPortalSessionAction",
+        "paidDownloadUrl": "Capell\\Payments\\Actions\\CreatePaidDownloadUrlAction",
+        "subscriptionEntitlement": "Capell\\Payments\\Actions\\ResolveSubscriptionEntitlementAction"
+    },
+    "settings": ["Capell\\Payments\\Settings\\PaymentsSettings"],
+    "permissions": [
+        "View:PaymentCustomer",
+        "View:CheckoutSession",
+        "View:PaymentIntent",
+        "Refund:PaymentIntent",
+        "View:Subscription",
+        "View:PaymentRefund",
+        "View:PaymentDispute"
+    ],
+    "capabilities": ["refund-records"],
+    "security": {
+        "riskTier": "critical",
+        "publicSurface": {
+            "routeNames": [
+                "GET /capell/payments/downloads/{entitlement} (capell-payments.paid-downloads.show)",
+                "GET /capell/payments/paypal/return (capell-payments.paypal-return)",
+                "GET /capell/payments/portal/billing (capell-payments.portal.billing)",
+                "GET /capell/payments/portal/history (capell-payments.portal.history)",
+                "POST /capell/payments/paypal/webhook (capell-payments.paypal-webhook)",
+                "POST /capell/payments/stripe/webhook (capell-payments.stripe-webhook)"
+            ],
+            "auth": "mixed",
+            "csrfExemptRoutes": [
+                "POST /capell/payments/paypal/webhook (capell-payments.paypal-webhook)",
+                "POST /capell/payments/stripe/webhook (capell-payments.stripe-webhook)"
+            ],
+            "signedRoutes": [
+                "GET /capell/payments/downloads/{entitlement} (capell-payments.paid-downloads.show)"
+            ],
+            "tokenizedRoutes": [],
+            "webhookRoutes": [
+                "POST /capell/payments/paypal/webhook (capell-payments.paypal-webhook)",
+                "POST /capell/payments/stripe/webhook (capell-payments.stripe-webhook)"
+            ],
+            "throttledRoutes": [
+                "POST /capell/payments/paypal/webhook (capell-payments.paypal-webhook)",
+                "POST /capell/payments/stripe/webhook (capell-payments.stripe-webhook)"
+            ]
+        },
+        "sensitiveData": {
+            "encryptedFields": [
+                "Capell\\Payments\\Models\\CheckoutSession::$provider_payload",
+                "Capell\\Payments\\Models\\PaymentCustomer::$email",
+                "Capell\\Payments\\Models\\PaymentCustomer::$provider_payload",
+                "Capell\\Payments\\Models\\PaymentDispute::$provider_payload",
+                "Capell\\Payments\\Models\\PaymentDownloadEntitlement::$email",
+                "Capell\\Payments\\Models\\PaymentIntent::$provider_payload",
+                "Capell\\Payments\\Models\\PaymentRefund::$provider_payload",
+                "Capell\\Payments\\Models\\Subscription::$provider_payload"
+            ],
+            "hashedTokenFields": [
+                "payment_webhook_events.signature_header_hash"
+            ],
+            "redactedOutputClasses": [
+                "Capell\\Payments\\Actions\\RedactPaymentErrorMessageAction"
+            ],
+            "plaintextJustifications": []
+        },
+        "publicOutput": {
+            "cacheSafe": false,
+            "forbidAuthoringSurface": true,
+            "forbidSecrets": true,
+            "forbidPublicBladeQueries": true
+        },
+        "externalHttpClients": {
+            "requiresTimeouts": true,
+            "requiresSecretRedaction": true,
+            "clients": [
+                "Capell\\Payments\\Actions\\CreateBillingPortalSessionAction",
+                "Capell\\Payments\\Actions\\IssuePaymentRefundAction",
+                "Capell\\Payments\\Filament\\Resources\\PaymentIntents\\PaymentIntentResource",
+                "Capell\\Payments\\Support\\Gateways\\PayPalPaymentGateway",
+                "Capell\\Payments\\Support\\Gateways\\StripePaymentGateway"
+            ]
+        },
+        "adminSurface": {
+            "authorization": "permissions",
+            "permissions": [
+                "View:PaymentCustomer",
+                "View:CheckoutSession",
+                "View:PaymentIntent",
+                "Refund:PaymentIntent",
+                "View:Subscription",
+                "View:PaymentRefund",
+                "View:PaymentDispute"
+            ]
+        },
+        "manual": {
+            "description": "Declared, unverified: these routes check their signature or token inside their own code. The declaration is reviewed in the Capell packages repository; it is not verified from the route middleware and never counts as a signed or tokenized route.",
+            "signedRoutes": [
+                "POST /capell/payments/paypal/webhook (capell-payments.paypal-webhook)",
+                "POST /capell/payments/stripe/webhook (capell-payments.stripe-webhook)"
+            ]
+        }
+    },
+    "performance": {
+        "frontendRenderBudgetMs": 0,
+        "adminQueryBudget": 40,
+        "cacheTags": ["payments"],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": ["site", "customer"],
+            "sensitiveOutput": true,
+            "invalidationSources": [],
+            "queueInvalidation": false
+        }
+    },
+    "healthChecks": [
+        {
+            "key": "payments.package-health",
+            "label": "Payments models, migrations, and gateway configuration are discoverable.",
+            "class": "Capell\\Payments\\Health\\PaymentsHealthCheck",
+            "severity": "critical",
+            "surface": "admin"
+        }
+    ],
+    "commercial": {
+        "proposedLicense": "paid",
+        "requestedCertification": "first-party",
+        "supportPolicy": "priority",
+        "privateDocsRequested": true
+    },
+    "marketplace": {
+        "summary": "See Stripe and PayPal payments, refunds and disputes in the admin, deliver paid downloads and refund Stripe payments.",
+        "description": "Keep a record of site payments taken through Stripe and PayPal. Browse customers, checkouts, payments, refunds and disputes in the admin, give buyers time-limited access to paid downloads, and refund Stripe payments with a confirmation of the amount.",
+        "problem": "Site payments and Stripe or PayPal activity are hard to reconcile.",
+        "outcome": "Payments, refunds and disputes sit in one set of admin lists.",
+        "faq": [
+            {
+                "question": "Do card details pass through my site?",
+                "answer": "No, buyers pay on Stripe's or PayPal's own page, so card details never reach your site. Capell sends the amount, currency, item names and descriptions, return addresses, its own payment references and any details your developer's code adds. Stripe also gets the buyer's email when one is given."
+            },
+            {
+                "question": "What do I need before I can take a payment?",
+                "answer": "Your Stripe or PayPal keys. A developer's code or a Form Builder payment field starts each checkout, and background jobs, which your developer or host keeps running, record the results Stripe and PayPal send back."
+            },
+            {
+                "question": "Can staff refund a payment from the admin?",
+                "answer": "Staff with the Refund permission can refund a Stripe payment, entering an amount or leaving it blank for the remaining balance. PayPal refunds are made in PayPal. The Refunds list shows each refund once the payment service confirms it."
+            },
+            {
+                "question": "What happens to a paid download if the payment is refunded?",
+                "answer": "Access is withdrawn when the payment is fully refunded, fails after completing, or is under an open or lost dispute. A partial refund leaves access in place."
+            }
+        ],
+        "screenshots": [
+            {
+                "path": "docs/screenshots/payments-checkout-sessions.png",
+                "alt": "Checkout Sessions list with one complete one-off payment of GBP 45.00 showing status, mode, total and completion time.",
+                "caption": "Each checkout appears with its amount, status and the time it completed."
+            },
+            {
+                "path": "docs/screenshots/payments-customer-portal.png",
+                "alt": "Customer portal billing page with cards for a Growth plan, a recent payment and a paid download, each with a button.",
+                "caption": "With Customer Portal installed, customers find their payments and download links in their account."
+            },
+            {
+                "path": "docs/screenshots/payments-form-builder-checkout.png",
+                "alt": "Page headed Form Builder checkout, saying a form sends visitors to Stripe Checkout, above cards for a plan and a download.",
+                "caption": "The page text describes a form that sends donors to Stripe, though no form is shown."
+            }
+        ],
+        "categories": ["commerce", "integrations"]
+    },
+    "contributionTraceability": {
+        "deferredContributions": []
+    }
+}

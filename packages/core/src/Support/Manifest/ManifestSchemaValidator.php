@@ -28,7 +28,7 @@ final class ManifestSchemaValidator
 
         $this->schemaObject = json_decode($json, flags: JSON_THROW_ON_ERROR);
         $this->schema = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
-        $this->validator = new CompliantValidator;
+        $this->validator = new CompliantValidator(max_errors: PHP_INT_MAX, stop_at_first_error: false);
     }
 
     /** @param array<string, mixed> $data */
@@ -49,14 +49,21 @@ final class ManifestSchemaValidator
             return;
         }
 
-        while ($error->subErrors() !== []) {
-            $error = $error->subErrors()[0];
+        /** @var array<string, list<string>> $errors */
+        $errors = (new ErrorFormatter)->formatKeyed(
+            $error,
+            key_formatter: static fn (ValidationError $error): string => implode('.', $error->data()->fullPath()) ?: 'manifest',
+        );
+        $messages = [];
+        foreach ($errors as $path => $reasons) {
+            foreach ($reasons as $reason) {
+                $messages[] = $path . ': ' . $reason;
+            }
         }
 
-        $path = implode('.', $error->data()->fullPath());
-        throw InvalidManifestException::invalidField(
-            $path !== '' ? $path : 'manifest',
-            (new ErrorFormatter)->formatErrorMessage($error),
+        throw new InvalidManifestException(
+            'Capell manifest has invalid fields: ' . implode('; ', $messages),
+            array_key_first($errors),
         );
     }
 

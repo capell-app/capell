@@ -1,0 +1,142 @@
+{
+    "manifest-version": 3,
+    "name": "capell-app/admin-help",
+    "slug": "admin-help",
+    "displayName": "Admin Help",
+    "kind": "package",
+    "capellApiVersion": "^1.0",
+    "version": "1.0.0",
+    "launchStatus": "preview",
+    "description": "A collapsed Help for this screen note above the page content, with plain-language answers and a glossary for the screen you are on.",
+    "product": {
+        "group": "Capell Essentials",
+        "tier": "free",
+        "bundle": "foundation"
+    },
+    "namespace": "Capell\\AdminHelp",
+    "surfaces": ["admin"],
+    "dependencies": {
+        "requires": ["capell-app/admin", "capell-app/core"],
+        "supports": [],
+        "conflicts": []
+    },
+    "providers": {
+        "metadata": [],
+        "install": [],
+        "runtime": [],
+        "admin": ["Capell\\AdminHelp\\Providers\\AdminHelpServiceProvider"],
+        "frontend": []
+    },
+    "contributes": [],
+    "contributionTraceability": {
+        "deferredContributions": []
+    },
+    "database": {
+        "migrations": false,
+        "settings": false,
+        "requiredTables": []
+    },
+    "commands": {
+        "install": null,
+        "setup": null,
+        "demo": null,
+        "doctor": null
+    },
+    "actions": [],
+    "settings": [],
+    "permissions": [],
+    "capabilities": [],
+    "security": {
+        "riskTier": "low",
+        "publicSurface": {
+            "routeNames": [],
+            "auth": "none",
+            "csrfExemptRoutes": [],
+            "signedRoutes": [],
+            "tokenizedRoutes": [],
+            "webhookRoutes": [],
+            "throttledRoutes": []
+        },
+        "sensitiveData": {
+            "encryptedFields": [],
+            "hashedTokenFields": [],
+            "redactedOutputClasses": [],
+            "plaintextJustifications": []
+        },
+        "publicOutput": {
+            "cacheSafe": true,
+            "forbidAuthoringSurface": true,
+            "forbidSecrets": true,
+            "forbidPublicBladeQueries": true
+        },
+        "externalHttpClients": {
+            "requiresTimeouts": false,
+            "requiresSecretRedaction": false,
+            "clients": []
+        },
+        "adminSurface": {
+            "authorization": "panel-auth",
+            "permissions": []
+        }
+    },
+    "performance": {
+        "frontendRenderBudgetMs": 0,
+        "adminQueryBudget": 10,
+        "cacheTags": [],
+        "cacheSafety": {
+            "cacheable": false,
+            "variesBy": [],
+            "sensitiveOutput": false,
+            "invalidationSources": [],
+            "queueInvalidation": false
+        }
+    },
+    "healthChecks": [
+        {
+            "key": "admin-help.package-health",
+            "label": "Admin Help screen help is registered and translated for the built-in admin screens.",
+            "class": "Capell\\AdminHelp\\Health\\AdminHelpHealthCheck",
+            "severity": "important",
+            "surface": "admin"
+        }
+    ],
+    "commercial": {
+        "proposedLicense": "free",
+        "requestedCertification": "first-party",
+        "supportPolicy": "capell-first-party",
+        "privateDocsRequested": false
+    },
+    "marketplace": {
+        "summary": "Give editors a collapsed help note on each admin screen, with answers for the screen they are on.",
+        "description": "Adds one collapsed note headed Help for this screen above the page content. Show help opens it in place with what the screen is for, what to do next, answers to common questions and a short list of plain words used across the admin. The note only appears on screens that have help written for them, and other packages can add their own answers.",
+        "problem": "New editors get stuck on an admin screen and ask someone instead of finding the answer.",
+        "outcome": "Editors open the note on the screen they are on and read short answers without leaving the page.",
+        "faq": [
+            {
+                "question": "Does Capell show these help notes without this package?",
+                "answer": "No. Nothing appears until you install Admin Help, and a site without it looks exactly as it did before."
+            },
+            {
+                "question": "Does the help note stay open once someone has read it?",
+                "answer": "No. It starts closed each time a screen loads, showing only its heading and a Show help link. Opening it does not change anything for other people."
+            },
+            {
+                "question": "Can I edit the help text from the admin?",
+                "answer": "No. There is no screen for editing it. The wording comes with Capell, and other packages can add help for their own screens."
+            }
+        ],
+        "screenshots": [
+            {
+                "path": "docs/screenshots/admin-help-collapsed.png",
+                "alt": "The Pages screen with a collapsed \"Help for this screen\" panel above the page list",
+                "caption": "Every admin screen carries a help panel that stays out of the way until someone opens it."
+            },
+            {
+                "path": "docs/screenshots/admin-help-expanded.png",
+                "alt": "The Help for this screen panel open on the Pages screen, with next steps, questions and plain terms",
+                "caption": "Open the panel for what to do next, common questions and the words that screen uses."
+            }
+        ],
+        "categories": ["admin", "foundation", "editor-productivity"]
+    }
+}

@@ -34,13 +34,12 @@ it('rejects schema violations that would otherwise be silently coerced or ignore
 })->with([
     'boolean selection' => ['defaultSelected', 'yes'],
     'integer ordering' => ['order', 'first'],
-    'unknown performance field' => ['performance.typo', 10],
+    'invalid performance tags' => ['performance.cacheTags', [10]],
     'invalid optional budget' => ['performance.cssSizeBudgetBytes', -1],
     'unknown security field' => ['security.publicOutput.typo', true],
     'uninstall declaration' => ['uninstall.dataBehaviour', 'sometimes'],
     'admin label' => ['contributes', [['type' => 'admin-page', 'class' => 'Vendor\\Package\\Settings', 'label' => 123]]],
-    'schedule without frequency' => ['contributes', [['type' => 'scheduled-job', 'class' => 'Vendor\\Package\\Job', 'command' => 'example:run']]],
-    'frequency without identity' => ['contributes', [['type' => 'scheduled-job', 'class' => 'Vendor\\Package\\Job', 'frequency' => 'daily']]],
+    'invalid schedule frequency' => ['contributes', [['type' => 'scheduled-job', 'class' => 'Vendor\\Package\\Job', 'frequency' => 123]]],
 ]);
 
 it('preserves buyer-facing contribution and uninstall declarations when hydrating manifests', function (): void {
