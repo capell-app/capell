@@ -77,6 +77,8 @@ jobs:
         run: python3 -B tests/Shell/test_premerge_hint.py
       - name: Test that changed-file Rector runs without PHP_BINARY
         run: bash tests/Shell/rector-changed-php-binary.sh
+      - name: Test that a turbo push scans secrets before the push and defers only slow checks
+        run: bash tests/Shell/turbo-push.sh
       - name: Test that the required PHP Quality check fails an uncovered custom Filament action
         run: python3 -B tests/Shell/test_action_screenshot_merge_gate.py
       # Commit-time guards can be skipped (--no-verify, or an amend that staged
