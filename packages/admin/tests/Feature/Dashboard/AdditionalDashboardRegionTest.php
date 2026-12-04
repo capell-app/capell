@@ -22,8 +22,9 @@ use Livewire\Livewire;
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
-    test()->actingAsAdmin();
-    Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.enabled', false);
+    test()->actingAsAdmin(['id' => 4007]);
+    Site::factory()->createOne(['id' => 1009]);
     app()->instance(DashboardFilamentWidgetRegistry::class, new DashboardFilamentWidgetRegistry);
     app()->forgetInstance(CapellAdminManager::class);
     CapellAdmin::clearResolvedInstance(CapellAdminManager::class);
