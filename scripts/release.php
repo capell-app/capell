@@ -115,7 +115,12 @@ try {
         exit(0);
     }
     if ($command === 'verify') {
-        $engine->verify($plan, $path);
+        // Report every tenth package and the last, so the verification of a long plan is never silent.
+        $engine->verify($plan, $path, static function (int $checked, int $total, string $name): void {
+            if ($checked % 10 === 0 || $checked === $total) {
+                fwrite(STDERR, sprintf("verify: %d of %d packages checked (last %s)\n", $checked, $total, $name));
+            }
+        });
         $engine->verifyAggregateTag($plan);
         echo "Remote release verified.\n";
         exit(0);

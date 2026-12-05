@@ -429,6 +429,59 @@ it('verify rejects remote main drift', function (): void {
     @unlink($path . '.state.json');
 });
 
+it('verify lists the source tags once for the whole plan and reports progress per package', function (): void {
+    $sha = str_repeat('a', 40);
+    $tree = str_repeat('b', 40);
+    $split = str_repeat('c', 40);
+    $tag = str_repeat('d', 40);
+    $runner = new class($sha, $tree, $tag, $split) implements CommandRunner
+    {
+        public int $sourceListings = 0;
+
+        public bool $adminTagged = true;
+
+        public function __construct(private readonly string $sha, private readonly string $tree, private readonly string $tag, private readonly string $split) {}
+
+        /** @param list<string> $command */
+        public function run(array $command, ?string $workingDirectory = null): array
+        {
+            $text = implode(' ', $command);
+            if (str_contains($text, 'ls-remote')) {
+                $this->sourceListings++;
+            }
+
+            return ['output' => match (true) {
+                str_contains($text, 'status') => '',
+                str_contains($text, 'rev-parse HEAD') => $this->sha,
+                str_contains($text, ':packages/') => $this->tree,
+                str_contains($text, 'isPrerelease') => 'false',
+                str_contains($text, 'git/ref/tags') => $this->tag,
+                str_contains($text, 'git/ref/heads/main') => $this->split,
+                str_contains($text, 'ls-remote') => ($this->adminTagged ? sprintf("%s\trefs/tags/admin/v1.0.0\n", $this->sha) : '') . sprintf("%s\trefs/tags/core/v1.0.0\n", $this->sha),
+                default => 'ok',
+            }, 'exitCode' => 0];
+        }
+    };
+    $plan = twoPackageReleasePlan($sha, ['capell-app/core' => $tree, 'capell-app/admin' => $tree]);
+    $path = tempnam(sys_get_temp_dir(), 'plan-');
+    $entry = ['tag_sha' => $tag, 'split_sha' => $split];
+    file_put_contents($path . '.state.json', json_encode(['packages' => ['capell-app/core' => $entry, 'capell-app/admin' => $entry]], JSON_THROW_ON_ERROR));
+    $reported = [];
+
+    new ReleaseEngine(releaseEngineRootForPlan($plan), $runner)->verify($plan, $path, function (int $checked, int $total, string $name) use (&$reported): void {
+        $reported[] = [$checked, $total, $name];
+    });
+
+    expect($runner->sourceListings)->toBe(1)
+        ->and($reported)->toBe([[1, 2, 'capell-app/core'], [2, 2, 'capell-app/admin']]);
+
+    $runner->adminTagged = false;
+    expect(fn () => new ReleaseEngine(releaseEngineRootForPlan($plan), $runner)->verify($plan, $path))
+        ->toThrow(ReleaseException::class, 'Source tag drift for capell-app/admin.');
+    @unlink($path);
+    @unlink($path . '.state.json');
+});
+
 it('verifies source tags against the declared source checkout origin', function (): void {
     $sha = str_repeat('a', 40);
     $tree = str_repeat('b', 40);
