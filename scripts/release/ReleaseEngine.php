@@ -57,6 +57,7 @@ declare(strict_types=1);
 
 namespace Capell\Release;
 
+use Closure;
 use RuntimeException;
 
 // LOCKSTEP-BEGIN command-runner
@@ -741,14 +742,21 @@ final class ReleaseEngine
     // LOCKSTEP-END publish
 
     // LOCKSTEP-BEGIN verify
-    /** @param array<string, mixed> $plan */
-    public function verify(array $plan, string $planPath): void
+    /**
+     * @param  array<string, mixed>  $plan
+     * @param  (Closure(int, int, string): void)|null  $progress  told after each package: checked, total, name
+     */
+    public function verify(array $plan, string $planPath, ?Closure $progress = null): void
     {
         (new PlanValidator)->validate($plan);
         PlanValidator::assertDeclaredRepositories($plan, $this->releaseDefinitions());
         $this->assertExactSource($plan);
         $statePath = $planPath . '.state.json';
         $state = is_file($statePath) ? json_decode((string) file_get_contents($statePath), true, 512, JSON_THROW_ON_ERROR) : [];
+        // One listing of origin's tags serves every package's source tag, instead of one ls-remote each.
+        $sourceTags = $this->remoteSourceTags();
+        $total = count($plan['packages']);
+        $checked = 0;
         foreach ($plan['packages'] as $package) {
             $tag = 'v' . $package['proposed_version'];
             $repository = $package['split_repository'];
@@ -768,12 +776,13 @@ final class ReleaseEngine
                 throw new ReleaseException(sprintf('Remote main drift for %s.', $package['name']));
             }
 
-            $sourceLine = $this->required(
-                ['git', 'ls-remote', '--tags', 'origin', 'refs/tags/' . $package['source_tag']],
-                $this->root,
-            );
-            if (! str_starts_with($sourceLine, $plan['source']['commit'])) {
+            $sourceSha = $sourceTags['refs/tags/' . $package['source_tag']] ?? '';
+            if ($sourceSha === '' || ! str_starts_with($sourceSha, $plan['source']['commit'])) {
                 throw new ReleaseException(sprintf('Source tag drift for %s.', $package['name']));
+            }
+
+            if ($progress instanceof Closure) {
+                $progress(++$checked, $total, $package['name']);
             }
         }
     }
@@ -877,6 +886,20 @@ final class ReleaseEngine
 
             LockstepFloor::assertManifest($manifest, $package['name'], $knownNames, $package['proposed_version']);
         }
+    }
+
+    /** @return array<string, string> each tag ref on origin and the object it names, unpeeled */
+    private function remoteSourceTags(): array
+    {
+        $tags = [];
+        foreach (explode("\n", $this->required(['git', 'ls-remote', '--tags', 'origin'], $this->root)) as $line) {
+            $fields = explode("\t", trim($line), 2);
+            if (count($fields) === 2 && ! isset($tags[$fields[1]])) {
+                $tags[$fields[1]] = $fields[0];
+            }
+        }
+
+        return $tags;
     }
 
     /** @param array<string, mixed> $plan */
