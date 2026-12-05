@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Security\ResolveCspHashSourcesAction;
 use Capell\Core\Data\Rendering\FrontendResourceContextData;
 use Capell\Core\Data\Rendering\FrontendRuntimeManifestData;
 use Capell\Core\Enums\Rendering\RenderingStrategyEnum;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Security\CspHashSource;
 use Capell\Frontend\Support\Assets\ActivityBeaconResourceContributor;
 use Illuminate\Http\Request;
 
@@ -45,3 +47,18 @@ it('puts no beacon in a page that disables visit logging or has no page', functi
     expect(activityBeaconContributionsForTest($page, 'Mozilla/5.0'))->toBe([])
         ->and(activityBeaconContributionsForTest(null, 'Mozilla/5.0'))->toBe([]);
 });
+
+it('offers a CSP hash that authorises the beacon exactly as a cached page carries it', function (bool $firstPartyCounter): void {
+    // Cached pages are served without PHP, so a strict policy can only accept the inline beacon by
+    // the hash of its exact bytes; a missing hash blocks page-view counting once CSP is enforced.
+    config()->set('capell.privacy.first_party_counter', $firstPartyCounter);
+    $contributions = activityBeaconContributionsForTest(Page::factory()->createOne(), 'Mozilla/5.0');
+
+    $hashes = ResolveCspHashSourcesAction::run()->script;
+
+    expect($contributions)->toHaveCount(1)
+        ->and($hashes)->toContain(CspHashSource::forContent($contributions[0]->resource->source->content));
+})->with([
+    'with the first-party counter' => true,
+    'without the first-party counter' => false,
+]);
