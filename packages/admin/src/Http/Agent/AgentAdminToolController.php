@@ -8,6 +8,7 @@ use Capell\Admin\Support\Agent\AgentAdminAuthorization;
 use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Data\Agent\AgentToolDefinitionData;
+use Capell\Core\Support\Agent\AgentSchema;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -27,7 +28,7 @@ final readonly class AgentAdminToolController
         $siteId = $this->siteId($request, $user);
 
         return response()->json([
-            'capellAgentSchema' => 1,
+            'capellAgentSchema' => AgentSchema::VERSION,
             'tools' => array_map(static fn (AgentToolDefinitionData $definition): array => $definition->toArray(), $this->tools->definitions($user, $siteId)),
         ]);
     }

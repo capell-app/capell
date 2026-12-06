@@ -7,6 +7,7 @@ namespace Capell\Frontend\Http\Controllers\Agent;
 use Capell\Core\Actions\Agent\BrowsePublicSiteMapAction;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Agent\AgentSchema;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -24,10 +25,6 @@ final class NavigationController
         // older rules) restarts at the first page.
         $results = BrowsePublicSiteMapAction::run($domain->site, $domain->language, (int) ($input['page'] ?? 1), is_string($input['cursor'] ?? null) ? $input['cursor'] : null);
 
-        return response()->json([
-            'capellAgentSchema' => 1,
-            'data' => $results->items(),
-            'links' => ['next' => $results->nextPageUrl(), 'previous' => $results->previousPageUrl()],
-        ]);
+        return response()->json(AgentSchema::envelope($results->items(), $results->nextPageUrl(), $results->previousPageUrl()));
     }
 }

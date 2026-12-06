@@ -8,6 +8,7 @@ use Capell\Core\Data\Agent\AgentToolBindingData;
 use Capell\Core\Data\Agent\AgentToolDefinitionData;
 use Capell\Core\Enums\Agent\AgentToolBindingType;
 use Capell\Core\Enums\Agent\AgentToolEffect;
+use Capell\Core\Support\Agent\AgentSchema;
 use Capell\Core\Support\Agent\AgentToolRegistry;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -73,7 +74,7 @@ final class BuildAgentToolManifestAction
             $tools[] = $public;
         }
 
-        return ['capellAgentSchema' => 1, 'tools' => $tools, 'messages' => ['confirmForm' => __('capell-core::agent.confirm_form')]];
+        return ['capellAgentSchema' => AgentSchema::VERSION, 'tools' => $tools, 'messages' => ['confirmForm' => __('capell-core::agent.confirm_form')]];
     }
 
     /**
