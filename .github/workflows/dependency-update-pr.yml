@@ -160,7 +160,16 @@ jobs:
               }
             }
 
-            const main = (await github.rest.repos.getBranch({ owner, repo, branch: 'main' })).data.commit;
+            // A proposal a person closed without merging declines that release.
+            const closed = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'closed', head: `${owner}:${plan.branch}`, per_page: 100 });
+            for (const pull of closed.filter(candidate => !candidate.merged_at)) {
+              const { data: issue } = await github.rest.issues.get({ owner, repo, issue_number: pull.number });
+              if (issue.closed_by?.login !== process.env.BOT_LOGIN) {
+                core.info(`#${pull.number} declined ${plan.branch}; it is not proposed again.`);
+                return;
+              }
+            }
+
             for (const pull of family) {
               const retired = await retire(pull, pull === current
                 ? 'Closing: `composer.lock` on `main` has changed since this branch was made. A fresh pull request replaces it.'
@@ -168,15 +177,29 @@ jobs:
               if (pull === current && !retired) return;
             }
 
+            // A branch left without an open pull request is replaced only if the bot made it.
+            const stale = await github.rest.git.getRef({ owner, repo, ref: `heads/${plan.branch}` })
+              .then(response => response.data, error => { if (error.status === 404) return null; throw error; });
+            if (stale) {
+              const { data: head } = await github.rest.repos.getCommit({ owner, repo, ref: stale.object.sha });
+              if (head.author?.login !== process.env.BOT_LOGIN) {
+                core.warning(`${plan.branch} exists with commits from someone else, so it is left alone.`);
+                return;
+              }
+              await github.rest.git.deleteRef({ owner, repo, ref: `heads/${plan.branch}` });
+            }
+
             const lock = fs.readFileSync(`${process.env.PLAN_DIR}/composer.lock`).toString('base64');
             const blob = await github.rest.git.createBlob({ owner, repo, content: lock, encoding: 'base64' });
             if (blob.data.sha !== plan.lock_blob_sha) throw new Error('The uploaded lock does not match the plan.');
+            // Build on the commit the resolve job read, so the proposal changes nothing but its lock.
+            const base = (await github.rest.git.getCommit({ owner, repo, commit_sha: context.sha })).data;
             const tree = await github.rest.git.createTree({
-              owner, repo, base_tree: main.commit.tree.sha,
+              owner, repo, base_tree: base.tree.sha,
               tree: [{ path: 'composer.lock', mode: '100644', type: 'blob', sha: blob.data.sha }],
             });
             const commit = await github.rest.git.createCommit({
-              owner, repo, message: plan.title, tree: tree.data.sha, parents: [main.sha],
+              owner, repo, message: plan.title, tree: tree.data.sha, parents: [context.sha],
             });
             await github.rest.git.createRef({ owner, repo, ref: `refs/heads/${plan.branch}`, sha: commit.data.sha });
             const pull = await github.rest.pulls.create({

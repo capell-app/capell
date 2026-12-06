@@ -62,13 +62,16 @@ jobs:
           # Release-plan tests read immutable trees from earlier commits.
           fetch-depth: 0
           persist-credentials: false
+      # Only locked installs are cached. Update Pest shards saves under the same key, so
+      # it installs the lock too; a cache filled by an update would bring the newest
+      # releases back into pull requests.
       - name: Cache Dependencies PHP
         id: php-cache
         if: ${{ !inputs.fresh-dependencies }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
-          key: dependencies-php-${{ matrix.php }}-laravel-${{ matrix.laravel }}-testbench-${{ matrix.testbench }}-${{ matrix.db }}-${{ hashFiles('composer.json', 'composer.lock', '.github/workflows/test-fast-pr.yml') }}
+          key: locked-dependencies-php-${{ matrix.php }}-laravel-${{ matrix.laravel }}-testbench-${{ matrix.testbench }}-${{ matrix.db }}-${{ hashFiles('composer.json', 'composer.lock', '.github/workflows/test-fast-pr.yml') }}
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2

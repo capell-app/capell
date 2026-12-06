@@ -39,7 +39,13 @@ const proposal = (number, ref, authors = [BOT]) => ({
 
 async function run(
     plan,
-    { pulls = [], branchLockSha = null, blobSha = lockSha } = {},
+    {
+        pulls = [],
+        closed = [],
+        staleBranchAuthor = null,
+        branchLockSha = null,
+        blobSha = lockSha,
+    } = {},
 ) {
     const directory = fs.mkdtempSync(
         path.join(os.tmpdir(), 'dependency-update-'),
@@ -59,7 +65,12 @@ async function run(
         paginate: async (method, args) => method(args),
         rest: {
             pulls: {
-                list: async () => pulls,
+                list: async ({ state, head }) =>
+                    state === 'closed'
+                        ? closed.filter(
+                              (pull) => `capell-app:${pull.head.ref}` === head,
+                          )
+                        : pulls,
                 listCommits: async ({ pull_number }) =>
                     pulls
                         .find((pull) => pull.number === pull_number)
@@ -78,20 +89,38 @@ async function run(
             issues: {
                 createComment: record('comment'),
                 addLabels: record('label'),
-            },
-            repos: {
-                getContent: async () => ({ data: { sha: branchLockSha } }),
-                getBranch: async () => ({
+                get: async ({ issue_number }) => ({
                     data: {
-                        commit: {
-                            sha: 'main-sha',
-                            commit: { tree: { sha: 'main-tree' } },
+                        closed_by: {
+                            login: closed.find(
+                                (pull) => pull.number === issue_number,
+                            ).closedBy,
                         },
                     },
                 }),
             },
+            repos: {
+                getContent: async () => ({ data: { sha: branchLockSha } }),
+                getCommit: async () => ({
+                    data: { author: { login: staleBranchAuthor } },
+                }),
+            },
             git: {
                 deleteRef: record('delete'),
+                getRef: async ({ ref }) => {
+                    if (staleBranchAuthor === null) {
+                        throw Object.assign(new Error('Not Found'), {
+                            status: 404,
+                        })
+                    }
+                    return { data: { ref, object: { sha: 'stale-sha' } } }
+                },
+                getCommit: async ({ commit_sha }) => ({
+                    data: {
+                        sha: commit_sha,
+                        tree: { sha: `${commit_sha}-tree` },
+                    },
+                }),
                 createBlob: async () => ({ data: { sha: blobSha } }),
                 createTree: async (args) => {
                     calls.push(['tree', args])
@@ -122,7 +151,7 @@ async function run(
     try {
         await execute(
             github,
-            { repo: { owner: 'capell-app', repo: 'capell' } },
+            { repo: { owner: 'capell-app', repo: 'capell' }, sha: 'run-sha' },
             core,
             getOctokit,
             require,
@@ -156,7 +185,9 @@ const plan = {
         'dispatch',
     ])
     assert.deepEqual(fresh.calls[2][1].ref, 'refs/heads/deps/filament-5.12.5')
-    assert.deepEqual(fresh.calls[1][1].parents, ['main-sha'])
+    // Built on the commit the resolve job read, not on whatever main is now.
+    assert.deepEqual(fresh.calls[0][1].base_tree, 'run-sha-tree')
+    assert.deepEqual(fresh.calls[1][1].parents, ['run-sha'])
     assert.deepEqual(fresh.calls[4][1].labels, ['dependencies'])
     assert.deepEqual(fresh.calls[5], [
         'dispatch',
@@ -196,7 +227,7 @@ const plan = {
     assert.equal(superseded.calls[2][1].ref, 'heads/deps/filament-5.12.4')
 
     const fixed = await run(plan, {
-        pulls: [proposal(7, 'deps/filament-5.12.5', [BOT, 'howdu'])],
+        pulls: [proposal(7, 'deps/filament-5.12.5', [BOT, 'a-developer'])],
         branchLockSha: 'stale',
     })
     assert.deepEqual(
@@ -216,7 +247,35 @@ const plan = {
     assert.match(String(mismatched.error), /does not match the plan/)
     assert.equal(mismatched.names.includes('ref'), false)
 
-    console.log('dependency-update-pr proposer: 6 scenarios passed')
+    const declined = await run(plan, {
+        closed: [
+            { ...proposal(5, 'deps/filament-5.12.5'), closedBy: 'a-developer' },
+        ],
+        staleBranchAuthor: BOT,
+    })
+    assert.deepEqual(
+        declined.calls,
+        [],
+        'a release a person declined is not proposed again',
+    )
+
+    const replaced = await run(plan, {
+        closed: [{ ...proposal(5, 'deps/filament-5.12.5'), closedBy: BOT }],
+    })
+    assert.equal(
+        replaced.names.includes('pull'),
+        true,
+        'a proposal the bot closed does not count as declined',
+    )
+
+    const leftover = await run(plan, { staleBranchAuthor: BOT })
+    assert.deepEqual(leftover.names.slice(0, 2), ['delete', 'tree'])
+
+    const foreign = await run(plan, { staleBranchAuthor: 'a-developer' })
+    assert.deepEqual(foreign.calls, [])
+    assert.match(foreign.warnings[0], /commits from someone else/)
+
+    console.log('dependency-update-pr proposer: 10 scenarios passed')
 })().catch((error) => {
     console.error(error)
     process.exitCode = 1

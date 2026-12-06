@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Usage: php scripts/propose-dependency-update.php --name=Filament --primary=filament/filament
  *            --output=<dir> [--root=<checkout>] [--run-url=<url>] <package pattern>...
  *
- * Writes <dir>/plan.json. When the lock changed it also writes <dir>/composer.lock and
+ * Writes <dir>/plan.json. When the primary package moved it also writes <dir>/composer.lock and
  * the plan names the branch, title, body and the lock's git blob SHA. It never writes a
  * plan after a failed update, so the proposing job cannot act on a stale lock.
  */
@@ -85,29 +85,20 @@ if (! is_dir($output) && ! mkdir($output, 0777, true) && ! is_dir($output)) {
 
 $branchPrefix = sprintf('deps/%s-', strtolower(trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $name), '-')));
 
-if ($changes === []) {
+// Only a new release of the primary package earns a pull request. Its dependencies'
+// own releases arrive through Dependabot, and ride along when the primary moves.
+if (! isset($changes[$primary], $after[$primary])) {
     file_put_contents($output . '/plan.json', json_encode([
         'changed' => false,
         'branch_prefix' => $branchPrefix,
     ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL);
-    fwrite(STDOUT, sprintf('composer.lock already has the newest %s releases.' . PHP_EOL, $name));
+    fwrite(STDOUT, sprintf('composer.lock already has the newest %s release.' . PHP_EOL, $primary));
 
     exit(0);
 }
 
-$version = $after[$primary]['version'] ?? null;
-if ($version === null || ! isset($changes[$primary])) {
-    // A family update that leaves its primary package alone still deserves a pull
-    // request; name it by the lock's content so each distinct update gets its own branch.
-    $version = substr(sha1(implode("\n", array_map(
-        static fn (string $package, array $change): string => $package . ' ' . ($change[1] ?? 'removed'),
-        array_keys($changes),
-        $changes,
-    ))), 0, 12);
-    $title = sprintf('Update %s dependencies (%s)', $name, $version);
-} else {
-    $title = sprintf('Update %s to %s', $name, $version);
-}
+$version = $after[$primary]['version'];
+$title = sprintf('Update %s to %s', $name, $version);
 
 $rows = array_map(
     static fn (string $package, array $change): string => sprintf(
@@ -134,7 +125,7 @@ $body = implode("\n", array_filter([
     '| --- | --- | --- |',
     ...$rows,
     '',
-    $released !== '' && isset($changes[$primary]) ? sprintf('`%s` %s was published at %s.', $primary, $version, $released) : null,
+    $released !== '' ? sprintf('`%s` %s was published at %s.', $primary, $version, $released) : null,
     '',
     '**Checks.** The full Test All matrix runs on this branch, and again in the merge queue. Pull requests and the merge queue install `composer.lock`, so no other pull request tests these releases until this one merges.',
     is_string($runUrl) && $runUrl !== '' ? sprintf('Opened by %s.', $runUrl) : null,

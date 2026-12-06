@@ -94,7 +94,19 @@ it('wires the newest releases into the nightly run only', function (): void {
     $locked = $fastSteps['Install locked PHP dependencies'];
     $latest = $fastSteps['Update to the newest PHP dependencies'];
 
-    expect($nightly['test-all']['with'])->toBe(['latest-dependencies' => true])
+    $prepareSteps = [];
+    foreach ($full['jobs'] as $name => $job) {
+        foreach ($job['steps'] ?? [] as $step) {
+            if (str_contains($step['run'] ?? '', 'prepare-test-all-dependencies.php')) {
+                $prepareSteps[] = $name;
+                expect($step['run'])->toContain('--dependencies="$TEST_DEPENDENCIES"')
+                    ->and($step['env']['TEST_DEPENDENCIES'])->toBe("\${{ inputs.latest-dependencies && 'latest' || 'locked' }}");
+            }
+        }
+    }
+
+    expect($prepareSteps)->toBe(['sentinel', 'test-behaviour', 'test-unit', 'test-portability'])
+        ->and($nightly['test-all']['with'])->toBe(['latest-dependencies' => true])
         ->and($nightly['latest-dependencies']['with']['fresh-dependencies'])->toBeTrue()
         ->and($queue['full-matrix']['with'])->toBe(['merge_queue_evidence' => true])
         ->and($full['on']['workflow_call']['inputs']['latest-dependencies']['default'])->toBeFalse()
@@ -104,6 +116,12 @@ it('wires the newest releases into the nightly run only', function (): void {
         ->and($runs($locked['if'], fresh: true))->toBeFalse()
         ->and($runs($latest['if'], fresh: false))->toBeFalse()
         ->and($runs($latest['if'], fresh: true))->toBeTrue();
+
+    // Update Pest shards saves its vendor tree under the Fast PR gate's key, so it must install the lock too.
+    $shards = array_column(Yaml::parseFile($root . '/.github/workflows/update-pest-shards.yml')['jobs']['update-shards']['steps'], null, 'name');
+    expect($shards['Cache Dependencies PHP']['with']['key'])->toBe($fastSteps['Cache Dependencies PHP']['with']['key'])
+        ->and($shards['Install locked PHP dependencies']['run'])->toBe($locked['run'])
+        ->and(json_encode($shards))->not->toContain('composer update');
 });
 
 it('proposes a new Filament release as its own pull request branch with the updated lock', function (): void {
@@ -146,6 +164,18 @@ it('writes no pull request when the lock is current, and no plan at all when the
         expect($current->getExitCode())->toBe(0, $current->getErrorOutput())
             ->and(json_decode((string) file_get_contents($fixture->files->root . '/current/plan.json'), true))->toBe(['changed' => false, 'branch_prefix' => 'deps/filament-'])
             ->and(is_file($fixture->files->root . '/current/composer.lock'))->toBeFalse();
+
+        // A release of one of Filament's dependencies alone is Dependabot's to propose.
+        $dependencyOnly = dependencyLock([
+            'filament/filament' => 'v5.12.2',
+            'filament/support' => 'v5.12.2',
+            'guzzlehttp/psr7' => '2.13.7',
+            'laravel/framework' => 'v13.45.0',
+        ], ['orchestra/testbench' => 'v11.3.1']);
+        $fixture->fake('composer', 'file_put_contents("composer.lock", ' . var_export($dependencyOnly, true) . ');');
+        $transitive = $fixture->run([PHP_BINARY, 'scripts/propose-dependency-update.php', '--name=Filament', '--primary=filament/filament', '--output=transitive', 'filament/*']);
+        expect($transitive->getExitCode())->toBe(0, $transitive->getErrorOutput())
+            ->and(json_decode((string) file_get_contents($fixture->files->root . '/transitive/plan.json'), true)['changed'])->toBeFalse();
 
         $fixture->fake('composer', 'exit(2);');
         $failed = $fixture->run([PHP_BINARY, 'scripts/propose-dependency-update.php', '--name=Filament', '--primary=filament/filament', '--output=failed', 'filament/*']);
