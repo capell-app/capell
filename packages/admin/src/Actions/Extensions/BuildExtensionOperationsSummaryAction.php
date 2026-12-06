@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Extensions;
 
-use Capell\Admin\Contracts\Extensions\ExtensionHealthProvider;
 use Capell\Admin\Data\Extensions\ExtensionHealthAlertData;
 use Capell\Admin\Data\Extensions\ExtensionOperationPackageData;
 use Capell\Admin\Data\Extensions\ExtensionOperationsSummaryData;
@@ -12,7 +11,6 @@ use Capell\Admin\Enums\Extensions\ExtensionAttentionReason;
 use Capell\Admin\Support\Extensions\ComposerDriftClassifier;
 use Capell\Admin\Support\Extensions\ComposerDriftMetadata;
 use Capell\Admin\Support\Extensions\ExtensionAssetUrl;
-use Capell\Admin\Support\Extensions\ExtensionNavigationBadgeCounts;
 use Capell\Admin\Support\Extensions\ExtensionOperationsRequestCache;
 use Capell\Core\Actions\ResolveExtensionRuntimeGateAction;
 use Capell\Core\Data\ExtensionRuntimeGateData;
@@ -57,7 +55,6 @@ final class BuildExtensionOperationsSummaryAction
     public static function forgetRequestCache(): void
     {
         resolve(ExtensionOperationsRequestCache::class)->forget(self::REQUEST_CACHE_KEY);
-        resolve(ExtensionNavigationBadgeCounts::class)->forget();
     }
 
     public function handle(): ExtensionOperationsSummaryData
@@ -76,62 +73,6 @@ final class BuildExtensionOperationsSummaryAction
             self::REQUEST_CACHE_KEY,
             fn (): ExtensionOperationsSummaryData => $this->build(),
         );
-    }
-
-    /** @return array{unhealthy: int, blocked: int} */
-    public function navigationCounts(): array
-    {
-        // Health providers read a fully built package, so with any registered the badge uses the full summary.
-        if (iterator_count(app()->tagged(ExtensionHealthProvider::TAG)) > 0) {
-            $summary = $this->handle();
-
-            return ['unhealthy' => $summary->needsAttentionCount, 'blocked' => $summary->blockedCount];
-        }
-
-        $registry = resolve(CapellPackageRegistry::class);
-        $extensions = $this->extensions();
-        $alerts = $this->healthAlerts();
-        $unhealthy = 0;
-        $blocked = 0;
-
-        $manifests = $registry->all();
-
-        // Mirrors the summary's package filter and attention rules without building
-        // the screenshots, contributions and management links the badge never shows.
-        foreach ($manifests as $packageName => $manifest) {
-            $package = $this->package($packageName);
-            if ($manifest->visibility === 'support') {
-                continue;
-            }
-
-            if ($package?->isSupportPackage() === true) {
-                continue;
-            }
-
-            $extension = $extensions->get($packageName);
-            $runtimeAllowed = ! $extension instanceof CapellExtension || ResolveExtensionRuntimeGateAction::run($extension)->allowed;
-            $installed = $extension instanceof CapellExtension || ($package?->isInstalled() === true);
-
-            $unhealthy += (int) ($this->attentionReasons(
-                installed: $installed,
-                blocked: ! $runtimeAllowed,
-                failedLifecycle: $extension?->status === ExtensionStatusEnum::Failed,
-                missingRequiredTables: $this->missingRequiredTables($manifest),
-                alerts: $this->healthAlertRecords($alerts->get($packageName, collect()), []),
-                providerQuarantined: $extension instanceof CapellExtension && $extension->provider_recovery_state === ExtensionProviderRecoveryStateEnum::Quarantined,
-                composerDrifted: $extension instanceof CapellExtension && resolve(ComposerDriftClassifier::class)->reason($extension) !== null,
-            ) !== []);
-            $blocked += (int) ! $runtimeAllowed;
-        }
-
-        foreach ($this->composerDriftedExtensions($extensions) as $extension) {
-            if (! isset($manifests[$extension->composer_name])) {
-                $unhealthy++;
-                $blocked++;
-            }
-        }
-
-        return ['unhealthy' => $unhealthy, 'blocked' => $blocked];
     }
 
     private function build(): ExtensionOperationsSummaryData
@@ -847,7 +788,9 @@ final class BuildExtensionOperationsSummaryAction
         }
 
         try {
-            return $this->tableExistsCache[$table] = resolve(RuntimeSchemaState::class)->hasTable($table);
+            // Manifests list base names (`sites`); the database holds the
+            // configured physical name (`capell_sites`, an alias, or a vendor's own table).
+            return $this->tableExistsCache[$table] = resolve(RuntimeSchemaState::class)->hasTable(TableName::physical($table));
         } catch (Throwable) {
             return $this->tableExistsCache[$table] = false;
         }

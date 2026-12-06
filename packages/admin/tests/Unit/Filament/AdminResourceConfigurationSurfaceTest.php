@@ -103,7 +103,7 @@ it('builds the primary admin resource table surfaces with their expected control
     assertAdminTableSurface(
         surface: adminTableSurface(ExtensionsTable::class, new AdminResourceConfigurationExtensionLivewire),
         columns: ['name', 'id'],
-        filters: ['extension_filters', 'installed_status'],
+        filters: ['extension_filters'],
         recordActions: [
             'viewExtensionDetails',
             'manageExtension',

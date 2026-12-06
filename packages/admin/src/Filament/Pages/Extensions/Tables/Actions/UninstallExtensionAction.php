@@ -29,9 +29,6 @@ final class UninstallExtensionAction
                 : self::translation('capell-admin::generic.extension_uninstall_blocked_package_unavailable'))
             ->icon(Heroicon::OutlinedTrash)
             ->color(fn (array $record): string => ExtensionRecord::hasAvailablePackage($record) ? 'danger' : 'gray')
-            ->outlined(fn (array $record): bool => ! ExtensionRecord::hasAvailablePackage($record))
-            ->extraAttributes(['class' => 'capell-extension-card-lifecycle-action'])
-            ->button()
             ->requiresConfirmation()
             ->modalHeading(fn (array $record): string => __('capell-admin::generic.uninstall_extension_heading', [
                 'extension' => (string) ($record['label'] ?? $record['packageName'] ?? ''),

@@ -24,6 +24,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Livewire\Component;
+use Throwable;
 
 class AdminTools extends Component
 {
@@ -110,7 +111,21 @@ class AdminTools extends Component
         $user = Filament::auth()->user();
         throw_if(! $user instanceof Authenticatable, AuthenticationException::class);
 
-        ActivateLockdownAction::run($user, Filament::getCurrentOrDefaultPanel()?->getAuthGuard());
+        try {
+            ActivateLockdownAction::run($user, Filament::getCurrentOrDefaultPanel()?->getAuthGuard());
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            $this->successResponse(
+                name: 'lockdown_failed',
+                title: __('capell-admin::message.lockdown_failed'),
+                body: $throwable->getMessage(),
+                type: 'danger',
+            );
+
+            return;
+        }
+
         $this->refreshLockdownState();
         $this->dispatch('capell-lockdown-state-changed', active: true);
 

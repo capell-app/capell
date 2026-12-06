@@ -7,8 +7,6 @@
     $displayName = $label !== '' ? $label : $packageName;
     $description = is_string($record['description'] ?? null) ? $record['description'] : null;
     $imageUrl = is_string($record['imageUrl'] ?? null) && $record['imageUrl'] !== '' ? $record['imageUrl'] : null;
-    $primaryUrl = is_string($record['primaryUrl'] ?? null) && $record['primaryUrl'] !== '' ? $record['primaryUrl'] : null;
-    $managementSurface = is_array($record['managementSurfaces'] ?? null) ? ($record['managementSurfaces'][0] ?? null) : null;
     $version = is_string($record['version'] ?? null) && $record['version'] !== '' ? $record['version'] : null;
     $latestVersion = is_string($record['latestVersion'] ?? null) && $record['latestVersion'] !== '' ? $record['latestVersion'] : null;
     $installed = ($record['installed'] ?? false) === true;
@@ -59,6 +57,11 @@
         ->take(2)
         ->implode('');
     $initials = mb_strtoupper($initials !== '' ? $initials : 'EX');
+    $hasMissingTables = \Capell\Admin\Filament\Pages\Extensions\Tables\Actions\FixMissingTablesAction::hasMissingTables($record);
+    $canManage = \Capell\Admin\Filament\Pages\ExtensionsPage::canManageExtensions();
+    $fixLabel = \Capell\Admin\Actions\Extensions\RunPendingMigrationsAction::isAllowed()
+        ? __('capell-admin::button.run_migrations')
+        : __('capell-admin::button.how_to_fix');
     $rowTitleId = 'extension-title-' . hash('sha256', $packageName !== '' ? $packageName : $displayName);
 @endphp
 
@@ -68,8 +71,12 @@
     data-extension-row="{{ $packageName }}"
     data-extension-status="{{ $statusKey }}"
 >
-    <div
-        class="grid size-10 shrink-0 place-items-center overflow-hidden rounded-md border border-gray-200 bg-gray-50 text-sm font-semibold text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-gray-400"
+    <button
+        type="button"
+        wire:click="mountTableAction('viewExtensionDetails', {{ Js::from($packageName) }})"
+        title="{{ __('capell-admin::button.view_details') }}"
+        class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-sm font-semibold text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-gray-400"
+        tabindex="-1"
         aria-hidden="true"
     >
         @if ($imageUrl !== null)
@@ -82,7 +89,7 @@
         @else
             {{ $initials }}
         @endif
-    </div>
+    </button>
 
     <div class="min-w-0 flex-1">
         <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -90,24 +97,14 @@
                 id="{{ $rowTitleId }}"
                 class="min-w-0 truncate text-sm font-semibold text-gray-950 dark:text-white"
             >
-                @if (is_array($managementSurface))
-                    <button
-                        type="button"
-                        wire:click="mountTableAction('manageExtension', {{ Js::from($packageName) }})"
-                        class="hover:text-primary-600 dark:hover:text-primary-400 text-start hover:underline focus:underline focus:outline-none"
-                    >
-                        {{ $displayName }}
-                    </button>
-                @elseif ($primaryUrl !== null)
-                    <a
-                        href="{{ $primaryUrl }}"
-                        class="hover:text-primary-600 dark:hover:text-primary-400 hover:underline focus:underline focus:outline-none"
-                    >
-                        {{ $displayName }}
-                    </a>
-                @else
+                <button
+                    type="button"
+                    wire:click="mountTableAction('viewExtensionDetails', {{ Js::from($packageName) }})"
+                    class="hover:text-primary-600 dark:hover:text-primary-400 text-start hover:underline focus:underline focus:outline-none"
+                    data-extension-details-link
+                >
                     {{ $displayName }}
-                @endif
+                </button>
             </h3>
 
             <x-filament::badge
@@ -172,6 +169,18 @@
                         </li>
                     @endforeach
                 </ul>
+                @if ($hasMissingTables && $canManage)
+                    <x-filament::link
+                        tag="button"
+                        size="sm"
+                        color="warning"
+                        icon="heroicon-m-wrench"
+                        wire:click="mountTableAction('fixMissingTables', {{ Js::from($packageName) }})"
+                        data-extension-fix-tables
+                    >
+                        {{ $fixLabel }}
+                    </x-filament::link>
+                @endif
             </div>
         @endif
     </div>

@@ -28,6 +28,8 @@ use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -493,4 +495,32 @@ it('reports structured readiness failures for invalid package metadata and depen
         ->and($metricValues[0])->toBe(1)
         ->and($metricValues[1])->toBe(0)
         ->and($metricValues[2] + $metricValues[3])->toBeGreaterThan(0);
+});
+
+it('finds a package required table under its configured alias in the readiness report', function (): void {
+    config()->set('capell.database.table_aliases.aliased_readiness', 'site_aliased_readiness');
+    Schema::create('site_aliased_readiness', function (Blueprint $table): void {
+        $table->id();
+    });
+
+    try {
+        $manifest = CapellManifestData::fromArray(capellManifestV3Array(
+            name: 'vendor/aliased-readiness',
+            overrides: ['database' => ['migrations' => true, 'requiredTables' => ['aliased_readiness']]],
+        ));
+
+        $registry = new CapellPackageRegistry;
+        $registry->fill([$manifest->name => $manifest]);
+        app()->instance(CapellPackageRegistry::class, $registry);
+        resolve(RuntimeSchemaState::class)->flush();
+
+        $descriptions = collect(BuildPackageReadinessReportAction::run()->findings)
+            ->where('recordLabel', 'vendor/aliased-readiness')
+            ->pluck('description')
+            ->implode(' ');
+
+        expect($descriptions)->not->toContain('aliased_readiness');
+    } finally {
+        Schema::dropIfExists('site_aliased_readiness');
+    }
 });

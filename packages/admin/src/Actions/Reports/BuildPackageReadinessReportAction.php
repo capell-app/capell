@@ -155,7 +155,7 @@ final class BuildPackageReadinessReportAction implements BuildsReportSnapshot
         }
 
         $tableResults = collect($requiredTables)
-            ->mapWithKeys(fn (string $table): array => [$table => $this->schemaState->tableResult($table)]);
+            ->mapWithKeys(fn (string $table): array => [$table => $this->schemaState->tableResult(TableName::physical($table))]);
         $unverifiableTables = $tableResults
             ->filter(fn (SchemaProbeResult $result): bool => $result === SchemaProbeResult::Failed)
             ->keys()
