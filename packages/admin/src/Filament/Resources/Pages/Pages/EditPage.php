@@ -658,6 +658,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         unset($data['translations']);
 
+        // The form only holds the meta keys of fields on screen. Keys stored by an
+        // extension that is not installed (or by an import) must survive a save.
+        if (is_array($data['meta'] ?? null) && is_array($this->record->meta ?? null)) {
+            $data['meta'] = array_replace($this->record->meta, $data['meta']);
+        }
+
         return $data;
     }
 
