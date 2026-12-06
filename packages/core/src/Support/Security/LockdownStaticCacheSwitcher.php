@@ -14,6 +14,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use RuntimeException;
 use SplFileInfo;
+use Throwable;
 
 final class LockdownStaticCacheSwitcher
 {
@@ -42,20 +43,27 @@ final class LockdownStaticCacheSwitcher
 
         if ($this->files->exists($root)) {
             $preservedRoot = $this->preservedRoot($root);
-            $this->files->move($root, $preservedRoot);
+
+            throw_unless($this->files->move($root, $preservedRoot), RuntimeException::class, 'The live page cache could not be moved aside for lockdown.');
         }
 
-        $this->files->makeDirectory($root, 0755, true);
+        try {
+            $this->files->makeDirectory($root, 0755, true);
 
-        $html = $this->lockdownHtml();
-        $this->files->put($root . DIRECTORY_SEPARATOR . 'index.html', $html);
+            $html = $this->lockdownHtml();
+            $this->writeFile($root . DIRECTORY_SEPARATOR . 'index.html', $html);
 
-        if ($preservedRoot !== null) {
-            $this->mirrorCachedHtmlPaths($preservedRoot, $root, $html);
+            if ($preservedRoot !== null) {
+                $this->mirrorCachedHtmlPaths($preservedRoot, $root, $html);
+            }
+
+            $state = $this->state($root, $preservedRoot, alreadyActive: false);
+            $this->writeFile($this->markerPath($root), JsonCodec::encode($state, JSON_PRETTY_PRINT));
+        } catch (Throwable $throwable) {
+            $this->restoreLiveCache($root, $preservedRoot);
+
+            throw $throwable;
         }
-
-        $state = $this->state($root, $preservedRoot, alreadyActive: false);
-        $this->files->put($this->markerPath($root), JsonCodec::encode($state, JSON_PRETTY_PRINT));
 
         return $state;
     }
@@ -84,6 +92,24 @@ final class LockdownStaticCacheSwitcher
         if ($preservedRoot !== null && $this->files->exists($preservedRoot) && ! $this->files->exists($root)) {
             $this->files->move($preservedRoot, $root);
         }
+    }
+
+    /**
+     * A half-built lockdown cache is removed and the live cache put back, so a failed activation
+     * leaves the public site serving what it served before.
+     */
+    private function restoreLiveCache(string $root, ?string $preservedRoot): void
+    {
+        $this->files->deleteDirectory($root);
+
+        if ($preservedRoot !== null && $this->files->exists($preservedRoot)) {
+            $this->files->move($preservedRoot, $root);
+        }
+    }
+
+    private function writeFile(string $path, string $contents): void
+    {
+        throw_if($this->files->put($path, $contents) === false, RuntimeException::class, 'The lockdown page cache could not be written.');
     }
 
     private function pageCacheRoot(): string
@@ -160,7 +186,7 @@ final class LockdownStaticCacheSwitcher
             $targetPath = $targetRoot . DIRECTORY_SEPARATOR . $relativePath;
 
             $this->files->ensureDirectoryExists(dirname($targetPath));
-            $this->files->put($targetPath, $html);
+            $this->writeFile($targetPath, $html);
         }
     }
 
