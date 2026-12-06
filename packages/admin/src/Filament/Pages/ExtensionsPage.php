@@ -16,6 +16,7 @@ use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\CustomisesExtensionsDashboard;
 use Capell\Admin\Filament\Concerns\InteractsWithExtensionTableData;
+use Capell\Admin\Filament\Pages\Extensions\Actions\MarketplaceSetupGuideAction;
 use Capell\Admin\Filament\Pages\Extensions\Concerns\PreservesExtensionTablePosition;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Settings\AdminSettings;
@@ -271,6 +272,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     protected function getHeaderActions(): array
     {
         return [
+            MarketplaceSetupGuideAction::make(),
             ...resolve(AdminZoneRegistry::class)->resolve(
                 AdminZone::ExtensionsDashboardHeaderActions,
                 AdminZoneContextData::extensionsDashboard($this, AdminZone::ExtensionsDashboardHeaderActions),

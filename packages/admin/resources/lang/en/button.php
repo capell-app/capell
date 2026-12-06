@@ -204,4 +204,6 @@ return [
     'run_migrations' => 'Run migrations',
     'how_to_fix' => 'How to fix',
     'update_extension_to' => 'Update to :version',
+    'browse_extensions_on_capell' => 'Browse extensions on capell.app',
+    'get_more_extensions' => 'Get more extensions',
 ];

@@ -821,4 +821,11 @@ return [
     'extension_details_latest' => 'Latest version',
     'extension_details_status' => 'Status',
     'extension_details_up_to_date' => 'Up to date',
+    'marketplace_setup_guide_after' => 'Then reload this page. The Get more extensions button becomes Extensions Marketplace, where you choose an extension. On a server set up as above, Capell then installs it for you.',
+    'marketplace_setup_guide_description' => 'Once the Capell Marketplace package is on your server, you can search for extensions and install them from this page. Someone with access to the server runs these steps once, in the folder this site runs from. If you deploy this site from Git or a build pipeline, make these changes there and deploy them, and leave out step 3: extensions are then added through your deployment, not on the live server.',
+    'marketplace_setup_install' => '2. Create its database tables and settings',
+    'marketplace_setup_reload' => '4. Reload the settings',
+    'marketplace_setup_require' => '1. Add the Marketplace package',
+    'marketplace_setup_server_tooling' => '3. Let this server install extensions itself: add this line to the .env file',
+    'marketplace_setup_worker' => '5. Keep a queue worker running for installs, for example under Supervisor. Restart any worker that is already running.',
 ];
