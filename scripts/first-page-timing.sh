@@ -145,6 +145,14 @@ require_tools() {
     done
 }
 
+# Every Node process this run starts (npm, vite) answers web-font requests from
+# offline-fonts.mjs instead of the network: the skeleton's build downloads a font, and a slow
+# font host is not a fault in the change under test. Quoted so a path with spaces still loads.
+use_offline_fonts() {
+    # shellcheck disable=SC2089,SC2090 # the quotes are for Node's NODE_OPTIONS parser, not the shell
+    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import \"$SCRIPT_DIR/offline-fonts.mjs\""
+}
+
 prepare_workdir() {
     if [[ -z "$WORKDIR" ]]; then
         WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/first-page-timing.XXXXXX")"
@@ -417,6 +425,7 @@ main() {
     parse_args "$@"
     require_tools
     prepare_workdir
+    use_offline_fonts
     trap cleanup EXIT
     run_pipeline
 }
