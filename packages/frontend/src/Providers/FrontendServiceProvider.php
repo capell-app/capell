@@ -189,6 +189,7 @@ use Capell\Frontend\Support\Render\RenderHookFragmentRegistry;
 use Capell\Frontend\Support\Render\RenderHookRegistry;
 use Capell\Frontend\Support\Renderables\RenderableDynamicDataRegistry;
 use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
+use Capell\Frontend\Support\Routing\LlmsTxtRouteRegistrar;
 use Capell\Frontend\Support\Routing\ReservedFrontendDomainRegistry;
 use Capell\Frontend\Support\Routing\ReservedFrontendPathRegistry;
 use Capell\Frontend\Support\Routing\ReservedFrontendRequest;
@@ -488,6 +489,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
             ->registerLivewireUpdateAvailabilityGuard()
             ->registerBladeDirectives()
             ->registerPaginateRoute()
+            ->registerLlmsTxtRoutes()
             ->configureVite()
             ->registerSubscribers()
             ->bootstrapFrontendEvents()
@@ -707,6 +709,14 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         CapellCore::registerVendorAsset(
             VendorAssetData::tailwindImport('resources/css/capell-frontend.css', self::$packageName),
         );
+
+        return $this;
+    }
+
+    /** Registered once every provider has booted, so routes that already own the paths keep them. */
+    private function registerLlmsTxtRoutes(): self
+    {
+        $this->app->booted(LlmsTxtRouteRegistrar::register(...));
 
         return $this;
     }
