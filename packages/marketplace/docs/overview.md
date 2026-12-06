@@ -124,7 +124,7 @@ Deletion and retention:
 ## Quick Start
 
 1. Install the package with `composer require capell-app/marketplace`.
-2. Run `php artisan migrate`, clear package/cache state, and configure the Marketplace API URL when using a non-default endpoint.
+2. Run `php artisan capell:upgrade`, which publishes and runs its migrations, clear package/cache state, and configure the Marketplace API URL when using a non-default endpoint.
 3. Open installed Extensions, launch Marketplace, connect an account if needed, and verify a catalogue browse or free install flow.
 
 ## Next Steps

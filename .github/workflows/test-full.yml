@@ -32,6 +32,11 @@ on:
         required: false
         type: boolean
         default: false
+      latest-dependencies:
+        description: 'Test the newest releases composer.json allows instead of composer.lock. Only the nightly run sets this.'
+        required: false
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       cell:
@@ -168,7 +173,9 @@ jobs:
             composer-downloads-${{ runner.os }}-
 
       - name: Prepare exact Laravel 13 dependencies
-        run: php scripts/prepare-test-all-dependencies.php --laravel='13.*' --testbench='11.*'
+        env:
+          TEST_DEPENDENCIES: ${{ inputs.latest-dependencies && 'latest' || 'locked' }}
+        run: php scripts/prepare-test-all-dependencies.php --laravel='13.*' --testbench='11.*' --dependencies="$TEST_DEPENDENCIES"
 
       - name: Run both sentinel cells
         shell: bash
@@ -263,7 +270,9 @@ jobs:
             composer-downloads-${{ runner.os }}-
 
       - name: Prepare exact framework dependencies
-        run: php scripts/prepare-test-all-dependencies.php --laravel='${{ matrix.laravel }}' --testbench='${{ matrix.testbench }}'
+        env:
+          TEST_DEPENDENCIES: ${{ inputs.latest-dependencies && 'latest' || 'locked' }}
+        run: php scripts/prepare-test-all-dependencies.php --laravel='${{ matrix.laravel }}' --testbench='${{ matrix.testbench }}' --dependencies="$TEST_DEPENDENCIES"
 
       - name: Tune MySQL for the write-heavy test suite
         run: |
@@ -378,7 +387,9 @@ jobs:
             composer-downloads-${{ runner.os }}-
 
       - name: Prepare exact framework dependencies
-        run: php scripts/prepare-test-all-dependencies.php --laravel='${{ matrix.laravel }}' --testbench='${{ matrix.testbench }}'
+        env:
+          TEST_DEPENDENCIES: ${{ inputs.latest-dependencies && 'latest' || 'locked' }}
+        run: php scripts/prepare-test-all-dependencies.php --laravel='${{ matrix.laravel }}' --testbench='${{ matrix.testbench }}' --dependencies="$TEST_DEPENDENCIES"
 
       - name: Run ${{ matrix.package }} Unit tests
         run: php scripts/run-test-all-cell.php --cell='${{ matrix.id }}' --output-dir=test-all-results
@@ -475,7 +486,9 @@ jobs:
             composer-downloads-${{ runner.os }}-
 
       - name: Prepare exact framework dependencies
-        run: php scripts/prepare-test-all-dependencies.php --laravel='${{ matrix.laravel }}' --testbench='${{ matrix.testbench }}'
+        env:
+          TEST_DEPENDENCIES: ${{ inputs.latest-dependencies && 'latest' || 'locked' }}
+        run: php scripts/prepare-test-all-dependencies.php --laravel='${{ matrix.laravel }}' --testbench='${{ matrix.testbench }}' --dependencies="$TEST_DEPENDENCIES"
 
       - name: Run ${{ matrix.database }} ${{ matrix.database_version }} portability proof
         run: php scripts/run-test-all-portability-cell.php --cell='${{ matrix.id }}' --output-dir=test-all-results

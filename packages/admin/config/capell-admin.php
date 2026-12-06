@@ -87,6 +87,12 @@ return [
         'request_window_minutes' => 15,
     ],
 
+    'edit_record_heading' => [
+        // Show heading extensions, such as the record switcher, under the title of every edit page in the panel,
+        // including an application's own resources. Set to false to keep them on Capell's own edit pages only.
+        'every_edit_page' => true,
+    ],
+
     'resources' => [
         'page' => [
             'navigation_badge' => false,

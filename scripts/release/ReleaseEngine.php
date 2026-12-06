@@ -1162,17 +1162,19 @@ final class ReleaseEngine
 /**
  * Foundation packages release in stable lockstep, so a split package must never
  * accept an older sibling than the release that ships it: releasing X.Y raises
- * every sibling constraint to ^X.Y. Not shared with the companion engine.
+ * every sibling constraint to ^X.Y. A sibling may also carry a patch floor in the
+ * same minor, ^X.Y.Z with Z no higher than the release's patch, when it uses a
+ * class that an earlier X.Y patch release did not yet contain (see
+ * scripts/check-sibling-floor-constraints.php); raising floors keeps that floor.
+ * Not shared with the companion engine.
  */
 final class LockstepFloor
 {
     public static function constraint(string $version): string
     {
-        if (preg_match('/^(\d+)\.(\d+)\.\d+$/', $version, $matches) !== 1) {
-            throw new ReleaseException(sprintf('Lockstep floor needs a stable version, got %s.', $version));
-        }
+        [$major, $minor] = self::parts($version);
 
-        return sprintf('^%d.%d', (int) $matches[1], (int) $matches[2]);
+        return sprintf('^%d.%d', $major, $minor);
     }
 
     /**
@@ -1181,10 +1183,9 @@ final class LockstepFloor
      */
     public static function assertManifest(array $manifest, string $package, array $knownNames, string $version): void
     {
-        $expected = self::constraint($version);
         foreach ($manifest['require'] ?? [] as $dependency => $constraint) {
-            if (in_array($dependency, $knownNames, true) && $constraint !== $expected) {
-                throw new ReleaseException(sprintf('Lockstep foundation dependency %s->%s must use %s.', $package, $dependency, $expected));
+            if (in_array($dependency, $knownNames, true) && ! self::accepts((string) $constraint, $version)) {
+                throw new ReleaseException(sprintf('Lockstep foundation dependency %s->%s must use %s.', $package, $dependency, self::constraint($version)));
             }
         }
     }
@@ -1192,6 +1193,7 @@ final class LockstepFloor
     /**
      * Rewrites sibling constraints inside the `require` object only, leaving
      * the manifest's formatting, `require-dev` and every other key untouched.
+     * A patch floor that is still valid for the release is kept.
      *
      * @param  list<string>  $knownNames
      */
@@ -1199,13 +1201,42 @@ final class LockstepFloor
     {
         $expected = self::constraint($version);
 
-        return (string) preg_replace_callback('/("require"\s*:\s*\{)(.*?)(\n?\s*\})/s', static function (array $block) use ($knownNames, $expected): string {
+        return (string) preg_replace_callback('/("require"\s*:\s*\{)(.*?)(\n?\s*\})/s', static function (array $block) use ($knownNames, $expected, $version): string {
             $body = $block[2];
             foreach ($knownNames as $name) {
-                $body = (string) preg_replace('/("' . preg_quote($name, '/') . '"\s*:\s*")[^"]*(")/', '${1}' . $expected . '${2}', $body);
+                $body = (string) preg_replace_callback(
+                    '/("' . preg_quote($name, '/') . '"\s*:\s*")([^"]*)(")/',
+                    static fn (array $match): string => $match[1] . (self::accepts($match[2], $version) ? $match[2] : $expected) . $match[3],
+                    $body,
+                );
             }
 
             return $block[1] . $body . $block[3];
         }, $contents, 1);
+    }
+
+    /** Whether a sibling constraint is ^X.Y of the release, or a patch floor ^X.Y.Z no newer than it. */
+    private static function accepts(string $constraint, string $version): bool
+    {
+        [$major, $minor, $patch] = self::parts($version);
+
+        if ($constraint === sprintf('^%d.%d', $major, $minor)) {
+            return true;
+        }
+
+        return preg_match('/^\^(\d+)\.(\d+)\.(\d+)$/', $constraint, $floor) === 1
+            && (int) $floor[1] === $major
+            && (int) $floor[2] === $minor
+            && (int) $floor[3] <= $patch;
+    }
+
+    /** @return array{int, int, int} */
+    private static function parts(string $version): array
+    {
+        if (preg_match('/^(\d+)\.(\d+)\.(\d+)$/', $version, $matches) !== 1) {
+            throw new ReleaseException(sprintf('Lockstep floor needs a stable version, got %s.', $version));
+        }
+
+        return [(int) $matches[1], (int) $matches[2], (int) $matches[3]];
     }
 }

@@ -24,6 +24,7 @@ return [
     'gallery' => 'Gallery',
     'insert_block_template' => 'Insert block template',
     'latest_pages' => 'Latest pages',
+    'marketplace_setup_guide' => 'Install extensions from the Capell Marketplace',
     'recently_updated_pages' => 'Recently updated pages',
     'layout_record' => 'Layout: :name',
     'login_audits' => 'Login audits',

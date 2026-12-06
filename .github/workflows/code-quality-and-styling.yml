@@ -77,6 +77,8 @@ jobs:
         run: python3 -B tests/Shell/test_premerge_hint.py
       - name: Test that changed-file Rector runs without PHP_BINARY
         run: bash tests/Shell/rector-changed-php-binary.sh
+      - name: Latest dependencies check reports what it ran
+        run: bash tests/Shell/latest-dependencies-check.sh
       - name: Test that a turbo push scans secrets before the push and defers only slow checks
         run: bash tests/Shell/turbo-push.sh
       - name: Test that the required PHP Quality check fails an uncovered custom Filament action
@@ -198,6 +200,9 @@ jobs:
 
       - name: Check locked dependency versions and audited holds
         run: php scripts/check-composer-major-constraints.php
+
+      - name: Check foundation packages require sibling releases that contain the classes they use
+        run: php scripts/check-sibling-floor-constraints.php
 
       - name: Check queue contract
         run: composer run check:queue-contract

@@ -2,18 +2,17 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\CacheTime;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Capell\Frontend\Actions\GenerateAllMaintenancePageCachesAction;
 use Capell\Frontend\Actions\PurgeCdnCacheByPageAction;
+use Capell\Frontend\Actions\RenderPlainMaintenancePageAction;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
 use Capell\Frontend\Data\FrontendRenderPayload;
@@ -210,18 +209,8 @@ it('generates maintenance caches only for enabled sites in display order', funct
         }
     };
     app()->instance(StaticMaintenancePageStore::class, $store);
-    app()->instance(ThemePreviewRendererInterface::class, new class implements ThemePreviewRendererInterface
-    {
-        public function render(
-            Theme $theme,
-            Site $site,
-            Page $page,
-            ?Language $language = null,
-            ?SiteDomain $siteDomain = null,
-        ): Response {
-            return new Response('<h1>Maintenance for ' . e($site->name) . '</h1>');
-        }
-    });
+    RenderPlainMaintenancePageAction::shouldRun()
+        ->andReturnUsing(fn (Site $site): string => '<h1>Maintenance for ' . e($site->name) . '</h1>');
 
     $english = Language::factory()->english()->createOne();
     $theme = Theme::factory()->createOne(['default' => true]);

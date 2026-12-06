@@ -33,3 +33,18 @@ it('applies the public leak policy to values contributed by packages', function 
         ->and($metadata->meta['og:title'])->toBe('Title')
         ->and(json_encode($metadata->graph, JSON_THROW_ON_ERROR))->not->toContain('model_id')->not->toContain('editor_url')->toContain('Title');
 });
+
+it('keeps an authored main entity when joining the property-driven graph', function (): void {
+    $legacy = ['jsonld:WebPage' => ['@type' => 'WebPage', 'mainEntity' => ['@id' => 'https://example.test/faq']]];
+
+    $metadata = BuildHeadMetadataAction::run('Title', null, 'https://example.test/page', 'Site', [], false, $legacy, propertyEntity: ['id' => 'https://example.test/page', 'types' => ['Article']]);
+
+    expect($metadata->graph[1]['mainEntity'])->toBe(['@id' => 'https://example.test/faq']);
+});
+
+it('does not join a property-driven graph on an error page', function (): void {
+    $metadata = BuildHeadMetadataAction::run('Not found', null, 'https://example.test/missing', 'Site', [], true, propertyEntity: ['id' => 'https://example.test/missing', 'types' => ['Product']]);
+
+    expect($metadata->graph[1])->not->toHaveKey('mainEntity')
+        ->and($metadata->graph[1]['@id'])->toBe('https://example.test/missing#webpage');
+});

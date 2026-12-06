@@ -48,15 +48,18 @@ jobs:
           extensions: dom, mbstring, intl, pdo_sqlite, sqlite3, zip, gd, bcmath, exif
           tools: composer:v2
           coverage: none
-          # The dev server crashed once in opcache.so on the runner (general protection fault, PHP 8.4.28), which
-          # reads as a dead server. A one-off install and page crawl gains nothing from opcache.
-          ini-values: opcache.enable_cli=0
+          # The dev server crashed in opcache.so on the runner (PHP 8.4.28), which reads as a dead server.
+          # `php artisan serve` runs PHP's cli-server SAPI, which follows opcache.enable, not
+          # opcache.enable_cli, so both are off. A one-off install and page crawl gains nothing from opcache.
+          ini-values: opcache.enable=0, opcache.enable_cli=0
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
         with:
           node-version: '22.x'
       - name: Check the timing script
         run: bash tests/Shell/first-page-timing.sh
+      - name: Check the fresh app builds without a font CDN or dev-server opcache
+        run: bash tests/Shell/ci-fresh-app-offline.sh
       - name: Time the fresh app to its first page
         run: bash scripts/first-page-timing.sh --workdir "$RUNNER_TEMP/first-page"
       - name: Time a new user's marketing install to a published site and its admin sign-in page

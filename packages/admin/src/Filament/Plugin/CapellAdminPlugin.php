@@ -36,6 +36,7 @@ use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Loader\SiteLoader;
 use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
+use Capell\Admin\Support\Pages\EditRecordAfterHeading;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
@@ -237,6 +238,11 @@ class CapellAdminPlugin implements Plugin
             hook: fn (): ?View => in_array(RecentlyDeletedPage::class, FilamentFacade::getCurrentPanel()?->getPages() ?? [], true) && RecentlyDeletedPage::canAccess()
                 ? view('capell-admin::components.sidebar-recently-deleted', ['url' => RecentlyDeletedPage::getUrl()])
                 : null,
+        );
+
+        $panel->renderHook(
+            name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
+            hook: EditRecordAfterHeading::render(...),
         );
 
         $panel->renderHook(

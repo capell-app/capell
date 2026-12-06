@@ -9,7 +9,7 @@ DEBUGGING = re.compile(rb'\bdd[ \t]*\(|(?<!->)(?<!::)\bdebug[ \t]*\(|(?<!json\.)
 EXIT = re.compile(rb'\bexit[ \t]*\(', re.IGNORECASE)
 CLI_SCRIPTS = frozenset({
     'with-lock', 'with-admission', 'check-test-psr4',
-    'check-composer-major-constraints', 'check-lang-spelling',
+    'check-composer-major-constraints', 'check-sibling-floor-constraints', 'check-lang-spelling',
     'check-agent-schema-contract', 'check-composer-local-paths',
     'check-docs-config-keys', 'check-docs-env-vars', 'check-docs-links',
     'check-docs-orphans', 'check-docs-requirements', 'check-non-compound-use-imports', 'check-docs-artisan-commands', 'check-language-key-drift',
@@ -17,7 +17,7 @@ CLI_SCRIPTS = frozenset({
     'check-queue-contract', 'check-readme-engineering-standards',
     'check-root-docs', 'check-support-contract', 'check-vendor-integrity',
     'check-test-weak-assertions', 'extract-pest-metrics', 'extract-phpstan-level',
-    'prepare-test-all-dependencies', 'release-eligibility', 'release',
+    'prepare-test-all-dependencies', 'propose-dependency-update', 'release-eligibility', 'release',
     'refresh-root-zone-tlds', 'release-preflight', 'run-preflight', 'sync-split-repository-health',
     'run-test-all-cell', 'run-test-all-matrix', 'run-test-all-portability-cell',
 })
@@ -38,6 +38,7 @@ SPECIAL_EXITS = {
         b'ex' + b'it(19)', b'ex' + b"it((int) getenv('FIXTURE_COMMAND_EXIT'))", b'ex' + b'it($exit)',
     ),
     'tests/Unit/TestbenchPreparationScriptTest.php': (b'ex' + b'it(1)',),
+    'tests/Unit/DependencyLockWorkflowTest.php': (b'ex' + b'it(2)',),
     'tests/Unit/TestAllMatrixScriptTest.php': (b'ex' + b"it((int) getenv('CAPTURE_EXIT'))",),
     'packages/core/tests/Unit/Actions/Install/CallArtisanCommandActionTest.php': (
         b'ex' + b"it($fixtureMode === 'failed-probe' ? 1 : 0)", b'ex' + b'it(19)', b'ex' + b'it($app->run())',
