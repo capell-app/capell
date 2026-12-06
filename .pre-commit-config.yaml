@@ -89,6 +89,13 @@ repos:
         stages: [pre-commit, pre-push, manual]
         exclude: ^(packages/admin/publishes/build/js/components/html-code-editor.js|scripts/testing/with-release-lock\.py|tests/Shell/release-verification-lock\.py|scripts/audit-language-keys.sh)$
         types: [text]
+      - id: non-compound-use-imports
+        name: no single-segment use imports in namespace-less PHP files
+        description: 'PHP warns about `use Override;` in a file with no namespace, and PHPUnit failOnWarning then fails the run'
+        entry: php scripts/check-non-compound-use-imports.php
+        language: system
+        stages: [pre-commit, manual]
+        types: [php]
       - id: pint
         name: Laravel Pint
         description: Run Laravel Pint against all staged PHP files.
