@@ -8,16 +8,20 @@
 #
 # A pull request that runs the sharded Fast PR gate must pass all of its shards. A pull request whose scope runs no
 # shards (scripts, docs) is labelled once every check that did run has passed, and says so. Environment overrides for
-# tests and slow hosts: GH (the gh binary), SHIP_POLL_SECONDS (default 60), SHIP_GATE_POLLS (default 120),
+# tests and slow hosts: GH (the gh binary), SHIP_POLL_SECONDS (default 100, floored at SHIP_MIN_POLL_SECONDS=100 to stay inside the gh guard), SHIP_GATE_POLLS (default 120),
 # SHIP_QUEUE_POLLS (default 300, polls allowed while the queue has not picked the pull request up yet),
 # SHIP_QUEUE_CEILING_SECONDS (default 10800, total wait once the pull request has been seen enqueued, counted from labelling; the poll delay backs off
-# from SHIP_POLL_SECONDS by a quarter each poll up to SHIP_QUEUE_MAX_DELAY, default 300). A pull request that is still
+# from the poll delay by a quarter each poll up to SHIP_QUEUE_MAX_DELAY, default 300). A pull request that is still
 # enqueued is never reported as unsettled or timed out before that ceiling.
 set -u
 PR=${1:?usage: ship-pr.sh PR [REPO]}
 REPO=${2:-capell-app/capell}
 GH=${GH:-gh}
-POLL=${SHIP_POLL_SECONDS:-60}
+POLL=${SHIP_POLL_SECONDS:-100}
+# The gh guard refuses the same read more than 3 times in 5 minutes, so a poll closer than 76s trips it. Never go
+# below this floor (tests set it to 0).
+MIN_POLL=${SHIP_MIN_POLL_SECONDS:-100}
+[ "$POLL" -lt "$MIN_POLL" ] && POLL=$MIN_POLL
 GATE_POLLS=${SHIP_GATE_POLLS:-120}
 QUEUE_POLLS=${SHIP_QUEUE_POLLS:-300}
 QUEUE_CEILING=${SHIP_QUEUE_CEILING_SECONDS:-10800}

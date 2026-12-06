@@ -37,7 +37,7 @@ class ShipPrTest(unittest.TestCase):
         return subprocess.run(
             ['bash', str(SCRIPT), '1'],
             env={**os.environ, 'GH': str(self.dir / 'gh'), 'FAKE_GH_DIR': str(self.dir),
-                 'SHIP_POLL_SECONDS': '0', 'SHIP_GATE_POLLS': '3', 'SHIP_QUEUE_POLLS': '3', **(extra or {})},
+                 'SHIP_POLL_SECONDS': '0', 'SHIP_GATE_POLLS': '3', 'SHIP_QUEUE_POLLS': '3', 'SHIP_MIN_POLL_SECONDS': '0', **(extra or {})},
             capture_output=True, text=True, timeout=60, check=False,
         )
 
@@ -129,6 +129,23 @@ class ShipPrTest(unittest.TestCase):
                                extra={'SHIP_QUEUE_CEILING_SECONDS': '5', 'SHIP_QUEUE_POLLS': '2'})
         self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
         self.assertIn('still enqueued', result.stdout)
+
+    def test_never_polls_faster_than_the_gh_guard_allows(self):
+        # The guard refuses the same read more than 3 times in 5 minutes; a 60s poll hits that on the fifth call.
+        fake_bin = self.dir / 'bin'
+        fake_bin.mkdir()
+        sleep = fake_bin / 'sleep'
+        sleep.write_text('#!/usr/bin/env bash\necho "$1" >> "$FAKE_GH_DIR/sleeps"\n')
+        sleep.chmod(sleep.stat().st_mode | stat.S_IEXEC)
+        (self.dir / 'checks').write_text('Content guards\tpass\t5s\tu\n')
+        (self.dir / 'view').write_text('MERGED \n')
+        env = {**os.environ, 'GH': str(self.dir / 'gh'), 'FAKE_GH_DIR': str(self.dir),
+               'PATH': f'{fake_bin}:{os.environ["PATH"]}', 'SHIP_POLL_SECONDS': '60'}
+        env.pop('SHIP_MIN_POLL_SECONDS', None)
+        result = subprocess.run(['bash', str(SCRIPT), '1'], env=env, capture_output=True, text=True, timeout=60, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        sleeps = [int(x) for x in (self.dir / 'sleeps').read_text().split()]
+        self.assertTrue(sleeps and min(sleeps) >= 100, sleeps)
 
     def test_reports_a_lost_label(self):
         result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ')
