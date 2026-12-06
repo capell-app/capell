@@ -266,9 +266,23 @@ it('treats a candidate outside open_basedir as missing instead of failing the re
         echo json_encode(new RuntimeBinaryResolver($finder)->phpOrNull());
         PHP);
 
+    // Hermetic child: every inherited variable is cleared (false unsets it in Symfony Process) except PATH, so the
+    // result cannot depend on the caller's environment. The release lane runs with no AI-agent variables, and then
+    // laravel/pao's autoload-time agent detection (a dev dependency, not shipped to production) probes /opt/.devin,
+    // outside this open_basedir, and warns before the error handler below is installed; agent sessions skipped
+    // that probe, so the test passed on every PR and failed release-20261206-3. display_errors and log_errors are
+    // off so such an autoload-time vendor warning cannot reach the output; a warning from the resolver itself still
+    // becomes an exception through the handler, exits non-zero and leaves no 'null', so the assertion still holds.
+    $environment = array_map(static fn (): bool => false, getenv());
+    $environment['PATH'] = (string) getenv('PATH');
+    // Windows cannot start a process without SystemRoot (the manually run Windows Marketplace workflow runs this file).
+    if (getenv('SystemRoot') !== false) {
+        $environment['SystemRoot'] = (string) getenv('SystemRoot');
+    }
+
     $process = new Process(
-        [PHP_BINARY, '-d', 'open_basedir=' . $root . PATH_SEPARATOR . $temp, $script, $root],
-        env: [RuntimeBinaryResolver::PHP_ENVIRONMENT_KEY => false],
+        [PHP_BINARY, '-d', 'open_basedir=' . $root . PATH_SEPARATOR . $temp, '-d', 'display_errors=0', '-d', 'log_errors=0', $script, $root],
+        env: $environment,
     );
     $process->run();
 
