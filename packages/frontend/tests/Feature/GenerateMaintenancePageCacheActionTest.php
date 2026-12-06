@@ -8,7 +8,9 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Creator\PageCreator;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Capell\Frontend\Actions\GenerateMaintenancePageCacheAction;
+use Capell\Frontend\Actions\RenderPlainMaintenancePageAction;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
+use Capell\Frontend\Exceptions\PublicRenderContractViolationException;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Tests\Support\FencesTestArtefactStore;
 use Illuminate\Support\Facades\File;
@@ -105,4 +107,25 @@ it('strips scripts and internal markers from the editor message before storing i
         ->toContain('<p>Soon</p>')
         ->not->toContain('<script>alert(1)</script>')
         ->not->toContain('vendor/capell-app/admin');
+});
+
+it('rejects and does not store maintenance html that fails the public render contract', function (): void {
+    $siteDomain = maintenanceTestDomain();
+    RenderPlainMaintenancePageAction::shouldRun()->andReturn('<h1>Maintenance</h1><!-- vendor/capell-app/admin leaked here -->');
+
+    expect(fn () => GenerateMaintenancePageCacheAction::run($siteDomain->site))
+        ->toThrow(PublicRenderContractViolationException::class)
+        ->and($this->store->files)->toBeEmpty();
+});
+
+it('falls back to the standard message when the maintenance page uses content blocks', function (): void {
+    $siteDomain = maintenanceTestDomain();
+    $translation = resolve(PageCreator::class)->createMaintenancePage($siteDomain->site, $siteDomain->site->getAllLanguages())
+        ->translations()->where('language_id', $siteDomain->language_id)->firstOrFail();
+    $translation->forceFill(['content' => [['type' => 'text', 'data' => ['content' => '<p>Blocks</p>']]]])->save();
+
+    GenerateMaintenancePageCacheAction::run($siteDomain->site);
+
+    expect(collect($this->store->files)->first())
+        ->toContain(e(__('capell-frontend::errors.maintenance_description')));
 });

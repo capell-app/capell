@@ -12,6 +12,7 @@ use Capell\Core\Support\Creator\PageCreator;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityState;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
+use Capell\Frontend\Enums\FrontendRenderAudience;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Maintenance\MaintenancePagePathResolver;
 use Capell\Frontend\Support\State\FrontendState;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\Date;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * @method static array<int, array<string, mixed>> run(Site $site)
@@ -60,7 +62,10 @@ final class GenerateMaintenancePageCacheAction
                 return;
             }
 
+            // Static files are public: check them as public output whoever triggered generation.
+            resolve(FrontendState::class)->setFrontendData('renderAudience', FrontendRenderAudience::Public);
             $html = RenderPlainMaintenancePageAction::run($site, $page, $language);
+            AssertPublicRenderContractAction::run(new Response($html, Response::HTTP_OK, ['Content-Type' => 'text/html']));
             $path = $this->pathResolver->pathForDomain($siteDomain);
 
             // Served without Laravel: written only if the public-read rules it
