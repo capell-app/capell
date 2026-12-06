@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Page;
 
-use Capell\Admin\Actions\Pages\PageHasHeroContentWithoutHeroWidgetAction;
 use Capell\Admin\Enums\PageHeroAssetSourceEnum;
 use Capell\Admin\Enums\PageHeroStyleEnum;
 use Capell\Core\Contracts\Pageable;
-use Capell\Core\Models\Page;
 use Closure;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Select;
@@ -126,9 +124,9 @@ class SettingsSchema
 
     /**
      * "Add hero" switch for the page editor. New pages start without a hero.
-     * A page saved before the switch existed has no stored choice; themes
-     * show its hero, so the switch starts on when it has hero text and the
-     * page is only changed when someone flips it.
+     * A page saved before the switch existed has no stored choice, and themes
+     * show its hero, so the switch starts on and nothing is stored until
+     * someone switches it off.
      *
      * @return array<int, mixed>
      */
@@ -140,13 +138,13 @@ class SettingsSchema
                 ->default(false)
                 ->live()
                 ->afterStateHydrated(static function (Toggle $component, ?Model $record): void {
-                    if ($record instanceof Pageable && ! self::hasStoredHeroChoice($record)) {
-                        $component->state(self::legacyHeroDefault($record));
+                    if ($record instanceof Model && ! self::hasStoredHeroChoice($record)) {
+                        $component->state(true);
                     }
                 })
-                ->dehydrated(static fn (mixed $state, ?Model $record): bool => ! $record instanceof Pageable
+                ->dehydrated(static fn (mixed $state, ?Model $record): bool => ! $record instanceof Model
                     || self::hasStoredHeroChoice($record)
-                    || (bool) $state !== self::legacyHeroDefault($record)),
+                    || $state !== true),
         ];
     }
 
@@ -199,15 +197,6 @@ class SettingsSchema
         $meta = $record->getAttribute('meta');
 
         return is_array($meta) && array_key_exists('show_hero', $meta);
-    }
-
-    private static function legacyHeroDefault(Model $record): bool
-    {
-        if ($record instanceof Page) {
-            return PageHasHeroContentWithoutHeroWidgetAction::run($record);
-        }
-
-        return false;
     }
 
     /**

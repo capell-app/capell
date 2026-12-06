@@ -296,8 +296,14 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             $children = $tab->getDefaultChildComponents();
 
             if (is_array($children)) {
-                // The extension tab may be hidden when no layout is chosen, so keep the select visible.
-                $tab->visible(true)->schema([$layoutSelect, ...$children]);
+                // The select must stay reachable while no layout is chosen, but the
+                // extension's editor needs a layout, so only its content waits for one.
+                $tab->visible(true)->schema([
+                    $layoutSelect,
+                    Group::make($children)
+                        ->columnSpanFull()
+                        ->visible(static fn (Get $get): bool => filled($get('layout_id'))),
+                ]);
                 $hasLayoutTab = true;
             }
 
