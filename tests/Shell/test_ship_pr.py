@@ -30,14 +30,14 @@ class ShipPrTest(unittest.TestCase):
         (self.dir / 'view').write_text('OPEN ready-to-merge\n')
         (self.dir / 'ejections').write_text('QUEUED\n')
 
-    def run_ship(self, checks, view='MERGED ', ejections='QUEUED'):
+    def run_ship(self, checks, view='MERGED ', ejections='QUEUED', extra=None):
         (self.dir / 'checks').write_text(checks)
         (self.dir / 'view').write_text(view + '\n')
         (self.dir / 'ejections').write_text(ejections + '\n')
         return subprocess.run(
             ['bash', str(SCRIPT), '1'],
             env={**os.environ, 'GH': str(self.dir / 'gh'), 'FAKE_GH_DIR': str(self.dir),
-                 'SHIP_POLL_SECONDS': '0', 'SHIP_GATE_POLLS': '3', 'SHIP_QUEUE_POLLS': '3'},
+                 'SHIP_POLL_SECONDS': '0', 'SHIP_GATE_POLLS': '3', 'SHIP_QUEUE_POLLS': '3', **(extra or {})},
             capture_output=True, text=True, timeout=60, check=False,
         )
 
@@ -60,7 +60,7 @@ class ShipPrTest(unittest.TestCase):
 
     def test_does_not_label_while_a_shard_is_pending(self):
         checks = 'Fast PR gate / Test - L13.* - shard 1/3\tpass\t5m\tu\nFast PR gate / Test - L13.* - shard 2/3\tpending\t0\tu\n'
-        result = self.run_ship(checks)
+        result = self.run_ship(checks, ejections='none')
         self.assertEqual(result.returncode, 4)
         self.assertFalse(self.labelled())
         self.assertIn('NEVER SETTLED', result.stdout)
@@ -72,7 +72,7 @@ class ShipPrTest(unittest.TestCase):
         self.assertIn('actionlint', result.stdout)
 
     def test_does_not_label_when_no_checks_exist_yet(self):
-        result = self.run_ship('')
+        result = self.run_ship('', ejections='none')
         self.assertEqual(result.returncode, 4)
         self.assertFalse(self.labelled())
 
@@ -87,6 +87,33 @@ class ShipPrTest(unittest.TestCase):
         result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ready-to-merge', ejections='none')
         self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
         self.assertNotIn('EJECTED', result.stdout)
+
+    def counting_gh(self, queued_polls):
+        # The pull request reports an enqueued merge-queue entry for queued_polls reads, then is MERGED.
+        script = self.dir / 'gh'
+        text = script.read_text()
+        text = text.replace('"pr view") cat "$state/view" ;;', '"pr view") [ "$(cat "$state/n" 2>/dev/null || echo 0)" -gt %d ] && echo "MERGED " || echo "OPEN ready-to-merge" ;;' % queued_polls)
+        text = text.replace('cat "$state/ejections"', 'n=$(cat "$state/n" 2>/dev/null || echo 0); echo $((n+1)) > "$state/n"; echo QUEUED')
+        script.write_text(text)
+
+    def test_keeps_waiting_while_enqueued_past_the_poll_limit_then_reports_merged(self):
+        self.counting_gh(8)  # more than SHIP_QUEUE_POLLS=3
+        result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ready-to-merge')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('MERGED', result.stdout)
+
+    def test_keeps_waiting_for_checks_while_already_enqueued(self):
+        self.counting_gh(8)  # more than SHIP_GATE_POLLS=3, checks never settle
+        result = self.run_ship('Fast PR gate / Test - shard 1/3\tpending\t0\tu\n', view='OPEN ready-to-merge')
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('already in the merge queue', result.stdout)
+
+    def test_gives_up_with_exit_4_when_still_enqueued_at_the_ceiling(self):
+        self.counting_gh(1000)
+        result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ready-to-merge',
+                               extra={'SHIP_POLL_SECONDS': '1', 'SHIP_QUEUE_MAX_DELAY': '1', 'SHIP_QUEUE_CEILING_SECONDS': '2'})
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertIn('still enqueued', result.stdout)
 
     def test_reports_a_lost_label(self):
         result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ')
