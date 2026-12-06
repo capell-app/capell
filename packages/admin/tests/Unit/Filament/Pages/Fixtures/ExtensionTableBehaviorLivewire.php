@@ -29,8 +29,15 @@ final class ExtensionTableBehaviorLivewire extends Component implements Extensio
 
     public int $refreshCount = 0;
 
+    public string $activeTab = 'all';
+
     /** @var list<string> */
     public array $groups = ['Content', 'Analytics'];
+
+    public function activeExtensionTab(): string
+    {
+        return $this->activeTab;
+    }
 
     public function mountTableForExtensionsTableBehaviorTest(Table $table): void
     {

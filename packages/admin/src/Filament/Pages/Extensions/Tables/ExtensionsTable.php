@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages\Extensions\Tables;
 
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
+use Capell\Admin\Actions\Extensions\ResolveExtensionAdminLinksAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
 use Capell\Admin\Data\AdminZoneContextData;
@@ -13,8 +14,10 @@ use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\DeleteExtensionAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\EnableExtensionAction;
+use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\FixMissingTablesAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\InstallExtensionAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\UninstallExtensionAction;
+use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\UpdateExtensionHelpAction;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
@@ -34,7 +37,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\RecordActionsPosition;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\Filter;
-use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -53,13 +55,14 @@ class ExtensionsTable implements TableConfigurator
                 records: $livewire->getExtensionsData(
                     self::selectedSearchFilter($search, $filters),
                     self::selectedTagFilter($filters),
-                    self::selectedAdvancedFilters($filters, $sortColumn, $sortDirection),
+                    self::selectedAdvancedFilters($filters, $sortColumn, $sortDirection, self::activeTab($livewire)),
                 ),
                 page: $page,
                 recordsPerPage: $recordsPerPage,
             ))
             ->defaultSortOptionLabel(__('capell-admin::filter.sort_latest_activity'))
             ->recordClasses('capell-extension-row-record')
+            ->recordAction('viewExtensionDetails')
             ->columns(resolve(AdminZoneRegistry::class)->resolve(
                 AdminZone::ExtensionsDashboardTableColumns,
                 AdminZoneContextData::extensionsTable($livewire, AdminZone::ExtensionsDashboardTableColumns),
@@ -135,11 +138,6 @@ class ExtensionsTable implements TableConfigurator
                     'xl' => 3,
                 ])
                 ->indicateUsing(fn (array $data): array => self::filterIndicators($data)),
-            TernaryFilter::make('installed_status')
-                ->label(__('capell-admin::filter.installed_status'))
-                ->placeholder(__('capell-admin::filter.extensions_all'))
-                ->trueLabel(__('capell-admin::filter.extensions_installed'))
-                ->falseLabel(__('capell-admin::filter.extensions_uninstalled')),
         ];
     }
 
@@ -184,11 +182,17 @@ class ExtensionsTable implements TableConfigurator
                     ->slideOver()
                     ->modalSubmitAction(false)
                     ->modalCancelActionLabel(__('capell-admin::button.close'))
-                    ->modalHeading(fn (array $record): string => (string) ($record['label'] ?? $record['packageName'] ?? __('capell-admin::button.view_details')))
+                    ->modalHeading(fn (array $record): string => ExtensionRecord::label($record))
                     ->modalContent(fn (array $record): View => view(
                         'capell-admin::filament.pages.extensions.extension-details',
-                        ['record' => $record],
-                    )),
+                        ['record' => $record, 'adminLinks' => ResolveExtensionAdminLinksAction::run($record)],
+                    ))
+                    ->extraModalFooterActions(fn (array $record): array => [
+                        InstallExtensionAction::make()->record($record),
+                        FixMissingTablesAction::make()->record($record),
+                        UpdateExtensionHelpAction::make()->record($record),
+                    ]),
+                FixMissingTablesAction::make(),
                 EnableExtensionAction::make(),
                 UninstallExtensionAction::make(),
                 DeleteExtensionAction::make(),
@@ -252,7 +256,7 @@ class ExtensionsTable implements TableConfigurator
      * @param  array<string, mixed>|null  $filters
      * @return array<string, string|null>
      */
-    private static function selectedAdvancedFilters(?array $filters, ?string $sortColumn, ?string $sortDirection): array
+    private static function selectedAdvancedFilters(?array $filters, ?string $sortColumn, ?string $sortDirection, string $activeTab = 'all'): array
     {
         $data = is_array($filters['extension_filters'] ?? null)
             ? $filters['extension_filters']
@@ -261,7 +265,7 @@ class ExtensionsTable implements TableConfigurator
         return [
             'composerName' => self::selectedOption($data['composer_name'] ?? null),
             'price' => self::selectedOption($data['price'] ?? null),
-            'installedStatus' => self::selectedInstalledStatus($filters['installed_status']['value'] ?? null),
+            'installedStatus' => $activeTab,
             'health' => self::selectedOption($data['health'] ?? null),
             'sort' => self::selectedSort($sortColumn, $sortDirection),
         ];
@@ -281,13 +285,9 @@ class ExtensionsTable implements TableConfigurator
         return is_string($value) && $value !== '' ? $value : null;
     }
 
-    private static function selectedInstalledStatus(mixed $value): string
+    private static function activeTab(ExtensionTableDataSource $livewire): string
     {
-        return match ($value) {
-            true => 'installed',
-            false => 'uninstalled',
-            default => 'all',
-        };
+        return method_exists($livewire, 'activeExtensionTab') ? $livewire->activeExtensionTab() : 'all';
     }
 
     /**

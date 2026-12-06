@@ -201,4 +201,7 @@ return [
     'widget' => 'Widget',
     'widget_actions' => 'Actions for :widget',
     'layout_element_asset_actions' => 'Add or select assets for :element',
+    'run_migrations' => 'Run migrations',
+    'how_to_fix' => 'How to fix',
+    'update_extension_to' => 'Update to :version',
 ];

@@ -20,7 +20,6 @@ use Capell\Admin\Filament\Pages\Extensions\Concerns\PreservesExtensionTablePosit
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
-use Capell\Admin\Support\Extensions\ExtensionNavigationBadgeCounts;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
@@ -31,8 +30,10 @@ use Filament\Actions\Contracts\HasActions;
 use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
+use Filament\Resources\Concerns\HasTabs;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -51,6 +52,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
 {
     use CustomisesExtensionsDashboard;
     use HasPageShield;
+    use HasTabs;
     use InteractsWithActions;
     use InteractsWithExtensionTableData;
     use InteractsWithTable;
@@ -64,6 +66,9 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
 
     #[Url]
     public ?string $manage = null;
+
+    #[Url(as: 'tab')]
+    public ?string $activeTab = null;
 
     #[Url]
     public ?string $surface = null;
@@ -101,32 +106,6 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     public static function canManageExtensions(): bool
     {
         return auth()->user()?->can(self::MANAGE_PERMISSION) ?? false;
-    }
-
-    #[Override]
-    public static function getNavigationBadge(): ?string
-    {
-        if (! static::canManageExtensions()) {
-            return null;
-        }
-
-        $count = resolve(ExtensionNavigationBadgeCounts::class)->unhealthy();
-
-        if ($count === 0) {
-            return null;
-        }
-
-        return number_format($count);
-    }
-
-    #[Override]
-    public static function getNavigationBadgeColor(): string|array|null
-    {
-        if (! static::canManageExtensions()) {
-            return null;
-        }
-
-        return resolve(ExtensionNavigationBadgeCounts::class)->blocked() > 0 ? 'danger' : 'warning';
     }
 
     public function mount(): void
@@ -178,6 +157,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                     AdminZone::ExtensionsDashboardContentBefore,
                     AdminZoneContextData::extensionsDashboard($this, AdminZone::ExtensionsDashboardContentBefore),
                 ),
+                $this->getTabsContentComponent(),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
                 EmbeddedTable::make(),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
@@ -224,6 +204,32 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
         return collect(app()->tagged(ExtensionsPageExtender::TAG))
             ->flatMap(fn (ExtensionsPageExtender $extender): array => $extender->getBeforeTableContent($this))
             ->all();
+    }
+
+    /**
+     * All, Installed and Not installed, with counts, using Filament's own
+     * table tabs. The table reads the active tab when it lists records.
+     *
+     * @return array<string, Tab>
+     */
+    public function getTabs(): array
+    {
+        $records = collect($this->getExtensionsData());
+        $installedCount = $records->where('installed', true)->count();
+
+        return [
+            'all' => Tab::make(__('capell-admin::generic.extensions_tab_all'))
+                ->badge((string) $records->count()),
+            'installed' => Tab::make(__('capell-admin::generic.extensions_tab_installed'))
+                ->badge((string) $installedCount),
+            'uninstalled' => Tab::make(__('capell-admin::generic.extensions_tab_uninstalled'))
+                ->badge((string) ($records->count() - $installedCount)),
+        ];
+    }
+
+    public function activeExtensionTab(): string
+    {
+        return in_array($this->activeTab, ['installed', 'uninstalled'], true) ? $this->activeTab : 'all';
     }
 
     public function manageExtensionAction(): Action

@@ -8,7 +8,6 @@ use Capell\Admin\Actions\Extensions\BuildExtensionOperationsSummaryAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Extensions\ExtensionOperationsSummaryData;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
-use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Override;
@@ -35,8 +34,8 @@ final class ExtensionStatsOverviewFilamentWidget extends StatsOverviewWidget imp
 
     /** @var int|array<string, int|null>|null */
     protected int|array|null $columns = [
-        'default' => 3,
-        'md' => 5,
+        'default' => 1,
+        'md' => 2,
     ];
 
     protected static ?int $sort = 19;
@@ -46,33 +45,12 @@ final class ExtensionStatsOverviewFilamentWidget extends StatsOverviewWidget imp
     {
         $summary = BuildExtensionOperationsSummaryAction::run();
 
-        return [
-            $this->installedStat($summary),
-            $this->uninstalledStat($summary),
-            $this->needsAttentionStat($summary),
-            $this->updatesStat($summary),
-            $this->blockedStat($summary),
-        ];
-    }
-
-    private function installedStat(ExtensionOperationsSummaryData $summary): Stat
-    {
-        return Stat::make(__('capell-admin::generic.extension_operations_tab_installed'), (string) $summary->installedCount)
-            ->extraAttributes(['class' => self::TILE_CLASS])
-            ->icon('heroicon-o-cube')
-            ->description(trans_choice('capell-admin::generic.extension_stats.installed', $summary->installedCount, ['count' => $summary->installedCount]))
-            ->url(ExtensionsPage::getUrl(['installed-extensionsFilters' => ['installed_status' => ['value' => '1']]]))
-            ->color('primary');
-    }
-
-    private function uninstalledStat(ExtensionOperationsSummaryData $summary): Stat
-    {
-        return Stat::make(__('capell-admin::generic.extension_operations_tab_uninstalled'), (string) $summary->uninstalledCount)
-            ->extraAttributes(['class' => self::TILE_CLASS])
-            ->icon('heroicon-o-archive-box')
-            ->description(trans_choice('capell-admin::generic.extension_stats.uninstalled', $summary->uninstalledCount, ['count' => $summary->uninstalledCount]))
-            ->url(ExtensionsPage::getUrl(['installed-extensionsFilters' => ['installed_status' => ['value' => '0']]]))
-            ->color('gray');
+        // The tabs already count installed and not-installed extensions, so
+        // only what needs the owner to act earns a card, and only when it does.
+        return array_values(array_filter([
+            $summary->needsAttentionCount > 0 ? $this->needsAttentionStat($summary) : null,
+            $summary->updatesCount > 0 ? $this->updatesStat($summary) : null,
+        ]));
     }
 
     private function needsAttentionStat(ExtensionOperationsSummaryData $summary): Stat
@@ -93,15 +71,5 @@ final class ExtensionStatsOverviewFilamentWidget extends StatsOverviewWidget imp
             ->description(trans_choice('capell-admin::generic.extension_stats.updates', $summary->updatesCount, ['count' => $summary->updatesCount]))
             ->descriptionIcon($summary->updatesCount > 0 ? 'heroicon-m-arrow-up-circle' : 'heroicon-m-check-circle')
             ->color($summary->updatesCount > 0 ? 'warning' : 'success');
-    }
-
-    private function blockedStat(ExtensionOperationsSummaryData $summary): Stat
-    {
-        return Stat::make(__('capell-admin::generic.extension_operations_tab_blocked'), (string) $summary->blockedCount)
-            ->extraAttributes(['class' => self::TILE_CLASS])
-            ->icon('heroicon-o-no-symbol')
-            ->description(trans_choice('capell-admin::generic.extension_stats.blocked', $summary->blockedCount, ['count' => $summary->blockedCount]))
-            ->descriptionIcon($summary->blockedCount > 0 ? 'heroicon-m-no-symbol' : 'heroicon-m-check-circle')
-            ->color($summary->blockedCount > 0 ? 'danger' : 'success');
     }
 }
