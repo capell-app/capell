@@ -43,8 +43,7 @@ final class InstallerWarning extends Component implements HasActions, HasForms
             ->authorize(fn (): Response => $this->deleteInstallerResponse())
             ->authorizationTooltip()
             ->label(__('capell-installer::widgets.delete_installer_action'))
-            ->color('danger')
-            ->outlined()
+            ->color('warning')
             ->size('sm')
             ->requiresConfirmation()
             ->modalHeading(__('capell-installer::widgets.delete_installer_modal_heading'))
@@ -73,12 +72,13 @@ final class InstallerWarning extends Component implements HasActions, HasForms
             'installGuideUrl' => $installGuideUrl,
             'installUrl' => route('capell-installer.show'),
             'installerPackageIsInstalled' => $this->installerPackageIsInstalled,
+            'canDeleteInstaller' => $this->canDeleteInstaller(),
             'hasGlobalAccess' => SiteAccess::current()->isGlobal(),
             'shouldShowWarning' => $this->installerPackageIsInstalled,
         ]);
     }
 
-    /** A denial keeps the button on screen, disabled, with the reason as its tooltip. */
+    /** The alert only renders the button when this allows it; the denial guards direct Livewire calls. */
     private function deleteInstallerResponse(): Response
     {
         if (! SiteAccess::current()->isGlobal()) {

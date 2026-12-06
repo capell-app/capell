@@ -14,8 +14,8 @@ use Capell\Core\Support\Media\StorableUploadRule;
 use Closure;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Str;
@@ -142,7 +142,6 @@ class ImageSourcePicker extends Group
                 $this->sourceSelector($typePath, $defaultSource),
                 TextInput::make($urlPath)
                     ->label(__('capell-admin::form.image_source_url'))
-                    ->helperText(__('capell-admin::form.image_source_url_helper'))
                     ->placeholder('https://images.unsplash.com/photo-1497366754035-f200968a6e72')
                     ->visibleJs($this->sourceVisibilityJs($typePath, ImageSourceType::Url, $defaultSource))
                     ->dehydrated(static fn (Get $get): bool => ($get($typePath) ?? $defaultSource) === ImageSourceType::Url->value)
@@ -160,7 +159,6 @@ class ImageSourcePicker extends Group
                     ->columnSpanFull(),
                 FileUpload::make($uploadPath)
                     ->label(__('capell-admin::form.image_source_upload'))
-                    ->helperText(__('capell-admin::form.image_source_upload_helper'))
                     ->image()
                     // This file is served from the site origin, so an SVG must be a static drawing.
                     ->rule(new StorableUploadRule)
@@ -181,12 +179,14 @@ class ImageSourcePicker extends Group
                 ->default($defaultSource);
         }
 
-        return ToggleButtons::make($typePath)
+        // A select stays on one line in a narrow sidebar, where grouped buttons wrap.
+        return Select::make($typePath)
             ->label(__('capell-admin::form.image_source_type'))
             ->options($this->sourceOptions())
             ->default($defaultSource)
             ->formatStateUsing(static fn (?string $state): string => $state ?? $defaultSource)
-            ->grouped()
+            ->selectablePlaceholder(false)
+            ->native()
             ->columnSpanFull();
     }
 

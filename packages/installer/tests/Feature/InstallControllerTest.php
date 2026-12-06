@@ -655,6 +655,7 @@ it('renders a post-install launchpad for first admin onboarding', function (): v
     $installId = '6b1af98b-bfd5-46da-9aa8-765d94f17d7c';
     Cache::put(sprintf('capell.install.%s.status', $installId), 'complete');
     Cache::put(sprintf('capell.install.%s.success', $installId), []);
+    config(['capell.server_side_tooling' => true]);
 
     $html = withSession(installerAccessSessionData($installId))
         ->get(route('capell-installer.success', ['installId' => $installId]))
@@ -1089,6 +1090,7 @@ it('shows an already installed message when capell core is composer available an
 it('renders a one-time success page for completed browser installs', function (): void {
     $installId = '6b1af98b-bfd5-46da-9aa8-765d94f17d7c';
     expect(domCount(installerShowMarkup(), '//*[@id="completion-panel"]'))->toBe(0);
+    config(['capell.server_side_tooling' => true]);
     Cache::put(sprintf('capell.install.%s.status', $installId), 'complete');
     Cache::put(sprintf('capell.install.%s.success', $installId), []);
     $page = installerMarkup(withSession(installerAccessSessionData($installId))
@@ -3431,4 +3433,21 @@ it('schedules dependencies visible only after the Composer request before activa
         ->and(array_search(InstallPlan::packageInstallStepKey($navigation), $keys, true))
         ->toBeLessThan(array_search(InstallPlan::packageInstallStepKey($theme), $keys, true))
         ->and($sessions->completedSteps($id))->toBe([InstallPlan::STEP_PREFLIGHT_CHECKS, $require, InstallPlan::STEP_PREPARE_ENVIRONMENT]);
+});
+
+it('shows the removal command instead of a button that cannot work when the site cannot change its own packages', function (): void {
+    $installId = '6b1af98b-bfd5-46da-9aa8-765d94f17d7c';
+    config(['capell.server_side_tooling' => false]);
+    Cache::put(sprintf('capell.install.%s.status', $installId), 'complete');
+    Cache::put(sprintf('capell.install.%s.success', $installId), []);
+
+    $page = installerMarkup(withSession(installerAccessSessionData($installId))
+        ->get(route('capell-installer.success', ['installId' => $installId]))
+        ->assertOk()
+        ->assertSee(__('capell-installer::installer.remove_installer_recommendation_body'))
+        ->assertSee('composer remove capell-app/installer')
+        ->content());
+
+    expect(domCount($page, '//*[@data-remove-installer-form]'))->toBe(0)
+        ->and(domCount($page, '//*[@data-installer-removal-command]'))->toBe(1);
 });

@@ -64,6 +64,20 @@ it('persists a chosen page image reference and hydrates it when the editor reloa
     expect(data_get($page->refresh()->meta, 'image_id'))->toBe($media->getKey());
 });
 
+it('removes the page image when the editor clears it', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $media = Media::factory()->model($page->site)->createOne();
+    $page->update(['meta' => ['image_source' => ['type' => 'media'], 'image_id' => $media->getKey()]]);
+
+    // An empty picker skips saving, so its stored value must not be kept as unrelated meta.
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['meta.image_id' => []])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->meta)->not->toHaveKey('image_id');
+});
+
 it('allows two pages to reference the same media item without moving its ownership', function (): void {
     $pages = Page::factory()->withTranslations()->count(2)->create();
     $media = Media::factory()->model($pages->firstOrFail()->site)->createOne();

@@ -146,47 +146,34 @@ it('lazy mounts the security warning when Capell is installed and installer rema
         ->assertDontSee('confirm(', false);
 });
 
-it('renders the installer delete action with reinstall guidance', function (): void {
+it('offers one working delete button when the site can change its own packages', function (): void {
     test()->actingAsAdmin();
     Livewire::withoutLazyLoading();
-
+    config(['capell.server_side_tooling' => true]);
     Site::factory()->createOne();
 
-    Livewire::test(InstallerWarning::class)
+    $html = Livewire::test(InstallerWarning::class)
         ->assertSee(__('capell-installer::widgets.installer_installed_heading'))
         ->assertSee(__('capell-installer::widgets.installer_installed_message'))
-        ->assertSee(__('capell-installer::widgets.reinstall_action'))
-        ->assertSee(route('capell-installer.show'))
-        ->assertSee(__('capell-installer::widgets.delete_installer_action'));
+        ->assertActionVisible('deleteInstaller')
+        ->assertActionEnabled('deleteInstaller')
+        ->assertDontSee('composer remove capell-app/installer')
+        ->assertDontSee('Reinstall Capell')
+        ->html();
+
+    // Warning tone, not a danger panel, and nothing squeezed into the side controls column.
+    expect($html)->toContain('fi-color-warning')
+        ->not->toContain('fi-color-danger')
+        ->not->toContain('fi-callout-controls');
 
     $deleteInstallerAction = (new InstallerWarning)->deleteInstallerAction();
     $modalContent = $deleteInstallerAction->getModalContent();
     $modalContentHtml = $modalContent instanceof View ? $modalContent->render() : filamentText($modalContent);
 
+    // Reinstalling lives behind the delete confirmation, not beside the delete button.
     expect($deleteInstallerAction->isConfirmationRequired())->toBeTrue()
         ->and($deleteInstallerAction->getModalHeading())->toBe(__('capell-installer::widgets.delete_installer_modal_heading'))
-        ->and($modalContentHtml)
-        ->toContain(__('capell-installer::widgets.delete_installer_reinstall_message'))
-        ->toContain(__('capell-installer::widgets.delete_installer_reinstall_link'));
-});
-
-it('keeps the installer warning actions and notes under the message at full width', function (): void {
-    test()->actingAsAdmin();
-    Livewire::withoutLazyLoading();
-    config()->set('capell.server_side_tooling', false);
-    Site::factory()->createOne();
-
-    $html = Livewire::test(InstallerWarning::class)->html();
-    $footerAt = strpos($html, 'fi-callout-footer');
-    $footer = is_int($footerAt) ? substr($html, $footerAt) : '';
-
-    // The callout's side controls column squeezed the message into a narrow column on phones.
-    expect($html)->not->toContain('fi-callout-controls')
-        ->and(strpos($html, e(__('capell-installer::widgets.installer_installed_message'))))->toBeLessThan($footerAt)
-        ->and($footer)->toContain('data-installer-warning-actions')
-        ->and($footer)->toContain(__('capell-installer::widgets.delete_installer_action'))
-        ->and($footer)->toContain(__('capell-installer::widgets.reinstall_action'))
-        ->and($footer)->toContain(e(__('capell-installer::widgets.delete_installer_tooling_disabled')));
+        ->and($modalContentHtml)->toContain(__('capell-installer::widgets.delete_installer_reinstall_link'));
 });
 
 it('lazy loads the installer warning component', function (): void {
@@ -281,40 +268,29 @@ it('appears on the dashboard page when no sites exist', function (): void {
         ->assertSeeLivewire(CapellNotInstalledFilamentWidget::class);
 });
 
-it('explains why installer deletion is unavailable when server-side tooling is disabled', function (): void {
+it('shows the removal command instead of a disabled button when the site cannot change its own packages', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
     config(['capell.server_side_tooling' => false]);
     Livewire::withoutLazyLoading();
 
     Livewire::test(InstallerWarning::class)
-        ->assertSee(__('capell-installer::widgets.delete_installer_tooling_disabled'))
+        ->assertSee(__('capell-installer::widgets.installer_installed_message'))
         ->assertSee('composer remove capell-app/installer')
         ->assertSee(__('capell-installer::widgets.delete_installer_copy'))
-        ->assertActionVisible('deleteInstaller')
-        ->assertActionDisabled('deleteInstaller');
+        ->assertSee(__('capell-installer::widgets.delete_installer_manual_steps'))
+        ->assertDontSee(__('capell-installer::widgets.delete_installer_action'))
+        ->assertDontSee('Reinstall Capell');
 });
 
-it('does not display the disabled-tooling explanation when package changes are enabled', function (): void {
-    test()->actingAsAdmin();
-    Site::factory()->createOne();
-    config(['capell.server_side_tooling' => true]);
-    Livewire::withoutLazyLoading();
-
-    Livewire::test(InstallerWarning::class)
-        ->assertDontSee(__('capell-installer::widgets.delete_installer_tooling_disabled'))
-        ->assertDontSee('composer remove capell-app/installer')
-        ->assertActionEnabled('deleteInstaller');
-});
-
-it('explains when installer deletion requires global administrator access', function (): void {
+it('asks a non-global user to fetch a global administrator instead of showing a disabled button', function (): void {
     test()->actingAsUser();
     Site::factory()->createOne();
     config(['capell.server_side_tooling' => true]);
     Livewire::withoutLazyLoading();
 
     Livewire::test(InstallerWarning::class)
-        ->assertSee('Only a global administrator can remove the installer')
-        ->assertActionVisible('deleteInstaller')
-        ->assertActionDisabled('deleteInstaller');
+        ->assertSee(__('capell-installer::widgets.delete_installer_global_access_required'))
+        ->assertDontSee(__('capell-installer::widgets.delete_installer_action'))
+        ->assertDontSee('composer remove capell-app/installer');
 });
