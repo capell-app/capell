@@ -113,6 +113,7 @@ use Capell\Frontend\Support\Agent\AgentSchemaRenderHook;
 use Capell\Frontend\Support\Application\ApplicationAreaRegistry;
 use Capell\Frontend\Support\Application\NullApplicationNavigationResolver;
 use Capell\Frontend\Support\Assets\ActivityBeaconResourceContributor;
+use Capell\Frontend\Support\Assets\ActivityBeaconScript;
 use Capell\Frontend\Support\Assets\AgentBridgeResourceContributor;
 use Capell\Frontend\Support\Assets\AssetOptimizationMiddleware;
 use Capell\Frontend\Support\Assets\CoreFrontendRuntimeContributor;
@@ -288,6 +289,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         $this->app->tag(WarmCriticalFrontendPagesAction::class, RuntimeRefreshWarmer::TAG);
         $this->app->tag(StylesheetRecoveryRenderer::class, ProvidesCspHashSources::TAG);
         $this->app->tag(LivewireStaleSnapshotReloadScript::class, ProvidesCspHashSources::TAG);
+        $this->app->tag(ActivityBeaconScript::class, ProvidesCspHashSources::TAG);
         $this->app->singletonIf(FrontendResourcePlanRenderer::class, DefaultFrontendResourcePlanRenderer::class);
         $this->app->singletonIf(RedirectResolver::class, NullRedirectResolver::class);
         $this->app->singletonIf(ApplicationNavigationResolver::class, NullApplicationNavigationResolver::class);
