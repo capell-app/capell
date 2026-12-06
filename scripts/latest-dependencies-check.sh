@@ -84,7 +84,7 @@ else
 fi
 
 echo "latest-dependencies: running ${paths[*]}"
-php -d memory_limit=2G vendor/bin/pest --configuration=phpunit.xml "${paths[@]}"
+php -d memory_limit=2G vendor/bin/pest --configuration=phpunit.xml --fail-on-empty-test-suite "${paths[@]}"
 status=$?
 if ((status != 0)); then
     echo "latest-dependencies: FAILED on the newest dependencies; the merge queue would reject this branch" >&2
