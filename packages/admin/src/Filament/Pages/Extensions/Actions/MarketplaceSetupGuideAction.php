@@ -34,7 +34,7 @@ final class MarketplaceSetupGuideAction
             ->modalCancelActionLabel(__('capell-admin::button.close'))
             ->schema([
                 self::command('marketplace_setup_require', __('capell-admin::generic.marketplace_setup_require'), 'composer require ' . MarketplacePackageStatus::PACKAGE),
-                self::command('marketplace_setup_install', __('capell-admin::generic.marketplace_setup_install'), 'php artisan capell:extension-install ' . MarketplacePackageStatus::PACKAGE),
+                self::command('marketplace_setup_install', __('capell-admin::generic.marketplace_setup_install'), 'php artisan capell:upgrade'),
                 // The worker reads its settings when it starts, so the .env line and the settings reload come first.
                 self::command('marketplace_setup_server_tooling', __('capell-admin::generic.marketplace_setup_server_tooling'), 'CAPELL_SERVER_SIDE_TOOLING=true'),
                 self::command('marketplace_setup_reload', __('capell-admin::generic.marketplace_setup_reload'), 'php artisan config:clear'),

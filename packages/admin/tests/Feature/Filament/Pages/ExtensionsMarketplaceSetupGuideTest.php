@@ -43,7 +43,7 @@ it('shows people who manage extensions how to add the Marketplace when it is mis
     // The queue worker reads its settings when it starts, so it comes after the .env change and the reload.
     Assert::assertThat([
         'composer require capell-app/marketplace',
-        'php artisan capell:extension-install capell-app/marketplace',
+        'php artisan capell:upgrade',
         'CAPELL_SERVER_SIDE_TOOLING=true',
         'php artisan config:clear',
         'php artisan queue:work --queue=capell-marketplace',
