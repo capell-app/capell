@@ -8,6 +8,7 @@ use Capell\Core\Actions\SiteDomains\ResolveSiteDomainAction;
 use Capell\Core\Data\SiteAccessContextData;
 use Capell\Core\Data\SiteDomains\SiteRequestTargetData;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Agent\AgentSchema;
 use Capell\Core\Support\SiteAccess\SiteAccessPolicyRegistry;
 use Capell\Frontend\Support\Loader\SiteLoader;
 use Closure;
@@ -35,7 +36,7 @@ final class ResolveAgentSite
         $request->attributes->set('capell.agent.domain', $domain);
 
         $response = $next($request);
-        $response->headers->set('X-Capell-Agent-Schema', '1');
+        $response->headers->set('X-Capell-Agent-Schema', (string) AgentSchema::VERSION);
         $response->headers->set('Cache-Control', $response->isSuccessful() ? 'public, max-age=60' : 'no-store');
 
         return $response;

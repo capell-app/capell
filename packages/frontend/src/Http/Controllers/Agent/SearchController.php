@@ -8,6 +8,7 @@ use Capell\Core\Contracts\Agent\AgentPageSearch;
 use Capell\Core\Data\Agent\AgentSearchResultData;
 use Capell\Core\Data\PublicRead\PublicPageReadCandidateData;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Agent\AgentSchema;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
 use Capell\Core\Support\PublicRead\PublicReadCursor;
 use Capell\Core\Support\PublicRead\PublicReadPaginator;
@@ -101,12 +102,12 @@ final class SearchController
         )->appends(['q' => $query]);
         $readable = $result->items;
 
-        return response()->json([
-            'capellAgentSchema' => 1,
-            'data' => array_map(static fn (AgentSearchResultData $result): array => [
+        return response()->json(AgentSchema::envelope(
+            array_map(static fn (AgentSearchResultData $result): array => [
                 'url' => $result->url, 'title' => $result->title, 'snippet' => $result->snippet,
             ], $readable),
-            'links' => ['next' => $links->nextPageUrl(), 'previous' => $links->previousPageUrl()],
-        ]);
+            $links->nextPageUrl(),
+            $links->previousPageUrl(),
+        ));
     }
 }

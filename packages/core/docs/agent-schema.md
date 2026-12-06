@@ -1,9 +1,65 @@
 # Capell Agent Schema
 
+Status: stable (v1)
+
 Capell Core exposes a small, anonymous-safe contract for agent discovery and
-read access. This document describes the shipped foundation in the 26 August
-2026 draft of the Capell Agent Schema. It is an application contract, not a
+read access. Version 1 of the public read contract is stable: the surfaces
+listed under [Stable in v1](#stable-in-v1) change only as the
+[versioning rules](#versioning) allow. It is an application contract, not a
 claim that WebMCP is a ratified W3C standard.
+
+## Stable in v1
+
+Every surface below reports `capellAgentSchema: 1`, and every `/agent/v1`
+response also carries the `X-Capell-Agent-Schema: 1` header.
+`Capell\Core\Support\Agent\AgentSchema::VERSION` is the one source of that
+number, and `AgentSchemaV1ContractTest` pins each shape.
+
+| Surface                                 | Stable shape                                                                                                   |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Envelope of every `/agent/v1` list      | `{ capellAgentSchema, data: [...], links: { next, previous } }`                                                |
+| `GET /agent/v1/pages?set=`              | items `{ url, title, properties }`                                                                             |
+| `GET /agent/v1/search?q=`               | items `{ url, title, snippet }`                                                                                |
+| `GET /agent/v1/navigation`              | items `{ url, title }`                                                                                         |
+| `GET /agent/v1/taxonomies`              | items `{ key, name, hierarchical }`                                                                            |
+| `GET /agent/v1/taxonomies/{key}/terms`  | items `{ slug, name, parent, properties }`                                                                     |
+| Page schema graph node (inline JSON-LD) | `capellAgentSchema`, with `@context.capellAgentSchema` set to `https://capell.app/agent-schema/version`        |
+| Public tool manifest                    | `{ capellAgentSchema, tools: [...], messages: { confirmForm } }`                                               |
+| Tool declarations                       | `name`, `description` or `descriptionKey`, `inputSchema`, `outputSchema`, `effect`, `binding { type, target }` |
+| Property keys                           | the schema.org semantic key, or `capell:<set>.<property>`                                                      |
+
+`links.next` and `links.previous` are opaque URLs (or `null`). Follow them
+rather than building `page` or `cursor` values; a cursor that no longer opens
+restarts at the first page.
+
+Errors use HTTP status codes: `404` for an unknown host, a disabled read API
+or an unknown taxonomy; `422` with Laravel's `{ message, errors }` body for
+invalid input; `429` when the rate limit is reached (never cacheable); and
+`503` from every endpoint while the site is locked down or in static
+maintenance, and from search when no search provider is installed.
+
+## Versioning
+
+- **Additive changes keep v1.** A new optional field, endpoint, tool,
+  property type or error case can ship in any release. Clients must ignore
+  fields they don't recognise.
+- **Breaking changes need v2.** Removing or renaming a field, changing a
+  field's type or meaning, changing how paging works, or making an optional
+  input required ships as `capellAgentSchema: 2` under `/agent/v2`. `/agent/v1`
+  keeps working for at least one Core major release after v2 ships.
+- Changing a shape pinned by `AgentSchemaV1ContractTest` is a versioning
+  decision, never a routine test update.
+
+## Still draft
+
+These surfaces are `@experimental` and may change within v1:
+
+- authenticated admin agent tools, the admin bridge and confirmation tokens
+  (they report `capellAgentSchema: 1` only to share the bridge's check);
+- write tools and browser bindings (`effect: write`, `navigator.modelContext`),
+  because WebMCP is not a ratified standard;
+- the `PublicPageReadEligibility` contributor contract;
+- the audit's mandate level for undeclared interactive surfaces.
 
 ## What is public
 

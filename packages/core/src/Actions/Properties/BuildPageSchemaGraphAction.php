@@ -9,6 +9,7 @@ use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Exceptions\UrlMissingSiteDomainException;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Agent\AgentSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -57,8 +58,8 @@ final class BuildPageSchemaGraphAction
 
         $node = [
             '@type' => count($types) > 1 ? array_values($types) : (array_values($types)[0] ?? 'WebPage'),
-            '@context' => ['capellAgentSchema' => 'https://capell.app/agent-schema/version'],
-            'capellAgentSchema' => 1,
+            '@context' => ['capellAgentSchema' => AgentSchema::CONTEXT_URL],
+            'capellAgentSchema' => AgentSchema::VERSION,
         ];
         $languageId = $language?->id;
         $translation = $languageId !== null
