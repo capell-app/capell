@@ -2224,18 +2224,39 @@ it('puts every installed extension command in one Manage menu', function (): voi
         ->all();
     $group = collect($table->getRecordActions())->first(fn (mixed $action): bool => $action instanceof ActionGroup);
 
+    // getActions() applies the menu's own view, as rendering does; an explicit
+    // button() on an item would still override it.
+    $menuItemsShownAsButtons = [];
+
+    foreach ($group->getActions() as $menuItem) {
+        if ($menuItem instanceof Action && $menuItem->isButton()) {
+            $menuItemsShownAsButtons[] = $menuItem->getName();
+        }
+    }
+
     expect($topLevel)->toBe(['installExtension', 'group'])
         ->and($group->getLabel())->toBe(__('capell-admin::button.manage_extension_menu'))
         ->and(array_keys($group->getFlatActions()))->toContain('manageExtension', 'openExtension', 'viewExtensionDetails', 'fixMissingTables', 'enableExtension', 'uninstallExtension', 'deleteExtension')
-        ->and(collect($group->getFlatActions())->only(['enableExtension', 'uninstallExtension', 'deleteExtension'])->filter->isButton()->keys()->all())->toBe([]);
+        ->and(array_values(array_intersect($menuItemsShownAsButtons, ['enableExtension', 'uninstallExtension', 'deleteExtension'])))->toBe([]);
 
-    // A plain danger menu item behind a confirmation, not a solid button.
-    Livewire::test(InstalledExtensionsFilamentWidget::class)
+    // A plain danger menu item behind a confirmation, not a solid button. Read
+    // the rendered menu: a grouped action takes its menu-item look from the
+    // group that renders it, so an action resolved on its own still reports
+    // Filament's default button view.
+    $widget = Livewire::test(InstalledExtensionsFilamentWidget::class)
         ->assertTableActionExists(
             'uninstallExtension',
-            fn (Action $action): bool => ! $action->isButton() && $action->getColor() === 'danger' && $action->isConfirmationRequired(),
+            fn (Action $action): bool => $action->getColor() === 'danger' && $action->isConfirmationRequired(),
             record: 'vendor/local-extension',
         );
+    $uninstallMenuItem = domElement(
+        domXPath($widget->html()),
+        "//button[@*[name()='wire:click'][contains(., \"mountAction('uninstallExtension'\") and contains(., 'local-extension')]]",
+    );
+    $uninstallMenuItemClasses = preg_split('/\s+/', domAttribute($uninstallMenuItem, 'class'), flags: PREG_SPLIT_NO_EMPTY);
+
+    expect($uninstallMenuItemClasses)->toContain('fi-dropdown-list-item', 'fi-color-danger')
+        ->not->toContain('fi-btn');
 });
 
 it('explains a domain mismatch and how to restore the extension in its details', function (): void {
