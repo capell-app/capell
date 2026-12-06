@@ -111,6 +111,8 @@ Extensions is the admin surface for installed package state, package settings/co
 
 [Marketplace](../../packages/marketplace/docs/overview.md) browsing, account connection, licence activation, diagnostics, heartbeat checks, and install authorisation are available only when `capell-app/marketplace` is installed and enabled.
 
+When the Marketplace package is missing, people who can manage extensions see **Get more extensions** at the top of the Extensions page. It lists the one-off server steps: require `capell-app/marketplace` with Composer, run the migrations, keep a worker running on the `capell-marketplace` queue, and set `CAPELL_SERVER_SIDE_TOOLING=true` so the server may install extensions itself. Once the package is installed, the button becomes **Extensions Marketplace**, where editors choose an extension and Capell runs the install for them. Free extensions need no Capell account. Host requirements are in [Marketplace hosting](../operations/marketplace-hosting.md).
+
 ## Reports
 
 Reports collect admin-only diagnostics that help teams find publishing, content, URL, cache, navigation, permission, and install issues before they affect public delivery. Report visibility can be changed per role from Settings, but that only controls navigation; page access still depends on permissions.
