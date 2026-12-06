@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Listeners;
 
 use Capell\Core\Actions\BuildPackageCacheAction;
+use Capell\Core\Actions\ClearStaleFilamentComponentCacheAction;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Contracts\Foundation\Application;
 use Throwable;
@@ -12,7 +13,8 @@ use Throwable;
 /**
  * Composer runs `artisan package:discover` after every install, update and require. Rebuilding the Capell
  * manifest cache there keeps it in step with the installed packages, so a newly required package is
- * registered without a separate `capell:package-cache` step.
+ * registered without a separate `capell:package-cache` step. It also drops a Filament panel component cache
+ * that still names a class from a removed package, which would otherwise fail every admin request.
  */
 final readonly class RebuildPackageCacheAfterPackageDiscovery
 {
@@ -24,13 +26,19 @@ final readonly class RebuildPackageCacheAfterPackageDiscovery
             return;
         }
 
+        // Composer runs this from its post-autoload-dump script; a failure here must be reported, not
+        // fail the whole `composer install`.
+        try {
+            ClearStaleFilamentComponentCacheAction::run();
+        } catch (Throwable $throwable) {
+            report($throwable);
+        }
+
         // An application without a cache discovers on demand; there is nothing stale to replace.
         if (! file_exists($this->app->bootstrapPath('cache/capell-package-manifests.php'))) {
             return;
         }
 
-        // Composer runs this from its post-autoload-dump script; a broken package manifest must be
-        // reported, not fail the whole `composer install`.
         try {
             BuildPackageCacheAction::run();
         } catch (Throwable $throwable) {
