@@ -115,6 +115,21 @@ class ShipPrTest(unittest.TestCase):
         self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
         self.assertIn('still enqueued', result.stdout)
 
+    def test_ceiling_holds_with_a_zero_poll_delay(self):
+        self.counting_gh(100000)
+        result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ready-to-merge',
+                               extra={'SHIP_QUEUE_CEILING_SECONDS': '5'})
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertIn('still enqueued', result.stdout)
+
+    def test_ceiling_applies_when_the_queue_read_fails_after_enqueue(self):
+        script = self.dir / 'gh'
+        script.write_text(script.read_text().replace('cat "$state/ejections"', 'n=$(cat "$state/n" 2>/dev/null || echo 0); echo $((n+1)) > "$state/n"; [ "$n" = 0 ] && echo QUEUED || true'))
+        result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ready-to-merge',
+                               extra={'SHIP_QUEUE_CEILING_SECONDS': '5', 'SHIP_QUEUE_POLLS': '2'})
+        self.assertEqual(result.returncode, 4, result.stdout + result.stderr)
+        self.assertIn('still enqueued', result.stdout)
+
     def test_reports_a_lost_label(self):
         result = self.run_ship('Content guards\tpass\t5s\tu\n', view='OPEN ')
         self.assertEqual(result.returncode, 3)

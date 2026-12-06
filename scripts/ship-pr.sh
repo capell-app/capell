@@ -10,7 +10,7 @@
 # shards (scripts, docs) is labelled once every check that did run has passed, and says so. Environment overrides for
 # tests and slow hosts: GH (the gh binary), SHIP_POLL_SECONDS (default 60), SHIP_GATE_POLLS (default 120),
 # SHIP_QUEUE_POLLS (default 300, polls allowed while the queue has not picked the pull request up yet),
-# SHIP_QUEUE_CEILING_SECONDS (default 10800, total wait while the pull request is enqueued; the poll delay backs off
+# SHIP_QUEUE_CEILING_SECONDS (default 10800, total wait once the pull request has been seen enqueued, counted from labelling; the poll delay backs off
 # from SHIP_POLL_SECONDS by a quarter each poll up to SHIP_QUEUE_MAX_DELAY, default 300). A pull request that is still
 # enqueued is never reported as unsettled or timed out before that ceiling.
 set -u
@@ -78,8 +78,9 @@ delay=$POLL
 polls=0
 while true; do
   sleep "$delay"
-  waited=$((waited + delay))
-  polls=$((polls + 1))
+  # Count at least one second per poll so the ceiling holds even with a zero delay.
+  waited=$((waited + (delay > 0 ? delay : 1)))
+  [ "$seen_in_queue" = 1 ] || polls=$((polls + 1))
   state=$("$GH" pr view "$PR" -R "$REPO" --json state,labels -q '.state+" "+([.labels[].name]|join(","))' 2>/dev/null) || state=""
   case "$state" in
     MERGED*) echo "MERGED $PR"; exit 0 ;;
@@ -90,21 +91,21 @@ while true; do
   queued=$(in_queue)
   if [ "$queued" = yes ]; then
     seen_in_queue=1
-    if [ "$waited" -ge "$QUEUE_CEILING" ]; then
-      echo "QUEUE TIMEOUT $PR: still enqueued after ${waited}s"
-      exit 4
-    fi
     # Back off while enqueued so a busy queue costs few requests.
     if [ "$delay" -gt 0 ] && [ "$delay" -lt "$QUEUE_MAX_DELAY" ]; then
       delay=$((delay * 5 / 4 + 1))
       [ "$delay" -gt "$QUEUE_MAX_DELAY" ] && delay=$QUEUE_MAX_DELAY
     fi
-    continue
   elif [ "$queued" = no ] && [ "$seen_in_queue" = 1 ]; then
     echo "EJECTED $PR: it was in the merge queue and is not any more"
     exit 2
   fi
-  if [ "$polls" -ge "$QUEUE_POLLS" ]; then
+  if [ "$seen_in_queue" = 1 ]; then
+    if [ "$waited" -ge "$QUEUE_CEILING" ]; then
+      echo "QUEUE TIMEOUT $PR: still enqueued after ${waited}s"
+      exit 4
+    fi
+  elif [ "$polls" -ge "$QUEUE_POLLS" ]; then
     echo "QUEUE TIMEOUT $PR"
     exit 4
   fi
