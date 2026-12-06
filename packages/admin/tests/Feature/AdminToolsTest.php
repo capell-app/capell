@@ -117,6 +117,37 @@ it('shows the header navigation tree when enabled in admin settings', function (
         ->toContain('capell-admin::header.admin-tools');
 });
 
+it('reports a failed lockdown activation instead of erroring, storing no lockdown', function (): void {
+    // Bug caught: a static cache failure surfaced as a 500 and left no message for the admin.
+    test()->actingAsAdmin();
+    $root = config('filesystems.disks.page_cache.root');
+    File::ensureDirectoryExists($root);
+    File::put($root . '/index.html', '<h1>Live home</h1>');
+
+    app()->instance(LockdownStaticCacheSwitcher::class, new LockdownStaticCacheSwitcher(
+        new class extends Filesystem
+        {
+            #[Override]
+            public function put($path, $contents, $lock = false): bool
+            {
+                return false;
+            }
+        },
+        new MultiNodeTopologyGuard,
+        new ReleaseRootWriteGuard,
+    ));
+
+    Livewire::test(AdminTools::class)
+        ->call('enableLockdown')
+        ->assertOk()
+        ->assertSet('lockdownActive', false)
+        ->assertNotDispatched('capell-lockdown-state-changed')
+        ->assertNotified(__('capell-admin::message.lockdown_failed'));
+
+    expect(resolve(LockdownStore::class)->active())->toBeFalse()
+        ->and(File::get($root . '/index.html'))->toBe('<h1>Live home</h1>');
+});
+
 it('enables and disables lockdown from the header tools', function (): void {
     test()->actingAsAdmin();
 

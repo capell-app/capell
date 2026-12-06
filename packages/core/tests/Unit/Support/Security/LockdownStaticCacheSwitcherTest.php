@@ -110,3 +110,28 @@ it('refuses to mutate a page cache inside an immutable release root', function (
 
     expect(File::get($root . '/index.html'))->toBe('<h1>Live home</h1>');
 });
+
+it('puts the live page cache back when writing the lockdown cache fails', function (): void {
+    // Bug caught: a failed write left the live cache moved aside, so the public site served nothing.
+    $root = config('filesystems.disks.page_cache.root');
+    File::ensureDirectoryExists($root . '/about');
+    File::put($root . '/index.html', '<h1>Live home</h1>');
+    File::put($root . '/about/index.html', '<h1>Live about</h1>');
+
+    $failingFiles = new class extends Filesystem
+    {
+        #[Override]
+        public function put($path, $contents, $lock = false): bool|int
+        {
+            return str_ends_with((string) $path, 'about/index.html') ? false : parent::put($path, $contents, $lock);
+        }
+    };
+
+    $switcher = new LockdownStaticCacheSwitcher($failingFiles, new MultiNodeTopologyGuard, new ReleaseRootWriteGuard);
+
+    expect(fn (): array => $switcher->activate())->toThrow(RuntimeException::class, 'The lockdown page cache could not be written.')
+        ->and(File::get($root . '/index.html'))->toBe('<h1>Live home</h1>')
+        ->and(File::get($root . '/about/index.html'))->toBe('<h1>Live about</h1>')
+        ->and(File::exists($root . '/.capell-lockdown-cache.json'))->toBeFalse()
+        ->and(glob($root . '.capell-live-*'))->toBe([]);
+});
