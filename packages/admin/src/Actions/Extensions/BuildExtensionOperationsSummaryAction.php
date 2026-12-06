@@ -847,7 +847,9 @@ final class BuildExtensionOperationsSummaryAction
         }
 
         try {
-            return $this->tableExistsCache[$table] = resolve(RuntimeSchemaState::class)->hasTable($table);
+            // Manifests list base names (`sites`); the database holds the
+            // configured physical name (`capell_sites`, or an alias).
+            return $this->tableExistsCache[$table] = resolve(RuntimeSchemaState::class)->hasTable(TableName::resolve($table));
         } catch (Throwable) {
             return $this->tableExistsCache[$table] = false;
         }

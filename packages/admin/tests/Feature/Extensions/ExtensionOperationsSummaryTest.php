@@ -39,7 +39,9 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Symfony\Component\Process\Process;
@@ -1434,4 +1436,31 @@ it('counts a critical provider alert toward needs-attention and the navigation b
         ->and(BuildExtensionOperationsSummaryAction::make()->navigationCounts()['unhealthy'])->toBe($summary->needsAttentionCount)
         ->and($limited)->not->toContain('secret stack detail 7731')
         ->and($throws->healthAlerts[0]->developerDetail)->toBe('secret stack detail 7731');
+});
+
+it('finds required tables under their configured physical name, so a prefixed or aliased install is not reported as missing tables', function (): void {
+    test()->actingAsAdmin();
+
+    CapellExtension::query()->create([
+        'composer_name' => 'vendor/aliased-tables',
+        'name' => 'Aliased Tables',
+        'version' => '1.0.0',
+        'status' => ExtensionStatusEnum::Enabled,
+        'installed_at' => now(),
+    ]);
+
+    registerOperationsSummaryManifest('vendor/aliased-tables', [
+        'version' => '1.0.0',
+        'database' => ['migrations' => true, 'settings' => false, 'requiredTables' => ['aliased_widgets']],
+    ]);
+
+    config()->set('capell.database.table_aliases.aliased_widgets', 'site_aliased_widgets');
+    Schema::create('site_aliased_widgets', function (Blueprint $table): void {
+        $table->id();
+    });
+
+    $package = BuildExtensionOperationsSummaryAction::run()->package('vendor/aliased-tables');
+
+    expect($package?->missingRequiredTables)->toBe([])
+        ->and($package?->attentionReasons)->not->toContain(ExtensionAttentionReason::MissingTables);
 });
