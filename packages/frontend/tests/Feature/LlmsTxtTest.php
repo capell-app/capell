@@ -85,3 +85,43 @@ it('leaves llms.txt to a route that already owns the path', function (): void {
     expect($this->get($domainUrl . '/llms.txt')->assertOk()->getContent())->toBe('owned by the host')
         ->and($this->get($domainUrl . '/llms-full.txt')->assertOk()->getContent())->toStartWith('# Acme Gardens');
 });
+
+/** Load routes the way `route:cache` stores them and the cached route file restores them. */
+function loadLlmsTxtRoutesFromCache(RouteCollection $routes): void
+{
+    foreach ($routes->getRoutes() as $route) {
+        $route->prepareForSerialization();
+    }
+
+    Route::setCompiledRoutes(eval('return ' . var_export($routes->compile(), true) . ';'));
+}
+
+it('serves both files from a cached route list built with them', function (): void {
+    [, $domainUrl] = llmsTxtSite();
+    loadLlmsTxtRoutesFromCache(Route::getRoutes());
+
+    // Providers boot again on every cached request, so the registrar runs after the cache loads.
+    LlmsTxtRouteRegistrar::register();
+
+    $llmsRoutes = collect(Route::getRoutes()->getRoutes())->filter(static fn ($route): bool => $route->uri() === 'llms.txt');
+
+    expect($llmsRoutes)->toHaveCount(1)
+        ->and($this->get($domainUrl . '/llms.txt')->assertOk()->getContent())->toStartWith('# Acme Gardens')
+        ->and($this->get($domainUrl . '/llms-full.txt')->assertOk()->getContent())->toStartWith('# Acme Gardens');
+});
+
+it('serves both files when the cached route list predates them', function (): void {
+    [, $domainUrl] = llmsTxtSite();
+    $kept = new RouteCollection;
+    foreach (Route::getRoutes()->getRoutes() as $route) {
+        if (! array_key_exists($route->uri(), LlmsTxtRouteRegistrar::ROUTES)) {
+            $kept->add($route);
+        }
+    }
+
+    loadLlmsTxtRoutesFromCache($kept);
+    LlmsTxtRouteRegistrar::register();
+
+    expect($this->get($domainUrl . '/llms.txt')->assertOk()->getContent())->toStartWith('# Acme Gardens')
+        ->and($this->get($domainUrl . '/llms-full.txt')->assertOk()->getContent())->toStartWith('# Acme Gardens');
+});
