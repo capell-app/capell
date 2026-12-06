@@ -1570,7 +1570,22 @@ it('refuses every publication path whose planned split trees carry a stale locks
         ->toThrow(ReleaseException::class, 'Lockstep foundation dependency capell-app/admin->capell-app/core must use ^1.3.');
 })->with([
     'raised floor' => ['^1.3', true],
+    'patch floor in the release minor' => ['^1.3.0', true],
+    'patch floor at the release' => ['^1.3.1', true],
+    'patch floor newer than the release' => ['^1.3.2', false],
+    'patch floor in an older minor' => ['^1.2.9', false],
     'baseline floor' => ['^1.0', false],
     'older minor' => ['^1.2', false],
     'exact pin' => ['1.3.1', false],
 ]);
+
+it('keeps a sibling patch floor that is still valid for the release and raises one from an older minor', function (): void {
+    $contents = json_encode([
+        'name' => 'capell-app/marketplace',
+        'require' => ['capell-app/admin' => '^1.4.1', 'capell-app/core' => '^1.3.5'],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
+    $raised = json_decode(LockstepFloor::raise($contents, ['capell-app/core', 'capell-app/admin'], '1.4.2'), true, 512, JSON_THROW_ON_ERROR);
+
+    expect($raised['require'])->toBe(['capell-app/admin' => '^1.4.1', 'capell-app/core' => '^1.4']);
+});

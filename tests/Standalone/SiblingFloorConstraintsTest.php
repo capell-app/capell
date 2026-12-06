@@ -98,6 +98,32 @@ it('reports a floor that admits a sibling release without a class the package us
     }
 });
 
+it('asks for the next sibling release when no published release contains a class the package uses yet', function (): void {
+    $root = siblingFloorScratchRoot([
+        'packages/admin/composer.json' => siblingFloorManifest('admin', []),
+        'packages/admin/src/Contracts/NewContract.php' => '<?php',
+        'packages/marketplace/composer.json' => siblingFloorManifest('marketplace', ['capell-app/admin' => '^1.0.87']),
+        'packages/marketplace/src/Listener.php' => "<?php\n\nuse Capell\\Admin\\Contracts\\NewContract;\n",
+    ]);
+    $listTags = fn (): array => ['admin/v1.0.86', 'admin/v1.0.87'];
+
+    try {
+        expect(SiblingFloorConstraints::failures($root, $listTags, fn (): bool => false))->toBe([
+            'packages/marketplace/composer.json: capell-app/admin ^1.0.87 admits admin/v1.0.87, which lacks '
+                . 'Capell\Admin\Contracts\NewContract. Raise the floor to ^1.0.88.',
+        ]);
+
+        file_put_contents(
+            $root . '/packages/marketplace/composer.json',
+            siblingFloorManifest('marketplace', ['capell-app/admin' => '^1.0.88']),
+        );
+
+        expect(SiblingFloorConstraints::failures($root, $listTags, fn (): bool => false))->toBe([]);
+    } finally {
+        siblingFloorRemoveRoot($root);
+    }
+});
+
 it('ignores requirements on packages outside the foundation and siblings that were never released', function (): void {
     $root = siblingFloorScratchRoot([
         'packages/core/composer.json' => siblingFloorManifest('core', []),

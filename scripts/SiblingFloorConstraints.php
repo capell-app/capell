@@ -73,9 +73,11 @@ final class SiblingFloorConstraints
                 $needed = $floorTag['version'];
 
                 foreach ($missing as $path) {
-                    $first = self::firstTagContaining($tags[$sibling], $floor, $path, $fileExistsAtTag);
+                    // A class no release contains yet arrives in the sibling's next release.
+                    $first = self::firstTagContaining($tags[$sibling], $floor, $path, $fileExistsAtTag)
+                        ?? self::nextPatch($tags[$sibling]);
 
-                    if ($first !== null && Comparator::greaterThan($first, $needed)) {
+                    if (Comparator::greaterThan($first, $needed)) {
                         $needed = $first;
                     }
                 }
@@ -141,7 +143,7 @@ final class SiblingFloorConstraints
 
     /**
      * @param  list<string>  $tags
-     * @return array<string, list<array{tag: string, version: string}>>
+     * @return array<string, non-empty-list<array{tag: string, version: string}>>
      */
     private static function tagsBySibling(array $tags): array
     {
@@ -197,6 +199,14 @@ final class SiblingFloorConstraints
         }
 
         return null;
+    }
+
+    /** @param non-empty-list<array{tag: string, version: string}> $releases */
+    private static function nextPatch(array $releases): string
+    {
+        [$major, $minor, $patch] = array_map(intval(...), explode('.', $releases[array_key_last($releases)]['version']));
+
+        return sprintf('%d.%d.%d', $major, $minor, $patch + 1);
     }
 
     /**
