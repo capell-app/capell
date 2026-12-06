@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ImageSourcePicker;
+use Capell\Admin\Filament\Components\Forms\Page\BlueprintSelect;
 use Capell\Admin\Filament\Components\Forms\Page\ParentSelect;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
@@ -109,11 +110,10 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $sidebar = $layout->getSidebarSchema();
         $sidebarHeadings = $this->schemaComponentHeadings($sidebar);
 
-        $this->assertContains(__('capell-admin::form.hero_settings'), $mainHeadings);
-        $this->assertContains(__('capell-admin::generic.page_configuration'), $mainHeadings);
-        $this->assertContains(__('capell-admin::generic.page_context'), $sidebarHeadings);
-        $this->assertNotContains(__('capell-admin::form.hero_settings'), $sidebarHeadings);
-        $this->assertNotContains(__('capell-admin::generic.page_configuration'), $sidebarHeadings);
+        // Hero and page settings now live in the main column tabs, not in collapsibles.
+        $this->assertNotContains('Hero settings', [...$mainHeadings, ...$sidebarHeadings]);
+        $this->assertNotContains('Page configuration', [...$mainHeadings, ...$sidebarHeadings]);
+        $this->assertInstanceOf(Tabs::class, $layout->getMainSchema()[0] ?? null);
 
         // The WordPress-style publish panel is pinned to the very top of the sidebar.
         $this->assertInstanceOf(Livewire::class, $sidebar[0] ?? null);
@@ -124,9 +124,11 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
 
         $contextComponents = ReadsRawSchemaComponents::childComponents($contextSection);
 
-        $this->assertCount(2, $contextComponents);
+        $this->assertCount(3, $contextComponents);
         $this->assertInstanceOf(ParentSelect::class, $contextComponents[0]);
-        $this->assertInstanceOf(ImageSourcePicker::class, $contextComponents[1]);
+        $this->assertInstanceOf(BlueprintSelect::class, $contextComponents[1]);
+        $this->assertInstanceOf(ImageSourcePicker::class, $contextComponents[2]);
+        $this->assertCount(3, $sidebar, 'Only the publish panel, essentials and draft panel belong in the sidebar.');
     }
 
     public function test_default_page_configurator_builds_form_schemas_for_primary_operations(): void
@@ -173,8 +175,7 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $sidebarHeadings = $this->schemaComponentHeadings($layout->getSidebarSchema());
         $mainHeadings = $this->schemaComponentHeadings($layout->getMainSchema());
 
-        $this->assertNotContains(__('capell-admin::form.hero_settings'), $sidebarHeadings);
-        $this->assertNotContains(__('capell-admin::form.hero_settings'), $mainHeadings);
+        $this->assertNotContains('Hero settings', [...$mainHeadings, ...$sidebarHeadings]);
     }
 
     public function test_landing_page_configurator_builds_create_edit_and_nested_option_schemas(): void

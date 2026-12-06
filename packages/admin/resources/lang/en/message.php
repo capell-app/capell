@@ -232,8 +232,6 @@ return [
     'static_site_queue' => 'Static site generation queued.',
     'theme_missing_heading' => 'No themes configured',
     'theme_missing_warning' => 'Create or install a theme before publishing.',
-    'page_hero_widget_missing_heading' => 'No page hero widget configured',
-    'page_hero_widget_missing_warning' => 'Add a page hero widget before publishing.',
     'theme_no_default_heading' => 'No default theme',
     'theme_no_default_warning' => 'Set a default theme for this site.',
     'theme_not_deletable' => 'This theme cannot be deleted.',
