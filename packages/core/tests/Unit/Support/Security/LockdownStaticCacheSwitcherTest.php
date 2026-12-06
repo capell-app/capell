@@ -7,6 +7,7 @@ use Capell\Core\Support\Hosting\MultiNodeTopologyGuard;
 use Capell\Core\Support\Security\LockdownStaticCacheSwitcher;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
+use Override;
 
 beforeEach(function (): void {
     config()->set('capell.multi_node', false);
