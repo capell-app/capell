@@ -22,6 +22,7 @@ use Capell\Frontend\Data\Assets\RenderedFrontendResourcesData;
 use Capell\Frontend\Data\ColorData;
 use Capell\Frontend\Data\FrontendMediaHintData;
 use Capell\Frontend\Data\PublicHeadData;
+use Capell\Frontend\Data\PublicPageRenderData;
 use Capell\Frontend\Enums\RenderHookLocation;
 use Capell\Frontend\Enums\RenderHookScenario;
 use Capell\Frontend\Facades\Frontend;
@@ -221,7 +222,7 @@ final class BuildPublicHeadDataAction
         $pageHead = $collector->collect(HeadContentSanitizer::headSnippet(data_get($pageMeta, 'meta_tags')));
         $customHead = $collector->collect(RenderCustomHeadAction::run($title, $description, $keywords));
         $sectionHead = $collector->collect($this->views->yieldContent('meta'));
-        $headMetadata = BuildHeadMetadataAction::run($socialTitle, $description, $canonicalUrl, $safeStringAttribute($siteTranslation, 'title'), $robots, Frontend::isError(), $collector->values(), ResolveHeadImageUrlAction::run($page, $site), $aiDisclosure?->digitalSourceType(), $siteDomain?->full_url, Frontend::isError() || $collector->hasBreadcrumbList() ? [] : $this->breadcrumbs($page, $canonicalUrl));
+        $headMetadata = BuildHeadMetadataAction::run($socialTitle, $description, $canonicalUrl, $safeStringAttribute($siteTranslation, 'title'), $robots, Frontend::isError(), $collector->values(), ResolveHeadImageUrlAction::run($page, $site), $aiDisclosure?->digitalSourceType(), $siteDomain?->full_url, Frontend::isError() || $collector->hasBreadcrumbList() ? [] : $this->breadcrumbs($page, $canonicalUrl), $this->propertyEntity());
 
         $isGoogleFont = false;
         $fontUrls = [];
@@ -295,6 +296,28 @@ final class BuildPublicHeadDataAction
             'imageSizes' => $hint->imageSizes,
             'mimeType' => $hint->mimeType,
         ];
+    }
+
+    /**
+     * The main node of the page's property-driven graph, read from the render data already hydrated for the
+     * agent schema, so the head needs no query.
+     *
+     * @return array{id: string, types: list<string>}|null
+     */
+    private function propertyEntity(): ?array
+    {
+        $renderData = Frontend::getFrontendData('publicPageRenderData');
+        $agent = $renderData instanceof PublicPageRenderData ? $renderData->extensionData('agent') : null;
+        $graph = $agent !== null ? ((array) $agent)['graph'] ?? null : null;
+        $node = is_array($graph) && is_array($graph['@graph'] ?? null) ? ($graph['@graph'][0] ?? null) : null;
+
+        if (! is_array($node) || ! is_string($node['@id'] ?? null) || $node['@id'] === '') {
+            return null;
+        }
+
+        $types = is_array($node['@type'] ?? null) ? $node['@type'] : [$node['@type'] ?? null];
+
+        return ['id' => $node['@id'], 'types' => array_values(array_filter($types, is_string(...)))];
     }
 
     /**
