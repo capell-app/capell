@@ -16,6 +16,8 @@ final class HeadMetadataCollector
     /** @var array<string, string|array<string, mixed>> */
     private array $values = [];
 
+    private bool $hasBreadcrumbList = false;
+
     public function collect(string $html): string
     {
         $previousValues = $this->values;
@@ -69,6 +71,10 @@ final class HeadMetadataCollector
                 $type = is_array($node) ? ($node['@type'] ?? null) : null;
                 $types = is_array($type) ? $type : [$type];
                 $managed = false;
+                if (in_array('BreadcrumbList', $types, true)) {
+                    $this->hasBreadcrumbList = true;
+                }
+
                 foreach (['WebSite', 'WebPage'] as $managedType) {
                     if (in_array($managedType, $types, true)) {
                         $this->values['jsonld:' . $managedType] = $node;
@@ -102,6 +108,12 @@ final class HeadMetadataCollector
         }
 
         return $result;
+    }
+
+    /** Whether a collected contribution already describes a breadcrumb trail, which then replaces the default one. */
+    public function hasBreadcrumbList(): bool
+    {
+        return $this->hasBreadcrumbList;
     }
 
     /** @return array<string, string|array<string, mixed>> */
