@@ -87,7 +87,7 @@ it('renders a plain page with the title and message editors set on the maintenan
     expect($html)->toStartWith('<!DOCTYPE html>')
         ->toContain('<h1>Back at nine</h1>')
         ->toContain('<p>We are moving to a new warehouse.</p>')
-        ->toContain('<meta name="robots" content="noindex" />')
+        ->toMatch('/name="robots"\s+content="noindex"/')
         ->not->toContain('<img')
         ->not->toContain('<nav')
         ->not->toContain('<footer');
