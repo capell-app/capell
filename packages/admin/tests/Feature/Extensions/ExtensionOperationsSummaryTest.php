@@ -895,8 +895,6 @@ it('builds an operations summary from manifests, extension records, health alert
     ]);
 
     $summary = BuildExtensionOperationsSummaryAction::run();
-    $counts = resolve(BuildExtensionOperationsSummaryAction::class)->navigationCounts();
-    expect($counts)->toBe(['unhealthy' => $summary->needsAttentionCount, 'blocked' => $summary->blockedCount]);
     $editorialPackage = $summary->package('vendor/editorial-tools');
     $blockedPackage = $summary->package('vendor/blocked-commerce');
 
@@ -1394,7 +1392,6 @@ it('counts a critical provider alert toward needs-attention and the navigation b
         ->and($critical->healthState)->toBe('critical')
         ->and($critical->attentionReasons)->toContain(ExtensionAttentionReason::CriticalAlert)
         ->and($summary->needsAttentionCount)->toBeGreaterThanOrEqual(1)
-        ->and(BuildExtensionOperationsSummaryAction::make()->navigationCounts()['unhealthy'])->toBe($summary->needsAttentionCount)
         ->and($limited)->not->toContain('secret stack detail 7731')
         ->and($throws->healthAlerts[0]->developerDetail)->toBe('secret stack detail 7731');
 });

@@ -2350,6 +2350,30 @@ it('links an installed extension to the admin screens it adds, with what each is
         ->toContain('2.1.0');
 });
 
+it('does not claim the whole admin for a package registered at or above the app root', function (): void {
+    grantExtensionsPageManagementAccess();
+    fakeExtensionsPageComposerAvailability();
+
+    // A folder that holds both the application and Admin's own resources would
+    // otherwise match every screen in the panel.
+    $resourceFile = new ReflectionClass(RoleResource::class)->getFileName();
+    assert(is_string($resourceFile));
+    $sharedRoot = (string) realpath(base_path());
+    $resourcePath = (string) realpath($resourceFile);
+    while ($sharedRoot !== dirname($sharedRoot) && ! str_starts_with($resourcePath, $sharedRoot . DIRECTORY_SEPARATOR)) {
+        $sharedRoot = dirname($sharedRoot);
+    }
+
+    CapellCore::registerPackage(name: 'vendor/app-root-extension', path: $sharedRoot, version: '1.0.0');
+    CapellCore::markPackageInstalled('vendor/app-root-extension');
+
+    $record = collect(resolve(ExtensionsPage::class)->getExtensionsData())->firstWhere('packageName', 'vendor/app-root-extension');
+    assert(is_array($record));
+
+    expect(collect(ResolveExtensionAdminLinksAction::run($record))->pluck('url')->all())
+        ->not->toContain(RoleResource::getUrl());
+});
+
 it('shows an uninstalled extension without admin links and offers to install it', function (): void {
     grantExtensionsPageManagementAccess();
     fakeExtensionsPageComposerAvailability();

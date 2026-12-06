@@ -62,8 +62,8 @@ final class ExtensionStatsOverviewFilamentWidget extends StatsOverviewWidget imp
             ->extraAttributes(['class' => self::TILE_CLASS])
             ->icon('heroicon-o-exclamation-triangle')
             ->description(trans_choice('capell-admin::generic.extension_stats.needs_attention', $summary->needsAttentionCount, ['count' => $summary->needsAttentionCount]))
-            ->descriptionIcon($summary->needsAttentionCount > 0 ? 'heroicon-m-exclamation-circle' : 'heroicon-m-check-circle')
-            ->color($summary->needsAttentionCount > 0 ? 'warning' : 'success');
+            ->descriptionIcon('heroicon-m-exclamation-circle')
+            ->color('warning');
     }
 
     private function updatesStat(ExtensionOperationsSummaryData $summary): Stat
@@ -72,7 +72,7 @@ final class ExtensionStatsOverviewFilamentWidget extends StatsOverviewWidget imp
             ->extraAttributes(['class' => self::TILE_CLASS])
             ->icon('heroicon-o-arrow-path')
             ->description(trans_choice('capell-admin::generic.extension_stats.updates', $summary->updatesCount, ['count' => $summary->updatesCount]))
-            ->descriptionIcon($summary->updatesCount > 0 ? 'heroicon-m-arrow-up-circle' : 'heroicon-m-check-circle')
-            ->color($summary->updatesCount > 0 ? 'warning' : 'success');
+            ->descriptionIcon('heroicon-m-arrow-up-circle')
+            ->color('warning');
     }
 }
