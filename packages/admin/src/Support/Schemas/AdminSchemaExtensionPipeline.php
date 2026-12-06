@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Schemas;
 
+use Capell\Admin\Contracts\Extenders\EditRecordAfterHeadingExtender;
 use Capell\Admin\Contracts\Extenders\EditRecordHeadingExtender;
 use Capell\Admin\Contracts\Extenders\LayoutSchemaExtender;
 use Capell\Admin\Contracts\Extenders\PageHeaderActionExtender;
@@ -142,6 +143,22 @@ final class AdminSchemaExtensionPipeline
         }
 
         return $default;
+    }
+
+    /**
+     * Content shown under the title of an edit page that does not build its heading through Capell.
+     */
+    public function editRecordAfterHeading(EditRecord $page): ?Htmlable
+    {
+        foreach ($this->tagged(EditRecordHeadingExtender::TAG, EditRecordAfterHeadingExtender::class) as $extender) {
+            if (! $extender->supports($page)) {
+                continue;
+            }
+
+            return $extender->afterHeading($page);
+        }
+
+        return null;
     }
 
     public function editRecordSaved(EditRecord $page): void

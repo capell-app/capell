@@ -212,8 +212,11 @@ Common tags:
 | Extensions page status content                                  | `ExtensionsPageExtender::TAG`         |
 | Filament panel configuration                                    | `AdminPanelExtender::TAG`             |
 | Admin header tools                                              | `AdminToolItem::TAG`                  |
+| Content under the title of any edit page                        | `EditRecordHeadingExtender::TAG`      |
 
 Prefer extenders over modifying admin resources directly.
+
+An `EditRecordHeadingExtender` replaces the heading on Capell's own edit pages (pages, sites, layouts). To reach every other edit page in the panel too, including an application's own resources, implement `EditRecordAfterHeadingExtender`: Capell renders what `afterHeading()` returns directly under the page title, without changes to the resource. Pages that already build their heading through Capell call `heading()` instead, so the content never shows twice. Set `capell-admin.edit_record_heading.every_edit_page` to `false` to limit heading extensions to Capell's own pages.
 
 Use the abstract schema extenders when possible:
 
