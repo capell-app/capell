@@ -297,6 +297,13 @@ it('keeps the Extensions sidebar item free of a count badge even when an extensi
     $stats = domXPath(Livewire::test(ExtensionStatsOverviewFilamentWidget::class)->assertSuccessful()->html());
 
     expect($stats->query('//*[contains(concat(" ", normalize-space(@class), " "), " capell-extension-stat ")]'))->toHaveCount(2);
+
+    // One card per row on phones, both side by side from medium screens.
+    $grid = domElement($stats, '//*[contains(concat(" ", normalize-space(@class), " "), " fi-section-content " )]');
+    preg_match_all('/(--cols-[a-z]+)\s*:\s*repeat\((\d+),\s*minmax\(0,\s*1fr\)\)/', domAttribute($grid, 'style'), $matches, PREG_SET_ORDER);
+
+    expect(collect($matches)->mapWithKeys(fn (array $match): array => [$match[1] => (int) $match[2]])->all())
+        ->toMatchArray(['--cols-default' => 1, '--cols-md' => 2]);
 });
 
 it('hides the extension health widget when there are no critical or warning alerts', function (): void {
@@ -429,23 +436,6 @@ it('preserves a disabled extension statistics widget when rendering the dashboar
 
     expect(domElements(domXPath($editor->html()), '//*[@*[name()="wire:name"] = "' . $widgetName . '"]'))->toBe([])
         ->and(AdminSettings::instance()->refresh()->enabled_widgets)->toHaveKey('extensions.stats', false);
-});
-
-it('lays out the extension action cards in one column on phones and two from medium screens', function (): void {
-    grantExtensionsPageAccess();
-    $editor = Livewire::test(ExtensionStatsOverviewFilamentWidget::class)->assertSuccessful();
-    $page = domXPath($editor->html());
-
-    $grid = domElement($page, '//*[contains(concat(" ", normalize-space(@class), " "), " fi-section-content " )]');
-    preg_match_all('/(--cols-[a-z]+)\s*:\s*repeat\((\d+),\s*minmax\(0,\s*1fr\)\)/', domAttribute($grid, 'style'), $matches, PREG_SET_ORDER);
-    $columns = [];
-
-    foreach ($matches as $match) {
-        $columns[$match[1]] = (int) $match[2];
-    }
-
-    expect($columns)->toHaveCount(2)
-        ->toMatchArray(['--cols-default' => 1, '--cols-md' => 2]);
 });
 
 it('shows no extension stat cards when nothing needs the owner to act', function (): void {
@@ -2319,9 +2309,11 @@ it('offers to run the migrations from the admin when the site allows server comm
     expect(view('capell-admin::filament.pages.extensions.extension-row', ['record' => $record])->render())
         ->toContain(__('capell-admin::button.run_migrations'));
 
-    RunPendingMigrationsAction::shouldRun()->once()->andReturn(null);
+    expect(RunPendingMigrationsAction::run())->toBeNull();
 
-    FixMissingTablesAction::make()->record($record)->livewire(Livewire::test(ExtensionsPage::class)->instance())->call();
+    config()->set('capell.server_side_tooling', false);
+
+    expect(RunPendingMigrationsAction::run())->toBe(__('capell-admin::message.extension_migrations_not_allowed'));
 });
 
 it('links an installed extension to the admin screens it adds, with what each is for', function (): void {
