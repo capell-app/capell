@@ -87,3 +87,36 @@ it('keeps the requested breadcrumb URL when fallback content has no usable URL',
         ->and($ancestor->pageUrl?->language?->id)->toBe($french->id)
         ->and($ancestor->pageUrl?->siteDomain?->language_id)->toBe($french->id);
 });
+
+it('reuses the served page blueprint only for ancestors that share it and reads the others in one query', function (): void {
+    $language = Language::factory()->english()->createOne();
+    $site = Site::factory()->language($language)->withTranslations([$language])->createOne();
+    $site->load('siteDomains');
+
+    $shared = Blueprint::factory()->page()->createOne();
+    $other = Blueprint::factory()->page()->createOne();
+    $root = Page::factory()->site($site)->type($shared)->published()->withTranslations([$language])->createOne();
+    $section = Page::factory()->site($site)->type($other)->published()->withTranslations([$language])->parent($root)->createOne();
+    $leaf = Page::factory()->site($site)->type($shared)->published()->withTranslations([$language])->parent($section)->createOne();
+    $leaf->load('blueprint');
+
+    Cache::flush();
+    resolve(PageModelCache::class)->flushLocalCache();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $ancestors = expectPresent(PageLoader::getPageAncestors($leaf, $language, $site));
+        $blueprintReads = collect(DB::getQueryLog())
+            ->filter(static fn (array $query): bool => str_starts_with($query['query'], 'select * from "blueprints" where "blueprints"."id" in'))
+            ->pluck('query')
+            ->all();
+    } finally {
+        DB::disableQueryLog();
+    }
+
+    expect($ancestors->pluck('id')->all())->toBe([$root->id, $section->id])
+        ->and($ancestors->map(static fn (Page $ancestor): ?int => $ancestor->blueprint?->id)->all())->toBe([$shared->id, $other->id])
+        ->and($blueprintReads)->toHaveCount(1)
+        ->and($blueprintReads[0] ?? '')->toContain('in (' . $other->id . ')');
+});
