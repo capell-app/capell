@@ -245,8 +245,13 @@ it('treats a candidate outside open_basedir as missing instead of failing the re
         Container::setInstance($container);
         $container->instance('config', new Repository([]));
 
-        // As Laravel's HandleExceptions does: every warning becomes an exception.
-        set_error_handler(static function (int $level, string $message, string $file = '', int $line = 0): never {
+        // As Laravel's HandleExceptions does: every warning becomes an exception, and a deprecation is only logged,
+        // so a vendor deprecation on a newer runtime does not fail the probe.
+        set_error_handler(static function (int $level, string $message, string $file = '', int $line = 0): bool {
+            if (in_array($level, [E_DEPRECATED, E_USER_DEPRECATED], true)) {
+                return true;
+            }
+
             throw new ErrorException($message, 0, $level, $file, $line);
         });
 
