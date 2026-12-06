@@ -134,12 +134,19 @@ it('configures isolated matrix jobs and retains portable runner safety flags', f
                     $command = str_replace('${{ matrix.' . $key . ' }}', $value, $command);
                 }
 
-                $process = $fixture->run(['bash', '-eu', '-c', $command]);
+                $environment = [];
+                if (str_starts_with($step['name'], 'Prepare exact framework')) {
+                    // Pull requests and the merge queue leave latest-dependencies unset, so they install the lock.
+                    expect($step['env']['TEST_DEPENDENCIES'])->toBe("\${{ inputs.latest-dependencies && 'latest' || 'locked' }}");
+                    $environment['TEST_DEPENDENCIES'] = 'locked';
+                }
+
+                $process = $fixture->run(['bash', '-eu', '-c', $command], $environment);
                 expect($process->getExitCode())->toBe(0, $process->getErrorOutput());
             }
 
             expect(array_column($fixture->calls('php'), 'arguments'))->toBe([
-                ['scripts/prepare-test-all-dependencies.php', '--laravel=13.*', '--testbench=11.*'],
+                ['scripts/prepare-test-all-dependencies.php', '--laravel=13.*', '--testbench=11.*', '--dependencies=locked'],
                 [$kind === 'portability' ? 'scripts/run-test-all-portability-cell.php' : 'scripts/run-test-all-cell.php', '--cell=fixture-cell', '--output-dir=test-all-results'],
             ])->and($fixture->calls('composer'))->toBe([]);
         } finally {

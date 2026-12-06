@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       fresh-dependencies:
-        description: 'Skip the restored vendor cache so the latest-dependency update always runs.'
+        description: 'Test the newest releases composer.json allows instead of composer.lock, without the vendor cache.'
         required: false
         type: boolean
         default: false
@@ -62,13 +62,16 @@ jobs:
           # Release-plan tests read immutable trees from earlier commits.
           fetch-depth: 0
           persist-credentials: false
+      # Only locked installs are cached. Update Pest shards saves under the same key, so
+      # it installs the lock too; a cache filled by an update would bring the newest
+      # releases back into pull requests.
       - name: Cache Dependencies PHP
         id: php-cache
         if: ${{ !inputs.fresh-dependencies }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
-          key: dependencies-php-${{ matrix.php }}-laravel-${{ matrix.laravel }}-testbench-${{ matrix.testbench }}-${{ matrix.db }}-${{ hashFiles('composer.json', 'composer.lock', '.github/workflows/test-fast-pr.yml') }}
+          key: locked-dependencies-php-${{ matrix.php }}-laravel-${{ matrix.laravel }}-testbench-${{ matrix.testbench }}-${{ matrix.db }}-${{ hashFiles('composer.json', 'composer.lock', '.github/workflows/test-fast-pr.yml') }}
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -104,8 +107,15 @@ jobs:
           restore-keys: |
             composer-downloads-${{ runner.os }}-
 
-      - name: Install PHP dependencies
-        if: steps.php-cache.outputs.cache-hit != 'true'
+      # Pull requests install composer.lock, so an upstream release reaches them only
+      # through its own lock-update pull request.
+      - name: Install locked PHP dependencies
+        if: ${{ !inputs.fresh-dependencies && steps.php-cache.outputs.cache-hit != 'true' }}
+        run: composer install --no-interaction --no-progress --ansi --optimize-autoloader
+
+      # The nightly run tests the newest releases composer.json allows.
+      - name: Update to the newest PHP dependencies
+        if: ${{ inputs.fresh-dependencies }}
         run: |
           composer remove --no-interaction --no-progress --ansi --dev --no-update laravel/pao
           composer require --no-interaction --no-progress --ansi --no-update \

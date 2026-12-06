@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: vendor
-          key: dependencies-php-${{ matrix.php }}-laravel-${{ matrix.laravel }}-testbench-${{ matrix.testbench }}-${{ matrix.db }}-${{ hashFiles('composer.json', 'composer.lock', '.github/workflows/test-fast-pr.yml') }}
+          key: locked-dependencies-php-${{ matrix.php }}-laravel-${{ matrix.laravel }}-testbench-${{ matrix.testbench }}-${{ matrix.db }}-${{ hashFiles('composer.json', 'composer.lock', '.github/workflows/test-fast-pr.yml') }}
 
       - name: Setup PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
@@ -76,42 +76,10 @@ jobs:
           restore-keys: |
             composer-downloads-${{ runner.os }}-
 
-      - name: Install PHP dependencies
+      # The same locked install as the Fast PR gate, so the shard timings match what it runs.
+      - name: Install locked PHP dependencies
         if: steps.php-cache.outputs.cache-hit != 'true'
-        run: |
-          composer remove --no-interaction --no-progress --ansi --dev --no-update laravel/pao
-          composer require --no-interaction --no-progress --ansi --no-update \
-            "laravel/framework:${{ matrix.laravel }}"
-          composer require --no-interaction --no-progress --ansi --dev --no-update \
-            "orchestra/testbench:${{ matrix.testbench }}"
-
-          composer remove --no-interaction --no-progress --ansi --dev --no-update mrpunyapal/peststan pestphp/pest-plugin-phpstan pestphp/pest-plugin-livewire calebdw/larastan-livewire
-          dev_tools=(
-            "pestphp/pest:^5.3.2"
-            "pestphp/pest-plugin-arch:^5.0"
-            "pestphp/pest-plugin-laravel:^5.0"
-            "pestphp/pest-plugin-livewire:^5.0"
-            "pestphp/pest-plugin-phpstan:^5.0"
-            "pestphp/pest-plugin-type-coverage:^5.0"
-            "phpstan/phpstan:^2.1"
-            "phpstan/phpstan-mockery:^2.0"
-            "phpstan/phpstan-strict-rules:^2.0"
-            "canvural/larastan-strict-rules:^3.0"
-            "phpstan/phpstan-beberlei-assert:^2.0"
-            "rector/rector:^2.0"
-            "driftingly/rector-laravel:^2.0"
-            "larastan/larastan:^3.0"
-          )
-
-          composer require --no-interaction --no-progress --ansi --dev --no-update "${dev_tools[@]}"
-          composer require --no-interaction --no-progress --ansi --no-update \
-            livewire/livewire:^4.1 \
-            "filament/filament:^5.12.1" \
-            "filament/support:^5.12.1" \
-            pboivin/filament-peek:^4.1 \
-            "symfony/html-sanitizer:^7.0 || ^8.0" \
-            openspout/openspout:^4.22
-          composer update --no-interaction --no-progress --ansi --optimize-autoloader --with-all-dependencies -W
+        run: composer install --no-interaction --no-progress --ansi --optimize-autoloader
 
       - name: Configure environment
         run: |

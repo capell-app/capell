@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/latest-dependencies-check.sh must name every package the merge queue's `composer update`
+# scripts/latest-dependencies-check.sh must name every package the nightly run's `composer update`
 # moves away from the lock. Bug caught: Filament 5.12.4 -> 5.12.5 failed the queue for every PR while
 # local runs on the lock stayed green (Core #1653, 2026-12-06), and nothing showed the version change.
 set -euo pipefail
