@@ -74,8 +74,8 @@ it('shows the editor as tabs with only the essentials in the sidebar', function 
         ->assertDontSeeText([
             'Add hero',
             'Hero settings',
-            __('capell-admin::generic.page_configuration'),
-            __('capell-admin::generic.page_context'),
+            'Page configuration',
+            'Page context',
         ]);
 });
 
@@ -115,6 +115,13 @@ it('keeps the layout select but hides an extension layout editor while no layout
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertFormFieldVisible('layout_id')
         ->assertSeeText('Extension layout editor')
+        // The extension's tab is reused rather than joined by a second Layout tab.
+        ->tap(function ($editor): void {
+            $layoutTabs = collect($editor->instance()->getSchema('form')->getFlatComponents(withHidden: true))
+                ->filter(fn (mixed $component): bool => $component instanceof Tab && $component->getLabel() === __('capell-admin::tab.layout'));
+
+            expect($layoutTabs)->toHaveCount(1);
+        })
         ->fillForm(['layout_id' => null])
         ->assertFormFieldVisible('layout_id')
         ->assertDontSeeText('Extension layout editor');

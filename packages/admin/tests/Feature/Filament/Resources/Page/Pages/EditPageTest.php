@@ -918,7 +918,6 @@ it('can edit database-backed page fields from the admin form', function (): void
                 ->and((int) $state['parent_id'])->toBe($parent->getKey())
                 ->and((int) $state['blueprint_id'])->toBe($type->getKey())
                 ->and((int) $state['layout_id'])->toBe($layout->getKey())
-                ->and($state['order'])->toBe(4.0)
                 ->and($state['order'])->toBe(4.0);
 
             return [];

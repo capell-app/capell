@@ -112,7 +112,7 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
 
         // Hero and page settings now live in the main column tabs, not in collapsibles.
         $this->assertNotContains('Hero settings', [...$mainHeadings, ...$sidebarHeadings]);
-        $this->assertNotContains(__('capell-admin::generic.page_configuration'), [...$mainHeadings, ...$sidebarHeadings]);
+        $this->assertNotContains('Page configuration', [...$mainHeadings, ...$sidebarHeadings]);
         $this->assertInstanceOf(Tabs::class, $layout->getMainSchema()[0] ?? null);
 
         // The WordPress-style publish panel is pinned to the very top of the sidebar.
