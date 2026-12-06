@@ -712,3 +712,20 @@ describe('legacy tables a package declares in its manifest', function (): void {
         expect($legacyNames(['capell-app/tags']))->toBe([]);
     });
 });
+
+it('maps a manifest table to its physical name: prefixed for Capell tables, unchanged for vendor-owned ones', function (): void {
+    config()->set('capell.database', [
+        'table_prefix' => 'capell_',
+        'table_aliases' => ['login_audit' => 'authentication_log'],
+        'external_tables' => ['tags' => 'tags', 'media' => 'site_media'],
+    ]);
+    config()->set('settings.repositories.database.table', 'settings');
+    config()->set('tags.taggable.table_name', 'taggables');
+
+    expect(TableName::physical('sites'))->toBe('capell_sites')
+        ->and(TableName::physical('login_audit'))->toBe('authentication_log')
+        ->and(TableName::physical('tags'))->toBe('tags')
+        ->and(TableName::physical('media'))->toBe('site_media')
+        ->and(TableName::physical('settings'))->toBe('settings')
+        ->and(TableName::physical('taggables'))->toBe('taggables');
+});
