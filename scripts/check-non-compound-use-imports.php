@@ -74,7 +74,8 @@ function nonCompoundUseImportLines(string $source): array
                     array_shift($clause);
                 }
 
-                if (count($clause) === 1 && is_array($clause[0]) && $clause[0][0] === T_STRING) {
+                if (count($clause) === 1 && is_array($clause[0]) && ($clause[0][0] === T_STRING
+                    || ($clause[0][0] === T_NAME_FULLY_QUALIFIED && substr_count($clause[0][1], '\\') === 1))) {
                     $lines[] = $clause[0][2];
                 }
 
