@@ -42,15 +42,15 @@ final class ListInboundWebhookEvents extends ListRecords
             ->selectRaw('status, count(*) as aggregate')
             ->pluck('aggregate', 'status');
 
-        $tab = fn (InboundWebhookEventStatus $status, string $color): Tab => Tab::make(__('capell-admin::inbound_webhooks.statuses.' . $status->value))
+        $tab = fn (InboundWebhookEventStatus $status, string $label, string $color): Tab => Tab::make($label)
             ->badge((int) ($counts[$status->value] ?? 0) ?: null)
             ->badgeColor($color)
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', $status));
 
         return [
             'all' => Tab::make(__('capell-admin::generic.all')),
-            'failed' => $tab(InboundWebhookEventStatus::Failed, 'danger'),
-            'waiting' => $tab(InboundWebhookEventStatus::Received, 'warning'),
+            'failed' => $tab(InboundWebhookEventStatus::Failed, __('capell-admin::inbound_webhooks.statuses.failed'), 'danger'),
+            'waiting' => $tab(InboundWebhookEventStatus::Received, __('capell-admin::inbound_webhooks.statuses.received'), 'warning'),
         ];
     }
 }

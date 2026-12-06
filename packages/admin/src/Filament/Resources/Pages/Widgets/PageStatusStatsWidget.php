@@ -38,19 +38,19 @@ final class PageStatusStatsWidget extends StatsOverviewWidget
         $counts = $this->counts();
 
         return [
-            $this->stat(PublishVisibilityStateEnum::draft, $counts['draft'], 'heroicon-o-pencil-square', 'warning'),
-            $this->stat(PublishVisibilityStateEnum::scheduled, $counts['scheduled'], 'heroicon-o-calendar', 'info'),
-            $this->stat(PublishVisibilityStateEnum::published, $counts['published'], 'heroicon-o-globe-alt', 'success'),
+            $this->stat(PublishVisibilityStateEnum::draft, __('capell-admin::table.page_status_draft'), $counts['draft'], 'heroicon-o-pencil-square', 'warning'),
+            $this->stat(PublishVisibilityStateEnum::scheduled, __('capell-admin::table.page_status_scheduled'), $counts['scheduled'], 'heroicon-o-calendar', 'info'),
+            $this->stat(PublishVisibilityStateEnum::published, __('capell-admin::table.page_status_published'), $counts['published'], 'heroicon-o-globe-alt', 'success'),
         ];
     }
 
-    private function stat(PublishVisibilityStateEnum $state, int $count, string $icon, string $color): Stat
+    private function stat(PublishVisibilityStateEnum $state, string $label, int $count, string $icon, string $color): Stat
     {
         $url = $this->pageResource()::getUrl('index') . '?' . http_build_query([
             'tableFilters' => ['publish_status' => ['value' => $state->value]],
         ]);
 
-        return Stat::make(__('capell-admin::table.page_status_' . $state->value), number_format($count))
+        return Stat::make($label, number_format($count))
             ->icon($icon)
             ->color($count > 0 ? $color : 'gray')
             ->url($url);
@@ -81,7 +81,7 @@ final class PageStatusStatsWidget extends StatsOverviewWidget
                 $resource::applyTypeAdminResourceConstraint($query);
             },
         );
-        $key = 'capell-admin:page-status-stats:' . sha1($query->toRawSql());
+        $key = 'capell-admin:page-status-stats:' . hash('sha256', $query->toRawSql());
 
         /** @var array{draft: int, scheduled: int, published: int} */
         return Cache::remember($key, self::CACHE_SECONDS, static fn (): array => [
