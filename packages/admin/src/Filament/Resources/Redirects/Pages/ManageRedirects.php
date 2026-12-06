@@ -13,7 +13,9 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Filament\Actions\ExportAction;
 use Filament\Resources\Pages\ManageRecords;
+use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Override;
 
@@ -83,6 +85,21 @@ class ManageRedirects extends ManageRecords
                 $createRedirectData,
                 static fn (mixed $value): bool => $value !== null,
             ),
+        ];
+    }
+
+    /** @return array<string, Tab> */
+    #[Override]
+    public function getTabs(): array
+    {
+        return [
+            'all' => Tab::make(__('capell-admin::generic.all')),
+            'active' => Tab::make(__('capell-admin::generic.active'))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', true)),
+            'inactive' => Tab::make(__('capell-admin::generic.inactive'))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', false)),
+            'unused' => Tab::make(__('capell-admin::table.redirect_unused'))
+                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('hit_count', 0)),
         ];
     }
 

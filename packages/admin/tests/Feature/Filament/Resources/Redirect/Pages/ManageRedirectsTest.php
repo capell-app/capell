@@ -270,3 +270,24 @@ it('shows a non-blocking chain advisory in the create form before saving and kee
 
     expect(PageUrl::query()->where('url', '/old')->where('target_url', '/middle')->exists())->toBeTrue();
 });
+
+it('filters redirects by active, inactive and never-used tabs', function (): void {
+    test()->actingAsAdmin();
+
+    $page = Page::factory()->createOne();
+    $active = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne(['status' => true, 'hit_count' => 4]);
+    $inactive = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne(['status' => false, 'hit_count' => 2]);
+    $unused = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne(['status' => true, 'hit_count' => 0]);
+
+    Livewire::test(ManageRedirects::class)
+        ->assertSeeText(['Active', 'Inactive', 'Never used'])
+        ->set('activeTab', 'active')
+        ->assertCanSeeTableRecords([$active, $unused])
+        ->assertCanNotSeeTableRecords([$inactive])
+        ->set('activeTab', 'inactive')
+        ->assertCanSeeTableRecords([$inactive])
+        ->assertCanNotSeeTableRecords([$active, $unused])
+        ->set('activeTab', 'unused')
+        ->assertCanSeeTableRecords([$unused])
+        ->assertCanNotSeeTableRecords([$active, $inactive]);
+});
