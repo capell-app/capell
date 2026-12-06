@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Diagnostics\Checks;
 
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
+use Capell\Core\Support\Filesystem\HostPathProbe;
 use Symfony\Component\Process\ExecutableFinder;
 
 /**
@@ -60,7 +61,7 @@ final class DatabaseBackupBinariesCheck extends AbstractDoctorCheck
         foreach ($required as $configKey => $default) {
             $binary = (string) config($configKey, $default);
             $resolved = str_contains($binary, DIRECTORY_SEPARATOR)
-                ? (is_executable($binary) ? $binary : null)
+                ? (HostPathProbe::isExecutable($binary) ? $binary : null)
                 : $finder->find($binary);
 
             $evidence[$configKey] = $resolved ?? false;

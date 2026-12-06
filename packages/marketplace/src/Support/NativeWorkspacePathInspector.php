@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Support;
 
+use Capell\Core\Support\Filesystem\HostPathProbe;
 use Override;
 
 final class NativeWorkspacePathInspector implements WorkspacePathInspector
@@ -13,13 +14,13 @@ final class NativeWorkspacePathInspector implements WorkspacePathInspector
     {
         clearstatcache(true, $path);
 
-        return @lstat($path);
+        return HostPathProbe::lstat($path);
     }
 
     #[Override]
     public function realpath(string $path): string|false
     {
-        return realpath($path);
+        return HostPathProbe::realpath($path);
     }
 
     #[Override]
@@ -43,6 +44,6 @@ final class NativeWorkspacePathInspector implements WorkspacePathInspector
     #[Override]
     public function modifiedAt(string $path): int|false
     {
-        return @filemtime($path);
+        return HostPathProbe::modifiedAt($path);
     }
 }

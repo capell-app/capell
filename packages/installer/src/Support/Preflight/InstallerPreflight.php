@@ -15,6 +15,7 @@ use Capell\Core\Exceptions\UnsupportedDatabaseDriver;
 use Capell\Core\Facades\CapellDatabase;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
 use Capell\Core\Support\Deployment\ReleaseRootWriteGuard;
+use Capell\Core\Support\Filesystem\HostPathProbe;
 use Capell\Core\Support\Install\DeveloperToolingInstallationState;
 use Capell\Core\Support\Process\ProcessExecutionSupport;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
@@ -352,7 +353,7 @@ final class InstallerPreflight
     /** @return array<string, string> */
     private function writablePath(string $key, string $path): array
     {
-        if (File::isDirectory($path) && is_writable($path)) {
+        if (File::isDirectory($path) && HostPathProbe::isWritable($path)) {
             return $this->check($key . '-writable', $path, 'pass', 'Directory is writable.');
         }
 
@@ -501,12 +502,12 @@ final class InstallerPreflight
     private function pathIsWritableOrCreatable(string $path): bool
     {
         if (File::exists($path)) {
-            return is_writable($path);
+            return HostPathProbe::isWritable($path);
         }
 
         $parentPath = $this->nearestExistingParentPath($path);
 
-        return $parentPath !== null && is_writable($parentPath);
+        return $parentPath !== null && HostPathProbe::isWritable($parentPath);
     }
 
     /**
@@ -656,11 +657,11 @@ final class InstallerPreflight
         ])));
         ksort($processEnvironment);
         $binaryState = array_map(static function (string $argument): array|false {
-            if (! is_file($argument)) {
+            if (! HostPathProbe::isFile($argument)) {
                 return false;
             }
 
-            $stat = stat($argument);
+            $stat = HostPathProbe::stat($argument);
 
             return $stat === false ? false : array_intersect_key($stat, array_flip(['ino', 'mode', 'size', 'mtime', 'ctime']));
         }, $command);
@@ -743,7 +744,7 @@ final class InstallerPreflight
 
     private function findExecutable(string $binary): ?string
     {
-        if ($binary !== '' && (is_file($binary) || is_executable($binary))) {
+        if ($binary !== '' && (HostPathProbe::isFile($binary) || HostPathProbe::isExecutable($binary))) {
             return $binary;
         }
 
