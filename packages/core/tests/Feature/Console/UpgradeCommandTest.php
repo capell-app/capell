@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
+use LogicException;
 
 beforeEach(function (): void {
     $this->beforeApplicationDestroyed(HostMigrationIsolation::setUp(app()));
@@ -506,10 +507,19 @@ it('leaves the installer but prints the removal command when confirmations are s
         ->assertSuccessful();
 });
 
-it('says nothing about the installer when it is already gone', function (): void {
+it('does not try to remove an installer that is already gone', function (): void {
     RemovePackageAction::shouldNotRun();
 
-    artisanCommand('capell:upgrade', ['--force' => true])
+    artisanCommand('capell:upgrade', ['--force' => true, '--remove-installer' => true])
         ->doesntExpectOutputToContain('composer remove capell-app/installer')
+        ->assertSuccessful();
+});
+
+it('keeps a successful upgrade successful when removing the installer fails', function (): void {
+    $this->installerPackagePresent = true;
+    RemovePackageAction::shouldRun()->once()->andThrow(new LogicException('Composer manifest unreadable'));
+
+    artisanCommand('capell:upgrade', ['--force' => true, '--remove-installer' => true])
+        ->expectsOutputToContain('composer remove capell-app/installer')
         ->assertSuccessful();
 });

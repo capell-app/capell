@@ -12,7 +12,7 @@ return [
     'delete_installer_copy' => 'Copy command',
     'delete_installer_disabled_tooltip' => 'This site cannot change its own packages.',
     'delete_installer_global_access_required' => 'Ask a global administrator to remove it.',
-    'delete_installer_manual_steps' => 'Run this in the project folder, or ask whoever hosts the site.',
+    'delete_installer_manual_steps' => 'Run this command in the project folder, then reload this page. On a hosted site, ask your host to run it.',
     'delete_installer_action' => 'Delete installer',
     'delete_installer_confirm' => 'Delete the installer package now? You can add it again later with Composer.',
     'delete_installer_modal_heading' => 'Delete installer package',

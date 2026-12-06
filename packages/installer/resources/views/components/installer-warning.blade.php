@@ -15,7 +15,7 @@
 
     @if ($shouldShowWarning)
         <x-filament::callout
-            :color="'warning'"
+            color="warning"
             :icon="$capellIsInstalled ? 'heroicon-o-shield-exclamation' : 'heroicon-o-wrench-screwdriver'"
             :heading="
                 $capellIsInstalled

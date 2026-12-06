@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\Schema;
 
 use function Laravel\Prompts\confirm;
 
-use RuntimeException;
 use Throwable;
 
 class UpgradeCommand extends Command
@@ -131,9 +130,10 @@ class UpgradeCommand extends Command
         try {
             RemovePackageAction::run(self::INSTALLER_PACKAGE);
             $this->info((string) __('capell-core::upgrade.installer_removed'));
-        } catch (RuntimeException $runtimeException) {
+        } catch (Throwable $throwable) {
+            // The upgrade itself succeeded; a failed clean-up must not turn it into a failure.
             $this->error((string) __('capell-core::upgrade.installer_removal_failed', ['command' => 'composer remove ' . self::INSTALLER_PACKAGE]));
-            $this->line($runtimeException->getMessage());
+            $this->line($throwable->getMessage());
         }
     }
 

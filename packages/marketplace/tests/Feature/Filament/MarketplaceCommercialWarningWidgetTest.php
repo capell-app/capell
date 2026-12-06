@@ -45,7 +45,7 @@ it('shows a single licence without a count', function (): void {
     ]);
 
     Livewire::test(MarketplaceCommercialWarningFilamentWidget::class)
-        ->assertSee('Blog access ends on Jan 10, 2027')
+        ->assertSee('Blog access ends on 10 Jan 2027')
         ->assertDontSeeHtml('data-capell-marketplace-commercial-warning-more');
 });
 

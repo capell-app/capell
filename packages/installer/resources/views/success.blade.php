@@ -34,11 +34,7 @@
                     <p>{{ __('capell-installer::installer.remove_installer_recommendation_body') }}</p>
                 </div>
 
-                @php
-                    $installerRemovalRuns = ($canRemoveInstaller ?? false) && config('capell.server_side_tooling', false) === true;
-                @endphp
-
-                @if ($installerRemovalRuns)
+                @if (($canRemoveInstaller ?? false) && ($installerRemovalRuns ?? false))
                     <form
                         method="POST"
                         action="{{ route('capell-installer.destroy') }}"
