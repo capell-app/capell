@@ -34,14 +34,12 @@ it('applies the public leak policy to values contributed by packages', function 
         ->and(json_encode($metadata->graph, JSON_THROW_ON_ERROR))->not->toContain('model_id')->not->toContain('editor_url')->toContain('Title');
 });
 
-it('keeps an authored main entity and WebPage identity when joining the property-driven graph', function (): void {
-    $legacy = ['jsonld:WebPage' => ['@type' => 'WebPage', '@id' => 'https://example.test/page#authored', 'mainEntity' => ['@id' => 'https://example.test/faq']]];
+it('keeps an authored main entity when joining the property-driven graph', function (): void {
+    $legacy = ['jsonld:WebPage' => ['@type' => 'WebPage', 'mainEntity' => ['@id' => 'https://example.test/faq']]];
 
-    $entity = BuildHeadMetadataAction::run('Title', null, 'https://example.test/page', 'Site', [], false, $legacy, propertyEntity: ['id' => 'https://example.test/page', 'types' => ['Article']]);
-    $described = BuildHeadMetadataAction::run('Title', null, 'https://example.test/page', 'Site', [], false, $legacy, propertyEntity: ['id' => 'https://example.test/page', 'types' => ['WebPage']]);
+    $metadata = BuildHeadMetadataAction::run('Title', null, 'https://example.test/page', 'Site', [], false, $legacy, propertyEntity: ['id' => 'https://example.test/page', 'types' => ['Article']]);
 
-    expect($entity->graph[1]['mainEntity'])->toBe(['@id' => 'https://example.test/faq'])
-        ->and($described->graph[1]['@id'])->toBe('https://example.test/page#authored');
+    expect($metadata->graph[1]['mainEntity'])->toBe(['@id' => 'https://example.test/faq']);
 });
 
 it('does not join a property-driven graph on an error page', function (): void {

@@ -158,7 +158,7 @@ it('keeps the WebPage and breadcrumb trail on a page with property values and na
         ->and(array_column($baseline['BreadcrumbList']['itemListElement'], 'name'))->toBe(['Home', 'Field guide']);
 });
 
-it('gives the WebPage the identity of a property-driven graph that describes the page itself', function (): void {
+it('leaves a property-driven graph that describes the page itself as its own node', function (): void {
     config(['capell-frontend.html_cache' => false, 'capell-frontend.write_html_cache' => false]);
     Cache::flush();
 
@@ -172,7 +172,25 @@ it('gives the WebPage the identity of a property-driven graph that describes the
 
     expect($described['abstract'] ?? null)->toBe('A short guide to the field.')
         ->and($described['@id'] ?? null)->toBe($url)
-        ->and($baseline['WebPage']['@id'])->toBe($url)
+        ->and($baseline['WebPage']['@id'])->toBe($url . '#webpage')
         ->and($baseline['WebPage'])->not->toHaveKey('mainEntity')
         ->and($baseline['WebPage']['breadcrumb'])->toBe(['@id' => $baseline['BreadcrumbList']['@id']]);
+});
+
+it('does not name a property entity as the main entity of a page whose canonical URL is elsewhere', function (): void {
+    config(['capell-frontend.html_cache' => false, 'capell-frontend.write_html_cache' => false]);
+    Cache::flush();
+
+    $page = nestedPageWithSchemaProperty('content.article', 'author', 'schema:author', 'Ada Lovelace');
+    $page->forceFill(['meta' => ['canonical_url' => 'http://localhost/guides/field-guide']])->save();
+    $url = $page->pageUrls()->whereNull('type')->firstOrFail()->full_url;
+
+    $html = $this->get($url)->assertOk()->getContent();
+    /** @var array<string, array<string, mixed>> $baseline */
+    $baseline = collect(baselineJsonLdGraph($html))->keyBy('@type')->all();
+    $article = collect(propertyJsonLdGraph($html))->firstWhere('@type', 'Article') ?? [];
+
+    expect($article['@id'] ?? null)->toBe($url)
+        ->and($baseline['WebPage']['@id'])->toBe('http://localhost/guides/field-guide#webpage')
+        ->and($baseline['WebPage'])->not->toHaveKey('mainEntity');
 });
