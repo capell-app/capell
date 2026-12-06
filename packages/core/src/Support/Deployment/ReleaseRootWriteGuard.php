@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Deployment;
 
 use Capell\Core\Enums\Deployment\ReleaseRootWriteRefusal;
 use Capell\Core\Support\Filesystem\AbsolutePath;
+use Capell\Core\Support\Filesystem\HostPathProbe;
 use InvalidArgumentException;
 use RuntimeException;
 
@@ -135,7 +136,7 @@ final class ReleaseRootWriteGuard
             $path = $root . DIRECTORY_SEPARATOR . $relativePath;
             $writablePath = $this->nearestExistingPath($path, $root);
 
-            if ($writablePath !== null && is_writable($writablePath)) {
+            if ($writablePath !== null && HostPathProbe::isWritable($writablePath)) {
                 continue;
             }
 
@@ -177,7 +178,8 @@ final class ReleaseRootWriteGuard
                 ? $current . $component
                 : $current . $separator . $component;
 
-            if (is_link($current)) {
+            // Directories above the site may sit outside open_basedir; one PHP may not inspect counts as no symlink.
+            if (HostPathProbe::isLink($current)) {
                 return $current;
             }
         }
@@ -223,7 +225,7 @@ final class ReleaseRootWriteGuard
     {
         $candidate = $path;
 
-        while (! file_exists($candidate) && ! is_link($candidate)) {
+        while (! HostPathProbe::exists($candidate) && ! HostPathProbe::isLink($candidate)) {
             if ($candidate === $root) {
                 return null;
             }

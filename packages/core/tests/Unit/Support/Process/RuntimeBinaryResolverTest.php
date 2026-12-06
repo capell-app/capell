@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 
 beforeEach(function (): void {
     config()->set('capell.process.php_binary');
@@ -218,4 +219,55 @@ it('falls back past a configured path that does not exist, and says so', functio
         @unlink($onPath);
         @rmdir($pathDirectory);
     }
+});
+
+it('treats a candidate outside open_basedir as missing instead of failing the request', function (): void {
+    // Under PHP-FPM, PHP_BINARY is the FPM binary (for example /usr/sbin/php-fpm8.4). On a host whose open_basedir
+    // excludes it, probing it raises a warning that Laravel turns into an exception, which took down the
+    // Marketplace browser. The child process runs with open_basedir limited to this checkout and the temp directory,
+    // so its own PHP_BINARY is outside, exactly like the FPM binary on such a host.
+    $root = (string) realpath(__DIR__ . '/../../../../../..');
+    $temp = (string) realpath(sys_get_temp_dir());
+    $script = runtimeBinaryResolverFixture('open-basedir-probe.php', executable: false);
+    file_put_contents($script, <<<'PHP'
+        <?php
+
+        declare(strict_types=1);
+
+        require $argv[1] . '/vendor/autoload.php';
+
+        use Capell\Core\Support\Process\RuntimeBinaryResolver;
+        use Illuminate\Config\Repository;
+        use Illuminate\Container\Container;
+        use Symfony\Component\Process\ExecutableFinder;
+
+        $container = new Container;
+        Container::setInstance($container);
+        $container->instance('config', new Repository([]));
+
+        // As Laravel's HandleExceptions does: every warning becomes an exception.
+        set_error_handler(static function (int $level, string $message, string $file = '', int $line = 0): never {
+            throw new ErrorException($message, 0, $level, $file, $line);
+        });
+
+        $finder = new class extends ExecutableFinder
+        {
+            public function find(string $name, ?string $default = null, array $extraDirs = []): ?string
+            {
+                return null;
+            }
+        };
+
+        echo json_encode(new RuntimeBinaryResolver($finder)->phpOrNull());
+        PHP);
+
+    $process = new Process(
+        [PHP_BINARY, '-d', 'open_basedir=' . $root . PATH_SEPARATOR . $temp, $script, $root],
+        env: [RuntimeBinaryResolver::PHP_ENVIRONMENT_KEY => false],
+    );
+    $process->run();
+
+    expect(str_starts_with((string) realpath(PHP_BINARY), $root . DIRECTORY_SEPARATOR))->toBeFalse()
+        ->and($process->getErrorOutput() . $process->getOutput())->toBe('null')
+        ->and($process->getExitCode())->toBe(0);
 });

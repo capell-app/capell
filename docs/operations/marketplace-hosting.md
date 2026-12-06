@@ -40,6 +40,16 @@ Capell evaluates the host before a Marketplace package operation starts. The res
 
 Make the PHP CLI executable available to the web and worker users. Set the configured Capell PHP binary to an absolute executable path when PATH differs between services.
 
+### open_basedir
+
+<a id="open-basedir"></a>
+
+Capell supports hosts that limit PHP with `open_basedir`. Under PHP-FPM that limit usually covers only the site's own directories, so the PHP-FPM binary, the PHP CLI, Composer, system directories and the directories above the site are all outside it. The Marketplace browser, readiness checks, the installer preflight and the release-root check therefore treat a path PHP may not inspect as missing, and fall back as they would for a path that does not exist. They do not fail the request.
+
+So on such a host the readiness check may report the PHP or Composer binary as not found even though it is installed. Set `CAPELL_PHP_BINARY` and `CAPELL_COMPOSER_BINARY` to absolute paths inside `open_basedir`, add the binary's directory to `open_basedir`, or use a deployment publisher or the manual commands.
+
+For contributors: any check of a path that may lie outside the site (binaries, `PHP_BINARY`, system directories, the home or temp directory, the ancestors of the release root) goes through `Capell\Core\Support\Filesystem\HostPathProbe`, never a raw `is_file()`, `is_executable()`, `realpath()`, `stat()` or similar call. PHP raises a warning for a raw check outside `open_basedir`, and Laravel turns the warning into an exception. `packages/core/tests/Arch/HostPathProbeBoundaryTest.php` enforces this in the code that probes host paths; add a new such file or directory to its guarded list.
+
 ### Composer binary
 
 <a id="composer-binary"></a>

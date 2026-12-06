@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Process;
 
+use Capell\Core\Support\Filesystem\HostPathProbe;
 use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -249,10 +250,7 @@ final class RuntimeBinaryResolver
             return $this->executableFinder->find($candidate);
         }
 
-        return is_file($candidate)
-            && (DIRECTORY_SEPARATOR === '\\' || is_executable($candidate))
-                ? $candidate
-                : null;
+        return HostPathProbe::isExecutableFile($candidate) ? $candidate : null;
     }
 
     private function resolvePhar(string $candidate): ?string
@@ -264,7 +262,7 @@ final class RuntimeBinaryResolver
         }
 
         // Executability is irrelevant for a phar: PHP reads it as a file.
-        return is_file($candidate) ? $candidate : null;
+        return HostPathProbe::isFile($candidate) ? $candidate : null;
     }
 
     private function looksLikePhar(string $candidate): bool

@@ -6,6 +6,7 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Filesystem\DirectoryCreator;
+use Capell\Core\Support\Filesystem\HostPathProbe;
 use GdImage;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -243,7 +244,7 @@ class GenerateThemeImageAction
             '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
             '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
         ] as $path) {
-            if (is_file($path)) {
+            if (HostPathProbe::isFile($path)) {
                 return $path;
             }
         }

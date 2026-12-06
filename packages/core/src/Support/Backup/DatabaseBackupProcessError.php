@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Backup;
 
+use Capell\Core\Support\Filesystem\HostPathProbe;
 use Symfony\Component\Process\Exception\ProcessFailedException;
 use Symfony\Component\Process\ExecutableFinder;
 use Throwable;
@@ -55,7 +56,7 @@ final class DatabaseBackupProcessError
 
         // An absolute or relative path is used as-is by Symfony Process.
         if (str_contains($binary, DIRECTORY_SEPARATOR)) {
-            return ! is_executable($binary);
+            return ! HostPathProbe::isExecutable($binary);
         }
 
         return (new ExecutableFinder)->find($binary) === null;

@@ -46,6 +46,7 @@ These patterns create upgrade, security, performance, or support problems in Cap
 | Treat Marketplace metadata as trusted executable code                   | Remote product data is not code review                              | Install packages through Composer/deploy workflow and normal package tests. |
 | Expose instance IDs, signing secrets, licence keys, or challenge tokens | They are secrets or trust material                                  | Keep them in encrypted columns/log-safe diagnostics.                        |
 | Assume catalogue browsing means install authorisation will pass         | Install has entitlement, domain, instance, and compatibility checks | Run account connection, diagnostics, heartbeat, and authorisation flow.     |
+| Call `is_file()`, `is_executable()`, `realpath()`, `stat()` or similar on a binary or a path outside the site | Under `open_basedir` PHP warns and Laravel turns the warning into an exception that fails the request | `HostPathProbe`, which treats "not allowed" as "not found". See [open_basedir](../operations/marketplace-hosting.md#open-basedir). |
 
 ## Database And Eloquent
 
