@@ -401,8 +401,10 @@ it('activates a retained translation after confirming language removal', functio
     assert($repeater instanceof TranslationsRepeater);
     $document = domXPath($repeater->toHtml());
     $position = $retainActive ? 2 : 1;
-    $tab = domElement($document, sprintf('(//*[@role="tab"])[%d]', $position + 1));
-    $panel = domElement($document, sprintf('(//*[@role="tabpanel"])[%d]', $position + 1));
+    // Language tabs only: each language panel holds its own Content and SEO tabs.
+    $outer = '[not(ancestor::*[@role="tabpanel"])]';
+    $tab = domElement($document, sprintf('(//*[@role="tab"]%s)[%d]', $outer, $position + 1));
+    $panel = domElement($document, sprintf('(//*[@role="tabpanel"]%s)[%d]', $outer, $position + 1));
     $process = new Process(['node', '--input-type=module', '-e', <<<'JS_WRAP'
     import { readFileSync } from 'node:fs';
     import capellRepeaterTabs from './packages/admin/resources/js/components/repeater-tabs.js';
@@ -428,7 +430,7 @@ it('activates a retained translation after confirming language removal', functio
             'panel expansion' => $panel->getAttribute('x-on:expand'),
         ],
         'activeTab' => $repeater->getActiveTab(),
-        'panelCount' => domCount($document, '//*[@role="tabpanel"]'),
+        'panelCount' => domCount($document, '//*[@role="tabpanel"]' . $outer),
         'panelPosition' => $position,
     ], JSON_THROW_ON_ERROR));
     $process->mustRun();

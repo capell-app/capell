@@ -35,6 +35,7 @@
     <env name="BCRYPT_ROUNDS" value="4"/>
     <env name="CACHE_STORE" value="array" force="true"/>
     <env name="CAPELL_INSTALL_SKIP_OPTIMIZE_CLEAR" value="true"/>
+    <env name="CAPELL_INSTALL_SKIP_INSTALLER_REMOVAL_OFFER" value="true"/>
     <env name="CURATOR_GLIDE_TOKEN" value="123456789"/>
     <env name="DB_CONNECTION" value="sqlite"/>
     <env name="DB_DATABASE" value=":memory:"/>

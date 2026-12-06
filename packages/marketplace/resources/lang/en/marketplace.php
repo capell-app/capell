@@ -140,7 +140,7 @@ return [
         'priority_support' => 'Priority support is available for :price per request.',
         'warning' => [
             'heading' => 'Marketplace access needs attention',
-            'summary' => 'Review expiring access and protected-update coverage before an update is blocked.',
+            'more' => '{1} 1 more licence also needs attention.|[2,*] :count more licences also need attention.',
             'view' => 'View purchases and licences',
             'expiring_soon' => [
                 'title' => ':name access expires soon',
@@ -814,7 +814,7 @@ return [
             'connected' => [
                 'label' => 'Connected',
                 'title' => 'Connected to Capell account',
-                'body' => 'This Capell installation can request protected extension authorizations, send install telemetry, and receive update notices.',
+                'body' => 'Protected extensions and update notices are on for this site.',
                 'view_only_body' => 'This Capell installation is connected to Marketplace.',
             ],
         ],
@@ -986,6 +986,9 @@ return [
     'selection' => [
         'activate_theme_after_install_label' => 'Apply this theme to your sites once it is installed',
         'activate_theme_after_install_help' => 'Off by default. Applying a theme changes what every visitor sees. Leave this off to install the theme now and apply it yourself later.',
+        'install_blocked_beta' => 'Tick the Beta box above to continue.',
+        'install_blocked_confirm' => 'Tick the install box above to continue.',
+        'install_blocked_selection' => 'Remove the extensions marked as unavailable to continue.',
         'beta_acknowledgement_label' => 'I understand this basket includes Beta software',
         'beta_acknowledgement_help' => 'Beta extensions are supported for evaluation and active use, but may require upgrade work before their Released milestone.',
         'beta_dependency_acknowledgement_help' => 'Beta dependencies requiring acknowledgement: :dependencies.',

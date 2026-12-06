@@ -11,194 +11,322 @@
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Actions/Makers/RunMakerFilamentAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Actions/Page/ReplicateSiteAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Actions/Table/ReplicateSiteAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/ComponentSelect.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/ConfiguratorSelect.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/CustomSelectGroup.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/Editor/ContentBuilder.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/Layout/DetailsSchema.php",
-            "actions": ["HintEditAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "HintEditAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/NameKeyGroup.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/PageRelationSelect.php",
-            "actions": ["HintEditAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "HintEditAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/PageSelect.php",
-            "actions": ["HintEditAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "HintEditAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/Site/DomainsRepeater.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/Site/DomainsSchema.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/Site/LanguagesSchema.php",
-            "actions": ["CreateLanguageAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "CreateLanguageAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/SiteSelect.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/SocialIcons.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Components/Forms/Theme/ColorsRepeater.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Concerns/CustomisesExtensionsDashboard.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Concerns/Validate/BlueprintValidation.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Concerns/Validate/LanguageValidation.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Concerns/Validate/LayoutValidation.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Concerns/Validate/PageValidation.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Concerns/Validate/SiteDomainValidation.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Concerns/Validate/ThemeValidation.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Configurators/Sites/DefaultSiteConfigurator.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Livewire/PublishStatusPanel.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/AbstractExtensionPage.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/AbstractPackageSettingsPage.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/Extensions/Tables/Actions/DeleteExtensionAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/Extensions/Tables/Actions/EnableExtensionAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/Extensions/Tables/Actions/InstallExtensionAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/Extensions/Tables/Actions/UninstallExtensionAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
@@ -210,54 +338,89 @@
                 "InstallExtensionAction",
                 "UninstallExtensionAction"
             ],
-            "reasons": ["custom action maker"]
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/ExtensionsPage.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Pages/UpgradePage.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Plugin/CapellAdminPlugin.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/RelationManagers/AbstractPagesRelationManager.php",
-            "actions": ["Action", "EditAction"],
-            "reasons": ["custom action maker", "custom url()"]
+            "actions": [
+                "Action",
+                "EditAction"
+            ],
+            "reasons": [
+                "custom action maker",
+                "custom url()"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/RelationManagers/EventSourcedHistoryRelationManager.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Activities/Tables/ActivitiesTable.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Blueprints/Pages/ManageBlueprints.php",
-            "actions": ["CreateBlueprintAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "CreateBlueprintAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Languages/Pages/ManageLanguages.php",
-            "actions": ["CreateAction", "ExportTranslationsAction"],
+            "actions": [
+                "CreateAction",
+                "ExportTranslationsAction"
+            ],
             "reasons": [
                 "custom action maker",
                 "custom after()",
@@ -267,26 +430,42 @@
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Media/Pages/EditMedia.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Media/Pages/ListMedia.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Media/Tables/MediaTable.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Pages/Pages/CreatePage.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
@@ -303,13 +482,20 @@
                 "ReviewAiContentHeaderAction",
                 "RevisionsHeaderAction"
             ],
-            "reasons": ["custom action maker"]
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Pages/Pages/ListPages.php",
-            "actions": ["Action", "CreatePageAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action",
+                "CreatePageAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
@@ -340,19 +526,21 @@
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Pages/Widgets/ListPageAlertsWidget.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
-        },
-        {
-            "repo": "current",
-            "file": "packages/admin/src/Filament/Resources/Pages/Widgets/PageAlertsFilamentWidget.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/PageUrls/Tables/PageUrlsTable.php",
-            "actions": ["Action", "EditAction", "ReplicateAction"],
+            "actions": [
+                "Action",
+                "EditAction",
+                "ReplicateAction"
+            ],
             "reasons": [
                 "custom action maker",
                 "custom modalDescription()",
@@ -363,20 +551,32 @@
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Redirects/Pages/ManageRedirects.php",
-            "actions": ["ExportAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "ExportAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Roles/Pages/EditRole.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Roles/RoleResource.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
@@ -398,8 +598,12 @@
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Sites/Pages/ListSites.php",
-            "actions": ["CreateSiteAction"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "CreateSiteAction"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
@@ -422,14 +626,22 @@
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Sites/Widgets/ListSiteAlertsWidget.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Themes/Pages/ManageThemes.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
@@ -440,61 +652,102 @@
                 "DeleteBulkAction",
                 "EditAction"
             ],
-            "reasons": ["custom action maker", "custom before()"]
+            "reasons": [
+                "custom action maker",
+                "custom before()"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Widgets/Dashboard/ListPagesFilamentWidget.php",
-            "actions": ["Action", "EditAction"],
-            "reasons": ["custom action maker", "custom url()"]
+            "actions": [
+                "Action",
+                "EditAction"
+            ],
+            "reasons": [
+                "custom action maker",
+                "custom url()"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Widgets/Dashboard/RecentActivityFilamentWidget.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Actions/ConnectMarketplaceAccountAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Actions/CreateMarketplaceAccountAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Actions/MarketplaceConnectionFormModel.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Actions/MarketplaceInstallOperationsAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Actions/OpenMarketplaceAction.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Extenders/ThemeMarketplaceHeaderActionExtender.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Pages/MarketplacePackageOperationsPage.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
@@ -504,19 +757,29 @@
                 "ConnectMarketplaceAccountAction",
                 "RunMarketplaceHeartbeatAction"
             ],
-            "reasons": ["custom action maker"]
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/marketplace/src/Filament/Support/MarketplaceInstallActionPresenter.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         },
         {
             "repo": "current",
             "file": "packages/admin/src/Filament/Resources/InboundWebhookEvents/Tables/InboundWebhookEventsTable.php",
-            "actions": ["Action"],
-            "reasons": ["custom action maker"]
+            "actions": [
+                "Action"
+            ],
+            "reasons": [
+                "custom action maker"
+            ]
         }
     ]
 }

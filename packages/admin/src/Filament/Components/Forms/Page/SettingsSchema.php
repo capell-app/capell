@@ -4,14 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Page;
 
-use Capell\Admin\Enums\PageHeroAssetSourceEnum;
-use Capell\Admin\Enums\PageHeroStyleEnum;
 use Capell\Core\Contracts\Pageable;
 use Closure;
-use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
@@ -30,7 +25,6 @@ class SettingsSchema
         bool $withParent = true,
         bool $withSite = true,
         bool $withType = true,
-        bool $withHero = true,
     ): array {
         return [
             NameInput::make('name')
@@ -54,10 +48,6 @@ class SettingsSchema
             ] : []),
 
             self::orderField(),
-
-            ...($withHero ? [
-                self::heroSettingsSection(),
-            ] : []),
 
             ...$components,
         ];
@@ -114,44 +104,10 @@ class SettingsSchema
         ];
     }
 
-    public static function heroSettingsSection(): Section
+    public static function templateField(Schema $schema, string|Closure $pageGroup = 'page'): BlueprintSelect
     {
-        return Section::make(__('capell-admin::form.hero_settings'))
-            ->compact()
-            ->collapsed()
-            ->columnSpanFull()
-            ->schema(self::heroSettingsFields());
-    }
-
-    /**
-     * @return array<int, mixed>
-     */
-    private static function heroSettingsFields(): array
-    {
-        return [
-            Checkbox::make('meta.show_hero')
-                ->label(__('capell-admin::form.show_hero'))
-                ->helperText(__('capell-admin::form.show_hero_helper'))
-                ->default(true),
-            Checkbox::make('meta.header_over_hero')
-                ->label(__('capell-admin::form.header_over_hero'))
-                ->helperText(__('capell-admin::form.page_header_over_hero_helper')),
-            Select::make('meta.hero_style')
-                ->label(__('capell-admin::form.hero_style'))
-                ->helperText(__('capell-admin::form.hero_style_helper'))
-                ->options(PageHeroStyleEnum::options())
-                ->default('default'),
-            TextInput::make('meta.hero_height')
-                ->label(__('capell-admin::form.hero_height'))
-                ->helperText(__('capell-admin::form.hero_height_helper'))
-                ->placeholder('min(760px, 92vh)')
-                ->maxLength(64),
-            Select::make('meta.hero_asset_source')
-                ->label(__('capell-admin::form.hero_asset_source'))
-                ->helperText(__('capell-admin::form.hero_asset_source_helper'))
-                ->options(PageHeroAssetSourceEnum::options())
-                ->default('element'),
-        ];
+        return self::blueprintField($schema, $pageGroup)
+            ->label(__('capell-admin::form.page_template'));
     }
 
     private static function parentField(

@@ -405,3 +405,27 @@ function marketplaceWidgetAttempt(array $overrides = []): MarketplaceInstallAtte
         ...$overrides,
     ]);
 }
+
+it('leads a failed operation with retry and keeps dismiss quiet', function (): void {
+    marketplaceWidgetAttempt([
+        'composer_name' => 'capell-app/blog',
+        'extension_slug' => 'blog',
+        'extension_name' => 'Blog',
+        'status' => MarketplaceInstallIntentStatus::Failed,
+        'failure_reason' => 'Composer could not resolve capell-app/blog.',
+        'completed_at' => now(),
+        'resolved_at' => null,
+    ]);
+
+    $html = Livewire::test(MarketplacePackageOperationsAlertFilamentWidget::class)->html();
+    $retryAt = strpos($html, 'data-operation-action="retry"');
+    $dismissAt = strpos($html, 'data-operation-action="dismiss"');
+    $dismissTag = substr($html, (int) strrpos(substr($html, 0, (int) $dismissAt), '<button'), 600);
+
+    // Dismiss only hides the notice, so it must not look like the destructive or primary choice.
+    expect($retryAt)->toBeInt()
+        ->and($dismissAt)->toBeGreaterThan($retryAt)
+        ->and(strpos($html, (string) __('capell-marketplace::marketplace.operations.view')))->toBeGreaterThan($retryAt)
+        ->and($dismissTag)->not->toContain('danger')
+        ->and($dismissTag)->toContain('text-gray-500');
+});

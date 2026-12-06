@@ -46,7 +46,7 @@ it('puts the dashboard first and every other item in its fixed group, in group o
         '' => ['Dashboard'],
         'Website' => ['Pages', 'Menus'],
         'Marketing' => ['Forms'],
-        'Settings' => ['Bookings', 'Settings tool'],
+        'System' => ['Bookings', 'Settings tool'],
     ])->and($groups[1]->isCollapsed())->toBeFalse()
         ->and($groups[2]->isCollapsed())->toBeTrue();
 });

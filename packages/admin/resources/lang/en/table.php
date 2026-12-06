@@ -41,6 +41,7 @@ return [
     'group' => 'Group',
     'hit_count' => 'Hits',
     'hit_count_bucket' => 'Hits',
+    'redirect_unused' => 'Never used',
     'hit_count_bucket_any' => 'Any hits',
     'hit_count_bucket_none' => 'No hits',
     'hit_count_bucket_ten_plus' => '10+ hits',

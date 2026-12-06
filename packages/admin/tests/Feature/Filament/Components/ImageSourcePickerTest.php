@@ -8,8 +8,8 @@ use Capell\Admin\Tests\Fixtures\ImageSourceUploadForm;
 use Capell\Core\Settings\CoreSettings;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\ToggleButtons;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -34,7 +34,7 @@ it('hides the source selector when one source is allowed', function (): void {
         ->and($children[1] ?? null)->toBeInstanceOf(TextInput::class);
 });
 
-it('shows a segmented selector when multiple sources are allowed', function (): void {
+it('shows a one-line source select when multiple sources are allowed', function (): void {
     $picker = ImageSourcePicker::make('image')
         ->allowedSources(['url', 'upload', 'media'])
         ->defaultSource('media')
@@ -45,7 +45,7 @@ it('shows a segmented selector when multiple sources are allowed', function (): 
     $uploadField = $children[2] ?? null;
     $mediaField = $children[3] ?? null;
 
-    expect($children[0] ?? null)->toBeInstanceOf(ToggleButtons::class)
+    expect($children[0] ?? null)->toBeInstanceOf(Select::class)
         ->and($children[0]->getOptions())->toBe([
             'media' => __('capell-admin::form.image_source_option_media'),
             'upload' => __('capell-admin::form.image_source_option_upload'),

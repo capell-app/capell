@@ -88,6 +88,13 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
         return ['default' => 1];
     }
 
+    /** @return array<string, mixed> */
+    #[Override]
+    public function getWidgetData(): array
+    {
+        return ['resource' => static::getResource()];
+    }
+
     protected function shouldCacheSiteTableFilterTabs(): bool
     {
         return false;

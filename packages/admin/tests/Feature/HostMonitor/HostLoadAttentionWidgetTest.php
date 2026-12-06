@@ -68,8 +68,9 @@ it('shows the load, the cause and a link to Site Health once load is sustained',
     Livewire::test(HostLoadAttentionFilamentWidget::class)
         ->assertSee('web1')
         ->assertSee('4.00')
-        ->assertSee('php artisan queue:work')
-        ->assertSee(__('capell-admin::host-monitor.open_site_health'));
+        ->assertSee(__('capell-admin::host-monitor.open_site_health'))
+        // Process lists belong on Site Health; the dashboard keeps one line per server.
+        ->assertDontSee('php artisan queue:work');
 });
 
 it('lists the worst server first and omits healthy ones', function (): void {

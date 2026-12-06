@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 
 /** @return list<array<string, mixed>> */
 function baselineJsonLdGraph(string $html): array
@@ -43,6 +47,40 @@ it('describes a nested page with no property values as a WebPage inside the site
         ->and(array_column($byType['BreadcrumbList']['itemListElement'], 'name'))->toBe(['Home', 'Guides', 'Getting started'])
         ->and(array_column($byType['BreadcrumbList']['itemListElement'], 'position'))->toBe([1, 2, 3])
         ->and($byType['BreadcrumbList']['itemListElement'][1]['item'])->toBe($guidesUrl);
+});
+
+it('reads the blueprint a nested page shares with its ancestors once while building its breadcrumb trail', function (): void {
+    config(['capell-frontend.html_cache' => false, 'capell-frontend.write_html_cache' => false]);
+    Cache::flush();
+
+    $site = Site::factory()->withTranslations(siteDomainData: [
+        'domain' => 'localhost', 'scheme' => 'http', 'path' => null, 'default' => true,
+    ])->create();
+    $home = Page::factory()->site($site)->home()->withTranslations(data: ['title' => 'Home'], slug: '/')->published()->createOne(['meta' => null]);
+    $guides = Page::factory()->site($site)->withTranslations(data: ['title' => 'Guides'], slug: 'guides')->published()->createOne(['parent_id' => $home->id, 'meta' => null, 'blueprint_id' => $home->blueprint_id]);
+    $child = Page::factory()->site($site)->withTranslations(data: ['title' => 'Getting started'], slug: 'getting-started')->published()->createOne(['parent_id' => $guides->id, 'meta' => null, 'blueprint_id' => $home->blueprint_id]);
+    $childUrl = $child->pageUrls()->whereNull('type')->firstOrFail()->full_url;
+
+    // Count reads of the shared blueprint while the page renders, not in work that runs after the response.
+    // Identifier quotes differ between database drivers, so they are removed before matching.
+    $blueprintReads = 0;
+    $rendering = true;
+    Event::listen(RequestHandled::class, static function () use (&$rendering): void {
+        $rendering = false;
+    });
+    DB::listen(static function (QueryExecuted $query) use (&$blueprintReads, &$rendering, $child): void {
+        if ($rendering
+            && preg_match('/^select \* from blueprints where blueprints\.id in \(([^)]*)\)/', str_replace(['"', '`'], '', $query->sql), $ids) === 1
+            && in_array((string) $child->blueprint_id, array_map(trim(...), explode(',', $ids[1])), true)) {
+            $blueprintReads++;
+        }
+    });
+
+    $graph = baselineJsonLdGraph($this->get($childUrl)->assertOk()->getContent());
+    $breadcrumb = collect($graph)->firstWhere('@type', 'BreadcrumbList');
+
+    expect($blueprintReads)->toBe(1)
+        ->and(array_column($breadcrumb['itemListElement'] ?? [], 'name'))->toBe(['Home', 'Guides', 'Getting started']);
 });
 
 it('gives a top-level page no breadcrumb trail', function (): void {

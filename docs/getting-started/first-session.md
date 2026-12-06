@@ -105,9 +105,9 @@ You don't need any of this immediately. Start with flat pages, get comfortable w
 
 Two screens matter early on:
 
-**Settings > Sites** holds each site's name, URL and domains, languages and active theme. Open your site and check these first; the site name and default language come from here.
+**System > Sites** holds each site's name, URL and domains, languages and active theme. Open your site and check these first; the site name and default language come from here.
 
-**Settings > Settings** holds installation-wide options: the HTML editor, dashboard widgets, image sources, frontend caching and minification. The "Host integration locale" field there does not choose the admin or public language.
+**System > Settings** holds installation-wide options: the HTML editor, dashboard widgets, image sources, frontend caching and minification. The "Host integration locale" field there does not choose the admin or public language.
 
 SEO defaults such as a fallback description or Open Graph image come from the optional SEO Suite package, not from Settings.
 

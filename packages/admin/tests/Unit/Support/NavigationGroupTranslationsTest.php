@@ -49,7 +49,7 @@ it('translates every group and referenced legacy group key in every shipped admi
 });
 
 it('names every sidebar group after what people manage, in sentence case', function (): void {
-    $banned = ['people', 'content', 'growth', 'insights', 'insights & health', 'publishing', 'operations', 'integrations', 'system', 'workflow', 'site'];
+    $banned = ['people', 'content', 'growth', 'insights', 'insights & health', 'publishing', 'operations', 'integrations', 'settings', 'tools', 'workflow', 'site'];
 
     foreach (NavigationGroupEnum::cases() as $case) {
         $label = $case->getLabel();
