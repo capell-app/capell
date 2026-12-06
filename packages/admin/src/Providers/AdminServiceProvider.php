@@ -226,7 +226,6 @@ use Capell\Admin\Support\Enums\CoreEnumPresentationContributor;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
 use Capell\Admin\Support\Extensions\AdminContributionReceiptPreparer;
 use Capell\Admin\Support\Extensions\ExtensionManagementSurfaceRegistry;
-use Capell\Admin\Support\Extensions\ExtensionNavigationBadgeCounts;
 use Capell\Admin\Support\Extensions\ExtensionOperationsRequestCache;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
@@ -299,8 +298,6 @@ use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\BlockTemplate;
 use Capell\Core\Models\Blueprint;
-use Capell\Core\Models\CapellExtension;
-use Capell\Core\Models\ExtensionHealthAlert;
 use Capell\Core\Models\InboundWebhookEvent;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -850,7 +847,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             ->registerPageUrlRewritePrompt()
             ->registerInvitationRevocation()
             ->registerInstallUserPanelAccess()
-            ->registerExtensionNavigationBadgeInvalidation()
             ->registerActAsOwnerAuditing()
             ->registerEventSourcingBridges()
             ->registerPolicies()
@@ -1541,25 +1537,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singletonIf(AdminEventRegistry::class);
 
         $this->app->singletonIf(AdminEventRouter::class);
-
-        return $this;
-    }
-
-    private function registerExtensionNavigationBadgeInvalidation(): self
-    {
-        foreach ([CapellExtension::class, ExtensionHealthAlert::class] as $model) {
-            foreach (['saved', 'deleted'] as $event) {
-                $model::registerModelEvent($event, static function (Model $record): void {
-                    resolve(ExtensionNavigationBadgeCounts::class)->forget();
-
-                    if ($record->getConnection()->transactionLevel() > 0) {
-                        $record->getConnection()->afterCommit(static function (): void {
-                            resolve(ExtensionNavigationBadgeCounts::class)->forget();
-                        });
-                    }
-                });
-            }
-        }
 
         return $this;
     }

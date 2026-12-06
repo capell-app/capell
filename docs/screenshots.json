@@ -168,7 +168,11 @@
             "output": "docs/images/generated/admin/admin-extensions-page.png",
             "colorSchemes": ["light"],
             "required": false,
-            "notes": "Shows installed package state, package controls, and Marketplace connection context."
+            "notes": "Shows installed package state, package controls, and Marketplace connection context. The row's database fix and update help actions open from this page; this capture covers the page they live on without claiming either modal is open.",
+            "covers": [
+                "packages/admin/src/Filament/Pages/Extensions/Tables/Actions/FixMissingTablesAction.php",
+                "packages/admin/src/Filament/Pages/Extensions/Tables/Actions/UpdateExtensionHelpAction.php"
+            ]
         },
         {
             "id": "admin-page-edit-form",

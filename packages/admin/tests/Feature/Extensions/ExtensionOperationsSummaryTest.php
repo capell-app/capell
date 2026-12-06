@@ -22,7 +22,6 @@ use Capell\Admin\Enums\Extensions\ExtensionAttentionReason;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionHealthFilamentWidget;
 use Capell\Admin\Support\Extensions\ComposerDriftMetadata;
-use Capell\Admin\Support\Extensions\ExtensionNavigationBadgeCounts;
 use Capell\Admin\Tests\Feature\Extensions\Fixtures\ExtensionOperationsSummaryAccessiblePage;
 use Capell\Admin\Tests\Feature\Extensions\Fixtures\ExtensionOperationsSummaryInaccessiblePage;
 use Capell\Core\Actions\RequirePackageAction;
@@ -113,37 +112,6 @@ it('keeps foreign site health alerts out of the operations summary', function (b
         $console->setValue(app(), $previousConsole);
     }
 })->with(['console' => false, 'cached HTTP request' => true]);
-
-it('scopes cached navigation counts to site access', function (): void {
-    $packageName = 'vendor/badge-site-scope';
-    registerOperationsSummaryManifest($packageName, ['displayName' => 'Badge site scope', 'version' => '1.0.0']);
-    CapellExtension::query()->create([
-        'composer_name' => $packageName, 'name' => 'Badge site scope', 'version' => '1.0.0',
-        'status' => ExtensionStatusEnum::Enabled, 'installed_at' => now(),
-    ]);
-    $site = Site::factory()->create();
-    ExtensionHealthAlert::query()->create([
-        'alert_id' => 'badge-site-scope', 'source' => 'test', 'composer_name' => $packageName,
-        'affected_site_id' => $site->id, 'severity' => ExtensionHealthAlertSeverity::Critical,
-        'category' => ExtensionHealthAlertCategory::Security, 'title' => 'Private alert',
-        'message' => 'Private diagnostic', 'required_action' => 'upgrade', 'signature' => 'test', 'issued_at' => now(),
-    ]);
-    $actor = User::factory()->create();
-    $actor->assignedSiteIds = collect([(int) $site->id]);
-
-    test()->actingAs($actor);
-    $console = new ReflectionProperty(app(), 'isRunningInConsole');
-    $previous = $console->getValue(app());
-    $console->setValue(app(), false);
-
-    try {
-        expect(resolve(ExtensionNavigationBadgeCounts::class)->unhealthy())->toBe(1);
-        $actor->assignedSiteIds = collect();
-        expect(resolve(ExtensionNavigationBadgeCounts::class)->unhealthy())->toBe(0);
-    } finally {
-        $console->setValue(app(), $previous);
-    }
-});
 
 it('refreshes cached health alerts when the same actor loses site access', function (): void {
     $packageName = 'vendor/revoked-site-health';
@@ -1198,11 +1166,10 @@ it('counts only extensions an operator must fix as needing attention, and says w
         ->and($package('vendor/warned')->toRecord()['attentionReasons'])->toBe([__('capell-admin::generic.extension_attention_reason_warning_alert')])
         ->and($summary->needsAttentionCount)->toBe(2)
         ->and($summary->unhealthyCount)->toBe(2)
-        ->and($summary->updatesCount)->toBe(1)
-        ->and(ExtensionsPage::getNavigationBadge())->toBe('2');
+        ->and($summary->updatesCount)->toBe(1);
 });
 
-it('excludes hidden support packages from every summary and the navigation badge', function (): void {
+it('excludes hidden support packages from every summary', function (): void {
     test()->actingAsAdmin();
     registerOperationsSummaryManifest('vendor/hidden-blocked', [
         'version' => '1.0.0', 'visibility' => 'support',
@@ -1225,9 +1192,7 @@ it('excludes hidden support packages from every summary and the navigation badge
         ->and($summary->updatesCount)->toBe(0)
         ->and($summary->installedCount)->toBe(0)
         ->and($summary->uninstalledCount)->toBe(0)
-        ->and($summary->availableCount)->toBe(0)
-        ->and(ExtensionsPage::getNavigationBadge())->toBeNull()
-        ->and(ExtensionsPage::getNavigationBadgeColor())->toBe('warning');
+        ->and($summary->availableCount)->toBe(0);
 });
 
 it('explains a disallowed Marketplace runtime even when its activation status is active', function (): void {
@@ -1258,8 +1223,7 @@ it('counts actionable informational alerts in health and navigation', function (
     expect($package->needsAttention)->toBeTrue()
         ->and($package->healthState)->toBe('info')
         ->and($package->attentionReasons)->not->toBeEmpty()
-        ->and($summary->needsAttentionCount)->toBe(1)
-        ->and(ExtensionsPage::getNavigationBadge())->toBe('1');
+        ->and($summary->needsAttentionCount)->toBe(1);
 });
 
 it('explains a deliberately disabled extension without calling it composer drift', function (): void {
@@ -1295,8 +1259,7 @@ it('counts a failed lifecycle without describing composer drift', function (): v
     $package = $summary->package('vendor/failed-lifecycle');
     expect($package->needsAttention)->toBeTrue()
         ->and(collect($package->attentionReasons)->pluck('value')->all())->toContain('failed_lifecycle')->not->toContain('composer_drift')
-        ->and($summary->needsAttentionCount)->toBe(1)
-        ->and(ExtensionsPage::getNavigationBadge())->toBe('1');
+        ->and($summary->needsAttentionCount)->toBe(1);
 });
 
 it('shows a failing health provider on the dashboard', function (): void {

@@ -71,8 +71,12 @@
     data-extension-row="{{ $packageName }}"
     data-extension-status="{{ $statusKey }}"
 >
-    <div
+    <button
+        type="button"
+        wire:click="mountTableAction('viewExtensionDetails', {{ Js::from($packageName) }})"
+        title="{{ __('capell-admin::button.view_details') }}"
         class="grid size-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 text-sm font-semibold text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-gray-400"
+        tabindex="-1"
         aria-hidden="true"
     >
         @if ($imageUrl !== null)
@@ -85,7 +89,7 @@
         @else
             {{ $initials }}
         @endif
-    </div>
+    </button>
 
     <div class="min-w-0 flex-1">
         <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -95,7 +99,7 @@
             >
                 <button
                     type="button"
-                    wire:click.stop="mountTableAction('viewExtensionDetails', {{ Js::from($packageName) }})"
+                    wire:click="mountTableAction('viewExtensionDetails', {{ Js::from($packageName) }})"
                     class="hover:text-primary-600 dark:hover:text-primary-400 text-start hover:underline focus:underline focus:outline-none"
                     data-extension-details-link
                 >
@@ -171,7 +175,7 @@
                         size="sm"
                         color="warning"
                         icon="heroicon-m-wrench"
-                        wire:click.stop="mountTableAction('fixMissingTables', {{ Js::from($packageName) }})"
+                        wire:click="mountTableAction('fixMissingTables', {{ Js::from($packageName) }})"
                         data-extension-fix-tables
                     >
                         {{ $fixLabel }}

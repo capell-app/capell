@@ -62,7 +62,6 @@ class ExtensionsTable implements TableConfigurator
             ))
             ->defaultSortOptionLabel(__('capell-admin::filter.sort_latest_activity'))
             ->recordClasses('capell-extension-row-record')
-            ->recordAction('viewExtensionDetails')
             ->columns(resolve(AdminZoneRegistry::class)->resolve(
                 AdminZone::ExtensionsDashboardTableColumns,
                 AdminZoneContextData::extensionsTable($livewire, AdminZone::ExtensionsDashboardTableColumns),

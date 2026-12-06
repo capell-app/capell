@@ -40,6 +40,9 @@ final class ExtensionStatsOverviewFilamentWidget extends StatsOverviewWidget imp
 
     protected static ?int $sort = 19;
 
+    /** The page already builds the summary for its table, so there is nothing to defer. */
+    protected static bool $isLazy = false;
+
     #[Override]
     protected function getStats(): array
     {

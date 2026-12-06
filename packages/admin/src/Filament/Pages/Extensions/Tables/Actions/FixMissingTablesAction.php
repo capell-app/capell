@@ -65,7 +65,7 @@ final class FixMissingTablesAction
                 }
 
                 Notification::make('extension-migrations-ran')
-                    ->title(__('capell-admin::message.extension_migrations_ran', ['extension' => ExtensionRecord::label($record)]))
+                    ->title(__('capell-admin::message.extension_migrations_ran'))
                     ->success()
                     ->send();
 

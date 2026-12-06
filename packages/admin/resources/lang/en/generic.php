@@ -823,7 +823,7 @@ return [
     'extension_details_free' => 'Free',
     'extension_details_paid' => 'Paid',
     'extension_details_version' => 'Version',
-    'extension_details_installed_on' => 'Installed',
+    'extension_details_installed_on' => 'Installed on',
     'extension_details_latest' => 'Latest version',
     'extension_details_status' => 'Status',
     'extension_details_up_to_date' => 'Up to date',

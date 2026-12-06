@@ -59,7 +59,19 @@ final class ResolveExtensionAdminLinksAction
         $path ??= CapellCore::hasPackage($packageName) ? CapellCore::getPackage($packageName)->path : null;
         $realPath = is_string($path) ? realpath($path) : false;
 
-        return is_string($realPath) ? rtrim($realPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR : null;
+        if (! is_string($realPath)) {
+            return null;
+        }
+
+        $installPath = rtrim($realPath, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+        $appPath = realpath(base_path());
+
+        // A path that holds the whole application would claim every screen.
+        if (is_string($appPath) && str_starts_with($appPath . DIRECTORY_SEPARATOR, $installPath)) {
+            return null;
+        }
+
+        return $installPath;
     }
 
     /**

@@ -170,18 +170,13 @@ it('renders extension operation stats from the summary action', function (): voi
     $stats = $method->invoke(new ExtensionStatsOverviewFilamentWidget);
 
     expect($spy->called)->toBeTrue()
-        ->and($stats)->toHaveCount(5)
-        ->and($stats[0]->getLabel())->toBe(__('capell-admin::generic.extension_operations_tab_installed'))
-        ->and($stats[0]->getValue())->toBe('8')
-        ->and($stats[0]->getColor())->toBe('primary')
-        ->and($stats[1]->getValue())->toBe('5')
-        ->and($stats[1]->getColor())->toBe('gray')
-        ->and($stats[2]->getValue())->toBe('2')
-        ->and($stats[2]->getColor())->toBe('warning')
-        ->and($stats[3]->getValue())->toBe('3')
-        ->and($stats[3]->getColor())->toBe('warning')
-        ->and($stats[4]->getValue())->toBe('1')
-        ->and($stats[4]->getColor())->toBe('danger');
+        ->and($stats)->toHaveCount(2)
+        ->and($stats[0]->getLabel())->toBe(__('capell-admin::generic.extension_operations_tab_needs_attention'))
+        ->and($stats[0]->getValue())->toBe('2')
+        ->and($stats[0]->getColor())->toBe('warning')
+        ->and($stats[1]->getLabel())->toBe(__('capell-admin::generic.extension_operations_tab_updates'))
+        ->and($stats[1]->getValue())->toBe('3')
+        ->and($stats[1]->getColor())->toBe('warning');
 
     bindFakeAction(BuildExtensionOperationsSummaryAction::class, new ExtensionOperationsSummaryData(
         needsAttentionCount: 0,
@@ -195,9 +190,5 @@ it('renders extension operation stats from the summary action', function (): voi
         alerts: [],
     ));
 
-    $emptyStats = $method->invoke(new ExtensionStatsOverviewFilamentWidget);
-
-    expect($emptyStats[2]->getColor())->toBe('success')
-        ->and($emptyStats[3]->getColor())->toBe('success')
-        ->and($emptyStats[4]->getColor())->toBe('success');
+    expect($method->invoke(new ExtensionStatsOverviewFilamentWidget))->toBe([]);
 });

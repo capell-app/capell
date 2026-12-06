@@ -64,6 +64,7 @@ use Filament\Navigation\NavigationItem;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\Column;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\ServiceProvider;
@@ -2269,8 +2270,10 @@ it('opens the details panel when the extension name is clicked', function (): vo
     $html = Livewire::test(ExtensionsPage::class)->html();
 
     expect($html)->toContain('data-extension-details-link')
-        ->toContain("mountTableAction('viewExtensionDetails', 'vendor\\/clickable-extension')")
-        ->toContain('fi-clickable');
+        // The image and the name both open the details. The row itself is not a
+        // button, because buttons cannot nest and the name already is one.
+        ->and(substr_count($html, "mountTableAction('viewExtensionDetails', 'vendor\\/clickable-extension')"))->toBe(2)
+        ->and($html)->not->toContain('fi-clickable');
 
     Livewire::test(ExtensionsPage::class)
         ->mountTableAction('viewExtensionDetails', 'vendor/clickable-extension')
@@ -2308,6 +2311,8 @@ it('offers to run the migrations from the admin when the site allows server comm
 
     expect(view('capell-admin::filament.pages.extensions.extension-row', ['record' => $record])->render())
         ->toContain(__('capell-admin::button.run_migrations'));
+
+    Artisan::shouldReceive('call')->once()->with('migrate', ['--force' => true])->andReturn(0);
 
     expect(RunPendingMigrationsAction::run())->toBeNull();
 

@@ -297,7 +297,7 @@ return [
     'quick_create_page_slug_taken' => 'Another page on this site already uses the address “:slug”. Change the slug and create the page again.',
     'quick_create_page_no_layout' => 'This site has no layout to use for new pages. Add a layout under Layouts, then create the page again.',
     'copied' => 'Copied',
-    'extension_migrations_ran' => ':extension is ready',
+    'extension_migrations_ran' => 'Database updated',
     'extension_migrations_failed' => 'The migrations did not finish',
     'extension_migrations_not_allowed' => 'This site does not allow server commands from the admin.',
 ];
