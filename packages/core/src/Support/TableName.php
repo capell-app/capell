@@ -166,6 +166,27 @@ final class TableName
         return strlen($name) <= 63 ? $name : substr($name, 0, 54) . '_' . substr(hash('sha256', $name), 0, 8);
     }
 
+    /**
+     * The physical name of a table an extension manifest lists by base name.
+     * Capell's own tables take the configured prefix or alias; tables a vendor
+     * package creates (`tags`, `settings`, permission tables) keep the name
+     * their package configures.
+     */
+    public static function physical(string $name): string
+    {
+        $external = self::config('capell.database.external_tables', []);
+
+        if (is_array($external) && array_key_exists($name, $external)) {
+            return self::external($name);
+        }
+
+        if (! str_starts_with(self::externalConfigKey($name), 'capell.database.external_tables.')) {
+            return $name;
+        }
+
+        return self::resolve($name);
+    }
+
     public static function resolve(string $name): string
     {
         throw_if(preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $name) !== 1, InvalidArgumentException::class, 'Invalid base table name: ' . $name);

@@ -848,8 +848,8 @@ final class BuildExtensionOperationsSummaryAction
 
         try {
             // Manifests list base names (`sites`); the database holds the
-            // configured physical name (`capell_sites`, or an alias).
-            return $this->tableExistsCache[$table] = resolve(RuntimeSchemaState::class)->hasTable(TableName::resolve($table));
+            // configured physical name (`capell_sites`, an alias, or a vendor's own table).
+            return $this->tableExistsCache[$table] = resolve(RuntimeSchemaState::class)->hasTable(TableName::physical($table));
         } catch (Throwable) {
             return $this->tableExistsCache[$table] = false;
         }

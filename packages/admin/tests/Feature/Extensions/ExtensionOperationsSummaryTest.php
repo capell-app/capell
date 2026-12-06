@@ -1459,8 +1459,12 @@ it('finds required tables under their configured physical name, so a prefixed or
         $table->id();
     });
 
-    $package = BuildExtensionOperationsSummaryAction::run()->package('vendor/aliased-tables');
+    try {
+        $package = BuildExtensionOperationsSummaryAction::run()->package('vendor/aliased-tables');
 
-    expect($package?->missingRequiredTables)->toBe([])
-        ->and($package?->attentionReasons)->not->toContain(ExtensionAttentionReason::MissingTables);
+        expect($package?->missingRequiredTables)->toBe([])
+            ->and($package?->attentionReasons)->not->toContain(ExtensionAttentionReason::MissingTables);
+    } finally {
+        Schema::dropIfExists('site_aliased_widgets');
+    }
 });
