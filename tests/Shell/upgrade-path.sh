@@ -153,6 +153,31 @@ contains 'later steps are marked skipped' "$scratch/masked.md" '| Never reached 
 contains 'a normal run ends by proving a broken step is caught' "$scratch/steps-default.out" 'step_proof_broken_step'
 contains 'a normal run ends by proving a destructive migration is caught' "$scratch/steps-default.out" 'step_proof_destructive_migration'
 
+sign_in_case() { # status before the upgrade, status after it
+    (
+        # shellcheck source=/dev/null
+        source "$script"
+        parse_args --core-path "$root" --workdir "$scratch/sign-in-work"
+        prepare_workdir
+        printf '%s' "$1" >"$EVIDENCE_DIR/sign-in-before"
+        # shellcheck disable=SC2329 # replace the real steps step_sign_in_as_before calls
+        start_server() { :; }
+        # shellcheck disable=SC2329
+        stop_server() { :; }
+        # shellcheck disable=SC2329
+        sign_in_status() { printf '%s' "$after_status"; }
+        after_status="$2"
+        step_sign_in_as_before
+    )
+}
+sign_in_case 200 200 >"$scratch/sign-in-ok.out" 2>&1
+check 'an administrator who signs in before and after passes' 0 $?
+sign_in_case 200 500 >"$scratch/sign-in-broken.out" 2>&1
+check 'a sign-in the upgrade breaks fails' 1 $?
+sign_in_case 500 500 >"$scratch/sign-in-already.out" 2>&1
+check 'a sign-in that already fails on the published release fails the run' 1 $?
+contains 'the published release is named as the cause' "$scratch/sign-in-already.out" 'already fails on the published release'
+
 # A tiny site whose pages can be changed between the "before" and "after" requests.
 cat >"$scratch/router.php" <<'ROUTER'
 <?php
