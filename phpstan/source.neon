@@ -45,4 +45,5 @@ parameters:
         - ../scripts/test-all/TestAllMatrix.php
         - ../scripts/test-all/TestAllScope.php
         - ../scripts/ComposerMajorConstraints.php
+        - ../scripts/SiblingFloorConstraints.php
     tmpDir: %currentWorkingDirectory%/var/phpstan/source

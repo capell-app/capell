@@ -199,6 +199,9 @@ jobs:
       - name: Check locked dependency versions and audited holds
         run: php scripts/check-composer-major-constraints.php
 
+      - name: Check foundation packages require sibling releases that contain the classes they use
+        run: php scripts/check-sibling-floor-constraints.php
+
       - name: Check queue contract
         run: composer run check:queue-contract
 

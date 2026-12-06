@@ -9,7 +9,7 @@ DEBUGGING = re.compile(rb'\bdd[ \t]*\(|(?<!->)(?<!::)\bdebug[ \t]*\(|(?<!json\.)
 EXIT = re.compile(rb'\bexit[ \t]*\(', re.IGNORECASE)
 CLI_SCRIPTS = frozenset({
     'with-lock', 'with-admission', 'check-test-psr4',
-    'check-composer-major-constraints', 'check-lang-spelling',
+    'check-composer-major-constraints', 'check-sibling-floor-constraints', 'check-lang-spelling',
     'check-agent-schema-contract', 'check-composer-local-paths',
     'check-docs-config-keys', 'check-docs-env-vars', 'check-docs-links',
     'check-docs-orphans', 'check-docs-requirements', 'check-non-compound-use-imports', 'check-docs-artisan-commands', 'check-language-key-drift',

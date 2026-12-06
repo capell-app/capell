@@ -29,6 +29,7 @@
         "migrations:history": "@php scripts/generate-migration-history.php",
         "check:composer-paths": "@php scripts/check-composer-local-paths.php",
         "check:composer-majors": "@php scripts/check-composer-major-constraints.php",
+        "check:sibling-floors": "@php scripts/check-sibling-floor-constraints.php",
         "check:package-dependencies": "@php scripts/check-package-dependencies.php",
         "check:support-contract": "@php scripts/check-support-contract.php",
         "check:queue-contract": "@php scripts/check-queue-contract.php",
