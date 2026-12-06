@@ -24,8 +24,9 @@ final class BuildHeadMetadataAction
      * @param  array<int, string>  $robots
      * @param  array<string, string|array<string, mixed>>  $legacy  values from head hooks and authored tags (such as the SEO Suite), which replace the defaults
      * @param  list<array{name: string, url: ?string}>  $breadcrumbs  the page's trail from the top, ending with the page itself
+     * @param  array{id: string, types: list<string>}|null  $propertyEntity  the main node of the page's property-driven graph, which the WebPage names as its main entity
      */
-    public function handle(string $title, ?string $description, ?string $url, ?string $siteName, array $robots, bool $isError, array $legacy = [], ?string $image = null, ?string $digitalSourceType = null, ?string $siteUrl = null, array $breadcrumbs = []): HeadMetadataData
+    public function handle(string $title, ?string $description, ?string $url, ?string $siteName, array $robots, bool $isError, array $legacy = [], ?string $image = null, ?string $digitalSourceType = null, ?string $siteUrl = null, array $breadcrumbs = [], ?array $propertyEntity = null): HeadMetadataData
     {
         $description = strip_tags($description ?? '');
         $siteName = strip_tags($siteName ?? '');
@@ -72,6 +73,10 @@ final class BuildHeadMetadataAction
             }
         }
 
+        if ($propertyEntity !== null && ! $isError && is_array($values['jsonld:WebPage'])) {
+            $values['jsonld:WebPage'] = $this->joinPropertyEntity($values['jsonld:WebPage'], $propertyEntity, $url);
+        }
+
         // Added after the merge so an authored WebPage node keeps the site's AI disclosure.
         if ($digitalSourceType !== null && is_array($values['jsonld:WebPage'])) {
             $values['jsonld:WebPage']['digitalSourceType'] = $digitalSourceType;
@@ -89,6 +94,28 @@ final class BuildHeadMetadataAction
         ));
 
         return new HeadMetadataData($meta, array_values(array_filter($graph, static fn (array $node): bool => $node !== [])));
+    }
+
+    /**
+     * Name the article, product or event in the page's property-driven graph, which renders separately for
+     * agents, as the WebPage's main entity. Only an entity identified by this page's canonical URL is joined,
+     * so the WebPage never claims another page's entity. A graph describing the page itself as a WebPage stays
+     * a separate node: its name and URL can differ from the head's, so the two are not merged into one node.
+     * An authored main entity is kept.
+     *
+     * @param  array<string, mixed>  $webPage
+     * @param  array{id: string, types: list<string>}  $propertyEntity
+     * @return array<string, mixed>
+     */
+    private function joinPropertyEntity(array $webPage, array $propertyEntity, string $url): array
+    {
+        if ($url === '' || $propertyEntity['id'] !== $url || in_array('WebPage', $propertyEntity['types'], true) || isset($webPage['mainEntity'])) {
+            return $webPage;
+        }
+
+        $webPage['mainEntity'] = ['@id' => $propertyEntity['id']];
+
+        return $webPage;
     }
 
     /**
