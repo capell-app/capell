@@ -12,6 +12,9 @@ use Symfony\Component\Process\Process;
 /** Offline admission checks; registry freshness needs a separate release audit. */
 final class ComposerLockedConstraintGuard
 {
+    /** Exported by the App release verifier: the planner's stable `vendor/name=X.Y.Z` version for each package it publishes. */
+    public const string PLANNED_VERSIONS_VARIABLE = 'CAPELL_RELEASE_PLANNED_VERSIONS';
+
     public static function read(string $path): string
     {
         $contents = file_get_contents($path);
@@ -137,19 +140,84 @@ final class ComposerLockedConstraintGuard
     }
 
     /**
+     * The versions the coordinated release under verification publishes, which it then locks everywhere.
+     *
+     * The release verifier's plan is authoritative whenever it is exported. Without it (a run outside the
+     * release verifier) only capell-app/core is planned, at the next patch after the highest stable Core tag this
+     * commit descends from, so a floor raised to the version the next release publishes is admitted and anything
+     * above it is not. The fallback assumes a patch release and ignores CAPELL_RELEASE_BUMPS, so a floor raised for a
+     * planned minor bump is refused until the verifier exports the plan: it can only refuse more, never admit more.
+     *
+     * @return array<string, array{version: string, source: string}>
+     */
+    public static function plannedVersions(string $root): array
+    {
+        $value = getenv(self::PLANNED_VERSIONS_VARIABLE);
+
+        if (is_string($value) && trim($value) !== '') {
+            $source = 'the release plan (' . self::PLANNED_VERSIONS_VARIABLE . ')';
+
+            return array_map(static fn (string $version): array => ['version' => $version, 'source' => $source], self::parsePlannedVersions($value));
+        }
+
+        $tag = self::latestStableTag($root);
+
+        if ($tag === null) {
+            return [];
+        }
+
+        [$major, $minor, $patch] = array_map(intval(...), explode('.', substr($tag, 1)));
+
+        return ['capell-app/core' => [
+            'version' => sprintf('%d.%d.%d', $major, $minor, $patch + 1),
+            'source' => sprintf('the next patch after Core tag %s (%s is unset)', $tag, self::PLANNED_VERSIONS_VARIABLE),
+        ]];
+    }
+
+    /** @return array<string, string> */
+    public static function parsePlannedVersions(string $value): array
+    {
+        $versions = [];
+
+        foreach (preg_split('/\s+/', trim($value), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $pair) {
+            throw_if(
+                preg_match('~\A([a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*)=(\d+\.\d+\.\d+)\z~', $pair, $match) !== 1,
+                RuntimeException::class,
+                sprintf("%s entry [%s] must be vendor/name=X.Y.Z, the release planner's stable version.", self::PLANNED_VERSIONS_VARIABLE, $pair),
+            );
+            throw_if(
+                isset($versions[$match[1]]) && $versions[$match[1]] !== $match[2],
+                RuntimeException::class,
+                sprintf('%s plans %s at both %s and %s.', self::PLANNED_VERSIONS_VARIABLE, $match[1], $versions[$match[1]] ?? '', $match[2]),
+            );
+
+            $versions[$match[1]] = $match[2];
+        }
+
+        return $versions;
+    }
+
+    /**
      * @param  list<array{manifest: string, section: string, dependency: string, constraint: string}>  $requirements
      * @param  array<string, array{version: string, source: string}>  $versions
      * @param  array<string, string>  $holds  Audited explanations, never admission exemptions.
+     * @param  array<string, array{version: string, source: string}>  $planned  A newer planned version replaces the locked one: the release publishes it.
      * @return list<string>
      */
-    public static function failures(array $requirements, array $versions, array $holds = []): array
+    public static function failures(array $requirements, array $versions, array $holds = [], array $planned = []): array
     {
         $failures = [];
+        $parser = new VersionParser;
 
         foreach ($requirements as $requirement) {
             $known = $versions[$requirement['dependency']] ?? null;
             if ($known === null) {
                 continue;
+            }
+
+            $next = $planned[$requirement['dependency']] ?? null;
+            if ($next !== null && version_compare($parser->normalize($next['version']), $parser->normalize($known['version']), '>')) {
+                $known = $next;
             }
 
             if (Semver::satisfies($known['version'], $requirement['constraint'])) {
@@ -165,6 +233,10 @@ final class ComposerLockedConstraintGuard
                 $known['version'],
                 $known['source'],
             );
+
+            if (! isset($planned[$requirement['dependency']]) && str_starts_with($requirement['dependency'], 'capell-app/')) {
+                $failure .= sprintf(' No planned %s version is available; if this coordinated release publishes a newer one, supply it in %s.', $requirement['dependency'], self::PLANNED_VERSIONS_VARIABLE);
+            }
 
             if (isset($holds[$requirement['dependency']])) {
                 $failure .= ' Audited hold in scripts/composer-major-exceptions.json: ' . $holds[$requirement['dependency']];
@@ -214,5 +286,29 @@ final class ComposerLockedConstraintGuard
         }
 
         return $object;
+    }
+
+    private static function latestStableTag(string $root): ?string
+    {
+        // Only tags this commit descends from: the repository also carries an unrelated v2 lineage.
+        $process = new Process(['git', '-C', $root, 'tag', '--list', '--merged', 'HEAD', 'v*']);
+        // Hang ceiling only: a busy host must slow this down, never fail it.
+        $process->setTimeout(300);
+        $process->run();
+
+        if (! $process->isSuccessful()) {
+            return null;
+        }
+
+        $latest = null;
+
+        foreach (preg_split('/\R/', trim($process->getOutput()), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $tag) {
+            if (preg_match('/\Av\d+\.\d+\.\d+\z/', $tag) === 1
+                && ($latest === null || version_compare(substr($tag, 1), substr($latest, 1), '>'))) {
+                $latest = $tag;
+            }
+        }
+
+        return $latest;
     }
 }
