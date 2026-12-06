@@ -266,45 +266,6 @@ else
     printf 'ok   the check stops at the first page the dead server could not answer\n'
 fi
 
-# The skeleton's vite build asks a font host for its font. With the network to the font hosts
-# down, the request the plugin makes must still be answered, and never reach the real fetch.
-cat >"$scratch/fonts-network-down.mjs" <<'NETWORK'
-const realFetch = globalThis.fetch
-globalThis.fetch = async (input, init) => {
-    const host = new URL(typeof input === 'string' ? input : input.url).hostname
-    if (host.startsWith('fonts.')) {
-        throw new Error(`network fetch of ${host}`)
-    }
-    return realFetch(input, init)
-}
-NETWORK
-cat >"$scratch/fonts-request.mjs" <<'REQUEST'
-const css = await (await fetch('https://fonts.bunny.net/css2?family=Instrument+Sans:ital,wght@0,400;0,600;1,400&display=swap&subset=latin')).text()
-const faces = [...css.matchAll(/font-style: (\w+);\s+font-weight: (\d+);[\s\S]*?url\((\S+?)\)/g)]
-console.log(faces.map(([, style, weight]) => `${style} ${weight}`).join(', '))
-const file = await fetch(faces[0][3])
-console.log(`font file ${file.status} ${(await file.arrayBuffer()).byteLength > 0 ? 'with bytes' : 'empty'}`)
-REQUEST
-(
-    # shellcheck source=/dev/null
-    source "$script"
-    export NODE_OPTIONS="--import \"$scratch/fonts-network-down.mjs\""
-    use_offline_fonts
-    node "$scratch/fonts-request.mjs"
-) >"$scratch/fonts.out" 2>&1
-check 'a font request is answered while the font hosts are unreachable' 0 $?
-contains 'every requested weight and style gets a face' "$scratch/fonts.out" 'normal 400, normal 600, italic 400'
-contains 'the face points at a font file that is answered too' "$scratch/fonts.out" 'font file 200 with bytes'
-grep -qE '^    use_offline_fonts$' "$script"
-check 'the run turns the font hosts off before any build' 0 $?
-
-# The dev server is PHP's cli-server SAPI, which opcache.enable_cli does not cover: it crashed
-# in opcache.so on the runner with only that set. Both workflows that serve pages turn it off.
-for workflow in upgrade-path first-page-timing; do
-    grep -qE '^ +ini-values: .*opcache\.enable=0' "$root/.github/workflows/$workflow.yml"
-    check "the $workflow workflow turns opcache off for the dev server" 0 $?
-done
-
 if ((failures > 0)); then
     printf '%d check(s) failed\n' "$failures"
     exit 1

@@ -1,11 +1,14 @@
-// Answers web-font requests during the upgrade-path check without the network.
+// Answers web-font requests without the network, for the scripts that build a fresh app in CI
+// (scripts/upgrade-path.sh, scripts/first-page-timing.sh).
 //
 // The skeleton's vite.config.js asks laravel-vite-plugin for a Bunny font, and the plugin
-// downloads it on every `vite build`. A slow font CDN then failed the check with ETIMEDOUT,
-// which says nothing about the upgrade. The check reads HTML only, so a stand-in font is
-// enough: this module, loaded into every Node process with NODE_OPTIONS="--import ...", answers
-// the font hosts' stylesheet requests with one @font-face rule per requested weight and style,
-// and their font files with placeholder bytes. Every other request goes to the real fetch.
+// downloads it on every `vite build`. A slow font CDN then failed the merge queue with ETIMEDOUT,
+// which says nothing about the change under test. Those checks read HTML only, so a stand-in font
+// is enough: this module, loaded into every Node process with NODE_OPTIONS="--import ...",
+// answers the font hosts' stylesheet requests with one @font-face rule per requested weight and
+// style, and their font files with placeholder bytes. Every other request goes to the real fetch.
+// Any family is answered, so a misspelt font name is not caught here. NODE_OPTIONS reaches child
+// processes but not worker threads; laravel-vite-plugin fetches on Vite's main thread.
 
 const FONT_HOSTS = new Set([
     'fonts.bunny.net',

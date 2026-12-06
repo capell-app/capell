@@ -76,6 +76,8 @@ jobs:
           node-version: '22.x'
       - name: Check the upgrade-path script
         run: bash tests/Shell/upgrade-path.sh
+      - name: Check the fresh app builds without a font CDN or dev-server opcache
+        run: bash tests/Shell/ci-fresh-app-offline.sh
       - name: Upgrade a site from the published release
         env:
           FROM_VERSION: ${{ inputs.from }}

@@ -221,11 +221,11 @@ resolve_from_version() {
 }
 
 # Every Node process this run starts (npm, vite) answers web-font requests from
-# upgrade-path/offline-fonts.mjs instead of the network: the skeleton's build downloads a font,
-# and a slow font host is not an upgrade fault. Quoted so a checkout path with spaces still loads.
+# offline-fonts.mjs instead of the network: the skeleton's build downloads a font, and a slow
+# font host is not a fault in the change under test. Quoted so a path with spaces still loads.
 use_offline_fonts() {
     # shellcheck disable=SC2089,SC2090 # the quotes are for Node's NODE_OPTIONS parser, not the shell
-    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import \"$HELPERS/offline-fonts.mjs\""
+    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--import \"$SCRIPT_DIR/offline-fonts.mjs\""
 }
 
 prepare_workdir() {

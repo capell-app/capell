@@ -58,6 +58,8 @@ jobs:
           node-version: '22.x'
       - name: Check the timing script
         run: bash tests/Shell/first-page-timing.sh
+      - name: Check the fresh app builds without a font CDN or dev-server opcache
+        run: bash tests/Shell/ci-fresh-app-offline.sh
       - name: Time the fresh app to its first page
         run: bash scripts/first-page-timing.sh --workdir "$RUNNER_TEMP/first-page"
       - name: Time a new user's marketing install to a published site and its admin sign-in page
