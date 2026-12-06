@@ -166,6 +166,7 @@ it('batches the two cold ancestors used by an anonymous blog breadcrumb', functi
         DB::disableQueryLog();
     }
 
+    // The ancestors share the served page's blueprint, so it is reused rather than read again.
     expect($ancestors)->toHaveCount($depth)
-        ->and($queries)->toBe(4);
+        ->and($queries)->toBe(3);
 })->with([2, 4]);
