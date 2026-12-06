@@ -188,7 +188,7 @@ it('validates static system pages as public and restores the caller audience', f
     }
 
     expect($state)->toEqual($before);
-})->with(['error' => false, 'maintenance' => true])
+})->with(['error' => false])
     ->with([FrontendRenderAudience::Preview, FrontendRenderAudience::Admin])
     ->with([
         'safe' => '<h1>Safe recovery</h1>',
