@@ -109,3 +109,20 @@ it('offers no replay for an ignored event', function (): void {
         ->assertCanSeeTableRecords([$event])
         ->assertTableActionHidden('replay', $event);
 });
+
+it('splits events into failed and waiting tabs with counts', function (): void {
+    $this->actingAs($this->operator->givePermissionTo(webhookEventPermissions(['view_any', 'view'])));
+
+    $failed = storedWebhookEvent();
+    $waiting = storedWebhookEvent(['status' => InboundWebhookEventStatus::Received]);
+    $done = storedWebhookEvent(['status' => InboundWebhookEventStatus::Processed]);
+
+    Livewire::test(ListInboundWebhookEvents::class)
+        ->assertSeeText(['All', 'Failed', 'Waiting'])
+        ->set('activeTab', 'failed')
+        ->assertCanSeeTableRecords([$failed])
+        ->assertCanNotSeeTableRecords([$waiting, $done])
+        ->set('activeTab', 'waiting')
+        ->assertCanSeeTableRecords([$waiting])
+        ->assertCanNotSeeTableRecords([$failed, $done]);
+});
