@@ -12,7 +12,7 @@ CLI_SCRIPTS = frozenset({
     'check-composer-major-constraints', 'check-lang-spelling',
     'check-agent-schema-contract', 'check-composer-local-paths',
     'check-docs-config-keys', 'check-docs-env-vars', 'check-docs-links',
-    'check-docs-orphans', 'check-docs-requirements', 'check-docs-artisan-commands', 'check-language-key-drift',
+    'check-docs-orphans', 'check-docs-requirements', 'check-non-compound-use-imports', 'check-docs-artisan-commands', 'check-language-key-drift',
     'check-package-catalog-drift', 'check-package-dependencies',
     'check-queue-contract', 'check-readme-engineering-standards',
     'check-root-docs', 'check-support-contract', 'check-vendor-integrity',
