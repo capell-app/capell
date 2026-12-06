@@ -22,7 +22,6 @@ final class EnableExtensionAction
             ->label(__('capell-admin::button.enable_extension'))
             ->icon(Heroicon::OutlinedCheckCircle)
             ->color('success')
-            ->button()
             ->authorize(fn (): bool => ExtensionsPage::canManageExtensions())
             ->visible(fn (array $record): bool => ExtensionsPage::canManageExtensions()
                 && ($record['installed'] ?? false) === true
