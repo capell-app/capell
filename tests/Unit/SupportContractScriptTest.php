@@ -30,6 +30,34 @@ it('passes when manifests docs docker and workflows share the supported runtime 
     }
 });
 
+it('accepts a package that relies on a patch-level capell-app/core 1.x floor for the runtime contract', function (string $constraint, bool $accepted): void {
+    $fixture = supportContractFixture();
+
+    try {
+        supportContractWriteComposer($fixture['root'] . '/composer.json', 'capell-app/capell', [
+            'php' => '^8.4',
+            'laravel/framework' => '^13.0',
+        ]);
+        supportContractWriteComposer($fixture['root'] . '/packages/installer/composer.json', 'capell-app/installer', [
+            'php' => '^8.4',
+            'capell-app/core' => $constraint,
+        ]);
+        supportContractWriteEnvironmentFiles($fixture['root']);
+
+        [$exitCode, $output] = supportContractRun($fixture['root']);
+
+        expect($exitCode)->toBe($accepted ? 0 : 1)
+            ->and(str_contains($output, 'capell-app/installer must declare the Laravel support contract'))->toBe(! $accepted);
+    } finally {
+        supportContractDeleteDirectory($fixture['root']);
+    }
+})->with([
+    'minor floor' => ['^1.0', true],
+    'patch floor' => ['^1.0.83', true],
+    'another major' => ['^2.0', false],
+    'any version' => ['*', false],
+]);
+
 it('reports support contract drift', function (): void {
     $fixture = supportContractFixture();
 

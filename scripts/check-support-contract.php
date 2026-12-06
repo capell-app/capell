@@ -28,7 +28,7 @@ foreach (composerManifestPaths($repositoryRoot) as $composerPath) {
         }
     }
 
-    if (! $frameworkConstraintFound && preg_match('/^\^1\.\d+$/', (string) ($requires['capell-app/core'] ?? '')) !== 1) {
+    if (! $frameworkConstraintFound && preg_match('/^\^1\.\d+(\.\d+)?$/', (string) ($requires['capell-app/core'] ?? '')) !== 1) {
         $errors[] = sprintf('%s must declare the Laravel support contract directly or depend on capell-app/core ^1.x.', $packageName);
     }
 }
