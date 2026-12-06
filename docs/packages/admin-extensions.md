@@ -379,8 +379,8 @@ Marketplace connection UI should stay action-oriented:
 ## Navigation
 
 The sidebar has a fixed set of groups, in this order: the Dashboard (ungrouped,
-at the top), then Website, Design, Marketing, Business, Reports, Users and
-Settings. They are the cases of `Capell\Admin\Enums\NavigationGroupEnum`.
+at the top), then Website, Design, Marketing, Business, Reports, Users, System
+and Developer. They are the cases of `Capell\Admin\Enums\NavigationGroupEnum`.
 Packages choose a case; they cannot add a group. If a package needs an area that
 none of the cases fits, propose a new case in a pull request to Core.
 
@@ -392,8 +392,17 @@ none of the cases fits, propose a new case in a pull request to Core.
 | Business  | Bookings, payments, shops, live chat and customer support                       |
 | Reports   | Analytics, audits, monitoring and readiness reports                             |
 | Users     | Users, roles, access rules and activity logs                                    |
-| Settings  | Sites, languages, health, security, extensions and system tools                 |
-| Developer | Deployments, demo content, migration and developer reference tools              |
+| System    | Settings, sites, languages, site health, security, extensions and imports       |
+| Developer | Webhook and mail logs, deployments, demo content and developer reference tools  |
+
+The System group's case is still `NavigationGroupEnum::Settings` (key `settings`),
+so packages written for earlier releases keep working.
+
+Choose the group by who uses the screen. A site owner with no developer must be
+able to run their site from System: settings, sites, languages, health and
+extensions. Developer holds logs and integration plumbing that only someone
+debugging needs. A group label does not hide anything: every item still checks
+its own permission, so a role without a screen's permission never sees it.
 
 Return the case from a resource or page's `getNavigationGroup()`:
 
@@ -450,14 +459,14 @@ The replacement takes the replaced item's place in the group.
 
 Name a group or item after the thing the person manages, in plain words: Users,
 not People; Reports, not Insights. Do not use category words such as Content,
-Growth, Publishing, Operations, Integrations or System as group names. The
+Growth, Publishing, Operations, Integrations, Settings or Tools as group names. The
 navigation tests reject these labels.
 
 ### Moving from the old groups
 
 Earlier releases let packages return any translated group label and register
 their own groups. The old group keys and labels are no longer recognised: an
-item that returns one is shown under Settings and logged. Return a
+item that returns one is shown under System and logged. Return a
 `NavigationGroupEnum` case instead. `CapellAdmin::registerNavigationGroup()` no
 longer adds a group.
 

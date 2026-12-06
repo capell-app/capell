@@ -14,6 +14,7 @@ use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
+use Capell\Admin\Filament\Resources\InboundWebhookEvents\InboundWebhookEventResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
@@ -29,7 +30,9 @@ use Capell\Admin\Support\Navigation\NavigationLimits;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
+use Filament\Pages\Enums\SubNavigationPosition;
 use Illuminate\Support\Collection;
+use Spatie\Permission\Models\Permission;
 
 /** @return Collection<int, NavigationGroup> */
 function bootAdminNavigation(): Collection
@@ -62,6 +65,7 @@ it('places every core screen in its agreed group', function (string $class, ?Nav
     [SecurityPage::class, NavigationGroupEnum::Settings],
     [ExtensionsPage::class, NavigationGroupEnum::Settings],
     [UpgradePage::class, NavigationGroupEnum::Settings],
+    [InboundWebhookEventResource::class, NavigationGroupEnum::Developer],
 ]);
 
 it('builds the administrator sidebar with the dashboard first and the fixed groups in order', function (): void {
@@ -110,6 +114,12 @@ it('keeps the core sidebar within the agreed limits', function (): void {
         $count = collect($group->getItems())->count();
         expect($count)->toBeLessThanOrEqual(NavigationLimits::maxItemsPerGroup(), PlainLabel::from($group->getLabel()) . ' is over the item limit');
 
+        // Developer is the collapsed group at the bottom that packages fill; Core
+        // alone contributes only the webhook log to it.
+        if ($group->getLabel() === NavigationGroupEnum::Developer->getLabel()) {
+            continue;
+        }
+
         expect($count)->toBeGreaterThanOrEqual(NavigationLimits::minItemsPerGroup(), PlainLabel::from($group->getLabel()) . ' has too few items');
     }
 });
@@ -123,4 +133,49 @@ it('hides groups the person has nothing to open in', function (): void {
     foreach (bootAdminNavigation() as $group) {
         expect($group->getItems())->not->toBeEmpty();
     }
+});
+
+/**
+ * @param  Collection<int, NavigationGroup>  $groups
+ * @return array<string, array<int, string>>
+ */
+function sidebarItemKeysByGroup(Collection $groups): array
+{
+    return $groups
+        ->filter(fn (NavigationGroup $group): bool => $group->getLabel() !== null)
+        ->mapWithKeys(fn (NavigationGroup $group): array => [
+            PlainLabel::from($group->getLabel()) => collect($group->getItems())->map(fn (NavigationItem $item): string => $item->getKey())->values()->all(),
+        ])
+        ->all();
+}
+
+it('shows an administrator the System group for running the site and Developer last for logs', function (): void {
+    test()->actingAsAdmin();
+    $groups = sidebarItemKeysByGroup(bootAdminNavigation());
+
+    expect($groups)->not->toHaveKey('Settings')->not->toHaveKey('Tools')
+        ->and(array_key_last($groups))->toBe('Developer')
+        ->and($groups['System'])->toContain(SettingsPage::class, SiteResource::class, LanguageResource::class, SiteHealthPage::class, ExtensionsPage::class)
+        ->not->toContain(InboundWebhookEventResource::class)
+        ->and($groups['Developer'])->toContain(InboundWebhookEventResource::class);
+});
+
+it('lets a site owner without developer permissions run the site from System and shows no Developer group', function (): void {
+    $permissions = ['ViewAny:Site', 'ViewAny:Language', 'View:SiteHealthPage'];
+    foreach ($permissions as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    test()->actingAs(test()->createUserWithPermission($permissions));
+    $groups = sidebarItemKeysByGroup(bootAdminNavigation());
+
+    expect($groups)->toHaveKey('System')->not->toHaveKey('Developer')
+        ->and($groups['System'])->toContain(SiteResource::class, LanguageResource::class, SiteHealthPage::class);
+});
+
+it('shows cluster and resource sub-navigation as tabs above the content so tables keep the full width', function (): void {
+    test()->actingAsAdmin();
+    bootAdminNavigation();
+
+    expect(Filament::getSubNavigationPosition())->toBe(SubNavigationPosition::Top);
 });

@@ -11,7 +11,7 @@ use UnitEnum;
 /**
  * Turns whatever a resource or page returns from getNavigationGroup() into a
  * NavigationGroupEnum case: the case itself, its value, its translation key or
- * its label. Anything else is logged once and shown under Settings so the item
+ * its label. Anything else is logged once and shown under System so the item
  * stays reachable.
  */
 final class NavigationGroupResolver
@@ -71,6 +71,6 @@ final class NavigationGroupResolver
         }
 
         $this->reported[$group] = true;
-        Log::debug('Navigation group is not a NavigationGroupEnum case; showing the item under Settings.', ['group' => $group]);
+        Log::debug('Navigation group is not a NavigationGroupEnum case; showing the item under System.', ['group' => $group]);
     }
 }

@@ -19,7 +19,7 @@ it('offers the fixed groups in order, keeping only website open', function (): v
     $groups = collect(CapellAdmin::getNavigationGroups());
 
     expect($groups->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all())
-        ->toBe(['Website', 'Design', 'Marketing', 'Business', 'Reports', 'Users', 'Settings', 'Developer'])
+        ->toBe(['Website', 'Design', 'Marketing', 'Business', 'Reports', 'Users', 'System', 'Developer'])
         ->and($groups->map(fn (NavigationGroup $group): bool => $group->isCollapsed())->all())
         ->toBe([false, true, true, true, true, true, true, true])
         ->and($groups->every(fn (NavigationGroup $group): bool => $group->getIcon() === null))->toBeTrue();
@@ -69,9 +69,9 @@ it('logs an unknown group label once', function (): void {
     $log = Log::spy();
     $resolver = new NavigationGroupResolver;
 
-    $resolver->resolve('System');
-    $resolver->resolve('System');
+    $resolver->resolve('Tools');
+    $resolver->resolve('Tools');
     $resolver->resolve(NavigationGroupEnum::Settings);
 
-    $log->shouldHaveReceived('debug')->withArgs(fn (string $message, array $context): bool => $context === ['group' => 'System'])->once();
+    $log->shouldHaveReceived('debug')->withArgs(fn (string $message, array $context): bool => $context === ['group' => 'Tools'])->once();
 });

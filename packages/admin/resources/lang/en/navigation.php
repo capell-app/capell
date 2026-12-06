@@ -18,7 +18,7 @@ return [
     'group_marketing' => 'Marketing',
     'group_reports' => 'Reports',
     'group_users' => 'Users',
-    'group_settings' => 'Settings',
+    'group_settings' => 'System',
     'group_developer' => 'Developer',
     'languages' => 'Languages',
     'layouts' => 'Layouts',

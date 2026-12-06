@@ -47,6 +47,7 @@ use Filament\Facades\Filament as FilamentFacade;
 use Filament\FilamentManager;
 use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
+use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Pages\SettingsPage as FilamentSettingsPage;
 use Filament\Panel;
@@ -593,7 +594,10 @@ class CapellAdminPlugin implements Plugin
     private function registerSettings(Panel $panel): self
     {
         $panel->sidebarCollapsibleOnDesktop(fn (): bool => CapellAdmin::settings()->sidebar_collapsible->isCollapsibleOnDesktop())
-            ->sidebarFullyCollapsibleOnDesktop(fn (): bool => CapellAdmin::settings()->sidebar_collapsible->isFullyCollapsibleOnDesktop());
+            ->sidebarFullyCollapsibleOnDesktop(fn (): bool => CapellAdmin::settings()->sidebar_collapsible->isFullyCollapsibleOnDesktop())
+            // Sub-navigation (cluster pages, resource sections) shows as tabs above the
+            // content, so tables keep the full width instead of sharing it with a side menu.
+            ->subNavigationPosition(SubNavigationPosition::Top);
 
         return $this;
     }
