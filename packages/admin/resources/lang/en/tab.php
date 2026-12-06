@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'admin' => 'Admin',
+    'advanced' => 'Advanced',
     'assets' => 'Assets',
     'children' => 'Children',
     'colors' => 'Colours',
@@ -18,6 +19,7 @@ return [
     'navigations' => 'Navigations',
     'none' => 'None',
     'pages' => 'Pages',
+    'seo' => 'SEO',
     'seo_settings' => 'SEO settings',
     'settings' => 'Settings',
     'siblings' => 'Siblings',

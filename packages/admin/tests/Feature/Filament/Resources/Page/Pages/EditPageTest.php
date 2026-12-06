@@ -910,9 +910,9 @@ it('can edit database-backed page fields from the admin form', function (): void
         'record' => $page->getRouteKey(),
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::form.hero_style_helper'))
-        ->assertSee(__('capell-admin::form.hero_height_helper'))
-        ->assertSee(__('capell-admin::form.hero_asset_source_helper'))
+        ->assertSee(__('capell-admin::form.hero_style'))
+        ->assertSee(__('capell-admin::form.hero_height'))
+        ->assertSee(__('capell-admin::form.hero_asset_source'))
         ->assertSchemaStateSet(function (array $state) use ($layout, $parent, $site, $type): array {
             expect($state['name'])->toBe('Database Backed Page')
                 ->and((int) $state['site_id'])->toBe($site->getKey())
@@ -2074,8 +2074,7 @@ it('shows the accessible page address and groups secondary actions under More', 
     $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSuccessful()
         ->assertSeeHtml('<span class="sr-only">' . e(__('capell-admin::form.page_address')) . '</span>')
-        ->assertSee(__('capell-admin::button.more'))
-        ->assertDontSee(__('capell-admin::button.advanced'));
+        ->assertSee(__('capell-admin::button.more'));
 
     $component = $livewire->instance();
     assert($component instanceof EditPage);
@@ -2083,6 +2082,7 @@ it('shows the accessible page address and groups secondary actions under More', 
     $groups = collect($component->getCachedHeaderActions())
         ->filter(fn (object $action): bool => $action instanceof ActionGroup);
     $moreGroups = $groups->filter(fn (ActionGroup $group): bool => $group->getLabel() === __('capell-admin::button.more'));
+    expect($groups->filter(fn (ActionGroup $group): bool => $group->getLabel() === __('capell-admin::button.advanced')))->toBeEmpty();
 
     expect($moreGroups)->toHaveCount(1)
         ->and($groups->contains(fn (ActionGroup $group): bool => $group->getLabel() === __('capell-admin::button.view_page')))->toBeFalse();
