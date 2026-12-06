@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Extensions;
 
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Contracts\Console\Kernel;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
@@ -23,6 +23,8 @@ final class RunPendingMigrationsAction
 
     public const string COMMAND = 'php artisan migrate';
 
+    public function __construct(private readonly Kernel $artisan) {}
+
     public static function isAllowed(): bool
     {
         return config('capell.server_side_tooling', false) === true;
@@ -36,11 +38,11 @@ final class RunPendingMigrationsAction
         }
 
         try {
-            $exitCode = Artisan::call('migrate', ['--force' => true]);
+            $exitCode = $this->artisan->call('migrate', ['--force' => true]);
         } catch (Throwable $throwable) {
             return $throwable->getMessage();
         }
 
-        return $exitCode === 0 ? null : trim(Artisan::output());
+        return $exitCode === 0 ? null : trim($this->artisan->output());
     }
 }

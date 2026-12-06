@@ -63,8 +63,8 @@ use Filament\Actions\ActionGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\Column;
+use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Filesystem\Filesystem;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\ServiceProvider;
@@ -2312,7 +2312,10 @@ it('offers to run the migrations from the admin when the site allows server comm
     expect(view('capell-admin::filament.pages.extensions.extension-row', ['record' => $record])->render())
         ->toContain(__('capell-admin::button.run_migrations'));
 
-    Artisan::shouldReceive('call')->once()->with('migrate', ['--force' => true])->andReturn(0);
+    // The console kernel is final in Testbench, so the contract is mocked instead.
+    $artisan = Mockery::mock(ConsoleKernel::class);
+    $artisan->shouldReceive('call')->once()->with('migrate', ['--force' => true])->andReturn(0);
+    app()->instance(ConsoleKernel::class, $artisan);
 
     expect(RunPendingMigrationsAction::run())->toBeNull();
 
@@ -2365,10 +2368,9 @@ it('does not claim the whole admin for a package registered at or above the app 
     }
 
     CapellCore::registerPackage(name: 'vendor/app-root-extension', path: $sharedRoot, version: '1.0.0');
-    CapellCore::markPackageInstalled('vendor/app-root-extension');
 
-    $record = collect(resolve(ExtensionsPage::class)->getExtensionsData())->firstWhere('packageName', 'vendor/app-root-extension');
-    assert(is_array($record));
+    // The record is built directly: the page lists only packages with a manifest.
+    $record = ['packageName' => 'vendor/app-root-extension', 'label' => 'App Root Extension', 'installed' => true];
 
     expect(collect(ResolveExtensionAdminLinksAction::run($record))->pluck('url')->all())
         ->not->toContain(RoleResource::getUrl());
