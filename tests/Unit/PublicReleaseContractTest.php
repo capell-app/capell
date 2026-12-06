@@ -71,9 +71,13 @@ it('defines the public v1 split package release contract', function (): void {
         JSON_THROW_ON_ERROR,
     );
 
+    // Siblings stay on the public v1 line. The floor within it may be a patch release: the sibling floor check
+    // raises it to the first release that contains every sibling class the package uses.
+    $v1SiblingFloor = '/^\^1\.\d+(\.\d+)?$/';
+
     expect($coreManifest['require']['spatie/laravel-settings'])->toBe('^3.0')
-        ->and($marketplaceManifest['require']['capell-app/admin'])->toBe('^1.0')
-        ->and($marketplaceManifest['require']['capell-app/core'])->toBe('^1.0');
+        ->and($marketplaceManifest['require']['capell-app/admin'])->toMatch($v1SiblingFloor)
+        ->and($marketplaceManifest['require']['capell-app/core'])->toMatch($v1SiblingFloor);
 
     foreach (['admin', 'frontend', 'installer'] as $foundationPackage) {
         $manifest = json_decode(
@@ -83,7 +87,7 @@ it('defines the public v1 split package release contract', function (): void {
             JSON_THROW_ON_ERROR,
         );
 
-        expect($manifest['require']['capell-app/core'])->toBe('^1.0');
+        expect($manifest['require']['capell-app/core'])->toMatch($v1SiblingFloor);
     }
 
     $descriptions = collect($splitPackages)

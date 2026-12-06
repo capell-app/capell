@@ -27,7 +27,7 @@
         "ext-dom": "*",
         "blade-ui-kit/blade-heroicons": "^2.5",
         "blade-ui-kit/blade-icons": "^1.6",
-        "capell-app/core": "^1.0",
+        "capell-app/core": "^1.0.88",
         "guzzlehttp/guzzle": "^7.5|^8.0",
         "intervention/image": "^3.0|^4.0",
         "laravel/framework": "^13.0",
