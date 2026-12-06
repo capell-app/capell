@@ -115,11 +115,26 @@ also run during release deployment. Existing release and dispatch entry points
 remain available. The Test All engineering-metrics job is still push-only and
 has no automatic trigger after the main push trigger is removed.
 
+Pull requests and the merge queue install `composer.lock`, in the Fast PR gate
+and in every Test All cell, so a new upstream release cannot change what an
+unrelated pull request tests. A release reaches them only through a pull request
+that updates the lock.
+
 Nightly main (`.github/workflows/nightly-main.yml`) runs every night and by
-manual dispatch. It calls the Fast PR gate with a fresh latest-dependency update
-(no vendor cache) followed by `composer audit`, and calls Test All. A failure on
+manual dispatch. It tests the newest releases `composer.json` allows instead of
+the lock: the Fast PR gate with a fresh update (no vendor cache) followed by
+`composer audit`, and Test All with `latest-dependencies: true`. A failure on
 `main` opens or comments on a single issue labelled `nightly-failure`; the next
-passing run closes it.
+passing run closes it. To reproduce one locally, run
+`scripts/latest-dependencies-check.sh <pest path>`.
+
+Dependency update pull request (`.github/workflows/dependency-update-pr.yml`)
+checks for new Filament releases every hour. Dependabot cannot update Filament,
+because each Filament plugin requires the exact Filament version. When the lock
+moves, the workflow opens one pull request per release from `main`, labelled
+`dependencies`, and dispatches the full Test All matrix on its branch. When a
+newer release or a change to the lock on `main` replaces a proposal, the
+workflow closes it and deletes its branch, unless someone else has pushed to it.
 
 ## Approval environments and workflow credentials
 

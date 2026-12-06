@@ -20,9 +20,14 @@ jobs:
       fresh-dependencies: true
       audit: true
 
+  # Pull requests and the merge queue test composer.lock. This run tests the newest
+  # releases, so a breaking upstream release opens the tracking issue below instead of
+  # rejecting an unrelated pull request.
   test-all:
     name: Test All
     uses: ./.github/workflows/test-full.yml
+    with:
+      latest-dependencies: true
 
   report:
     name: Track nightly failure

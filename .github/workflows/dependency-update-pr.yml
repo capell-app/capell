@@ -1,0 +1,190 @@
+name: Dependency update pull request
+
+# Dependabot cannot update Filament: each Filament plugin requires the exact Filament
+# version, so it reports the update as not possible and opens no pull request. This
+# workflow proposes each new Filament release as its own pull request and runs the full
+# Test All matrix on it. Pull requests and the merge queue install composer.lock, so an
+# upstream release never reaches an unrelated pull request first.
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/dependency-update-pr.yml
+      - scripts/propose-dependency-update.php
+      - tests/JavaScript/dependency-update-pr.test.cjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-update-pr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  proposer-tests:
+    name: Proposer script tests
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the proposer against a fake GitHub API
+        run: node tests/JavaScript/dependency-update-pr.test.cjs
+
+  resolve:
+    name: Resolve newest ${{ matrix.name }} releases
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Filament
+            primary: filament/filament
+            patterns: filament/*
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Update the lock and write the pull request plan
+        env:
+          NAME: ${{ matrix.name }}
+          PRIMARY: ${{ matrix.primary }}
+          PATTERNS: ${{ matrix.patterns }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          read -r -a patterns <<< "$PATTERNS"
+          php scripts/propose-dependency-update.php --name="$NAME" --primary="$PRIMARY" \
+            --output="$RUNNER_TEMP/dependency-update" --run-url="$RUN_URL" "${patterns[@]}"
+
+      - name: Upload the plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-update-${{ matrix.name }}
+          path: ${{ runner.temp }}/dependency-update
+          if-no-files-found: error
+
+  propose:
+    name: Propose ${{ matrix.name }} update
+    # Runs no repository code: it reads the uploaded plan and writes through the API.
+    needs: resolve
+    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Starts Test All on the new branch; workflow_dispatch is the one event a
+      # workflow token may trigger.
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Filament
+    steps:
+      - name: Download the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dependency-update-${{ matrix.name }}
+          path: ${{ runner.temp }}/dependency-update
+
+      - name: Create repository token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.MERGE_QUEUE_APP_ID }}
+          private-key: ${{ secrets.MERGE_QUEUE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open the pull request and start Test All
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          PLAN_DIR: ${{ runner.temp }}/dependency-update
+          BOT_LOGIN: ${{ steps.token.outputs.app-slug }}[bot]
+          WORKFLOW_TOKEN: ${{ github.token }}
+        with:
+          # The app token makes the branch and pull request trigger their own checks.
+          github-token: ${{ steps.token.outputs.token }}
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+            const plan = JSON.parse(fs.readFileSync(`${process.env.PLAN_DIR}/plan.json`, 'utf8'));
+            const open = (await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', base: 'main', per_page: 100 }))
+              .filter(pull => pull.head.repo?.full_name === `${owner}/${repo}`);
+
+            // No force-push is allowed on any branch, so an outdated proposal is closed and
+            // its branch deleted rather than rewritten. A proposal someone else has pushed
+            // to, for example with a fix for the new release, is left for a person.
+            const retire = async (pull, reason) => {
+              const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number: pull.number, per_page: 100 });
+              if (commits.some(commit => commit.author?.login !== process.env.BOT_LOGIN)) {
+                core.warning(`#${pull.number} has commits from someone else, so it stays open: ${reason}`);
+                return false;
+              }
+              await github.rest.issues.createComment({ owner, repo, issue_number: pull.number, body: reason });
+              await github.rest.pulls.update({ owner, repo, pull_number: pull.number, state: 'closed' });
+              await github.rest.git.deleteRef({ owner, repo, ref: `heads/${pull.head.ref}` }).catch(error => {
+                if (error.status !== 422 && error.status !== 404) throw error;
+              });
+              core.info(`Closed #${pull.number}: ${reason}`);
+              return true;
+            };
+
+            const family = open.filter(pull => pull.head.ref.startsWith(plan.branch_prefix));
+            if (!plan.changed) {
+              for (const pull of family) {
+                await retire(pull, 'Closing: `composer.lock` on `main` already has these releases.');
+              }
+              core.info('composer.lock on main already has the newest releases.');
+              return;
+            }
+
+            const current = family.find(pull => pull.head.ref === plan.branch);
+            if (current) {
+              const { data: file } = await github.rest.repos.getContent({ owner, repo, path: 'composer.lock', ref: plan.branch });
+              if (file.sha === plan.lock_blob_sha) {
+                core.info(`#${current.number} already proposes this lock.`);
+                return;
+              }
+            }
+
+            const main = (await github.rest.repos.getBranch({ owner, repo, branch: 'main' })).data.commit;
+            for (const pull of family) {
+              const retired = await retire(pull, pull === current
+                ? 'Closing: `composer.lock` on `main` has changed since this branch was made. A fresh pull request replaces it.'
+                : `Closing: a newer update replaces this one (\`${plan.branch}\`).`);
+              if (pull === current && !retired) return;
+            }
+
+            const lock = fs.readFileSync(`${process.env.PLAN_DIR}/composer.lock`).toString('base64');
+            const blob = await github.rest.git.createBlob({ owner, repo, content: lock, encoding: 'base64' });
+            if (blob.data.sha !== plan.lock_blob_sha) throw new Error('The uploaded lock does not match the plan.');
+            const tree = await github.rest.git.createTree({
+              owner, repo, base_tree: main.commit.tree.sha,
+              tree: [{ path: 'composer.lock', mode: '100644', type: 'blob', sha: blob.data.sha }],
+            });
+            const commit = await github.rest.git.createCommit({
+              owner, repo, message: plan.title, tree: tree.data.sha, parents: [main.sha],
+            });
+            await github.rest.git.createRef({ owner, repo, ref: `refs/heads/${plan.branch}`, sha: commit.data.sha });
+            const pull = await github.rest.pulls.create({
+              owner, repo, head: plan.branch, base: 'main', title: plan.title, body: plan.body,
+            });
+            await github.rest.issues.addLabels({ owner, repo, issue_number: pull.data.number, labels: ['dependencies'] });
+
+            // Pull request events run only the fast gate; the full matrix needs a dispatch.
+            const workflow = getOctokit(process.env.WORKFLOW_TOKEN);
+            await workflow.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: 'test-full.yml', ref: plan.branch });
+            core.notice(`Opened ${pull.data.html_url} and started Test All on ${plan.branch}.`);

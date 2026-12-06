@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       fresh-dependencies:
-        description: 'Skip the restored vendor cache so the latest-dependency update always runs.'
+        description: 'Test the newest releases composer.json allows instead of composer.lock, without the vendor cache.'
         required: false
         type: boolean
         default: false
@@ -104,8 +104,15 @@ jobs:
           restore-keys: |
             composer-downloads-${{ runner.os }}-
 
-      - name: Install PHP dependencies
-        if: steps.php-cache.outputs.cache-hit != 'true'
+      # Pull requests install composer.lock, so an upstream release reaches them only
+      # through its own lock-update pull request.
+      - name: Install locked PHP dependencies
+        if: ${{ !inputs.fresh-dependencies && steps.php-cache.outputs.cache-hit != 'true' }}
+        run: composer install --no-interaction --no-progress --ansi --optimize-autoloader
+
+      # The nightly run tests the newest releases composer.json allows.
+      - name: Update to the newest PHP dependencies
+        if: ${{ inputs.fresh-dependencies }}
         run: |
           composer remove --no-interaction --no-progress --ansi --dev --no-update laravel/pao
           composer require --no-interaction --no-progress --ansi --no-update \
