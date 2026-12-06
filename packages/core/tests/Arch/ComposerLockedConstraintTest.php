@@ -72,7 +72,7 @@ it('admits the highest known stable version across Core Packages and App locks',
         $locks[$source . ' ' . $commit . ':composer.lock'] = ComposerLockedConstraintGuard::committedVersions($path, $commit);
     }
 
-    // A floor at the version this release publishes is admitted: the release locks that version everywhere.
+    // A floor at the version this release publishes is admitted: that version ships with the packages whose floor requires it.
     $failures = ComposerLockedConstraintGuard::failures(
         coreLockedConstraintRequirements($root),
         ComposerLockedConstraintGuard::highest($locks),

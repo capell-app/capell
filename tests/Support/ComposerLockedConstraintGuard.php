@@ -145,7 +145,8 @@ final class ComposerLockedConstraintGuard
      * The release verifier's plan is authoritative whenever it is exported. Without it (a run outside the
      * release verifier) only capell-app/core is planned, at the next patch after the highest stable Core tag this
      * commit descends from, so a floor raised to the version the next release publishes is admitted and anything
-     * above it is not.
+     * above it is not. The fallback assumes a patch release and ignores CAPELL_RELEASE_BUMPS, so a floor raised for a
+     * planned minor bump is refused until the verifier exports the plan: it can only refuse more, never admit more.
      *
      * @return array<string, array{version: string, source: string}>
      */
@@ -200,7 +201,7 @@ final class ComposerLockedConstraintGuard
      * @param  list<array{manifest: string, section: string, dependency: string, constraint: string}>  $requirements
      * @param  array<string, array{version: string, source: string}>  $versions
      * @param  array<string, string>  $holds  Audited explanations, never admission exemptions.
-     * @param  array<string, array{version: string, source: string}>  $planned  A newer planned version replaces the locked one: the release locks it.
+     * @param  array<string, array{version: string, source: string}>  $planned  A newer planned version replaces the locked one: the release publishes it.
      * @return list<string>
      */
     public static function failures(array $requirements, array $versions, array $holds = [], array $planned = []): array
