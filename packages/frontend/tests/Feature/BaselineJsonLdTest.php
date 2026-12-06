@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Tests\Support\QueryMatcher;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Support\Facades\Cache;
@@ -62,7 +63,6 @@ it('reads the blueprint a nested page shares with its ancestors once while build
     $childUrl = $child->pageUrls()->whereNull('type')->firstOrFail()->full_url;
 
     // Count reads of the shared blueprint while the page renders, not in work that runs after the response.
-    // Identifier quotes differ between database drivers, so they are removed before matching.
     $blueprintReads = 0;
     $rendering = true;
     Event::listen(RequestHandled::class, static function () use (&$rendering): void {
@@ -70,8 +70,7 @@ it('reads the blueprint a nested page shares with its ancestors once while build
     });
     DB::listen(static function (QueryExecuted $query) use (&$blueprintReads, &$rendering, $child): void {
         if ($rendering
-            && preg_match('/^select \* from blueprints where blueprints\.id in \(([^)]*)\)/', str_replace(['"', '`'], '', $query->sql), $ids) === 1
-            && in_array((string) $child->blueprint_id, array_map(trim(...), explode(',', $ids[1])), true)) {
+            && in_array((string) $child->blueprint_id, QueryMatcher::keysLoaded($query->sql, 'blueprints', $query->bindings) ?? [], true)) {
             $blueprintReads++;
         }
     });

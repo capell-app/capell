@@ -11,6 +11,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Frontend\Support\Cache\PageModelCache;
 use Capell\Frontend\Support\Loader\PageLoader;
+use Capell\Tests\Support\QueryMatcher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -108,9 +109,8 @@ it('reuses the served page blueprint only for ancestors that share it and reads 
     try {
         $ancestors = expectPresent(PageLoader::getPageAncestors($leaf, $language, $site));
         $blueprintReads = collect(DB::getQueryLog())
-            // Identifier quotes differ between database drivers.
-            ->map(static fn (array $query): string => str_replace(['"', '`'], '', $query['query']))
-            ->filter(static fn (string $query): bool => str_starts_with($query, 'select * from blueprints where blueprints.id in'))
+            ->map(static fn (array $query): ?array => QueryMatcher::keysLoaded($query['query'], 'blueprints', $query['bindings']))
+            ->filter()
             ->values()
             ->all();
     } finally {
@@ -119,6 +119,5 @@ it('reuses the served page blueprint only for ancestors that share it and reads 
 
     expect($ancestors->pluck('id')->all())->toBe([$root->id, $section->id])
         ->and($ancestors->map(static fn (Page $ancestor): ?int => $ancestor->blueprint?->id)->all())->toBe([$shared->id, $other->id])
-        ->and($blueprintReads)->toHaveCount(1)
-        ->and($blueprintReads[0] ?? '')->toContain('in (' . $other->id . ')');
+        ->and($blueprintReads)->toBe([[(string) $other->id]]);
 });
