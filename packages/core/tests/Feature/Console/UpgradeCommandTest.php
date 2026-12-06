@@ -35,14 +35,6 @@ beforeEach(function (): void {
     ReportOnlyMutatingStep::$shouldRunCalls = 0;
     app()->tag([CmdTrackedStep::class], 'capell.upgrade-steps');
 
-    // Pipeline tests run without the installer so its removal prompt only appears where a test asks for it.
-    $this->installerPackagePresent = false;
-    $realCapellCore = CapellCore::getFacadeRoot();
-    CapellCore::partialMock()->shouldReceive('hasPackage')
-        ->andReturnUsing(fn (string $packageName): bool => $packageName === 'capell-app/installer'
-            ? $this->installerPackagePresent
-            : $realCapellCore->hasPackage($packageName));
-
     // Register stub commands for ones the upgrade pipeline dispatches but testbench lacks.
     Artisan::command('settings:migrate {--force}', fn (): int => Command::SUCCESS)->describe('stub');
     Artisan::command('optimize:clear', fn (): int => Command::SUCCESS)->describe('stub');
@@ -480,7 +472,7 @@ it('builds an upgrade plan with a prefixed Capell schema', function (): void {
 });
 
 it('removes the installer after a successful upgrade when asked to', function (): void {
-    $this->installerPackagePresent = true;
+    fakeUpgradeInstallerPresence(true);
     RemovePackageAction::shouldRun()->once()->with('capell-app/installer')->andReturn([]);
 
     artisanCommand('capell:upgrade', ['--force' => true, '--remove-installer' => true])
@@ -489,7 +481,7 @@ it('removes the installer after a successful upgrade when asked to', function ()
 });
 
 it('asks to remove the installer after an interactive upgrade', function (): void {
-    $this->installerPackagePresent = true;
+    fakeUpgradeInstallerPresence(true);
     RemovePackageAction::shouldRun()->once()->with('capell-app/installer')->andReturn([]);
 
     artisanCommand('capell:upgrade')
@@ -499,7 +491,7 @@ it('asks to remove the installer after an interactive upgrade', function (): voi
 });
 
 it('leaves the installer but prints the removal command when confirmations are skipped', function (): void {
-    $this->installerPackagePresent = true;
+    fakeUpgradeInstallerPresence(true);
     RemovePackageAction::shouldNotRun();
 
     artisanCommand('capell:upgrade', ['--force' => true])
@@ -508,6 +500,7 @@ it('leaves the installer but prints the removal command when confirmations are s
 });
 
 it('does not try to remove an installer that is already gone', function (): void {
+    fakeUpgradeInstallerPresence(false);
     RemovePackageAction::shouldNotRun();
 
     artisanCommand('capell:upgrade', ['--force' => true, '--remove-installer' => true])
@@ -516,10 +509,21 @@ it('does not try to remove an installer that is already gone', function (): void
 });
 
 it('keeps a successful upgrade successful when removing the installer fails', function (): void {
-    $this->installerPackagePresent = true;
+    fakeUpgradeInstallerPresence(true);
     RemovePackageAction::shouldRun()->once()->andThrow(new LogicException('Composer manifest unreadable'));
 
     artisanCommand('capell:upgrade', ['--force' => true, '--remove-installer' => true])
         ->expectsOutputToContain('composer remove capell-app/installer')
         ->assertSuccessful();
 });
+
+/** The test harness turns the offer off for every other upgrade test; these tests switch it back on. */
+function fakeUpgradeInstallerPresence(bool $installerPresent): void
+{
+    config(['capell.install.skip_installer_removal_offer' => false]);
+    $realCapellCore = CapellCore::getFacadeRoot();
+    CapellCore::partialMock()->shouldReceive('hasPackage')
+        ->andReturnUsing(fn (string $packageName): bool => $packageName === 'capell-app/installer'
+            ? $installerPresent
+            : $realCapellCore->hasPackage($packageName));
+}

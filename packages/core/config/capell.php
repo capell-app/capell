@@ -484,6 +484,9 @@ return [
         // Test harnesses set this so the installer leaves the shared framework caches in place; a real install never does.
         'skip_optimize_clear' => (bool) env('CAPELL_INSTALL_SKIP_OPTIMIZE_CLEAR', false),
 
+        // Test harnesses set this so upgrade tests that do not cover the installer never meet its removal prompt.
+        'skip_installer_removal_offer' => (bool) env('CAPELL_INSTALL_SKIP_INSTALLER_REMOVAL_OFFER', false),
+
         // Install suites, offered as "What are you building?" in the CLI installer.
         // `packages` always install; `recommended` entries are pre-ticked and `optional`
         // entries are offered unticked, each with a one-line reason (package => reason).

@@ -110,7 +110,7 @@ class UpgradeCommand extends Command
     /** The installer can rerun setup over a live site, so every successful upgrade asks to remove it. */
     private function offerInstallerRemoval(): void
     {
-        if (! CapellCore::hasPackage(self::INSTALLER_PACKAGE)) {
+        if (config('capell.install.skip_installer_removal_offer', false) === true || ! CapellCore::hasPackage(self::INSTALLER_PACKAGE)) {
             return;
         }
 
