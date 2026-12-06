@@ -59,7 +59,8 @@ it('loads multilingual cold breadcrumb ancestors within the route query budget a
 
         expect($actual)->toBe($expected)
             ->and(count(DB::getQueryLog()))->toBe($queries)
-            ->and($queries)->toBe(5);
+            // The ancestors share the served page's blueprint, so it is reused rather than read again.
+            ->and($queries)->toBe(4);
     } finally {
         DB::disableQueryLog();
     }

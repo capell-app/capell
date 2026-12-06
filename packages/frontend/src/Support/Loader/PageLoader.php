@@ -434,7 +434,7 @@ class PageLoader
         // Breadcrumbs need the served translation, URL and blueprint, rather than
         // the layouts, images and parents held in the full page-model cache.
         $ancestorQuery = $builder
-            ->with(['translations', 'pageUrls', 'blueprint'])
+            ->with(['translations', 'pageUrls'])
             ->whereHas('blueprint', fn (BuilderContract $query): BuilderContract => $query->enabled()->accessible())
             ->where('site_id', $site->id)
             ->publishedDate()
@@ -449,8 +449,12 @@ class PageLoader
                 ->whereIn('language_id', $urlLanguageIds),
         );
 
+        /** @var Collection<int, Page> $ancestors */
+        $ancestors = $ancestorQuery->get();
+        self::loadAncestorBlueprints($ancestors, $page);
+
         /** @var Collection<int, Page> $pages */
-        $pages = resolve(PageModelCache::class)->prepareAncestors($ancestorQuery->get(), $site, $language);
+        $pages = resolve(PageModelCache::class)->prepareAncestors($ancestors, $site, $language);
 
         if ($pages->isEmpty()) {
             return null;
@@ -459,6 +463,28 @@ class PageLoader
         $pages->each(fn (Pageable $page) => self::setPageRelations($page, $site, $language));
 
         return $pages;
+    }
+
+    /**
+     * Ancestors usually share the served page's blueprint, which was loaded when the page was
+     * resolved: reuse it, and read only the blueprints that page does not already carry.
+     *
+     * @param  Collection<int, Page>  $ancestors
+     * @param  Pageable<Model>  $page
+     */
+    private static function loadAncestorBlueprints(Collection $ancestors, Pageable $page): void
+    {
+        $blueprint = $page->relationLoaded('blueprint') ? $page->getRelation('blueprint') : null;
+
+        if ($blueprint instanceof Model) {
+            foreach ($ancestors as $ancestor) {
+                if ((string) $ancestor->getAttribute('blueprint_id') === (string) $blueprint->getKey()) {
+                    $ancestor->setRelation('blueprint', $blueprint);
+                }
+            }
+        }
+
+        $ancestors->loadMissing('blueprint');
     }
 
     /**
