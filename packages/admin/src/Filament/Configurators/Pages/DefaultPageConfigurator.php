@@ -235,7 +235,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                                     withLayout: false,
                                     withParent: false,
                                     withType: false,
-                                    withHero: false,
                                 ),
                             ]),
                         $this->scratchDraftPanel($schema),
@@ -251,7 +250,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                         ->tabs([
                             Tab::make(__('capell-admin::tab.content'))
                                 ->schema([
-                                    ...SettingsSchema::heroToggleFields(),
                                     $this->getTranslationFormSchema($schema),
                                 ]),
                             ...$this->mainColumnTabs($schema, $tabs),
@@ -320,7 +318,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 ->columns(['default' => 1, '@lg' => 2])
                 ->schema([
                     ...SettingsSchema::pageConfiguration($schema, withLayout: false, withType: false),
-                    ...SettingsSchema::heroDisplayFields(),
                     ...$this->resolvePageSidebarComponents($schema),
                 ]),
         ];

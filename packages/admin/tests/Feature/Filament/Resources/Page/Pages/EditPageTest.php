@@ -910,9 +910,8 @@ it('can edit database-backed page fields from the admin form', function (): void
         'record' => $page->getRouteKey(),
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::form.hero_style'))
-        ->assertSee(__('capell-admin::form.hero_height'))
-        ->assertSee(__('capell-admin::form.hero_asset_source'))
+        // Hero options belong to the optional hero package, not the default editor.
+        ->assertDontSeeText(['Hero style', 'Hero height', 'Add hero'])
         ->assertSchemaStateSet(function (array $state) use ($layout, $parent, $site, $type): array {
             expect($state['name'])->toBe('Database Backed Page')
                 ->and((int) $state['site_id'])->toBe($site->getKey())
@@ -920,10 +919,7 @@ it('can edit database-backed page fields from the admin form', function (): void
                 ->and((int) $state['blueprint_id'])->toBe($type->getKey())
                 ->and((int) $state['layout_id'])->toBe($layout->getKey())
                 ->and($state['order'])->toBe(4.0)
-                ->and($state['meta']['show_hero'])->toBeTrue()
-                ->and($state['meta']['hero_style'])->toBe('default')
-                ->and($state['meta']['hero_height'])->toBe('min(760px, 92vh)')
-                ->and($state['meta']['hero_asset_source'])->toBe('element');
+                ->and($state['order'])->toBe(4.0);
 
             return [];
         })
@@ -933,13 +929,6 @@ it('can edit database-backed page fields from the admin form', function (): void
             'blueprint_id' => $newType->getKey(),
             'layout_id' => $newLayout->getKey(),
             'order' => 9,
-            'meta' => [
-                'show_hero' => false,
-                'header_over_hero' => true,
-                'hero_style' => 'immersive',
-                'hero_height' => '640px',
-                'hero_asset_source' => 'page',
-            ],
         ])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -952,12 +941,13 @@ it('can edit database-backed page fields from the admin form', function (): void
         ->blueprint_id->toBe($newType->getKey())
         ->layout_id->toBe($newLayout->getKey())
         ->order->toBe(9)
+        // Hero settings saved earlier (by the hero package or an import) survive a save without it.
         ->meta->toMatchArray([
-            'show_hero' => false,
-            'header_over_hero' => true,
-            'hero_style' => 'immersive',
-            'hero_height' => '640px',
-            'hero_asset_source' => 'page',
+            'show_hero' => true,
+            'header_over_hero' => false,
+            'hero_style' => 'default',
+            'hero_height' => 'min(760px, 92vh)',
+            'hero_asset_source' => 'element',
         ]);
 
     // visible_from / visible_until are no longer edited via the main form — the

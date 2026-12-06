@@ -70,34 +70,13 @@ it('shows the editor as tabs with only the essentials in the sidebar', function 
             __('capell-admin::tab.advanced'),
             __('capell-admin::form.parent_page'),
             __('capell-admin::form.page_template'),
-            __('capell-admin::form.add_hero'),
         ])
         ->assertDontSeeText([
+            'Add hero',
+            'Hero settings',
             __('capell-admin::generic.page_configuration'),
             __('capell-admin::generic.page_context'),
-            __('capell-admin::form.hero_settings'),
         ]);
-});
-
-it('shows the hero on for an older page and stores nothing until someone switches it off', function (): void {
-    // Themes show the hero when no choice was ever stored, so the switch must say so.
-    $page = Page::factory()->withTranslations()->createOne(['meta' => []]);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSchemaStateSet(['meta.show_hero' => true])
-        ->assertFormFieldVisible('meta.hero_style')
-        ->call('save')
-        ->assertHasNoFormErrors();
-
-    expect($page->refresh()->meta)->not->toHaveKey('show_hero');
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->fillForm(['meta.show_hero' => false])
-        ->assertFormFieldHidden('meta.hero_style')
-        ->call('save')
-        ->assertHasNoFormErrors();
-
-    expect($page->refresh()->meta)->toHaveKey('show_hero', false);
 });
 
 it('keeps the layout select but hides an extension layout editor while no layout is chosen', function (): void {
@@ -139,17 +118,4 @@ it('keeps the layout select but hides an extension layout editor while no layout
         ->fillForm(['layout_id' => null])
         ->assertFormFieldVisible('layout_id')
         ->assertDontSeeText('Extension layout editor');
-});
-
-it('reveals the hero options when the hero is added', function (): void {
-    $page = Page::factory()->withTranslations()->createOne(['meta' => ['show_hero' => false]]);
-
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertFormFieldHidden('meta.hero_style')
-        ->fillForm(['meta.show_hero' => true])
-        ->assertFormFieldVisible('meta.hero_style')
-        ->call('save')
-        ->assertHasNoFormErrors();
-
-    expect($page->refresh()->meta)->toHaveKey('show_hero', true);
 });

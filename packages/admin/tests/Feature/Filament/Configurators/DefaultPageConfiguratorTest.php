@@ -111,7 +111,7 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $sidebarHeadings = $this->schemaComponentHeadings($sidebar);
 
         // Hero and page settings now live in the main column tabs, not in collapsibles.
-        $this->assertNotContains(__('capell-admin::form.hero_settings'), [...$mainHeadings, ...$sidebarHeadings]);
+        $this->assertNotContains('Hero settings', [...$mainHeadings, ...$sidebarHeadings]);
         $this->assertNotContains(__('capell-admin::generic.page_configuration'), [...$mainHeadings, ...$sidebarHeadings]);
         $this->assertInstanceOf(Tabs::class, $layout->getMainSchema()[0] ?? null);
 
@@ -175,8 +175,7 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $sidebarHeadings = $this->schemaComponentHeadings($layout->getSidebarSchema());
         $mainHeadings = $this->schemaComponentHeadings($layout->getMainSchema());
 
-        $this->assertNotContains(__('capell-admin::form.hero_settings'), $sidebarHeadings);
-        $this->assertNotContains(__('capell-admin::form.hero_settings'), $mainHeadings);
+        $this->assertNotContains('Hero settings', [...$mainHeadings, ...$sidebarHeadings]);
     }
 
     public function test_landing_page_configurator_builds_create_edit_and_nested_option_schemas(): void
