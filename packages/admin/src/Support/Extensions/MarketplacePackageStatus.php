@@ -8,6 +8,8 @@ use Composer\InstalledVersions;
 
 /**
  * Whether this site has the Capell Marketplace package, which lets the Extensions page find and install new extensions.
+ * It asks Composer rather than Capell's extension records, because a package Composer has never installed is exactly
+ * the case the Extensions page's setup guide is for.
  */
 final readonly class MarketplacePackageStatus
 {

@@ -6,7 +6,9 @@ use Capell\Admin\Filament\Pages\Extensions\Actions\MarketplaceSetupGuideAction;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Extensions\MarketplacePackageStatus;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Testing\Constraints\SeeInOrder;
 use Livewire\Livewire;
+use PHPUnit\Framework\Assert;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)->group('extension');
@@ -27,20 +29,25 @@ it('shows people who manage extensions how to add the Marketplace when it is mis
     app()->instance(MarketplacePackageStatus::class, new MarketplacePackageStatus(installed: false));
     actAsExtensionsUser(canManage: true);
 
-    Livewire::test(ExtensionsPage::class)
+    $page = Livewire::test(ExtensionsPage::class)
         ->assertSuccessful()
         ->assertActionVisible(MarketplaceSetupGuideAction::NAME)
         ->assertSee('Get more extensions')
         ->mountAction(MarketplaceSetupGuideAction::NAME)
         ->assertMountedActionModalSee([
             'Install extensions from the Capell Marketplace',
-            'composer require capell-app/marketplace',
-            'php artisan migrate',
-            'php artisan queue:work --queue=capell-marketplace',
-            'CAPELL_SERVER_SIDE_TOOLING=true',
             'Browse extensions on capell.app',
         ])
         ->assertMountedActionModalSeeHtml('href="https://capell.app/marketplace"');
+
+    // The queue worker reads its settings when it starts, so it comes after the .env change and the reload.
+    Assert::assertThat([
+        'composer require capell-app/marketplace',
+        'php artisan capell:extension-install capell-app/marketplace',
+        'CAPELL_SERVER_SIDE_TOOLING=true',
+        'php artisan config:clear',
+        'php artisan queue:work --queue=capell-marketplace',
+    ], new SeeInOrder($page->getMountedActionModalHtml()));
 });
 
 it('hides the setup guide once the Marketplace is installed', function (): void {
