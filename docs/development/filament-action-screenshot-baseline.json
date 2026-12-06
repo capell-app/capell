@@ -4,6 +4,12 @@
     "uncovered": [
         {
             "repo": "current",
+            "file": "packages/admin/src/Filament/Pages/Extensions/Actions/MarketplaceSetupGuideAction.php",
+            "actions": ["Action"],
+            "reasons": ["custom action maker"]
+        },
+        {
+            "repo": "current",
             "file": "packages/admin/src/Filament/Actions/Makers/RunMakerFilamentAction.php",
             "actions": ["Action"],
             "reasons": ["custom action maker"]
