@@ -15,7 +15,7 @@
 
     @if ($shouldShowWarning)
         <x-filament::callout
-            :color="$capellIsInstalled ? 'danger' : 'warning'"
+            color="warning"
             :icon="$capellIsInstalled ? 'heroicon-o-shield-exclamation' : 'heroicon-o-wrench-screwdriver'"
             :heading="
                 $capellIsInstalled
@@ -36,14 +36,9 @@
                 >
                     <div class="flex flex-wrap items-center gap-3">
                         @if ($capellIsInstalled)
-                            {{ $this->deleteInstallerAction }}
-
-                            <x-filament::link
-                                :href="$installUrl"
-                                tag="a"
-                            >
-                                {{ __('capell-installer::widgets.reinstall_action') }}
-                            </x-filament::link>
+                            @if ($canDeleteInstaller ?? false)
+                                {{ $this->deleteInstallerAction }}
+                            @endif
                         @else
                             <x-filament::button
                                 :href="$installGuideUrl"
@@ -76,44 +71,42 @@
                         @endif
                     </div>
 
-                    @if ($capellIsInstalled && ! ($hasGlobalAccess ?? false))
-                        <p class="text-sm">{{ __('capell-installer::widgets.delete_installer_global_access_required') }}</p>
-                    @endif
-
-                    @if ($capellIsInstalled && ! config('capell.server_side_tooling', false))
-                        <div
-                            class="flex flex-col gap-2 text-sm"
-                            data-installer-manual-removal
-                            x-data="{ copied: false }"
-                        >
-                            <p>{{ __('capell-installer::widgets.delete_installer_tooling_disabled') }}</p>
-                            <p>{{ __('capell-installer::widgets.delete_installer_manual_steps') }}</p>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <code
-                                    class="rounded-md bg-gray-100 px-2 py-1 font-mono dark:bg-white/10"
-                                    data-installer-removal-command
-                                    >{{ $removalCommand }}</code
-                                >
-                                <x-filament::link
-                                    tag="button"
-                                    type="button"
-                                    :data-command="$removalCommand"
-                                    x-on:click="navigator.clipboard.writeText($el.dataset.command).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
-                                >
-                                    <span
-                                        x-show="! copied"
-                                        >{{ __('capell-installer::widgets.delete_installer_copy') }}</span
+                    @if ($capellIsInstalled && ! ($canDeleteInstaller ?? false))
+                        @if (! ($hasGlobalAccess ?? false))
+                            <p class="text-sm">{{ __('capell-installer::widgets.delete_installer_global_access_required') }}</p>
+                        @else
+                            <div
+                                class="flex flex-col gap-1 text-sm"
+                                data-installer-manual-removal
+                                x-data="{ copied: false }"
+                            >
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <code
+                                        class="rounded-md bg-gray-100 px-2 py-1 font-mono dark:bg-white/10"
+                                        data-installer-removal-command
+                                        >{{ $removalCommand }}</code
                                     >
-                                    <span
-                                        x-show="copied"
-                                        x-cloak
+                                    <x-filament::button
+                                        color="gray"
+                                        size="sm"
+                                        icon="heroicon-m-clipboard-document"
+                                        :data-command="$removalCommand"
+                                        x-on:click="navigator.clipboard.writeText($el.dataset.command).then(() => { copied = true; setTimeout(() => copied = false, 2000) })"
                                     >
-                                        {{ __('capell-installer::widgets.delete_installer_copied') }}
-                                    </span>
-                                </x-filament::link>
+                                        <span
+                                            x-show="! copied"
+                                            >{{ __('capell-installer::widgets.delete_installer_copy') }}</span
+                                        >
+                                        <span
+                                            x-show="copied"
+                                            x-cloak
+                                            >{{ __('capell-installer::widgets.delete_installer_copied') }}</span
+                                        >
+                                    </x-filament::button>
+                                </div>
+                                <p class="text-gray-500 dark:text-gray-400">{{ __('capell-installer::widgets.delete_installer_manual_steps') }}</p>
                             </div>
-                            <p>{{ __('capell-installer::widgets.delete_installer_hosted_note') }}</p>
-                        </div>
+                        @endif
                     @endif
                 </div>
             </x-slot>
@@ -156,7 +149,7 @@
             </div>
         @endif
 
-        @if ($capellIsInstalled)
+        @if ($capellIsInstalled && ($canDeleteInstaller ?? false))
             <x-filament-actions::modals />
         @endif
     @endif

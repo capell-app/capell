@@ -11,7 +11,7 @@ use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
-final class BuildMarketplaceCommercialWarningsAction
+class BuildMarketplaceCommercialWarningsAction
 {
     use AsFake;
     use AsObject;

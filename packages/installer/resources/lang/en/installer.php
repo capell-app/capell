@@ -131,6 +131,7 @@ return [
     'progress_previous_step' => 'Completed',
     'progress_title' => 'Installing Capell',
     'remove_installer' => 'Remove installer package',
+    'remove_installer_command_intro' => 'Run this in the project folder to remove it:',
     'remove_installer_confirm' => 'Remove the installer Composer package from this application?',
     'remove_installer_recommendation_body' => 'We highly recommend removing the installer page now. You can always reinstall it later, and removing it adds extra security to your site.',
     'remove_installer_recommendation_heading' => 'Secure this site',

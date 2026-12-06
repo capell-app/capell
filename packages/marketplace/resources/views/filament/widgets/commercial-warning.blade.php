@@ -1,45 +1,44 @@
 <x-filament-widgets::widget>
-    @if ($this->warnings() !== [])
-        <x-filament::section>
-            <div
-                class="space-y-3"
-                data-capell-marketplace-commercial-warning
-            >
-                <div
-                    class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+    @php
+        $warnings = $this->warnings();
+        $leadWarning = $this->leadWarning();
+    @endphp
+
+    @if ($leadWarning !== null)
+        <x-filament::callout
+            :color="$leadWarning->severity === 'danger' ? 'danger' : 'warning'"
+            icon="heroicon-o-key"
+            :heading="__('capell-marketplace::marketplace.purchases.warning.heading')"
+            data-capell-marketplace-commercial-warning
+        >
+            <x-slot name="description">
+                <span
+                    data-capell-marketplace-commercial-warning-item="{{ $leadWarning->key }}"
                 >
-                    <div>
-                        <h2
-                            class="text-base font-semibold text-gray-950 dark:text-white"
-                        >
-                            {{ __('capell-marketplace::marketplace.purchases.warning.heading') }}
-                        </h2>
-                        <p class="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                            {{ __('capell-marketplace::marketplace.purchases.warning.summary') }}
-                        </p>
-                    </div>
+                    {{
+                        __('capell-marketplace::marketplace.purchases.warning.' . $leadWarning->status . '.body', [
+                            'name' => $leadWarning->name,
+                            'date' => $leadWarning->accessEndsAt?->translatedFormat('j M Y'),
+                        ])
+                    }}
+                </span>
 
-                    <x-filament::button
-                        tag="a"
-                        :href="$this->purchasesUrl()"
-                        size="sm"
-                    >
-                        {{ __('capell-marketplace::marketplace.purchases.warning.view') }}
-                    </x-filament::button>
-                </div>
+                @if (count($warnings) > 1)
+                    <span data-capell-marketplace-commercial-warning-more>
+                        {{ trans_choice('capell-marketplace::marketplace.purchases.warning.more', count($warnings) - 1, ['count' => count($warnings) - 1]) }}
+                    </span>
+                @endif
+            </x-slot>
 
-                @foreach ($this->warnings() as $warning)
-                    <p
-                        class="text-sm text-gray-700 dark:text-gray-200"
-                        data-capell-marketplace-commercial-warning-item="{{ $warning->key }}"
-                    >
-                        {{ __('capell-marketplace::marketplace.purchases.warning.' . $warning->status . '.body', [
-                            'name' => $warning->name,
-                            'date' => $warning->accessEndsAt?->translatedFormat('M j, Y'),
-                        ]) }}
-                    </p>
-                @endforeach
-            </div>
-        </x-filament::section>
+            <x-slot name="footer">
+                <x-filament::button
+                    tag="a"
+                    :href="$this->purchasesUrl()"
+                    size="sm"
+                >
+                    {{ __('capell-marketplace::marketplace.purchases.warning.view') }}
+                </x-filament::button>
+            </x-slot>
+        </x-filament::callout>
     @endif
 </x-filament-widgets::widget>

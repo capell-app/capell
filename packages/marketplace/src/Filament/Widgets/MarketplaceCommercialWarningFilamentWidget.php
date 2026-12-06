@@ -41,6 +41,20 @@ final class MarketplaceCommercialWarningFilamentWidget extends Widget implements
         return BuildMarketplaceCommercialWarningsAction::run();
     }
 
+    /** The alert names one item, the most urgent, so it stays one line however many licences need attention. */
+    public function leadWarning(): ?MarketplaceCommercialWarningData
+    {
+        $warnings = $this->warnings();
+
+        foreach ($warnings as $warning) {
+            if ($warning->severity === 'danger') {
+                return $warning;
+            }
+        }
+
+        return $warnings[0] ?? null;
+    }
+
     public function purchasesUrl(): string
     {
         return MarketplacePurchasesPage::getUrl();
