@@ -108,8 +108,10 @@ it('reuses the served page blueprint only for ancestors that share it and reads 
     try {
         $ancestors = expectPresent(PageLoader::getPageAncestors($leaf, $language, $site));
         $blueprintReads = collect(DB::getQueryLog())
-            ->filter(static fn (array $query): bool => str_starts_with($query['query'], 'select * from "blueprints" where "blueprints"."id" in'))
-            ->pluck('query')
+            // Identifier quotes differ between database drivers.
+            ->map(static fn (array $query): string => str_replace(['"', '`'], '', $query['query']))
+            ->filter(static fn (string $query): bool => str_starts_with($query, 'select * from blueprints where blueprints.id in'))
+            ->values()
             ->all();
     } finally {
         DB::disableQueryLog();
