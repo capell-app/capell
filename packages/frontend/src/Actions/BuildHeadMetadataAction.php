@@ -59,11 +59,9 @@ final class BuildHeadMetadataAction
                 'url' => $url,
                 'isPartOf' => $websiteId === null ? null : ['@id' => $websiteId],
             ], static fn (mixed $value): bool => $value !== null),
-            ...($breadcrumbList === null ? [] : ['jsonld:BreadcrumbList' => $breadcrumbList]),
         ], $legacy));
 
-        // Link the page to the default trail only while that trail is still the one being output.
-        if ($breadcrumbList !== null && is_array($values['jsonld:WebPage']) && ($values['jsonld:BreadcrumbList'] ?? null) === $breadcrumbList) {
+        if ($breadcrumbList !== null && is_array($values['jsonld:WebPage'])) {
             $values['jsonld:WebPage']['breadcrumb'] = ['@id' => $breadcrumbList['@id']];
         }
 
@@ -79,8 +77,8 @@ final class BuildHeadMetadataAction
             $values['jsonld:WebPage']['digitalSourceType'] = $digitalSourceType;
         }
 
-        $graph = [$values['jsonld:WebSite'], $values['jsonld:WebPage'], $values['jsonld:BreadcrumbList'] ?? []];
-        unset($values['jsonld:WebSite'], $values['jsonld:WebPage'], $values['jsonld:BreadcrumbList']);
+        $graph = [$values['jsonld:WebSite'], $values['jsonld:WebPage'], $breadcrumbList ?? []];
+        unset($values['jsonld:WebSite'], $values['jsonld:WebPage']);
 
         // Contributors assemble these values, so the leak policy runs here rather
         // than trusting each one.

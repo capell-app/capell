@@ -16,11 +16,7 @@ final class HeadMetadataCollector
     /** @var array<string, string|array<string, mixed>> */
     private array $values = [];
 
-    /**
-     * @param  bool  $manageBreadcrumbs  take over a head BreadcrumbList so it replaces the page's default trail;
-     *                                   off for body markup, where a visible breadcrumb keeps its own schema
-     */
-    public function __construct(private readonly bool $manageBreadcrumbs = false) {}
+    private bool $hasBreadcrumbList = false;
 
     public function collect(string $html): string
     {
@@ -75,7 +71,11 @@ final class HeadMetadataCollector
                 $type = is_array($node) ? ($node['@type'] ?? null) : null;
                 $types = is_array($type) ? $type : [$type];
                 $managed = false;
-                foreach ($this->manageBreadcrumbs ? ['WebSite', 'WebPage', 'BreadcrumbList'] : ['WebSite', 'WebPage'] as $managedType) {
+                if (in_array('BreadcrumbList', $types, true)) {
+                    $this->hasBreadcrumbList = true;
+                }
+
+                foreach (['WebSite', 'WebPage'] as $managedType) {
                     if (in_array($managedType, $types, true)) {
                         $this->values['jsonld:' . $managedType] = $node;
                         $managed = true;
@@ -108,6 +108,12 @@ final class HeadMetadataCollector
         }
 
         return $result;
+    }
+
+    /** Whether a collected contribution already describes a breadcrumb trail, which then replaces the default one. */
+    public function hasBreadcrumbList(): bool
+    {
+        return $this->hasBreadcrumbList;
     }
 
     /** @return array<string, string|array<string, mixed>> */

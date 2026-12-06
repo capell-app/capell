@@ -210,7 +210,7 @@ final class BuildPublicHeadDataAction
             $socialTitle = strip_tags($metaTitle);
         }
 
-        $collector = new HeadMetadataCollector(manageBreadcrumbs: true);
+        $collector = new HeadMetadataCollector;
         // Rendered first, so runtimes defined here (such as window.CapellPrivacy) exist before any other head script.
         $headOpenHook = $collector->collect(resolve(RenderHookRegistry::class)->renderAll(RenderHookLocation::HeadOpen, item: ['page' => $page, 'site' => $site, 'language' => $language]));
         $resourceHead = $collector->collect($renderedFrontendResources instanceof RenderedFrontendResourcesData ? $renderedFrontendResources->headHtml : '');
@@ -221,7 +221,7 @@ final class BuildPublicHeadDataAction
         $pageHead = $collector->collect(HeadContentSanitizer::headSnippet(data_get($pageMeta, 'meta_tags')));
         $customHead = $collector->collect(RenderCustomHeadAction::run($title, $description, $keywords));
         $sectionHead = $collector->collect($this->views->yieldContent('meta'));
-        $headMetadata = BuildHeadMetadataAction::run($socialTitle, $description, $canonicalUrl, $safeStringAttribute($siteTranslation, 'title'), $robots, Frontend::isError(), $collector->values(), ResolveHeadImageUrlAction::run($page, $site), $aiDisclosure?->digitalSourceType(), $siteDomain?->full_url, Frontend::isError() ? [] : $this->breadcrumbs($page, $canonicalUrl));
+        $headMetadata = BuildHeadMetadataAction::run($socialTitle, $description, $canonicalUrl, $safeStringAttribute($siteTranslation, 'title'), $robots, Frontend::isError(), $collector->values(), ResolveHeadImageUrlAction::run($page, $site), $aiDisclosure?->digitalSourceType(), $siteDomain?->full_url, Frontend::isError() || $collector->hasBreadcrumbList() ? [] : $this->breadcrumbs($page, $canonicalUrl));
 
         $isGoogleFont = false;
         $fontUrls = [];
