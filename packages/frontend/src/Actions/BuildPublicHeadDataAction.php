@@ -298,10 +298,6 @@ final class BuildPublicHeadDataAction
     }
 
     /**
-     * @param  array<array<string, mixed>>  $fonts
-     * @return list<array{name: string, style: string, weight: string, src: string}>
-     */
-    /**
      * The served page's trail from the top of its tree, for the default BreadcrumbList.
      * The ancestors are loaded before rendering, because public Blade rendering runs no queries.
      *
@@ -317,6 +313,10 @@ final class BuildPublicHeadDataAction
         return [...array_values($ancestors), ['name' => self::trailName($page), 'url' => $pageUrl]];
     }
 
+    /**
+     * @param  array<array<string, mixed>>  $fonts
+     * @return list<array{name: string, style: string, weight: string, src: string}>
+     */
     private function localFonts(array $fonts): array
     {
         $resolver = resolve(FontMimeTypeResolverInterface::class);
