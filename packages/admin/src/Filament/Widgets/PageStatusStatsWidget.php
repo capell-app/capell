@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Capell\Admin\Filament\Resources\Pages\Widgets;
+namespace Capell\Admin\Filament\Widgets;
 
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;

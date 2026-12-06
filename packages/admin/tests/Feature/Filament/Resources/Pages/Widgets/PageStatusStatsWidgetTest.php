@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
-use Capell\Admin\Filament\Resources\Pages\Widgets\PageStatusStatsWidget;
+use Capell\Admin\Filament\Widgets\PageStatusStatsWidget;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
