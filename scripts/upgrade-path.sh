@@ -658,7 +658,8 @@ step_no_errors_logged() {
 }
 
 # Runs after the error-log step: a sign-in that already failed on the published release logs its
-# error again here, and that is the published release's defect, not the upgrade's.
+# error again here. That is the published release's defect, not the upgrade's, and this step fails
+# the run with that cause named.
 step_sign_in_as_before() {
     local before after
     before="$(cat "$EVIDENCE_DIR/sign-in-before")"
@@ -671,7 +672,8 @@ step_sign_in_as_before() {
         echo "the administrator signed in before the upgrade and gets status $after after it"
         return 1
     else
-        warn "Administrator sign-in already failed on the published release (status $before) and still does (status $after). Not caused by this upgrade; see $(basename "$LOG_DIR")/before-upgrade for the error."
+        echo "administrator sign-in already fails on the published release (status $before) and still does (status $after); see $(basename "$LOG_DIR")/before-upgrade for the error"
+        return 1
     fi
 }
 
