@@ -275,6 +275,11 @@ it('treats a candidate outside open_basedir as missing instead of failing the re
     // becomes an exception through the handler, exits non-zero and leaves no 'null', so the assertion still holds.
     $environment = array_map(static fn (): bool => false, getenv());
     $environment['PATH'] = (string) getenv('PATH');
+    // Windows cannot start a process without SystemRoot (the manually run Windows Marketplace workflow runs this file).
+    if (getenv('SystemRoot') !== false) {
+        $environment['SystemRoot'] = (string) getenv('SystemRoot');
+    }
+
     $process = new Process(
         [PHP_BINARY, '-d', 'open_basedir=' . $root . PATH_SEPARATOR . $temp, '-d', 'display_errors=0', '-d', 'log_errors=0', $script, $root],
         env: $environment,
