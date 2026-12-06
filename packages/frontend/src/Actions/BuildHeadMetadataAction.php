@@ -23,12 +23,16 @@ final class BuildHeadMetadataAction
     /**
      * @param  array<int, string>  $robots
      * @param  array<string, string|array<string, mixed>>  $legacy  values from head hooks and authored tags (such as the SEO Suite), which replace the defaults
+     * @param  list<array{name: string, url: ?string}>  $breadcrumbs  the page's trail from the top, ending with the page itself
      */
-    public function handle(string $title, ?string $description, ?string $url, ?string $siteName, array $robots, bool $isError, array $legacy = [], ?string $image = null, ?string $digitalSourceType = null): HeadMetadataData
+    public function handle(string $title, ?string $description, ?string $url, ?string $siteName, array $robots, bool $isError, array $legacy = [], ?string $image = null, ?string $digitalSourceType = null, ?string $siteUrl = null, array $breadcrumbs = []): HeadMetadataData
     {
         $description = strip_tags($description ?? '');
         $siteName = strip_tags($siteName ?? '');
         $url ??= '';
+        $siteUrl = $siteUrl === null || trim($siteUrl) === '' ? '' : rtrim(trim($siteUrl), '/') . '/';
+        $websiteId = $siteUrl === '' ? null : $siteUrl . '#website';
+        $breadcrumbList = $isError || $url === '' ? null : $this->breadcrumbList($url, $breadcrumbs);
         $image = trim($image ?? '');
         $legacyRobots = $legacy['robots'] ?? '';
         unset($legacy['robots']);
@@ -46,9 +50,23 @@ final class BuildHeadMetadataAction
             'twitter:description' => $description,
             ...($image === '' ? [] : ['og:image' => $image, 'twitter:image' => $image]),
             'robots' => $mergedRobots === '' ? 'index, follow' : $mergedRobots,
-            'jsonld:WebSite' => ['@type' => 'WebSite', 'name' => $siteName],
-            'jsonld:WebPage' => ['@type' => 'WebPage', 'name' => $title, 'description' => $description, 'url' => $url],
+            'jsonld:WebSite' => array_filter(['@type' => 'WebSite', '@id' => $websiteId, 'name' => $siteName, 'url' => $siteUrl], static fn (mixed $value): bool => $value !== null && $value !== ''),
+            'jsonld:WebPage' => array_filter([
+                '@type' => 'WebPage',
+                '@id' => $url === '' ? null : $url . '#webpage',
+                'name' => $title,
+                'description' => $description,
+                'url' => $url,
+                'isPartOf' => $websiteId === null ? null : ['@id' => $websiteId],
+            ], static fn (mixed $value): bool => $value !== null),
+            ...($breadcrumbList === null ? [] : ['jsonld:BreadcrumbList' => $breadcrumbList]),
         ], $legacy));
+
+        // Link the page to the default trail only while that trail is still the one being output.
+        if ($breadcrumbList !== null && is_array($values['jsonld:WebPage']) && ($values['jsonld:BreadcrumbList'] ?? null) === $breadcrumbList) {
+            $values['jsonld:WebPage']['breadcrumb'] = ['@id' => $breadcrumbList['@id']];
+        }
+
         if ($url === '') {
             unset($values['og:url']);
             if (is_array($values['jsonld:WebPage'])) {
@@ -61,8 +79,8 @@ final class BuildHeadMetadataAction
             $values['jsonld:WebPage']['digitalSourceType'] = $digitalSourceType;
         }
 
-        $graph = [$values['jsonld:WebSite'], $values['jsonld:WebPage']];
-        unset($values['jsonld:WebSite'], $values['jsonld:WebPage']);
+        $graph = [$values['jsonld:WebSite'], $values['jsonld:WebPage'], $values['jsonld:BreadcrumbList'] ?? []];
+        unset($values['jsonld:WebSite'], $values['jsonld:WebPage'], $values['jsonld:BreadcrumbList']);
 
         // Contributors assemble these values, so the leak policy runs here rather
         // than trusting each one.
@@ -73,5 +91,40 @@ final class BuildHeadMetadataAction
         ));
 
         return new HeadMetadataData($meta, array_values(array_filter($graph, static fn (array $node): bool => $node !== [])));
+    }
+
+    /**
+     * @param  list<array{name: string, url: ?string}>  $breadcrumbs
+     * @return array<string, mixed>|null
+     */
+    private function breadcrumbList(string $url, array $breadcrumbs): ?array
+    {
+        $elements = [];
+        $lastIndex = count($breadcrumbs) - 1;
+
+        foreach (array_values($breadcrumbs) as $index => $breadcrumb) {
+            $name = trim(strip_tags($breadcrumb['name']));
+            $item = $breadcrumb['url'] === null || trim($breadcrumb['url']) === '' ? null : trim($breadcrumb['url']);
+            if ($name === '') {
+                continue;
+            }
+
+            if ($item === null && $index !== $lastIndex) {
+                continue;
+            }
+
+            $elements[] = array_filter([
+                '@type' => 'ListItem',
+                'position' => count($elements) + 1,
+                'name' => $name,
+                'item' => $item,
+            ], static fn (mixed $value): bool => $value !== null);
+        }
+
+        if (count($elements) < 2) {
+            return null;
+        }
+
+        return ['@type' => 'BreadcrumbList', '@id' => $url . '#breadcrumb', 'itemListElement' => $elements];
     }
 }
