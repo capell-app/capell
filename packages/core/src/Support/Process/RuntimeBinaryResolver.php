@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Process;
 
+use Closure;
 use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -249,8 +250,8 @@ final class RuntimeBinaryResolver
             return $this->executableFinder->find($candidate);
         }
 
-        return is_file($candidate)
-            && (DIRECTORY_SEPARATOR === '\\' || is_executable($candidate))
+        return $this->probe(static fn (): bool => is_file($candidate)
+            && (DIRECTORY_SEPARATOR === '\\' || is_executable($candidate)))
                 ? $candidate
                 : null;
     }
@@ -264,7 +265,25 @@ final class RuntimeBinaryResolver
         }
 
         // Executability is irrelevant for a phar: PHP reads it as a file.
-        return is_file($candidate) ? $candidate : null;
+        return $this->probe(static fn (): bool => is_file($candidate)) ? $candidate : null;
+    }
+
+    /**
+     * A path PHP may not inspect, such as one outside open_basedir (PHP_BINARY under PHP-FPM is often
+     * /usr/sbin/php-fpm8.x), counts as not found. Otherwise the warning PHP raises, which Laravel turns into
+     * an exception, would fail the whole request instead of letting resolution move on to the next candidate.
+     *
+     * @param  Closure(): bool  $check
+     */
+    private function probe(Closure $check): bool
+    {
+        set_error_handler(static fn (): bool => true);
+
+        try {
+            return $check();
+        } finally {
+            restore_error_handler();
+        }
     }
 
     private function looksLikePhar(string $candidate): bool
