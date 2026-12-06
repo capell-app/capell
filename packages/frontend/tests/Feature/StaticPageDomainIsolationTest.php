@@ -17,6 +17,7 @@ use Capell\Frontend\Actions\BuildStaticErrorPageDiagnosticsAction;
 use Capell\Frontend\Actions\GenerateErrorPageCacheAction;
 use Capell\Frontend\Actions\GenerateMaintenancePageCacheAction;
 use Capell\Frontend\Actions\RegenerateSiteErrorPagesAction;
+use Capell\Frontend\Actions\RenderPlainMaintenancePageAction;
 use Capell\Frontend\Actions\ResolveStaticErrorPageAction;
 use Capell\Frontend\Contracts\StaticErrorPageStore;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
@@ -108,6 +109,8 @@ it('keeps generated error and maintenance pages bound to their routing domain', 
             'headline' => 'Site ' . $domain->site_id, 'description' => 'Private site branding',
         ]]]]);
         $errors[$domain->id] = GenerateErrorPageCacheAction::run($domain->site);
+        resolve(PageCreator::class)->createMaintenancePage($domain->site, $domain->site->getAllLanguages())
+            ->translations()->where('language_id', $language->id)->firstOrFail()->update(['title' => 'Site ' . $domain->site_id]);
         $maintenance[$domain->id] = GenerateMaintenancePageCacheAction::run($domain->site);
         resolve(MaintenanceManifestStore::class)->setSiteActive($domain->site_id, true);
     }
@@ -143,7 +146,7 @@ it('keeps generated error and maintenance pages bound to their routing domain', 
             $request,
             fn (): Response => new Response('fresh'),
         );
-        expect($response->getStatusCode())->toBe(503)->and($response->getContent())->toBe($html);
+        expect($response->getStatusCode())->toBe(503)->and($response->getContent())->toContain($html);
     }
 
     expect(ErrorPageFallbackManifest::forHost('unrelated.test', '404')['copy'])->toBeNull();
@@ -170,7 +173,7 @@ it('converts legacy maintenance routes before matching a non-default port', func
     );
 
     expect($response->getStatusCode())->toBe(503)
-        ->and($response->getContent())->toBe('<h1>Site ' . $domain->site_id . '</h1>')
+        ->and($response->getContent())->toContain('<h1>' . __('capell::generic.maintenance') . '</h1>')
         ->and($store->read()['version'] ?? null)->toBe(2)
         ->and($store->read()['sites'][$domain->site_id]['domains'][0]['port'])->toBe(8443);
 });
@@ -189,9 +192,7 @@ it('denies legacy maintenance generically on conversion failure and detects old 
 
         return true;
     });
-    $renderer = Mockery::mock(ThemePreviewRendererInterface::class);
-    $renderer->shouldReceive('render')->twice()->andThrow(new RuntimeException('Offline'));
-    app()->instance(ThemePreviewRendererInterface::class, $renderer);
+    RenderPlainMaintenancePageAction::shouldRun()->twice()->andThrow(new RuntimeException('Offline'));
 
     foreach ([null, 2] as $version) {
         // Missing routing fields remain untrusted even if a stale writer retained the version.

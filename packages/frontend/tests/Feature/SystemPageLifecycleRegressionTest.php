@@ -13,6 +13,7 @@ use Capell\Core\Support\Creator\PageCreator;
 use Capell\Frontend\Actions\GenerateErrorPageCacheAction;
 use Capell\Frontend\Actions\GenerateMaintenancePageCacheAction;
 use Capell\Frontend\Actions\RegenerateSiteErrorPagesAction;
+use Capell\Frontend\Actions\RenderPlainMaintenancePageAction;
 use Capell\Frontend\Contracts\StaticErrorPageStore;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
 use Capell\Frontend\Enums\FrontendRenderAudience;
@@ -170,6 +171,12 @@ it('validates static system pages as public and restores the caller audience', f
         }
     };
     app()->instance(ThemePreviewRendererInterface::class, $renderer);
+
+    if ($maintenance) {
+        // Maintenance pages are plain, not themed: inject the HTML at their own renderer.
+        RenderPlainMaintenancePageAction::shouldRun()->andReturn($html);
+    }
+
     $state = resolve(FrontendState::class)->reset()->setFrontendData('renderAudience', $audience);
     $before = clone $state;
     $generate = fn (): array => $maintenance
