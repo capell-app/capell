@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Tests\Feature\Console;
 
 use Capell\Core\Actions\Install\FindTableCollisionsAction;
+use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Actions\Upgrade\ReadLatestInstalledVersionsAction;
 use Capell\Core\Actions\Upgrade\ResolveAdminViewDirectoryAction;
 use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
@@ -32,6 +33,14 @@ beforeEach(function (): void {
     CmdTrackedStep::$runs = 0;
     ReportOnlyMutatingStep::$shouldRunCalls = 0;
     app()->tag([CmdTrackedStep::class], 'capell.upgrade-steps');
+
+    // Pipeline tests run without the installer so its removal prompt only appears where a test asks for it.
+    $this->installerPackagePresent = false;
+    $realCapellCore = CapellCore::getFacadeRoot();
+    CapellCore::partialMock()->shouldReceive('hasPackage')
+        ->andReturnUsing(fn (string $packageName): bool => $packageName === 'capell-app/installer'
+            ? $this->installerPackagePresent
+            : $realCapellCore->hasPackage($packageName));
 
     // Register stub commands for ones the upgrade pipeline dispatches but testbench lacks.
     Artisan::command('settings:migrate {--force}', fn (): int => Command::SUCCESS)->describe('stub');
@@ -467,4 +476,40 @@ it('builds an upgrade plan with a prefixed Capell schema', function (): void {
             Schema::dropIfExists($table);
         }
     }
+});
+
+it('removes the installer after a successful upgrade when asked to', function (): void {
+    $this->installerPackagePresent = true;
+    RemovePackageAction::shouldRun()->once()->with('capell-app/installer')->andReturn([]);
+
+    artisanCommand('capell:upgrade', ['--force' => true, '--remove-installer' => true])
+        ->expectsOutputToContain(__('capell-core::upgrade.installer_removed'))
+        ->assertSuccessful();
+});
+
+it('asks to remove the installer after an interactive upgrade', function (): void {
+    $this->installerPackagePresent = true;
+    RemovePackageAction::shouldRun()->once()->with('capell-app/installer')->andReturn([]);
+
+    artisanCommand('capell:upgrade')
+        ->expectsConfirmation('Run the above upgrade steps?', 'yes')
+        ->expectsConfirmation(__('capell-core::upgrade.remove_installer_label'), 'yes')
+        ->assertSuccessful();
+});
+
+it('leaves the installer but prints the removal command when confirmations are skipped', function (): void {
+    $this->installerPackagePresent = true;
+    RemovePackageAction::shouldNotRun();
+
+    artisanCommand('capell:upgrade', ['--force' => true])
+        ->expectsOutputToContain('composer remove capell-app/installer')
+        ->assertSuccessful();
+});
+
+it('says nothing about the installer when it is already gone', function (): void {
+    RemovePackageAction::shouldNotRun();
+
+    artisanCommand('capell:upgrade', ['--force' => true])
+        ->doesntExpectOutputToContain('composer remove capell-app/installer')
+        ->assertSuccessful();
 });

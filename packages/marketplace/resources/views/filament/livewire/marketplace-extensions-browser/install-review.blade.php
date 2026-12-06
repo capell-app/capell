@@ -554,34 +554,59 @@
                 {{ __('capell-marketplace::marketplace.selection.back_to_table') }}
             </button>
 
-            <button
-                type="button"
-                wire:click="installReviewedMarketplaceExtensions"
-                wire:loading.attr="disabled"
-                wire:target="installReviewedMarketplaceExtensions"
-                @disabled(! $canInstallAutomatically || ! $selection['can_install'] || ! $this->installReviewedMarketplaceExtensionsConfirmed || ($selection['contains_beta'] && ! $this->betaMarketplaceExtensionsAcknowledged))
-                @class([
-                    'inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition',
-                    'bg-blue-600 text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-500 dark:hover:bg-blue-400' => $canInstallAutomatically && $selection['can_install'] && $this->installReviewedMarketplaceExtensionsConfirmed && (! $selection['contains_beta'] || $this->betaMarketplaceExtensionsAcknowledged),
-                    'cursor-not-allowed bg-gray-100 text-gray-400 dark:bg-white/10 dark:text-gray-500' => ! $canInstallAutomatically || ! $selection['can_install'] || ! $this->installReviewedMarketplaceExtensionsConfirmed || ($selection['contains_beta'] && ! $this->betaMarketplaceExtensionsAcknowledged),
-                ])
-            >
-                <span
-                    wire:loading.remove
-                    wire:target="installReviewedMarketplaceExtensions"
-                >
-                    {{ trans_choice('capell-marketplace::marketplace.selection.final_install_count_button', $selection['install_count'], ['count' => $selection['install_count']]) }}
-                </span>
+            {{-- On a manual-only host the instructions above are the call to action, so there is no install button to disable. --}}
+            @if ($canInstallAutomatically)
+                @php
+                    $installBlocker = match (true) {
+                        ! $selection['can_install'] => __('capell-marketplace::marketplace.selection.install_blocked_selection'),
+                        $selection['contains_beta'] && ! $this->betaMarketplaceExtensionsAcknowledged => __('capell-marketplace::marketplace.selection.install_blocked_beta'),
+                        ! $this->installReviewedMarketplaceExtensionsConfirmed => __('capell-marketplace::marketplace.selection.install_blocked_confirm'),
+                        default => null,
+                    };
+                @endphp
 
-                <span
-                    wire:loading.flex
-                    wire:target="installReviewedMarketplaceExtensions"
-                    class="hidden items-center gap-2"
+                <div
+                    class="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center"
                 >
-                    <x-filament::loading-indicator class="h-4 w-4" />
-                    {{ __('capell-marketplace::marketplace.selection.installing_button') }}
-                </span>
-            </button>
+                    @if ($installBlocker !== null)
+                        <p
+                            data-capell-marketplace-install-blocker
+                            class="text-sm text-gray-500 dark:text-gray-400"
+                        >
+                            {{ $installBlocker }}
+                        </p>
+                    @endif
+
+                    <button
+                        type="button"
+                        wire:click="installReviewedMarketplaceExtensions"
+                        wire:loading.attr="disabled"
+                        wire:target="installReviewedMarketplaceExtensions"
+                        @disabled($installBlocker !== null)
+                        @class([
+                        'inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-semibold transition',
+                        'bg-blue-600 text-white hover:bg-blue-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:bg-blue-500 dark:hover:bg-blue-400' => $installBlocker === null,
+                        'cursor-not-allowed bg-gray-100 text-gray-400 dark:bg-white/10 dark:text-gray-500' => $installBlocker !== null,
+                    ])
+                    >
+                        <span
+                            wire:loading.remove
+                            wire:target="installReviewedMarketplaceExtensions"
+                        >
+                            {{ trans_choice('capell-marketplace::marketplace.selection.final_install_count_button', $selection['install_count'], ['count' => $selection['install_count']]) }}
+                        </span>
+
+                        <span
+                            wire:loading.flex
+                            wire:target="installReviewedMarketplaceExtensions"
+                            class="hidden items-center gap-2"
+                        >
+                            <x-filament::loading-indicator class="h-4 w-4" />
+                            {{ __('capell-marketplace::marketplace.selection.installing_button') }}
+                        </span>
+                    </button>
+                </div>
+            @endif
         </div>
     </template>
 </div>

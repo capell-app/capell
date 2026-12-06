@@ -87,6 +87,17 @@
                                     </div>
 
                                     <div class="flex shrink-0 flex-wrap gap-2">
+                                        @if ($this->canRetry($operation))
+                                            <button
+                                                type="button"
+                                                wire:click="retry({{ $operation->getKey() }})"
+                                                data-operation-action="retry"
+                                                class="bg-primary-600 hover:bg-primary-500 dark:bg-primary-500 dark:hover:bg-primary-400 inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold text-white transition"
+                                            >
+                                                {{ __('capell-marketplace::marketplace.operations.retry') }}
+                                            </button>
+                                        @endif
+
                                         <a
                                             href="{{ $this->operationUrl($operation) }}"
                                             class="inline-flex items-center justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-gray-700 ring-1 ring-gray-600/20 transition hover:bg-gray-50 dark:bg-white/10 dark:text-gray-100 dark:hover:bg-white/15"
@@ -94,20 +105,11 @@
                                             {{ __('capell-marketplace::marketplace.operations.view') }}
                                         </a>
 
-                                        @if ($this->canRetry($operation))
-                                            <button
-                                                type="button"
-                                                wire:click="retry({{ $operation->getKey() }})"
-                                                class="inline-flex items-center justify-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-gray-700 ring-1 ring-gray-600/20 transition hover:bg-gray-50 dark:bg-white/10 dark:text-gray-100 dark:hover:bg-white/15"
-                                            >
-                                                {{ __('capell-marketplace::marketplace.operations.retry') }}
-                                            </button>
-                                        @endif
-
                                         <button
                                             type="button"
                                             wire:click="dismiss({{ $operation->getKey() }})"
-                                            class="text-danger-700 ring-danger-600/20 hover:bg-danger-100 dark:text-danger-200 dark:hover:bg-danger-500/20 inline-flex items-center justify-center rounded-lg px-3 py-2 text-sm font-semibold ring-1 transition"
+                                            data-operation-action="dismiss"
+                                            class="inline-flex items-center justify-center px-2 py-2 text-sm text-gray-500 underline-offset-2 hover:text-gray-700 hover:underline dark:text-gray-400 dark:hover:text-gray-200"
                                         >
                                             {{ __('capell-marketplace::marketplace.operations.dismiss') }}
                                         </button>

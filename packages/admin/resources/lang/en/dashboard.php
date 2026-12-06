@@ -207,7 +207,7 @@ return [
     'stat_views_per_visitor' => 'Views per daily visitor',
     'stat_visitors' => 'Average daily visitors',
     'stat_work_queue' => 'Work queue',
-    'update_advisory_description' => 'A high priority security advisory affects this installation. Review the Upgrades before continuing deployment work.',
+    'update_advisory_description' => 'A security advisory affects this site. Apply the update before your next deploy.',
     'update_advisory_open_upgrade_center' => 'Open upgrades',
     'update_advisory_title' => 'Security update required',
     'widget_account' => 'Welcome',
