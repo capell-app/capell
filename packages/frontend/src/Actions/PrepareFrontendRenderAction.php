@@ -4,13 +4,18 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Contracts\Pageable;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\FrontendRenderContextData;
 use Capell\Frontend\Data\PreparedFrontendRenderData;
 use Capell\Frontend\Data\PublicPageRenderData;
 use Capell\Frontend\Events\FrontendRenderPreparing;
 use Capell\Frontend\Support\Cache\PublicPageRenderDataCache;
+use Capell\Frontend\Support\Loader\PageLoader;
 use Capell\Frontend\Support\Render\FrontendResponseRendererRegistry;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -46,6 +51,7 @@ final class PrepareFrontendRenderAction
                 ?? $renderContext->publicRenderData->mediaHints[0]->url
                 ?? null,
         );
+        $context->setFrontendData('breadcrumbAncestors', $this->breadcrumbAncestors($renderContext));
         $context->setFrontendData(
             'performanceReport',
             BuildPublicRenderPerformanceReportAction::run($renderContext->publicRenderData, $renderContext),
@@ -57,5 +63,26 @@ final class PrepareFrontendRenderAction
             renderer: $renderer,
             renderContext: $renderContext,
         );
+    }
+
+    /**
+     * Load the served page's ancestors now, so the head's default BreadcrumbList needs no query while rendering.
+     *
+     * @return list<array{name: string, url: ?string}>
+     */
+    private function breadcrumbAncestors(FrontendRenderContextData $renderContext): array
+    {
+        if ($renderContext->isError || ! $renderContext->page instanceof Pageable || ! $renderContext->site instanceof Site || ! $renderContext->language instanceof Language) {
+            return [];
+        }
+
+        $trail = [];
+        foreach (PageLoader::getPageAncestors($renderContext->page, $renderContext->language, $renderContext->site) ?? [] as $ancestor) {
+            $pageUrl = $ancestor->relationLoaded('pageUrl') ? $ancestor->getRelation('pageUrl') : null;
+            $url = $pageUrl instanceof Model ? $pageUrl->getAttribute('full_url') : null;
+            $trail[] = ['name' => BuildPublicHeadDataAction::trailName($ancestor), 'url' => is_string($url) ? $url : null];
+        }
+
+        return $trail;
     }
 }

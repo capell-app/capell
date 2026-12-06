@@ -57,3 +57,12 @@ it('keeps metadata within nested templates', function (): void {
     $collector = new HeadMetadataCollector;
     expect($collector->collect($html))->toBe($html)->and($collector->values())->toBe([]);
 });
+
+it('keeps a contributed breadcrumb trail in place and reports it, so the default trail is left out', function (): void {
+    $collector = new HeadMetadataCollector;
+    $script = '<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[]}</script>';
+
+    expect($collector->hasBreadcrumbList())->toBeFalse()
+        ->and($collector->collect($script))->toBe($script)
+        ->and($collector->hasBreadcrumbList())->toBeTrue();
+});

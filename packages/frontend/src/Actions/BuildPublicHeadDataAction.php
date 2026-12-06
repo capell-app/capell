@@ -45,6 +45,15 @@ final class BuildPublicHeadDataAction
 
     public function __construct(private readonly Factory $views) {}
 
+    public static function trailName(Model $page): string
+    {
+        $translation = $page->relationLoaded('translation') ? $page->getRelation('translation') : null;
+        $label = $translation instanceof Model ? $translation->getAttribute('label') : null;
+        $title = $translation instanceof Model ? $translation->getAttribute('title') : null;
+
+        return is_string($label) && $label !== '' ? $label : (is_string($title) ? $title : '');
+    }
+
     public function handle(mixed $title = '', bool $livewireEnabled = true, ?FrontendRuntimeManifestData $runtimeManifest = null, ?FrontendResourcePlanData $resourcePlan = null): PublicHeadData
     {
         $theme = Frontend::theme();
@@ -212,7 +221,7 @@ final class BuildPublicHeadDataAction
         $pageHead = $collector->collect(HeadContentSanitizer::headSnippet(data_get($pageMeta, 'meta_tags')));
         $customHead = $collector->collect(RenderCustomHeadAction::run($title, $description, $keywords));
         $sectionHead = $collector->collect($this->views->yieldContent('meta'));
-        $headMetadata = BuildHeadMetadataAction::run($socialTitle, $description, $canonicalUrl, $safeStringAttribute($siteTranslation, 'title'), $robots, Frontend::isError(), $collector->values(), ResolveHeadImageUrlAction::run($page, $site), $aiDisclosure?->digitalSourceType());
+        $headMetadata = BuildHeadMetadataAction::run($socialTitle, $description, $canonicalUrl, $safeStringAttribute($siteTranslation, 'title'), $robots, Frontend::isError(), $collector->values(), ResolveHeadImageUrlAction::run($page, $site), $aiDisclosure?->digitalSourceType(), $siteDomain?->full_url, Frontend::isError() || $collector->hasBreadcrumbList() ? [] : $this->breadcrumbs($page, $canonicalUrl));
 
         $isGoogleFont = false;
         $fontUrls = [];
@@ -286,6 +295,22 @@ final class BuildPublicHeadDataAction
             'imageSizes' => $hint->imageSizes,
             'mimeType' => $hint->mimeType,
         ];
+    }
+
+    /**
+     * The served page's trail from the top of its tree, for the default BreadcrumbList.
+     * The ancestors are loaded before rendering, because public Blade rendering runs no queries.
+     *
+     * @return list<array{name: string, url: ?string}>
+     */
+    private function breadcrumbs(mixed $page, ?string $pageUrl): array
+    {
+        $ancestors = Frontend::getFrontendData('breadcrumbAncestors');
+        if (! $page instanceof Model || ! is_array($ancestors) || $ancestors === []) {
+            return [];
+        }
+
+        return [...array_values($ancestors), ['name' => self::trailName($page), 'url' => $pageUrl]];
     }
 
     /**
