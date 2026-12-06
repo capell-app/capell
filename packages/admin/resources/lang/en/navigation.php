@@ -31,7 +31,7 @@ return [
     'preview_links' => 'Preview links',
     'site_health' => 'Site health',
     'site_admin_metrics' => 'Site metrics',
-    'queue_health' => 'Queue health',
+    'queue_health' => 'Background jobs',
     'redirects' => 'Redirects',
     'settings' => 'Settings',
     'sites' => 'Sites',
