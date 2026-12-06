@@ -45,10 +45,32 @@ it('fails on a global-namespace use Override import that makes PHP warn and PHPU
         ->and($output)->not->toContain($path . ':6');
 });
 
+it('fails on every other single-segment import form that PHP warns about', function (string $import, string $name): void {
+    // Bug caught: the check only read the token after `use`, so these forms passed while PHP still warned.
+    [$path, $lint] = nonCompoundUseFixture("<?php\n\n{$import}\n");
+
+    try {
+        [$exitCode, $output] = runNonCompoundUseCheck($path);
+    } finally {
+        unlink($path);
+    }
+
+    expect($lint)->toContain(sprintf("The use statement with non-compound name '%s' has no effect", $name))
+        ->and($exitCode)->toBe(1)
+        ->and($output)->toContain($path . ':3');
+})->with([
+    'use function' => ['use function strlen;', 'strlen'],
+    'use const' => ['use const PHP_EOL;', 'PHP_EOL'],
+    'comma list' => ['use Illuminate\Support\Str, Override;', 'Override'],
+    'leading backslash' => ['use \Override;', 'Override'],
+    'use function with leading backslash' => ['use function \strlen;', 'strlen'],
+]);
+
 it('accepts namespaced imports, trait uses and closure uses', function (): void {
     $sources = [
         "<?php\nnamespace App;\n\nuse Override;\n",
         "<?php\n\nnew class {\n    use Countable;\n};\n\$f = function () use (\$x) {};\n",
+        "<?php\n\nuse function Illuminate\\Support\\now;\nuse const App\\VERSION;\nuse App\\Foo as Bar, App\\Baz;\nuse Qux as Q;\nuse App\\{One, Two};\nuse \\App\\Three;\n\$h = <<<TXT\n{ use Override; }\nTXT;\n",
     ];
 
     foreach ($sources as $source) {

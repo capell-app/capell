@@ -44,6 +44,7 @@ it('passes search filters sorting and pagination through the extensions table da
     $dataSource = extensionTableForBehaviorTest($livewire)->getDataSource();
     assert($dataSource instanceof Closure);
 
+    $livewire->activeTab = 'uninstalled';
     $page = $dataSource(
         $livewire,
         ' ignored fallback ',
@@ -55,7 +56,6 @@ it('passes search filters sorting and pagination through the extensions table da
                 'price' => 'free',
                 'health' => 'warning',
             ],
-            'installed_status' => ['value' => false],
         ],
         2,
         1,
@@ -63,12 +63,12 @@ it('passes search filters sorting and pagination through the extensions table da
         'desc',
     );
 
+    $livewire->activeTab = 'installed';
     $allRecordsPage = $dataSource(
         $livewire,
         ' fallback search ',
         [
             'extension_filters' => 'not-an-array',
-            'installed_status' => ['value' => true],
         ],
         1,
         'all',
@@ -138,7 +138,8 @@ it('routes Extensions table columns filters and record actions through stable zo
     expect(array_keys($table->getColumns()))
         ->toContain('name', 'id', 'stable_extension_column')
         ->and(collect($table->getFilters(withHidden: true))->map(fn (BaseFilter $filter): string => $filter->getName())->all())
-        ->toContain('extension_filters', 'installed_status', 'stable_extension_filter')
+        ->toContain('extension_filters', 'stable_extension_filter')
+        ->not->toContain('installed_status')
         ->and(collect($table->getRecordActions())
             ->map(fn (Action|ActionGroup $action): ?string => $action instanceof Action ? $action->getName() : null)
             ->filter()

@@ -34,7 +34,7 @@
                     <p>{{ __('capell-installer::installer.remove_installer_recommendation_body') }}</p>
                 </div>
 
-                @if ($canRemoveInstaller ?? false)
+                @if (($canRemoveInstaller ?? false) && ($installerRemovalRuns ?? false))
                     <form
                         method="POST"
                         action="{{ route('capell-installer.destroy') }}"
@@ -53,6 +53,11 @@
                             {{ __('capell-installer::installer.remove_installer') }}
                         </button>
                     </form>
+                @else
+                    <p data-installer-removal-command>
+                        {{ __('capell-installer::installer.remove_installer_command_intro') }}
+                        <code>composer remove capell-app/installer</code>
+                    </p>
                 @endif
             </section>
 

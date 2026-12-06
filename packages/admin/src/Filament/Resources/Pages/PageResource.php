@@ -33,6 +33,7 @@ use Capell\Admin\Filament\Resources\Pages\Schemas\PageForm;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Pages\Widgets\ListPageAlertsWidget;
 use Capell\Admin\Filament\Resources\SiteScopedResource;
+use Capell\Admin\Filament\Widgets\PageStatusStatsWidget;
 use Capell\Admin\Policies\PagePolicy;
 use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\Search\AppliesNameSearchRelevance;
@@ -250,7 +251,7 @@ class PageResource extends SiteScopedResource implements ValidatesDelete
     public static function getWidgets(): array
     {
         /** @var list<class-string<Widget>> $widgets */
-        $widgets = [ListPageAlertsWidget::class];
+        $widgets = [ListPageAlertsWidget::class, PageStatusStatsWidget::class];
 
         foreach (app()->tagged(PageResourceWidgetExtender::TAG) as $extender) {
             if (! $extender instanceof PageResourceWidgetExtender) {

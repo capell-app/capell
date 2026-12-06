@@ -11,7 +11,6 @@ use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Components\Forms\CallToActionText;
-use Capell\Admin\Filament\Components\Forms\ExtraContentSection;
 use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ImageSourcePicker;
 use Capell\Admin\Filament\Components\Forms\Page\ContentEditor;
@@ -42,6 +41,7 @@ use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -235,7 +235,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                                     withLayout: false,
                                     withParent: false,
                                     withType: false,
-                                    withHero: false,
                                 ),
                             ]),
                         $this->scratchDraftPanel($schema),
@@ -246,39 +245,81 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         return [
             FixedWidthSidebar::make()
                 ->mainSchema([
-                    $this->getTranslationFormSchema($schema),
-                    SettingsSchema::heroSettingsSection(),
-                    Section::make(__('capell-admin::generic.page_configuration'))
-                        ->compact()
-                        ->collapsed()
+                    Tabs::make()
                         ->columnSpanFull()
-                        ->columns(['default' => 1, '@lg' => 2])
-                        ->schema([
-                            ...SettingsSchema::pageConfiguration($schema),
+                        ->tabs([
+                            Tab::make(__('capell-admin::tab.content'))
+                                ->schema([
+                                    $this->getTranslationFormSchema($schema),
+                                ]),
+                            ...$this->mainColumnTabs($schema, $tabs),
                         ]),
                 ])
                 ->sidebarSchema([
                     $this->publishPanel($schema),
-                    Section::make(__('capell-admin::generic.page_context'))
-                        ->gridContainer()
+                    Section::make()
                         ->compact()
-                        ->columns(1)
                         ->schema([
-                            ...SettingsSchema::pageContext(
-                                $schema,
-                                [
-                                    $this->featuredImageField($schema),
-                                ],
-                            ),
+                            ...SettingsSchema::pageContext($schema),
+                            SettingsSchema::templateField($schema),
+                            $this->featuredImageField($schema),
                         ]),
-                    ...$this->resolvePageSidebarComponents($schema),
                     $this->scratchDraftPanel($schema),
                 ]),
-            ...($tabs === [] ? [] : [
-                Tabs::make()
-                    ->columnSpanFull()
-                    ->tabs($tabs),
+        ];
+    }
+
+    /**
+     * Layout and Advanced tabs, merged with tabs that extensions add. An
+     * extension's own Layout tab keeps its content and gains the layout select.
+     *
+     * @param  array<int, mixed>  $extensionTabs
+     * @return array<int, mixed>
+     */
+    protected function mainColumnTabs(Schema $schema, array $extensionTabs): array
+    {
+        $layoutLabel = __('capell-admin::tab.layout');
+        $layoutSelect = LayoutSelect::make('layout_id')->reactive();
+        $hasLayoutTab = false;
+
+        foreach ($extensionTabs as $tab) {
+            if (! $tab instanceof Tab) {
+                continue;
+            }
+
+            if ($tab->getLabel() !== $layoutLabel) {
+                continue;
+            }
+
+            $children = $tab->getDefaultChildComponents();
+
+            if (is_array($children)) {
+                // The select must stay reachable while no layout is chosen, but the
+                // extension's editor needs a layout, so only its content waits for one.
+                $tab->visible(true)->schema([
+                    $layoutSelect,
+                    Group::make($children)
+                        ->columnSpanFull()
+                        ->visible(static fn (Get $get): bool => filled($get('layout_id'))),
+                ]);
+                $hasLayoutTab = true;
+            }
+
+            break;
+        }
+
+        return [
+            ...($hasLayoutTab ? [] : [
+                Tab::make($layoutLabel)
+                    ->schema([$layoutSelect]),
             ]),
+            ...$extensionTabs,
+            Tab::make(__('capell-admin::tab.advanced'))
+                ->columns(['default' => 1, '@lg' => 2])
+                ->schema([
+                    ...SettingsSchema::pageConfiguration($schema, withLayout: false, withType: false),
+                    ...$this->resolvePageSidebarComponents($schema),
+                ]),
         ];
     }
 
@@ -369,21 +410,20 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterTitle),
             $this->getContentEditor($schema),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterContentEditor),
-            ExtraContentSection::make()
+            Group::make()
                 ->key('extra-content')
                 ->statePath('meta')
+                ->columns()
+                ->columnSpanFull()
                 ->schema([
                     Textarea::make('summary')
                         ->label(__('capell-admin::form.summary'))
-                        ->helperText(__('capell-admin::generic.summary_info'))
                         ->rows(2)
-                        ->maxLength(160),
-                    Group::make([
-                        TextInput::make('label')
-                            ->label(__('capell-admin::form.label'))
-                            ->hintIcon(Heroicon::QuestionMarkCircle, tooltip: __('capell-admin::generic.label_info')),
-                        CallToActionText::make('link_text'),
-                    ]),
+                        ->maxLength(160)
+                        ->columnSpanFull(),
+                    TextInput::make('label')
+                        ->label(__('capell-admin::form.label')),
+                    CallToActionText::make('link_text'),
                 ]),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterExtraContent),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::BeforeSearchMeta),
@@ -395,8 +435,44 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
 
         return TranslationsRepeater::make('translations')
             ->columnSpanFull()
-            ->schema($components)
+            ->schema($this->translationTabs($components))
             ->contained(fn (string $operation): bool => in_array($operation, ['create', 'edit'], true));
+    }
+
+    /**
+     * Splits one language's fields into Content and SEO tabs. Search and
+     * listing fields go to SEO; everything else, extension fields included,
+     * stays in Content.
+     *
+     * @param  array<int, mixed>  $components
+     * @return array<int, mixed>
+     */
+    protected function translationTabs(array $components): array
+    {
+        $seo = [];
+        $content = [];
+
+        foreach ($components as $component) {
+            if ($component instanceof Component && in_array($component->getKey(isAbsolute: false), ['extra-content', 'search-meta'], true)) {
+                $seo[] = $component;
+
+                continue;
+            }
+
+            $content[] = $component;
+        }
+
+        return [
+            Tabs::make()
+                ->contained(false)
+                ->columnSpanFull()
+                ->tabs([
+                    Tab::make(__('capell-admin::tab.content'))
+                        ->schema($content),
+                    Tab::make(__('capell-admin::tab.seo'))
+                        ->schema($seo),
+                ]),
+        ];
     }
 
     /** @return array<int, mixed> */
@@ -411,27 +487,26 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     protected function getSearchMetaComponents(): array
     {
         return [
+            // The heading stays: extensions that replace inline SEO find this section by it.
             Section::make(__('capell-admin::tab.seo_settings'))
+                ->key('search-meta')
                 ->statePath('meta')
-                ->collapsed()
                 ->compact()
                 ->columns()
                 ->columnSpanFull()
                 ->schema([
                     TextInput::make('title')
                         ->label(__('capell-admin::form.meta_title.label'))
-                        ->helperText(__('capell-admin::form.meta_title.helper'))
                         ->placeholder(':site')
+                        ->maxLength(255),
+                    TextInput::make('keywords')
+                        ->label(__('capell-admin::form.meta_keywords.label'))
                         ->maxLength(255),
                     Textarea::make('description')
                         ->label(__('capell-admin::form.meta_description.label'))
-                        ->helperText(__('capell-admin::form.meta_description.helper'))
                         ->rows(3)
-                        ->maxLength(320),
-                    TextInput::make('keywords')
-                        ->label(__('capell-admin::form.meta_keywords.label'))
-                        ->helperText(__('capell-admin::form.meta_keywords.helper'))
-                        ->maxLength(255),
+                        ->maxLength(320)
+                        ->columnSpanFull(),
                 ]),
         ];
     }

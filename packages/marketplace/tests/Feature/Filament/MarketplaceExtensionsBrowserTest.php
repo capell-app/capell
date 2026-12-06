@@ -2392,3 +2392,27 @@ it('renders retained catalogue results through failed and successful warming in 
         CarbonImmutable::setTestNow();
     }
 });
+
+it('names what is blocking the install button instead of leaving it silently disabled', function (): void {
+    grantMarketplaceBrowserManagementAccess();
+
+    reviewMarketplaceBrowserWithOneSelection()
+        ->assertSeeHtml('data-capell-marketplace-install-blocker')
+        ->assertSee(__('capell-marketplace::marketplace.selection.install_blocked_confirm'))
+        ->set('installReviewedMarketplaceExtensionsConfirmed', true)
+        ->assertDontSeeHtml('data-capell-marketplace-install-blocker')
+        ->assertSee(trans_choice('capell-marketplace::marketplace.selection.final_install_count_button', 1, ['count' => 1]));
+});
+
+it('drops the install button on a manual-only host so the instructions are the only action', function (): void {
+    grantMarketplaceBrowserManagementAccess();
+    fakeMarketplaceEnvironmentReadiness(
+        capability: MarketplaceInstallCapability::ManualOnly,
+        processExecutionStatus: MarketplaceReadinessStatus::Fail,
+    );
+
+    reviewMarketplaceBrowserWithOneSelection()
+        ->assertSeeHtml('data-capell-marketplace-manual-install-cta')
+        ->assertDontSee(trans_choice('capell-marketplace::marketplace.selection.final_install_count_button', 1, ['count' => 1]))
+        ->assertDontSeeHtml('data-capell-marketplace-install-blocker');
+});

@@ -53,21 +53,42 @@ function nonCompoundUseImportLines(string $source): array
             continue;
         }
 
-        $significant = [];
+        // Read the import list up to its `;`. Each comma-separated clause that is a single bare
+        // name (no namespace separator and no alias) is a no-op import PHP warns about; this
+        // covers `use function x;` and `use const X;` as well. Group uses (`use A\{B, C};`) are skipped.
+        $clause = [];
 
-        for ($j = $i + 1; $j < $count && count($significant) < 2; $j++) {
-            if (is_array($tokens[$j]) && in_array($tokens[$j][0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+        for ($j = $i + 1; $j < $count; $j++) {
+            $next = $tokens[$j];
+
+            if (is_array($next) && in_array($next[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
                 continue;
             }
 
-            $significant[] = $tokens[$j];
-        }
+            if ($next === '{' || $next === '(') {
+                break;
+            }
 
-        if (count($significant) === 2
-            && is_array($significant[0])
-            && $significant[0][0] === T_STRING
-            && $significant[1] === ';') {
-            $lines[] = $token[2];
+            if ($next === ',' || $next === ';') {
+                if ($clause !== [] && is_array($clause[0]) && in_array($clause[0][0], [T_FUNCTION, T_CONST], true)) {
+                    array_shift($clause);
+                }
+
+                if (count($clause) === 1 && is_array($clause[0]) && ($clause[0][0] === T_STRING
+                    || ($clause[0][0] === T_NAME_FULLY_QUALIFIED && substr_count($clause[0][1], '\\') === 1))) {
+                    $lines[] = $clause[0][2];
+                }
+
+                if ($next === ';') {
+                    break;
+                }
+
+                $clause = [];
+
+                continue;
+            }
+
+            $clause[] = $next;
         }
     }
 

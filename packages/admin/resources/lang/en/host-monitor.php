@@ -6,7 +6,6 @@ return [
     'title' => 'Server under load',
     'description' => 'A server has been busy for several minutes in a row. Pages still load, but scheduled work and the admin may slow down.',
     'node' => ':node is :status',
-    'busiest' => 'Busiest processes:',
     'open_site_health' => 'Open Site Health to see the readings',
     'section' => 'Server load',
     'section_empty' => 'No server readings have been recorded yet. The scheduler records one every minute once it is running.',

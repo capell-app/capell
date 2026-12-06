@@ -8,15 +8,34 @@
 #
 # A pull request that runs the sharded Fast PR gate must pass all of its shards. A pull request whose scope runs no
 # shards (scripts, docs) is labelled once every check that did run has passed, and says so. Environment overrides for
-# tests and slow hosts: GH (the gh binary), SHIP_POLL_SECONDS (default 60), SHIP_GATE_POLLS (default 120),
-# SHIP_QUEUE_POLLS (default 300).
+# tests and slow hosts: GH (the gh binary), SHIP_POLL_SECONDS (default 100, floored at SHIP_MIN_POLL_SECONDS=100 to stay inside the gh guard), SHIP_GATE_POLLS (default 120),
+# SHIP_QUEUE_POLLS (default 300, polls allowed while the queue has not picked the pull request up yet),
+# SHIP_QUEUE_CEILING_SECONDS (default 10800, total wait once the pull request has been seen enqueued, counted from labelling; the poll delay backs off
+# from the poll delay by a quarter each poll up to SHIP_QUEUE_MAX_DELAY, default 300). A pull request that is still
+# enqueued is never reported as unsettled or timed out before that ceiling.
 set -u
 PR=${1:?usage: ship-pr.sh PR [REPO]}
 REPO=${2:-capell-app/capell}
 GH=${GH:-gh}
-POLL=${SHIP_POLL_SECONDS:-60}
+POLL=${SHIP_POLL_SECONDS:-100}
+# The gh guard refuses the same read more than 3 times in 5 minutes, so a poll closer than 76s trips it. Never go
+# below this floor (tests set it to 0).
+MIN_POLL=${SHIP_MIN_POLL_SECONDS:-100}
+[ "$POLL" -lt "$MIN_POLL" ] && POLL=$MIN_POLL
 GATE_POLLS=${SHIP_GATE_POLLS:-120}
 QUEUE_POLLS=${SHIP_QUEUE_POLLS:-300}
+QUEUE_CEILING=${SHIP_QUEUE_CEILING_SECONDS:-10800}
+QUEUE_MAX_DELAY=${SHIP_QUEUE_MAX_DELAY:-300}
+
+owner=${REPO%%/*}
+name=${REPO##*/}
+query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){mergeQueueEntry{state}}}}'
+in_queue() {
+  # Prints "yes" or "no"; prints nothing when the answer could not be read.
+  entry=$("$GH" api graphql -f query="$query" -F o="$owner" -F r="$name" -F n="$PR" -q '.data.repository.pullRequest.mergeQueueEntry.state // "none"' 2>/dev/null) || return 0
+  [ -z "$entry" ] && return 0
+  [ "$entry" = none ] && echo no || echo yes
+}
 
 gate="unsettled"
 for ((i = 0; i < GATE_POLLS; i++)); do
@@ -42,6 +61,10 @@ for ((i = 0; i < GATE_POLLS; i++)); do
       fi
     fi
   fi
+  if [ "$(in_queue)" = yes ]; then
+    gate="already in the merge queue"
+    break
+  fi
   sleep "$POLL"
 done
 
@@ -53,28 +76,41 @@ fi
 echo "GATE OK $PR: $gate"
 "$GH" pr edit "$PR" -R "$REPO" --add-label ready-to-merge >/dev/null 2>&1 || { echo "LABEL FAILED $PR"; exit 5; }
 
-owner=${REPO%%/*}
-name=${REPO##*/}
-query='query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){mergeQueueEntry{state}}}}'
-in_queue() {
-  # Prints "yes" or "no"; prints nothing when the answer could not be read.
-  entry=$("$GH" api graphql -f query="$query" -F o="$owner" -F r="$name" -F n="$PR" -q '.data.repository.pullRequest.mergeQueueEntry.state // "none"' 2>/dev/null) || return 0
-  [ -z "$entry" ] && return 0
-  [ "$entry" = none ] && echo no || echo yes
-}
 seen_in_queue=0
-for ((i = 0; i < QUEUE_POLLS; i++)); do
-  sleep "$POLL"
-  state=$("$GH" pr view "$PR" -R "$REPO" --json state,labels -q '.state+" "+([.labels[].name]|join(","))' 2>/dev/null) || continue
-  case "$state" in MERGED*) echo "MERGED $PR"; exit 0 ;; esac
+waited=0
+delay=$POLL
+polls=0
+while true; do
+  sleep "$delay"
+  # Count at least one second per poll so the ceiling holds even with a zero delay.
+  waited=$((waited + (delay > 0 ? delay : 1)))
+  [ "$seen_in_queue" = 1 ] || polls=$((polls + 1))
+  state=$("$GH" pr view "$PR" -R "$REPO" --json state,labels -q '.state+" "+([.labels[].name]|join(","))' 2>/dev/null) || state=""
+  case "$state" in
+    MERGED*) echo "MERGED $PR"; exit 0 ;;
+    "") ;;
+    *ready-to-merge*) ;;
+    *) echo "LABEL LOST $PR: $state"; exit 3 ;;
+  esac
   queued=$(in_queue)
   if [ "$queued" = yes ]; then
     seen_in_queue=1
+    # Back off while enqueued so a busy queue costs few requests.
+    if [ "$delay" -gt 0 ] && [ "$delay" -lt "$QUEUE_MAX_DELAY" ]; then
+      delay=$((delay * 5 / 4 + 1))
+      [ "$delay" -gt "$QUEUE_MAX_DELAY" ] && delay=$QUEUE_MAX_DELAY
+    fi
   elif [ "$queued" = no ] && [ "$seen_in_queue" = 1 ]; then
     echo "EJECTED $PR: it was in the merge queue and is not any more"
     exit 2
   fi
-  case "$state" in *ready-to-merge*) ;; *) echo "LABEL LOST $PR: $state"; exit 3 ;; esac
+  if [ "$seen_in_queue" = 1 ]; then
+    if [ "$waited" -ge "$QUEUE_CEILING" ]; then
+      echo "QUEUE TIMEOUT $PR: still enqueued after ${waited}s"
+      exit 4
+    fi
+  elif [ "$polls" -ge "$QUEUE_POLLS" ]; then
+    echo "QUEUE TIMEOUT $PR"
+    exit 4
+  fi
 done
-echo "QUEUE TIMEOUT $PR"
-exit 4

@@ -1,93 +1,121 @@
 @php
     use Carbon\CarbonInterface;
 
-    $packageName = $record['packageName'] ?? '';
+    $adminLinks = is_array($adminLinks ?? null) ? $adminLinks : [];
     $description = $record['description'] ?? null;
     $version = $record['version'] ?? null;
     $latestVersion = $record['latestVersion'] ?? null;
-    $authorName = $record['authorName'] ?? null;
-    $tier = $record['tier'] ?? 'free';
-    $certification = $record['certification'] ?? 'community';
-    $runtimeStatus = $record['runtimeStatus'] ?? 'not_installed';
-    $healthState = $record['healthState'] ?? 'ok';
+    $installed = ($record['installed'] ?? false) === true;
     $updateAvailable = ($record['updateAvailable'] ?? false) === true;
-    $core = ($record['core'] ?? false) === true;
-    $riskScore = (int) ($record['riskScore'] ?? 0);
+    $paid = in_array($record['tier'] ?? 'free', ['premium', 'paid', 'pro'], true);
+    $runtimeStatus = $record['runtimeStatus'] ?? 'not_installed';
     $installedAt = $record['installedAt'] ?? null;
     $documentationUrl = $record['documentationUrl'] ?? null;
-    $formatState = fn (?string $state): string => str($state ?? '')->replace(['-', '_'], ' ')->headline()->toString();
-    $formatCompactState = fn (?string $state): string => ucfirst(str_replace('_', ' ', $state ?? ''));
+    $attentionReasons = array_values(array_filter(
+        is_array($record['attentionReasons'] ?? null) ? $record['attentionReasons'] : [],
+        fn (mixed $reason): bool => is_string($reason) && $reason !== '',
+    ));
 
-    $details = [
-        __('capell-admin::table.package') => $packageName,
-        __('capell-admin::table.version') => $version,
-        __('capell-admin::table.author') => $authorName,
-        __('capell-admin::table.tier') => $formatState($tier),
-        __('capell-admin::table.certification') => $formatCompactState($certification),
-        __('capell-admin::table.runtime_status') => $formatState($runtimeStatus),
-        __('capell-admin::table.health_state') => $formatState($healthState),
-        __('capell-admin::generic.extension_risk_score', ['score' => $riskScore]) => $core ? __('capell-admin::generic.core_package') : __('capell-admin::generic.optional_addon'),
-    ];
+    [$statusLabel, $statusColor] = match (true) {
+        ! $installed => [__('capell-admin::generic.extension_status_not_installed'), 'gray'],
+        ($record['blocked'] ?? false) === true => [__('capell-admin::generic.extension_status_blocked'), 'danger'],
+        ($record['needsAttention'] ?? false) === true => [__('capell-admin::generic.extension_status_needs_attention'), 'warning'],
+        ($record['enabled'] ?? true) === false => [__('capell-admin::generic.extension_status_disabled'), 'gray'],
+        default => [__('capell-admin::generic.extension_status_active'), 'success'],
+    };
+
+    $facts = array_filter([
+        __('capell-admin::generic.extension_details_price') => $paid
+            ? __('capell-admin::generic.extension_details_paid')
+            : __('capell-admin::generic.extension_details_free'),
+        __('capell-admin::generic.extension_details_version') => $installed ? $version : null,
+        __('capell-admin::generic.extension_details_installed_on') => $installedAt instanceof CarbonInterface
+            ? $installedAt->toFormattedDateString()
+            : null,
+        __('capell-admin::generic.extension_details_latest') => $updateAvailable && is_string($latestVersion) && $latestVersion !== ''
+            ? $latestVersion
+            : ($installed ? __('capell-admin::generic.extension_details_up_to_date') : $latestVersion),
+    ], fn (mixed $value): bool => is_string($value) && $value !== '');
 @endphp
 
-<div class="space-y-6">
+<div
+    class="space-y-6"
+    data-extension-details
+>
     @if (is_string($description) && $description !== '')
         <p class="text-sm leading-6 text-gray-600 dark:text-gray-300">{{ $description }}</p>
     @endif
 
-    <dl class="grid gap-3 sm:grid-cols-2">
-        @foreach ($details as $detailLabel => $detailValue)
-            @if ($detailValue !== null && $detailValue !== '')
-                <div
-                    class="rounded-lg border border-gray-200 bg-gray-50/70 p-3 dark:border-white/10 dark:bg-white/5"
-                >
-                    <dt
-                        class="text-xs font-medium text-gray-500 dark:text-gray-400"
-                    >
-                        {{ $detailLabel }}
-                    </dt>
-                    <dd
-                        class="mt-1 text-sm font-semibold text-gray-950 dark:text-white"
-                    >
-                        {{ $detailValue }}
-                    </dd>
-                </div>
-            @endif
+    <section
+        class="space-y-2"
+        data-extension-details-status
+    >
+        <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+            {{ __('capell-admin::generic.extension_details_status') }}
+        </h3>
+        <x-filament::badge
+            :color="$statusColor"
+            class="w-fit"
+        >
+            {{ $statusLabel }}
+        </x-filament::badge>
+        @foreach ($attentionReasons as $attentionReason)
+            <p class="text-warning-800 dark:text-warning-200 flex gap-1.5 text-sm">
+                @svg('heroicon-m-exclamation-triangle', 'mt-0.5 size-4 shrink-0')
+                <span>{{ $attentionReason }}</span>
+            </p>
         @endforeach
+    </section>
 
-        @if ($updateAvailable && is_string($latestVersion) && $latestVersion !== '')
-            <div
-                class="border-warning-200 bg-warning-50 dark:border-warning-400/20 dark:bg-warning-400/10 rounded-lg border p-3"
-            >
-                <dt
-                    class="text-warning-700 dark:text-warning-200 text-xs font-medium"
+    @if ($installed)
+        <section
+            class="space-y-2"
+            data-extension-details-links
+        >
+            <h3 class="text-sm font-semibold text-gray-950 dark:text-white">
+                {{ __('capell-admin::generic.extension_details_adds') }}
+            </h3>
+            @if ($adminLinks === [])
+                <p class="text-sm text-gray-500 dark:text-gray-400">
+                    {{ __('capell-admin::generic.extension_details_adds_none') }}
+                </p>
+            @else
+                <ul
+                    class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/10"
                 >
-                    {{ __('capell-admin::table.latest_version') }}
+                    @foreach ($adminLinks as $adminLink)
+                        <li class="px-3 py-2">
+                            <x-filament::link
+                                :href="$adminLink['url']"
+                                size="sm"
+                                data-extension-admin-link
+                            >
+                                {{ $adminLink['label'] }}
+                            </x-filament::link>
+                            @if (is_string($adminLink['description'] ?? null))
+                                <p class="text-xs text-gray-500 dark:text-gray-400">{{ $adminLink['description'] }}</p>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
+
+    <dl
+        class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm"
+        data-extension-details-facts
+    >
+        @foreach ($facts as $factLabel => $factValue)
+            <div>
+                <dt class="text-xs text-gray-500 dark:text-gray-400">
+                    {{ $factLabel }}
                 </dt>
-                <dd
-                    class="text-warning-800 dark:text-warning-100 mt-1 text-sm font-semibold"
-                >
-                    {{ __('capell-admin::generic.extension_version_available', ['version' => $latestVersion]) }}
+                <dd class="font-medium text-gray-950 dark:text-white">
+                    {{ $factValue }}
                 </dd>
             </div>
-        @endif
-
-        <div
-            class="rounded-lg border border-gray-200 bg-gray-50/70 p-3 dark:border-white/10 dark:bg-white/5"
-        >
-            <dt class="text-xs font-medium text-gray-500 dark:text-gray-400">
-                {{ __('capell-admin::table.installed_at') }}
-            </dt>
-            <dd
-                class="mt-1 text-sm font-semibold text-gray-950 dark:text-white"
-            >
-                @if ($installedAt instanceof CarbonInterface)
-                    {{ $installedAt->toFormattedDateString() }}
-                @else
-                    {{ __('capell-admin::table.not_installed') }}
-                @endif
-            </dd>
-        </div>
+        @endforeach
     </dl>
 
     @if (($record['runtimeAllowed'] ?? true) === false)
