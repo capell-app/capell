@@ -29,6 +29,10 @@ it('renders alerts returned by buildAlerts', function (): void {
         });
 });
 
+it('spans the whole page width', function (): void {
+    expect(Livewire::test(FixtureAlertsFilamentWidget::class)->instance()->getColumnSpan())->toBe('full');
+});
+
 it('refreshAlerts clears computed alerts cache', function (): void {
     $widget = Livewire::test(FixtureAlertsFilamentWidget::class);
 

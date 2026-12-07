@@ -122,6 +122,19 @@ it('enforces required site translation languages from mounted admin form state',
         ]);
 });
 
+it('gives a language without a flag no tab icon', function (): void {
+    test()->actingAsAdmin();
+    $english = Language::factory()->english()->createOne(['flag' => null]);
+    $french = Language::factory()->french(order: 2)->createOne(['flag' => null]);
+
+    $component = mountedBaseTranslationsRepeaterForTest([
+        'translations' => ['english-row' => ['language_id' => $english->getKey()]],
+    ]);
+
+    expect($component->getItemIcon('english-row'))->toBeNull()
+        ->and(collect($component->getCreateItems())->firstWhere('id', $french->getKey()))->toHaveKey('icon', null);
+});
+
 it('scopes page translation defaults and addable languages to the current site', function (): void {
     test()->actingAsAdmin();
     $english = Language::factory()->english()->createOne();

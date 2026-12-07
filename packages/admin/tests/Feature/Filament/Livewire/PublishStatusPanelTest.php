@@ -208,7 +208,8 @@ it('refreshes the existing panel when its parent saves and then publishes from t
     $panel->dispatch('page-editor-saved', pageId: (int) $page->getKey())
         ->assertSee(__('capell-admin::publish_panel.readiness_ready'))
         ->callAction('publishNow')
-        ->assertSee(__('capell-admin::publish_panel.summary_stays_live'))
+        ->assertDontSeeHtml('data-publish-summary')
+        ->assertSee(__('capell-admin::publish_panel.published_label'))
         ->assertDontSee(__('capell-admin::publish_panel.summary_not_live'));
     expect($page->refresh()->publishVisibilityState()->value)->toBe('published');
     expect($panel->instance()->getId())->toBe($componentId)
