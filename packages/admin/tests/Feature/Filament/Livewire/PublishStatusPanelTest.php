@@ -449,3 +449,13 @@ it('reports basic checks separately from the publication lifecycle', function (b
     $panel->assertSee(__('capell-admin::publish_panel.readiness_ready'))
         ->assertDontSee(trans_choice('capell-admin::publish_panel.readiness_to_fix', 1, ['count' => 1]));
 })->with([false, true]);
+
+it('links to the page Version history drawer from the panel', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    panelFor($page)
+        ->assertSee(__('capell-admin::event-sourcing.version_history'))
+        ->assertSeeHtml('data-version-history-link')
+        ->assertSeeHtml("\$dispatch('open-version-history')");
+});

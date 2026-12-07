@@ -282,12 +282,9 @@ test.describe('CAP-0266 editor to anonymous golden path', () => {
 
         await diagnostics.step('restore original revision', async () => {
             await adminPage.bringToFront()
-            await adminPage
-                .locator(
-                    'button[wire\\:click*="activeRelationManager"][wire\\:click*="\'1\'"]',
-                )
-                .click()
-            await expect(adminPage.locator('.fi-ta')).toBeVisible()
+            // Version history opens from the link in the publish panel.
+            await adminPage.locator('[data-version-history-link]').click()
+            await expect(adminPage.locator('.fi-modal .fi-ta')).toBeVisible()
             const rollbackActions = adminPage.getByRole('button', {
                 name: 'Roll back to here',
                 exact: true,

@@ -534,6 +534,8 @@ return [
     'type_helper' => 'Choose the type. It decides which fields this has and how it looks on the site.',
     'until' => 'Until',
     'url' => 'URL',
+    'web_address' => 'Web address',
+    'web_address_description' => 'The addresses visitors use to reach this page, one for each language.',
     'ai_disclosure' => 'AI disclosure',
     'ai_disclosure_help' => "Adds a machine-readable marker to pages written or shaped with AI, so visitors' tools and search engines can tell.",
     'ai_disclosure_off' => 'Off',

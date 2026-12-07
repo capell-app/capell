@@ -948,6 +948,12 @@ test('tracks Filament draft action mount and separate modal execution without re
             component.isSaveCall({ method: 'mountAction', params: ['delete'] }),
             false,
         )
+        for (const name of ['save', 'saveDraft']) {
+            assert.equal(
+                component.isSaveCall({ method: 'mountAction', params: [name] }),
+                true,
+            )
+        }
     } finally {
         if (originalWindow === undefined) delete global.window
         else global.window = originalWindow

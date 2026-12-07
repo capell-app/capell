@@ -11,8 +11,6 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Components\Forms\Site\Tab\DetailsTab;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\SiblingsRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\Schemas\AbstractPageSchemaExtender;
 use Capell\Admin\Support\Schemas\AbstractSiteSchemaExtender;
@@ -97,14 +95,12 @@ it('returns default page relation managers based on available counts', function 
     $pageWithChildren = Page::factory()->parent($parent)->children()->create();
     $pageWithoutRelations = Page::factory()->createOne();
 
+    // Web addresses moved to the SEO settings tab and Siblings was removed, so
+    // only Sub-pages remains, and only for a page that has some.
     expect(DefaultRelationManagerTestConfigurator::relationManagers($pageWithChildren))->toBe([
-        UrlsRelationManager::class,
         ChildrenRelationManager::class,
-        SiblingsRelationManager::class,
     ])
-        ->and(DefaultRelationManagerTestConfigurator::relationManagers($pageWithoutRelations))->toBe([
-            UrlsRelationManager::class,
-        ]);
+        ->and(DefaultRelationManagerTestConfigurator::relationManagers($pageWithoutRelations))->toBe([]);
 });
 
 it('provides no-op defaults for schema extenders', function (): void {

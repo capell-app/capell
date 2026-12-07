@@ -19,6 +19,8 @@ use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
+use Capell\Admin\Filament\Resources\Pages\RelationManagers\SiblingsRelationManager;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
@@ -94,19 +96,18 @@ function setupPage(Pageable $page, Collection $languages): void
     $page->refresh();
 }
 
-function groupedHeaderAction(EditPage $component, string $actionName): Action
+/**
+ * Every header action name, including the ones under More.
+ *
+ * @return list<string>
+ */
+function flatHeaderActionNames(EditPage $component): array
 {
-    $actionGroup = collect($component->getCachedHeaderActions())
-        ->first(fn (object $action): bool => $action instanceof ActionGroup
-            && ($action->getFlatActions()[$actionName] ?? null) instanceof Action);
-
-    throw_unless($actionGroup instanceof ActionGroup, RuntimeException::class, 'Expected an EditPage header action group.');
-
-    $action = $actionGroup->getFlatActions()[$actionName] ?? null;
-
-    throw_unless($action instanceof Action, RuntimeException::class, sprintf('Expected [%s] header action.', $actionName));
-
-    return $action;
+    return array_values(collect($component->getCachedHeaderActions())
+        ->flatMap(fn (object $action): array => $action instanceof ActionGroup
+            ? array_keys($action->getFlatActions())
+            : [(string) $action->getName()])
+        ->all());
 }
 
 /**
@@ -185,9 +186,7 @@ it('routes Page edit stable content and actions through the authenticated contex
 
     assert($component instanceof EditPage);
 
-    expect(collect($component->getCachedFormActions())
-        ->map(fn (object $action): ?string => filamentObjectName($action))
-        ->all())->not->toContain('stablePageEditAction');
+    expect(flatHeaderActionNames($component))->not->toContain('stablePageEditAction');
 
     $user->givePermissionTo($permission);
 
@@ -198,9 +197,7 @@ it('routes Page edit stable content and actions through the authenticated contex
     assert($component instanceof EditPage);
 
     $content = $component->content(Schema::make())->getComponents();
-    $formActionNames = collect($component->getCachedFormActions())
-        ->map(fn (object $action): ?string => filamentObjectName($action))
-        ->all();
+    $formActionNames = flatHeaderActionNames($component);
     $seenContentRecord = $seenContexts['content']->record;
     $seenActionRecord = $seenContexts['action']->record;
 
@@ -227,7 +224,7 @@ it('enables Filament unsaved changes alerts for admin editing', function (): voi
     expect(FilamentPanels::get('admin')->hasUnsavedChangesAlerts())->toBeTrue();
 });
 
-it('standard page relations survive blueprint relations without duplicates', function (): void {
+it('keeps only the Sub-pages tab on the page editor, and only when the page has sub-pages', function (): void {
     $page = Page::factory()->createOne();
 
     $component = Livewire::test(EditPage::class, [
@@ -236,17 +233,27 @@ it('standard page relations survive blueprint relations without duplicates', fun
 
     assert($component instanceof EditPage);
 
-    $relationManagers = $component->getRelationManagers();
+    expect($component->getRelationManagers())
+        ->not->toContain(ActivityHistoryRelationManager::class)
+        ->not->toContain(EventSourcedHistoryRelationManager::class)
+        ->not->toContain(UrlsRelationManager::class)
+        ->not->toContain(SiblingsRelationManager::class)
+        ->not->toContain(ChildrenRelationManager::class);
 
-    expect($relationManagers)
-        ->toContain(ActivityHistoryRelationManager::class)
-        ->toContain(EventSourcedHistoryRelationManager::class)
-        ->toContain(UrlsRelationManager::class)
-        ->and(count(array_filter(
-            $relationManagers,
-            static fn (mixed $relationManager): bool => $relationManager === UrlsRelationManager::class,
-        )))
-        ->toBe(1);
+    Page::factory()->parent($page)->createOne();
+
+    $component = Livewire::test(EditPage::class, [
+        'record' => $page->getRouteKey(),
+    ])->instance();
+
+    assert($component instanceof EditPage);
+
+    expect(array_values(array_filter(
+        $component->getRelationManagers(),
+        static fn (mixed $relationManager): bool => $relationManager === ChildrenRelationManager::class,
+    )))->toHaveCount(1)
+        ->and(ChildrenRelationManager::getTitle($page, EditPage::class))->toBe(__('capell-admin::tab.children'))
+        ->and(__('capell-admin::tab.children'))->toBe('Sub-pages');
 });
 
 it('renders the typed Blocks page-body editor for a page-level content structure override', function (): void {
@@ -425,44 +432,34 @@ it('shows the draft preview action only for pending pages', function (): void {
         ->assertActionHidden('previewDraftPage');
 });
 
-it('labels the primary save action as save for live published pages', function (): void {
+it('labels the primary button Save changes on a live page and warns that visitors see it at once', function (): void {
     $page = Page::factory()->createOne([
         'visible_from' => now()->subDay(),
         'visible_until' => null,
     ]);
 
-    $component = Livewire::test(EditPage::class, [
+    $livewire = Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
-    ])->instance();
+    ])
+        ->assertActionVisible('save')
+        ->assertActionHasLabel('save', __('capell-admin::button.save_changes'))
+        ->assertActionHidden('saveDraft');
 
-    /** @var Action|null $saveAction */
-    $saveAction = collect($component->getCachedFormActions())
-        ->first(fn (object $action): bool => $action instanceof Action && $action->getName() === 'save');
-
-    expect($saveAction)->toBeInstanceOf(Action::class);
-    assert($saveAction instanceof Action);
-
-    expect(filamentText($saveAction->getLabel()))->toBe(__('capell-admin::button.save'));
+    expect($livewire->instance()->getAction('save')?->getTooltip())->toBe(__('capell-admin::button.save_changes_tooltip'));
 });
 
-it('labels the primary save action as save for unpublished pages because publishing is a separate action', function (): void {
+it('labels the primary button Publish on a page that is not live yet', function (): void {
     $page = Page::factory()->createOne([
         'visible_from' => now()->addDay(),
         'visible_until' => null,
     ]);
 
-    $component = Livewire::test(EditPage::class, [
+    Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
-    ])->instance();
-
-    /** @var Action|null $saveAction */
-    $saveAction = collect($component->getCachedFormActions())
-        ->first(fn (object $action): bool => $action instanceof Action && $action->getName() === 'save');
-
-    expect($saveAction)->toBeInstanceOf(Action::class);
-    assert($saveAction instanceof Action);
-
-    expect(filamentText($saveAction->getLabel()))->toBe(__('capell-admin::button.save'));
+    ])
+        ->assertActionVisible('save')
+        ->assertActionHasLabel('save', __('capell-admin::button.publish'))
+        ->assertActionVisible('saveDraft');
 });
 
 // Unpublish / cancel-scheduled-unpublish moved off the EditPage form into the
@@ -678,7 +675,7 @@ it('rechecks page update authorization when taking over an active page lock', fu
     Date::setTestNow();
 });
 
-it('loads the page details and places the default actions below the form', function (): void {
+it('loads the page details and keeps no save buttons below the form', function (): void {
     $page = Page::factory()->createOne(['visible_until' => null]);
 
     $livewire = Livewire::test(EditPage::class, [
@@ -696,11 +693,7 @@ it('loads the page details and places the default actions below the form', funct
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
 
-    $formActionNames = collect($component->getCachedFormActions())
-        ->map(fn (object $action): ?string => filamentObjectName($action))
-        ->filter()
-        ->values()
-        ->all();
+    $formActionNames = (array) new ReflectionMethod($component, 'getFormActions')->invoke($component);
 
     $headerActionNames = collect($component->getCachedHeaderActions())
         ->map(fn (object $action): ?string => $action instanceof ActionGroup ? 'actionGroup' : filamentObjectName($action))
@@ -708,8 +701,8 @@ it('loads the page details and places the default actions below the form', funct
         ->values()
         ->all();
 
-    expect($formActionNames)->toBe(['save', 'saveAsDraft', 'cancel'])
-        ->and($headerActionNames)->not->toContain('save')
+    expect($formActionNames)->toBe([])
+        ->and($headerActionNames)->toContain('save')
         ->and($headerActionNames)->not->toContain('cancel');
 });
 
@@ -766,7 +759,7 @@ it('groups the contributed sitemap action and omits contributed block conversion
     expect($nestedNames)->toContain('sitemap');
 });
 
-it('hides the revisions header action when there are no revisions', function (): void {
+it('hides the publishing revisions link in the Version history drawer when there are none', function (): void {
     Route::get('/admin/pages/{record}/history', fn (): string => '')
         ->name('filament.admin.resources.pages.history');
 
@@ -789,10 +782,12 @@ it('hides the revisions header action when there are no revisions', function ():
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
 
-    expect(groupedHeaderAction($component, 'revisions')->isHiddenInGroup())->toBeTrue();
+    expect(flatHeaderActionNames($component))->not->toContain('revisions');
+
+    $livewire->assertActionHidden([EditPage::VERSION_HISTORY_ACTION, 'revisions']);
 });
 
-it('shows the revisions header action when a revision exists', function (): void {
+it('shows the publishing revisions link in the Version history drawer when a revision exists', function (): void {
     Route::get('/admin/pages/{record}/history', fn (): string => '')
         ->name('filament.admin.resources.pages.history');
 
@@ -815,15 +810,20 @@ it('shows the revisions header action when a revision exists', function (): void
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
 
-    expect(groupedHeaderAction($component, 'revisions')->isHiddenInGroup())->toBeFalse();
+    // The old Revisions entry under More is folded into Version history.
+    expect(flatHeaderActionNames($component))->not->toContain('revisions')
+        ->toContain(EditPage::VERSION_HISTORY_ACTION);
+
+    $livewire->assertActionVisible([EditPage::VERSION_HISTORY_ACTION, 'revisions'])
+        ->assertActionHasLabel([EditPage::VERSION_HISTORY_ACTION, 'revisions'], __('capell-admin::button.revisions', ['count' => 1]));
 });
 
-it('moves edit form actions above the form when configured', function (): void {
+it('shows one set of save buttons, in the header, whichever form action position is set', function (AdminFormActionPositionEnum $position): void {
     $settings = AdminSettings::instance();
-    $settings->form_action_position = AdminFormActionPositionEnum::AboveForm;
+    $settings->form_action_position = $position;
     $settings->save();
 
-    $page = Page::factory()->createOne(['visible_until' => null]);
+    $page = Page::factory()->createOne(['visible_from' => now()->addDay(), 'visible_until' => null]);
 
     $livewire = Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
@@ -833,19 +833,13 @@ it('moves edit form actions above the form when configured', function (): void {
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
 
-    $formActionNames = collect($component->getCachedFormActions())
-        ->map(fn (object $action): ?string => filamentObjectName($action))
-        ->filter()
-        ->values()
-        ->all();
+    $names = flatHeaderActionNames($component);
 
-    $headerActionNames = collect($component->getCachedHeaderActions())
-        ->map(fn (object $action): string => $action instanceof ActionGroup ? 'actionGroup' : expectPresent($action->getName()))
-        ->all();
-
-    expect($formActionNames)->toBe([])
-        ->and(array_slice($headerActionNames, 0, 3))->toBe(['save', 'saveAsDraft', 'cancel']);
-});
+    expect(new ReflectionMethod($component, 'getFormActions')->invoke($component))->toBe([])
+        ->and(array_count_values($names)['save'] ?? 0)->toBe(1)
+        ->and(array_count_values($names)['saveDraft'] ?? 0)->toBe(1)
+        ->and($names)->not->toContain('cancel');
+})->with(AdminFormActionPositionEnum::cases());
 
 it('can save', function (PageTypeEnum $pageTypeEnum): void {
     $site = Site::factory()->hasSiteDomains()->create();
@@ -2033,29 +2027,32 @@ it('refuses a scratch draft whose blocks an HTML editor cannot hold and leaves t
         ->and(data_get($component->instance()->data, $path))->toBe(data_get($before, $path));
 });
 
-it('opens the Versions and Activity tabs from the edit screen tab link', function (string $relationManager): void {
+it('opens the Version history drawer from ?action=versionHistory on the edit page', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $page->load(['translations', 'pageUrls']);
     $page->save();
 
-    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    $key = array_search($relationManager, $component->instance()->getRelationManagers(), true);
-
-    expect($key)->not->toBeFalse();
-
-    // The tab link editors follow is ?relation=<key>; it must load the tab, not an error.
-    get(PageResource::getUrl('edit', ['record' => $page]) . '?relation=' . $key)
+    // The link the Demo and other outside pages follow; it must load, not error.
+    get(PageResource::getUrl('edit', ['record' => $page]) . '?action=' . EditPage::VERSION_HISTORY_ACTION)
         ->assertSuccessful();
 
-    $component->set('activeRelationManager', (string) $key)->assertSuccessful();
+    Livewire::withQueryParams(['action' => EditPage::VERSION_HISTORY_ACTION])
+        ->test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->call('mountDefaultActions')
+        ->assertSet('mountedActions.0.name', EditPage::VERSION_HISTORY_ACTION)
+        ->assertSeeLivewire(EventSourcedHistoryRelationManager::class);
+});
 
-    Livewire::test($relationManager, ['ownerRecord' => $page, 'pageClass' => EditPage::class])
-        ->call('loadTable')
-        ->assertSuccessful();
-})->with([
-    'versions' => EventSourcedHistoryRelationManager::class,
-    'activity' => ActivityHistoryRelationManager::class,
-]);
+it('opens the Version history drawer when the publish panel asks for it', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionNotMounted(EditPage::VERSION_HISTORY_ACTION)
+        ->dispatch('open-version-history')
+        ->assertActionMounted(EditPage::VERSION_HISTORY_ACTION)
+        ->assertSee(__('capell-admin::event-sourcing.version_history'))
+        ->assertSeeLivewire(EventSourcedHistoryRelationManager::class);
+});
 
 it('shows the accessible page address and groups secondary actions under More', function (): void {
     $page = Page::factory()->withTranslations()->createOne();

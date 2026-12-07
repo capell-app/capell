@@ -712,7 +712,14 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         isSaveCall(call) {
-            const names = ['saveAsDraft', 'saveAsDraftWithLocation']
+            // The page editor saves from header actions: the primary button
+            // (Publish or Save changes) and Save draft, plus a package's draft save.
+            const names = [
+                'save',
+                'saveDraft',
+                'saveAsDraft',
+                'saveAsDraftWithLocation',
+            ]
             if (call?.method === 'save' || names.includes(call?.method))
                 return true
             if (call?.method === 'mountAction')

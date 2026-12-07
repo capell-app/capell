@@ -1,0 +1,339 @@
+<?php
+
+declare(strict_types=1);
+
+use BezhanSalleh\FilamentShield\Facades\FilamentShield;
+use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
+use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
+use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
+use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
+use Capell\Core\Models\ContentGraphEdge;
+use Capell\Core\Models\ContentLock;
+use Capell\Core\Models\Page;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
+use Illuminate\Support\Facades\Date;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+
+uses(CreatesAdminUser::class)->group('page');
+
+/**
+ * A page editor subclass that appends its own header action, as the Events
+ * package's editor does.
+ */
+final class EditPageWithAppendedHeaderAction extends EditPage
+{
+    #[Override]
+    protected function getHeaderActions(): array
+    {
+        return [...parent::getHeaderActions(), Action::make('appendedBySubclass')->color('danger')];
+    }
+}
+
+/**
+ * @param  list<Action>  $actions
+ */
+function contributeEditPageHeaderActions(array $actions): void
+{
+    app()->instance('tests.editor-header-extender', new readonly class($actions) implements ResourceHeaderActionExtender
+    {
+        /** @param list<Action> $actions */
+        public function __construct(private array $actions) {}
+
+        public function supports(string $pageClass): bool
+        {
+            return is_a($pageClass, EditPage::class, true);
+        }
+
+        /** @return list<Action> */
+        public function actions(): array
+        {
+            return $this->actions;
+        }
+    });
+    app()->tag(['tests.editor-header-extender'], ResourceHeaderActionExtender::TAG);
+}
+
+/**
+ * Top-level header entries in order: action names, with "more" for the More menu.
+ *
+ * @return list<string>
+ */
+function topLevelHeaderNames(EditPage $component): array
+{
+    return array_values(array_map(
+        static fn (Action|ActionGroup $action): string => $action instanceof ActionGroup ? 'more' : (string) $action->getName(),
+        $component->getCachedHeaderActions(),
+    ));
+}
+
+/**
+ * @return list<string>
+ */
+function visibleTopLevelHeaderNames(EditPage $component): array
+{
+    return array_values(array_map(
+        static fn (Action|ActionGroup $action): string => $action instanceof ActionGroup ? 'more' : (string) $action->getName(),
+        array_filter($component->getCachedHeaderActions(), static fn (Action|ActionGroup $action): bool => $action->isVisible()),
+    ));
+}
+
+/**
+ * @return list<string>
+ */
+function moreMenuNames(EditPage $component): array
+{
+    $more = collect($component->getCachedHeaderActions())->first(fn (object $action): bool => $action instanceof ActionGroup);
+
+    return $more instanceof ActionGroup ? array_keys($more->getFlatActions()) : [];
+}
+
+/**
+ * @return list<string>
+ */
+function colouredHeaderButtons(EditPage $component): array
+{
+    return array_values(array_map(
+        static fn (Action $action): string => (string) $action->getName(),
+        array_filter(
+            $component->getCachedHeaderActions(),
+            static fn (Action|ActionGroup $action): bool => $action instanceof Action && $action->isVisible() && $action->getColor() !== 'gray',
+        ),
+    ));
+}
+
+function headerPagePermission(string $affix): string
+{
+    $permissions = Utils::getConfig()->permissions;
+
+    return FilamentShield::defaultPermissionKeyBuilder(
+        affix: $affix,
+        separator: $permissions->separator,
+        subject: 'Page',
+        case: $permissions->case,
+    );
+}
+
+function unpublishedPage(): Page
+{
+    return Page::factory()->withTranslations()->createOne(['visible_from' => now()->addCentury(), 'visible_until' => null]);
+}
+
+function editorFor(Page $page, string $class = EditPage::class): EditPage
+{
+    $component = Livewire::test($class, ['record' => $page->getRouteKey()])->assertSuccessful()->instance();
+
+    assert($component instanceof EditPage);
+
+    return $component;
+}
+
+it('lays out an unpublished page header as Preview, More, Save draft and Publish with one coloured button', function (): void {
+    test()->actingAsAdmin();
+
+    $component = editorFor(unpublishedPage());
+
+    expect(visibleTopLevelHeaderNames($component))->toBe(['previewDraftPage', 'more', 'saveDraft', 'save'])
+        ->and(colouredHeaderButtons($component))->toBe(['save'])
+        ->and(moreMenuNames($component))->toContain('create', 'replicate', EditPage::VERSION_HISTORY_ACTION, 'delete');
+});
+
+it('lays out a live page header with Save changes and no Save draft', function (): void {
+    test()->actingAsAdmin();
+
+    $component = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]));
+
+    expect(visibleTopLevelHeaderNames($component))->toBe(['more', 'save'])
+        ->and(colouredHeaderButtons($component))->toBe(['save']);
+});
+
+it('publishes the page with its changes from the Publish button', function (): void {
+    test()->actingAsAdmin();
+    $page = unpublishedPage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => 'Published from the header'])
+        ->callAction('save')
+        ->assertHasNoFormErrors()
+        ->assertNotified(__('capell-admin::message.published_notification'))
+        ->assertDispatched('page-publish-state-changed', pageId: (int) $page->getKey())
+        ->assertActionHasLabel('save', __('capell-admin::button.save_changes'));
+
+    $page->refresh();
+
+    expect($page->name)->toBe('Published from the header')
+        ->and($page->isPending())->toBeFalse();
+});
+
+it('saves a draft from Save draft without publishing the page', function (): void {
+    test()->actingAsAdmin();
+    $page = unpublishedPage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => 'Still a draft'])
+        ->callAction('saveDraft')
+        ->assertHasNoFormErrors();
+
+    $page->refresh();
+
+    expect($page->name)->toBe('Still a draft')
+        ->and($page->isPending())->toBeTrue();
+});
+
+it('does not publish when the form fails validation', function (): void {
+    test()->actingAsAdmin();
+    $page = unpublishedPage();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $translationKey = array_key_first((array) $editor->get('data.translations'));
+
+    $editor->set(sprintf('data.translations.%s.title', $translationKey), '')
+        ->callAction('save')
+        ->assertHasErrors()
+        ->assertNotNotified(__('capell-admin::message.published_notification'));
+
+    expect($page->refresh()->isPending())->toBeTrue();
+});
+
+it('does not publish while another editor holds the content lock', function (): void {
+    $page = unpublishedPage();
+    $owner = test()->createUser(['name' => 'Ben']);
+    $otherEditor = test()->createUserWithRole('super_admin', ['name' => 'Other Editor']);
+
+    Date::setTestNow('2026-05-31 10:00:00');
+
+    ContentLock::query()->create([
+        'user_id' => $owner->getKey(),
+        'model_type' => $page->getMorphClass(),
+        'model_id' => $page->getKey(),
+        'expires_at' => Date::now()->addMinutes(15),
+    ]);
+
+    test()->actingAs($otherEditor);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('save')
+        ->assertNotNotified(__('capell-admin::message.published_notification'));
+
+    expect($page->refresh()->isPending())->toBeTrue();
+
+    Date::setTestNow();
+});
+
+it('asks for the impact confirmation before publishing a page other content depends on', function (): void {
+    test()->actingAsAdmin();
+    $page = unpublishedPage();
+    $linkingPage = Page::factory()->withTranslations()->createOne(['name' => 'Linking page']);
+    ContentGraphEdge::query()->create([
+        'source_type' => Page::class,
+        'source_id' => $linkingPage->id,
+        'target_type' => Page::class,
+        'target_id' => $page->id,
+        'kind' => ContentGraphEdgeKind::LinksToPage,
+        'strength' => ContentGraphEdgeStrength::Weak,
+        'source_package' => 'capell-app/core',
+    ]);
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->mountAction('save')
+        ->assertActionMounted('save')
+        ->call('forceRender')
+        ->assertSee(__('capell-admin::impact.heading'))
+        ->assertSee('Linking page');
+
+    expect($page->refresh()->isPending())->toBeTrue();
+
+    $editor->callMountedAction()->assertHasNoFormErrors();
+
+    expect($page->refresh()->isPending())->toBeFalse();
+});
+
+it('puts Submit for review in place of Publish for someone who cannot publish', function (): void {
+    Permission::findOrCreate(CapellPermission::PublishPage->name());
+    $permissions = collect(['view_any', 'view', 'update'])
+        ->map(fn (string $affix): string => headerPagePermission($affix))
+        ->all();
+
+    foreach ($permissions as $permission) {
+        Permission::findOrCreate($permission);
+    }
+
+    $page = unpublishedPage();
+    $editor = test()->createUserWithPermission($permissions);
+    $editor->assignedSiteIds = collect([(int) $page->site_id]);
+
+    test()->actingAs($editor);
+
+    contributeEditPageHeaderActions([Action::make('submitPageForReview')->label('Submit for review')]);
+
+    $component = editorFor($page);
+
+    expect(visibleTopLevelHeaderNames($component))->toContain('submitPageForReview')
+        ->not->toContain('save')
+        ->and(moreMenuNames($component))->not->toContain('submitPageForReview')
+        ->and(colouredHeaderButtons($component))->toBe(['submitPageForReview']);
+});
+
+it('keeps Submit for review under More for someone who can publish', function (): void {
+    test()->actingAsAdmin();
+    contributeEditPageHeaderActions([Action::make('submitPageForReview')->label('Submit for review')]);
+
+    $component = editorFor(unpublishedPage());
+
+    expect(moreMenuNames($component))->toContain('submitPageForReview')
+        ->and(colouredHeaderButtons($component))->toBe(['save']);
+});
+
+it('keeps the AI Assistant in the header in grey and moves every other contributed action under More', function (): void {
+    test()->actingAsAdmin();
+    contributeEditPageHeaderActions([
+        Action::make('ai-assistant')->label('AI Assistant')->color('primary'),
+        Action::make('packageExtra')->label('Package extra')->color('primary'),
+    ]);
+
+    $component = editorFor(unpublishedPage());
+
+    $topLevel = topLevelHeaderNames($component);
+
+    expect($topLevel)->toContain('ai-assistant')
+        ->not->toContain('packageExtra')
+        ->and(array_slice($topLevel, 0, (int) array_search('more', $topLevel, true)))->toContain('ai-assistant')
+        ->and(moreMenuNames($component))->toContain('packageExtra')
+        ->and(colouredHeaderButtons($component))->toBe(['save']);
+});
+
+it('moves a header action a subclass appends under More', function (): void {
+    test()->actingAsAdmin();
+
+    $component = editorFor(unpublishedPage(), EditPageWithAppendedHeaderAction::class);
+
+    expect(topLevelHeaderNames($component))->not->toContain('appendedBySubclass')
+        ->and(moreMenuNames($component))->toContain('appendedBySubclass')
+        ->and(colouredHeaderButtons($component))->toBe(['save']);
+});
+
+it('offers Add sub-page under More, starting the new page under the current one', function (): void {
+    test()->actingAsAdmin();
+    $page = unpublishedPage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHasLabel('create', __('capell-admin::button.add_sub_page'))
+        ->mountAction('create')
+        ->assertActionMounted('create')
+        ->assertSet('mountedActions.0.data.parent_id', $page->getKey());
+});
+
+it('manages web addresses in a Web address section of the SEO settings tab', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->withTranslations()->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSee(__('capell-admin::tab.seo_settings'))
+        ->assertSee(__('capell-admin::form.web_address'))
+        ->assertSeeLivewire(UrlsRelationManager::class);
+});

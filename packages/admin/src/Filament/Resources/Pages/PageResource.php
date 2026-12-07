@@ -21,14 +21,10 @@ use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
-use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
-use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\SiblingsRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Schemas\PageForm;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Pages\Widgets\ListPageAlertsWidget;
@@ -234,11 +230,10 @@ class PageResource extends SiteScopedResource implements ValidatesDelete
     public static function getRelations(): array
     {
         return [
-            ActivityHistoryRelationManager::class,
-            EventSourcedHistoryRelationManager::class,
-            UrlsRelationManager::class,
+            // Version history opens in a drawer from the publish panel, web
+            // addresses live in the SEO settings tab and the activity log has
+            // its own admin screen, so only sub-pages remain a tab.
             ChildrenRelationManager::class,
-            SiblingsRelationManager::class,
         ];
     }
 

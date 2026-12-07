@@ -209,6 +209,13 @@ class CreatePageAction extends CreateAction
 
         $this->getPageResource($group)::mutateFormDataBeforeCreate($data, $formData);
 
+        // "Add sub-page" in the page editor passes the page it was opened from.
+        $parentId = $this->getArguments()['parent_id'] ?? null;
+
+        if (is_int($parentId) || (is_string($parentId) && ctype_digit($parentId))) {
+            $data['parent_id'] = (int) $parentId;
+        }
+
         if ($site !== null) {
             if (! isset($data['translations']) || (is_array($data['translations']) && $data['translations'] === [])) {
                 $name = isset($data['name']) && is_string($data['name']) ? $data['name'] : '';

@@ -314,6 +314,17 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         return $this->canEdit();
     }
 
+    /**
+     * The Version history link opens the page editor's drawer, which only the
+     * page editor offers, so other publishable records show no link.
+     */
+    public function showsVersionHistoryLink(): bool
+    {
+        $record = $this->record();
+
+        return $record instanceof Page;
+    }
+
     public function pageUrlRecoveryInstruction(): string
     {
         $user = $this->actor();

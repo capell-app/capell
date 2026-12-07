@@ -20,9 +20,10 @@ it('requires populated page history and reversible recovery proof', function ():
             ->and(strtolower((string) $entry['notes']))->not->toContain('optional')->not->toContain('empty state')->not->toContain('fixture');
     }
 
+    // Page history opens in the Version history drawer from the publish panel link.
     $historyTabInteraction = [
         'type' => 'click',
-        'selector' => "button[wire\\:click*=\"activeRelationManager\"][wire\\:click*=\"'1'\"]",
+        'selector' => '[data-version-history-link]',
     ];
 
     expect($entries->get('page-history-timeline')['beforeWait'])->toBe([
