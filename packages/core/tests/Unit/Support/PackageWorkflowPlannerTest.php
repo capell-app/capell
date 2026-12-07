@@ -295,13 +295,14 @@ it('plans the same packages when its own plan is expanded again', function (): v
     registerWorkflowPackage('capell-app/widget-helper', ['vendor/admin-panel'], 20, visibility: 'support');
     registerWorkflowPackage('capell-app/events', ['vendor/admin-panel'], 30, supportingPackages: ['capell-app/widget-helper']);
     registerWorkflowPackage('capell-app/newsletter', ['capell-app/events'], 40);
-    registerWorkflowPackage('capell-app/theme-grounds', sort: 50, supportingPackages: ['capell-app/events', 'capell-app/newsletter']);
+    registerWorkflowPackage('capell-app/theme-grounds', sort: 50, supportingPackages: ['capell-app/events', 'capell-app/newsletter', 'capell-app/widget-helper']);
 
     $planner = resolve(PackageWorkflowPlanner::class);
     $first = $planner->expandAndOrder(CapellCore::getPackages(), ['vendor/admin-panel', 'capell-app/theme-grounds']);
     $second = $planner->expandAndOrder(CapellCore::getPackages(), $first->keys()->all());
 
-    expect($second->keys()->all())->toBe($first->keys()->all())
-        ->and($first->keys()->all())->not->toContain('capell-app/events')
-        ->and($first->keys()->all())->not->toContain('capell-app/newsletter');
+    // The support helper comes along (its requirement is selected); the catalogue
+    // integrations the theme lists do not, on the first expansion or the second.
+    expect($first->keys()->all())->toBe(['vendor/admin-panel', 'capell-app/widget-helper', 'capell-app/theme-grounds'])
+        ->and($second->keys()->all())->toBe($first->keys()->all());
 });
