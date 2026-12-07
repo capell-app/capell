@@ -713,12 +713,15 @@ export default function capellContentLockHeartbeat(config) {
 
         isSaveCall(call) {
             // The page editor saves from header actions: the primary button
-            // (Publish or Save changes) and Save draft, plus a package's draft save.
+            // (Publish or Save changes) and Save draft, a package's draft save,
+            // and a package's Publish or Submit for review, which save first.
             const names = [
                 'save',
                 'saveDraft',
                 'saveAsDraft',
                 'saveAsDraftWithLocation',
+                'publish',
+                'submitPageForReview',
             ]
             if (call?.method === 'save' || names.includes(call?.method))
                 return true

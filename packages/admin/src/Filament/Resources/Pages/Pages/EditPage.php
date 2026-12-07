@@ -64,6 +64,7 @@ use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\EditorScratchDraft;
@@ -711,6 +712,42 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->dispatch('refresh-alerts');
     }
 
+    /**
+     * Saves the form without its notification or redirect and says whether it
+     * saved. Validation errors are thrown as usual; a content lock or another
+     * refusal returns false.
+     */
+    public function saveFormOnly(bool $notify = false): bool
+    {
+        $this->authorizeAccess();
+
+        if ($this->isSaveBlockedByContentLock()) {
+            return false;
+        }
+
+        $this->wasSavedInThisRequest = false;
+
+        parent::save(shouldRedirect: false, shouldSendSavedNotification: $notify);
+
+        return $this->wasSavedInThisRequest;
+    }
+
+    /**
+     * Restoring a version from the Version history drawer replaces the page's
+     * content, so the editor reloads rather than keep the old content in its
+     * form, where a later save would write it back over the restored version.
+     */
+    #[On('page-version-restored')]
+    public function reloadAfterVersionRestore(int $pageId): void
+    {
+        if ($pageId !== (int) $this->record->getKey()) {
+            return;
+        }
+
+        $this->discardEditorScratchDraft();
+        $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+    }
+
     #[Override]
     protected function getSavedNotification(): ?Notification
     {
@@ -865,7 +902,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         foreach ($contributed as $action) {
-            $actions[] = $this->place($action, $this->contributedActionSlot($action));
+            $actions[] = $this->place($this->prepareContributedAction($action), $this->contributedActionSlot($action, $contributed->all()));
         }
 
         $hierarchy = $this->hasPageHierarchy();
@@ -956,26 +993,37 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Primary button: "Publish" on a page that is not live yet (saves, then makes
-     * it live) and "Save changes" on a live page, whose visitors see the change
-     * straight away. People who cannot publish never see "Publish".
+     * Primary button. On a draft it reads "Publish" (saves, then makes the page
+     * live) and only people who can publish see it. On a live, scheduled or
+     * expired page it reads "Save changes" and only saves, leaving the schedule
+     * and expiry as they are. A workspace copy never shows it: the workspace's
+     * own Publish or Submit for review takes its place.
      */
     protected function getPageSaveFormAction(): Action
     {
         return $this->withImpactConfirmation(Action::make('save'))
-            ->label(fn (): string => $this->isLivePublishedRecord() ? __('capell-admin::button.save_changes') : __('capell-admin::button.publish'))
-            ->tooltip(fn (): string => $this->isLivePublishedRecord() ? __('capell-admin::button.save_changes_tooltip') : __('capell-admin::button.publish_page_tooltip'))
-            ->keyBindings(['mod+s'])
+            ->label(fn (): string => $this->isDraftRecord() ? __('capell-admin::button.publish') : __('capell-admin::button.save_changes'))
+            ->tooltip(function (): ?string {
+                if ($this->isDraftRecord()) {
+                    return (string) __('capell-admin::button.publish_page_tooltip');
+                }
+
+                // The "visitors see it at once" warning is only true of a live page.
+                return $this->isLivePublishedRecord() ? (string) __('capell-admin::button.save_changes_tooltip') : null;
+            })
+            // Cmd/Ctrl+S only ever saves: it is bound here only where this button saves.
+            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() ? null : ['mod+s'])
             ->visible(fn (): bool => ! $this->isTrashedRecord()
-                && ($this->isLivePublishedRecord() || ($this->canPublishRecord() && ! $this->isHeaderActionVisible('publish'))))
+                && ! $this->isWorkspaceRow()
+                && (! $this->isDraftRecord() || ($this->canPublishRecord() && ! $this->isHeaderActionVisible('publish'))))
             ->action(function (): void {
-                if ($this->isLivePublishedRecord()) {
-                    $this->save();
+                if ($this->isDraftRecord()) {
+                    $this->saveAndPublish();
 
                     return;
                 }
 
-                $this->saveAndPublish();
+                $this->save();
             });
     }
 
@@ -988,10 +1036,19 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return $this->withImpactConfirmation(Action::make('saveDraft'))
             ->label(__('capell-admin::button.save_draft'))
             ->tooltip(__('capell-admin::button.save_as_draft_tooltip'))
-            ->visible(fn (): bool => ! $this->isTrashedRecord()
-                && ! $this->isLivePublishedRecord()
+            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() ? ['mod+s'] : null)
+            ->visible(fn (): bool => ($this->isDraftRecord() || $this->isWorkspaceRow())
+                && ! $this->isTrashedRecord()
                 && ! $this->isHeaderActionVisible('saveAsDraft'))
             ->action(function (): void {
+                // A workspace copy is already a draft: save it where it is, so
+                // the draft handler never starts a second workspace for it.
+                if ($this->isWorkspaceRow()) {
+                    $this->saveFormOnly(notify: true);
+
+                    return;
+                }
+
                 $this->saveAsDraft();
             });
     }
@@ -1255,7 +1312,38 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * Where a package-contributed action goes. Core recognises the few actions
      * with a fixed place by their Filament name; everything else goes under More.
      */
-    private function contributedActionSlot(Action|ActionGroup $action): string
+    /**
+     * Publish and Submit for review save the form first and do nothing when that
+     * save fails, so neither acts on content the editor has not saved, and
+     * neither answers Cmd/Ctrl+S. A package draft save on a draft page does.
+     */
+    private function prepareContributedAction(Action|ActionGroup $action): Action|ActionGroup
+    {
+        if (! $action instanceof Action) {
+            return $action;
+        }
+
+        if (in_array($action->getName(), ['publish', 'submitPageForReview'], true)) {
+            // Cmd/Ctrl+S only ever saves.
+            $action->keyBindings(null);
+            $action->before(function (Action $action): void {
+                if (! $this->saveFormOnly()) {
+                    $action->cancel();
+                }
+            });
+        }
+
+        if ($action->getName() === 'saveAsDraft') {
+            $action->keyBindings(fn (): ?array => $this->isDraftRecord() ? ['mod+s'] : null);
+        }
+
+        return $action;
+    }
+
+    /**
+     * @param  array<int, Action|ActionGroup>  $contributed
+     */
+    private function contributedActionSlot(Action|ActionGroup $action, array $contributed = []): string
     {
         if (! $action instanceof Action) {
             return self::SLOT_MENU_CONTRIBUTED;
@@ -1269,10 +1357,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             'ai-assistant' => self::SLOT_ASSISTANT,
             // No Save draft button beside Save changes on a live page: a package
             // that stages live edits elsewhere (a workspace) offers that under More.
-            'saveAsDraft' => $this->isLivePublishedRecord() ? self::SLOT_MENU_CONTRIBUTED : self::SLOT_PRIMARY,
+            'saveAsDraft' => $this->isDraftRecord() ? self::SLOT_PRIMARY : self::SLOT_MENU_CONTRIBUTED,
             'publish' => self::SLOT_PRIMARY,
-            // Submit for review takes Publish's place for people who cannot publish.
-            'submitPageForReview' => $this->canPublishRecord() ? self::SLOT_MENU_CONTRIBUTED : self::SLOT_PRIMARY,
+            // Submit for review takes Publish's place for people who cannot
+            // publish: on a workspace copy that means publishing the workspace.
+            'submitPageForReview' => $this->canPublishInPlace($contributed) ? self::SLOT_MENU_CONTRIBUTED : self::SLOT_PRIMARY,
             default => self::SLOT_MENU_CONTRIBUTED,
         };
     }
@@ -1315,6 +1404,44 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $action = $this->cachedActions[$name] ?? null;
 
         return $action instanceof Action && $action->isVisible();
+    }
+
+    /**
+     * Whether this editor can put the open record live itself. A workspace copy
+     * goes live only through the workspace's Publish, which hides itself from
+     * someone without permission to publish that workspace.
+     *
+     * @param  array<int, Action|ActionGroup>  $contributed
+     */
+    private function canPublishInPlace(array $contributed): bool
+    {
+        if (! $this->isWorkspaceRow()) {
+            return $this->canPublishRecord();
+        }
+
+        foreach ($contributed as $action) {
+            if ($action instanceof Action && $action->getName() === 'publish') {
+                return $action->livewire($this)->isVisible();
+            }
+        }
+
+        return false;
+    }
+
+    private function isWorkspaceRow(): bool
+    {
+        return (int) ($this->record->getAttributes()['workspace_id'] ?? 0) > 0;
+    }
+
+    /**
+     * A page that has never been given a publish date (the draft sentinel), as
+     * opposed to a scheduled, live or expired one.
+     */
+    private function isDraftRecord(): bool
+    {
+        return ! $this->isWorkspaceRow()
+            && method_exists($this->record, 'publishVisibilityState')
+            && $this->record->publishVisibilityState() === PublishVisibilityStateEnum::draft;
     }
 
     private function canPublishRecord(): bool

@@ -6,10 +6,17 @@ use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Enums\ConfiguratorTypeEnum;
+use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
+use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
+use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
+use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\ContentGraphEdge;
 use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Page;
@@ -336,4 +343,93 @@ it('manages web addresses in a Web address section of the SEO settings tab', fun
         ->assertSee(__('capell-admin::tab.seo_settings'))
         ->assertSee(__('capell-admin::form.web_address'))
         ->assertSeeLivewire(UrlsRelationManager::class);
+});
+
+it('keeps web address management on every registered page type', function (): void {
+    test()->actingAsAdmin();
+    $configurators = AdminSurfaceLookup::configurators(ConfiguratorTypeEnum::Page);
+    $missing = [];
+
+    expect(array_values($configurators))->toContain(DefaultPageConfigurator::class, LandingPageConfigurator::class, ResultsPageConfigurator::class);
+
+    foreach ($configurators as $key => $configurator) {
+        $blueprint = Blueprint::factory()->page()->createOne(['admin' => ['configurator' => $key]]);
+        $page = Page::factory()->type($blueprint)->withTranslations()->createOne();
+        $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSuccessful();
+
+        $hasSection = str_contains($component->html(), (string) __('capell-admin::form.web_address'));
+        $hasUrlsTab = in_array(UrlsRelationManager::class, $component->instance()->getRelationManagers(), true);
+
+        if (! $hasSection && ! $hasUrlsTab) {
+            $missing[] = $configurator;
+        }
+    }
+
+    expect($missing)->toBe([]);
+});
+
+it('binds Cmd/Ctrl+S only to the button that saves without publishing', function (): void {
+    test()->actingAsAdmin();
+
+    $draft = editorFor(unpublishedPage());
+    $live = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]));
+    $scheduled = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->addWeek(), 'visible_until' => null]));
+
+    expect($draft->getAction('save')?->getKeyBindings())->toBeNull()
+        ->and($draft->getAction('saveDraft')?->getKeyBindings())->toBe(['mod+s'])
+        ->and($live->getAction('save')?->getKeyBindings())->toBe(['mod+s'])
+        ->and($scheduled->getAction('save')?->getKeyBindings())->toBe(['mod+s']);
+});
+
+it('never binds Cmd/Ctrl+S to a contributed Publish or Submit for review', function (): void {
+    test()->actingAsAdmin();
+    contributeEditPageHeaderActions([
+        Action::make('publish')->keyBindings(['mod+s']),
+        Action::make('submitPageForReview'),
+    ]);
+
+    $component = editorFor(unpublishedPage());
+
+    expect($component->getAction('publish')?->getKeyBindings())->toBeNull()
+        ->and($component->getAction('submitPageForReview')?->getKeyBindings())->toBeNull()
+        ->and($component->getAction('saveDraft')?->getKeyBindings())->toBe(['mod+s']);
+});
+
+it('saves the form before a contributed Publish runs, and runs nothing when the save fails', function (string $name): void {
+    test()->actingAsAdmin();
+    $ran = new ArrayObject;
+    contributeEditPageHeaderActions([
+        Action::make($name)->action(function () use ($ran): void {
+            $ran->append(true);
+        }),
+    ]);
+    $page = unpublishedPage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => 'Saved before the action'])
+        ->callAction($name)
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->name)->toBe('Saved before the action')
+        ->and(count($ran))->toBe(1);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->fillForm(['name' => ''])
+        ->callAction($name)
+        ->assertHasFormErrors(['name']);
+
+    expect($page->refresh()->name)->toBe('Saved before the action')
+        ->and(count($ran))->toBe(1);
+})->with(['publish', 'submitPageForReview']);
+
+it('reloads the editor after a version is restored from the drawer', function (): void {
+    test()->actingAsAdmin();
+    $page = unpublishedPage();
+    $other = unpublishedPage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->dispatch('page-version-restored', pageId: (int) $other->getKey())
+        ->assertNoRedirect()
+        ->dispatch('page-version-restored', pageId: (int) $page->getKey())
+        ->assertRedirect(PageResource::getUrl('edit', ['record' => $page]));
 });

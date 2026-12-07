@@ -121,6 +121,6 @@ class LandingPageConfigurator extends DefaultPageConfigurator
     #[Override]
     protected function getTabs(Schema $schema): array
     {
-        return $this->resolvePageTabs($schema, []);
+        return $this->withWebAddressTab($schema, $this->resolvePageTabs($schema, []));
     }
 }

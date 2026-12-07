@@ -448,9 +448,9 @@ it('labels the primary button Save changes on a live page and warns that visitor
     expect($livewire->instance()->getAction('save')?->getTooltip())->toBe(__('capell-admin::button.save_changes_tooltip'));
 });
 
-it('labels the primary button Publish on a page that is not live yet', function (): void {
+it('labels the primary button Publish only on a draft page', function (): void {
     $page = Page::factory()->createOne([
-        'visible_from' => now()->addDay(),
+        'visible_from' => now()->addCentury(),
         'visible_until' => null,
     ]);
 
@@ -461,6 +461,32 @@ it('labels the primary button Publish on a page that is not live yet', function 
         ->assertActionHasLabel('save', __('capell-admin::button.publish'))
         ->assertActionVisible('saveDraft');
 });
+
+it('saves a scheduled or expired page with Save changes and leaves its schedule and expiry alone', function (array $dates): void {
+    $page = Page::factory()->withTranslations()->createOne($dates);
+    $visibleFrom = $page->visible_from?->toDateTimeString();
+    $visibleUntil = $page->visible_until?->toDateTimeString();
+
+    Livewire::test(EditPage::class, [
+        'record' => $page->getRouteKey(),
+    ])
+        ->assertActionVisible('save')
+        ->assertActionHasLabel('save', __('capell-admin::button.save_changes'))
+        ->assertActionHidden('saveDraft')
+        ->fillForm(['name' => 'Edited without publishing'])
+        ->callAction('save')
+        ->assertHasNoFormErrors()
+        ->assertNotNotified(__('capell-admin::message.published_notification'));
+
+    $page->refresh();
+
+    expect($page->name)->toBe('Edited without publishing')
+        ->and($page->visible_from?->toDateTimeString())->toBe($visibleFrom)
+        ->and($page->visible_until?->toDateTimeString())->toBe($visibleUntil);
+})->with([
+    'scheduled' => [fn (): array => ['visible_from' => now()->addWeek()->startOfMinute(), 'visible_until' => null]],
+    'expired' => [fn (): array => ['visible_from' => now()->subMonth()->startOfMinute(), 'visible_until' => now()->subDay()->startOfMinute()]],
+]);
 
 // Unpublish / cancel-scheduled-unpublish moved off the EditPage form into the
 // standalone PublishStatusPanel Livewire component; that behaviour and its

@@ -85,7 +85,8 @@ it('rolls a page back to an earlier revision from the timeline', function (): vo
         'pageClass' => EditPage::class,
     ])
         ->callAction(TestAction::make('rollback')->table($targetRevision))
-        ->assertNotified();
+        ->assertNotified()
+        ->assertDispatched('page-version-restored', pageId: (int) $page->getKey());
 
     expect($translation->fresh()->title)->toBe('First');
 });

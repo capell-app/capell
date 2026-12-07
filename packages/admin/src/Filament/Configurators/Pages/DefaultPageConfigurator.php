@@ -314,41 +314,12 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             break;
         }
 
-        // Web addresses are managed in the SEO settings tab. An extension's own
-        // SEO settings tab (same key) keeps its content and gains the section.
-        $webAddress = $this->webAddressSection($schema);
-        $hasSeoSettingsTab = false;
-
-        foreach ($extensionTabs as $tab) {
-            if (! $tab instanceof Tab) {
-                continue;
-            }
-
-            if (! $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY)) {
-                continue;
-            }
-
-            $children = $tab->getDefaultChildComponents();
-
-            if (is_array($children)) {
-                $tab->schema([...$children, $webAddress]);
-                $hasSeoSettingsTab = true;
-            }
-
-            break;
-        }
-
         return [
             ...($hasLayoutTab ? [] : [
                 Tab::make($layoutLabel)
                     ->schema([$layoutSelect]),
             ]),
-            ...$extensionTabs,
-            ...($hasSeoSettingsTab ? [] : [
-                Tab::make(__('capell-admin::tab.seo_settings'))
-                    ->key(self::SEO_SETTINGS_TAB_KEY)
-                    ->schema([$webAddress]),
-            ]),
+            ...$this->withWebAddressTab($schema, $extensionTabs),
             Tab::make(__('capell-admin::tab.advanced'))
                 ->columns(['default' => 1, '@lg' => 2])
                 ->schema([
@@ -613,6 +584,45 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             PageTypeEnum::Maintenance->value,
             PageTypeEnum::NotFound->value,
         ], true);
+    }
+
+    /**
+     * Web addresses are managed in the SEO settings tab. An extension's own SEO
+     * settings tab (same key) keeps its content and gains the Web address
+     * section; otherwise Core adds the tab. Every page configurator's tabs go
+     * through this, so no page type loses its web addresses.
+     *
+     * @param  array<int, mixed>  $tabs
+     * @return array<int, mixed>
+     */
+    protected function withWebAddressTab(Schema $schema, array $tabs): array
+    {
+        $webAddress = $this->webAddressSection($schema);
+
+        foreach ($tabs as $tab) {
+            if (! $tab instanceof Tab) {
+                continue;
+            }
+
+            if (! $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY)) {
+                continue;
+            }
+
+            $children = $tab->getDefaultChildComponents();
+
+            if (is_array($children)) {
+                $tab->schema([...$children, $webAddress]);
+
+                return $tabs;
+            }
+        }
+
+        return [
+            ...$tabs,
+            Tab::make(__('capell-admin::tab.seo_settings'))
+                ->key(self::SEO_SETTINGS_TAB_KEY)
+                ->schema([$webAddress]),
+        ];
     }
 
     /**
