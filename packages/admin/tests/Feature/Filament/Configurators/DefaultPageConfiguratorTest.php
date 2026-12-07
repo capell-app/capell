@@ -41,7 +41,7 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $this->assertCount(0, $tabs, 'DefaultPageConfigurator should not add tabs without tagged extenders');
     }
 
-    public function test_results_page_configurator_has_no_tabs_without_extenders(): void
+    public function test_results_page_configurator_adds_only_the_seo_settings_tab_without_extenders(): void
     {
         $schema = Schema::make();
         $schema = $schema->model(Page::class);
@@ -49,7 +49,9 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $configuratorClass = new ResultsPageConfigurator;
         $tabs = $this->callGetTabs($configuratorClass, $schema);
 
-        $this->assertCount(0, $tabs, 'ResultsPageConfigurator should not add tabs without tagged extenders');
+        // Every page type keeps its web addresses, which live in the SEO settings tab.
+        $this->assertCount(1, $tabs);
+        $this->assertSame(__('capell-admin::tab.seo_settings'), $tabs[0]->getLabel());
     }
 
     public function test_page_configurator_extender_can_contribute_navigation_tab(): void

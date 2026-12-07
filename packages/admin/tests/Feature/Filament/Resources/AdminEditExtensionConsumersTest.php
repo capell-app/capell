@@ -122,10 +122,13 @@ it('consumes and authorises page schema relation contributions on the edit page'
     $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSuccessful();
     expect(in_array(PackagePageRelationManager::class, $livewire->instance()->getRelationManagers(), true))->toBe($allowed);
 
+    // Sub-pages is the editor's only own tab and shows only once a page has
+    // sub-pages, so a contributed manager can be the only one, rendered on its
+    // own without a tab label.
     if ($allowed) {
-        $livewire->assertSee('Package page relations');
+        $livewire->assertSeeLivewire(PackagePageRelationManager::class);
     } else {
-        $livewire->assertDontSee('Package page relations');
+        $livewire->assertDontSeeLivewire(PackagePageRelationManager::class);
     }
 })->with([true, false]);
 

@@ -335,20 +335,21 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     protected function webAddressSection(Schema $schema): Section
     {
-        $livewire = $schema->getLivewire();
-        $pageClass = $livewire instanceof EditPage ? $livewire::class : EditPage::class;
+        // The schema is built before it is bound to the editor in some callers,
+        // so the editor class is read when the section is evaluated.
+        $pageClass = static fn (mixed $livewire): string => $livewire instanceof EditPage ? $livewire::class : EditPage::class;
 
         return Section::make(__('capell-admin::form.web_address'))
             ->description(__('capell-admin::form.web_address_description'))
             ->key('web-address')
             ->compact()
             ->columnSpanFull()
-            ->visible(fn (?Model $record): bool => $record instanceof Page
-                && UrlsRelationManager::canViewForRecord($record, $pageClass))
+            ->visible(fn (?Model $record, mixed $livewire): bool => $record instanceof Page
+                && UrlsRelationManager::canViewForRecord($record, $pageClass($livewire)))
             ->schema([
-                Livewire::make(UrlsRelationManager::class, fn (?Model $record): array => [
+                Livewire::make(UrlsRelationManager::class, fn (?Model $record, mixed $livewire): array => [
                     'ownerRecord' => $record,
-                    'pageClass' => $pageClass,
+                    'pageClass' => $pageClass($livewire),
                 ])
                     ->key('web-address-urls')
                     ->columnSpanFull(),

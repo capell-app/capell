@@ -15,6 +15,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Tests\Fixtures\EditPageWithAppendedHeaderAction;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
 use Capell\Core\Models\Blueprint;
@@ -29,19 +30,6 @@ use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)->group('page');
-
-/**
- * A page editor subclass that appends its own header action, as the Events
- * package's editor does.
- */
-final class EditPageWithAppendedHeaderAction extends EditPage
-{
-    #[Override]
-    protected function getHeaderActions(): array
-    {
-        return [...parent::getHeaderActions(), Action::make('appendedBySubclass')->color('danger')];
-    }
-}
 
 /**
  * @param  list<Action>  $actions

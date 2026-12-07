@@ -132,6 +132,7 @@ namespace Livewire\Features\SupportTesting {
      * @method self assertTableColumnStateSet(mixed ...$arguments)
      * @method self assertTableFilterExists(mixed ...$arguments)
      * @method self assertSeeLivewire(class-string $component)
+     * @method self assertDontSeeLivewire(class-string $component)
      * @method self assertSchemaComponentExists(string $key, ?string $schema = null, ?\Closure $checkComponentUsing = null)
      * @method self assertForbidden()
      * @method self assertNotFound()
