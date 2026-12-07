@@ -272,3 +272,37 @@ it('orders workflow-final packages by their exact priority, including negative a
 
     expect($orderedPackages->keys()->all())->toBe(['vendor/plain', 'vendor/negative', 'vendor/zero', 'vendor/largest']);
 });
+
+it('does not install a catalogue package just because a selected package lists it in supports', function (): void {
+    registerWorkflowPackage('vendor/admin-panel', sort: 10);
+    registerWorkflowPackage('capell-app/blog', ['vendor/admin-panel'], 20);
+    registerWorkflowPackage('capell-app/search', sort: 30);
+    registerWorkflowPackage('capell-app/theme-broadsheet', sort: 40, supportingPackages: ['capell-app/blog', 'capell-app/search']);
+
+    $orderedPackages = resolve(PackageWorkflowPlanner::class)->expandAndOrder(
+        CapellCore::getPackages(),
+        ['vendor/admin-panel', 'capell-app/theme-broadsheet'],
+    );
+
+    expect($orderedPackages->keys()->all())->toBe([
+        'vendor/admin-panel',
+        'capell-app/theme-broadsheet',
+    ]);
+});
+
+it('plans the same packages when its own plan is expanded again', function (): void {
+    registerWorkflowPackage('vendor/admin-panel', sort: 10);
+    registerWorkflowPackage('capell-app/widget-helper', ['vendor/admin-panel'], 20, visibility: 'support');
+    registerWorkflowPackage('capell-app/events', ['vendor/admin-panel'], 30, supportingPackages: ['capell-app/widget-helper']);
+    registerWorkflowPackage('capell-app/newsletter', ['capell-app/events'], 40);
+    registerWorkflowPackage('capell-app/theme-grounds', sort: 50, supportingPackages: ['capell-app/events', 'capell-app/newsletter', 'capell-app/widget-helper']);
+
+    $planner = resolve(PackageWorkflowPlanner::class);
+    $first = $planner->expandAndOrder(CapellCore::getPackages(), ['vendor/admin-panel', 'capell-app/theme-grounds']);
+    $second = $planner->expandAndOrder(CapellCore::getPackages(), $first->keys()->all());
+
+    // The support helper comes along (its requirement is selected); the catalogue
+    // integrations the theme lists do not, on the first expansion or the second.
+    expect($first->keys()->all())->toBe(['vendor/admin-panel', 'capell-app/widget-helper', 'capell-app/theme-grounds'])
+        ->and($second->keys()->all())->toBe($first->keys()->all());
+});

@@ -132,6 +132,14 @@ final class PackageWorkflowPlanner
                 continue;
             }
 
+            // supports pulls in hidden support helpers and trusted core packages only. A
+            // catalogue package listed there is an optional integration the site owner
+            // chooses; following it would install whole products nobody selected, and
+            // each further expansion of the plan would add more.
+            if (! $supportingPackage->isSupportPackage() && ! $supportingPackage->isCore()) {
+                continue;
+            }
+
             if (! $this->supportingPackageRequirementsAreSatisfied(
                 $supportingPackage,
                 array_values(array_unique([...$selectedPackageNames, ...$expandedPackageNames, $packageName])),
