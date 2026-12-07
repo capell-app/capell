@@ -1327,10 +1327,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             // Cmd/Ctrl+S only ever saves.
             $action->keyBindings(null);
             $action->before(function (Action $action): void {
-                // A workspace copy is left out: its translations stay with the
-                // live page until the workspace is published, so its editor
-                // form cannot save and would block every publish.
-                if ($this->isWorkspaceRow()) {
+                // Only a true draft saves first: saving a live, scheduled or expired
+                // page here would put unreviewed edits in front of visitors. A
+                // workspace copy is not a draft in this sense either: its
+                // translations stay with the live page, so its form cannot save.
+                if (! $this->isDraftRecord()) {
                     return;
                 }
 
