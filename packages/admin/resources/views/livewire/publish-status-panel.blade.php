@@ -42,23 +42,13 @@
     <div
         class="space-y-2.5 border-t border-gray-100 px-4 py-3 text-sm dark:border-white/10"
     >
-        @if ($view->isPublishable())
+        {{-- A live page needs no sentence: the badge and the date rows already say it. --}}
+        @if ($view->isPublishable() && ! $view->isLive())
             <p
                 class="text-gray-950 dark:text-white"
                 data-publish-summary
             >
-                @if ($view->isLive())
-                    {{
-                        $view->publishedAt !== null
-                        ? __('capell-admin::publish_panel.summary_live_since', ['date' => $view->publishedAt->translatedFormat('j M Y')])
-                        : __('capell-admin::publish_panel.summary_live')
-                    }}
-                    {{
-                        $view->hasScheduledUnpublish() && $view->expiresAt !== null
-                        ? __('capell-admin::publish_panel.summary_unpublishes_on', ['date' => $view->expiresAt->translatedFormat('j M Y')])
-                        : __('capell-admin::publish_panel.summary_stays_live')
-                    }}
-                @elseif ($view->isScheduled() && $view->goesLiveAt !== null)
+                @if ($view->isScheduled() && $view->goesLiveAt !== null)
                     {{ __('capell-admin::publish_panel.summary_scheduled', ['date' => $view->goesLiveAt->translatedFormat('j M Y, H:i')]) }}
                 @else
                     {{ __('capell-admin::publish_panel.summary_not_live') }}

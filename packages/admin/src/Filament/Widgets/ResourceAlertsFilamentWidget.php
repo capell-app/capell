@@ -32,7 +32,7 @@ abstract class ResourceAlertsFilamentWidget extends Widget implements CapellFila
     protected string $view = 'capell-admin::components.widgets.alerts';
 
     /** @var int|string|array<string, int|null> */
-    protected int|string|array $columnSpan = ['default' => null];
+    protected int|string|array $columnSpan = 'full';
 
     /**
      * @return Collection<string, MessageData>

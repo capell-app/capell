@@ -145,7 +145,7 @@ class TranslationsRepeater extends RepeaterTabs
                     return null;
                 }
 
-                return 'flag-4x3-' . $language->flag;
+                return $this->flagIcon($language);
             })
             ->contained();
     }
@@ -434,6 +434,15 @@ class TranslationsRepeater extends RepeaterTabs
             ->ordered();
     }
 
+    /**
+     * A language without a flag gets no icon. A renderer given an empty flag may
+     * fall back to the language name, which the tab already shows.
+     */
+    private function flagIcon(Language $language): ?string
+    {
+        return blank($language->flag) ? null : 'flag-4x3-' . $language->flag;
+    }
+
     private function holdsBlocksHtmlCannotKeep(mixed $content): bool
     {
         if (! is_array($content)) {
@@ -677,7 +686,7 @@ class TranslationsRepeater extends RepeaterTabs
                 $items[] = [
                     'id' => $language->id,
                     'label' => $language->name,
-                    'icon' => 'flag-4x3-' . $language->flag,
+                    'icon' => $this->flagIcon($language),
                 ];
             });
 
