@@ -139,10 +139,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private const string SLOT_PRIMARY = 'primary';
 
     /** Left to right in the header: Save draft first, the primary button last. */
-    private const array SAVE_SLOT_ORDER = ['saveAsDraft', 'saveDraft', 'submitPageForReview', 'publish', 'save', 'restore'];
+    private const array SAVE_SLOT_ORDER = ['saveDraft', 'submitPageForReview', 'publish', 'save', 'restore'];
 
     /** The first visible of these is the header's only coloured button. */
-    private const array PRIMARY_PRIORITY = ['restore', 'save', 'publish', 'submitPageForReview', 'saveDraft', 'saveAsDraft'];
+    private const array PRIMARY_PRIORITY = ['restore', 'save', 'publish', 'submitPageForReview', 'saveDraft'];
 
     public static bool $formActionsAreSticky = false;
 
@@ -161,6 +161,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     public ?string $scratchDraftRevision = null;
 
     protected bool $wasSavedInThisRequest = false;
+
+    /** Set while Save draft saves, so the save cannot change the page's publish dates. */
+    protected bool $keepsPublishDates = false;
 
     /** @var list<string> */
     protected $listeners = [
@@ -824,6 +827,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         unset($data['translations']);
 
+        if ($this->keepsPublishDates) {
+            unset($data['visible_from'], $data['visible_until']);
+        }
+
         // Keep stored meta that no field on this form owns (an extension that is not
         // installed, or an import). Keys a field owns stay as the form leaves them, so
         // clearing a field that skips saving when empty still removes its value.
@@ -958,6 +965,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $action->color('gray');
         }
 
+        // One Preview in the header: a package's live preview ("Preview changes")
+        // when it is shown, else Core's "Preview saved draft". Any other goes
+        // under More with the page's own actions.
+        $previews = $slots[self::SLOT_PREVIEW] ?? [];
+        $headerPreview = collect($previews)
+            ->filter(fn (Action|ActionGroup $action): bool => $action instanceof Action && $action->livewire($this)->isVisible())
+            ->sortBy(fn (Action|ActionGroup $action): int => $action instanceof Action && $action->getName() === PreviewDraftPageHeaderAction::getDefaultName() ? 1 : 0)
+            ->first();
+        $slots[self::SLOT_PREVIEW] = $headerPreview === null ? $previews : [$headerPreview];
+        $slots[self::SLOT_MENU_PAGE] = [
+            ...array_values(array_filter($previews, static fn (Action|ActionGroup $action): bool => $action !== $headerPreview && $headerPreview !== null)),
+            ...$slots[self::SLOT_MENU_PAGE] ?? [],
+        ];
+
         $saveSlot = collect($slots[self::SLOT_PRIMARY] ?? [])
             ->filter(fn (Action|ActionGroup $action): bool => $action instanceof Action)
             ->sortBy(fn (Action $action): int => in_array($action->getName(), self::SAVE_SLOT_ORDER, true)
@@ -970,14 +991,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $menu = array_values(array_filter([
-            $slots[self::SLOT_MENU_PAGE] ?? [],
+            $slots[self::SLOT_MENU_PAGE],
             $slots[self::SLOT_MENU_CONTRIBUTED] ?? [],
             $slots[self::SLOT_MENU_DIAGNOSTICS] ?? [],
             $slots[self::SLOT_MENU_DANGER] ?? [],
         ]));
 
         return [
-            ...$slots[self::SLOT_PREVIEW] ?? [],
+            ...$slots[self::SLOT_PREVIEW],
             ...$slots[self::SLOT_ASSISTANT] ?? [],
             ActionGroup::make(array_map(
                 static fn (array $group): ActionGroup => ActionGroup::make($group)->dropdown(false),
@@ -1028,8 +1049,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Grey "Save draft" beside Publish. It saves without making the page live,
-     * so it never appears on a live page. A package's own draft save replaces it.
+     * Grey "Save draft" beside Publish. It saves this page where it is, with no
+     * dialog and no workspace, and never changes its publish dates, so it never
+     * appears on a live page. Content lock, update authorisation, validation and
+     * the impact confirmation apply as to any save. A package that stages edits
+     * elsewhere (a workspace) offers that under More instead.
      */
     protected function saveDraftAction(): Action
     {
@@ -1037,19 +1061,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->label(__('capell-admin::button.save_draft'))
             ->tooltip(__('capell-admin::button.save_as_draft_tooltip'))
             ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() ? ['mod+s'] : null)
-            ->visible(fn (): bool => ($this->isDraftRecord() || $this->isWorkspaceRow())
-                && ! $this->isTrashedRecord()
-                && ! $this->isHeaderActionVisible('saveAsDraft'))
+            ->visible(fn (): bool => ($this->isDraftRecord() || $this->isWorkspaceRow()) && ! $this->isTrashedRecord())
             ->action(function (): void {
-                // A workspace copy is already a draft: save it where it is, so
-                // the draft handler never starts a second workspace for it.
-                if ($this->isWorkspaceRow()) {
+                $this->keepsPublishDates = true;
+
+                try {
                     $this->saveFormOnly(notify: true);
-
-                    return;
+                } finally {
+                    $this->keepsPublishDates = false;
                 }
-
-                $this->saveAsDraft();
             });
     }
 
@@ -1342,7 +1362,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         if ($action->getName() === 'saveAsDraft') {
-            $action->keyBindings(fn (): ?array => $this->isDraftRecord() ? ['mod+s'] : null);
+            // Cmd/Ctrl+S is Core's Save draft, which saves this page in place.
+            $action->keyBindings(null);
         }
 
         return $action;
@@ -1363,9 +1384,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         return match ($action->getName()) {
             'ai-assistant' => self::SLOT_ASSISTANT,
-            // No Save draft button beside Save changes on a live page: a package
-            // that stages live edits elsewhere (a workspace) offers that under More.
-            'saveAsDraft' => $this->isDraftRecord() ? self::SLOT_PRIMARY : self::SLOT_MENU_CONTRIBUTED,
+            // Core's Save draft saves the page in place; a package that stages
+            // edits elsewhere (a workspace) offers that under More.
+            'saveAsDraft' => self::SLOT_MENU_CONTRIBUTED,
             'publish' => self::SLOT_PRIMARY,
             // Submit for review takes Publish's place for people who cannot
             // publish: on a workspace copy that means publishing the workspace.

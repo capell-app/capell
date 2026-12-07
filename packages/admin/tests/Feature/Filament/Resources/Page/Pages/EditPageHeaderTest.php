@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Contracts\Extenders\PagePreviewActionExtender;
 use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
@@ -432,4 +433,22 @@ it('reloads the editor after a version is restored from the drawer', function ()
         ->assertNoRedirect()
         ->dispatch('page-version-restored', pageId: (int) $page->getKey())
         ->assertRedirect(PageResource::getUrl('edit', ['record' => $page]));
+});
+
+it('keeps one Preview in the header, preferring a package live preview, and puts the other under More', function (): void {
+    test()->actingAsAdmin();
+    app()->instance('tests.preview-extender', new readonly class implements PagePreviewActionExtender
+    {
+        /** @return list<Action> */
+        public function actions(): array
+        {
+            return [Action::make('peekPagePreview')->label('Preview changes')];
+        }
+    });
+    app()->tag(['tests.preview-extender'], PagePreviewActionExtender::TAG);
+
+    $component = editorFor(unpublishedPage());
+
+    expect(visibleTopLevelHeaderNames($component))->toBe(['peekPagePreview', 'more', 'saveDraft', 'save'])
+        ->and(moreMenuNames($component))->toContain('previewDraftPage');
 });
