@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Redirects\Tables;
 
+use Capell\Admin\Actions\Redirects\TestRedirectAction;
 use Capell\Admin\Enums\RedirectHitCountBucketEnum;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
@@ -12,43 +13,49 @@ use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\LanguageColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\StatusIconColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
+use Capell\Admin\Filament\Resources\Redirects\Support\RedirectTestNotification;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
 use Capell\Admin\Support\Redirects\RedirectHealthRequestCache;
+use Capell\Admin\Support\Redirects\RedirectSourceUrl;
 use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\RedirectHealthSnapshot;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 class RedirectsTable implements TableConfigurator
 {
     public static function configure(Table $table): Table
     {
-        return $table
+        return ListKit::collapsibleFilters($table, 4)
             ->modifyQueryUsing(
-                fn (Builder $query): Builder => $query->with(['language', 'site', 'pageable', 'redirectHealthSnapshot']),
+                fn (Builder $query): Builder => $query->with(['language', 'site.defaultDomain', 'siteDomain', 'pageable', 'redirectHealthSnapshot']),
             )
             ->defaultSort('created_at', 'desc')
             ->columns(static::getTableColumns())
             ->filters(static::getTableFilters())
-            ->filtersFormColumns(4)
-            ->filtersLayout(FiltersLayout::AboveContent)
             ->recordActions([
+                self::openAction(),
+                self::testAction(),
                 EditAction::make()
                     ->modalHeading(__('capell-admin::generic.edit_redirect'))
                     ->visible(fn (PageUrl $record): bool => $record->is_manual),
@@ -72,6 +79,7 @@ class RedirectsTable implements TableConfigurator
                     ->color('gray'),
             ])
             ->toolbarActions([
+                self::testSelectedAction(),
                 DeleteBulkAction::make()
                     ->authorizeIndividualRecords('delete'),
                 RestoreBulkAction::make()
@@ -81,6 +89,16 @@ class RedirectsTable implements TableConfigurator
             ->emptyStateHeading(__('capell-admin::generic.no_redirects'))
             ->emptyStateDescription(__('capell-admin::generic.no_redirects_description'))
             ->emptyStateIcon('heroicon-o-arrow-path');
+    }
+
+    /**
+     * Narrows health snapshots to those that found a chain or a loop.
+     *
+     * @param  Builder<RedirectHealthSnapshot>  $snapshot
+     */
+    public static function healthProblems(Builder $snapshot): void
+    {
+        $snapshot->where(fn (Builder $problems): Builder => $problems->where('has_chain', true)->orWhere('has_loop', true));
     }
 
     /** @return array<int, mixed> */
@@ -126,6 +144,17 @@ class RedirectsTable implements TableConfigurator
                     'none' => $query->where('hit_count', 0),
                     'any' => $query->where('hit_count', '>', 0),
                     'ten_plus' => $query->where('hit_count', '>=', 10),
+                    default => $query,
+                }),
+            SelectFilter::make('health')
+                ->label(__('capell-admin::redirects.health_filter'))
+                ->options([
+                    'needs_attention' => __('capell-admin::redirects.health_needs_attention'),
+                    'no_problems' => __('capell-admin::redirects.health_no_problems'),
+                ])
+                ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
+                    'needs_attention' => $query->whereHas('redirectHealthSnapshot', self::healthProblems(...)),
+                    'no_problems' => $query->whereHas('redirectHealthSnapshot', fn (Builder $snapshot): Builder => $snapshot->where('has_chain', false)->where('has_loop', false)),
                     default => $query,
                 }),
         ];
@@ -185,6 +214,57 @@ class RedirectsTable implements TableConfigurator
             DateColumn::make('created_at')
                 ->toggleable(isToggledHiddenByDefault: true),
         ];
+    }
+
+    private static function openAction(): Action
+    {
+        return Action::make('open-source')
+            ->label(__('capell-admin::redirects.open'))
+            ->tooltip(__('capell-admin::redirects.open_tooltip'))
+            ->icon('heroicon-o-arrow-top-right-on-square')
+            ->iconButton()
+            ->color('gray')
+            ->url(fn (PageUrl $record): ?string => RedirectSourceUrl::for($record), shouldOpenInNewTab: true)
+            ->hidden(fn (PageUrl $record): bool => $record->trashed() || RedirectSourceUrl::for($record) === null);
+    }
+
+    private static function testAction(): Action
+    {
+        return Action::make('test-redirect')
+            ->label(__('capell-admin::redirects.test'))
+            ->tooltip(__('capell-admin::redirects.test_tooltip'))
+            ->icon('heroicon-o-signal')
+            ->iconButton()
+            ->color('gray')
+            ->authorize(fn (PageUrl $record): bool => Gate::allows('update', $record))
+            ->hidden(fn (PageUrl $record): bool => $record->trashed())
+            ->action(function (PageUrl $record): void {
+                RedirectTestNotification::forResult(TestRedirectAction::run($record))->send();
+            });
+    }
+
+    private static function testSelectedAction(): BulkAction
+    {
+        return BulkAction::make('test-redirects')
+            ->label(__('capell-admin::redirects.test_selected'))
+            ->icon('heroicon-o-signal')
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalIcon('heroicon-o-signal')
+            ->modalDescription(__('capell-admin::redirects.test_selected_modal_description', [
+                'hops' => TestRedirectAction::MAX_HOPS,
+                'limit' => RedirectTestNotification::BULK_LIMIT,
+            ]))
+            ->authorizeIndividualRecords('update')
+            ->action(function (Collection $records): void {
+                $tested = $records->take(RedirectTestNotification::BULK_LIMIT);
+                $results = array_values($tested
+                    ->map(fn (PageUrl $record): array => ['url' => $record->url, 'result' => TestRedirectAction::run($record)])
+                    ->all());
+
+                RedirectTestNotification::forSummary($results, $records->count() - $tested->count())->send();
+            })
+            ->deselectRecordsAfterCompletion();
     }
 
     private static function redirectHealthState(PageUrl $record): string

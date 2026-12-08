@@ -958,6 +958,22 @@
             }
         ]
     },
+    "redirect_hit_days": {
+        "indexes": [
+            "primary",
+            "redirect_hit_days_day_index",
+            "redirect_hit_days_identity_unique"
+        ],
+        "foreign_keys": [
+            {
+                "name": null,
+                "columns": ["page_url_id"],
+                "foreign_schema": "main",
+                "foreign_table": "dbp_page_urls",
+                "foreign_columns": ["id"]
+            }
+        ]
+    },
     "role_has_permissions": {
         "indexes": ["sqlite_autoindex_dbp_role_has_permissions_1"],
         "foreign_keys": [
