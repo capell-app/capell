@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
+use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
+use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Feature\Filament\Components\Fixtures\TranslatedFieldsTestExtender;
@@ -13,8 +15,11 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -189,3 +194,52 @@ it("counts a repeater inside each translation in that language's percentage", fu
     'no questions translated' => [[], false],
     'every question translated' => [[['question' => 'Pryd ydych chi ar agor?']], true],
 ]);
+
+it('builds the fields once per language when they are given as a closure', function (): void {
+    $calls = 0;
+    $extender = new class($calls) implements PageSchemaExtender
+    {
+        public function __construct(private int &$calls) {}
+
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            $tabs[] = Tab::make('Sharing')->schema([
+                TranslatedFields::for('meta')->fields(function (): array {
+                    $this->calls++;
+
+                    return [TextInput::make('share_text')];
+                }),
+            ]);
+
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->forgetInstance(TranslatedFieldsTestExtender::class);
+    app()->bind(TranslatedFieldsTestExtender::class, fn (): PageSchemaExtender => $extender);
+    [$page, $english, $welsh] = translatedFieldsPage();
+
+    translatedFieldsEditor($page)
+        ->assertSeeHtml('data.translations.record-' . $english->getKey() . '.meta.share_text')
+        ->assertSeeHtml('data.translations.record-' . $welsh->getKey() . '.meta.share_text')
+        ->set('data.translations.record-' . $welsh->getKey() . '.meta.share_text', 'Rhannwch yr oriau newydd')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($calls)->toBeGreaterThanOrEqual(2)
+        ->and($welsh->refresh()->meta['share_text'] ?? null)->toBe('Rhannwch yr oriau newydd');
+});
