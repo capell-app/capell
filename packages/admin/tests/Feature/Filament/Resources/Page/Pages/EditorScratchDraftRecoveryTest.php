@@ -364,7 +364,7 @@ it('sends the acknowledged form data with the editor saved event', function (): 
         ->assertDispatched('page-editor-save-acknowledged', fn (string $event, array $params): bool => $params['pageId'] === $page->id && ($params['data']['name'] ?? null) === 'Acknowledged');
 });
 
-it('acknowledges the form when Filament mounts the save-as-draft action', function (): void {
+it('acknowledges the form when Filament mounts the Save draft action', function (): void {
     app()->instance('capell.workspace.page-draft-handler', new class
     {
         public function saveAsDraft(EditPage $page): void {}
@@ -373,7 +373,7 @@ it('acknowledges the form when Filament mounts the save-as-draft action', functi
     $page = Page::factory()->withTranslations()->createOne(['visible_from' => PagePublishSentinel::draftValue()]);
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->set('data.name', 'Draft acknowledgement')
-        ->call('mountAction', 'saveAsDraft')
+        ->call('mountAction', 'saveDraft')
         ->assertDispatched('page-editor-save-acknowledged', fn (string $event, array $params): bool => ($params['data']['name'] ?? null) === 'Draft acknowledgement');
 });
 

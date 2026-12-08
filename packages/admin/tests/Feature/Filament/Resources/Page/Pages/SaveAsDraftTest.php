@@ -197,7 +197,8 @@ it('can save as draft via CreatePageAction modal from the editor', function (): 
     $newData = Page::factory()->make();
     $slug = str($newData->name)->slug()->toString();
 
-    Livewire::test(EditPage::class, ['record' => Page::factory()->site($site)->createOne()->getRouteKey()])
+    // The editor's create action adds a sub-page, so the parent needs the site's translations.
+    Livewire::test(EditPage::class, ['record' => Page::factory()->site($site)->withTranslations()->createOne()->getRouteKey()])
         ->assertSuccessful()
         ->mountAction(TestAction::make(CreatePageAction::class))
         ->set('mountedActions.0.data.translations', [])
@@ -273,7 +274,8 @@ it('shows standard notification when normal create is used instead of draft', fu
     $newData = Page::factory()->make();
     $slug = str($newData->name)->slug()->toString();
 
-    Livewire::test(EditPage::class, ['record' => Page::factory()->site($site)->createOne()->getRouteKey()])
+    // The editor's create action adds a sub-page, so the parent needs the site's translations.
+    Livewire::test(EditPage::class, ['record' => Page::factory()->site($site)->withTranslations()->createOne()->getRouteKey()])
         ->assertSuccessful()
         ->mountAction(TestAction::make(CreatePageAction::class))
         ->set('mountedActions.0.data.translations', [])
@@ -303,7 +305,7 @@ it('shows standard notification when normal create is used instead of draft', fu
     ]);
 });
 
-it('does not offer a duplicate draft save when no workspace draft handler is installed', function (AdminFormActionPositionEnum $position): void {
+it('saves a draft without publishing when no workspace draft handler is installed', function (AdminFormActionPositionEnum $position): void {
     $settings = AdminSettings::instance();
     $settings->form_action_position = $position;
     $settings->save();
@@ -311,23 +313,25 @@ it('does not offer a duplicate draft save when no workspace draft handler is ins
     $page = Page::factory()->withTranslations()->create(['visible_from' => now()->addCentury(), 'visible_until' => null]);
 
     $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionHidden('saveAsDraft')
+        ->assertActionVisible('saveDraft')
+        ->assertActionHasLabel('saveDraft', __('capell-admin::button.save_draft'))
         ->fillForm(['name' => 'Plain draft save'])
-        ->call('save')
+        ->callAction('saveDraft')
         ->assertHasNoFormErrors();
 
     expect($page->refresh()->name)->toBe('Plain draft save')
         ->and($page->isPending())->toBeTrue();
 
     $component = $livewire->instance();
-    $actions = $position === AdminFormActionPositionEnum::AboveForm
-        ? $component->getCachedHeaderActions()
-        : $component->getCachedFormActions();
-    $visibleSaveAsDraft = collect($actions)->filter(fn (Action|ActionGroup $action): bool => $action instanceof Action && $action->getName() === 'saveAsDraft' && $action->isVisible());
-    expect($visibleSaveAsDraft)->toHaveCount(0);
+    $drafts = collect($component->getCachedHeaderActions())
+        ->flatMap(fn (Action|ActionGroup $action): array => $action instanceof ActionGroup ? array_values($action->getFlatActions()) : [$action])
+        ->filter(fn (Action $action): bool => in_array($action->getName(), ['saveDraft', 'saveAsDraft'], true) && $action->isVisible());
+
+    expect($drafts)->toHaveCount(1)
+        ->and(new ReflectionMethod($component, 'getFormActions')->invoke($component))->toBe([]);
 })->with(AdminFormActionPositionEnum::cases());
 
-it('preserves an extension draft action without adding a duplicate', function (bool $grouped): void {
+it('keeps Save draft beside Publish and puts an extension draft action under More', function (bool $grouped): void {
     resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
         zone: AdminZone::PageEditFormActions,
         key: 'tests.workspace.draft',
@@ -339,18 +343,81 @@ it('preserves an extension draft action without adding a duplicate', function (b
     ));
     $page = Page::factory()->withTranslations()->create(['visible_from' => now()->addCentury(), 'visible_until' => null]);
 
-    $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
-    $actions = collect($livewire->instance()->getCachedFormActions())
+    $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionVisible('saveDraft');
+    $component = $livewire->instance();
+    $topLevel = collect($component->getCachedHeaderActions())
+        ->reject(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup)
+        ->map(fn (Action $action): ?string => $action->getName())
+        ->all();
+    $actions = collect($component->getCachedHeaderActions())
         ->flatMap(fn (Action|ActionGroup $action): array => $action instanceof ActionGroup ? array_values($action->getFlatActions()) : [$action])
         ->filter(fn (Action $action): bool => $action->getName() === 'saveAsDraft');
 
-    expect($actions)->toHaveCount(1);
-    expect(expectPresent($actions->first())->getLabel())->toBe('Workspace draft save');
+    expect($actions)->toHaveCount(1)
+        ->and(expectPresent($actions->first())->getLabel())->toBe('Workspace draft save')
+        ->and($topLevel)->toContain('saveDraft')->not->toContain('saveAsDraft')
+        ->and(expectPresent($actions->first())->getKeyBindings())->toBeNull();
 })->with(['direct' => false, 'nested group' => true]);
 
-it('hides the ordinary draft save for a live published page', function (): void {
-    $page = Page::factory()->withTranslations()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+it('saves this page in place from Save draft even with a workspace draft handler installed', function (): void {
+    $handler = new class
+    {
+        /** @var list<string> */
+        public array $calls = [];
+
+        public function saveAsDraft(EditPage $component): void
+        {
+            $this->calls[] = 'saveAsDraft';
+        }
+
+        /** @param array<string, mixed> $location */
+        public function saveAsDraftWithLocation(EditPage $component, array $location): void
+        {
+            $this->calls[] = 'saveAsDraftWithLocation';
+        }
+    };
+    app()->instance('capell.workspace.page-draft-handler', $handler);
+    $visibleFrom = now()->addCentury()->startOfSecond();
+    $page = Page::factory()->withTranslations()->create(['visible_from' => $visibleFrom, 'visible_until' => null]);
+    $pages = Page::query()->withoutGlobalScopes()->count();
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionHidden('saveAsDraft');
+        ->fillForm(['name' => 'Saved in place'])
+        ->callAction('saveDraft')
+        ->assertHasNoFormErrors();
+
+    $page->refresh();
+
+    expect($handler->calls)->toBe([])
+        ->and($page->name)->toBe('Saved in place')
+        ->and($page->visible_from?->toDateTimeString())->toBe($visibleFrom->toDateTimeString())
+        ->and(Page::query()->withoutGlobalScopes()->count())->toBe($pages);
+});
+
+it('never puts a draft save beside Save changes on a live page, leaving a package draft save under More', function (): void {
+    resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
+        zone: AdminZone::PageEditFormActions,
+        key: 'tests.workspace.draft',
+        resolver: static fn (): array => [Action::make('saveAsDraft')->label('Workspace draft save')],
+    ));
+    $page = Page::factory()->withTranslations()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHidden('saveDraft')
+        ->instance();
+
+    assert($component instanceof EditPage);
+
+    $topLevel = collect($component->getCachedHeaderActions())
+        ->reject(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup || ! $action->isVisible())
+        ->map(fn (Action $action): ?string => $action->getName())
+        ->all();
+    $more = collect($component->getCachedHeaderActions())
+        ->filter(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup)
+        ->flatMap(fn (ActionGroup $group): array => array_keys($group->getFlatActions()))
+        ->all();
+
+    expect($topLevel)->not->toContain('saveAsDraft')->not->toContain('saveDraft')
+        ->and($more)->toContain('saveAsDraft');
 });

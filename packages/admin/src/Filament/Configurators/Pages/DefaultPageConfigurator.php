@@ -27,6 +27,7 @@ use Capell\Admin\Filament\Concerns\HasDefaultRelationManagers;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Enums\BlueprintGroupEnum;
@@ -48,6 +49,7 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Override;
+use ReflectionProperty;
 use UnhandledMatchError;
 
 class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelationManagers
@@ -56,6 +58,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     use HasDefaultRelationManagers {
         HasDefaultRelationManagers::relationManagers as protected baseRelationManagers;
     }
+
+    /** Shared with extensions that add their own SEO settings tab. */
+    public const string SEO_SETTINGS_TAB_KEY = 'seo-settings';
 
     protected static ConfiguratorTypeEnumInterface $configuratorType = ConfiguratorTypeEnum::Page;
 
@@ -223,6 +228,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 FixedWidthSidebar::make()
                     ->mainSchema([
                         $this->getTranslationFormSchema($schema),
+                        $this->webAddressSection($schema),
                     ])
                     ->sidebarSchema([
                         $this->publishPanel($schema),
@@ -313,7 +319,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 Tab::make($layoutLabel)
                     ->schema([$layoutSelect]),
             ]),
-            ...$extensionTabs,
+            ...$this->withWebAddressTab($schema, $extensionTabs),
             Tab::make(__('capell-admin::tab.advanced'))
                 ->columns(['default' => 1, '@lg' => 2])
                 ->schema([
@@ -321,6 +327,33 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     ...$this->resolvePageSidebarComponents($schema),
                 ]),
         ];
+    }
+
+    /**
+     * The page's web addresses, one per language, with the same create, edit and
+     * delete actions and authorisation the URLs tab had.
+     */
+    protected function webAddressSection(Schema $schema): Section
+    {
+        // The schema is built before it is bound to the editor in some callers,
+        // so the editor class is read when the section is evaluated.
+        $pageClass = static fn (mixed $livewire): string => $livewire instanceof EditPage ? $livewire::class : EditPage::class;
+
+        return Section::make(__('capell-admin::form.web_address'))
+            ->description(__('capell-admin::form.web_address_description'))
+            ->key('web-address')
+            ->compact()
+            ->columnSpanFull()
+            ->visible(fn (?Model $record, mixed $livewire): bool => $record instanceof Page
+                && UrlsRelationManager::canViewForRecord($record, $pageClass($livewire)))
+            ->schema([
+                Livewire::make(UrlsRelationManager::class, fn (?Model $record, mixed $livewire): array => [
+                    'ownerRecord' => $record,
+                    'pageClass' => $pageClass($livewire),
+                ])
+                    ->key('web-address-urls')
+                    ->columnSpanFull(),
+            ]);
     }
 
     /**
@@ -552,5 +585,53 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             PageTypeEnum::Maintenance->value,
             PageTypeEnum::NotFound->value,
         ], true);
+    }
+
+    /**
+     * Web addresses are managed in the SEO settings tab. An extension's own SEO
+     * settings tab (same key) keeps its content and gains the Web address
+     * section; otherwise Core adds the tab. Every page configurator's tabs go
+     * through this, so no page type loses its web addresses.
+     *
+     * @param  array<int, mixed>  $tabs
+     * @return array<int, mixed>
+     */
+    protected function withWebAddressTab(Schema $schema, array $tabs): array
+    {
+        $webAddress = $this->webAddressSection($schema);
+
+        foreach ($tabs as $tab) {
+            if (! $tab instanceof Tab) {
+                continue;
+            }
+
+            if (! $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY)) {
+                continue;
+            }
+
+            $children = $tab->getDefaultChildComponents();
+
+            if (is_array($children)) {
+                $tab->schema([...$children, $webAddress]);
+
+                return $tabs;
+            }
+        }
+
+        return [
+            ...$tabs,
+            Tab::make(__('capell-admin::tab.seo_settings'))
+                ->key(self::SEO_SETTINGS_TAB_KEY)
+                ->schema([$webAddress]),
+        ];
+    }
+
+    /**
+     * Reads the key a tab was given. getKey() falls back to the state path, which
+     * needs the tab's container, and extension tabs are not in one yet.
+     */
+    private function hasOwnKey(Tab $tab, string $key): bool
+    {
+        return new ReflectionProperty($tab, 'key')->getValue($tab) === $key;
     }
 }

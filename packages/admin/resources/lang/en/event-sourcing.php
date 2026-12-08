@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 return [
     'history_title' => 'Versions',
+    'version_history' => 'Version history',
+    'version_history_description' => 'Every saved change to this page. Restoring an older version adds it as a new change, so you can undo it.',
     'version' => 'Version',
     'summary' => 'Change',
     'type' => 'Type',

@@ -457,6 +457,10 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                         ->success()
                         ->title(__($this->directionFor($record, $activeContentVersion)->doneKey()))
                         ->send();
+
+                    // The page editor reloads on this, so its form holds the
+                    // restored content and a later save cannot write the old back.
+                    $this->dispatch('page-version-restored', pageId: (int) $page->getKey());
                 } catch (RollbackBlocked $rollbackBlocked) {
                     Notification::make()
                         ->danger()

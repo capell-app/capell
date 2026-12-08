@@ -52,12 +52,13 @@ it('shows no recovery card when there is nothing to restore', function (): void 
         ->assertDontSee(__('capell-admin::scratch_drafts.none'));
 });
 
-it('explains that changes are kept as you type just above Save', function (): void {
+it('explains at the end of the form that changes are kept as you type', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSeeInOrder([
-            __('capell-admin::scratch_drafts.none'),
-            __('capell-admin::button.save'),
-        ]);
+    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSee(__('capell-admin::scratch_drafts.none'));
+
+    $editor = $component->instance();
+
+    expect(new ReflectionMethod($editor, 'getFormActions')->invoke($editor))->toBe([]);
 });

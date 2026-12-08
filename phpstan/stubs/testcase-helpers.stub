@@ -47,6 +47,7 @@ namespace Illuminate\Testing {
      * @method string content()
      * @method string getContent()
      * @method $this assertSeeLivewire(class-string $component)
+     * @method $this assertDontSeeLivewire(class-string $component)
      * @method $this assertSuccessful()
      * @method $this assertHeaderContains(string $headerName, string $value)
      * @method $this assertDoesntExist(mixed ...$arguments)

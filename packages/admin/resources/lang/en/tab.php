@@ -6,7 +6,7 @@ return [
     'admin' => 'Admin',
     'advanced' => 'Advanced',
     'assets' => 'Assets',
-    'children' => 'Children',
+    'children' => 'Sub-pages',
     'colors' => 'Colours',
     'content' => 'Content',
     'details' => 'Details',

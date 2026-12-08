@@ -323,7 +323,7 @@ describe('from edit page', function (): void {
 });
 
 describe('from the editor create action', function (): void {
-    it('can create page', function (PageTypeEnum $typeEum): void {
+    it('creates a sub-page of the page being edited', function (PageTypeEnum $typeEum): void {
         Blueprint::factory()->page()->default()->create();
         $type = $typeEum->createPageType();
 
@@ -335,7 +335,10 @@ describe('from the editor create action', function (): void {
 
         $name = 'New page';
 
-        Livewire::test(EditPage::class, ['record' => Page::factory()->site($site)->createOne()->getRouteKey()])
+        // A sub-page needs its parent translated into every language it is created in.
+        $editedPage = Page::factory()->site($site)->withTranslations()->createOne();
+
+        Livewire::test(EditPage::class, ['record' => $editedPage->getRouteKey()])
             ->assertSuccessful()
             ->mountAction(TestAction::make(CreatePageAction::class))
             ->set('mountedActions.0.data.translations', [])
@@ -374,6 +377,8 @@ describe('from the editor create action', function (): void {
             'blueprint_id' => $type->id,
             'layout_id' => $layout->id,
             'site_id' => $site->id,
+            // A home page always sits at the site root.
+            'parent_id' => $typeEum === PageTypeEnum::Home ? null : $editedPage->id,
         ]);
     })
         ->with(PageTypeEnum::cases());

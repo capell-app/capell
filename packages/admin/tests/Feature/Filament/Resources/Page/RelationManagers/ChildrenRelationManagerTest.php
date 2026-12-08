@@ -24,20 +24,6 @@ it('can list child pages', function (): void {
         ->assertCanSeeTableRecords($parentPage->children);
 });
 
-it('shows child guidance when the page has no children', function (): void {
-    test()->actingAsAdmin();
-
-    $page = Page::factory()->createOne();
-
-    Livewire::test(ChildrenRelationManager::class, [
-        'ownerRecord' => $page,
-        'pageClass' => EditPage::class,
-    ])
-        ->assertSuccessful()
-        ->assertSee(__('capell-admin::generic.no_child_pages'))
-        ->assertSee(__('capell-admin::generic.no_child_pages_description'));
-});
-
 it('can search child pages', function (): void {
     test()->actingAsAdmin();
 

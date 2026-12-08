@@ -225,5 +225,20 @@
         </div>
     @endif
 
+    @if ($this->showsVersionHistoryLink())
+        <div class="border-t border-gray-100 px-4 py-2.5 dark:border-white/10">
+            <x-filament::link
+                tag="button"
+                type="button"
+                size="sm"
+                icon="heroicon-m-clock"
+                wire:click="$dispatch('open-version-history')"
+                data-version-history-link
+            >
+                {{ __('capell-admin::event-sourcing.version_history') }}
+            </x-filament::link>
+        </div>
+    @endif
+
     <x-filament-actions::modals />
 </div>
