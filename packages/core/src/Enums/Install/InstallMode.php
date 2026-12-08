@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Core\Enums\Install;
 
+use InvalidArgumentException;
+
 /**
  * How Capell sits in the application. Standalone installs own their admin
  * panel and the Spatie permission tables. Embedded installs add Capell to a
@@ -22,11 +24,26 @@ enum InstallMode: string
         '2026_11_14_000001_grant_publish_page_where_update_page_is_granted',
     ];
 
+    /**
+     * A mistyped mode must not quietly fall back to standalone: that would run
+     * the migrations and syncs that change the host's permission tables.
+     */
     public static function current(): self
     {
         $configured = config('capell.install.mode');
 
-        return is_string($configured) ? self::tryFrom($configured) ?? self::Standalone : self::Standalone;
+        if ($configured === null || $configured === '') {
+            return self::Standalone;
+        }
+
+        $mode = is_string($configured) ? self::tryFrom(strtolower(trim($configured))) : null;
+
+        throw_unless($mode instanceof self, InvalidArgumentException::class, sprintf(
+            'capell.install.mode (CAPELL_INSTALL_MODE) must be "standalone" or "embedded"; it is [%s].',
+            is_scalar($configured) ? (string) $configured : get_debug_type($configured),
+        ));
+
+        return $mode;
     }
 
     public static function isEmbedded(): bool

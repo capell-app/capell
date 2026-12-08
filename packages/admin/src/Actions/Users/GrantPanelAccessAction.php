@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Users;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -26,6 +27,11 @@ final class GrantPanelAccessAction
 
     public function handle(Model $user, ?string $guard = null): void
     {
+        // An embedded install leaves panel access to the host and never writes its roles table.
+        if (InstallMode::isEmbedded()) {
+            return;
+        }
+
         $access = resolve(UserAccess::class);
 
         if (! $user instanceof Authenticatable || ! $access->managesRoles($user)) {

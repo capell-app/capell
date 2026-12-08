@@ -94,16 +94,16 @@ final readonly class EmbeddedUserAccess implements UserAccess
         $global = (clone $assignments)->whereNull('site_id')->exists();
 
         if (! $acrossAllSites) {
-            $active = PermissionTeamContext::activeTeamId();
+            $active = $this->activeSiteId();
 
-            if ($active === null || (int) $active <= 0) {
+            if ($active === null) {
                 return new Collection;
             }
 
-            $holdsActiveSite = $global || (clone $assignments)->where('site_id', (int) $active)->exists();
+            $holdsActiveSite = $global || (clone $assignments)->where('site_id', $active)->exists();
 
-            return $holdsActiveSite && Site::query()->whereKey((int) $active)->exists()
-                ? new Collection([(int) $active])
+            return $holdsActiveSite && Site::query()->whereKey($active)->exists()
+                ? new Collection([$active])
                 : new Collection;
         }
 
@@ -117,9 +117,7 @@ final readonly class EmbeddedUserAccess implements UserAccess
     #[Override]
     public function assign(Authenticatable $user, mixed $role): void
     {
-        $active = PermissionTeamContext::activeTeamId();
-
-        $this->store($user, $role, $active === null ? null : (int) $active);
+        $this->store($user, $role, $this->activeSiteId());
     }
 
     #[Override]
@@ -155,6 +153,8 @@ final readonly class EmbeddedUserAccess implements UserAccess
 
         throw_if($identity === null, InvalidArgumentException::class, 'Only saved user records can be given a Capell role.');
         throw_if(! $template instanceof RoleTemplate, InvalidArgumentException::class, sprintf('[%s] is not a Capell role template. Use one of: %s.', $name ?? get_debug_type($role), implode(', ', array_column(RoleTemplate::cases(), 'value'))));
+        // Developer changes blueprints, layouts, themes and extensions that every site shares.
+        throw_if($template === RoleTemplate::Developer && $siteId !== null, InvalidArgumentException::class, 'The Developer role can only be given on every site.');
 
         RoleAssignment::query()->firstOrCreate([
             'assignable_type' => $identity[0],
@@ -177,16 +177,18 @@ final readonly class EmbeddedUserAccess implements UserAccess
             return [];
         }
 
-        $active = PermissionTeamContext::activeTeamId();
+        $active = $this->activeSiteId();
 
+        // Read the raw values: an unknown value left in the table is skipped, not a failure.
         $values = $assignments
             ->where(static function (Builder $query) use ($active): void {
                 $query->whereNull('site_id');
 
-                if ($active !== null && (int) $active > 0) {
-                    $query->orWhere('site_id', (int) $active);
+                if ($active !== null) {
+                    $query->orWhere('site_id', $active);
                 }
             })
+            ->toBase()
             ->distinct()
             ->pluck('template')
             ->all();
@@ -202,6 +204,18 @@ final readonly class EmbeddedUserAccess implements UserAccess
         }
 
         return $templates;
+    }
+
+    /** The active site's id; a team id that is not a whole number names no Capell site. */
+    private function activeSiteId(): ?int
+    {
+        $active = PermissionTeamContext::activeTeamId();
+
+        if (is_int($active)) {
+            return $active > 0 ? $active : null;
+        }
+
+        return is_string($active) && preg_match('/^[1-9]\d*$/D', $active) === 1 ? (int) $active : null;
     }
 
     /** @return Builder<RoleAssignment>|null */

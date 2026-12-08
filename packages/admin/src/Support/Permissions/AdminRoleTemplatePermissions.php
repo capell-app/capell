@@ -14,7 +14,8 @@ use Override;
  * What each role template may do, as permission names the admin policies check.
  * Editor writes and previews; Publisher also publishes and restores; Site admin
  * also runs the site's navigation, settings and redirects; Developer also changes
- * blueprints, layouts, themes and extensions. Each list is resolved in code, so
+ * blueprints, layouts, themes and extensions on every site, so it can only be
+ * given on every site. Each list is resolved in code, so
  * an embedded install needs no permission tables.
  */
 final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
@@ -32,16 +33,15 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
         };
     }
 
+    /**
+     * Only Capell's own permission names. Resource names such as "Update:Page"
+     * follow the host's Shield pattern and may name the host's own resources, so
+     * the Gate leaves them to the host; Capell's policies ask UserAccess directly.
+     */
     #[Override]
     public function declaredPermissions(): array
     {
-        $names = CapellPermission::names();
-
-        foreach (RoleTemplate::cases() as $template) {
-            array_push($names, ...$this->permissionsFor($template));
-        }
-
-        return array_values(array_unique($names));
+        return array_values(array_unique(CapellPermission::names()));
     }
 
     /** @return list<string> */
@@ -75,7 +75,6 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             ...$this->affixes('Media', ['delete']),
             ...$this->affixes('Navigation', ['create', 'update', 'delete', 'reorder']),
             ...$this->affixes('Site', ['view_any', 'view', 'update']),
-            ...$this->affixes('Theme', ['view_any', 'view', 'update']),
             ...$this->affixes('Redirect', ['view_any', 'view', 'create', 'update', 'delete']),
             CapellPermission::UpdateOwnSite->name(),
             CapellPermission::ManagePageRestrictions->name(),

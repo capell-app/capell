@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
+use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
@@ -77,12 +79,22 @@ it('lets a publisher publish and restore a page but not change site settings', f
         ->and($publisher->can('update', $this->site))->toBeFalse());
 });
 
-it('lets a site admin change its own site and not another', function (): void {
+it('lets a site admin change its own site and not another, with Spatie teams off', function (): void {
+    config(['permission.teams' => false]);
     $other = Site::factory()->createOne();
     $siteAdmin = templateUser(RoleTemplate::SiteAdmin, $this->site);
 
-    onPageSite($this->site, fn (): Expectation => expect($siteAdmin->can('update', $this->site))->toBeTrue());
-    onPageSite($other, fn (): Expectation => expect($siteAdmin->can('update', $other))->toBeFalse());
+    onPageSite($this->site, fn (): Expectation => expect($siteAdmin->can('update', $this->site))->toBeTrue()
+        ->and($siteAdmin->can('update', $other))->toBeFalse()
+        ->and(CapellAbility::allows(ResourceEnum::Theme->permission('update')))->toBeFalse());
+});
+
+it('gives the Developer role only on every site', function (): void {
+    $user = User::factory()->createOne();
+
+    expect(fn () => resolve(UserAccess::class)->assignOnSite($user, $this->site, RoleTemplate::Developer->value))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(RoleAssignment::query()->count())->toBe(0);
 });
 
 it('gives a template on one site nothing on another site', function (): void {
@@ -112,15 +124,44 @@ it('answers Capell permission names through the Gate and leaves host abilities a
     $gate = resolve(Gate::class);
     $gate->define('host.view-invoices', fn (User $user): bool => $user->email === 'owner@example.test');
     EmbeddedAbilityGate::register($gate);
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
     $owner = User::factory()->createOne(['email' => 'owner@example.test']);
+    // The host's own Media and Theme screens use the same permission names as Capell's.
+    $hostRole = Role::findOrCreate('host-media-manager', 'web');
+    $hostRole->givePermissionTo(Permission::findOrCreate(ResourceEnum::Media->permission('update'), 'web'));
+    $hostRole->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission('update'), 'web'));
+
+    $owner->assignRole($hostRole);
     $editor = templateUser(RoleTemplate::Editor, $this->site);
     $developer = templateUser(RoleTemplate::Developer, null);
 
-    onPageSite($this->site, fn (): Expectation => expect($owner->can('host.view-invoices'))->toBeTrue()
-        ->and($editor->can('host.view-invoices'))->toBeFalse()
-        ->and($owner->can(CapellPermission::RevertActivityLog->name()))->toBeFalse()
-        ->and($editor->can(ResourceEnum::Theme->permission('update')))->toBeFalse()
-        ->and($developer->can(ResourceEnum::Theme->permission('update')))->toBeTrue());
+    onPageSite($this->site, function () use ($owner, $editor, $developer): void {
+        expect($owner->can('host.view-invoices'))->toBeTrue()
+            ->and($editor->can('host.view-invoices'))->toBeFalse()
+            // The host's answer for its own permission names is unchanged, either way.
+            ->and($owner->can(ResourceEnum::Media->permission('update')))->toBeTrue()
+            ->and($editor->can(ResourceEnum::Media->permission('update')))->toBeFalse()
+            ->and($developer->can(ResourceEnum::Theme->permission('update')))->toBeFalse()
+            // Capell's own names are Capell's to answer.
+            ->and($owner->can(CapellPermission::RevertActivityLog->name()))->toBeFalse()
+            ->and($editor->can(CapellPermission::PublishPage->name()))->toBeFalse();
+
+        $this->actingAs($owner);
+        expect(CapellAbility::allows(ResourceEnum::Theme->permission('update')))->toBeFalse();
+
+        $this->actingAs($developer);
+        expect(CapellAbility::allows(ResourceEnum::Theme->permission('update')))->toBeTrue();
+    });
+});
+
+it('writes no host role when panel access is granted', function (): void {
+    $user = User::factory()->createOne();
+    $roles = DB::table((string) config('permission.table_names.roles'))->count();
+
+    GrantPanelAccessAction::run($user);
+
+    expect(DB::table((string) config('permission.table_names.roles'))->count())->toBe($roles)
+        ->and($user->roles()->count())->toBe(0);
 });
 
 it('resolves each template to permission names the admin policies check', function (): void {
@@ -132,7 +173,9 @@ it('resolves each template to permission names the admin policies check', functi
         ->and($templates->permissionsFor(RoleTemplate::Publisher))->toContain(CapellPermission::PublishPage->name())
         ->and($templates->permissionsFor(RoleTemplate::SiteAdmin))->not->toContain(ResourceEnum::Blueprint->permission('update'))
         ->and($templates->permissionsFor(RoleTemplate::Developer))->toContain(ResourceEnum::Blueprint->permission('update'))
-        ->and($templates->declaredPermissions())->toContain(CapellPermission::ImpersonateUsers->name());
+        ->and($templates->permissionsFor(RoleTemplate::SiteAdmin))->not->toContain(ResourceEnum::Theme->permission('update'))
+        ->and($templates->declaredPermissions())->toContain(CapellPermission::ImpersonateUsers->name())
+        ->and($templates->declaredPermissions())->not->toContain(ResourceEnum::Page->permission('update'));
 });
 
 it('leaves the host role and permission tables byte-identical when the migrations run', function (): void {

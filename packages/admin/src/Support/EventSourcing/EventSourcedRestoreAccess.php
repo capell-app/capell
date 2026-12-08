@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\EventSourcing;
 
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
@@ -54,7 +55,7 @@ final class EventSourcedRestoreAccess
     {
         $siteId = $owner->getAttribute('site_id');
 
-        if (! config('permission.teams') || blank($siteId)) {
+        if ((! config('permission.teams') && ! InstallMode::isEmbedded()) || blank($siteId)) {
             return $decision();
         }
 

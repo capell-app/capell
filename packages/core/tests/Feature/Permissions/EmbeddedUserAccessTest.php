@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
@@ -15,6 +16,7 @@ use Capell\Core\Support\Permissions\TraitUserAccess;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Auth\Access\Gate as AccessGate;
 use Illuminate\Contracts\Auth\Access\Gate;
+use Illuminate\Support\Facades\DB;
 use Pest\Expectation;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -209,4 +211,48 @@ it('leaves every ability to the host when the install is standalone', function (
     config(['capell.install.mode' => 'standalone']);
 
     expect($gate->forUser(hostUser())->allows('Publish:Page'))->toBeTrue();
+});
+
+it('refuses the Developer role on a single site', function (): void {
+    $site = Site::factory()->create();
+
+    expect(fn () => embeddedAccess()->assignOnSite(hostUser(), $site, RoleTemplate::Developer->value))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(RoleAssignment::query()->count())->toBe(0);
+});
+
+it('reads a mistyped install mode as an error, never as standalone', function (mixed $value, ?InstallMode $expected): void {
+    config(['capell.install.mode' => $value]);
+
+    if (! $expected instanceof InstallMode) {
+        expect(InstallMode::current(...))->toThrow(InvalidArgumentException::class);
+
+        return;
+    }
+
+    expect(InstallMode::current())->toBe($expected);
+})->with([
+    'padded and capitalised' => [' Embedded ', InstallMode::Embedded],
+    'unset' => [null, InstallMode::Standalone],
+    'misspelt' => ['embeded', null],
+    'not a string' => [true, null],
+]);
+
+it('treats a team id that is not a whole number as no Capell site', function (): void {
+    $site = Site::factory()->create(['id' => 5]);
+    $user = hostUser();
+    embeddedAccess()->assignOnSite($user, $site, RoleTemplate::Editor->value);
+
+    PermissionTeamContext::run('5f3c-team', fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse()
+        ->and(embeddedAccess()->assignedSiteIds($user)->all())->toBe([]));
+    PermissionTeamContext::run('5', fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeTrue());
+});
+
+it('skips an unknown role value left in the table instead of failing', function (): void {
+    $site = Site::factory()->create();
+    $user = hostUser();
+    embeddedAccess()->assignOnSite($user, $site, RoleTemplate::Editor->value);
+    DB::table('capell_role_assignments')->insert(['assignable_type' => $user->getMorphClass(), 'assignable_id' => (string) $user->getKey(), 'template' => 'retired', 'site_id' => null]);
+
+    onSite($site, fn (): Expectation => expect(embeddedAccess()->roleNames($user))->toBe(['editor']));
 });
