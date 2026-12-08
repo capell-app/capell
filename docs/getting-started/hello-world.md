@@ -64,6 +64,16 @@ Now open `http://localhost:8000/hello-capell` in a private browser window. It sh
 
 Restoring adds a new version at the top of the list and deletes nothing, so you can also restore the sentence you replaced. Page versions cover the page and its content. They do not replace a [backup](../operations/backups.md) of the database and media.
 
+## 8. Check the install
+
+In the second terminal, run the health check:
+
+```bash
+php artisan capell:doctor
+```
+
+It ends with "All checks passed." or "Checks passed with warnings. The site works; fix the warnings when you can." A warning does not stop you. A failed check is marked with a red cross and ends with "One or more checks failed. See suggestions above." Run the `Fix:` line printed under it, then the health check again.
+
 ## Optional, when you need it
 
 Nothing below is needed to finish this page.
