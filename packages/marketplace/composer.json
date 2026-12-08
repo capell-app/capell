@@ -44,7 +44,7 @@
     },
     "require": {
         "php": "^8.4",
-        "capell-app/admin": "^1.0.91",
+        "capell-app/admin": "^1.0.92",
         "capell-app/core": "^1.0.91",
         "laravel/framework": "^13.0",
         "lorisleiva/laravel-actions": "^2.8",
