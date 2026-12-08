@@ -39,7 +39,7 @@ enum InstallMode: string
         $mode = is_string($configured) ? self::tryFrom(strtolower(trim($configured))) : null;
 
         throw_unless($mode instanceof self, InvalidArgumentException::class, sprintf(
-            'capell.install.mode (CAPELL_INSTALL_MODE) must be "standalone" or "embedded"; it is [%s].',
+            'capell.install.mode (CAPELL_PANEL_MODE) must be "standalone" or "embedded"; it is [%s].',
             is_scalar($configured) ? (string) $configured : get_debug_type($configured),
         ));
 

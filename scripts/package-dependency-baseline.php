@@ -130,7 +130,6 @@ return [
     ],
     'marketplace' => [
         'shadow' => [
-            'bezhansalleh/filament-shield',
             'composer/semver',
             'filament/actions',
             'filament/filament',

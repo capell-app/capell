@@ -291,6 +291,22 @@
         ],
         "foreign_keys": []
     },
+    "capell_role_assignments": {
+        "indexes": [
+            "capell_role_assignments_assignable_index",
+            "capell_role_assignments_identity_unique",
+            "primary"
+        ],
+        "foreign_keys": [
+            {
+                "name": null,
+                "columns": ["site_id"],
+                "foreign_schema": "main",
+                "foreign_table": "sites",
+                "foreign_columns": ["id"]
+            }
+        ]
+    },
     "capell_security_remediation_approvals": {
         "indexes": [
             "capell_security_remediation_approvals_weakness_id_unique",
