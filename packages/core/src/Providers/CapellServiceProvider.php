@@ -67,6 +67,7 @@ use Capell\Core\Console\Commands\PurgeSoftDeletedMediaCommand;
 use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
 use Capell\Core\Console\Commands\ReconcileSitePublicationMilestonesCommand;
 use Capell\Core\Console\Commands\ReleaseExtensionQuarantineCommand;
+use Capell\Core\Console\Commands\RepairLinkedVideoMediaCommand;
 use Capell\Core\Console\Commands\ReplayInboundWebhookEventCommand;
 use Capell\Core\Console\Commands\RestoreBackupCommand;
 use Capell\Core\Console\Commands\RollbackCommand;
@@ -555,6 +556,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             RuntimeRefreshCommand::class,
             ThemeDoctorCommand::class,
             AuditStoredMediaUploadsCommand::class,
+            RepairLinkedVideoMediaCommand::class,
             PurgeSoftDeletedMediaCommand::class,
             PublishComponentsCommand::class,
             PublishMigrationsCommand::class,

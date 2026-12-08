@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Media\Tables\MediaTable;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Translation;
@@ -176,7 +177,6 @@ class EditMedia extends EditRecord
                         ->label(__('capell-admin::media.external_video_url'))
                         ->helperText(__('capell-admin::media.external_video_url_helper'))
                         ->placeholder(__('capell-admin::media.external_video_url_placeholder'))
-                        ->url()
                         ->required()
                         ->maxLength(2048),
                 ]),
@@ -284,6 +284,8 @@ class EditMedia extends EditRecord
         }
 
         $data['external_video_url'] = $this->record->externalVideo()?->url;
+        $data['mime_type'] = MediaDisplay::typeLabel($this->record);
+        $data['file_name'] = MediaDisplay::fileName($this->record);
 
         return $data;
     }
