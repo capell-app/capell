@@ -490,7 +490,7 @@ it('holds the work-first visit panels back while the site is being set up', func
     }
 });
 
-it('shows the work-first visit panels after go-live only once visits are recorded', function (): void {
+it('draws the traffic chart after go-live before any visit is recorded, and holds the other visit panels back until one is', function (): void {
     workFirstFreshInstall();
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
@@ -498,10 +498,9 @@ it('shows the work-first visit panels after go-live only once visits are recorde
     app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available));
     nextDashboardRequest();
 
-    $html = Livewire::test(CapellDashboard::class)
-        ->assertOk()
-        ->assertSee(__('capell-admin::dashboard.analytics_no_visits_yet'))
-        ->html();
+    $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
+
+    expect($html)->toContain(firstRunWidgetMarker(DashboardTrafficChart::class));
 
     foreach ([PageViewsWidget::class, PopularPagesWidget::class, RisingPagesWidget::class] as $visitPanel) {
         expect($html)->not->toContain(firstRunWidgetMarker($visitPanel));
@@ -517,7 +516,7 @@ it('shows the work-first visit panels after go-live only once visits are recorde
     expect($html)->toContain(firstRunWidgetMarker(DashboardTrafficChart::class));
 });
 
-it('keeps the period filter beside the no-visits notice when analytics is connected so a longer period can be chosen', function (): void {
+it('keeps the period filter above the traffic chart when analytics is connected but nothing is recorded, so a longer period can be chosen', function (): void {
     workFirstFreshInstall();
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
@@ -525,12 +524,12 @@ it('keeps the period filter beside the no-visits notice when analytics is connec
     app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available));
     nextDashboardRequest();
 
-    Livewire::test(CapellDashboard::class)
-        ->assertOk()
-        ->assertSeeInOrder([
-            __('capell-admin::dashboard.work_first_analytics_period'),
-            __('capell-admin::dashboard.analytics_no_visits_yet'),
-        ]);
+    $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
+    $period = strpos($html, (string) __('capell-admin::dashboard.work_first_analytics_period'));
+    $chart = strpos($html, firstRunWidgetMarker(DashboardTrafficChart::class));
+
+    expect($period)->toBeInt()->and($chart)->toBeInt()
+        ->and($period < $chart)->toBeTrue('Expected the period, then the traffic chart');
 });
 
 it('puts the period filter directly above the visit panels, after the work panels', function (): void {

@@ -20,7 +20,7 @@ final class DashboardRecentChangesTable extends TableWidget implements CapellFil
 
     protected static string $workFirstSettingsKey = 'recent_changes';
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
     #[Override]
     public static function canView(): bool

@@ -199,7 +199,7 @@ class CapellDashboard extends Dashboard
     public function periodFilterForm(Schema $schema): Schema
     {
         return $schema
-            ->columns(['default' => 1, 'md' => 3, 'xl' => 4])
+            ->columns(1)
             ->live()
             ->statePath('filters')
             ->components([$this->periodSelect()]);
@@ -663,25 +663,37 @@ class CapellDashboard extends Dashboard
         $state = DashboardFilterStateData::fromFilters(is_array($this->filters) ? $this->filters : []);
         $siteId = $this->workFirstEnabled() ? $this->workFirstSiteFilter() : $state->siteId;
         $hasScheduled = $actor !== null && BuildWorkFirstPublishingAction::run($actor, $siteId, $state->language, 14) !== [];
-        $editorial = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget) use ($hasScheduled): bool {
+        $scheduled = array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => $hasScheduled
+            && $this->normalizeWidgetClass($widget) === DashboardScheduledPublishingTable::class
+            && DashboardScheduledPublishingTable::canView()));
+        // Needs approval and Recent changes share one row, half the width each on large screens.
+        $review = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget): bool {
             $class = $this->normalizeWidgetClass($widget);
-            if (! in_array($class, [DashboardScheduledPublishingTable::class, DashboardApprovalsTable::class], true) || ! $class::canView()) {
-                return false;
+            if ($class === DashboardApprovalsTable::class && $class::canView()) {
+                return true;
             }
 
-            return $class !== DashboardScheduledPublishingTable::class || $hasScheduled;
+            return $class === DashboardRecentChangesTable::class;
         }));
-        $audience = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget) use ($actor, $siteId, $state): bool {
+        $hasApprovals = array_any($review, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === DashboardApprovalsTable::class);
+        $showsAudience = $this->analyticsSnapshot()?->isAvailable() ?? false;
+        $audience = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget) use ($actor, $siteId, $state, $showsAudience): bool {
             $class = $this->normalizeWidgetClass($widget);
 
             if ($this->isWorkFirstAnalyticsWidget($widget)) {
                 return $class::canView() && $this->analyticsReportsData();
             }
 
-            return $actor !== null && is_a($class, DashboardAudienceWidget::class, true) && $class::canView()
-                && $class::hasRecordedVisits($actor, $state->period->value, $siteId, $state->language);
+            if ($actor === null || ! is_a($class, DashboardAudienceWidget::class, true) || ! $class::canView()) {
+                return false;
+            }
+
+            // The traffic chart is drawn whenever the source reports, so a quiet period reads as a flat line;
+            // panels that would only list nothing wait until a visit is recorded.
+            return is_a($class, DashboardTrafficChart::class, true)
+                ? $showsAudience
+                : $class::hasRecordedVisits($actor, $state->period->value, $siteId, $state->language);
         }));
-        $recent = array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === DashboardRecentChangesTable::class));
         $other = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget): bool {
             $class = $this->normalizeWidgetClass($widget);
 
@@ -693,13 +705,17 @@ class CapellDashboard extends Dashboard
         return $schema->components([
             ...$this->statusComponents(),
             ...$this->filtersContent(),
-            ...($editorial === [] ? ($hasScheduled ? [] : [Text::make(__('capell-admin::dashboard.scheduled_empty'))->color('gray')->columnSpanFull()]) : [Grid::make(count($editorial) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($editorial))->columnSpanFull()]),
-            ...($recent === [] ? [] : [Grid::make(1)->schema($this->getWidgetsSchemaComponents($recent))->columnSpanFull()]),
+            ...($scheduled === [] ? ($hasScheduled || $hasApprovals ? [] : [Text::make(__('capell-admin::dashboard.scheduled_empty'))->color('gray')->columnSpanFull()]) : [Grid::make(1)->schema($this->getWidgetsSchemaComponents($scheduled))->columnSpanFull()]),
+            ...($review === [] ? [] : [Grid::make(count($review) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($review))->columnSpanFull()]),
             ...($other === [] ? [] : [Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($other))->columnSpanFull()]),
             ...($audience === [] && ! $this->workFirstShowsPerformance() ? [] : [
-                Text::make(__('capell-admin::dashboard.audience_heading'))->columnSpanFull(),
-                ...($this->workFirstEnabled() ? [EmbeddedSchema::make('periodFilterForm')->columnSpanFull()] : []),
-                ...($audience === [] ? [Text::make($this->analyticsNotice())->columnSpanFull()] : [Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($audience))->columnSpanFull()]),
+                Section::make(__('capell-admin::dashboard.audience_heading'))
+                    ->contained(false)
+                    ->afterHeader($this->workFirstEnabled() ? [EmbeddedSchema::make('periodFilterForm')] : [])
+                    ->schema($audience === []
+                        ? [Text::make($this->analyticsNotice())->color('gray')]
+                        : [Grid::make(count($audience) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($audience))])
+                    ->columnSpanFull(),
             ]),
         ]);
     }
@@ -733,7 +749,8 @@ class CapellDashboard extends Dashboard
         return Select::make('date_range')
             ->label($this->periodFilterLabel())
             ->visible(fn (): bool => ! $this->isFirstRun())
-            ->helperText(fn (): ?string => $this->workFirstEnabled() ? (string) __('capell-admin::dashboard.work_first_period_help') : null)
+            // Beside the Audience heading, the select is read as that section's period, so its label is for screen readers only.
+            ->hiddenLabel(fn (): bool => $this->workFirstEnabled())
             ->options(fn (): array => $this->workFirstEnabled() ? [
                 DashboardDateRangeEnum::Today->value => __('capell-admin::dashboard.work_first_period_1'),
                 DashboardDateRangeEnum::ThisWeek->value => __('capell-admin::dashboard.work_first_period_7'),

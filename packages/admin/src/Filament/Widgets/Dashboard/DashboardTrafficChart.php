@@ -25,6 +25,8 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
 
     protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
+    protected ?string $maxHeight = '18rem';
+
     /** @var TrafficComparison|null */
     private ?array $comparison = null;
 
@@ -73,6 +75,10 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
         $comparison = $this->comparison();
         $current = array_sum($comparison['current']);
         $previous = array_sum($comparison['previous']);
+        if ($current === 0 && $previous === 0) {
+            return (string) __('capell-admin::dashboard.traffic_no_visits');
+        }
+
         if ($previous === 0) {
             return (string) __('capell-admin::dashboard.traffic_no_history', ['views' => number_format($current), 'range' => $comparison['previousRange']]);
         }
