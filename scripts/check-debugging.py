@@ -8,7 +8,7 @@ import sys
 DEBUGGING = re.compile(rb'\bdd[ \t]*\(|(?<!->)(?<!::)\bdebug[ \t]*\(|(?<!json\.)\bdump[ \t]*\(|\bray[ \t]*\(|\brd[ \t]*\(|\bdie[ \t]*\(|\bexit[ \t]*\(|\bddRawSql[ \t]*\(|\bvar_dump[ \t]*\(|\bprint_r[ \t]*\(', re.IGNORECASE)
 EXIT = re.compile(rb'\bexit[ \t]*\(', re.IGNORECASE)
 CLI_SCRIPTS = frozenset({
-    'with-lock', 'with-admission', 'check-test-psr4',
+    'with-lock', 'with-admission', 'check-test-psr4', 'build-compatibility-matrix',
     'check-composer-major-constraints', 'check-sibling-floor-constraints', 'check-lang-spelling',
     'check-agent-schema-contract', 'check-composer-local-paths',
     'check-docs-config-keys', 'check-docs-env-vars', 'check-docs-links',
