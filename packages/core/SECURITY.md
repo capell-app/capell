@@ -22,7 +22,7 @@ Include the affected package and version, a short reproduction, the impact, and 
 | Fix for a high-severity vulnerability          | Within 30 days of your report                 |
 | Fix for a medium or low-severity vulnerability | In a normal release, with no published target |
 
-Every target runs from your report; the acknowledgement target runs from our receipt of it. If a fix needs longer, we tell you why before the target passes.
+Fix targets run from your report; the acknowledgement target runs from when we receive it.
 
 ## After a Fix
 
