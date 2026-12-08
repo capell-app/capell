@@ -312,9 +312,17 @@ Each header should appear exactly once, on both a cache `MISS` and a cache `HIT`
 
 ## Keep the queue and scheduler running
 
-These are two separate things and a site needs both. Neither produces an error when
-missing — work simply never happens. Pages appear to publish and then do not update,
-static HTML never regenerates, and marketplace installs sit forever at "queued".
+These are two separate things and a site needs both. Neither produces an error on a
+page when missing: work simply never happens. Pages appear to publish and then do not
+update, static HTML never regenerates, and marketplace installs sit forever at "queued".
+
+Site Health and `php artisan capell:doctor` report both in production. Core's schedule
+records a scheduler heartbeat every five minutes and sends a small heartbeat job to each
+monitored queue; the Scheduler row turns red when no run has been recorded for 15
+minutes, and the Queue worker row turns red when no worker has taken the heartbeat job
+for 15 minutes. Name every queue your workers serve in `CAPELL_HEALTH_QUEUES`
+(comma-separated, either `queue` or `connection:queue`), or leave it empty to monitor
+the default connection's queue.
 
 ### Queue worker
 

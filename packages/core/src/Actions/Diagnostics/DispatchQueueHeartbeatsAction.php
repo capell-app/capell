@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Core\Actions\Diagnostics;
+
+use Capell\Core\Jobs\Diagnostics\RecordQueueHeartbeatJob;
+use Capell\Core\Support\Diagnostics\QueueHeartbeat;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
+
+/**
+ * Puts one heartbeat job on every monitored queue. A sync connection has no
+ * worker to prove, so it is skipped.
+ *
+ * @method static int run()
+ */
+final class DispatchQueueHeartbeatsAction
+{
+    use AsFake;
+    use AsObject;
+
+    public function __construct(private readonly QueueHeartbeat $heartbeat) {}
+
+    /** @return int the number of queues a heartbeat was dispatched to */
+    public function handle(): int
+    {
+        $dispatched = 0;
+
+        foreach ($this->heartbeat->monitoredQueues() as $monitored) {
+            if (QueueHeartbeat::driver($monitored['connection']) === 'sync') {
+                continue;
+            }
+
+            dispatch(new RecordQueueHeartbeatJob($monitored['connection'], $monitored['queue']));
+            $dispatched++;
+        }
+
+        return $dispatched;
+    }
+}
