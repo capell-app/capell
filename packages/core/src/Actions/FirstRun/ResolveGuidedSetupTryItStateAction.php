@@ -28,21 +28,19 @@ final class ResolveGuidedSetupTryItStateAction
     use AsObject;
 
     /**
-     * The page the last step is about: the one setup recorded (the sample page on the developer track,
-     * the home page otherwise), or the home page for a site set up before that was recorded.
+     * The page the last step is about, as setup recorded it when it created the pages: the sample page
+     * on the developer track, the home page otherwise. A site set up before the step existed has none,
+     * so it is never sent back to a step it never had.
      */
     public static function page(Site $site): ?Page
     {
-        if (blank(data_get($site->meta, 'guided_setup.completed_at'))) {
+        $uuid = data_get($site->meta, 'guided_setup.try_it_page_uuid');
+
+        if (! is_string($uuid) || $uuid === '' || blank(data_get($site->meta, 'guided_setup.completed_at'))) {
             return null;
         }
 
-        $uuid = data_get($site->meta, 'guided_setup.try_it_page_uuid');
-        $query = Page::query()->where('site_id', $site->getKey());
-
-        $page = is_string($uuid) && $uuid !== ''
-            ? $query->where('uuid', $uuid)->first()
-            : $query->homePage()->orderBy('id')->first();
+        $page = Page::query()->where('site_id', $site->getKey())->where('uuid', $uuid)->first();
 
         return $page instanceof Page ? $page : null;
     }
@@ -59,9 +57,10 @@ final class ResolveGuidedSetupTryItStateAction
             && self::page($site) instanceof Page;
     }
 
-    public function handle(Site $site, ?Authenticatable $actor = null): GuidedSetupTryItStateData
+    /** @param  Page|null  $page  The step's page when the caller has already looked it up; it is read from the site otherwise. */
+    public function handle(Site $site, ?Authenticatable $actor = null, ?Page $page = null): GuidedSetupTryItStateData
     {
-        $page = self::page($site);
+        $page ??= self::page($site);
 
         if (! $page instanceof Page) {
             return new GuidedSetupTryItStateData;

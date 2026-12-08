@@ -61,6 +61,9 @@ final class ResolveFirstRunStateAction
     /** @var list<string> */
     private const array BUILT_IN_KEYS = ['site', 'homepage', 'logo', 'address'];
 
+    /** @var array<int, bool> */
+    private array $restoredBySite = [];
+
     public function handle(Authenticatable $actor): FirstRunStateData
     {
         [$home, $liveSiteIds] = $this->homeOfSiteBeingSetUp($actor);
@@ -122,23 +125,23 @@ final class ResolveFirstRunStateAction
     }
 
     /**
-     * The home page of the first live site guided setup built whose earlier-version restore is still to do.
-     * Once it is done the list goes, as it does for any other live site.
+     * The home page of the first live site guided setup built whose earlier-version restore is still to do,
+     * within the work-first dashboard's site scope. Once it is done the list goes, as it does for any other
+     * live site. Only sites whose setup recorded the step's page and published are read.
      */
     private function homeOfSiteAwaitingRestore(Authenticatable $actor): ?Page
     {
         $access = SiteAccess::forActor($actor);
+        $scopedSiteId = $this->scopedSiteId($actor);
+        $sites = $access->query(Site::class)->excludingPreview()
+            ->when($scopedSiteId !== null, fn (Builder $query): Builder => $query->whereKey($scopedSiteId))
+            ->whereNotNull('meta->guided_setup->try_it_page_uuid')
+            ->whereNotNull('meta->guided_setup->published_at')
+            ->orderBy('id')
+            ->get();
 
-        foreach ($access->query(Site::class)->excludingPreview()->orderBy('id')->get() as $site) {
-            if (blank(data_get($site->meta, 'guided_setup.completed_at'))) {
-                continue;
-            }
-
-            if (blank(data_get($site->meta, 'guided_setup.published_at'))) {
-                continue;
-            }
-
-            if (ResolveGuidedSetupTryItStateAction::run($site)->restored) {
+        foreach ($sites as $site) {
+            if ($this->restored($site)) {
                 continue;
             }
 
@@ -164,7 +167,21 @@ final class ResolveFirstRunStateAction
         $url = GetEditPageResourceUrlAction::run($page);
         $url .= (str_contains((string) $url, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION;
 
-        return [$this->task('restore', ResolveGuidedSetupTryItStateAction::run($site)->restored, $url)];
+        return [$this->task('restore', $this->restored($site, $page), $url)];
+    }
+
+    /** Whether a person brought an earlier version of the step's page back, read once per site for this render. */
+    private function restored(Site $site, ?Page $page = null): bool
+    {
+        return $this->restoredBySite[(int) $site->getKey()] ??= ResolveGuidedSetupTryItStateAction::make()->handle($site, null, $page)->restored;
+    }
+
+    private function scopedSiteId(Authenticatable $actor): ?int
+    {
+        // Only the work-first dashboard has a site picker, so only its saved scope names a current site.
+        return $actor instanceof Model && config('capell-admin.dashboard.work_first.enabled', false) === true
+            ? resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor)?->siteId
+            : null;
     }
 
     private function siteName(Site $site): ?string
@@ -181,10 +198,7 @@ final class ResolveFirstRunStateAction
     private function homeOfSiteBeingSetUp(Authenticatable $actor): array
     {
         $published = resolve(SitePublicationMilestones::class)->publishedSiteIds();
-        // Only the work-first dashboard has a site picker, so only its saved scope names a current site.
-        $scopedSiteId = $actor instanceof Model && config('capell-admin.dashboard.work_first.enabled', false) === true
-            ? resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor)?->siteId
-            : null;
+        $scopedSiteId = $this->scopedSiteId($actor);
 
         $homes = SiteAccess::forActor($actor)->query(Page::class)->homePage()
             ->when($scopedSiteId !== null, fn (Builder $query): Builder => $query->where('site_id', $scopedSiteId))

@@ -2,9 +2,7 @@
     @if ($created)
         {{-- The last step: publish, change a line, bring the earlier version back. Each row ticks itself from the page's history. --}}
         @php
-            $tryIt = $this->tryItState();
-            $editUrl = $this->tryItEditUrl();
-            $historyUrl = $this->tryItHistoryUrl();
+            $state = $tryIt['state'];
             $rows = [
                 [
                     'key' => 'publish',
@@ -14,10 +12,10 @@
                 ],
                 [
                     'key' => 'edit',
-                    'title' => __('capell-admin::setup.try_it_edit_title', ['page' => $this->tryItPageName()]),
+                    'title' => __('capell-admin::setup.try_it_edit_title', ['page' => $tryIt['pageName']]),
                     'help' => __('capell-admin::setup.try_it_edit_help'),
-                    'done' => $tryIt->edited,
-                    'url' => $editUrl,
+                    'done' => $state->edited,
+                    'url' => $tryIt['editUrl'],
                     'label' => __('capell-admin::setup.try_it_edit_action'),
                     'blocked' => ! $sitePublished ? __('capell-admin::setup.try_it_edit_blocked') : null,
                 ],
@@ -25,10 +23,10 @@
                     'key' => 'restore',
                     'title' => __('capell-admin::setup.try_it_restore_title'),
                     'help' => __('capell-admin::setup.try_it_restore_help'),
-                    'done' => $tryIt->restored,
-                    'url' => $historyUrl,
+                    'done' => $state->restored,
+                    'url' => $tryIt['historyUrl'],
                     'label' => __('capell-admin::setup.try_it_restore_action'),
-                    'blocked' => ! $tryIt->edited ? __('capell-admin::setup.try_it_restore_blocked') : null,
+                    'blocked' => ! $state->edited ? __('capell-admin::setup.try_it_restore_blocked') : null,
                 ],
             ];
         @endphp
@@ -37,7 +35,7 @@
             class="capell-guided-setup-result"
             style="max-width: 48rem"
             aria-live="polite"
-            @unless ($tryIt->complete()) wire:poll.5s @endunless
+            @unless ($state->complete()) wire:poll.5s @endunless
         >
             <x-filament::section
                 :heading="$sitePublished
@@ -123,18 +121,24 @@
                 <x-slot name="footer">
                     <x-filament::actions>
                         @if ($sitePublished)
-                            @if ($tryIt->complete())
+                            @if ($state->complete())
                                 <x-filament::button wire:click="finishTryIt">
                                     {{ __('capell-admin::setup.try_it_finish') }}
                                 </x-filament::button>
                             @else
-                                {{-- Disabled with a reason: the tooltip says what is left, so the button keeps focus for it. --}}
+                                {{-- Disabled, with the reason as visible text so touch and keyboard users read it too. --}}
                                 <x-filament::button
                                     disabled
-                                    :tooltip="__('capell-admin::setup.try_it_finish_disabled')"
+                                    aria-describedby="capell-guided-setup-finish-reason"
                                 >
                                     {{ __('capell-admin::setup.try_it_finish') }}
                                 </x-filament::button>
+                                <p
+                                    id="capell-guided-setup-finish-reason"
+                                    class="text-sm text-gray-500 dark:text-gray-400"
+                                >
+                                    {{ __('capell-admin::setup.try_it_finish_disabled') }}
+                                </p>
                             @endif
 
                             <x-filament::button
@@ -199,8 +203,8 @@
             </label>
         </fieldset>
 
-        @if ($this->isDeveloperTrack())
-            @php($installed = $this->installedSummary())
+        @if ($developer !== null)
+            @php($installed = $developer['installed'])
             <div
                 class="capell-guided-setup-developer"
                 style="display: grid; gap: 1.5rem; max-width: 48rem"
@@ -228,7 +232,7 @@
                         class="text-sm"
                         style="display: grid; gap: 0.5rem"
                     >
-                        @foreach ($this->developerPaths() as $path => $purpose)
+                        @foreach ($developer['paths'] as $path => $purpose)
                             <div>
                                 <dt><code>{{ $path }}</code></dt>
                                 <dd class="text-gray-500 dark:text-gray-400">
@@ -245,7 +249,7 @@
                     <ul
                         style="display: grid; gap: 0.5rem; list-style: none; margin: 0; padding: 0"
                     >
-                        @foreach ($this->developerCommands() as $command)
+                        @foreach ($developer['commands'] as $command)
                             <li
                                 x-data="{ copied: false }"
                                 style="display: flex; gap: 0.5rem; align-items: center; justify-content: space-between"
@@ -273,7 +277,7 @@
                             </li>
                         @endforeach
                     </ul>
-                    @if ($this->siteImporterAvailable())
+                    @if ($developer['importer'])
                         <p class="text-sm text-gray-500 dark:text-gray-400" style="margin-top: 0.5rem">{{ __('capell-admin::setup.developer_import_help') }}</p>
                     @endif
                 </x-filament::section>
@@ -285,7 +289,7 @@
                         class="text-sm"
                         style="display: grid; gap: 0.25rem; list-style: none; margin: 0; padding: 0"
                     >
-                        @foreach ($this->developerLinks() as $label => $url)
+                        @foreach ($developer['links'] as $label => $url)
                             <li>
                                 <x-filament::link
                                     :href="$url"

@@ -26,7 +26,7 @@
                 "name": "Home",
                 "slug": "home",
                 "title": "Welcome",
-                "description": "The home page of a site built in code with Capell.",
+                "description": "The home page of a site that is being built.",
                 "pageType": "home",
                 "order": 0,
                 "url": "/",
@@ -34,7 +34,7 @@
                     {
                         "type": "content",
                         "title": "Welcome",
-                        "content": "<p>This site is being built in code with Capell. Replace this text from the page editor, or render the home page from your own frontend.</p>",
+                        "content": "<p>Welcome. This site is being built, so check back soon.</p>",
                         "order": 0
                     }
                 ]
@@ -43,7 +43,7 @@
                 "name": "Sample page",
                 "slug": "sample-page",
                 "title": "Sample page",
-                "description": "A private page to try editing, publishing and restoring an earlier version.",
+                "description": "A sample page that shows how editor content appears on the site.",
                 "pageType": "default",
                 "order": 1,
                 "url": "/sample-page",
@@ -51,7 +51,7 @@
                     {
                         "type": "content",
                         "title": "Sample page",
-                        "content": "<p>Change this line, save, then open Version history to bring the earlier version back.</p>",
+                        "content": "<p>This page shows how text written in the editor appears on the site. It will be replaced before launch.</p>",
                         "order": 0
                     }
                 ]

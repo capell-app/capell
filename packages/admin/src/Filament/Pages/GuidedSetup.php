@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Pages;
 
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Core\Actions\FirstRun\AttachGuidedSetupLogoAction;
@@ -385,34 +386,10 @@ class GuidedSetup extends FilamentPage
         return GuidedSetupTrack::tryFrom($this->track) === GuidedSetupTrack::Developer;
     }
 
-    /** How far the person has got through the last step, read from the page's history on every render. */
+    /** How far the person has got through the last step, read from the page's history. */
     public function tryItState(): GuidedSetupTryItStateData
     {
         return ResolveGuidedSetupTryItStateAction::run($this->site(), auth()->user());
-    }
-
-    /** The page editor for the page the last step is about, or null when the person cannot open it. */
-    public function tryItEditUrl(): ?string
-    {
-        $page = ResolveGuidedSetupTryItStateAction::page($this->site());
-
-        return $page instanceof Page ? GetEditPageResourceUrlAction::run($page) : null;
-    }
-
-    /** The same editor with its Version history drawer open, where the earlier version is brought back. */
-    public function tryItHistoryUrl(): ?string
-    {
-        $url = $this->tryItEditUrl();
-
-        return $url === null ? null : $url . (str_contains($url, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION;
-    }
-
-    public function tryItPageName(): string
-    {
-        $page = ResolveGuidedSetupTryItStateAction::page($this->site());
-        $name = $page instanceof Page ? trim((string) $page->name) : '';
-
-        return $name !== '' ? $name : (string) __('capell-admin::setup.try_it_page_fallback');
     }
 
     /** Finishing is allowed once every row is done; the button says so until then. */
@@ -442,7 +419,7 @@ class GuidedSetup extends FilamentPage
     public function installedSummary(): array
     {
         $packages = array_values(array_map(strval(...), CapellCore::getPackages()->keys()->all()));
-        $theme = trim((string) $this->site()->theme?->name);
+        $theme = trim((string) $this->site()->loadMissing('theme')->theme?->name);
 
         return [
             'packages' => $packages,
@@ -459,17 +436,18 @@ class GuidedSetup extends FilamentPage
     {
         return [
             'app/Filament/Configurators/Pages' => (string) __('capell-admin::setup.developer_path_configurators'),
-            'packages/my-theme' => (string) __('capell-admin::setup.developer_path_theme'),
+            // capell:make:theme my-theme --local writes the package to packages/<key>-theme.
+            'packages/my-theme-theme' => (string) __('capell-admin::setup.developer_path_theme'),
             'config/capell*.php' => (string) __('capell-admin::setup.developer_path_config'),
         ];
     }
 
     /** @return list<string> the commands to show, as typed at the terminal */
-    public function developerCommands(): array
+    public function developerCommands(bool $withImporter = false): array
     {
         $commands = array_map(static fn (string $command): string => 'php artisan ' . $command, self::DEVELOPER_COMMANDS);
 
-        if ($this->siteImporterAvailable()) {
+        if ($withImporter) {
             $commands[] = 'php artisan ' . self::IMPORT_SITE_COMMAND . ' https://example.com --plan';
         }
 
@@ -731,6 +709,50 @@ class GuidedSetup extends FilamentPage
                 ->color('gray')
                 ->visible(fn (): bool => ! $this->created)
                 ->action(fn () => $this->skip()),
+        ];
+    }
+
+    /**
+     * Everything the view shows, worked out once per render so the Blade template runs no queries:
+     * the last step's rows once pages exist, otherwise the developer screen when that track is chosen.
+     *
+     * @return array<string, mixed>
+     */
+    #[Override]
+    protected function getViewData(): array
+    {
+        if ($this->created) {
+            return ['tryIt' => $this->tryItViewData(), 'developer' => null];
+        }
+
+        if (! $this->isDeveloperTrack()) {
+            return ['tryIt' => null, 'developer' => null];
+        }
+
+        $importer = $this->siteImporterAvailable();
+
+        return ['tryIt' => null, 'developer' => [
+            'installed' => $this->installedSummary(),
+            'paths' => $this->developerPaths(),
+            'commands' => $this->developerCommands($importer),
+            'importer' => $importer,
+            'links' => $this->developerLinks(),
+        ]];
+    }
+
+    /** @return array{state: GuidedSetupTryItStateData, editUrl: string|null, historyUrl: string|null, pageName: string} */
+    private function tryItViewData(): array
+    {
+        $site = $this->site();
+        $page = ResolveGuidedSetupTryItStateAction::page($site);
+        $editUrl = $page instanceof Page && PageResource::canEdit($page) ? GetEditPageResourceUrlAction::run($page) : null;
+        $name = $page instanceof Page ? trim((string) $page->name) : '';
+
+        return [
+            'state' => ResolveGuidedSetupTryItStateAction::make()->handle($site, auth()->user(), $page),
+            'editUrl' => $editUrl,
+            'historyUrl' => $editUrl === null ? null : $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION,
+            'pageName' => $name !== '' ? $name : (string) __('capell-admin::setup.try_it_page_fallback'),
         ];
     }
 

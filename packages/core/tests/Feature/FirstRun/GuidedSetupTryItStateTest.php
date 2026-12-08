@@ -139,3 +139,17 @@ it('makes exactly one private sample page on the developer track, whatever pages
         ->and(collect(BuildGuidedSetupSpecAction::developerSample()->spec['pages'])->pluck('slug')->all())
         ->toBe([BuildGuidedSetupSpecAction::HOME_SLUG, BuildGuidedSetupSpecAction::DEVELOPER_SAMPLE_SLUG]);
 });
+
+it('never reopens the step for a site set up and published before the step existed', function (): void {
+    $person = test()->createUserWithRole('super_admin');
+    $site = tryItSite();
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData('service-business', 'Hartley Bookings', pageSlugs: ['about']), $site);
+    PublishGuidedSetupSiteAction::run($site->refresh(), $person);
+    $meta = $site->refresh()->meta;
+    data_forget($meta, 'guided_setup.try_it_page_uuid');
+    $site->forceFill(['meta' => $meta])->save();
+
+    expect(ResolveGuidedSetupTryItStateAction::page($site))->toBeNull()
+        ->and(ResolveGuidedSetupTryItStateAction::isOpen($site))->toBeFalse()
+        ->and(ResolveGuidedSetupStateAction::make()->awaitingTryIt($person))->toBeNull();
+});
