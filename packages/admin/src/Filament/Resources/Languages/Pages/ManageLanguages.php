@@ -54,7 +54,7 @@ class ManageLanguages extends ManageRecords implements ValidatesDelete
     #[Override]
     protected function getActions(): array
     {
-        return $this->prependImportHeaderAction([
+        return $this->primaryWithImportInOverflow(
             CreateAction::make()
                 ->modalDescription(__('capell-admin::generic.create_language_info'))
                 ->after(function (self $livewire, array $data, Language $record, CreateAction $action): void {
@@ -76,7 +76,7 @@ class ManageLanguages extends ManageRecords implements ValidatesDelete
                         });
                     }
                 }),
-            ExportTranslationsAction::make(),
-        ]);
+            [ExportTranslationsAction::make()],
+        );
     }
 }

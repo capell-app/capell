@@ -136,6 +136,39 @@ it('renders site health diagnostics for authorized admins', function (): void {
         ->assertSee(__('capell-admin::generic.site_health_environment'));
 });
 
+it('lists failing checks first with a Fix it link and counts every check', function (): void {
+    grantSiteHealthPageAccess();
+    fakeOptimizerRuntimeProcesses();
+    Site::factory()->createOne();
+
+    app()->bind('tests.site-health-fix-extender', fn (): SiteHealthReportExtender => new class implements SiteHealthReportExtender
+    {
+        /** @return list<DiagnosticSectionData> */
+        public function sections(): array
+        {
+            return [new DiagnosticSectionData('Mail', [
+                new DiagnosticCheckData(status: 'green', label: 'Mail transport', detail: 'Mail is sending'),
+                new DiagnosticCheckData(status: 'amber', label: 'Mail from address', detail: 'Uses the default sender'),
+                new DiagnosticCheckData(status: 'red', label: 'Mail queue', detail: 'Mail jobs are failing', remediation: 'Restart the queue worker', fixUrl: 'https://example.test/admin/settings'),
+            ])];
+        }
+    });
+    app()->tag('tests.site-health-fix-extender', SiteHealthReportExtender::TAG);
+
+    $page = Livewire::test(SiteHealthPage::class)
+        ->assertSuccessful()
+        ->assertSeeInOrder(['Mail queue', 'Mail from address'])
+        ->assertSee('Fix it')
+        ->assertSee('https://example.test/admin/settings')
+        ->assertSee('Mail transport');
+
+    $summary = collect($page->instance()->summary())->pluck('value', 'label');
+
+    expect($summary[__('capell-admin::list_kit.health.failing')])->toBeGreaterThanOrEqual(1)
+        ->and($summary[__('capell-admin::list_kit.health.warnings')])->toBeGreaterThanOrEqual(1)
+        ->and($summary[__('capell-admin::list_kit.health.passing')])->toBeGreaterThanOrEqual(1);
+});
+
 it('shows setup guidance when no sites are available for health checks', function (): void {
     grantSiteHealthPageAccess();
     fakeOptimizerRuntimeProcesses();
