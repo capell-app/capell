@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Redirects\Pages;
 
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Exports\RedirectExporter;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
@@ -22,6 +23,7 @@ use Override;
 class ManageRedirects extends ManageRecords
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
 
     /** @return class-string<RedirectResource> */
     #[Override]
@@ -111,12 +113,14 @@ class ManageRedirects extends ManageRecords
     #[Override]
     protected function getActions(): array
     {
-        return ListKit::primaryWithOverflow($this->createAction(), $this->prependImportHeaderAction([
+        // Create stays the one visible button; HasPrimaryHeaderAction puts the rest in the Actions menu.
+        return $this->prependImportHeaderAction([
+            $this->createAction(),
             ExportAction::make()
                 ->authorize(fn (): bool => Gate::allows('export', RedirectResource::getModel()))
                 ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export)
                 ->exporter(RedirectExporter::class),
-        ]));
+        ]);
     }
 
     /**

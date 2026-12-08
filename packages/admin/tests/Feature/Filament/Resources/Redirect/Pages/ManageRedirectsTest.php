@@ -291,7 +291,7 @@ it('renders tile counts on the list page and each tile opens the list showing th
 
     $html = Livewire::test(ManageRedirects::class)
         ->assertSuccessful()
-        ->assertSeeText(__('capell-admin::list_kit.more_actions'))
+        ->assertSeeText(__('filament-actions::group.trigger.label'))
         ->html();
 
     expect(RenderedListKitTiles::counts($html))->toBe([
