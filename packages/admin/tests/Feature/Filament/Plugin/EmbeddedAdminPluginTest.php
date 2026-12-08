@@ -14,6 +14,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Contracts\Permissions\UserAccess;
@@ -149,6 +150,22 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
 
         $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertDontSee('data-capell-site-switcher', false);
         $this->get(PageResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertSee('data-capell-site-switcher', false);
+    }
+
+    /** The checklist a host may add to its dashboard answers to the role templates, not the standalone role names. */
+    public function test_role_gated_capell_widgets_answer_to_role_templates(): void
+    {
+        $canSee = function (?RoleTemplate $template): bool {
+            $this->actingAs($this->hostUser($template));
+
+            return FirstRunChecklistFilamentWidget::canViewCheck();
+        };
+
+        $this->assertTrue($canSee(RoleTemplate::SiteAdmin));
+        $this->assertTrue($canSee(RoleTemplate::Publisher));
+        $this->assertTrue($canSee(RoleTemplate::Editor));
+        $this->assertFalse($canSee(RoleTemplate::Developer));
+        $this->assertFalse($canSee(null));
     }
 
     public function test_the_capell_group_is_named_by_the_host_then_by_config_then_content(): void
