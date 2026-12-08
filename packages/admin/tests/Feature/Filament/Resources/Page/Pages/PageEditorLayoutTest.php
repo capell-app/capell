@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
@@ -129,7 +130,7 @@ it('keeps the layout select but hides an extension layout editor while no layout
         ->assertDontSeeText('Extension layout editor');
 });
 
-it('opens an extension tab inside Advanced instead of adding it to the tab row, and still saves its fields', function (): void {
+it('shows an extension tab as a section inside Advanced instead of adding it to the tab row, and still saves its fields', function (): void {
     $extender = new class implements PageSchemaExtender
     {
         public function extendRelationManagers(Model $record, array $relationManagers): array
@@ -172,10 +173,17 @@ it('opens an extension tab inside Advanced instead of adding it to the tab row, 
         ->values();
     $mainRow = $tabRows->first(static fn (array $labels): bool => in_array(__('capell-admin::tab.advanced'), $labels, true));
 
+    $advancedSections = collect($editor->instance()->getSchema('form')->getFlatComponents(withHidden: true))
+        ->filter(static fn (mixed $component): bool => $component instanceof Section && $component->getContainer()->getParentComponent() instanceof Tab
+            && $component->getContainer()->getParentComponent()->getLabel() === __('capell-admin::tab.advanced'))
+        ->map(static fn (Section $section): mixed => $section->getHeading())
+        ->values()
+        ->all();
+
     expect($mainRow)
-        ->toContain(__('capell-admin::tab.content'), __('capell-admin::tab.layout'))
-        ->not->toContain('Extension extras')
-        ->and($tabRows)->toContain([__('capell-admin::tab.page_settings'), 'Extension extras']);
+        ->toBe([__('capell-admin::tab.content'), __('capell-admin::tab.layout'), __('capell-admin::tab.seo_settings'), __('capell-admin::tab.advanced')])
+        ->and($tabRows)->toHaveCount(2)
+        ->and($advancedSections)->toContain('Extension extras');
 
     $editor->fillForm(['meta' => ['extension_extras' => ['note' => 'Kept']]])
         ->call('save')

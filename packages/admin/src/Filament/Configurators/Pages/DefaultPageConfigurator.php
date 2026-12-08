@@ -317,8 +317,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         }
 
         // The tab row keeps Content, Layout, SEO settings and Advanced. Any
-        // other tab an extension adds (hero, navigation, campaign, critical
-        // CSS) opens inside Advanced, beside the page's own advanced settings.
+        // other tab an extension adds (navigation, campaign, critical CSS)
+        // becomes a collapsible section in Advanced, below the page's own settings.
         $mainTabs = [];
         $advancedTabs = [];
 
@@ -343,24 +343,12 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     ->schema([$layoutSelect]),
             ]),
             ...$mainTabs,
-            $advancedTabs === []
-                ? Tab::make(__('capell-admin::tab.advanced'))
-                    ->columns(['default' => 1, '@lg' => 2])
-                    ->schema($advancedSettings)
-                : Tab::make(__('capell-admin::tab.advanced'))
-                    ->schema([
-                        // Unkeyed, so fields keep the component keys they have in a tab of their own.
-                        Tabs::make()
-                            ->contained(false)
-                            ->vertical()
-                            ->columnSpanFull()
-                            ->tabs([
-                                Tab::make(__('capell-admin::tab.page_settings'))
-                                    ->columns(['default' => 1, '@lg' => 2])
-                                    ->schema($advancedSettings),
-                                ...$advancedTabs,
-                            ]),
-                    ]),
+            Tab::make(__('capell-admin::tab.advanced'))
+                ->columns(['default' => 1, '@lg' => 2])
+                ->schema([
+                    ...$advancedSettings,
+                    ...array_map($this->advancedSection(...), $advancedTabs),
+                ]),
         ];
     }
 
@@ -668,5 +656,34 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     private function hasOwnKey(Tab $tab, string $key): bool
     {
         return new ReflectionProperty($tab, 'key')->getValue($tab) === $key;
+    }
+
+    /**
+     * An extension tab as a section with the same fields, state path, columns,
+     * icon and visibility. A tab's generated key is not carried over: it is
+     * not inherited by the tab's fields, so their keys stay the same.
+     */
+    private function advancedSection(Tab $tab): Section
+    {
+        $children = $tab->getDefaultChildComponents();
+
+        $section = Section::make($tab->getLabel())
+            ->collapsible()
+            ->collapsed()
+            ->compact()
+            ->columnSpanFull()
+            ->schema(is_array($children) ? $children : []);
+
+        foreach (['statePath', 'columns', 'icon', 'isHidden', 'isVisible'] as $property) {
+            new ReflectionProperty($section, $property)->setValue($section, new ReflectionProperty($tab, $property)->getValue($tab));
+        }
+
+        $key = new ReflectionProperty($tab, 'key')->getValue($tab);
+
+        if (is_string($key)) {
+            $section->key($key, isInheritable: new ReflectionProperty($tab, 'isKeyInheritable')->getValue($tab));
+        }
+
+        return $section;
     }
 }

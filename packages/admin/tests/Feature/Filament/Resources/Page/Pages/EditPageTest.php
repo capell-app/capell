@@ -224,7 +224,7 @@ it('enables Filament unsaved changes alerts for admin editing', function (): voi
     expect(FilamentPanels::get('admin')->hasUnsavedChangesAlerts())->toBeTrue();
 });
 
-it('shows Sub-pages and Siblings under the page editor only when the page has them', function (): void {
+it('always shows Sub-pages under the page editor, and Siblings whenever the page has a parent', function (): void {
     $page = Page::factory()->createOne();
     $editor = static function (Page $record): EditPage {
         $component = Livewire::test(EditPage::class, ['record' => $record->getRouteKey()])->instance();
@@ -234,26 +234,29 @@ it('shows Sub-pages and Siblings under the page editor only when the page has th
     };
 
     expect($editor($page)->getRelationManagers())
+        ->toContain(ChildrenRelationManager::class)
         ->not->toContain(ActivityHistoryRelationManager::class)
         ->not->toContain(EventSourcedHistoryRelationManager::class)
         ->not->toContain(UrlsRelationManager::class)
         ->not->toContain(SiblingsRelationManager::class)
-        ->not->toContain(ChildrenRelationManager::class);
+        ->and(ChildrenRelationManager::getTitle($page, EditPage::class))->toBe('Sub-pages');
 
-    $firstChild = Page::factory()->parent($page)->createOne();
+    // An only child still gets Siblings, so it can see where it sits.
+    $child = Page::factory()->parent($page)->createOne();
 
-    expect(array_values(array_filter(
-        $editor($page)->getRelationManagers(),
-        static fn (mixed $relationManager): bool => $relationManager === ChildrenRelationManager::class,
-    )))->toHaveCount(1)
-        ->and(ChildrenRelationManager::getTitle($page, EditPage::class))->toBe(__('capell-admin::tab.children'))
-        ->and(__('capell-admin::tab.children'))->toBe('Sub-pages')
-        // An only child has no siblings: the page itself does not count.
-        ->and($editor($firstChild)->getRelationManagers())->not->toContain(SiblingsRelationManager::class);
+    expect($editor($child)->getRelationManagers())
+        ->toContain(ChildrenRelationManager::class)
+        ->toContain(SiblingsRelationManager::class);
+});
 
-    Page::factory()->parent($page)->createOne();
+it('offers Add sub-page in the empty Sub-pages table, opening the editor create action under this page', function (): void {
+    $page = Page::factory()->createOne();
 
-    expect($editor($firstChild)->getRelationManagers())->toContain(SiblingsRelationManager::class);
+    Livewire::test(ChildrenRelationManager::class, ['ownerRecord' => $page, 'pageClass' => EditPage::class])
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::generic.no_child_pages'))
+        ->assertSee(__('capell-admin::button.add_sub_page'))
+        ->assertSeeHtml("mountAction('create', { parent_id: " . $page->getKey() . ' })');
 });
 
 it('renders the typed Blocks page-body editor for a page-level content structure override', function (): void {
