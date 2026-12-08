@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Actions;
 
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Marketplace\MarketplaceAssetUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -206,11 +207,11 @@ final class MarketplaceConnectionFormModel
             return true;
         }
 
-        if ($user?->can(MarketplacePermission::ViewExtensionsPage->value) ?? false) {
+        if (CapellAbility::allowsFor($user, MarketplacePermission::ViewExtensionsPage->value)) {
             return true;
         }
 
-        return $user?->can(MarketplacePermission::ViewMarketplacePage->value) ?? false;
+        return CapellAbility::allowsFor($user, MarketplacePermission::ViewMarketplacePage->value);
     }
 
     public function canManageConnectionActions(): bool

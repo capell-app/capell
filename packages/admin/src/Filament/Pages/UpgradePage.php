@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Actions\CheckForUpdatesAction;
 use Capell\Admin\Actions\Upgrade\BuildUpgradeSummaryAction;
 use Capell\Admin\Actions\Upgrade\QueueCapellUpgradeAction;
@@ -14,6 +13,7 @@ use Capell\Admin\Data\Upgrade\UpgradeAdvisorySnapshotData;
 use Capell\Admin\Data\Upgrade\UpgradeNoticeData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Core\Actions\Upgrade\BuildUpgradeReadinessReportAction;
 use Capell\Core\Data\Upgrade\UpgradeReadinessReportData;
 use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
@@ -41,7 +41,7 @@ use UnitEnum;
  */
 class UpgradePage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     private const string UPDATE_NOTICE_DISMISSALS_TABLE = 'marketplace_update_notice_dismissals';
 

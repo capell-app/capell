@@ -1,6 +1,6 @@
 # How Capell Works
 
-> **Learn Capell · Stage 5 of 8 · about 10 min** · Previous: [Create your first page](create-your-first-page.md) · [All stages](capell-learn.md) · Next: [Build a page](building-pages.md)
+> **Learn Capell · Stage 4 of 6 · about 10 min** · Previous: [Your first session](first-session.md) · [All stages](capell-learn.md) · Next: [Build a page](building-pages.md)
 
 Capell keeps reusable page structure separate from the content editors put into it. Layouts (and, with the optional Layout Builder package, approved widgets) compose complex pages, while translated content remains data rather than presentation code; developers can change a shared structure once and editors can continue assembling pages from the permitted pieces.
 
@@ -300,7 +300,7 @@ Blueprints affect editor fields, frontend components, widgets, layouts, cache be
 
 ## Next steps
 
-- [Build a page](building-pages.md) (Learn Capell stage 6) chooses how pages are composed.
+- [Build a page](building-pages.md) (Learn Capell stage 5) chooses how pages are composed.
 
 Dive deeper (optional):
 

@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Agent;
 
 use Capell\Admin\Data\Agent\AgentAdminToolInvocationData;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -72,7 +73,7 @@ final class AgentAdminAuthorization
         try {
             $this->site($user, $siteId);
 
-            return Gate::forUser($user)->allows(ResourceEnum::Page->permission('update'));
+            return CapellAbility::allowsFor($user, ResourceEnum::Page->permission('update'));
         } catch (ModelNotFoundException|AuthorizationException) {
             return false;
         }
@@ -109,7 +110,7 @@ final class AgentAdminAuthorization
         try {
             $this->site($user, $siteId);
 
-            return Gate::forUser($user)->allows(ResourceEnum::Blueprint->permission('view_any'));
+            return CapellAbility::allowsFor($user, ResourceEnum::Blueprint->permission('view_any'));
         } catch (ModelNotFoundException|AuthorizationException) {
             return false;
         }

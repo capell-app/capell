@@ -10,6 +10,14 @@ use Spatie\Permission\PermissionRegistrar;
 
 final class PermissionTeamContext
 {
+    /** The site whose permissions apply right now; null outside any site. */
+    public static function activeTeamId(): int|string|null
+    {
+        $teamId = resolve(PermissionRegistrar::class)->getPermissionsTeamId();
+
+        return is_int($teamId) || is_string($teamId) ? $teamId : null;
+    }
+
     /**
      * Loaded Eloquent relations are independent of Spatie's permission cache.
      * Refresh at entry for every authorisation computation. Relations loaded in

@@ -6,10 +6,10 @@ namespace Capell\Admin\Filament\Pages\Reports;
 
 use BackedEnum;
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Contracts\Reports\BuildsReportSnapshot;
 use Capell\Admin\Contracts\Reports\CapellReportPage;
 use Capell\Admin\Data\Reports\ReportSnapshotData;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\HasCapellReportPage;
 use Filament\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
@@ -17,8 +17,8 @@ use Override;
 
 abstract class AbstractReportPage extends Page implements CapellReportPage
 {
+    use HasCapellPageShield;
     use HasCapellReportPage;
-    use HasPageShield;
 
     protected static string|BackedEnum|null $navigationIcon = null;
 

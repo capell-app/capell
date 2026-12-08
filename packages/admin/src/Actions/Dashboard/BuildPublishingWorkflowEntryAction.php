@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions\Dashboard;
 use Capell\Admin\Actions\Publishing\BuildPublishReadinessAction;
 use Capell\Admin\Data\Dashboard\PublishingWorkflowEntryData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\Extensions\ContributesWorkflowAttention;
 use Capell\Core\Data\Manifest\ExtensionContributionData;
 use Capell\Core\Data\Workflow\WorkflowAttentionItemData;
@@ -67,7 +68,7 @@ final class BuildPublishingWorkflowEntryAction
                 : null;
             $permission ??= $this->metadataString($contribution, 'permission');
 
-            if ($permission !== null && $user?->can($permission) !== true) {
+            if ($permission !== null && ! CapellAbility::allowsFor($user, $permission)) {
                 continue;
             }
 

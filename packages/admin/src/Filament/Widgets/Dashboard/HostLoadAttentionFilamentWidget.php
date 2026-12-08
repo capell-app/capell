@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard;
 
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\HostMonitor\AssessHostLoadAction;
 use Capell\Core\Data\Diagnostics\HostAssessmentData;
 use Capell\Core\Support\HostMonitor\HostMonitorStore;
@@ -29,7 +30,7 @@ final class HostLoadAttentionFilamentWidget extends Widget implements CapellFila
     public static function canView(): bool
     {
         return config('capell.health.host.enabled', true) === true
-            && (auth()->user()?->can('View:SiteHealthPage') ?? false)
+            && CapellAbility::allows('View:SiteHealthPage')
             && self::assessments() !== [];
     }
 

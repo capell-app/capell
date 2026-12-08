@@ -10,6 +10,7 @@ use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Capell\Admin\Data\Dashboard\DashboardAlertSignalData;
 use Capell\Admin\Enums\DashboardAlertStateEnum;
 use Capell\Admin\Filament\Pages\UpgradePage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Override;
@@ -23,7 +24,7 @@ final class UpdatesDashboardAlertContributor implements DashboardAlertContributo
     #[Override]
     public function alerts(Authenticatable $actor, ?int $siteId): array
     {
-        if (! $actor instanceof Authorizable || ! $actor->can('View:UpgradePage')) {
+        if (! $actor instanceof Authorizable || ! CapellAbility::allowsFor($actor, 'View:UpgradePage')) {
             return [];
         }
 

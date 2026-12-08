@@ -12,6 +12,7 @@ use Capell\Admin\Support\Extensions\ComposerDriftClassifier;
 use Capell\Admin\Support\Extensions\ComposerDriftMetadata;
 use Capell\Admin\Support\Extensions\ExtensionAssetUrl;
 use Capell\Admin\Support\Extensions\ExtensionOperationsRequestCache;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\ResolveExtensionRuntimeGateAction;
 use Capell\Core\Data\ExtensionRuntimeGateData;
 use Capell\Core\Data\Manifest\ExtensionContributionData;
@@ -388,7 +389,7 @@ final class BuildExtensionOperationsSummaryAction
     {
         $permission = $contribution->metadata['permission'] ?? null;
 
-        if (is_string($permission) && $permission !== '' && auth()->user()?->can($permission) !== true) {
+        if (is_string($permission) && $permission !== '' && ! CapellAbility::allows($permission)) {
             return null;
         }
 

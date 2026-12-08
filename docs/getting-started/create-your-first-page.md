@@ -1,6 +1,6 @@
 # Create your first page
 
-> **Learn Capell · Stage 4 of 8 · about 20 min** · Previous: [Your first session](first-session.md) · [All stages](capell-learn.md) · Next: [How Capell works](how-capell-works.md#the-core-model)
+> **Learn Capell · Optional reading after stage 2** · [Hello world](hello-world.md) · [All stages](capell-learn.md) · Next: [How Capell works](how-capell-works.md#the-core-model)
 
 Create a useful About or Contact page, save a draft, check it, then publish it. Start after a successful install, with an account that can log in to `/admin`. The expected result is your new content at the page’s canonical public URL, visible to a visitor who is not signed in.
 
@@ -223,7 +223,7 @@ That order keeps the learning curve sane: create pages first, add structured blo
 
 ## Next steps
 
-- [How Capell works](how-capell-works.md#the-core-model) (Learn Capell stage 5) explains the Site, Page, URL, Blueprint, Layout and Theme behind the page you just published.
+- [How Capell works](how-capell-works.md#the-core-model) (Learn Capell stage 4) explains the Site, Page, URL, Blueprint, Layout and Theme behind the page you just published.
 
 Dive deeper (optional):
 

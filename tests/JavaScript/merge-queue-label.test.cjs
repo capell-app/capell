@@ -28,10 +28,34 @@ const pr = (number, extra = {}) => ({
     ...extra,
 })
 
+// What GitHub reports for the gate: a skipped run leaves one bare "Fast PR gate" check and no shards.
+const gateRuns = (state) =>
+    ({
+        pass: [1, 2, 3].map((n) => ({
+            name: `Fast PR gate / Test - L13.* - shard ${n}/3`,
+            conclusion: 'success',
+        })),
+        skipped: [{ name: 'Fast PR gate', conclusion: 'skipped' }],
+        cancelled: [
+            {
+                name: 'Fast PR gate / Test - L13.* - shard 1/3',
+                conclusion: 'cancelled',
+            },
+        ],
+        running: [
+            {
+                name: 'Fast PR gate / Test - L13.* - shard 1/3',
+                conclusion: null,
+            },
+        ],
+        none: [],
+    })[state]
+
 async function run(pulls, options = {}) {
     const calls = []
     const notices = []
     const warnings = []
+    const comments = (options.priorComments || []).map((body) => [0, body])
     const byNumber = new Map(
         pulls.map((candidate) => [candidate.number, candidate]),
     )
@@ -73,10 +97,38 @@ async function run(pulls, options = {}) {
                 get: async ({ pull_number }) => ({
                     data: byNumber.get(pull_number),
                 }),
+                listFiles: 'listFiles',
+            },
+            repos: {
+                getContent: async () => ({
+                    data: {
+                        content: fs
+                            .readFileSync('.github/workflows/test-full.yml')
+                            .toString('base64'),
+                    },
+                }),
+            },
+            checks: { listForRef: 'listForRef' },
+            issues: {
+                listComments: 'listComments',
+                createComment: async ({ issue_number, body }) =>
+                    comments.push([issue_number, body]),
             },
         },
-        paginate: async () =>
-            pulls.filter((candidate) => candidate.state === 'open'),
+        paginate: async (method) => {
+            if (method === 'listFiles') {
+                return (options.files || ['packages/core/src/A.php']).map(
+                    (filename) => ({ filename }),
+                )
+            }
+            if (method === 'listForRef') {
+                return gateRuns(options.gate || 'pass')
+            }
+            if (method === 'listComments') {
+                return comments.map(([, body]) => ({ body }))
+            }
+            return pulls.filter((candidate) => candidate.state === 'open')
+        },
     }
     process.env.QUEUE_TOKEN = 'token'
     process.env.PR_NUMBER =
@@ -96,7 +148,7 @@ async function run(pulls, options = {}) {
     } catch (e) {
         error = e
     }
-    return { calls, error, notices, warnings }
+    return { calls, comments: comments.filter(([n]) => n), error, notices, warnings }
 }
 
 ;(async () => {
@@ -175,6 +227,61 @@ async function run(pulls, options = {}) {
         pr(8, { labels: [] }),
     ])
     assert.deepEqual(sweep.calls, [['enable', 'PR_6', pr(6).head.sha]])
+
+    // Pull request 1672: the final head's gate was skipped by a draft push, so it must not enqueue.
+    const noEvidence = pr(10)
+    for (const gate of ['skipped', 'cancelled', 'running', 'none']) {
+        const refused = await run([noEvidence], { number: 10, gate })
+        assert.deepEqual(refused.calls, [], `gate ${gate} must not enqueue`)
+        // A gate that has not finished is a wait, not a result: no comment until it ends badly.
+        assert.equal(
+            refused.comments.length,
+            gate === 'running' || gate === 'none' ? 0 : 1,
+            `comment for gate ${gate}`,
+        )
+    }
+    const repeat = await run([noEvidence], {
+        number: 10,
+        gate: 'skipped',
+        priorComments: [`<!-- fast-gate:${noEvidence.head.sha} -->`],
+    })
+    assert.equal(repeat.comments.length, 0, 'one comment per head')
+    const docsOnly = await run([pr(11)], {
+        number: 11,
+        gate: 'none',
+        files: ['docs/development/ci.md'],
+    })
+    assert.deepEqual(
+        docsOnly.calls,
+        [['enable', 'PR_11', pr(11).head.sha]],
+        'a change Test All does not cover needs no gate',
+    )
+    assert.deepEqual(
+        (await run([pr(12)], { number: 12, gate: 'pass' })).calls,
+        [['enable', 'PR_12', pr(12).head.sha]],
+    )
+
+    const armed = await run([noEvidence], {
+        number: 10,
+        gate: 'skipped',
+        states: { PR_10: { autoMerge: true } },
+    })
+    assert.deepEqual(
+        armed.calls,
+        [['disable', 'PR_10']],
+        'auto-merge armed for an earlier head is disarmed',
+    )
+    const bot = pr(13, { user: { login: 'dependabot[bot]' } })
+    for (const gate of ['none', 'skipped']) {
+        assert.deepEqual((await run([bot], { number: 13, gate })).calls, [
+            ['enable', 'PR_13', bot.head.sha],
+        ])
+    }
+    // A person pushed a fix onto the Dependabot branch, so the gate ran and its result counts.
+    assert.deepEqual(
+        (await run([bot], { number: 13, gate: 'cancelled' })).calls,
+        [],
+    )
 
     const failing = pr(9)
     const broken = await run([failing], { number: 9, cleanStatus: false })
