@@ -323,6 +323,7 @@
             "Capell\\Tests\\Fixtures\\MarketplaceSmokeQa\\": "tests/fixtures/marketplace-smoke-package/src/",
             "Capell\\Admin\\Tests\\": "packages/admin/tests/",
             "StandalonePackage\\": "packages/admin/tests/Fixtures/StandalonePackage/src/",
+            "Acme\\HostPanel\\": "packages/admin/tests/Fixtures/HostPanel/src/",
             "Capell\\CompanionFixture\\": "packages/admin/tests/Fixtures/CompanionPackage/src/",
             "Capell\\Core\\Tests\\": "packages/core/tests/",
             "Acme\\AnnouncementBar\\": "packages/core/tests/Unit/PHPStan/Fixtures/Tutorial/src/",
