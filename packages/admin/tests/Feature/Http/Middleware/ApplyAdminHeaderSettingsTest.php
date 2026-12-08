@@ -12,13 +12,15 @@ use Filament\Panel;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+// Panels made here, not the registered admin panel, so no other test sees the search settings these change.
 function adminPanelWithSidebarSearch(): Panel
 {
-    $panel = Filament::getPanel('admin');
-    throw_unless($panel instanceof Panel, RuntimeException::class, 'Expected the admin panel to be registered.');
-
-    return $panel->globalSearch(DefaultGlobalSearchProvider::class, GlobalSearchPosition::Sidebar);
+    return Panel::make()->id('header-settings-panel')->topbar()->globalSearch(DefaultGlobalSearchProvider::class, GlobalSearchPosition::Sidebar);
 }
+
+afterEach(function (): void {
+    Filament::setCurrentPanel('admin');
+});
 
 function applyHeaderSettingsTo(Panel $panel, bool $searchOn): void
 {
