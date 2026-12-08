@@ -50,3 +50,8 @@ jobs:
 
       - name: Lint workflows
         run: ./actionlint -color .github/workflows/*.yml packages/*/.github/workflows/*.yml .github/split-repository/*.yml
+
+      - name: Exercise the merge queue enqueue script against a fake API
+        run: |
+          node tests/JavaScript/merge-queue-label.test.cjs
+          node tests/JavaScript/queue-token-preflight.test.cjs

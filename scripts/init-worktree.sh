@@ -274,13 +274,43 @@ fi
 # second and almost no disk, and any later npm write stays inside this
 # worktree.
 # ---------------------------------------------------------------------------
-if [ -e node_modules ]; then
-    echo "node_modules/ already exists, leaving it alone."
+# The primary's node_modules/ can be older than this branch's package-lock.json (a
+# lock bump merged and the primary never re-installed, 2026-12-08), and so can a
+# worktree's own copy after its branch moves on. The pre-commit hook then refuses
+# the first commit, so install here, never in the primary.
+lock_check="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/node-modules-matches-lock.py"
+install_node_modules_if_stale() {
+    local stale
+    if stale=$(python3 "$lock_check" .); then
+        return 0
+    fi
+    echo "$1 node_modules/ is stale: $stale differs from package-lock.json, running npm ci in this worktree."
+    if ! npm ci; then
+        echo >&2
+        echo "FAILED: 'npm ci' could not install this branch's package-lock.json." >&2
+        echo "The pre-commit hook refuses this node_modules/; fix the install, then re-run with --force." >&2
+        exit 1
+    fi
+    if ! stale=$(python3 "$lock_check" .); then
+        echo >&2
+        echo "FAILED: node_modules/ still differs from this branch's package-lock.json after 'npm ci' ($stale)." >&2
+        echo "The pre-commit hook refuses this node_modules/; fix the install, then re-run with --force." >&2
+        exit 1
+    fi
+    echo "OK: node_modules/ matches this branch's package-lock.json."
+}
+if [ -L node_modules ]; then
+    # A shared symlink from an older setup: npm ci here would empty the tree it points at.
+    echo "node_modules/ is a symlink, leaving it alone. Remove it and re-run with --force to get an owned copy."
+elif [ -e node_modules ]; then
+    echo "node_modules/ already exists, keeping it."
+    install_node_modules_if_stale "Existing"
 elif [ ! -d "$PRIMARY_ROOT/node_modules" ]; then
     echo "Primary checkout has no node_modules/, so there is nothing to clone."
     echo "Run 'npm ci' here if you need the prettier and eslint preflight stages."
 elif cp -Rc "$PRIMARY_ROOT/node_modules" node_modules 2>/dev/null; then
     echo "Cloned node_modules/ ($(find node_modules -maxdepth 1 -mindepth 1 | wc -l | tr -d ' ') entries, copy-on-write, isolated from the primary)."
+    install_node_modules_if_stale "Cloned"
 else
     rm -rf node_modules
     echo "Copy-on-write clone unavailable (not an APFS volume?), running npm ci instead."

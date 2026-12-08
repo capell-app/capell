@@ -101,6 +101,45 @@ it('starts sentinel independently of the still failing fast PR gate', function (
         ->and($fast['jobs']['test']['strategy']['matrix']['include'])->toHaveCount(3);
 });
 
+it('runs every phpunit suite, Arch included, in the fast pull request gate', function (): void {
+    $root = dirname(__DIR__, 2);
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
+    $configuration = simplexml_load_file($root . '/phpunit.xml') ?: throw new RuntimeException('phpunit.xml cannot be read.');
+    $suites = [];
+    foreach ($configuration->xpath('/phpunit/testsuites/testsuite') ?: [] as $suite) {
+        $suites[(string) $suite['name']] = array_map(strval(...), $suite->xpath('directory') ?: []);
+    }
+
+    $fast = Yaml::parseFile($root . '/.github/workflows/test-fast-pr.yml');
+    $gateSteps = array_values(array_filter($fast['jobs']['test']['steps'], static fn (array $step): bool => ($step['run'] ?? '') === 'composer run test:fast:ci'));
+
+    // Any option that narrows the run, another configuration file or a path argument on the gate's command
+    // would leave Arch to the merge queue, and so would a group exclusion or an emptied Arch suite in phpunit.xml.
+    expect($gateSteps)->toHaveCount(1)
+        // A skipped or ignored gate step, or an environment variable that could smuggle in an option, narrows the run too.
+        ->and(array_diff(array_keys($gateSteps[0]), ['name', 'env', 'run']))->toBe([])
+        ->and(array_keys($gateSteps[0]['env']))->toBe(['PEST_JUNIT_LOG', 'PEST_SHARD'])
+        ->and(array_map(static fn (array $row): string => $row['shard'] . '/' . $row['total_shards'], $fast['jobs']['test']['strategy']['matrix']['include']))->toBe(['1/3', '2/3', '3/3'])
+        ->and($gateSteps[0]['env']['PEST_SHARD'])->toBe('${{ matrix.shard }}/${{ matrix.total_shards }}')
+        ->and($suites['Arch'] ?? [])->toBe(['./packages/*/tests/Arch'])
+        ->and($configuration->xpath('/phpunit/groups'))->toBeEmpty()
+        ->and($configuration->xpath('/phpunit[@defaultTestSuite]'))->toBeEmpty()
+        ->and($configuration->xpath('/phpunit/testsuites/testsuite[@name="Arch"]/directory[@suffix="Test.php"]'))->toHaveCount(1)
+        ->and($configuration->xpath('/phpunit/testsuites/testsuite/exclude[contains(., "Arch")]'))->toBeEmpty();
+    foreach (['test:fast', 'test:fast:ci'] as $script) {
+        $command = $composer['scripts'][$script];
+        expect($command)->toBeString()
+            // A call to another script could hide a filter; only the @php launcher is expected.
+            ->and($command)->not->toMatch('/@(?!php\\b)/')
+            ->and($command)->toMatch('/--configuration=phpunit\\.xml(?!\\S)/')
+            ->and(array_diff(
+                preg_match_all('/ (--[a-z-]+)/', (string) preg_replace('/\$\{[^}]*\}/', 'x', (string) $command), $options) ? $options[1] : [],
+                ['--colors', '--parallel', '--processes', '--compact', '--shard', '--stop-on-error', '--stop-on-failure', '--log-junit', '--configuration'],
+            ))->toBe([], 'only options that do not narrow the run are allowed on the gate command')
+            ->and(preg_replace('/\$\{[^}]*\}/', 'x', (string) $command))->not->toMatch('/vendor\/bin\/pest(?: --[^ ]+)* [^-]/');
+    }
+});
+
 it('configures isolated matrix jobs and retains portable runner safety flags', function (): void {
     $root = dirname(__DIR__, 2);
     $workflow = Yaml::parseFile($root . '/.github/workflows/test-full.yml');

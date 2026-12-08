@@ -18,7 +18,8 @@
   `bash scripts/init-worktree.sh` refuses the Docker path and exits before its own
   `node_modules/` step, so the npm step is never done for you; a preflight that
   stops on "node_modules/ is missing" is an unprovisioned worktree, not a result.
-  `bash scripts/init-worktree.sh --host-only` does not run `npm ci` either, and
+  `bash scripts/init-worktree.sh --host-only` runs `npm ci` only when the cloned
+  `node_modules/` differs from the branch's lock or cannot be cloned, and
   `packages/admin` carries its own `package.json` and lock: run `npm ci --no-audit
 --no-fund` in the repository root and again in `packages/admin` before building
   bundles (`npm run build:js` there). The lock pins esbuild; a different version

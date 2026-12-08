@@ -136,7 +136,10 @@ names npm rather than the real cause.
 Unlike `vendor/`, this is not shared. The script clones the directory copy-on-write,
 which on APFS shares the underlying blocks with the primary checkout until something
 writes — about a second, and almost no disk. On a filesystem without clone support it
-falls back to `npm ci`. An existing `node_modules/` is left alone.
+falls back to `npm ci`. When the copy, or a `node_modules/` the worktree already has, differs
+from this branch's `package-lock.json` (the primary was not reinstalled after a lock change), the
+script runs `npm ci` in the worktree and stops with an error if the result still differs. It
+never runs npm in the primary, and leaves a `node_modules/` symlink alone.
 
 ### npm is safe here, unlike composer
 
