@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Concerns;
 
 use BadMethodCallException;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Spatie\LaravelSettings\Exceptions\MissingSettings;
 
@@ -66,11 +67,7 @@ trait GatedByRoleAndSettings
             return false;
         }
 
-        try {
-            return $user->hasAnyRole($roleNames);
-        } catch (BadMethodCallException) {
-            return false;
-        }
+        return resolve(UserAccess::class)->holdsAnyRole($user, $roleNames);
     }
 
     public static function canView(): bool

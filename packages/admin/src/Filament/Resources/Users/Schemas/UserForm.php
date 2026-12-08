@@ -14,6 +14,7 @@ use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteAccessFields;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
@@ -280,7 +281,7 @@ class UserForm implements FormConfigurator
             return false;
         }
 
-        if ($actor->isGlobalAdmin()) {
+        if (resolve(UserAccess::class)->isGlobalAdministrator($actor)) {
             return true;
         }
 

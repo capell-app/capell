@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms\Presentation;
 
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Data\Presentation\PresentationPresetData;
 use Capell\Core\Enums\PresentationAlignment;
 use Capell\Core\Enums\PresentationConnectionRequirement;
@@ -126,9 +127,7 @@ class PresentationSettingsSchema
     {
         $user = Filament::auth()->user();
 
-        return is_object($user)
-            && method_exists($user, 'checkPermissionTo')
-            && $user->checkPermissionTo(CapellPermission::ManageAdvancedPresentationSettings->name());
+        return resolve(UserAccess::class)->hasPermission($user, CapellPermission::ManageAdvancedPresentationSettings->name());
     }
 
     /**

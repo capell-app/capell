@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Actions;
 
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Marketplace\MarketplaceAssetUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Marketplace\Actions\RunMarketplaceHeartbeatAction;
@@ -220,10 +221,8 @@ final class MarketplaceConnectionFormModel
     public function canViewConnectionDetails(): bool
     {
         $user = auth()->user();
-        config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
 
-        return is_object($user)
-            && method_exists($user, 'hasRole')
+        return resolve(UserAccess::class)->managesRoles($user)
             && SiteAccess::forActor($user)->isGlobal();
     }
 

@@ -9,6 +9,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
@@ -247,12 +248,7 @@ final class HeaderNavigationAccessResolver
      */
     private function assignedSiteIds(Authenticatable $actor): array
     {
-        if (! method_exists($actor, 'getAssignedSiteIds')) {
-            return [];
-        }
-
-        return array_values((method_exists($actor, 'getAllAssignedSiteIds') ? $actor->getAllAssignedSiteIds() : $actor->getAssignedSiteIds())
-            ->map(fn (int|string $siteId): int => (int) $siteId)
+        return array_values(resolve(UserAccess::class)->assignedSiteIds($actor, acrossAllSites: true)
             ->filter(fn (int $siteId): bool => $siteId > 0)
             ->unique()
             ->values()

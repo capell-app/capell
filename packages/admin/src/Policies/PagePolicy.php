@@ -6,6 +6,7 @@ namespace Capell\Admin\Policies;
 
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Foundation\Auth\User;
@@ -38,11 +39,11 @@ class PagePolicy
             return true;
         }
 
-        if ($user->checkPermissionTo(self::permission('view_any', $this->subject()))) {
+        if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', $this->subject()))) {
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('view', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('view', $this->subject()));
     }
 
     public function view(User $user, Page $page): bool
@@ -56,8 +57,8 @@ class PagePolicy
         }
 
         if (
-            ! $user->checkPermissionTo(self::permission('view_any', $this->subject()))
-            && ! $user->checkPermissionTo(self::permission('view', $this->subject()))
+            ! resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', $this->subject()))
+            && ! resolve(UserAccess::class)->hasPermission($user, self::permission('view', $this->subject()))
         ) {
             return false;
         }
@@ -71,7 +72,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('create', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('create', $this->subject()));
     }
 
     public function export(User $user, ?Page $page = null): bool
@@ -84,7 +85,7 @@ class PagePolicy
             return true;
         }
 
-        if (! $user->checkPermissionTo(CapellPermission::ExportPage->name())) {
+        if (! resolve(UserAccess::class)->hasPermission($user, CapellPermission::ExportPage->name())) {
             return false;
         }
 
@@ -101,7 +102,7 @@ class PagePolicy
             return true;
         }
 
-        if (! $user->checkPermissionTo(self::permission('update', $this->subject()))) {
+        if (! resolve(UserAccess::class)->hasPermission($user, self::permission('update', $this->subject()))) {
             return false;
         }
 
@@ -124,7 +125,7 @@ class PagePolicy
         }
 
         try {
-            return $user->checkPermissionTo(CapellPermission::PublishPage->name());
+            return resolve(UserAccess::class)->hasPermission($user, CapellPermission::PublishPage->name());
         } catch (PermissionDoesNotExist) {
             return true;
         }
@@ -142,7 +143,7 @@ class PagePolicy
 
         if (
             ! $this->hasPermission($user, self::permission('edit_content', $this->subject()))
-            && ! $user->checkPermissionTo(self::permission('update', $this->subject()))
+            && ! resolve(UserAccess::class)->hasPermission($user, self::permission('update', $this->subject()))
         ) {
             return false;
         }
@@ -162,7 +163,7 @@ class PagePolicy
 
         if (
             ! $this->hasPermission($user, self::permission('edit_layout', $this->subject()))
-            && ! $user->checkPermissionTo(self::permission('update', $this->subject()))
+            && ! resolve(UserAccess::class)->hasPermission($user, self::permission('update', $this->subject()))
         ) {
             return false;
         }
@@ -180,7 +181,7 @@ class PagePolicy
             return true;
         }
 
-        if (! $user->checkPermissionTo(self::permission('delete', $this->subject()))) {
+        if (! resolve(UserAccess::class)->hasPermission($user, self::permission('delete', $this->subject()))) {
             return false;
         }
 
@@ -193,7 +194,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('delete_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete_any', $this->subject()));
     }
 
     public function restore(User $user, Page $page): bool
@@ -206,7 +207,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('restore', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore', $this->subject()))
             && $page->isAccessibleByUser($user);
     }
 
@@ -216,7 +217,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('restore_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore_any', $this->subject()));
     }
 
     public function forceDelete(User $user, Page $page): bool
@@ -229,7 +230,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('force_delete', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete', $this->subject()))
             && $page->isAccessibleByUser($user);
     }
 
@@ -239,7 +240,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('force_delete_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete_any', $this->subject()));
     }
 
     public function replicate(User $user, Page $page): bool
@@ -252,7 +253,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('replicate', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('replicate', $this->subject()))
             && $page->isAccessibleByUser($user);
     }
 
@@ -262,7 +263,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('reorder', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('reorder', $this->subject()));
     }
 
     /**
@@ -276,7 +277,7 @@ class PagePolicy
             return true;
         }
 
-        return $user->checkPermissionTo(CapellPermission::ManagePageRestrictions->name());
+        return resolve(UserAccess::class)->hasPermission($user, CapellPermission::ManagePageRestrictions->name());
     }
 
     private function subject(): string
@@ -286,13 +287,13 @@ class PagePolicy
 
     private function isSuperAdmin(User $user): bool
     {
-        return $user->isGlobalAdmin();
+        return resolve(UserAccess::class)->isGlobalAdministrator($user);
     }
 
     private function hasPermission(User $user, string $permission): bool
     {
         try {
-            return $user->checkPermissionTo($permission);
+            return resolve(UserAccess::class)->hasPermission($user, $permission);
         } catch (PermissionDoesNotExist) {
             return false;
         }

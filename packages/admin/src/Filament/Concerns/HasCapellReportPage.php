@@ -8,7 +8,7 @@ use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Settings\AdminSettings;
-use Illuminate\Support\Collection;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Override;
 use Throwable;
 use UnitEnum;
@@ -81,21 +81,6 @@ trait HasCapellReportPage
     /** @return list<string> */
     private static function currentUserRoleNames(): array
     {
-        $user = auth()->user();
-
-        if (! is_object($user) || ! method_exists($user, 'getRoleNames')) {
-            return [];
-        }
-
-        $roleNames = $user->getRoleNames();
-
-        if ($roleNames instanceof Collection) {
-            return array_values($roleNames
-                ->filter(fn (mixed $roleName): bool => is_string($roleName) && $roleName !== '')
-                ->values()
-                ->all());
-        }
-
-        return [];
+        return resolve(UserAccess::class)->roleNames(auth()->user());
     }
 }

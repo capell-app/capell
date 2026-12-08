@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Install;
 
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -32,10 +33,10 @@ final class GrantInstallUserAdminAccessAction
         try {
             $role = PermissionTeamContext::run(null, fn (): \Spatie\Permission\Contracts\Role => Role::findOrCreate($superAdminRoleName, 'web'));
 
-            if (method_exists($user, 'hasRole') && method_exists($user, 'assignRole')) {
-                PermissionTeamContext::run(null, function () use ($user, $role): void {
-                    $user->assignRole($role);
-                }, $user instanceof Model ? $user : null);
+            $access = resolve(UserAccess::class);
+
+            if ($access->managesRoles($user)) {
+                $access->assignGlobally($user, $role);
                 $reporter->report('✓ Granted admin access to install user.');
 
                 return;

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
@@ -21,18 +22,18 @@ class MediaPolicy
 
     public function viewAny(User $user): bool
     {
-        if ($user->checkPermissionTo(self::permission('view_any', self::SUBJECT))) {
+        if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', self::SUBJECT))) {
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('view', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('view', self::SUBJECT));
     }
 
     public function view(User $user, Media $media): bool
     {
         if (
-            ! $user->checkPermissionTo(self::permission('view_any', self::SUBJECT))
-            && ! $user->checkPermissionTo(self::permission('view', self::SUBJECT))
+            ! resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', self::SUBJECT))
+            && ! resolve(UserAccess::class)->hasPermission($user, self::permission('view', self::SUBJECT))
         ) {
             return false;
         }
@@ -42,50 +43,50 @@ class MediaPolicy
 
     public function create(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('create', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('create', self::SUBJECT));
     }
 
     public function update(User $user, Media $media): bool
     {
-        return $user->checkPermissionTo(self::permission('update', self::SUBJECT))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('update', self::SUBJECT))
             && SiteAccess::forActor($user)->canUseMedia($media)
             && $this->owningPageAllows($user, $media);
     }
 
     public function delete(User $user, Media $media): bool
     {
-        return $user->checkPermissionTo(self::permission('delete', self::SUBJECT))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete', self::SUBJECT))
             && SiteAccess::forActor($user)->canUseMedia($media)
             && $this->owningPageAllows($user, $media);
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('delete_any', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete_any', self::SUBJECT));
     }
 
     public function restore(User $user, Media $media): bool
     {
-        return $user->checkPermissionTo(self::permission('restore', self::SUBJECT))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore', self::SUBJECT))
             && SiteAccess::forActor($user)->canUseMedia($media)
             && $this->owningPageAllows($user, $media);
     }
 
     public function restoreAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('restore_any', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore_any', self::SUBJECT));
     }
 
     public function forceDelete(User $user, Media $media): bool
     {
-        return $user->checkPermissionTo(self::permission('force_delete', self::SUBJECT))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete', self::SUBJECT))
             && SiteAccess::forActor($user)->canUseMedia($media)
             && $this->owningPageAllows($user, $media);
     }
 
     public function forceDeleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('force_delete_any', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete_any', self::SUBJECT));
     }
 
     /**

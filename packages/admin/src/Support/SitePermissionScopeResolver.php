@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support;
 
 use Capell\Admin\Actions\Pages\ResolveContentLockRecordAction;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -127,15 +128,7 @@ final class SitePermissionScopeResolver
     /** @return Collection<int, int> */
     private function resolveAssignedSiteIds(Authenticatable $actor): Collection
     {
-        if (method_exists($actor, 'getAllAssignedSiteIds')) {
-            return $actor->getAllAssignedSiteIds();
-        }
-
-        if (method_exists($actor, 'getAssignedSiteIds')) {
-            return $actor->getAssignedSiteIds();
-        }
-
-        return collect();
+        return resolve(UserAccess::class)->assignedSiteIds($actor, acrossAllSites: true);
     }
 
     private function requestedSiteId(Request $request): ?int

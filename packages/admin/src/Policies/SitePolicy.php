@@ -7,6 +7,7 @@ namespace Capell\Admin\Policies;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Actions\Sites\FindRetainedSiteRecordsAction;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -33,15 +34,15 @@ class SitePolicy
     {
         // Global admins see all sites; site-scoped users see only their sites
         // (filtered at the Eloquent query level in SiteResource::getEloquentQuery)
-        if ($user->checkPermissionTo(self::permission('view_any', self::SUBJECT))) {
+        if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', self::SUBJECT))) {
             return true;
         }
 
-        if ($user->getAssignedSiteIds()->isNotEmpty()) {
+        if (resolve(UserAccess::class)->assignedSiteIds($user)->isNotEmpty()) {
             return true;
         }
 
-        return $user->isGlobalAdmin();
+        return resolve(UserAccess::class)->isGlobalAdministrator($user);
     }
 
     public function view(User $user, Site $site): bool
@@ -50,18 +51,18 @@ class SitePolicy
             return false;
         }
 
-        $isGlobal = $user->isGlobalAdmin();
+        $isGlobal = resolve(UserAccess::class)->isGlobalAdministrator($user);
 
         if ($isGlobal || $this->hasPermissionOnSite($user, $site, self::permission('view_any', self::SUBJECT))) {
             return true;
         }
 
-        return $user->getAssignedSiteIds()->contains($site->getKey());
+        return resolve(UserAccess::class)->assignedSiteIds($user)->contains($site->getKey());
     }
 
     public function create(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('create', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('create', self::SUBJECT));
     }
 
     public function export(User $user, ?Site $site = null): bool
@@ -70,7 +71,7 @@ class SitePolicy
             return true;
         }
 
-        if (! $user->checkPermissionTo(CapellPermission::ExportSite->name())) {
+        if (! resolve(UserAccess::class)->hasPermission($user, CapellPermission::ExportSite->name())) {
             return false;
         }
 
@@ -78,7 +79,7 @@ class SitePolicy
             return true;
         }
 
-        return $user->getAssignedSiteIds()->contains($site->getKey());
+        return resolve(UserAccess::class)->assignedSiteIds($user)->contains($site->getKey());
     }
 
     public function update(User $user, Site $site): bool
@@ -93,7 +94,7 @@ class SitePolicy
 
         // Site-admins can update their own site's settings (custom permission)
         return $this->hasPermissionOnSite($user, $site, CapellPermission::UpdateOwnSite->name())
-            && $user->getAssignedSiteIds()->contains($site->getKey());
+            && resolve(UserAccess::class)->assignedSiteIds($user)->contains($site->getKey());
     }
 
     public function delete(User $user, Site $site): bool
@@ -107,7 +108,7 @@ class SitePolicy
 
     public function deleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('delete_any', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete_any', self::SUBJECT));
     }
 
     public function restore(User $user, Site $site): bool
@@ -121,7 +122,7 @@ class SitePolicy
 
     public function restoreAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('restore_any', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore_any', self::SUBJECT));
     }
 
     public function forceDelete(User $user, Site $site): bool
@@ -139,7 +140,7 @@ class SitePolicy
 
     public function forceDeleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('force_delete_any', self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete_any', self::SUBJECT));
     }
 
     public function replicate(User $user, Site $site): bool
@@ -162,19 +163,19 @@ class SitePolicy
     private function hasPermissionOnSite(User $user, Site $site, string $permission): bool
     {
         if (! config('permission.teams')) {
-            return $user->checkPermissionTo($permission);
+            return resolve(UserAccess::class)->hasPermission($user, $permission);
         }
 
         return PermissionTeamContext::run(
             SiteAccess::forActor($user)->isGlobal() ? null : $site->getKey(),
-            fn (): bool => $user->checkPermissionTo($permission),
+            fn (): bool => resolve(UserAccess::class)->hasPermission($user, $permission),
             $user,
         );
     }
 
     private function isSuperAdmin(User $user): bool
     {
-        if ($user->isGlobalAdmin()) {
+        if (resolve(UserAccess::class)->isGlobalAdministrator($user)) {
             return true;
         }
 

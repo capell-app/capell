@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Install;
 
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Events\InstallUserCreated;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
+use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Role;
 
 final class CreateAdditionalInstallUsersAction
@@ -54,7 +56,7 @@ final class CreateAdditionalInstallUsersAction
                 }
 
                 MarkInstallUserEmailVerifiedAction::run($user);
-                $this->assignRole($user, $userData, $reporter, $site);
+                $this->assignInstallRole($user, $userData, $reporter, $site);
 
                 Event::dispatch(new InstallUserCreated($user, $userData->roleName, $site));
 
@@ -75,7 +77,7 @@ final class CreateAdditionalInstallUsersAction
         }
     }
 
-    private function assignRole(Authenticatable $user, NewUserData $userData, ProgressReporter $reporter, ?Site $site): void
+    private function assignInstallRole(Authenticatable $user, NewUserData $userData, ProgressReporter $reporter, ?Site $site): void
     {
         if ($userData->roleName === null || $userData->roleName === '') {
             return;
@@ -88,21 +90,22 @@ final class CreateAdditionalInstallUsersAction
         }
 
         if ($this->isGlobalSuperAdminRole($userData->roleName)) {
-            PermissionTeamContext::run(null, function () use ($user, $userData): void {
-                $user->assignRole(Role::findOrCreate($userData->roleName, 'web'));
-            }, $user instanceof Model ? $user : null);
+            resolve(UserAccess::class)->assignGlobally(
+                $user,
+                PermissionTeamContext::run(null, fn (): RoleContract => Role::findOrCreate($userData->roleName, 'web')),
+            );
 
             return;
         }
 
-        if (! $site instanceof Site || ! method_exists($user, 'assignRoleForSite')) {
+        if (! $site instanceof Site || ! resolve(UserAccess::class)->managesRoles($user)) {
             $reporter->report(sprintf('→ Role %s could not be assigned to %s automatically because no site-scoped permission support is available.', $userData->roleName, $userData->email));
 
             return;
         }
 
-        $role = PermissionTeamContext::run($site->getKey(), fn (): \Spatie\Permission\Contracts\Role => Role::findOrCreate($userData->roleName, 'web'));
-        $user->assignRoleForSite($site, $role);
+        $role = PermissionTeamContext::run($site->getKey(), fn (): RoleContract => Role::findOrCreate($userData->roleName, 'web'));
+        resolve(UserAccess::class)->assignOnSite($user, $site, $role);
     }
 
     private function isGlobalSuperAdminRole(string $roleName): bool

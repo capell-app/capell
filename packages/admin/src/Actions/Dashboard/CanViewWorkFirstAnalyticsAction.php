@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Dashboard;
 
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 
@@ -30,6 +31,6 @@ final class CanViewWorkFirstAnalyticsAction
 
         $role = config('capell.roles.admin');
 
-        return is_string($role) && $role !== '' && method_exists($actor, 'hasRole') && $actor->hasRole($role);
+        return is_string($role) && $role !== '' && resolve(UserAccess::class)->holdsAnyRole($actor, $role);
     }
 }

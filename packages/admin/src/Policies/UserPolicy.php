@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 
@@ -94,7 +96,7 @@ class UserPolicy
 
     private function hasPermission(User $user, string $affix): bool
     {
-        return $user->checkPermissionTo(self::permission($affix, self::SUBJECT));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission($affix, self::SUBJECT));
     }
 
     private function isOwnRecord(User $user, Model $record): bool
@@ -108,10 +110,12 @@ class UserPolicy
             return true;
         }
 
-        if (! method_exists($record, 'getAssignedSiteIds')) {
+        if (! $record instanceof Authenticatable) {
             return false;
         }
 
-        return $user->getAssignedSiteIds()->intersect($record->getAssignedSiteIds())->isNotEmpty();
+        $access = resolve(UserAccess::class);
+
+        return $access->assignedSiteIds($user)->intersect($access->assignedSiteIds($record))->isNotEmpty();
     }
 }

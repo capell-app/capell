@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Workspace;
 use Capell\Admin\Data\AdminWorkspaceItemData;
 use Capell\Admin\Data\ResolvedAdminWorkspaceItemData;
 use Capell\Admin\Enums\AdminWorkspaceEnum;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Throwable;
 
@@ -109,16 +110,14 @@ final class AdminWorkspaceRegistry
     private function matchesRole(AdminWorkspaceItemData $item, Authenticatable $actor): bool
     {
         try {
-            if ($item->roles === [] || (method_exists($actor, 'isGlobalAdmin') && $actor->isGlobalAdmin())) {
+            $access = resolve(UserAccess::class);
+
+            if ($item->roles === [] || $access->isGlobalAdministrator($actor)) {
                 return true;
             }
 
-            if (! method_exists($actor, 'hasRole')) {
-                return false;
-            }
-
             foreach ($item->roles as $role) {
-                if ($actor->hasRole($role)) {
+                if ($access->holdsAnyRole($actor, $role)) {
                     return true;
                 }
             }
@@ -136,8 +135,10 @@ final class AdminWorkspaceRegistry
         }
 
         try {
-            if (method_exists($actor, 'checkPermissionTo')) {
-                return (bool) $actor->checkPermissionTo($item->permission);
+            $access = resolve(UserAccess::class);
+
+            if ($access->managesPermissions($actor)) {
+                return $access->hasPermission($actor, $item->permission);
             }
 
             if (method_exists($actor, 'can')) {
