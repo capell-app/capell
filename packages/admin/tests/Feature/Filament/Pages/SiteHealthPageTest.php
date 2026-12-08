@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Diagnostics\BuildSiteHealthReportAction;
 use Capell\Admin\Contracts\Diagnostics\SiteAwareSiteHealthReportExtender;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthReportExtender;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
+use Capell\Admin\Data\Diagnostics\SiteHealthReportData;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionHealthFilamentWidget;
@@ -138,22 +140,19 @@ it('renders site health diagnostics for authorized admins', function (): void {
 
 it('lists failing checks first with a Fix it link and counts every check', function (): void {
     grantSiteHealthPageAccess();
-    fakeOptimizerRuntimeProcesses();
     Site::factory()->createOne();
 
-    app()->bind('tests.site-health-fix-extender', fn (): SiteHealthReportExtender => new class implements SiteHealthReportExtender
-    {
-        /** @return list<DiagnosticSectionData> */
-        public function sections(): array
-        {
-            return [new DiagnosticSectionData('Mail', [
+    BuildSiteHealthReportAction::mock()
+        ->shouldReceive('handle')
+        ->andReturn(new SiteHealthReportData(
+            optimizerReadiness: [
                 new DiagnosticCheckData(status: 'green', label: 'Mail transport', detail: 'Mail is sending'),
                 new DiagnosticCheckData(status: 'amber', label: 'Mail from address', detail: 'Uses the default sender'),
+            ],
+            environment: [
                 new DiagnosticCheckData(status: 'red', label: 'Mail queue', detail: 'Mail jobs are failing', remediation: 'Restart the queue worker', fixUrl: 'https://example.test/admin/settings'),
-            ])];
-        }
-    });
-    app()->tag('tests.site-health-fix-extender', SiteHealthReportExtender::TAG);
+            ],
+        ));
 
     $page = Livewire::test(SiteHealthPage::class)
         ->assertSuccessful()
@@ -162,11 +161,13 @@ it('lists failing checks first with a Fix it link and counts every check', funct
         ->assertSee('https://example.test/admin/settings')
         ->assertSee('Mail transport');
 
-    $summary = collect($page->instance()->summary())->pluck('value', 'label');
+    $summary = collect($page->instance()->summary())->pluck('value', 'label')->all();
 
-    expect($summary[__('capell-admin::list_kit.health.failing')])->toBeGreaterThanOrEqual(1)
-        ->and($summary[__('capell-admin::list_kit.health.warnings')])->toBeGreaterThanOrEqual(1)
-        ->and($summary[__('capell-admin::list_kit.health.passing')])->toBeGreaterThanOrEqual(1);
+    expect($summary)->toBe([
+        __('capell-admin::list_kit.health.failing') => 1,
+        __('capell-admin::list_kit.health.warnings') => 1,
+        __('capell-admin::list_kit.health.passing') => 1,
+    ]);
 });
 
 it('shows setup guidance when no sites are available for health checks', function (): void {

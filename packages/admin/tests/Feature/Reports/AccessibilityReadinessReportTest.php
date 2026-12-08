@@ -12,7 +12,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Illuminate\Support\Facades\Blade;
+use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
 
@@ -64,14 +64,11 @@ it('shows the page title and site name on a finding, not raw ids', function (): 
     $page = Page::factory()->site($site)->withTranslations($english)->create(['name' => 'Opening hours']);
     PageUrl::factory()->site($site)->language($english)->page($page)->create(['status' => false]);
 
-    $html = Blade::render(
-        '<x-capell-admin::list-kit.report :metrics="$snapshot->metrics" :findings="$snapshot->findings" :empty-state="$snapshot->emptyState" />',
-        ['snapshot' => BuildAccessibilityReadinessReportAction::run($site)],
-    );
-
-    expect($html)->toContain('Opening hours · Harbour Records')
-        ->and($html)->not->toContain('Page Id')
-        ->and($html)->not->toContain('Site Id');
+    Livewire::test(AccessibilityReadinessReport::class)
+        ->assertSuccessful()
+        ->assertSee('Opening hours · Harbour Records')
+        ->assertDontSee('Page Id')
+        ->assertDontSee('Site Id');
 });
 
 it('passes complete multilingual content and registers the report surface', function (): void {

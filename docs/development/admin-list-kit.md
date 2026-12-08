@@ -110,5 +110,3 @@ The first action stays a button; the rest go behind one **More actions** menu. A
 ## Reports: tiles, then findings
 
 A page that reports on the site (Site health, Accessibility readiness) uses the same shape as a list: a row of counts, then the findings, worst first. Render it with `<x-capell-admin::list-kit.report :metrics="..." :findings="..." :empty-state="..." />`, passing `ReportMetricData` and `ReportFindingData`. Each finding shows a severity badge, what is wrong, the record it concerns (name the page and the site, never raw ids) and, when `url` and `actionLabel` are set, a link to fix it. Ids kept in `evidence` under a key ending in `_id` are not shown.
-
-Tiles on a list use the phone layout from `capell-admin.css`: on a narrow screen they become one compact row that swipes sideways.
