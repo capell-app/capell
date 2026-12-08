@@ -13,7 +13,7 @@ use Filament\Panel;
 use Illuminate\Database\Eloquent\Builder;
 use Override;
 
-/** A list declaring two tiles, one hidden until a disabled record exists, and a chart. */
+/** A list declaring two tiles and a chart, on the Redirects routes. */
 final class ListKitFixtureResource extends RedirectResource implements DeclaresListKit
 {
     public static int $chartCalls = 0;
@@ -41,8 +41,7 @@ final class ListKitFixtureResource extends RedirectResource implements DeclaresL
                 ->label('Switched off')
                 ->color('danger')
                 ->query(fn (Builder $query): Builder => $query->where('status', false))
-                ->filters(['status' => ['value' => '0']])
-                ->visibleWhen(fn (Builder $query): bool => $query->where('status', false)->exists()),
+                ->filters(['status' => ['value' => '0']]),
         ];
     }
 
@@ -51,7 +50,6 @@ final class ListKitFixtureResource extends RedirectResource implements DeclaresL
     {
         return ListKitChart::make()
             ->heading('Fixture chart')
-            ->description(fn (array $data): string => 'Total ' . array_sum($data['series'][0]['data']))
             ->data(function (Builder $query): array {
                 self::$chartCalls++;
 
