@@ -18,8 +18,8 @@ The first three parts were built before this note was written. The sections belo
 
 The full install changes files and tables that a production application owns:
 
-- `packages/installer/src/Support/InstallGuide/Patches/UserModelPatch.php` rewrites `app/Models/User.php`. It adds the `FilamentUser` interface, four traits (`HasImpersonation`, `HasPanelShield`, Spatie's `HasRoles`, Capell's `HasSitePermissions`) and a `getActivitylogOptions()` method with activity logging. Its `probe()` returns `Customised` when the file holds more than one type or namespace, a function, a class that does not directly extend `Illuminate\Foundation\Auth\User`, unsafe imports, or any existing activity-logging reference. `AdminUserModelGuard` then stops the install. A production User model is the file most likely to be customised.
-- `packages/core/database/migrations/2026_05_10_190832_19_add_team_id_to_permission_tables.php` turns Spatie's tables into site-scoped tables. When it owns `roles`, `model_has_roles` and `model_has_permissions` (checked by `TableName::externalExistsAndIsOwned(..., 'create_permission_tables')`), it adds a nullable team column to each, drops the `roles` unique index on `(name, guard_name)` and replaces it with `(team, name, guard_name)`, and replaces the primary keys of both pivot tables with team-scoped unique indexes. Every `hasRole()` check in the host would then depend on the active team id. The table names come from the one global `permission.table_names` config, so they cannot point Capell at different tables without moving the host's too.
+- `packages/installer/src/Support/InstallGuide/Patches/UserModelPatch.php` rewrites `app/Models/User.php`. It adds the `FilamentUser` interface, four admin traits (`HasImpersonation`, `HasPanelShield`, Spatie's `HasRoles`, Capell's `HasSitePermissions`), Capell's `LogsActivity` trait and a `getActivitylogOptions()` method. Its `probe()` returns `Customised` when the file is not a single `App\Models\User` declaration (more than one type or namespace, a function, other statements), when the class is abstract or readonly or does not directly extend `Illuminate\Foundation\Auth\User`, when it has imports that could clash, when `hasPortableUserShape()` finds any trait, interface, method or property beyond the skeleton's (or trait adaptations), or when it holds any existing activity-logging reference. `AdminUserModelGuard` then stops the install. A production User model is the file most likely to be customised.
+- `packages/core/database/migrations/2026_05_10_190832_19_add_team_id_to_permission_tables.php` turns Spatie's tables into site-scoped tables. It checks each of `roles`, `model_has_roles` and `model_has_permissions` separately with `TableName::externalExistsAndIsOwned(..., 'create_permission_tables')`, which is true when the table exists and Spatie's create migration is recorded (true on any ordinary Spatie host) and throws when the table exists without that record. For each table that passes, it adds a nullable team column, drops the `roles` unique index on `(name, guard_name)` and replaces it with `(team, name, guard_name)`, and replaces the primary keys of both pivot tables with team-scoped unique indexes. Every `hasRole()` check in the host would then depend on the active team id. The table names come from the one global `permission.table_names` config, so they cannot point Capell at different tables without moving the host's too.
 - `CapellAdminPlugin` in its standalone form renames the panel, replaces its logo, adds sign-in routes and middleware, sets a default sort on every table in the panel and rebinds Filament's navigation manager (table below).
 
 The embedded install answers each of these with a different rule: no edit to the User model, no change to the host's permission tables, and no change to panel behaviour outside Capell's own screens.
@@ -67,7 +67,9 @@ Resource permission names such as `Update:Page` follow Filament Shield's naming,
 
 ### The boundary test
 
-`packages/core/tests/Arch/UserAccessBoundaryTest.php` fails on a call to any of 28 role or permission methods (the eight in the command below plus `checkPermissionTo`, `getRoleNames`, `getAllPermissions`, `getAssignedSiteIds`, `syncRoles` and others) anywhere under `packages/*/src`, except in `TraitUserAccess`, `HasSitePermissions` and `HasImpersonation`. Calls on `$role` and `$package` are ignored, because those receivers are Spatie's `Role` model and Capell's package data, not a user.
+`packages/core/tests/Arch/UserAccessBoundaryTest.php` fails on a call to any of 27 role or permission methods (the eight in the command below plus `checkPermissionTo`, `getRoleNames`, `getAllPermissions`, `getAssignedSiteIds`, `syncRoles` and others) anywhere under `packages/*/src`, except in `TraitUserAccess`, `HasSitePermissions` and `HasImpersonation`. Calls on `$role` and `$package` are ignored, because those receivers are Spatie's `Role` model and Capell's package data, not a user.
+
+The test catches method calls only. It does not catch direct queries against Spatie's tables or the `roles` relation on the User model, which some Capell code still uses (gap 7 below).
 
 `packages/core/tests/Arch/EmbeddedRoleStoreBoundaryTest.php` fails if `EmbeddedUserAccess`, `EmbeddedAbilityGate`, `RoleAssignment`, `RoleTemplate`, `RoleTemplatePermissions`, `NoRoleTemplatePermissions` or `InstallMode` references any `Spatie\Permission` class.
 
@@ -92,7 +94,7 @@ The command returned 41 lines in 26 files. "Not a user" means the receiver is pa
 | `core/src/Support/Permissions/SiteAccess.php:297` | `$actor->hasRole($role)` (super admin) | Same as above |
 | `core/src/Actions/Install/GrantInstallUserAdminAccessAction.php:37` | `$user->assignRole($role)` | `UserAccess::assignGlobally()`. In embedded mode the action gives the Site admin template instead |
 | `core/src/Actions/Install/CreateAdditionalInstallUsersAction.php:57` | `$this->assignRole(...)` | Not a user: private method, renamed `assignInstallRole()` |
-| `core/src/Actions/Install/CreateAdditionalInstallUsersAction.php:92` | `$user->assignRole(Role::findOrCreate(...))` | `UserAccess::assignGlobally()`. Still creates a Spatie role first: see "Gaps the installer option must close" |
+| `core/src/Actions/Install/CreateAdditionalInstallUsersAction.php:92` | `$user->assignRole(Role::findOrCreate(...))` | `UserAccess::assignGlobally()`. Still creates a Spatie role first: gap 3 below |
 | `core/src/Actions/Install/CreateAdditionalInstallUsersAction.php:105` | `$user->assignRoleForSite($site, $role)` | `UserAccess::assignOnSite()`. Same gap |
 | `core/src/Models/Concerns/HasSitePermissions.php:38` | `$this->assignRole($role)` | Inside the trait itself. Allowed by the boundary test |
 | `core/src/Models/Concerns/HasSitePermissions.php:46` | `$this->assignRole(Role::findOrCreate(...))` | Inside the trait itself. Allowed |
@@ -159,9 +161,10 @@ The pair `(assignable, template, site_id)` is unique. Each template's permission
 
 Rules that follow from it:
 
-- Nobody is a global administrator in an embedded install. `EmbeddedUserAccess::isGlobalAdministrator()` always returns false, so every check goes through a template's permissions. A standalone role key asked for by older code is mapped to the templates that hold it (`RoleTemplate::holdingStandaloneRole()`; `super_admin` is answered as `admin`).
-- A role that is not a template is refused with an `InvalidArgumentException` and nothing is stored. An unknown value already in the table is skipped when read.
-- The host's Spatie tables, `config/permission.php` and Shield's configuration are never read or written by Capell in embedded mode.
+- Nobody is a global administrator in an embedded install. `EmbeddedUserAccess::isGlobalAdministrator()` always returns false, so every check goes through a template's permissions.
+- Role names are compared as given. `RoleTemplate::holdingStandaloneRole()` maps a standalone role key (`editor`, `admin`, `super_admin`, `developer`) to the templates that hold it, but only `GatedByRoleAndSettings` calls it today. Other callers that pass a standalone key to `holdsAnyRole()` get a narrower answer in embedded mode (gap 8 below).
+- A role that is not a template is refused with an `InvalidArgumentException` and nothing is stored. An unknown value already in the table is skipped when read. The unique index includes the nullable `site_id`, and databases treat NULLs as distinct, so duplicate every-site rows are prevented by `firstOrCreate()` in `EmbeddedUserAccess::store()`, not by the index.
+- Capell writes nothing to the host's Spatie tables, `config/permission.php` or Shield's configuration in embedded mode, apart from the gaps listed below. The access service never reads them, but a few direct queries elsewhere still do (gap 7 below).
 - The three migrations that change Spatie's tables are left out of the migration list in embedded mode (`InstallMode::HOST_PERMISSION_MIGRATIONS`, applied in Core's and Admin's `HasMigrations`): `2026_05_10_190832_19_add_team_id_to_permission_tables`, `2026_07_23_000002_enforce_global_permission_team_uniqueness` and `2026_11_14_000001_grant_publish_page_where_update_page_is_granted`.
 - `SyncCapellPermissionsAction` and `SyncPackagePermissionsAction` return early, so no permission or role rows are seeded.
 - The Roles resource and Shield's panel plugin are not registered (`CapellAdminPlugin::registerPlugins()`), and the permission matrix stays a standalone feature.
@@ -205,6 +208,8 @@ Spatie's `PermissionRegistrar` is a container singleton that reads its table nam
 | Spatie translatable panel plugin | Keep, when the panel does not already have it |
 | Installed package admin providers, configurators, extension panel wiring (`InstalledPanelRuntime::extend`) | Keep |
 | Capell resources and pages from installed packages | Keep, merged with the host's existing resources |
+| Built-in Editor and Operator workspaces (`registerBuiltInWorkspaces`) | Skip |
+| Installer pages registered before Capell is installed | Skip: until `capell:install` has run, the embedded plugin adds nothing and the host's panel serves as before |
 
 Registering `embedded()` while `capell.install.mode` is not `embedded` throws a `LogicException` naming `CAPELL_PANEL_MODE`, so the plugin cannot run with the standalone access service and the host's permission tables.
 
@@ -219,15 +224,34 @@ Registering `embedded()` while `capell.install.mode` is not `embedded` throws a 
 
 Nothing else. In particular the option skips `UserModelPatch`, `AdminUserModelGuard`, the colours, dashboard, navigation, theme and widgets panel patches, and `RemoveWelcomeRoutePatch`. Capell's page route is already registered as a fallback (`packages/frontend/routes/web.php`), so the host's routes keep matching first. `--plan` prints this list before anything is written, with one line for each unmet requirement (PHP ^8.4, Laravel ^13, Filament ^5.12.1) and exit code 1 when any is unmet.
 
-### Gaps the installer option must close
+### Rule for host tables Capell shares
 
-Reading the code on `main` found five places where an embedded install would still change something the host owns. The installer option is where each is closed, and the fixture app must assert each one:
+Capell requires Spatie Media Library and Activity Log, and works with the host's `users` table, so an embedded install shares three host tables. The rule:
 
-1. **Spatie's own create migration.** `PublishVendorMigrationsAction` publishes `create_permission_tables` with no install-mode check. On a host without Spatie, an embedded install would create `roles`, `permissions` and the pivot tables in the host's database. Skip that stub in embedded mode.
-2. **Page-type role restrictions.** `2026_05_10_190832_20_create_page_role_restrictions_table` creates a foreign key to `config('permission.table_names.roles')` with cascade delete. On a host with Spatie it ties a Capell table to the host's `roles` rows; on a host without it the migration fails on MySQL. Add it to `InstallMode::HOST_PERMISSION_MIGRATIONS` and keep page-type role restrictions a standalone feature.
-3. **Starter users.** `CreateAdditionalInstallUsersAction` calls `Role::findOrCreate()` before assigning, which writes the host's `roles` table, and then passes a Spatie role whose name is not a template, which `EmbeddedUserAccess` refuses. In embedded mode, map the starter role to a template or refuse starter users with a message.
-4. **Columns on `users`.** Three Core migrations add nullable columns to the host's `users` table: `bio` (`..._18_add_bio_to_users_table`), `dismissed_hints` (`..._21_...`) and `preferred_admin_language_id` (`..._22_...`). These do not touch `app/Models/User.php`, are nullable and are read by Capell features (author bio, dismissed admin hints, admin language). Decision: keep them in embedded mode, and have `--plan` name the three columns under "tables to be changed". The promise is "no change to your User model file", not "no change to the `users` table".
-5. **Install user access.** `GrantInstallUserAdminAccessAction` already gives the Site admin template in embedded mode. `--user=<email>` is required and must match an existing account, because the embedded install never creates the host's users.
+- **Allowed, and named in `--plan`:** adding a nullable column, a column with a default, or an index to `users`, `media` or the activity log table.
+- **Not allowed:** rewriting existing rows, rebuilding a table, adding a foreign key on a host table, or changing a host table's primary key or unique indexes. The Spatie permission tables are not shared at all: nothing is added to them.
+
+The promise is "no change to your User model file or your permission tables", not "no change to the `users` table".
+
+### Gaps to close before the fixture can pass
+
+Checking this note against the code on `main` found places where an embedded install would still change, or depend on, something the host owns. Gaps 1 to 6 belong to the installer option; gaps 7 and 8 belong to the access service. The fixture app asserts each one.
+
+1. **Spatie's create migration.** `PublishVendorMigrationsAction` publishes `create_permission_tables` with no install-mode check. On a host without Spatie, an embedded install would create `roles`, `permissions` and the pivot tables in the host's database. The same action can also move or delete the host's own pending vendor migration files when it finds a matching name. Skip the Spatie stub in embedded mode, and leave files that the host published alone.
+2. **Page-type role restrictions.** `2026_05_10_190832_20_create_page_role_restrictions_table` creates a foreign key to `config('permission.table_names.roles')` with cascade delete, which ties a Capell table to the host's `roles` rows. Add it to `InstallMode::HOST_PERMISSION_MIGRATIONS` and keep page-type role restrictions a standalone feature. Leaving the migration out is not enough on its own: `HasPagePermissions::isAccessibleByUser()` (called by `PagePolicy`), `Page::scopeInaccessibleToUser()` and the role-restrictions field in `PageBlueprintConfigurator` all read `page_role_restrictions`, so each must treat embedded mode as "no restrictions".
+3. **Starter users.** `CreateAdditionalInstallUsersAction` creates users and calls `Role::findOrCreate()`, which writes the host's `roles` table, then passes a Spatie role whose name is not a template, which `EmbeddedUserAccess` refuses. In embedded mode the option must not create starter users; it refuses them with a message.
+4. **Admin setup.** `capell:install` runs `capell:admin-setup` (`InstallStepExecutor`), which runs `shield:super-admin` and `shield:generate` (`SetupCommand::setupAuthentication()`) with no mode check. Those write the host's roles, permissions and role assignments. `capell:admin-upgrade` also runs `shield:generate`. The setup command can also rewrite `resources/css/filament/admin/theme.css` (`TailwindSourceRegistrar`). Skip all three in embedded mode.
+5. **The `users` table.** Seven Core migrations change it:
+   - `..._18_add_bio_to_users_table` adds nullable `bio`, and `..._21_add_dismissed_hints_to_users_table` adds nullable `dismissed_hints`. Allowed.
+   - `2026_08_13_000002_add_admin_workspace_preferences_to_users_table`, repaired by `2026_10_29_000001`, adds `admin_workspace_preferences`. Allowed.
+   - `..._22_add_preferred_admin_language_to_users_table` adds `preferred_admin_language_id` with a foreign key to Capell's `languages` table. Not allowed: in embedded mode, keep the column and drop the foreign key.
+   - `2026_10_29_000002_repair_ancillary_user_columns` can rebuild the whole `users` table on SQLite to repair that foreign key. Not allowed: skip it in embedded mode.
+   - `2026_12_02_000010_add_first_sign_in_columns_to_users_table` adds `first_signed_in_at` and `must_change_password` (not null, default false), then updates every existing user's `first_signed_in_at`. The columns are allowed; the update is not. In embedded mode, skip the update and treat a null `first_signed_in_at` as "not yet signed in to Capell".
+6. **Other shared tables.** `2026_10_05_000001_add_attribute_changes_to_activity_log_table` adds a column to the host's activity log table. `2026_05_10_190832_17_add_collection_index_to_media_table` adds an index and `2026_06_25_000001_add_deleted_at_to_media_table` adds `deleted_at` to the host's `media` table. Their ownership checks pass on any host that ran the vendor create migrations. All three are allowed by the rule above, and `--plan` names them.
+7. **Host tables Capell still reads.** Direct queries outside the access service read Spatie's tables or the User model's `roles` relation: `HasPagePermissions` (`model_has_roles` and `$user->roles`), `Page::scopeInaccessibleToUser()`, `HeaderNavigationAccessResolver` (`model_has_roles`) and `PageBlueprintConfigurator` (Spatie `Role::query()` for the restrictions field). In embedded mode each must answer from `UserAccess` or treat the feature as off. The boundary test does not catch these, because they are queries, not method calls on the user.
+8. **Standalone role keys.** `EmbeddedUserAccess::holdsAnyRole()` compares names as given. Callers that pass a configured standalone role get a narrower answer in embedded mode: `capell.roles.admin` (`admin`) matches no template, so the per-site check in `CanViewWorkFirstAnalyticsAction::withinSite()` is false for everyone, because nobody is global in embedded mode; `capell.roles.developer` matches only the Developer template (`AttentionWidget`); and `capell.roles.editor` in `AdminWorkspaceRegistry` matches Editor but not Publisher, Site admin or Developer. `AdminTools` asks for `super_admin`, which correctly matches nobody. Map role keys with `RoleTemplate::holdingStandaloneRole()` inside `EmbeddedUserAccess::holdsAnyRole()`, so every caller gets the same answer that `GatedByRoleAndSettings` already gets.
+
+`GrantInstallUserAdminAccessAction` already gives the Site admin template in embedded mode. `--user=<email>` is required and must match an existing account, because the embedded install never creates the host's users.
 
 ## What the first embedded version leaves out
 
@@ -237,6 +261,7 @@ Reading the code on `main` found five places where an embedded install would sti
 - Activity logging on the host's User model.
 - Default recipients for package operation notifications: `ResolveDefaultPackageOperationRecipientsAction` sends to global administrators, and an embedded install has none.
 - Page-type role restrictions (gap 2 above).
+- Starter users created by the installer (gap 3 above).
 
 ## What the fixture app must prove
 
@@ -244,7 +269,8 @@ The fixture host app has its own panel with a brand and dashboard, a User model 
 
 - `app/Models/User.php` has the same hash;
 - the host's `roles`, `permissions`, `model_has_roles`, `model_has_permissions` and `role_has_permissions` tables have the same schema and rows;
-- no foreign key references the host's `roles` table;
+- no foreign key references the host's `roles` table, and no foreign key was added to any host table;
+- existing rows in `users`, `media` and the activity log table keep their values, and the only schema changes to those tables are the ones `--plan` named;
 - `/` responds as before; `/admin` shows the host's brand and dashboard, with Capell's group;
 - a published Capell page returns 200, and restoring an earlier version brings back its title;
 - after removal, `git status` in the fixture is clean apart from migrations that ran.
