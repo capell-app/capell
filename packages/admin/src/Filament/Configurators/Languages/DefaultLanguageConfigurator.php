@@ -9,7 +9,6 @@ use Capell\Admin\Contracts\ConfiguratorTypeEnumInterface;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\SchemaExtenderEnum;
 use Capell\Admin\Filament\Components\Forms\DefaultToggle;
-use Capell\Admin\Filament\Components\Forms\StatusToggle;
 use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Core\Actions\Translations\ValidateLanguageFallbackAction;
 use Capell\Core\Models\Language;
@@ -152,8 +151,10 @@ class DefaultLanguageConfigurator implements ConfiguratorInterface
                                     Toggle::make('rtl')
                                         ->label(__('capell-admin::form.right_to_left')),
                                 ]),
+                            Toggle::make('status')
+                                ->label(__('capell-admin::generic.active'))
+                                ->default(true),
                         ]),
-                    StatusToggle::make('status'),
                     $this->makeFallbackLanguageField(),
                 ]),
 

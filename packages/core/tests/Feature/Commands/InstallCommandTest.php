@@ -10,6 +10,7 @@ use Capell\Core\Actions\Install\RunInstallAction;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Enums\PackageRole;
 use Capell\Core\Enums\PackageScopeEnum;
 use Capell\Core\Enums\PackageTypeEnum;
@@ -3478,6 +3479,7 @@ it('installs only Core, Admin, Frontend and the default theme with --minimal and
         ->and($fake->capturedInput->installWelcomeRoute)->toBeFalse()
         ->and($fake->capturedInput->installDeveloperTooling)->toBeFalse()
         ->and($fake->capturedInput->siteName)->toBe('Hartley Dental')
+        ->and($fake->capturedInput->guidedSetupTrack)->toBe(GuidedSetupTrack::Developer)
         ->and($build->calls)->toBe(1);
 });
 

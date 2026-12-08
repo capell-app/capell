@@ -8,6 +8,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\Blueprint\CreateBlueprintAction;
 use Capell\Admin\Filament\Concerns\AppliesNameSearchRelevanceToTable;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\Validate\BlueprintValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
@@ -26,6 +27,7 @@ class ManageBlueprints extends ManageRecords implements ValidatesDelete
     use AppliesNameSearchRelevanceToTable;
     use BlueprintValidation;
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
 
     /** @return class-string<BlueprintResource> */
     #[Override]

@@ -37,9 +37,10 @@ elif [[ -n "${GITHUB_BASE_REF:-}" ]]; then
     CHANGED_FILES+=("$file")
   done < <(git diff --name-only --diff-filter=ACMRTUXB "$BASE_COMMIT"...HEAD)
 else
+  # A local run checks what the next commit could hold: tracked changes, plus new files not yet added.
   while IFS= read -r file; do
     CHANGED_FILES+=("$file")
-  done < <(git diff --name-only --diff-filter=ACMRTUXB HEAD)
+  done < <(git diff --name-only --diff-filter=ACMRTUXB HEAD; git ls-files --others --exclude-standard)
 fi
 
 PHP_FILES=()

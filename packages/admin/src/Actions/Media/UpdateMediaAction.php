@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Exceptions\MediaDerivativesFailedException;
+use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Core\Data\Media\ExternalVideoData;
+use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Media\BackendResolver;
+use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
-use Capell\Core\Support\Media\YouTubeVideoUrl;
+use Capell\Core\Support\Media\ResolveLinkedVideoFileSize;
 use Illuminate\Validation\ValidationException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -105,7 +108,15 @@ final class UpdateMediaAction
             ]);
         }
 
-        $externalVideo = YouTubeVideoUrl::parse($externalVideoUrl);
+        $current = $media->externalVideo();
+
+        // An unchanged link keeps its stored source exactly, so public rendering
+        // that depends on it (posters, captions, legacy providers) is untouched.
+        if ($current instanceof ExternalVideoData && $current->url === $externalVideoUrl) {
+            return;
+        }
+
+        $externalVideo = ExternalVideoUrl::parse($externalVideoUrl);
 
         if (! $externalVideo instanceof ExternalVideoData) {
             throw ValidationException::withMessages([
@@ -113,7 +124,19 @@ final class UpdateMediaAction
             ]);
         }
 
+        $currentProvider = $media->externalVideoProvider();
+
+        if ($currentProvider instanceof ExternalVideoProvider && ExternalVideoProvider::fromStored($externalVideo->provider) !== $currentProvider) {
+            throw ValidationException::withMessages([
+                'external_video_url' => MediaDisplay::providerMismatchMessage($currentProvider),
+            ]);
+        }
+
         $media->setExternalVideo($externalVideo);
+
+        if ($currentProvider === ExternalVideoProvider::File) {
+            $media->size = resolve(ResolveLinkedVideoFileSize::class)->forMedia($media) ?? 0;
+        }
     }
 
     /** @param list<string> $cropPresetNames */

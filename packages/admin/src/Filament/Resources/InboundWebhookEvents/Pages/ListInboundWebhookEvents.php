@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\InboundWebhookEvents\Pages;
 
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\InboundWebhookEvents\InboundWebhookEventResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Enums\InboundWebhookEventStatus;
@@ -16,6 +17,8 @@ use Override;
 
 final class ListInboundWebhookEvents extends ListRecords
 {
+    use HasPrimaryHeaderAction;
+
     /** @return class-string<InboundWebhookEventResource> */
     #[Override]
     public static function getResource(): string

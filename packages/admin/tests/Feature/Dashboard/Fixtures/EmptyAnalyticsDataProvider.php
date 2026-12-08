@@ -15,12 +15,15 @@ final class EmptyAnalyticsDataProvider implements DashboardAnalyticsDataProvider
     /** @var list<string> */
     public static array $periods = [];
 
-    public function __construct(private readonly DashboardAnalyticsAvailabilityEnum $availability) {}
+    public function __construct(
+        private readonly DashboardAnalyticsAvailabilityEnum $availability,
+        private readonly bool $collecting = false,
+    ) {}
 
     public function build(Authenticatable $actor, string $period, ?int $siteId = null, ?string $language = null): DashboardAnalyticsSnapshotData
     {
         self::$periods[] = $period;
 
-        return new DashboardAnalyticsSnapshotData(totalViews: 0, recentViews: 0, searches: 0, activePages: 0, availability: $this->availability);
+        return new DashboardAnalyticsSnapshotData(totalViews: 0, recentViews: 0, searches: 0, activePages: 0, collecting: $this->collecting, availability: $this->availability);
     }
 }

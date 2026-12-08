@@ -79,6 +79,8 @@ use Capell\Admin\Filament\Components\Forms\CapellSelect;
 use Capell\Admin\Filament\Components\Forms\FileUpload as AdminFileUpload;
 use Capell\Admin\Filament\Components\Forms\SpatieMediaLibraryFileUpload as AdminSpatieMediaLibraryFileUpload;
 use Capell\Admin\Filament\Imports\RedirectImporter;
+use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
+use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -1239,6 +1241,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             // Plain alias because the namespace resolves to Capell\Admin\Livewire.
             'capell-admin-page-scratch-draft-panel' => PageScratchDraftPanel::class,
             'capell-admin-publish-status-panel' => PublishStatusPanel::class,
+            // Registered once for every list that declares the kit, under the class name
+            // Filament itself uses for resource widgets.
+            ListKitStatsWidget::class => ListKitStatsWidget::class,
+            ListKitChartWidget::class => ListKitChartWidget::class,
         ], [
             'namespace' => 'capell-admin',
             'classNamespace' => 'Capell\\Admin\\Livewire',

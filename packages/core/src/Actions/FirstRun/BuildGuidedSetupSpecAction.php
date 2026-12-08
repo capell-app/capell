@@ -8,6 +8,7 @@ use Capell\Core\Actions\ValidateSiteSpecAction;
 use Capell\Core\Data\FirstRun\GuidedSetupInputData;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Data\SiteSpec\SiteSpecPresetData;
+use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
@@ -15,6 +16,8 @@ use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use JsonException;
+use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -33,10 +36,33 @@ final class BuildGuidedSetupSpecAction
     /** The SiteSpec package data key the Form Builder extension applies. */
     public const string FORMS_KEY = 'forms';
 
+    /** The one page the developer track creates, from Core's developer sample. */
+    public const string DEVELOPER_SAMPLE_SLUG = 'sample-page';
+
     public function __construct(
         private readonly SiteSpecPresetRegistry $presets,
         private readonly SiteSpecApplierRegistry $appliers,
     ) {}
+
+    /**
+     * The developer track's spec: the home page and one private sample page. It is kept out of the preset
+     * registry so it is never offered as a type of business.
+     */
+    public static function developerSample(): SiteSpecPresetData
+    {
+        $file = dirname(__DIR__, 3) . '/resources/site-spec/developer-sample.json';
+        $contents = file_get_contents($file);
+
+        throw_if($contents === false, LogicException::class, 'Could not read the developer sample site spec.');
+
+        try {
+            $payload = json_decode($contents, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $jsonException) {
+            throw new LogicException('The developer sample site spec is not valid JSON: ' . $jsonException->getMessage(), $jsonException->getCode(), $jsonException);
+        }
+
+        return SiteSpecPresetData::from($payload);
+    }
 
     /**
      * @throws InvalidArgumentException when the preset is not registered
@@ -51,7 +77,7 @@ final class BuildGuidedSetupSpecAction
             ['contactEmail' => ['nullable', 'string', 'email', 'max:255']],
         )->validate();
 
-        $preset = $this->presets->get($input->presetKey);
+        $preset = $input->track === GuidedSetupTrack::Developer ? self::developerSample() : $this->presets->get($input->presetKey);
 
         throw_if(! $preset instanceof SiteSpecPresetData, InvalidArgumentException::class, sprintf('Guided setup has no preset called [%s].', $input->presetKey));
 
@@ -85,7 +111,8 @@ final class BuildGuidedSetupSpecAction
 
         $homeSlug = $this->existingHomeSlug($site, $language);
 
-        $wanted = [self::HOME_SLUG, ...$input->pageSlugs];
+        // The developer track always makes the sample page and nothing else, whatever the browser sent.
+        $wanted = [self::HOME_SLUG, ...($input->track === GuidedSetupTrack::Developer ? [self::DEVELOPER_SAMPLE_SLUG] : $input->pageSlugs)];
         $payload['pages'] = array_values(array_filter(
             (array) ($payload['pages'] ?? []),
             static fn (mixed $page): bool => is_array($page) && in_array($page['slug'] ?? null, $wanted, true),

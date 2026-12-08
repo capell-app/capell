@@ -136,6 +136,45 @@ it('renders site health diagnostics for authorized admins', function (): void {
         ->assertSee(__('capell-admin::generic.site_health_environment'));
 });
 
+it('lists failing checks first with a Fix it link and counts every check', function (): void {
+    grantSiteHealthPageAccess();
+    fakeOptimizerRuntimeProcesses();
+    Site::factory()->createOne();
+
+    $counts = fn (): array => collect(Livewire::test(SiteHealthPage::class)->instance()->summary())->pluck('value', 'label')->all();
+    $before = $counts();
+
+    app()->bind('tests.site-health-fix-extender', fn (): SiteHealthReportExtender => new class implements SiteHealthReportExtender
+    {
+        /** @return list<DiagnosticSectionData> */
+        public function sections(): array
+        {
+            return [new DiagnosticSectionData('Mail', [
+                new DiagnosticCheckData(status: 'green', label: 'Mail transport', detail: 'Mail is sending'),
+                new DiagnosticCheckData(status: 'amber', label: 'Mail from address', detail: 'Uses the default sender'),
+                new DiagnosticCheckData(status: 'red', label: 'Mail queue', detail: 'Mail jobs are failing', remediation: 'Restart the queue worker', fixUrl: 'https://example.test/admin/settings'),
+            ])];
+        }
+    });
+    app()->tag('tests.site-health-fix-extender', SiteHealthReportExtender::TAG);
+
+    Livewire::test(SiteHealthPage::class)
+        ->assertSuccessful()
+        ->assertSeeInOrder(['Mail queue', 'Mail from address'])
+        ->assertSee('Fix it')
+        ->assertSee('https://example.test/admin/settings')
+        ->assertSee('Mail transport');
+
+    $failing = __('capell-admin::list_kit.health.failing');
+    $warnings = __('capell-admin::list_kit.health.warnings');
+    $passing = __('capell-admin::list_kit.health.passing');
+    $after = $counts();
+
+    expect($after[$failing])->toBe($before[$failing] + 1)
+        ->and($after[$warnings])->toBe($before[$warnings] + 1)
+        ->and($after[$passing])->toBe($before[$passing] + 1);
+});
+
 it('shows setup guidance when no sites are available for health checks', function (): void {
     grantSiteHealthPageAccess();
     fakeOptimizerRuntimeProcesses();
