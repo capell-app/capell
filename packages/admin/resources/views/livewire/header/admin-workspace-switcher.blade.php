@@ -16,11 +16,13 @@
         :description="__('capell-admin::workspace.switcher_tools.modal_description')"
     >
         <x-slot name="trigger">
-            <x-filament::icon-button
-                icon="heroicon-o-squares-2x2"
-                :label="__('capell-admin::workspace.switcher_tools.open')"
-                :tooltip="__('capell-admin::workspace.switcher_tools.open')"
-            />
+            <x-filament::dropdown.list.item
+                tag="button"
+                :icon="Heroicon::OutlinedSquares2x2"
+                data-capell-apps-trigger
+            >
+                {{ __('capell-admin::workspace.switcher_tools.open') }}
+            </x-filament::dropdown.list.item>
         </x-slot>
 
         <div class="flex flex-col gap-4">

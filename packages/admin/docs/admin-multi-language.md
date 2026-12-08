@@ -6,9 +6,9 @@ This is an admin UI preference only. It does not change public frontend content 
 
 This document also covers the rest of the admin's language surfaces: the Languages resource, the right-to-left toggle, the site setup fan-out, and the translations repeater on translatable records. For the editor-facing walkthrough of adding a language to a site that is already public, see [Adding a language to a live site](adding-a-language-to-a-live-site.md).
 
-> **Only English admin translations ship.**
+> **Only English and a little German ship.**
 >
-> The language switcher is fully wired — the preference is stored, resolved and applied on every admin request — but Capell ships `en` language files and nothing else. There are no admin language packs. Adding a `Français` language record puts French in the menu; the admin will stay in English until someone supplies `fr` translation files for the Capell packages and for Filament. Plan for that work, or leave the switcher unused.
+> Capell Admin ships complete `en` language files and a few `de` files; Filament supplies its own German strings. The menu offers only languages the admin has translation files for, so adding a `Français` language record does not put French in the menu until `fr` files exist under `lang/vendor/capell-admin/fr`. The language block is hidden from the user menu until at least two admin languages are available.
 
 ## How it works
 
@@ -20,11 +20,7 @@ Admin language preference uses three pieces:
 
 The selector uses enabled `Capell\Core\Models\Language` records. When an admin chooses a language, Capell stores the selected record ID in `users.preferred_admin_language_id`.
 
-On authenticated Filament admin requests, `SetAdminLocale` resolves that language to:
-
-```php
-$language->locale ?: $language->code
-```
+On authenticated Filament admin requests, `SetAdminLocale` resolves that language to the admin translation locale that serves it: the record's `locale` (for example `pt_BR`) when the admin has files for it, otherwise its language part (`de_DE` is served by `de`), otherwise its `code`. Laravel does not fall back from a regional locale to its language, so a `de_DE` record would otherwise leave the admin in English.
 
 It then calls Laravel's locale APIs for the current request:
 
@@ -33,7 +29,7 @@ app()->setLocale($locale);
 app('translator')->setLocale($locale);
 ```
 
-If the user has no preference, the language record is disabled, deleted, missing, or has an invalid locale value, Capell falls back to `config('app.locale')`.
+If the user has no preference, or the language record is disabled, deleted, missing, or has no admin translation files, Capell falls back to `config('app.locale')`.
 
 ## What the language record controls
 
@@ -194,7 +190,7 @@ It governs the public site only and has no effect on the admin panel. Its behavi
 1. Add the language record in **Admin → Languages**.
 2. Set `Name`, `Code`, `Locale`, `Flag`, and `Order`.
 3. Enable the language.
-4. Add Laravel translation files for the same locale. **This step is not optional** — no admin translations ship with Capell beyond English, so without it the panel stays in English.
+4. Add Laravel translation files for the same locale or its language (`fr` serves `fr_FR`). **This step is not optional**: until the files exist, the language is not offered in the menu.
 5. Open the Filament user menu and choose the new language.
 
 For example, to add French:
@@ -273,6 +269,8 @@ If a language does not appear in the menu:
 
 - Confirm the `Language` record is enabled.
 - Confirm it has a valid `locale` or `code`.
+- Confirm the admin has translation files for that locale or its language, for example `lang/vendor/capell-admin/fr`.
+- The whole language block is hidden while fewer than two admin languages are available, counting the application locale.
 - Confirm the Capell migration added `users.preferred_admin_language_id`.
 
 If the menu changes but the UI stays in English:

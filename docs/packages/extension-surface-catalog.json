@@ -163,6 +163,16 @@
             "contractTestId": null
         },
         {
+            "id": "admin.contract.header-menu-item",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\AdminTools\\HeaderMenuItem",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Admin header Tools menu entry for every admin user, switchable site-wide in the admin settings.",
+            "contractTestId": null
+        },
+        {
             "id": "admin.dto.admin-zone-context",
             "kind": "dto",
             "identifier": "Capell\\Admin\\Data\\AdminZoneContextData",
@@ -250,6 +260,16 @@
             "stability": "experimental",
             "introducedVersion": "1.0.0",
             "summary": "Container tag for admin header tool contributions.",
+            "contractTestId": null
+        },
+        {
+            "id": "admin.tag.header-menu-item",
+            "kind": "tagged-service",
+            "identifier": "capell-admin:header-menu-items",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Container tag for admin header Tools menu entries.",
             "contractTestId": null
         },
         {

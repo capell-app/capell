@@ -7,9 +7,6 @@
     <x-filament::dropdown
         placement="left-start"
         width="xl"
-        :teleport="$inSidebar"
-        :shift="$inSidebar"
-        :size="$inSidebar"
     >
         <x-slot name="trigger">
             <button
