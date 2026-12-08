@@ -112,13 +112,17 @@ class ManageRedirects extends ManageRecords
     #[Override]
     protected function getActions(): array
     {
-        return ListKit::primaryWithOverflow($this->createAction(), $this->prependImportHeaderAction([
-            SuggestedRedirectsAction::make(),
+        $actions = ListKit::primaryWithOverflow($this->createAction(), $this->prependImportHeaderAction([
             ExportAction::make()
                 ->authorize(fn (): bool => Gate::allows('export', RedirectResource::getModel()))
                 ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export)
                 ->exporter(RedirectExporter::class),
         ]));
+
+        // Suggested redirects is a secondary button beside the primary action, not under More actions.
+        array_splice($actions, 1, 0, [SuggestedRedirectsAction::make()]);
+
+        return $actions;
     }
 
     /**

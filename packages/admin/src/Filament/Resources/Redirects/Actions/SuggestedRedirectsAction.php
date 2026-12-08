@@ -12,8 +12,8 @@ use Illuminate\Contracts\View\View;
 use Override;
 
 /**
- * The Redirects page header button that opens the suggested redirects list in a modal. Hidden
- * from people who cannot create redirects.
+ * The Redirects page's secondary header button, beside the primary Create redirect action, that
+ * opens the suggested redirects list in a modal. Hidden from people who cannot create redirects.
  */
 final class SuggestedRedirectsAction extends Action
 {
@@ -26,7 +26,7 @@ final class SuggestedRedirectsAction extends Action
 
         $this->label(__('capell-admin::redirect_suggestions.action'))
             ->icon(Heroicon::OutlinedLightBulb)
-            ->color('gray')
+            ->outlined()
             ->visible(static fn (): bool => SuggestedRedirectsTable::canUse())
             ->modalHeading(__('capell-admin::redirect_suggestions.action'))
             ->modalDescription(__('capell-admin::redirect_suggestions.description'))
