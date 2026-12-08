@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Users\Tables;
 
 use Capell\Admin\Actions\Users\ResendUserInvitationAction;
+use Capell\Admin\Actions\Users\SendTwoFactorRemindersAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
+use Capell\Admin\Enums\UserAccountStatus;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
@@ -14,18 +16,24 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
+use Capell\Admin\Support\Users\UserListState;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Columns\Column;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -45,9 +53,20 @@ class UsersTable implements TableConfigurator
         $hasEmailVerifiedAt = self::usersTableHasColumn($table, 'email_verified_at');
         // Bio is a Capell column; a host's own users table may not have it, and searching it would fail.
         $hasBio = self::usersTableHasColumn($table, 'bio');
+        $userModel = self::userModel($table);
+        $tracksTwoFactor = $userModel instanceof Model && UserListState::twoFactorColumn($userModel) !== null;
+        $tracksLastSignIn = $userModel instanceof Model && UserListState::tracksLastSignIn($userModel);
+        // Read once per render so the status column costs one query, not one per row.
+        $pendingEmails = null;
 
         return $table
             ->columns([
+                ImageColumn::make('avatar')
+                    ->label(__('capell-admin::users_list.columns.avatar'))
+                    ->state(fn (Model $record): string => Filament::getUserAvatarUrl($record))
+                    ->circular()
+                    ->imageSize(32)
+                    ->width(0),
                 NameColumn::make('name'),
                 TextColumn::make('roles.name')
                     ->label(__('capell-admin::table.role'))
@@ -59,7 +78,38 @@ class UsersTable implements TableConfigurator
                     ->sortable()
                     ->searchable()
                     ->url(fn (string $state): string => 'mailto:' . $state)
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->toggleable(),
+                TextColumn::make('account_status')
+                    ->label(__('capell-admin::users_list.columns.status'))
+                    ->state(function (Model $record) use (&$pendingEmails): string {
+                        $pendingEmails ??= UserListState::pendingInvitationEmails();
+
+                        return UserListState::statusFor($record, $pendingEmails)->value;
+                    })
+                    ->formatStateUsing(fn (string $state): string => UserAccountStatus::from($state)->label())
+                    ->color(fn (string $state): string => UserAccountStatus::from($state)->color())
+                    ->badge()
+                    ->toggleable(),
+                ...($tracksTwoFactor ? [
+                    IconColumn::make('two_factor')
+                        ->label(__('capell-admin::users_list.columns.two_factor'))
+                        ->state(fn (Model $record): bool => UserListState::hasTwoFactor($record))
+                        ->boolean()
+                        ->tooltip(fn (bool $state): string => $state
+                            ? __('capell-admin::users_list.two_factor_on')
+                            : __('capell-admin::users_list.two_factor_off'))
+                        ->alignCenter()
+                        ->toggleable(),
+                ] : []),
+                ...($tracksLastSignIn ? [
+                    TextColumn::make(UserListState::LAST_SIGNED_IN_COLUMN)
+                        ->label(__('capell-admin::users_list.columns.last_signed_in'))
+                        ->since()
+                        ->dateTimeTooltip()
+                        ->placeholder(__('capell-admin::users_list.never_signed_in'))
+                        ->sortable()
+                        ->toggleable(),
+                ] : []),
                 ...($hasBio ? [
                     TextColumn::make('bio')
                         ->label(__('capell-admin::table.biography'))
@@ -86,6 +136,23 @@ class UsersTable implements TableConfigurator
                 SelectFilter::make('roles')
                     ->relationship('roles', 'name')
                     ->label(__('capell-admin::table.role')),
+                SelectFilter::make('status')
+                    ->label(__('capell-admin::users_list.columns.status'))
+                    ->options(UserAccountStatus::options())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                        ? UserListState::whereStatus($query, UserAccountStatus::from((string) $data['value']))
+                        : $query),
+                ...($tracksTwoFactor ? [
+                    TernaryFilter::make('two_factor')
+                        ->label(__('capell-admin::users_list.columns.two_factor'))
+                        ->trueLabel(__('capell-admin::users_list.two_factor_on'))
+                        ->falseLabel(__('capell-admin::users_list.two_factor_off'))
+                        ->queries(
+                            true: fn (Builder $query): Builder => UserListState::whereTwoFactor($query, enabled: true),
+                            false: fn (Builder $query): Builder => UserListState::whereTwoFactor($query, enabled: false),
+                            blank: fn (Builder $query): Builder => $query,
+                        ),
+                ] : []),
                 ...($hasEmailVerifiedAt ? [
                     TernaryFilter::make('email_verified_at')
                         ->label(__('capell-admin::table.email_verified_at'))
@@ -156,6 +223,7 @@ class UsersTable implements TableConfigurator
             ])
             ->toolbarActions([
                 ...self::extenderToolbarActions(),
+                ...($tracksTwoFactor ? [self::twoFactorReminderBulkAction()] : []),
                 DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
@@ -165,13 +233,59 @@ class UsersTable implements TableConfigurator
 
     private static function usersTableHasColumn(Table $table, string $column): bool
     {
-        // Ask the resource the page belongs to: a host may register a replacement users resource with its own model.
-        $livewire = $table->getLivewire();
-        $resource = $livewire instanceof ListRecords ? $livewire::getResource() : UserResource::class;
-        $model = resolve($resource::getModel());
+        $model = self::userModel($table);
 
         return $model instanceof Model
             && Schema::connection($model->getConnectionName())->hasColumn($model->getTable(), $column);
+    }
+
+    private static function userModel(Table $table): mixed
+    {
+        // Ask the resource the page belongs to: a host may register a replacement users resource with its own model.
+        $livewire = $table->getLivewire();
+        $resource = $livewire instanceof ListRecords ? $livewire::getResource() : UserResource::class;
+
+        return resolve($resource::getModel());
+    }
+
+    private static function twoFactorReminderBulkAction(): BulkAction
+    {
+        return BulkAction::make('ask-to-enable-two-factor')
+            ->label(__('capell-admin::users_list.two_factor_reminder.label'))
+            ->icon('heroicon-o-lock-closed')
+            ->requiresConfirmation()
+            ->modalHeading(__('capell-admin::users_list.two_factor_reminder.heading'))
+            ->modalDescription(__('capell-admin::users_list.two_factor_reminder.description'))
+            ->modalSubmitActionLabel(__('capell-admin::users_list.two_factor_reminder.submit'))
+            ->authorizeIndividualRecords('update')
+            ->deselectRecordsAfterCompletion()
+            ->action(function (Collection $records): void {
+                $actor = auth()->user();
+
+                abort_unless($actor instanceof Authenticatable, 403);
+
+                $result = SendTwoFactorRemindersAction::run(
+                    $records,
+                    $actor,
+                    Filament::getProfileUrl() ?? Filament::getUrl() ?? url('/'),
+                );
+
+                Notification::make()
+                    ->title(trans_choice('capell-admin::users_list.two_factor_reminder.sent_title', $result->sent, ['count' => $result->sent]))
+                    ->body(self::twoFactorReminderSkippedBody($result->alreadyOn, $result->skipped))
+                    ->success()
+                    ->send();
+            });
+    }
+
+    private static function twoFactorReminderSkippedBody(int $alreadyOn, int $skipped): ?string
+    {
+        $lines = array_filter([
+            $alreadyOn > 0 ? trans_choice('capell-admin::users_list.two_factor_reminder.already_on', $alreadyOn, ['count' => $alreadyOn]) : null,
+            $skipped > 0 ? trans_choice('capell-admin::users_list.two_factor_reminder.skipped', $skipped, ['count' => $skipped]) : null,
+        ]);
+
+        return $lines === [] ? null : implode(' ', $lines);
     }
 
     private static function canResendInvitation(Model $record): bool
