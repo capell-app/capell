@@ -754,7 +754,7 @@ class GuidedSetup extends FilamentPage
         $canRestore = $editUrl !== null && $page instanceof Page && resolve(EventSourcedRestoreAccess::class)->allowsRestore($page);
 
         return [
-            'state' => ResolveGuidedSetupTryItStateAction::make()->handle($site, auth()->user(), $page),
+            'state' => ResolveGuidedSetupTryItStateAction::run($site, auth()->user(), $page),
             'editUrl' => $editUrl,
             'historyUrl' => $canRestore ? $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION : null,
             'canRestore' => $canRestore,
