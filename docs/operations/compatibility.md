@@ -8,7 +8,7 @@ Use this page to check what Capell runs on before you install, upgrade PHP, or u
 
 ## Foundation lines
 
-| Line       | Status  | Released     | PHP allowed / tested | Laravel allowed / tested | Filament allowed / tested | Databases tested                                             | Security fixes until                        |
+| Line       | Status  | Line started | PHP allowed / tested | Laravel allowed / tested | Filament allowed / tested | Databases in CI                                              | Security fixes until                        |
 | ---------- | ------- | ------------ | -------------------- | ------------------------ | ------------------------- | ------------------------------------------------------------ | ------------------------------------------- |
 | Capell 1.0 | current | 11 July 2026 | `^8.4` / 8.4         | `^13.0` / 13.x           | `^5.12.1` / 5.x           | MariaDB 10.5, MariaDB 11.8, MySQL 8.0, PostgreSQL 16, SQLite | See the [support policy](support-policy.md) |
 
@@ -23,6 +23,7 @@ Use this page to check what Capell runs on before you install, upgrade PHP, or u
 ## How to read this page
 
 - Pull requests and the merge queue install the versions in `composer.lock`, which tracks the newest Laravel and Filament releases in the tested major. The lowest version a constraint allows is not tested unless this page says so.
-- The databases are the engines the test suite runs against. Production needs one of them; SQLite uses the library bundled with PHP.
+- **Line started** is the date of the line's `## vX.Y.0` heading in `CHANGELOG.md`, which can differ by a day or so from the first tag on Packagist.
+- **Databases in CI** are the engines continuous integration runs. MySQL and SQLite run the full test suite; PostgreSQL and MariaDB run narrower portability and MariaDB groups. Production needs one of them; SQLite uses the library bundled with PHP.
 - Capell's support dates do not follow PHP, Laravel or Filament end-of-life dates. The [support policy](support-policy.md) explains what each line receives.
 - The [installation requirements](../getting-started/install.md#requirements) list the PHP extensions and services an install needs.
