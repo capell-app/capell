@@ -58,6 +58,20 @@ it('renders each declared tile with its count and a link carrying its filter', f
     expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
 });
 
+it('opens the list showing only the rows a tile counted when its link is followed', function (): void {
+    $on = PageUrl::factory()->redirect()->count(2)->create(['status' => true]);
+    $off = PageUrl::factory()->redirect()->createOne(['status' => false]);
+
+    $query = RenderedListKitTiles::linkQuery(renderListKitTiles()->html(), 'Switched off');
+
+    expect($query)->toBe(['filters' => ['status' => ['value' => '0']]]);
+
+    Livewire::withQueryParams($query)
+        ->test(ListKitFixturePage::class)
+        ->assertCanSeeTableRecords([$off])
+        ->assertCanNotSeeTableRecords($on);
+});
+
 it('serves tile counts from the cache for 60 seconds', function (): void {
     PageUrl::factory()->redirect()->createOne(['status' => true]);
     expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '1', 'Switched off' => '0']);
