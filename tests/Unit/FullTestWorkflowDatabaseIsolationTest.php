@@ -119,6 +119,8 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
         // A skipped or ignored gate step, or an environment variable that could smuggle in an option, narrows the run too.
         ->and(array_diff(array_keys($gateSteps[0]), ['name', 'env', 'run']))->toBe([])
         ->and(array_keys($gateSteps[0]['env']))->toBe(['PEST_JUNIT_LOG', 'PEST_SHARD'])
+        ->and(array_map(static fn (array $row): string => $row['shard'] . '/' . $row['total_shards'], $fast['jobs']['test']['strategy']['matrix']['include']))->toBe(['1/3', '2/3', '3/3'])
+        ->and($gateSteps[0]['env']['PEST_SHARD'])->toBe('${{ matrix.shard }}/${{ matrix.total_shards }}')
         ->and($suites['Arch'] ?? [])->toBe(['./packages/*/tests/Arch'])
         ->and($configuration->xpath('/phpunit/groups'))->toBeEmpty()
         ->and($configuration->xpath('/phpunit[@defaultTestSuite]'))->toBeEmpty()
