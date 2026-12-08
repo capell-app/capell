@@ -1,6 +1,6 @@
 # Capell installer route
 
-> **Optional.** The Learn Capell path uses [Hello world](hello-world.md). Use this page when you want the guided Installer and its demo content. Previous: [All stages](capell-learn.md) · Next: [Your first session](first-session.md)
+> **Optional.** The Learn Capell path uses [Hello world](hello-world.md). Use this page when you want the guided Installer and its demo content. Back to [All stages](capell-learn.md) · Next: [Your first session](first-session.md)
 
 Start a new Laravel project with the starter kit, or use the guided Installer route below for a disposable Capell 1.x demo. Then open the styled Pages screen, publish your own page and inspect its history.
 

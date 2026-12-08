@@ -2,7 +2,7 @@
 
 Capell is a Laravel CMS built on Filament, for teams building applications that outlive their first release. It ships the structure every Filament CMS project ends up rebuilding — page types, layouts, URLs, redirects, previews, undo history and publishing — so the work you do is the work only your application needs.
 
-New here? Follow [Learn Capell](getting-started/capell-learn.md), a guided path from deciding whether Capell fits to a published page you understand. Already installed? Jump to [Create your first page](getting-started/create-your-first-page.md). The [glossary](reference/glossary.md) explains any term you meet on the way, and the tables below find one specific task.
+New here? Follow [Learn Capell](getting-started/capell-learn.md), a guided path from deciding whether Capell fits to a page you have published, previewed and restored. Already installed? Jump to [Your first session](getting-started/first-session.md). The [glossary](reference/glossary.md) explains any term you meet on the way, and the tables below find one specific task.
 
 For a local Docker environment, see [Mac and Windows local development](getting-started/local-development.md).
 
