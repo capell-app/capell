@@ -6,6 +6,7 @@ namespace Capell\Core\Actions\Redirects;
 
 use Capell\Core\Actions\Activity\ReadActivityRangeAction;
 use Capell\Core\Data\Redirects\RedirectSuggestionData;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Activity\ActivityNotFoundSubject;
@@ -47,23 +48,8 @@ final readonly class ListRedirectSuggestionsAction
                     continue;
                 }
 
-                $counts = array_column(
-                    $this->activity->notFoundPaths([(int) $site->getKey()], $language->code, $firstDay, $lastDay, self::LIMIT)['paths'],
-                    'count',
-                    'path',
-                );
-                $answered = PageUrl::query()
-                    ->where('site_id', $site->getKey())
-                    ->where('language_id', $language->getKey())
-                    ->whereIn('url', array_map(strval(...), array_keys($counts)))
-                    ->pluck('url')
-                    ->map(static fn (mixed $url): string => mb_strtolower((string) $url))
-                    ->all();
-
-                foreach ($counts as $url => $hits) {
-                    if (! in_array(mb_strtolower((string) $url), $answered, true)) {
-                        $missing[] = [$site, $language, (string) $url, (int) $hits];
-                    }
+                foreach ($this->unanswered($site, $language, $firstDay, $lastDay) as $url => $hits) {
+                    $missing[] = [$site, $language, $url, $hits];
                 }
             }
         }
@@ -80,5 +66,46 @@ final readonly class ListRedirectSuggestionsAction
             ),
             array_slice($missing, 0, self::LIMIT),
         );
+    }
+
+    /**
+     * The busiest missing addresses in one site and language that nothing answers yet, up to the
+     * limit. Answered addresses are dropped before the limit applies, so fixing the busiest ones
+     * brings the next into view. The window widens until it holds enough or the counts run out;
+     * the counts only keep once-published addresses, so they are finite.
+     *
+     * @return array<string, int> hits by address, busiest first
+     */
+    private function unanswered(Site $site, Language $language, CarbonImmutable $firstDay, CarbonImmutable $lastDay): array
+    {
+        $window = self::LIMIT;
+
+        while (true) {
+            $paths = $this->activity->notFoundPaths([(int) $site->getKey()], (string) $language->code, $firstDay, $lastDay, $window)['paths'];
+            $counts = [];
+
+            foreach ($paths as $path) {
+                $counts[$path['path']] = $path['count'];
+            }
+
+            $answered = PageUrl::query()
+                ->where('site_id', $site->getKey())
+                ->where('language_id', $language->getKey())
+                ->whereIn('url', array_keys($counts))
+                ->pluck('url')
+                ->map(static fn (mixed $url): string => mb_strtolower((string) $url))
+                ->all();
+            $unanswered = array_filter(
+                $counts,
+                static fn (string $url): bool => ! in_array(mb_strtolower($url), $answered, true),
+                ARRAY_FILTER_USE_KEY,
+            );
+
+            if (count($unanswered) >= self::LIMIT || count($paths) < $window) {
+                return array_slice($unanswered, 0, self::LIMIT, true);
+            }
+
+            $window *= 4;
+        }
     }
 }

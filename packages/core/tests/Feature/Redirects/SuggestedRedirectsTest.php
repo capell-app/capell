@@ -78,6 +78,33 @@ it('lists missing addresses visitors still reach, busiest first, without answere
         ->toBe([['/old-jobs', 2, null], ['/old/pricing', 1, '/plans/pricing']]);
 });
 
+it('fills the list past answered addresses, so fixing the busiest shows the next ones', function (): void {
+    [$site, $english] = suggestedRedirectsSite();
+    $page = suggestedRedirectsPage($site, $english, '/kept');
+    $record = resolve(RecordNotFoundActivityAction::class);
+    $limit = ListRedirectSuggestionsAction::LIMIT;
+
+    foreach (range(1, $limit + 5) as $number) {
+        $url = sprintf('/gone-%02d', $number);
+        PageUrl::factory()->site($site)->language($english)->page($page)->createOne(['url' => $url])->delete();
+        $record->execute($site, 'en', $url);
+    }
+
+    // The five that rank first are answered, so the five after the limit take their places.
+    foreach (range(1, 5) as $number) {
+        PageUrl::factory()->site($site)->language($english)->manualRedirect()->createOne(['url' => sprintf('/gone-%02d', $number), 'target_url' => '/kept']);
+    }
+
+    $urls = array_map(
+        static fn (RedirectSuggestionData $suggestion): string => $suggestion->url,
+        resolve(ListRedirectSuggestionsAction::class)->execute([(int) $site->getKey()]),
+    );
+
+    expect($urls)->toHaveCount($limit)
+        ->and($urls[0])->toBe('/gone-06')
+        ->and($urls[$limit - 1])->toBe(sprintf('/gone-%02d', $limit + 5));
+});
+
 it('creates permanent manual redirects and skips any that would loop, chain or clash', function (): void {
     [$site, $english] = suggestedRedirectsSite();
     suggestedRedirectsPage($site, $english, '/plans-and-pricing');

@@ -1,4 +1,4 @@
-<div class="fi-capell-suggested-redirects">
+<div>
     {{ $this->table }}
 
     <x-filament-actions::modals />
