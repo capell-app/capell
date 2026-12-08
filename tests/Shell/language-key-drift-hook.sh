@@ -7,7 +7,9 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 scratch="$(mktemp -d)"
-trap 'rm -rf "$scratch"' EXIT
+# A git process still finishing in the fixture (background auto-maintenance) can make the first removal fail with
+# "Directory not empty", which turned a passing run into exit 1; retry once.
+trap 'rm -rf "$scratch" 2>/dev/null || { sleep 1; rm -rf "$scratch"; }' EXIT
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.test GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.test
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 repo="$scratch/repo"
@@ -18,6 +20,8 @@ mkdir -p "$repo"
 cp "$root/scripts/check-language-key-drift.php" "$repo/scripts/"
 cp "$root/.pre-commit-config.yaml" "$repo/"
 git -C "$repo" init -q -b main
+git -C "$repo" config gc.auto 0
+git -C "$repo" config maintenance.auto false
 git -C "$repo" add -A
 git -C "$repo" commit -qm base --no-verify
 
