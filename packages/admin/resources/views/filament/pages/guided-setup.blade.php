@@ -251,7 +251,7 @@
                     >
                         @foreach ($developer['commands'] as $command)
                             <li
-                                x-data="{ copied: false }"
+                                x-data="{ copied: false, command: @js($command) }"
                                 style="display: flex; gap: 0.5rem; align-items: center; justify-content: space-between"
                             >
                                 <code
@@ -262,7 +262,7 @@
                                 <x-filament::button
                                     size="xs"
                                     color="gray"
-                                    x-on:click="navigator.clipboard.writeText(@js($command)); copied = true; setTimeout(() => copied = false, 2000)"
+                                    x-on:click="navigator.clipboard.writeText(command); copied = true; setTimeout(() => copied = false, 2000)"
                                 >
                                     <span
                                         x-show="! copied"

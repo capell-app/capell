@@ -856,6 +856,9 @@ it('shows the developer track screen, creates one private sample page and reache
         ->set('track', 'developer')
         ->assertSee(__('capell-admin::setup.developer_create_sample'))
         ->assertSee('php artisan capell:doctor')
+        // Each copy button reads its command from the row, so no Blade directive reaches the browser unrendered.
+        ->assertDontSee('@js(', false)
+        ->assertSeeHtml("command: 'php artisan capell:doctor'")
         ->assertSee('app/Filament/Configurators/Pages')
         ->assertSee(GuidedSetup::DOCS_FRONTEND_URL)
         ->assertDontSee(__('capell-admin::setup.step_business'))
