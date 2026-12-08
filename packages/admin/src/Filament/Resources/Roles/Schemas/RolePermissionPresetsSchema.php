@@ -156,6 +156,10 @@ final class RolePermissionPresetsSchema
             ToggleButtons::make($presetField)
                 ->label($entity['label'])
                 ->options(ResourcePermissionPreset::options())
+                // Custom only shows that the ticks match no preset; choosing it would do nothing.
+                ->disableOptionWhen(fn (string $value): bool => $value === ResourcePermissionPreset::Custom->value)
+                // A role whose ticks match no preset still saves: the shown value may be Custom.
+                ->in(array_keys(ResourcePermissionPreset::options()))
                 ->default(ResourcePermissionPreset::None->value)
                 ->grouped()
                 ->live()
