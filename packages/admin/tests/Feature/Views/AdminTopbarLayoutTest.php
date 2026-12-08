@@ -8,6 +8,7 @@ use Capell\Admin\Tests\Support\ResponsiveVisibilityGuard;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Testing\TestResponse;
 
@@ -19,7 +20,7 @@ use Sinnbeck\DomAssertions\Support\DomParser;
 
 uses(CreatesAdminUser::class)->group('admin');
 
-it('keeps mobile header controls in navigation and desktop controls in the topbar', function (bool $editPage): void {
+it('keeps the site and tool controls in the topbar at every width and never in the sidebar', function (bool $editPage): void {
     test()->actingAsAdmin();
 
     $settings = AdminSettings::instance();
@@ -42,41 +43,44 @@ it('keeps mobile header controls in navigation and desktop controls in the topba
             '.fi-topbar-end',
             fn (AssertElement $topbar): BaseAssert => $topbar
                 ->find('[data-capell-site-switcher]', fn (AssertElement $switcher): BaseAssert => $switcher
-                    ->has('class', 'block max-lg:hidden')
-                    ->doesntHave('class', 'hidden'))
-                ->find('[data-capell-header-actions]', fn (AssertElement $actions): BaseAssert => $actions
-                    ->has('class', 'flex max-lg:hidden')
-                    ->doesntHave('class', 'hidden'))
-                ->find('.fi-global-search-ctn input[type="search"]')
-                ->find('.fi-user-menu-trigger'),
-        )
-        ->assertElementExists(
-            '.fi-sidebar-nav [data-capell-mobile-header]',
-            fn (AssertElement $mobile): BaseAssert => $mobile
-                ->has('class', 'flex flex-wrap lg:hidden')
-                ->find('[data-capell-site-switcher]', fn (AssertElement $switcher): BaseAssert => $switcher
+                    ->doesntHave('class', 'max-lg:hidden')
                     ->doesntHave('class', 'hidden')
                     ->containsText($site->name)
                     ->find('[aria-current="true"]'))
                 ->find('[data-capell-header-actions]', fn (AssertElement $actions): BaseAssert => $actions
-                    ->has('class', 'flex')
+                    ->doesntHave('class', 'max-lg:hidden')
                     ->doesntHave('class', 'hidden')
                     ->find('button[aria-label="' . __('capell-admin::workspace.switcher_tools.open') . '"]')
-                    ->find('button[title="' . __('capell-admin::button.site_tools') . '"]')),
+                    ->find('button[title="' . __('capell-admin::button.site_tools') . '"]'))
+                ->find('.fi-global-search-ctn input[type="search"]')
+                ->find('.fi-user-menu-trigger'),
         );
 
     $html = $response->getContent();
     assert(is_string($html));
     $xpath = new DOMXPath(DomParser::new($html)->getDocument());
-    $wrappers = $xpath->query('//*[@data-capell-site-switcher or @data-capell-header-actions or @data-capell-mobile-header]');
+
+    // One copy of each control, so nothing is duplicated into the slide-out sidebar for narrow screens.
+    $wrappers = $xpath->query('//*[@data-capell-site-switcher or @data-capell-header-actions or @data-capell-site-preview or @data-capell-mobile-header]');
     assert($wrappers instanceof DOMNodeList);
 
-    expect($wrappers->length)->toBe(5);
+    expect($wrappers->length)->toBe(2);
 
     foreach ($wrappers as $wrapper) {
         assert($wrapper instanceof DOMElement);
         expect(ResponsiveVisibilityGuard::hasConflict($wrapper->getAttribute('class')))->toBeFalse();
     }
+
+    $inSidebar = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " fi-sidebar ")]//*[@data-capell-site-switcher or @data-capell-header-actions or @data-capell-site-preview]');
+    assert($inSidebar instanceof DOMNodeList);
+
+    expect($inSidebar->length)->toBe(0);
+
+    // On narrow screens the switcher collapses to its icon; its name stays available to screen readers.
+    $switcherLabels = $xpath->query('//*[@data-capell-site-switcher]//button[@aria-label="' . __('capell-admin::generic.site_switcher_label', ['site' => $site->name]) . '"]//span[contains(@class, "max-lg:sr-only")]');
+    assert($switcherLabels instanceof DOMNodeList);
+
+    expect($switcherLabels->length)->toBe(1);
 
     // Workspaces, tools, then the site, all before the search box, so the first-time reading order is left to right.
     $topbarOrder = [];
@@ -92,26 +96,14 @@ it('keeps mobile header controls in navigation and desktop controls in the topba
 
     expect(array_values(array_unique($topbarOrder)))->toBe(['actions', 'sites', 'search']);
 
-    // Workspaces open in a labelled Filament modal, one per header, and the vendor clear-cache trash button is gone.
+    // Workspaces open in a labelled Filament modal, and the vendor clear-cache trash button is gone.
     $dialogs = $xpath->query('//*[starts-with(@id, "admin-workspaces-")][@role="dialog"]');
     assert($dialogs instanceof DOMNodeList);
 
-    expect($dialogs->length)->toBe(2)
+    expect($dialogs->length)->toBe(1)
         ->and($html)->toContain(__('capell-admin::workspace.switcher_tools.modal_heading'))
         ->and($html)->toContain(__('capell-admin::workspace.switcher_tools.modal_description'))
         ->and($html)->not->toContain('filament-clear-cache');
-
-    $panels = $xpath->query('//*[@data-capell-mobile-header]//*[@x-ref="panel"]');
-    assert($panels instanceof DOMNodeList);
-
-    // Sites, tools and the navigation tree are dropdown panels; workspaces is a modal and has none.
-    expect($panels->length)->toBe(3);
-
-    foreach ($panels as $panel) {
-        assert($panel instanceof DOMElement);
-        expect($panel->hasAttribute('x-float.placement.bottom-end.size.flip.shift.teleport.offset')
-            || $panel->hasAttribute('x-float.placement.left-start.size.flip.shift.teleport.offset'))->toBeTrue();
-    }
 
     $searches = $xpath->query('//input[starts-with(@id, "admin-workspace-search-") or starts-with(@id, "capell-header-navigation-search-")]');
     assert($searches instanceof DOMNodeList);
@@ -122,8 +114,8 @@ it('keeps mobile header controls in navigation and desktop controls in the topba
         $searchIds[] = $search->getAttribute('id');
     }
 
-    expect($searchIds)->toHaveCount(4)
-        ->and(array_unique($searchIds))->toHaveCount(4);
+    expect($searchIds)->toHaveCount(2)
+        ->and(array_unique($searchIds))->toHaveCount(2);
 
     foreach ($searchIds as $id) {
         $labels = $xpath->query('//label[@for="' . $id . '"]');
@@ -134,3 +126,38 @@ it('keeps mobile header controls in navigation and desktop controls in the topba
     'dashboard' => false,
     'page edit' => true,
 ]);
+
+it('keeps a single site preview link in the topbar as an icon button with an accessible name on narrow screens', function (): void {
+    test()->actingAsAdmin();
+
+    $language = Language::factory()->createOne();
+    $site = Site::factory()->language($language)->withTranslations()->createOne(['name' => 'Only Site']);
+    SiteDomain::factory()->for($site)->default()->createOne(['domain' => 'only.example.test']);
+
+    $response = get('/admin');
+    throw_unless($response instanceof TestResponse, RuntimeException::class, 'Expected the admin route to return an HTTP test response.');
+
+    $label = __('capell-admin::generic.preview_site');
+
+    $response
+        ->assertOk()
+        ->assertElementExists(
+            '.fi-topbar-end',
+            fn (AssertElement $topbar): BaseAssert => $topbar
+                ->find('a[data-capell-site-preview]', fn (AssertElement $preview): BaseAssert => $preview
+                    ->has('aria-label', $label)
+                    ->has('target', '_blank')
+                    ->doesntHave('class', 'max-lg:hidden')
+                    ->find('span.max-lg\\:sr-only', fn (AssertElement $text): BaseAssert => $text->containsText($label))),
+        );
+
+    $html = $response->getContent();
+    assert(is_string($html));
+    $xpath = new DOMXPath(DomParser::new($html)->getDocument());
+    $previews = $xpath->query('//*[@data-capell-site-preview]');
+    $inSidebar = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " fi-sidebar ")]//*[@data-capell-site-preview or @data-capell-header-actions]');
+    assert($previews instanceof DOMNodeList && $inSidebar instanceof DOMNodeList);
+
+    expect($previews->length)->toBe(1)
+        ->and($inSidebar->length)->toBe(0);
+});

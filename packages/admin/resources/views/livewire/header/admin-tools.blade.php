@@ -12,7 +12,7 @@
         <x-filament::dropdown
             placement="bottom-end"
             :teleport="$inSidebar"
-            :shift="$inSidebar"
+            shift
             :size="$inSidebar"
             x-on:close-dropdown="if ($event.detail.id === 'admin-tools-dropdown') close();"
         >

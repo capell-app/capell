@@ -18,6 +18,8 @@ the `Update Changelog` workflow.
 
 ### Fixed
 
+- Choosing a language in the admin user menu changed nothing when the language record carried a regional locale such as `de_DE`: the admin ships its strings under `de`, and Laravel does not fall back from one to the other. The admin now uses the translations for the record's language, offers only languages it has translations for, and hides the language block while fewer than two are available.
+- On narrow screens, Preview site, the site switcher, workspaces and tools moved into the slide-out sidebar. They now stay in the top bar at every width; below the large breakpoint Preview site and the site switcher show their icon alone, with their name kept for screen readers.
 - Upgrade readiness refused the web upgrade only when the default queue connection was named `sync` or `database`. It now applies the same checks as the queued installers to the default connection, whatever it is called, so a sync driver, a connection that is not configured, or a database queue with no jobs table blocks the web upgrade and points to the manual command.
 - A site that cannot be loaded is logged once per site and language per cache window, not on every request, so a misconfigured site no longer writes a log line for each Insights beacon. The request still fails and its caller still reports it.
 - Admin pages reuse the global administrator lookup within read requests and check workspace preference column availability once per request. Role checks after tracked database writes, including writes through a separate connection, still read the current assignment.
@@ -50,12 +52,12 @@ the `Update Changelog` workflow.
 
 - For metric collector authors: rolling up a day again now replaces the saved daily values only for the scopes that run is asked to count. A scope the run is not asked for, such as a site switched off or a language removed since the day was first rolled up, keeps its earlier values instead of losing them. A collector must still cover every scope it is asked for, with one sample for each of its definitions that counts that kind of scope, or the run is recorded as failed and nothing is replaced. So to set a scope's day to nothing, cover the scope and report a zero sample for each definition that counts that kind of scope; it is stored as zero. This applies to every collector that `RollupDailyMetricsAction` runs, including site stats, insights and the extension cookbook's examples.
 - Moved the public frontend resource contract into Core. A package that adds styles or scripts to public pages now depends only on Core, and needs `capell-app/core` `^1.0.79`. Update your imports; the old Frontend names are removed, with no aliases:
-  - `Capell\Frontend\Contracts\FrontendResourceContributor` and `FrontendResourceSourceData` → `Capell\Core\Contracts\Rendering\…`
-  - `Capell\Frontend\Data\FrontendResourceContextData` and `FrontendRuntimeManifestData` → `Capell\Core\Data\Rendering\…`
-  - `Capell\Frontend\Data\Assets\FrontendResourceData`, `FrontendResourceContributionData`, `FrontendResourceActivationData` and `InlineResourceSourceData` → `Capell\Core\Data\Rendering\Assets\…`
-  - `Capell\Frontend\Enums\FrontendResourceKind`, `FrontendResourcePlacement`, `RenderingStrategyEnum` and `ScriptExecutionMode` → `Capell\Core\Enums\Rendering\…`
+    - `Capell\Frontend\Contracts\FrontendResourceContributor` and `FrontendResourceSourceData` → `Capell\Core\Contracts\Rendering\…`
+    - `Capell\Frontend\Data\FrontendResourceContextData` and `FrontendRuntimeManifestData` → `Capell\Core\Data\Rendering\…`
+    - `Capell\Frontend\Data\Assets\FrontendResourceData`, `FrontendResourceContributionData`, `FrontendResourceActivationData` and `InlineResourceSourceData` → `Capell\Core\Data\Rendering\Assets\…`
+    - `Capell\Frontend\Enums\FrontendResourceKind`, `FrontendResourcePlacement`, `RenderingStrategyEnum` and `ScriptExecutionMode` → `Capell\Core\Enums\Rendering\…`
 
-  The contributor tag `capell.frontend.resource-contributor` and every shape stay the same.
+    The contributor tag `capell.frontend.resource-contributor` and every shape stay the same.
 
 - Renamed Core's `backup` and `redirects` config files to `capell-backup` and `capell-redirects`, so publishing Core no longer writes a `config/backup.php` that clashes with spatie/laravel-backup or a redirects package. An app that still sets the old `backup.*` or `redirects.*` Capell keys keeps its values for this minor version and receives a deprecation naming the new file; move them to `config/capell-backup.php` and `config/capell-redirects.php`.
 - Added named constructors to the Core exceptions that were empty classes. The component, theme and layout not-found messages now say where to register what is missing; every earlier message text is kept as the start of the new one.

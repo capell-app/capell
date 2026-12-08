@@ -22,19 +22,20 @@
             tag="a"
             target="_blank"
             rel="noopener"
-            :class="($inSidebar ?? false) ? 'max-w-full' : 'max-lg:hidden'"
+            :aria-label="__('capell-admin::generic.preview_site')"
             data-capell-site-preview
         >
-            {{ __('capell-admin::generic.preview_site') }}
+            {{-- Narrow screens show the icon alone; the name stays available to screen readers. --}}
+            <span class="max-lg:sr-only">
+                {{ __('capell-admin::generic.preview_site') }}
+            </span>
         </x-filament::button>
     @endif
 @else
     <x-filament::dropdown
         placement="bottom-end"
-        :teleport="$inSidebar ?? false"
-        :shift="$inSidebar ?? false"
-        :size="$inSidebar ?? false"
-        :class="($inSidebar ?? false) ? 'min-w-0 max-w-full' : 'block max-lg:hidden'"
+        shift
+        class="block"
         data-capell-site-switcher
     >
         <x-slot name="trigger">
@@ -43,11 +44,9 @@
                 color="gray"
                 type="button"
                 :aria-label="__('capell-admin::generic.site_switcher_label', ['site' => $currentSite?->name ?? __('capell-admin::generic.all_sites')])"
-                :class="($inSidebar ?? false) ? 'max-w-full' : null"
             >
-                <span
-                    @class(['block max-w-40 truncate' => $inSidebar ?? false])
-                >
+                {{-- Narrow screens show the icon alone; the aria-label names the site. --}}
+                <span class="max-lg:sr-only">
                     {{ $currentSite?->name ?? __('capell-admin::generic.all_sites') }}
                 </span>
             </x-filament::button>

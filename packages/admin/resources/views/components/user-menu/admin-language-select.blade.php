@@ -1,6 +1,7 @@
 @php
     use Capell\Admin\Actions\Users\ListAdminLanguageOptionsAction;
     use Capell\Admin\Actions\Users\ResolvePreferredAdminLanguageIdAction;
+    use Capell\Admin\Actions\Users\ShouldOfferAdminLanguageChoiceAction;
     use Capell\Core\Support\Database\RuntimeSchemaState;
     use Illuminate\Database\Eloquent\Model;
 
@@ -9,7 +10,10 @@
     $canSetAdminLanguage = ! request()->routeIs('filament.*.auth.*')
         && $schema->hasTable('users')
         && $schema->hasColumn('users', 'preferred_admin_language_id');
-    $languageOptions = $canSetAdminLanguage ? ListAdminLanguageOptionsAction::run() : collect();
+    // Hidden unless at least two admin translation locales are on offer: one would change nothing.
+    $languageOptions = $canSetAdminLanguage && ShouldOfferAdminLanguageChoiceAction::run()
+        ? ListAdminLanguageOptionsAction::run()
+        : collect();
     $selectedLanguageId = $canSetAdminLanguage
         ? ResolvePreferredAdminLanguageIdAction::run($user instanceof Model ? $user : null)
         : null;
