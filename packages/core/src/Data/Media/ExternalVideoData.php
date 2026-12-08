@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Core\Data\Media;
 
+use Capell\Core\Enums\Media\ExternalVideoProvider;
+
 final readonly class ExternalVideoData
 {
     public function __construct(
@@ -30,7 +32,9 @@ final readonly class ExternalVideoData
             || ! is_string($videoId) || $videoId === ''
             || ! is_string($url) || $url === ''
             || ! is_string($embedUrl) || $embedUrl === ''
-            || ! is_string($thumbnailUrl) || $thumbnailUrl === ''
+            || ! is_string($thumbnailUrl)
+            // A direct video file link has no provider thumbnail.
+            || ($thumbnailUrl === '' && ExternalVideoProvider::fromStored($provider) !== ExternalVideoProvider::File)
         ) {
             return null;
         }

@@ -6,9 +6,10 @@ namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Support\AuthoringLinkRequestCache;
 use Capell\Core\Data\Media\ExternalVideoData;
+use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Media;
-use Capell\Core\Support\Media\YouTubeVideoUrl;
+use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -39,9 +40,15 @@ final class ResolvePublicMediaLinkAction
 
         if ($media->collection_name === MediaCollectionEnum::Video->value || $media->isExternalVideo()) {
             $video = $media->externalVideo();
-            $parsed = $video instanceof ExternalVideoData ? YouTubeVideoUrl::parse($video->url) : null;
+            $parsed = $video instanceof ExternalVideoData ? ExternalVideoUrl::canonical($video) : null;
 
-            return $parsed instanceof ExternalVideoData ? 'https://www.youtube.com/watch?v=' . $parsed->videoId : null;
+            if (! $parsed instanceof ExternalVideoData) {
+                return null;
+            }
+
+            return ExternalVideoProvider::fromStored($parsed->provider) === ExternalVideoProvider::YouTube
+                ? 'https://www.youtube.com/watch?v=' . $parsed->videoId
+                : url($parsed->url);
         }
 
         if (config('filesystems.disks.' . $media->disk . '.visibility') !== 'public') {

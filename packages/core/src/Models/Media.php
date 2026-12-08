@@ -7,15 +7,16 @@ namespace Capell\Core\Models;
 use Capell\Core\Contracts\Media\MediaContract;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Database\Factories\MediaFactory;
+use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Concerns\HasAssets;
 use Capell\Core\Models\Concerns\HasTranslations;
 use Capell\Core\Models\Contracts\Translatable;
 use Capell\Core\Observers\MediaPropertyReferenceObserver;
+use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\LocalizedMediaMetadata;
 use Capell\Core\Support\Media\LocalizedMediaMetadataResolver;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
-use Capell\Core\Support\Media\YouTubeVideoUrl;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
@@ -203,11 +204,22 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
         data_set($properties, 'capell.video', $video->toArray());
         $this->custom_properties = $properties;
         $this->collection_name = MediaCollectionEnum::Video->value;
-        $this->mime_type = 'video/youtube';
-        $this->file_name = $video->videoId . '.youtube';
-        $this->size = 0;
+        $provider = ExternalVideoProvider::fromStored($video->provider) ?? ExternalVideoProvider::YouTube;
+        $this->mime_type = $provider->mimeType($video->url);
+        $this->file_name = $provider === ExternalVideoProvider::File
+            ? basename((string) parse_url($video->url, PHP_URL_PATH))
+            : $video->videoId . '.youtube';
+
+        // A provider-hosted video has no bytes here; a file link keeps the size
+        // resolved for it (see ResolveLinkedVideoFileSize), 0 meaning unknown.
+        $this->size = $provider === ExternalVideoProvider::File ? (int) $this->size : 0;
 
         return $this;
+    }
+
+    public function externalVideoProvider(): ?ExternalVideoProvider
+    {
+        return ExternalVideoProvider::fromStored($this->externalVideo()?->provider);
     }
 
     public function clearExternalVideo(): self
@@ -360,11 +372,8 @@ class Media extends \Spatie\MediaLibrary\MediaCollections\Models\Media implement
             $video = $this->externalVideo();
 
             if ($video instanceof ExternalVideoData) {
-                $canonicalVideo = YouTubeVideoUrl::parse($video->url);
-
-                if ($canonicalVideo instanceof ExternalVideoData) {
-                    return $canonicalVideo->thumbnailUrl;
-                }
+                // A file link has no provider thumbnail; never manufacture a storage URL for it.
+                return ExternalVideoUrl::canonical($video)->thumbnailUrl ?? '';
             }
 
             return parent::getUrl();
