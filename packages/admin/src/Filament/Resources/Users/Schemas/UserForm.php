@@ -7,7 +7,6 @@ namespace Capell\Admin\Filament\Resources\Users\Schemas;
 use Capell\Admin\Actions\Users\ListAdminLanguageOptionsAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\UserSchemaHookEnum;
-use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
@@ -176,16 +175,9 @@ class UserForm implements FormConfigurator
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::Footer, $context),
         ];
 
-        $sidebarComponents = $pipeline->userSidebarComponents($schema, $context);
-
-        if ($sidebarComponents === []) {
-            return $mainSections;
-        }
-
         return [
-            FixedWidthSidebar::make()
-                ->mainSchema($mainSections)
-                ->sidebarSchema($sidebarComponents),
+            ...$mainSections,
+            ...$pipeline->userSidebarComponents($schema, $context),
         ];
     }
 

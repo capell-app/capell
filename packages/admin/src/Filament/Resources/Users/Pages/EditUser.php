@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Users\ResolveUserSchemaTypeAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
 use Capell\Admin\Filament\Resources\Users\Pages\Concerns\InteractsWithUserResourceBridges;
 use Capell\Admin\Filament\Resources\Users\Schemas\UserForm;
@@ -24,6 +25,7 @@ use Override;
 class EditUser extends EditRecord
 {
     use HasConfigurableFormActionPosition;
+    use HasPrimaryHeaderAction;
     use InteractsWithUserResourceBridges;
 
     /** @return class-string<UserResource> */

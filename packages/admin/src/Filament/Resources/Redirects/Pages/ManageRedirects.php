@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Redirects\Pages;
 
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Exports\RedirectExporter;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Settings\AdminSettings;
@@ -22,6 +23,7 @@ use Override;
 class ManageRedirects extends ManageRecords
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
 
     /** @return class-string<RedirectResource> */
     #[Override]
