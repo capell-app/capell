@@ -11,11 +11,13 @@ use Capell\Admin\Actions\Media\ResolvePublicMediaLinkAction;
 use Capell\Admin\Actions\ReplaceMediaFileAction;
 use Capell\Admin\Enums\MediaHealthIssueEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Actions\EditAction;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
+use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
@@ -54,7 +56,9 @@ use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Columns\Layout\View as LayoutView;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
@@ -78,9 +82,12 @@ class MediaTable implements TableConfigurator
     #[Override]
     public static function configure(Table $table): Table
     {
-        return $table
+        $grid = self::layout($table) === TableLayoutEnum::Grid;
+
+        $table = $table
             ->modifyQueryUsing(self::withTrackedUsageCount(...))
-            ->columns(static::getTableColumns())
+            ->columns($grid ? static::getGridColumns() : static::getTableColumns())
+            ->filtersLayout(FiltersLayout::AboveContentCollapsible)
             ->filters([
                 SelectFilter::make('collection_name')
                     ->label(__('capell-admin::table.collection'))
@@ -108,6 +115,14 @@ class MediaTable implements TableConfigurator
 
                         return $query->where('mime_type', 'like', $value . '/%');
                     }),
+                SelectFilter::make('size_band')
+                    ->label(__('capell-admin::media.size_filter'))
+                    ->options([
+                        'small' => __('capell-admin::media.size_filter_small'),
+                        'medium' => __('capell-admin::media.size_filter_medium'),
+                        'large' => __('capell-admin::media.size_filter_large'),
+                    ])
+                    ->query(self::applySizeFilterQuery(...)),
                 SelectFilter::make('model_type')
                     ->label(__('capell-admin::table.record_type'))
                     ->options(fn (): array => collect(Relation::morphMap())
@@ -138,10 +153,16 @@ class MediaTable implements TableConfigurator
             ->emptyStateHeading(__('capell-admin::media.empty_heading'))
             ->emptyStateDescription(__('capell-admin::media.empty_description'))
             ->emptyStateIcon(Heroicon::OutlinedPhoto)
+            ->recordClasses(fn (): ?string => $grid ? 'capell-media-card-record' : null)
             ->recordActions([
                 EditAction::make()
-                    ->label(__('capell-admin::media.edit')),
+                    ->label(__('capell-admin::media.edit'))
+                    // Cards link their preview and title to the editor instead.
+                    ->hidden($grid),
                 ActionGroup::make([
+                    EditAction::make('edit-from-menu')
+                        ->label(__('capell-admin::media.edit'))
+                        ->visible($grid),
                     Action::make('open-owner')
                         ->label(__('capell-admin::media.open_owner'))
                         ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
@@ -185,10 +206,33 @@ class MediaTable implements TableConfigurator
                     ->color('gray'),
             ])
             ->toolbarActions([
+                Action::make('switch-layout')
+                    ->label(fn (): string => self::layout($table)->switchLabel())
+                    ->icon(fn (): string => self::layout($table)->switchIcon())
+                    ->iconButton()
+                    ->color('gray')
+                    ->visible(fn (): bool => $table->getLivewire() instanceof HasTableLayoutPreference)
+                    ->action(function () use ($table): void {
+                        $livewire = $table->getLivewire();
+
+                        if ($livewire instanceof HasTableLayoutPreference) {
+                            $livewire->switchTableLayout();
+                        }
+                    }),
                 RepairMediaHealthBulkAction::markDecorative(),
                 RepairMediaHealthBulkAction::deleteUnused(),
             ])
             ->defaultSort('id', 'desc');
+
+        return $grid ? $table->contentGrid(['md' => 2, 'lg' => 3, 'xl' => 4]) : $table;
+    }
+
+    /** Pages that do not remember a layout keep the full list of columns. */
+    public static function layout(Table $table): TableLayoutEnum
+    {
+        $livewire = $table->getLivewire();
+
+        return $livewire instanceof HasTableLayoutPreference ? $livewire->tableLayout() : TableLayoutEnum::List;
     }
 
     public static function getOwnerUrl(Media $media): ?string
@@ -228,6 +272,78 @@ class MediaTable implements TableConfigurator
         } catch (RouteNotFoundException) {
             return null;
         }
+    }
+
+    /**
+     * What one grid card shows, worked out once per record.
+     *
+     * @return array{title: string, caption: ?string, editUrl: string, previewUrl: ?string, isVideo: bool, typeLabel: string, sizeLabel: string, sizeTooltip: ?string, usageLabel: string, usageColor: string, healthLabel: ?string, healthTooltip: string, ownerLabel: string, ownerUrl: ?string}
+     */
+    public static function cardData(Media $media): array
+    {
+        $fileName = MediaDisplay::fileName($media);
+        $size = self::knownSize($media);
+        $usage = (int) $media->getAttribute('tracked_usage_count');
+        $health = BuildMediaHealthStateAction::run($media)->primaryIssue();
+        // Unused is already said by the usage badge.
+        $healthIssue = in_array($health, [MediaHealthIssueEnum::Healthy->value, MediaHealthIssueEnum::Unused->value], true)
+            ? null
+            : MediaHealthIssueEnum::tryFrom($health);
+
+        return [
+            'title' => $fileName !== '' ? $fileName : (string) $media->name,
+            'caption' => $media->name !== '' && $media->name !== pathinfo($fileName, PATHINFO_FILENAME) ? (string) $media->name : null,
+            'editUrl' => AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $media]),
+            'previewUrl' => self::isVideo($media) || $media->isImage() ? self::previewUrl($media) : null,
+            'isVideo' => self::isVideo($media),
+            'typeLabel' => MediaDisplay::typeLabel($media),
+            'sizeLabel' => $size === null ? self::UnknownSize : Number::fileSize($size),
+            'sizeTooltip' => $size === null ? (string) __('capell-admin::media.size_unknown_linked') : null,
+            'usageLabel' => $usage === 0 ? self::noTrackedUsageLabel() : trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]),
+            'usageColor' => $usage === 0 ? 'warning' : 'success',
+            'healthLabel' => $healthIssue?->label(),
+            'healthTooltip' => self::healthTooltip($media),
+            'ownerLabel' => self::getOwnerLabel($media) ?? (string) __('capell-admin::media.not_attached'),
+            'ownerUrl' => self::getOwnerUrl($media),
+        ];
+    }
+
+    /**
+     * Cards follow the Themes library: a Blade card per record (Filament's
+     * layout View), with the record actions pinned to the card's corner. The
+     * name column stays for search and sorting only.
+     *
+     * @return array<int, mixed>
+     */
+    protected static function getGridColumns(): array
+    {
+        /** @var view-string $cardView */
+        $cardView = 'capell-admin::filament.resources.media.media-library-card';
+
+        return [
+            LayoutView::make($cardView),
+            TextColumn::make('name')
+                ->label(__('capell-admin::table.name'))
+                ->formatStateUsing(fn (): string => '')
+                ->searchable(['name', 'file_name'])
+                ->sortable(),
+        ];
+    }
+
+    /** @param Builder<Media> $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<Media>
+     */
+    protected static function applySizeFilterQuery(Builder $query, array $data): Builder
+    {
+        $megabyte = 1024 * 1024;
+
+        return match ($data['value'] ?? null) {
+            'small' => $query->where('size', '>', 0)->where('size', '<', $megabyte),
+            'medium' => $query->whereBetween('size', [$megabyte, 10 * $megabyte]),
+            'large' => $query->where('size', '>', 10 * $megabyte),
+            default => $query,
+        };
     }
 
     /** @return array<int, mixed> */
@@ -593,6 +709,15 @@ class MediaTable implements TableConfigurator
 
                 $notification->send();
             });
+    }
+
+    private static function isVideo(Media $media): bool
+    {
+        if ($media->isExternalVideo()) {
+            return true;
+        }
+
+        return is_string($media->mime_type) && str_starts_with($media->mime_type, 'video/');
     }
 
     private static function previewUrl(Media $media): ?string

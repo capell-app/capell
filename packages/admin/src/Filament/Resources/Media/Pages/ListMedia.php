@@ -10,7 +10,10 @@ use Capell\Admin\Actions\Media\UploadSiteMediaAction;
 use Capell\Admin\Data\Media\MediaUploadBatchData;
 use Capell\Admin\Data\Media\MediaUploadFileData;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
+use Capell\Admin\Filament\Concerns\RemembersTableLayout;
+use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
@@ -36,8 +39,10 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Override;
 use Throwable;
 
-class ListMedia extends ListRecords
+class ListMedia extends ListRecords implements HasTableLayoutPreference
 {
+    use RemembersTableLayout;
+
     #[Locked]
     public ?string $uploadBatchId = null;
 
@@ -176,6 +181,18 @@ class ListMedia extends ListRecords
                 })
                 ->action(fn (): null => $this->retryUploadFiles()),
         ];
+    }
+
+    protected function tableLayoutPreferenceKey(): string
+    {
+        return 'media.table_layout';
+    }
+
+    protected function defaultTableLayout(): TableLayoutEnum
+    {
+        $configured = config('capell-admin.media_library.default_layout');
+
+        return (is_string($configured) ? TableLayoutEnum::tryFrom($configured) : null) ?? TableLayoutEnum::Grid;
     }
 
     /** @param array<string, mixed> $data */

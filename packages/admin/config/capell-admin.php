@@ -193,6 +193,10 @@ return [
         'colors' => 'heroicon-o-swatch',
     ],
     'navigation_badge_counts' => false,
+    // The media library opens as cards ('grid') or rows ('list') until a person picks a layout.
+    'media_library' => [
+        'default_layout' => 'grid',
+    ],
     'auto_translate_language_text' => env('CAPELL_AUTO_TRANSLATE_LANGUAGE_TEXT', true),
     'translation_tabs_orientation' => env('CAPELL_TRANSLATION_TABS_ORIENTATION', 'horizontal'),
     'show_configurator_type_hint' => env('CAPELL_SHOW_CONFIGURATOR_TYPE_HINT', false),

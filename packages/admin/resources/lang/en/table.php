@@ -174,4 +174,6 @@ return [
     'version' => 'Version',
     'visible_from' => 'Publish on',
     'visible_until' => 'Unpublish on',
+    'layout_switch_to_grid' => 'Show as grid',
+    'layout_switch_to_list' => 'Show as list',
 ];

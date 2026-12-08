@@ -172,4 +172,8 @@ return [
     'upload_step_details_description' => 'Optional. These apply to every item in this upload; edit an item later to change only that one.',
     'upload_step_source' => 'Files or video link',
     'upload_title_helper' => 'Shown where the media is listed and used. Applied to every item in this upload.',
+    'size_filter' => 'Size',
+    'size_filter_small' => 'Under 1 MB',
+    'size_filter_medium' => '1 MB to 10 MB',
+    'size_filter_large' => 'Over 10 MB',
 ];
