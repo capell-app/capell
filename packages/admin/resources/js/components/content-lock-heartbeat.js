@@ -1,3 +1,4 @@
+// Only for read-only actions (opening history, say): never mark a control that changes the page.
 const CONTENT_LOCK_EXEMPT_SELECTOR = '[data-capell-content-lock-exempt]'
 
 export default function capellContentLockHeartbeat(config) {
@@ -398,7 +399,14 @@ export default function capellContentLockHeartbeat(config) {
             )
             this.applyInert()
             this.form.setAttribute('aria-readonly', String(this.readOnly))
-            this.form.setAttribute('aria-disabled', String(this.readOnly))
+            // aria-disabled on the form would also disable its exempt controls for assistive technology.
+            this.form.setAttribute(
+                'aria-disabled',
+                String(
+                    this.readOnly &&
+                        !this.form.querySelector(CONTENT_LOCK_EXEMPT_SELECTOR),
+                ),
+            )
 
             this.form
                 .querySelectorAll(
