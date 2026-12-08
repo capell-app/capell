@@ -5,7 +5,7 @@
 
     <div
         class="space-y-6"
-        x-on:marketplace-copy-diagnostics.window="navigator.clipboard.writeText($event.detail.diagnostics)"
+        x-on:marketplace-copy-diagnostics.window="{{ \Capell\Core\Support\Browser\ClipboardScript::copy('$event.detail.diagnostics') }}"
         data-capell-marketplace-package-operations
         @if ($selectedOperation?->status->isActiveInstallOperation()) wire:poll.2s @endif
     >
