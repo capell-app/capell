@@ -52,10 +52,11 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\ImageColumn;
-use Filament\Tables\Columns\Layout\View as LayoutView;
+use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
@@ -152,16 +153,10 @@ class MediaTable implements TableConfigurator
             ->emptyStateHeading(__('capell-admin::media.empty_heading'))
             ->emptyStateDescription(__('capell-admin::media.empty_description'))
             ->emptyStateIcon(Heroicon::OutlinedPhoto)
-            ->recordClasses(fn (): ?string => $grid ? 'capell-media-card-record' : null)
             ->recordActions([
                 EditAction::make()
-                    ->label(__('capell-admin::media.edit'))
-                    // Cards link their preview and title to the editor instead.
-                    ->hidden($grid),
+                    ->label(__('capell-admin::media.edit')),
                 ActionGroup::make([
-                    EditAction::make('edit-from-menu')
-                        ->label(__('capell-admin::media.edit'))
-                        ->visible($grid),
                     Action::make('open-owner')
                         ->label(__('capell-admin::media.open_owner'))
                         ->icon(Heroicon::OutlinedArrowTopRightOnSquare)
@@ -269,58 +264,54 @@ class MediaTable implements TableConfigurator
     }
 
     /**
-     * What one grid card shows, worked out once per record.
-     *
-     * @return array{title: string, caption: ?string, editUrl: string, previewUrl: ?string, isVideo: bool, typeLabel: string, sizeLabel: string, sizeTooltip: ?string, usageLabel: string, usageColor: string, healthLabel: ?string, healthTooltip: string, ownerLabel: string, ownerUrl: ?string}
-     */
-    public static function cardData(Media $media): array
-    {
-        $fileName = MediaDisplay::fileName($media);
-        $size = self::knownSize($media);
-        $usage = (int) $media->getAttribute('tracked_usage_count');
-        $health = BuildMediaHealthStateAction::run($media)->primaryIssue();
-        // Unused is already said by the usage badge.
-        $healthIssue = in_array($health, [MediaHealthIssueEnum::Healthy->value, MediaHealthIssueEnum::Unused->value], true)
-            ? null
-            : MediaHealthIssueEnum::tryFrom($health);
-
-        return [
-            'title' => $fileName !== '' ? $fileName : (string) $media->name,
-            'caption' => $media->name !== '' && $media->name !== pathinfo($fileName, PATHINFO_FILENAME) ? (string) $media->name : null,
-            'editUrl' => AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $media]),
-            'previewUrl' => self::isVideo($media) || $media->isImage() ? self::previewUrl($media) : null,
-            'isVideo' => self::isVideo($media),
-            'typeLabel' => MediaDisplay::typeLabel($media),
-            'sizeLabel' => $size === null ? self::UnknownSize : Number::fileSize($size),
-            'sizeTooltip' => $size === null ? (string) __('capell-admin::media.size_unknown_linked') : null,
-            'usageLabel' => $usage === 0 ? self::zeroUsageLabel($media) : trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]),
-            'usageColor' => $usage === 0 ? 'warning' : 'success',
-            'healthLabel' => $healthIssue?->label(),
-            'healthTooltip' => self::healthTooltip($media),
-            'ownerLabel' => self::getOwnerLabel($media) ?? (string) __('capell-admin::media.not_attached'),
-            'ownerUrl' => self::getOwnerUrl($media),
-        ];
-    }
-
-    /**
-     * Cards follow the Themes library: a Blade card per record (Filament's
-     * layout View), with the record actions pinned to the card's corner. The
-     * name column stays for search and sorting only.
+     * Cards use Filament's own table layout: a Stack per record in a content grid.
+     * Each card reads the file's health once, which is the one extra query per card.
      *
      * @return array<int, mixed>
      */
     protected static function getGridColumns(): array
     {
-        /** @var view-string $cardView */
-        $cardView = 'capell-admin::filament.resources.media.media-library-card';
-
         return [
-            LayoutView::make($cardView),
-            TextColumn::make('name')
-                ->label(__('capell-admin::table.name'))
-                ->formatStateUsing(fn (): string => '')
-                ->searchable(['name', 'file_name'])
-                ->sortable(),
+            Stack::make([
+                ImageColumn::make('preview')
+                    ->label(__('capell-admin::media.preview'))
+                    ->state(fn (Media $record): ?string => self::isVideo($record) || $record->isImage() ? self::previewUrl($record) : null)
+                    ->imageHeight('10rem')
+                    ->imageWidth('100%')
+                    ->extraImgAttributes(['loading' => 'lazy', 'alt' => '']),
+                TextColumn::make('name')
+                    ->label(__('capell-admin::table.name'))
+                    ->state(fn (Media $record): string => MediaDisplay::fileName($record) !== '' ? MediaDisplay::fileName($record) : (string) $record->name)
+                    ->weight(FontWeight::Medium)
+                    ->searchable(['name', 'file_name'])
+                    ->sortable()
+                    ->url(fn (Media $record): string => AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $record])),
+                TextColumn::make('card_type')
+                    ->label(__('capell-admin::table.type'))
+                    ->state(fn (Media $record): string => MediaDisplay::typeLabel($record))
+                    ->badge()
+                    ->color('gray'),
+                TextColumn::make('card_usage')
+                    ->label(__('capell-admin::table.usage'))
+                    ->state(fn (Media $record): string => self::usageLabel($record))
+                    ->badge()
+                    ->color(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0 ? 'warning' : 'success'),
+                TextColumn::make('card_health')
+                    ->label(__('capell-admin::table.health_state'))
+                    ->state(fn (Media $record): ?string => self::healthIssue($record)?->label())
+                    ->badge()
+                    ->color('danger')
+                    ->tooltip(fn (Media $record): string => self::healthTooltip($record)),
+                TextColumn::make('card_owner')
+                    ->label(__('capell-admin::media.attached_to'))
+                    ->state(fn (Media $record): string => self::getOwnerLabel($record) ?? (string) __('capell-admin::media.not_attached'))
+                    ->url(fn (Media $record): ?string => self::getOwnerUrl($record))
+                    ->color('gray'),
+                TextColumn::make('card_size')
+                    ->label(__('capell-admin::table.size'))
+                    ->state(fn (Media $record): string => ($size = self::knownSize($record)) === null ? self::UnknownSize : Number::fileSize($size))
+                    ->color('gray'),
+            ])->space(2),
         ];
     }
 
@@ -646,6 +637,23 @@ class MediaTable implements TableConfigurator
         }
 
         return AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $media]);
+    }
+
+    private static function usageLabel(Media $media): string
+    {
+        $usage = (int) $media->getAttribute('tracked_usage_count');
+
+        return $usage === 0 ? self::zeroUsageLabel($media) : trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]);
+    }
+
+    /** Unused is already said by the usage badge, so it is not a health issue on a card. */
+    private static function healthIssue(Media $media): ?MediaHealthIssueEnum
+    {
+        $health = BuildMediaHealthStateAction::run($media)->primaryIssue();
+
+        return in_array($health, [MediaHealthIssueEnum::Healthy->value, MediaHealthIssueEnum::Unused->value], true)
+            ? null
+            : MediaHealthIssueEnum::tryFrom($health);
     }
 
     private static function replaceFileAction(): Action

@@ -5,10 +5,11 @@ declare(strict_types=1);
 use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Support\Preferences\AdminUserPreferenceStore;
+use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Tables\Columns\Layout\View as LayoutView;
+use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -35,7 +36,7 @@ it('opens the media library as cards and remembers each person’s layout', func
     $component = Livewire::test(ListMedia::class)->assertCanSeeTableRecords([$media]);
     expect($component->instance()->tableLayout())->toBe(TableLayoutEnum::Grid)
         ->and($component->instance()->getTable()->getContentGrid())->not->toBeNull()
-        ->and(collect($component->instance()->getTable()->getColumnsLayout())->first())->toBeInstanceOf(LayoutView::class);
+        ->and(collect($component->instance()->getTable()->getColumnsLayout())->first())->toBeInstanceOf(Stack::class);
 
     // Cards show the file name as the title and the readable owner line.
     $component->assertSee('campaign-hero.png')->assertSee(__('capell-admin::media.attached_to'));
@@ -75,12 +76,30 @@ it('lists only small, medium or large files with the size filter', function (): 
         ->assertCanNotSeeTableRecords([$small]);
 });
 
-it('keeps Edit and the other record actions in the card corner menu', function (): void {
+it('keeps Edit and the other record actions on each card', function (): void {
     $site = Site::factory()->createOne();
     $media = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads']);
 
     Livewire::test(ListMedia::class)
-        ->assertTableActionHidden('edit', $media)
-        ->assertTableActionVisible('edit-from-menu', $media)
+        ->assertTableActionVisible('edit', $media)
         ->assertTableActionVisible('replace-file', $media);
+});
+
+it("shows a person limited to one site only that site's cards", function (): void {
+    $own = Site::factory()->createOne();
+    $other = Site::factory()->createOne();
+    $ownMedia = CapellMedia::factory()->model($own)->fileType('png')->createOne(['collection_name' => 'uploads', 'file_name' => 'own-site-card.png']);
+    $otherMedia = CapellMedia::factory()->model($other)->fileType('png')->createOne(['collection_name' => 'uploads', 'file_name' => 'other-site-card.png']);
+
+    test()->actingAs(ScopedAdminUser::make(collect([$own->getKey()])));
+
+    $component = Livewire::test(ListMedia::class);
+
+    expect($component->instance()->tableLayout())->toBe(TableLayoutEnum::Grid);
+
+    $component
+        ->assertCanSeeTableRecords([$ownMedia])
+        ->assertCanNotSeeTableRecords([$otherMedia])
+        ->assertSee('own-site-card.png')
+        ->assertDontSee('other-site-card.png');
 });
