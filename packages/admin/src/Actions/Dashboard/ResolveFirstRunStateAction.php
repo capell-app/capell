@@ -173,7 +173,7 @@ final class ResolveFirstRunStateAction
     /** Whether a person brought an earlier version of the step's page back, read once per site for this render. */
     private function restored(Site $site, ?Page $page = null): bool
     {
-        return $this->restoredBySite[(int) $site->getKey()] ??= ResolveGuidedSetupTryItStateAction::make()->handle($site, null, $page)->restored;
+        return $this->restoredBySite[(int) $site->getKey()] ??= ResolveGuidedSetupTryItStateAction::run($site, null, $page)->restored;
     }
 
     private function scopedSiteId(Authenticatable $actor): ?int

@@ -656,7 +656,7 @@ class GuidedSetup extends FilamentPage
         $name = $page instanceof Page ? trim((string) $page->name) : '';
 
         return [
-            'state' => ResolveGuidedSetupTryItStateAction::make()->handle($site, auth()->user(), $page),
+            'state' => ResolveGuidedSetupTryItStateAction::run($site, auth()->user(), $page),
             'editUrl' => $editUrl,
             'historyUrl' => $editUrl === null ? null : $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION,
             'pageName' => $name !== '' ? $name : (string) __('capell-admin::setup.try_it_page_fallback'),
