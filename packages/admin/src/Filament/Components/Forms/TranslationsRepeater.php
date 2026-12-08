@@ -166,6 +166,13 @@ class TranslationsRepeater extends RepeaterTabs
     public function mutateRelationshipDataBeforeSave(array $data, Model $record): ?array
     {
         $data = parent::mutateRelationshipDataBeforeSave($this->withTranslatedFieldsElsewhere($data), $record);
+        // The form submits only the meta keys it has fields for. Keys written elsewhere, such as an
+        // extension's or imported content's, keep their stored values instead of being dropped.
+        $storedMeta = $record->getAttribute('meta');
+        if ($data !== null && is_array($data['meta'] ?? null) && is_array($storedMeta)) {
+            $data['meta'] = array_replace($storedMeta, $data['meta']);
+        }
+
         $key = 'record-' . $record->getKey();
         if (array_key_exists($key, $this->restoredTranslationMetadata)) {
             throw_if($data === null, RuntimeException::class, 'The restored translation save was cancelled.');
@@ -420,7 +427,7 @@ class TranslationsRepeater extends RepeaterTabs
 
         $fields = [];
         foreach ($this->getRootContainer()->getFlatComponents(withHidden: true) as $component) {
-            if ($component instanceof TranslatedFields && $component->getRepeaterName() === $this->getName()) {
+            if ($component instanceof TranslatedFields && $component->getRepeater() === $this) {
                 $fields[] = $component;
             }
         }

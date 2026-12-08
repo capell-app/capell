@@ -25,9 +25,10 @@ use Override;
  */
 class TranslatedFields extends Group
 {
-    private string $base = 'meta';
+    /** The page form's translations repeater, whose language tabs these fields follow. */
+    private const string REPEATER_NAME = 'translations';
 
-    private string $repeaterName = 'translations';
+    private string $base = 'meta';
 
     /** @var array<Component>|Closure(): array<Component> */
     private array|Closure $fields = [];
@@ -61,27 +62,14 @@ class TranslatedFields extends Group
         return $this;
     }
 
-    /** The translations repeater whose language tabs these fields follow; translations by default. */
-    public function forRepeater(string $name): static
-    {
-        $this->repeaterName = $name;
-
-        return $this;
-    }
-
     public function getRepeater(): ?TranslationsRepeater
     {
         $repeater = $this->getRootContainer()->getComponent(
-            fn (Component $component): bool => $component instanceof TranslationsRepeater && $component->getName() === $this->repeaterName,
+            fn (Component $component): bool => $component instanceof TranslationsRepeater && $component->getName() === self::REPEATER_NAME,
             withHidden: true,
         );
 
         return $repeater instanceof TranslationsRepeater ? $repeater : null;
-    }
-
-    public function getRepeaterName(): string
-    {
-        return $this->repeaterName;
     }
 
     /**
