@@ -119,6 +119,7 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
      *
      * @return Builder<PageUrl>
      */
+    #[Override]
     public static function listKitQuery(): Builder
     {
         /** @var Builder<PageUrl> $query */
@@ -128,6 +129,7 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
     }
 
     /** @return list<ListKitTile> */
+    #[Override]
     public static function listKitTiles(): array
     {
         return [
@@ -169,6 +171,7 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
     }
 
     /** Hits per UTC day over the last 30 days, from the daily counts the redirect recorder keeps. */
+    #[Override]
     public static function listKitChart(): ?ListKitChart
     {
         $hitDays = new RedirectHitDay;
