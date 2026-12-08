@@ -56,7 +56,8 @@ abstract class ResourceAlertsFilamentWidget extends Widget implements CapellFila
 
         try {
             if (property_exists($widget, 'record')) {
-                $widget->record = $record;
+                // A copy, so mounting the widget cannot change the editor's own record.
+                $widget->record = clone $record;
             }
 
             if (method_exists($widget, 'mount')) {

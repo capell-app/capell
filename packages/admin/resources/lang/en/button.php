@@ -24,6 +24,7 @@ return [
     'add_new_asset' => 'Create new',
     'add_page' => 'Add page',
     'add_redirect' => 'Add redirect',
+    'add_image' => 'Add image',
     'add_sub_page' => 'Add sub-page',
     'add_site_domain' => 'Add site domain',
     'add_translation' => 'Add translation',

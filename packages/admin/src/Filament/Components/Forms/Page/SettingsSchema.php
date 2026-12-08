@@ -25,10 +25,10 @@ class SettingsSchema
         bool $withParent = true,
         bool $withSite = true,
         bool $withType = true,
+        bool $withOrder = true,
     ): array {
         return [
-            NameInput::make('name')
-                ->withTitleUpdater(),
+            self::nameField(),
 
             ...($withSite ? [
                 SiteSelect::make(),
@@ -47,10 +47,16 @@ class SettingsSchema
                     ->reactive(),
             ] : []),
 
-            self::orderField(),
+            ...($withOrder ? [self::orderField()] : []),
 
             ...$components,
         ];
+    }
+
+    public static function nameField(): NameInput
+    {
+        return NameInput::make('name')
+            ->withTitleUpdater();
     }
 
     /**

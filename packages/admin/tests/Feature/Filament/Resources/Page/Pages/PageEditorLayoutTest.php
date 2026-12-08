@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
+use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
@@ -62,17 +62,17 @@ it('saves the page image source from the editor sidebar context', function (): v
     ]);
 });
 
-it('shows the editor as tabs with only the essentials in the sidebar', function (): void {
+it('shows the tabs below the content and only the essentials in the sidebar', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSeeText([
-            __('capell-admin::tab.content'),
-            __('capell-admin::tab.seo'),
             __('capell-admin::tab.layout'),
-            __('capell-admin::tab.advanced'),
+            __('capell-admin::tab.seo_settings'),
+            __('capell-admin::tab.children'),
             __('capell-admin::form.parent_page'),
             __('capell-admin::form.page_template'),
+            __('capell-admin::button.add_image'),
         ])
         ->assertDontSeeText([
             'Add hero',
@@ -130,7 +130,7 @@ it('keeps the layout select but hides an extension layout editor while no layout
         ->assertDontSeeText('Extension layout editor');
 });
 
-it('shows an extension tab as a section inside Advanced instead of adding it to the tab row, and still saves its fields', function (): void {
+it('shows an extension tab below the content after SEO settings, and still saves its fields', function (): void {
     $extender = new class implements PageSchemaExtender
     {
         public function extendRelationManagers(Model $record, array $relationManagers): array
@@ -165,25 +165,14 @@ it('shows an extension tab as a section inside Advanced instead of adding it to 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
 
     // Each tab row in the form, as its tab labels.
-    $tabRows = collect($editor->instance()->getSchema('form')->getFlatComponents(withHidden: true))
-        ->filter(static fn (mixed $component): bool => $component instanceof Tabs)
-        ->map(static fn (Tabs $tabs): array => collect($tabs->getChildComponents())
-            ->map(static fn (mixed $tab): string => $tab instanceof Tab && is_string($label = $tab->getLabel()) ? $label : '')
-            ->all())
-        ->values();
-    $mainRow = $tabRows->first(static fn (array $labels): bool => in_array(__('capell-admin::tab.advanced'), $labels, true));
+    $sectionTabs = collect($editor->instance()->getSchema('form')?->getFlatComponents(withHidden: true) ?? [])
+        ->first(static fn (mixed $component): bool => $component instanceof Tabs && $component->getKey(isAbsolute: false) === DefaultPageConfigurator::SECTIONS_TABS_KEY);
 
-    $advancedSections = collect($editor->instance()->getSchema('form')->getFlatComponents(withHidden: true))
-        ->filter(static fn (mixed $component): bool => $component instanceof Section && $component->getContainer()->getParentComponent() instanceof Tab
-            && $component->getContainer()->getParentComponent()->getLabel() === __('capell-admin::tab.advanced'))
-        ->map(static fn (Section $section): mixed => $section->getHeading())
-        ->values()
-        ->all();
+    expect($sectionTabs)->toBeInstanceOf(Tabs::class);
+    assert($sectionTabs instanceof Tabs);
 
-    expect($mainRow)
-        ->toBe([__('capell-admin::tab.content'), __('capell-admin::tab.layout'), __('capell-admin::tab.seo_settings'), __('capell-admin::tab.advanced')])
-        ->and($tabRows)->toHaveCount(2)
-        ->and($advancedSections)->toContain('Extension extras');
+    expect(collect($sectionTabs->getChildComponents())->map(static fn (mixed $tab): mixed => $tab instanceof Tab ? $tab->getLabel() : null)->all())
+        ->toBe([__('capell-admin::tab.layout'), __('capell-admin::tab.seo_settings'), 'Extension extras', __('capell-admin::tab.children')]);
 
     $editor->fillForm(['meta' => ['extension_extras' => ['note' => 'Kept']]])
         ->call('save')

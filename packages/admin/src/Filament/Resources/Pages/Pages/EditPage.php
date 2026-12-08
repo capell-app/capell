@@ -277,6 +277,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
+     * An alert raised elsewhere on the page, such as deleting the last web
+     * address, re-renders the editor so a header alerts widget that was left
+     * out for having nothing to show appears.
+     */
+    #[On('refresh-alerts')]
+    public function refreshHeaderAlerts(): void {}
+
+    /**
      * @param  array<int, string>  $urls
      * @param  array<int, array<int, string>>  $descendantUrls
      */

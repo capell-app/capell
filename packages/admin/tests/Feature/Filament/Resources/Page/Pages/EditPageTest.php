@@ -15,13 +15,10 @@ use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
-use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\SiblingsRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\FilamentPanels;
@@ -222,31 +219,6 @@ it('enables Filament unsaved changes alerts for admin editing', function (): voi
     ]))->assertSuccessful();
 
     expect(FilamentPanels::get('admin')->hasUnsavedChangesAlerts())->toBeTrue();
-});
-
-it('always shows Sub-pages under the page editor, and Siblings whenever the page has a parent', function (): void {
-    $page = Page::factory()->createOne();
-    $editor = static function (Page $record): EditPage {
-        $component = Livewire::test(EditPage::class, ['record' => $record->getRouteKey()])->instance();
-        assert($component instanceof EditPage);
-
-        return $component;
-    };
-
-    expect($editor($page)->getRelationManagers())
-        ->toContain(ChildrenRelationManager::class)
-        ->not->toContain(ActivityHistoryRelationManager::class)
-        ->not->toContain(EventSourcedHistoryRelationManager::class)
-        ->not->toContain(UrlsRelationManager::class)
-        ->not->toContain(SiblingsRelationManager::class)
-        ->and(ChildrenRelationManager::getTitle($page, EditPage::class))->toBe('Sub-pages');
-
-    // An only child still gets Siblings, so it can see where it sits.
-    $child = Page::factory()->parent($page)->createOne();
-
-    expect($editor($child)->getRelationManagers())
-        ->toContain(ChildrenRelationManager::class)
-        ->toContain(SiblingsRelationManager::class);
 });
 
 it('offers Add sub-page in the empty Sub-pages table, opening the editor create action under this page', function (): void {
@@ -940,8 +912,7 @@ it('can edit database-backed page fields from the admin form', function (): void
                 ->and((int) $state['site_id'])->toBe($site->getKey())
                 ->and((int) $state['parent_id'])->toBe($parent->getKey())
                 ->and((int) $state['blueprint_id'])->toBe($type->getKey())
-                ->and((int) $state['layout_id'])->toBe($layout->getKey())
-                ->and($state['order'])->toBe(4.0);
+                ->and((int) $state['layout_id'])->toBe($layout->getKey());
 
             return [];
         })
@@ -950,7 +921,6 @@ it('can edit database-backed page fields from the admin form', function (): void
             'parent_id' => null,
             'blueprint_id' => $newType->getKey(),
             'layout_id' => $newLayout->getKey(),
-            'order' => 9,
         ])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -962,7 +932,8 @@ it('can edit database-backed page fields from the admin form', function (): void
         ->parent_id->toBeNull()
         ->blueprint_id->toBe($newType->getKey())
         ->layout_id->toBe($newLayout->getKey())
-        ->order->toBe(9)
+        // Page order is set where pages are listed; the editor keeps it.
+        ->order->toBe(4)
         // Hero settings saved earlier (by the hero package or an import) survive a save without it.
         ->meta->toMatchArray([
             'show_hero' => true,

@@ -12,12 +12,17 @@ use Capell\Core\Support\Media\ImageSourcePresets;
 use Capell\Core\Support\Media\ImageUrlPolicy;
 use Capell\Core\Support\Media\StorableUploadRule;
 use Closure;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Image;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Str;
 use Override;
 use Throwable;
@@ -32,6 +37,8 @@ class ImageSourcePicker extends Group
     protected array $allowedSources = [];
 
     protected string $defaultSource = 'auto';
+
+    protected bool $isCompact = false;
 
     #[Override]
     public static function make(array|Closure|string $schema = []): static
@@ -96,6 +103,19 @@ class ImageSourcePicker extends Group
         return $this;
     }
 
+    /**
+     * A narrow sidebar version: Add image until there is one, the source choice
+     * only after it is clicked, and once an image is set just its preview with
+     * Change and Remove.
+     */
+    public function compact(bool $condition = true): static
+    {
+        $this->isCompact = $condition;
+        $this->rebuildImageSourceSchema();
+
+        return $this;
+    }
+
     public function hiddenLabel(bool $condition = true): static
     {
         return $this;
@@ -135,41 +155,133 @@ class ImageSourcePicker extends Group
                 ->label(Str::headline($this->mediaName));
         }
 
+        $fields = [
+            $this->sourceSelector($typePath, $defaultSource),
+            TextInput::make($urlPath)
+                ->label(__('capell-admin::form.image_source_url'))
+                ->placeholder('https://images.unsplash.com/photo-1497366754035-f200968a6e72')
+                ->visibleJs($this->sourceVisibilityJs($typePath, ImageSourceType::Url, $defaultSource))
+                ->dehydrated(static fn (Get $get): bool => ($get($typePath) ?? $defaultSource) === ImageSourceType::Url->value)
+                ->rules([
+                    static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
+                        if (blank($value)) {
+                            return;
+                        }
+
+                        if (! resolve(ImageUrlPolicy::class)->allows((string) $value)) {
+                            $fail(__('capell-admin::form.image_source_url_invalid'));
+                        }
+                    },
+                ])
+                ->columnSpanFull(),
+            FileUpload::make($uploadPath)
+                ->label(__('capell-admin::form.image_source_upload'))
+                ->image()
+                // This file is served from the site origin, so an SVG must be a static drawing.
+                ->rule(new StorableUploadRule)
+                ->disk('public')
+                ->directory('capell/image-sources')
+                ->visibility('public')
+                ->visibleJs($this->sourceVisibilityJs($typePath, ImageSourceType::Upload, $defaultSource))
+                ->dehydrated(static fn (Get $get): bool => ($get($typePath) ?? $defaultSource) === ImageSourceType::Upload->value)
+                ->columnSpanFull(),
+            $mediaField,
+        ];
+
         $this
             ->columns(1)
             ->columnSpanFull()
-            ->schema([
-                $this->sourceSelector($typePath, $defaultSource),
-                TextInput::make($urlPath)
-                    ->label(__('capell-admin::form.image_source_url'))
-                    ->placeholder('https://images.unsplash.com/photo-1497366754035-f200968a6e72')
-                    ->visibleJs($this->sourceVisibilityJs($typePath, ImageSourceType::Url, $defaultSource))
-                    ->dehydrated(static fn (Get $get): bool => ($get($typePath) ?? $defaultSource) === ImageSourceType::Url->value)
-                    ->rules([
-                        static fn (): Closure => static function (string $attribute, mixed $value, Closure $fail): void {
-                            if (blank($value)) {
-                                return;
-                            }
+            ->schema($this->isCompact
+                ? $this->compactSchema($fields, $typePath, $urlPath, $uploadPath, $this->mediaStatePath($mediaField), $defaultSource)
+                : $fields);
+    }
 
-                            if (! resolve(ImageUrlPolicy::class)->allows((string) $value)) {
-                                $fail(__('capell-admin::form.image_source_url_invalid'));
-                            }
-                        },
-                    ])
-                    ->columnSpanFull(),
-                FileUpload::make($uploadPath)
-                    ->label(__('capell-admin::form.image_source_upload'))
-                    ->image()
-                    // This file is served from the site origin, so an SVG must be a static drawing.
-                    ->rule(new StorableUploadRule)
-                    ->disk('public')
-                    ->directory('capell/image-sources')
-                    ->visibility('public')
-                    ->visibleJs($this->sourceVisibilityJs($typePath, ImageSourceType::Upload, $defaultSource))
-                    ->dehydrated(static fn (Get $get): bool => ($get($typePath) ?? $defaultSource) === ImageSourceType::Upload->value)
-                    ->columnSpanFull(),
-                $mediaField,
-            ]);
+    /**
+     * @param  array<int, Field>  $fields
+     * @return array<int, mixed>
+     */
+    protected function compactSchema(array $fields, string $typePath, string $urlPath, string $uploadPath, string $mediaPath, string $defaultSource): array
+    {
+        $choosingPath = $this->sourceStatePath . '_choosing';
+        $hasImage = (static fn (Get $get): bool => match ((string) ($get($typePath) ?? $defaultSource)) {
+            ImageSourceType::Url->value => filled($get($urlPath)),
+            ImageSourceType::Upload->value => filled($get($uploadPath)),
+            default => filled($get($mediaPath)),
+        });
+        $isChoosing = static fn (Get $get): bool => (bool) $get($choosingPath);
+
+        [$selector, $urlField, $uploadField, $mediaField] = $fields;
+
+        // The source choice and an empty input show only while choosing. A set
+        // upload or library image keeps its own preview, so it stays visible.
+        $selector->visible($isChoosing);
+        $urlField->visible($isChoosing);
+        $uploadField->visible(static fn (Get $get): bool => $isChoosing($get) || $hasImage($get));
+        $mediaField->visible(static fn (Get $get): bool => $isChoosing($get) || $hasImage($get));
+
+        // Hidden while not choosing, but still saved, so Remove clears the image.
+        $selector->dehydratedWhenHidden();
+        $urlField->dehydratedWhenHidden();
+        $uploadField->dehydratedWhenHidden();
+        $mediaField->dehydratedWhenHidden()->saveRelationshipsWhenHidden();
+
+        return [
+            Hidden::make($choosingPath)
+                ->default(false)
+                ->dehydrated(false),
+            Image::make(
+                static fn (Get $get): string => (string) $get($urlPath),
+                __('capell-admin::form.image'),
+            )
+                ->imageHeight('6rem')
+                ->visible(static fn (Get $get): bool => ! $isChoosing($get) && $hasImage($get)
+                    && ($get($typePath) ?? $defaultSource) === ImageSourceType::Url->value),
+            $selector,
+            $urlField,
+            $uploadField,
+            $mediaField,
+            Actions::make([
+                Action::make('addImage')
+                    ->label(__('capell-admin::button.add_image'))
+                    ->icon(Heroicon::OutlinedPhoto)
+                    ->color('gray')
+                    ->size('sm')
+                    ->visible(static fn (Get $get): bool => ! $isChoosing($get) && ! $hasImage($get))
+                    ->action(static fn (Set $set): mixed => $set($choosingPath, true)),
+                Action::make('changeImage')
+                    ->label(__('capell-admin::button.change'))
+                    ->link()
+                    ->size('sm')
+                    ->visible(static fn (Get $get): bool => ! $isChoosing($get) && $hasImage($get))
+                    ->action(static fn (Set $set): mixed => $set($choosingPath, true)),
+                Action::make('removeImage')
+                    ->label(__('capell-admin::button.remove'))
+                    ->link()
+                    ->color('danger')
+                    ->size('sm')
+                    ->visible($hasImage)
+                    ->action(static function (Set $set) use ($urlPath, $uploadPath, $mediaPath, $choosingPath): void {
+                        $set($urlPath, null);
+                        $set($uploadPath, null);
+                        $set($mediaPath, null);
+                        $set($choosingPath, false);
+                    }),
+            ])->key($this->sourceStatePath . '-image-actions'),
+        ];
+    }
+
+    /** The media field's state path, relative to this picker. */
+    protected function mediaStatePath(Field $mediaField): string
+    {
+        if ($mediaField->getName() === $this->mediaName . '_id') {
+            $prefix = str_contains($this->sourceStatePath, '.')
+                ? Str::beforeLast($this->sourceStatePath, '.') . '.'
+                : '';
+
+            return $prefix . $mediaField->getName();
+        }
+
+        return $mediaField->getName();
     }
 
     protected function sourceSelector(string $typePath, string $defaultSource): Field

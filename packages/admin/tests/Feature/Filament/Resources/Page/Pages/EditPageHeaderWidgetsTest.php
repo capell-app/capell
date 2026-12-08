@@ -7,6 +7,7 @@ use Capell\Admin\Support\Agent\AgentPageReadinessWidget;
 use Capell\Core\Actions\Properties\EvaluatePropertyCompletenessAction;
 use Capell\Core\Data\Properties\PropertyCompletenessData;
 use Capell\Core\Models\Page;
+use Livewire\Features\SupportEvents\SupportEvents;
 
 use function Pest\Livewire\livewire;
 
@@ -28,4 +29,43 @@ it('still shows the alerts widget when it has an alert for the page', function (
     livewire(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertOk()
         ->assertSeeLivewire(AgentPageReadinessWidget::class);
+});
+
+it('shows an alert raised after the editor loaded once the page dispatches refresh-alerts', function (): void {
+    test()->actingAsAdmin();
+    $check = new class
+    {
+        public bool $incomplete = false;
+    };
+    EvaluatePropertyCompletenessAction::shouldRun()->andReturnUsing(static fn (): PropertyCompletenessData => $check->incomplete
+        ? new PropertyCompletenessData(['product.price'], ['product.price'])
+        : new PropertyCompletenessData([], []));
+    $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    $editor = livewire(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertDontSeeLivewire(AgentPageReadinessWidget::class);
+
+    // The browser only sends an event to components that listen for it, such as
+    // the web address table's refresh-alerts after the last address is deleted.
+    expect(SupportEvents::getListenerEventNames($editor->instance()))->toContain('refresh-alerts');
+
+    $check->incomplete = true;
+
+    $editor->dispatch('refresh-alerts')
+        ->assertSeeLivewire(AgentPageReadinessWidget::class);
+});
+
+it('gives the alerts check a copy of the page, so working out alerts cannot change the record being edited', function (): void {
+    test()->actingAsAdmin();
+    // An alerts check that loads or changes its record, as completeness checks may.
+    EvaluatePropertyCompletenessAction::shouldRun()->andReturnUsing(static function (Page $page): PropertyCompletenessData {
+        $page->setAttribute('name', 'Changed by the alerts check');
+
+        return new PropertyCompletenessData([], []);
+    });
+    $page = Page::factory()->withTranslations()->createOne(['name' => 'Kept name', 'visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    $editor = livewire(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    expect($editor->instance()->getRecord()->getAttribute('name'))->toBe('Kept name');
 });
