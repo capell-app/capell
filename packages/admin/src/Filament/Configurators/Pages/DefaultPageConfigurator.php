@@ -256,7 +256,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                         ->tabs([
                             Tab::make(__('capell-admin::tab.content'))
                                 ->schema([
-                                    $this->getTranslationFormSchema($schema),
+                                    // The Content tab is already a card, so the
+                                    // language tabs sit in it without a second frame.
+                                    $this->getTranslationFormSchema($schema)->contained(false),
                                 ]),
                             ...$this->mainColumnTabs($schema, $tabs),
                         ]),

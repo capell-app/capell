@@ -8,8 +8,10 @@
     $titleFormat = 'l j F Y, H:i';
 @endphp
 
+{{-- Filament's own section frame, as on the settings card below it: the ring-1 utility
+     loses its border when a plugin stylesheet ships older Tailwind ring variables. --}}
 <div
-    class="capell-publish-status-panel overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10"
+    class="capell-publish-status-panel fi-section overflow-hidden"
     aria-labelledby="publish-status-panel-title"
 >
     {{-- Header: title + status pill --}}
