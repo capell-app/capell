@@ -1,6 +1,6 @@
 # Your first session
 
-> **Learn Capell · Stage 3 of 8 · about 10 min** · Previous: [Quickstart](quickstart.md) · [All stages](capell-learn.md) · Next: [Create your first page](create-your-first-page.md)
+> **Learn Capell · Stage 3 of 6 · about 10 min** · Previous: [Hello world](hello-world.md) · [All stages](capell-learn.md) · Next: [How Capell works](how-capell-works.md#the-core-model)
 
 You've run `php artisan capell:install` and it finished without errors. This guide covers what to do next — from logging in for the first time to finding your way around Admin. For the guided path, read "Log in", "The dashboard" and "Configure your site settings" now; the rest can wait until after your first page.
 
@@ -122,7 +122,9 @@ SEO defaults such as a fallback description or Open Graph image come from the op
 
 ## Next steps
 
-- [Create your first page](create-your-first-page.md) (Learn Capell stage 4) walks through the editor field by field.
+- [How Capell works](how-capell-works.md#the-core-model) (Learn Capell stage 4) explains the Site, Page, URL, Blueprint, Layout and Theme behind what you have just used.
+
+Dive deeper (optional): [Create your first page](create-your-first-page.md) walks through the editor field by field.
 
 From here, the path depends on what you're building.
 

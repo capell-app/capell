@@ -1,21 +1,19 @@
 # Learn Capell
 
-One guided path from "never heard of Capell" to a published page you understand. Eight stages, about 95 minutes including the first Composer install, and nothing marked optional is required. Each stage page carries a banner that brings you back here.
+One guided path from "never heard of Capell" to a page you have published, previewed and restored. Six stages, about 60 minutes, and nothing marked optional is required. Each stage page carries a banner that brings you back here.
 
-Already installed? Start at stage 3. Only evaluating? Stages 1 and 5 are enough to decide.
+Already have a Capell site? Start at stage 3. Only evaluating? Stages 1 and 4 are enough to decide.
 
 ## The path
 
 | Stage | Goal | Read (required) | Time | Dive deeper (optional) |
 | --- | --- | --- | --- | --- |
 | 1 | Decide whether Capell fits | [Why Capell](why-capell.md): the opening and "The decision in one minute" | 5 min | [Compare with WordPress and Craft](comparing-capell.md), the [guided demo](https://capell.app/demo), [Export and exit](../operations/export-and-exit.md) |
-| 2 | Install a disposable site with Admin and the public page both styled | [Quickstart](quickstart.md): "Before you start" and steps 1 to 3 | 20 min | [Install matrix](install-matrix.md), [existing applications](install.md#existing-laravel-applications), [containers](../development/container-development.md), [Troubleshooting](../operations/troubleshooting.md) |
+| 2 | Publish a page, preview a draft and restore a version on a new site | [Hello world](hello-world.md) | 15 min | [Installer route](quickstart.md), [Install matrix](install-matrix.md), [existing applications](install.md#existing-laravel-applications), [Create your first page](create-your-first-page.md), [containers](../development/container-development.md), [Troubleshooting](../operations/troubleshooting.md), [Site Health](../operations/site-health.md), [Backups](../operations/backups.md), [Previewing and applying rollback](../development/page-event-history.md#previewing-and-applying-rollback) |
 | 3 | Find your way around Admin: site switcher, sidebar, Tools menu, Sites and Settings | [Your first session](first-session.md): "Log in", "The dashboard" and "Configure your site settings" | 10 min | [Admin interface](../admin/interface.md), [Users and roles](../admin/users-and-roles.md) |
-| 4 | Publish your own page and see it as a signed-out visitor | [Create your first page](create-your-first-page.md): the required steps listed at the top of that page | 20 min | The sections marked optional on the same page, [Media management](../admin/media-management.md) |
-| 5 | Explain Site, Page, Page URL, Blueprint, Layout and Theme using the page you just made | [How Capell works](how-capell-works.md#the-core-model): "Capell in five minutes" and "The Core Model" | 10 min | [Blueprints](types.md), [Core relationship map](../reference/core-erd.md), [URL history and redirects](../../packages/core/docs/page-management.md#url-history-and-redirects), [Music store example](../examples/music-store-cms.md) |
-| 6 | Choose how pages are built, and change how the site looks | [Build a page](building-pages.md) up to "A practical default", then [Theme Library](../admin/theme-library.md) | 15 min | "Custom Blade rendering" on the same page, [Layout Builder](../packages/layout-builder.md), [Content Sections](../packages/content-sections.md), [Creating custom themes](../packages/creating-custom-themes.md) |
-| 7 | Change a live page safely: compare versions, preview a rollback, check site health | [Quickstart](quickstart.md#4-publish-your-first-page-and-inspect-history) steps 4 and 5, then [Previewing and applying rollback](../development/page-event-history.md#previewing-and-applying-rollback) | 10 min | [Backups](../operations/backups.md), [Site Health](../operations/site-health.md), [Upgrading](../operations/upgrading.md) |
-| 8 | Leave the path on purpose | "Choose your next track" below | 5 min | |
+| 4 | Explain Site, Page, Page URL, Blueprint, Layout and Theme using the page you just made | [How Capell works](how-capell-works.md#the-core-model): "Capell in five minutes" and "The Core Model" | 10 min | [Blueprints](types.md), [Core relationship map](../reference/core-erd.md), [URL history and redirects](../../packages/core/docs/page-management.md#url-history-and-redirects), [Music store example](../examples/music-store-cms.md) |
+| 5 | Choose how pages are built, and change how the site looks | [Build a page](building-pages.md) up to "A practical default", then [Theme Library](../admin/theme-library.md) | 15 min | "Custom Blade rendering" on the same page, [Layout Builder](../packages/layout-builder.md), [Content Sections](../packages/content-sections.md), [Creating custom themes](../packages/creating-custom-themes.md) |
+| 6 | Leave the path on purpose | "Choose your next track" below | 5 min | |
 
 ## What you do not need yet
 
@@ -45,5 +43,5 @@ Everything below is optional and appears in the docs because someone's site even
 
 ## Next steps
 
-- [Why Capell](why-capell.md) starts stage 1.
+- [Why Capell](why-capell.md) starts stage 1, and [Hello world](hello-world.md) is stage 2.
 - [Glossary](../reference/glossary.md) when a term on any stage is new to you.
