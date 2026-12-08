@@ -167,6 +167,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRoleRestriction;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PropertyDefinition;
+use Capell\Core\Models\RedirectHitDay;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
@@ -1148,6 +1149,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->registerSchedule(function (Schedule $schedule): void {
             $schedule->command('model:prune', ['--model' => [InboundWebhookEvent::class, IdempotencyKey::class]])
                 ->dailyAt('01:30')
+                ->timezone('UTC')
+                ->withoutOverlapping()
+                ->onOneServer();
+
+            // Daily redirect hit counts older than RedirectHitDay::RETENTION_DAYS.
+            $schedule->command('model:prune', ['--model' => [RedirectHitDay::class]])
+                ->dailyAt('01:35')
                 ->timezone('UTC')
                 ->withoutOverlapping()
                 ->onOneServer();

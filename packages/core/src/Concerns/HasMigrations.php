@@ -114,6 +114,7 @@ trait HasMigrations
             '2026_12_02_000010_add_first_sign_in_columns_to_users_table',
             '2026_12_08_000010_create_capell_role_assignments_table',
             '2026_12_08_000020_add_last_signed_in_at_to_users_table',
+            '2026_12_08_000040_create_redirect_hit_days_table',
         ]);
     }
 
