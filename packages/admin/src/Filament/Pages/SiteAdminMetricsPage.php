@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Actions\Metrics\ReadSiteAdminMetricSeriesAction;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -15,7 +15,7 @@ use Override;
 
 final class SiteAdminMetricsPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBarSquare;
 

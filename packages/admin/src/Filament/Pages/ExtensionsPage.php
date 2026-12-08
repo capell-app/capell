@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
@@ -15,6 +14,7 @@ use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\CustomisesExtensionsDashboard;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\InteractsWithExtensionTableData;
 use Capell\Admin\Filament\Pages\Extensions\Actions\MarketplaceSetupGuideAction;
 use Capell\Admin\Filament\Pages\Extensions\Concerns\PreservesExtensionTablePosition;
@@ -52,7 +52,7 @@ use UnitEnum;
 class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasActions, HasTable
 {
     use CustomisesExtensionsDashboard;
-    use HasPageShield;
+    use HasCapellPageShield;
     use HasTabs;
     use InteractsWithActions;
     use InteractsWithExtensionTableData;

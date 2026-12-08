@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Permissions;
 
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -30,7 +31,8 @@ final class SyncPackagePermissionsAction
             static fn (mixed $name): bool => is_string($name) && $name !== '',
         )));
 
-        if ($names === [] || ! $this->permissionTablesExist()) {
+        // An embedded install answers Capell permissions from role templates and never writes the host's permission tables.
+        if ($names === [] || InstallMode::isEmbedded() || ! $this->permissionTablesExist()) {
             return;
         }
 

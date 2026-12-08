@@ -10,6 +10,7 @@ use Capell\Admin\Data\Dashboard\DashboardAlertSignalData;
 use Capell\Admin\Enums\DashboardAlertStateEnum;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Models\FailedJob;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Health\RunHealthCheckAction;
 use Capell\Core\Enums\Health\HealthSeverity;
 use Capell\Core\Support\Health\HealthCheckRegistry;
@@ -39,7 +40,7 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
     #[Override]
     public function alerts(Authenticatable $actor, ?int $siteId): array
     {
-        if (! $actor instanceof Authorizable || ! $actor->can('View:SiteHealthPage')) {
+        if (! $actor instanceof Authorizable || ! CapellAbility::allowsFor($actor, 'View:SiteHealthPage')) {
             return [];
         }
 

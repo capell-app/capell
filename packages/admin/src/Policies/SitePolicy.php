@@ -8,6 +8,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Actions\Sites\FindRetainedSiteRecordsAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -47,7 +48,7 @@ class SitePolicy
 
     public function view(User $user, Site $site): bool
     {
-        if (config('permission.teams') && ! SiteAccess::forActor($user)->can($site)) {
+        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
             return false;
         }
 
@@ -84,7 +85,7 @@ class SitePolicy
 
     public function update(User $user, Site $site): bool
     {
-        if (config('permission.teams') && ! SiteAccess::forActor($user)->can($site)) {
+        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
             return false;
         }
 
@@ -99,7 +100,7 @@ class SitePolicy
 
     public function delete(User $user, Site $site): bool
     {
-        if (config('permission.teams') && ! SiteAccess::forActor($user)->can($site)) {
+        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
             return false;
         }
 
@@ -113,7 +114,7 @@ class SitePolicy
 
     public function restore(User $user, Site $site): bool
     {
-        if (config('permission.teams') && ! SiteAccess::forActor($user)->can($site)) {
+        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
             return false;
         }
 
@@ -131,7 +132,7 @@ class SitePolicy
             return false;
         }
 
-        if (config('permission.teams') && ! SiteAccess::forActor($user)->can($site)) {
+        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
             return false;
         }
 
@@ -153,16 +154,22 @@ class SitePolicy
     /** Manage which users/roles are assigned to this site (custom permission). */
     public function managePermissions(User $user, Site $site): bool
     {
-        if (config('permission.teams') && ! SiteAccess::forActor($user)->can($site)) {
+        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
             return false;
         }
 
         return $this->hasPermissionOnSite($user, $site, CapellPermission::ManageSitePermissions->name());
     }
 
+    /** Roles are per site with Spatie teams on, and always in an embedded install. */
+    private function sitesAreScoped(): bool
+    {
+        return config('permission.teams') || InstallMode::isEmbedded();
+    }
+
     private function hasPermissionOnSite(User $user, Site $site, string $permission): bool
     {
-        if (! config('permission.teams')) {
+        if (! $this->sitesAreScoped()) {
             return resolve(UserAccess::class)->hasPermission($user, $permission);
         }
 

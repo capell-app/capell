@@ -6,6 +6,8 @@ namespace Capell\Core\Actions\Install;
 
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -23,6 +25,12 @@ final class GrantInstallUserAdminAccessAction
 
     public function handle(Authenticatable $user, ProgressReporter $reporter): void
     {
+        if (InstallMode::isEmbedded()) {
+            $this->grantSiteAdminTemplate($user, $reporter);
+
+            return;
+        }
+
         if (! Schema::hasTable((string) config('permission.table_names.roles', 'roles')) || ! Schema::hasTable((string) config('permission.table_names.model_has_roles', 'model_has_roles'))) {
             return;
         }
@@ -50,6 +58,17 @@ final class GrantInstallUserAdminAccessAction
             $reporter->report('✓ Granted admin access to install user.');
         } catch (Throwable) {
             $reporter->report('→ Admin role could not be assigned automatically; assign panel access manually.');
+        }
+    }
+
+    /** Embedded installs give the install user the Site admin template on every site, in Capell's own table. */
+    private function grantSiteAdminTemplate(Authenticatable $user, ProgressReporter $reporter): void
+    {
+        try {
+            resolve(UserAccess::class)->assignGlobally($user, RoleTemplate::SiteAdmin->value);
+            $reporter->report('✓ Gave the install user the Site admin role on every site.');
+        } catch (Throwable) {
+            $reporter->report('→ The Site admin role could not be given automatically; give it to the install user by hand.');
         }
     }
 

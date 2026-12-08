@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Actions\Translations\BuildTranslationBoardRowsAction;
 use Capell\Admin\Data\Translations\TranslationBoardLanguageData;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Enums\TranslationBoardStatus;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page as PageModel;
@@ -26,7 +26,7 @@ use Override;
 /** Pages down the side, languages across the top: where each page stands in each language of one site. */
 final class TranslationBoardPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
     use WithPagination;
 
     private const int PAGES_PER_SCREEN = 50;

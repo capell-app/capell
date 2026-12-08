@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Capell\Admin\Data\Dashboard\DashboardAlertSignalData;
 use Capell\Admin\Enums\DashboardAlertStateEnum;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Marketplace\Actions\CheckSiteLicenceAction;
 use Capell\Marketplace\Enums\SiteLicenceState;
 use Illuminate\Contracts\Auth\Access\Authorizable;
@@ -23,7 +24,7 @@ final class LicenceDashboardAlertContributor implements DashboardAlertContributo
     #[Override]
     public function alerts(Authenticatable $actor, ?int $siteId): array
     {
-        if (! $actor instanceof Authorizable || ! $actor->can('View:UpgradePage')) {
+        if (! $actor instanceof Authorizable || ! CapellAbility::allowsFor($actor, 'View:UpgradePage')) {
             return [];
         }
 

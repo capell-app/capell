@@ -25,6 +25,7 @@ use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\Media\ExternalVideoData;
@@ -574,7 +575,7 @@ class MediaTable implements TableConfigurator
     {
         return Action::make('edit-owner-theme')
             ->label(__('capell-admin::button.edit_theme'))
-            ->authorize(fn (): bool => auth()->user()?->can(ResourceEnum::Theme->permission('update')) === true)
+            ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => ThemeResource::form($schema->record($record->model)))
             ->fillForm(fn (Media $record): array => $record->model instanceof Theme ? $record->model->attributesToArray() : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Theme ? $record->model->name : '')
@@ -589,7 +590,7 @@ class MediaTable implements TableConfigurator
     {
         return Action::make('edit-owner-blueprint')
             ->label(__('capell-admin::button.edit_blueprint'))
-            ->authorize(fn (): bool => auth()->user()?->can(ResourceEnum::Blueprint->permission('update')) === true)
+            ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => BlueprintResource::form($schema->record($record->model)))
             ->fillForm(fn (Media $record): array => $record->model instanceof Blueprint ? $record->model->attributesToArray() : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Blueprint ? $record->model->name : '')
@@ -618,7 +619,7 @@ class MediaTable implements TableConfigurator
     {
         return Action::make('edit-owner-language')
             ->label(__('filament-actions::edit.single.label'))
-            ->authorize(fn (): bool => auth()->user()?->can(ResourceEnum::Language->permission('update')) === true)
+            ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Language->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => LanguageResource::form($schema->record($record->model)))
             ->fillForm(fn (Media $record): array => $record->model instanceof Language ? $record->model->attributesToArray() : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Language ? $record->model->name : '')
@@ -630,7 +631,7 @@ class MediaTable implements TableConfigurator
     {
         return Action::make('edit-owner-page-url')
             ->label(__('capell-admin::generic.edit_page_url'))
-            ->authorize(fn (): bool => auth()->user()?->can(ResourceEnum::PageUrl->permission('update')) === true)
+            ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::PageUrl->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => PageUrlResource::form($schema->record($record->model)))
             ->fillForm(fn (Media $record): array => $record->model instanceof PageUrl ? $record->model->attributesToArray() : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof PageUrl ? $record->model->url : '')
@@ -642,7 +643,7 @@ class MediaTable implements TableConfigurator
     {
         return Action::make('edit-owner-redirect')
             ->label(__('capell-admin::generic.edit_redirect'))
-            ->authorize(fn (): bool => auth()->user()?->can(ResourceEnum::Redirect->permission('update')) === true)
+            ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Redirect->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => RedirectResource::form($schema->record($record->model)))
             ->fillForm(fn (Media $record): array => $record->model instanceof PageUrl ? $record->model->attributesToArray() : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof PageUrl ? $record->model->url : '')

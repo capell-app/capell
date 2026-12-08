@@ -1,0 +1,263 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Core\Support\Permissions;
+
+use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Models\RoleAssignment;
+use Capell\Core\Models\Site;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+use InvalidArgumentException;
+use Override;
+
+/**
+ * Answers from Capell's own role assignments, for installs embedded in a host
+ * panel. Only the four role templates can be held; the host's roles, permission
+ * tables and User model traits are never read or written. Nobody is a global
+ * administrator here: every check goes through the permissions a template holds.
+ */
+final readonly class EmbeddedUserAccess implements UserAccess
+{
+    public function __construct(private RoleTemplatePermissions $templates) {}
+
+    #[Override]
+    public function managesRoles(?Authenticatable $user): bool
+    {
+        return $this->identity($user) !== null;
+    }
+
+    #[Override]
+    public function isGlobalAdministrator(?Authenticatable $user): bool
+    {
+        return false;
+    }
+
+    /** @param  string|list<string>|object  $roles */
+    #[Override]
+    public function holdsAnyRole(?Authenticatable $user, mixed $roles): bool
+    {
+        $wanted = array_map($this->roleName(...), is_array($roles) ? $roles : [$roles]);
+        $held = array_map(static fn (RoleTemplate $template): string => $template->value, $this->templatesInScope($user));
+
+        return array_intersect(array_filter($wanted, is_string(...)), $held) !== [];
+    }
+
+    #[Override]
+    public function roleNames(?Authenticatable $user): array
+    {
+        return array_map(static fn (RoleTemplate $template): string => $template->value, $this->templatesInScope($user));
+    }
+
+    #[Override]
+    public function permissionNames(?Authenticatable $user): ?array
+    {
+        if ($this->identity($user) === null) {
+            return null;
+        }
+
+        $names = [];
+
+        foreach ($this->templatesInScope($user) as $template) {
+            array_push($names, ...$this->templates->permissionsFor($template));
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    #[Override]
+    public function managesPermissions(?Authenticatable $user): bool
+    {
+        return $this->identity($user) !== null;
+    }
+
+    #[Override]
+    public function hasPermission(?Authenticatable $user, string $permission, ?string $guard = null): bool
+    {
+        return in_array($permission, $this->permissionNames($user) ?? [], true);
+    }
+
+    #[Override]
+    public function assignedSiteIds(?Authenticatable $user, bool $acrossAllSites = false): Collection
+    {
+        $assignments = $this->assignments($user);
+
+        if (! $assignments instanceof Builder) {
+            return new Collection;
+        }
+
+        $global = (clone $assignments)->whereNull('site_id')->exists();
+
+        if (! $acrossAllSites) {
+            $active = $this->activeSiteId();
+
+            if ($active === null) {
+                return new Collection;
+            }
+
+            $holdsActiveSite = $global || (clone $assignments)->where('site_id', $active)->exists();
+
+            return $holdsActiveSite && Site::query()->whereKey($active)->exists()
+                ? new Collection([$active])
+                : new Collection;
+        }
+
+        $siteIds = $global
+            ? Site::query()->pluck('id')
+            : (clone $assignments)->whereNotNull('site_id')->distinct()->pluck('site_id');
+
+        return $siteIds->map(static fn (mixed $id): int => (int) $id)->unique()->values();
+    }
+
+    #[Override]
+    public function assign(Authenticatable $user, mixed $role): void
+    {
+        $this->store($user, $role, $this->activeSiteId());
+    }
+
+    #[Override]
+    public function assignGlobally(Authenticatable $user, mixed $role): void
+    {
+        $this->store($user, $role, null);
+    }
+
+    #[Override]
+    public function assignOnSite(Authenticatable $user, Site $site, mixed $role): void
+    {
+        $this->store($user, $role, (int) $site->getKey());
+    }
+
+    /** Takes the template away on one site, or with no site, the every-site assignment. */
+    public function revoke(Authenticatable $user, RoleTemplate $template, ?Site $site = null): void
+    {
+        $this->assignments($user)
+            ?->where('template', $template->value)
+            ->when(
+                $site instanceof Site,
+                static fn (Builder $query): Builder => $query->where('site_id', $site?->getKey()),
+                static fn (Builder $query): Builder => $query->whereNull('site_id'),
+            )
+            ->delete();
+    }
+
+    private function store(Authenticatable $user, mixed $role, ?int $siteId): void
+    {
+        $identity = $this->identity($user);
+        $name = $this->roleName($role);
+        $template = $name === null ? null : RoleTemplate::tryFrom($name);
+
+        throw_if($identity === null, InvalidArgumentException::class, 'Only saved user records can be given a Capell role.');
+        throw_if(! $template instanceof RoleTemplate, InvalidArgumentException::class, sprintf('[%s] is not a Capell role template. Use one of: %s.', $name ?? get_debug_type($role), implode(', ', array_column(RoleTemplate::cases(), 'value'))));
+        // Developer changes blueprints, layouts, themes and extensions that every site shares.
+        throw_if($template === RoleTemplate::Developer && $siteId !== null, InvalidArgumentException::class, 'The Developer role can only be given on every site.');
+
+        RoleAssignment::query()->firstOrCreate([
+            'assignable_type' => $identity[0],
+            'assignable_id' => $identity[1],
+            'template' => $template->value,
+            'site_id' => $siteId,
+        ]);
+    }
+
+    /**
+     * Templates held on the active site plus those held on every site.
+     *
+     * @return list<RoleTemplate>
+     */
+    private function templatesInScope(?Authenticatable $user): array
+    {
+        $assignments = $this->assignments($user);
+
+        if (! $assignments instanceof Builder) {
+            return [];
+        }
+
+        $active = $this->activeSiteId();
+
+        // Read the raw values: an unknown value left in the table is skipped, not a failure.
+        $values = $assignments
+            ->where(static function (Builder $query) use ($active): void {
+                $query->whereNull('site_id');
+
+                if ($active !== null) {
+                    $query->orWhere('site_id', $active);
+                }
+            })
+            ->toBase()
+            ->distinct()
+            ->pluck('template')
+            ->all();
+
+        $templates = [];
+
+        foreach ($values as $value) {
+            $template = $value instanceof RoleTemplate ? $value : RoleTemplate::tryFrom((string) $value);
+
+            if ($template instanceof RoleTemplate && ! in_array($template, $templates, true)) {
+                $templates[] = $template;
+            }
+        }
+
+        return $templates;
+    }
+
+    /** The active site's id; a team id that is not a whole number names no Capell site. */
+    private function activeSiteId(): ?int
+    {
+        $active = PermissionTeamContext::activeTeamId();
+
+        if (is_int($active)) {
+            return $active > 0 ? $active : null;
+        }
+
+        return is_string($active) && preg_match('/^[1-9]\d*$/D', $active) === 1 ? (int) $active : null;
+    }
+
+    /** @return Builder<RoleAssignment>|null */
+    private function assignments(?Authenticatable $user): ?Builder
+    {
+        $identity = $this->identity($user);
+
+        if ($identity === null) {
+            return null;
+        }
+
+        return RoleAssignment::query()
+            ->where('assignable_type', $identity[0])
+            ->where('assignable_id', $identity[1]);
+    }
+
+    /** @return array{0: string, 1: string}|null */
+    private function identity(?Authenticatable $user): ?array
+    {
+        if (! $user instanceof Model || ! $user->exists) {
+            return null;
+        }
+
+        $key = $user->getKey();
+
+        if (! is_int($key) && ! is_string($key)) {
+            return null;
+        }
+
+        return [$user->getMorphClass(), (string) $key];
+    }
+
+    private function roleName(mixed $role): ?string
+    {
+        if (is_string($role)) {
+            return $role;
+        }
+
+        if (is_object($role) && isset($role->name) && is_string($role->name)) {
+            return $role->name;
+        }
+
+        return null;
+    }
+}

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Marketplace\Actions\BuildMarketplacePurchasesPageDataAction;
 use Capell\Marketplace\Actions\RunMarketplaceHeartbeatAction;
@@ -21,7 +21,7 @@ use Override;
 
 final class MarketplacePurchasesPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     public bool $refreshFailed = false;
 

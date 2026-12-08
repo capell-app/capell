@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Data\Marketplace\ExtensionLicenceDecisionData;
 use Capell\Core\Data\PackageData;
@@ -58,7 +59,7 @@ use Throwable;
 
 final class MarketplaceExtensionDetailPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     public string $extensionSlug = '';
 
@@ -101,7 +102,7 @@ final class MarketplaceExtensionDetailPage extends Page
             return true;
         }
 
-        return auth()->user()?->can(MarketplacePermission::ViewMarketplacePage->value) ?? false;
+        return CapellAbility::allows(MarketplacePermission::ViewMarketplacePage->value);
     }
 
     /**

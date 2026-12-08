@@ -27,6 +27,7 @@ use Capell\Admin\Filament\Resources\Sites\Actions\ExportSitesBulkAction;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
 use Capell\Core\Actions\RestoreSiteAction;
@@ -97,7 +98,7 @@ class SitesTable implements TableConfigurator
                     Action::make('edit-theme')
                         ->label(__('capell-admin::button.edit_theme'))
                         ->icon('heroicon-o-swatch')
-                        ->authorize(fn (): bool => auth()->user()?->can(ResourceEnum::Theme->permission('update')) === true)
+                        ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
                         ->schema(fn (Schema $schema): Schema => ThemeResource::form($schema))
                         ->fillForm(fn (Site $record): array => $record->theme->attributesToArray())
                         ->slideOver()
@@ -108,7 +109,7 @@ class SitesTable implements TableConfigurator
                     Action::make('edit-blueprint')
                         ->label(__('capell-admin::button.edit_blueprint'))
                         ->icon('heroicon-o-document-duplicate')
-                        ->authorize(fn (): bool => auth()->user()?->can(ResourceEnum::Blueprint->permission('update')) === true)
+                        ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Blueprint->permission('update')))
                         ->schema(fn (Schema $schema): Schema => BlueprintResource::form($schema))
                         ->fillForm(function (Site $record): array {
                             $blueprint = $record->blueprint;

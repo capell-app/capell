@@ -38,6 +38,7 @@ use Capell\Admin\Support\Loader\SiteLoader;
 use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Closure;
@@ -396,11 +397,16 @@ class CapellAdminPlugin implements Plugin
 
     protected function registerPlugins(Panel $panel): self
     {
-        $panel->resources([
-            RoleResource::class,
-        ]);
+        // An embedded install keeps the host's roles to itself: no Roles screen and no Shield plugin.
+        $embedded = InstallMode::isEmbedded();
 
-        if (! $panel->hasPlugin('filament-shield')) {
+        if (! $embedded) {
+            $panel->resources([
+                RoleResource::class,
+            ]);
+        }
+
+        if (! $embedded && ! $panel->hasPlugin('filament-shield')) {
             $panel->plugin(
                 FilamentShieldPlugin::make()
                     ->navigationGroup(NavigationGroupEnum::Users)

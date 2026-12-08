@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Marketplace\Actions\BuildMarketplaceInstallDiagnosticBundleAction;
 use Capell\Marketplace\Actions\CancelMarketplaceInstallAttemptAction;
@@ -35,7 +35,7 @@ use Override;
 
 final class MarketplacePackageOperationsPage extends Page implements HasTable
 {
-    use HasPageShield;
+    use HasCapellPageShield;
     use InteractsWithTable;
 
     private const string TAB_ACTIVE = 'active';
