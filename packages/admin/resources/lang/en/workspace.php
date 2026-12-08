@@ -208,7 +208,7 @@ return [
     ],
     'workflow' => [
         'approvals_required' => 'Approvals required',
-        'approvals_required_helper' => 'How many approval sign-offs are needed before this workspace can be published. Default is 2. Increase for higher-risk releases.',
+        'approvals_required_helper' => 'Sign-offs needed before this workspace can be published. Default is 2; raise it for higher-risk releases.',
         'roles_label' => 'Who can do what',
         'roles_overview' => '<ul class="list-disc pl-4 space-y-1 text-sm">
             <li><strong>workspace_editor</strong>: can create and edit workspaces, then submit them for review.</li>
