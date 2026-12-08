@@ -556,7 +556,7 @@ return [
     'settings' => 'Settings',
     'settings_info' => 'The main settings for your Capell installation.',
     'settings_core_image_policy_info' => 'Control the fallback image sources allowed across public content fields.',
-    'settings_core_language_info' => 'Admin preferences and site Language settings control the effective language. Host integrations may separately consume the stored integration locale.',
+    'settings_core_language_info' => 'Each person chooses their admin language; each site sets the languages visitors see.',
     'default_pages_helper' => 'Select the starter pages Capell should create automatically for this site.',
     'custom_pages_helper' => 'Add extra top-level pages that should exist from day one.',
     'custom_page_name_helper' => 'Use the public page title editors should see in the page tree.',

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
+use Capell\Admin\Data\Settings\LanguageSetupData;
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
 use Capell\Admin\Enums\EditorEnum;
 use Capell\Admin\Facades\CapellAdmin;
@@ -215,7 +216,6 @@ it('persists dashboard Filament widget layout across settings page admin tab sav
                     'label' => 'My work queue',
                     'group' => 'Editor',
                     'enabled' => true,
-                    'order' => 5,
                 ],
             ]],
         ])
@@ -226,7 +226,7 @@ it('persists dashboard Filament widget layout across settings page admin tab sav
 
     expect($freshSettings->widget_order)->toEqual(array_replace(AdminSettings::defaultWidgetOrder(), [
         'site_stats_overview' => 1,
-        'my_work_queue' => 5,
+        'my_work_queue' => 1,
         'recently_published' => 3,
     ]))
         ->and($freshSettings->enabled_widgets)->toMatchArray([
@@ -262,7 +262,9 @@ it('shows effective language controls without changing locale precedence', funct
 
     Livewire::test(SettingsPage::class)
         ->assertSee('data-capell-language-setup', false)
-        ->assertSee('en_GB')
+        ->assertSee(__('capell-admin::generic.settings_core_language_info'))
+        ->assertSee(__('capell-admin::form.language_learn_more'))
+        ->assertSee(LanguageSetupData::DOCS_URL, false)
         ->assertSchemaComponentStateSet('core.default_locale', 'fr');
 
     expect(ResolveAdminLocaleForUserAction::run(test()->authenticatedUser()))->toBe('en_GB');
@@ -320,4 +322,43 @@ it('reviews the explicit main dashboard reset before saving only that scope', fu
     $page->call('save')->assertHasNoFormErrors();
     expect(AdminSettings::instance()->refresh()->enabled_widgets['list_pages'])->toBeTrue()
         ->and(AdminSettings::instance()->refresh()->enabled_widgets['extensions.stats'])->toBe($saved['extensions.stats']);
+});
+
+it('shows every admin setting description as visible text, even with helper tooltips turned off', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+    $settings = AdminSettings::instance();
+    $settings->show_helper_tooltips = false;
+    $settings->save();
+
+    Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::form.html_editor_helper'))
+        ->assertSee(__('capell-admin::form.sidebar_collapsible_helper'))
+        ->assertSee(__('capell-admin::form.hide_info_banner_helper'))
+        ->assertSee(__('capell-admin::form.enable_support_actions_user_bridge_helper'));
+});
+
+it('saves the dashboard widget order from the dragged position, not a typed number', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $page = Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::form.dashboard_widget_grid_helper'));
+
+    $dragged = array_reverse($page->get('data.admin.widget_layout'), true);
+    $keys = array_column(array_values($dragged), 'key');
+
+    $page->set('data.admin.widget_layout', $dragged)
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $order = AdminSettings::instance()->refresh()->widget_order;
+
+    expect($order[$keys[0]])->toBe(1)
+        ->and($order[$keys[1]])->toBe(2)
+        ->and($order[$keys[count($keys) - 1]])->toBe(count($keys));
 });
