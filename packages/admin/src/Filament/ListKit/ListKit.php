@@ -50,16 +50,15 @@ final class ListKit
     }
 
     /**
-     * Filters in a full-width panel above the list, collapsed until opened. The toggle
-     * carries a badge with the number of active filters, so applied filters stay visible.
-     *
-     * @param  int|array<string, int|null>  $columns
+     * Filters in a full-width, four-column panel above the list, collapsed until opened.
+     * The toggle carries a badge with the number of active filters, so applied filters
+     * stay visible.
      */
-    public static function collapsibleFilters(Table $table, int|array $columns = 4): Table
+    public static function collapsibleFilters(Table $table): Table
     {
         return $table
             ->filtersLayout(FiltersLayout::AboveContentCollapsible)
-            ->filtersFormColumns($columns);
+            ->filtersFormColumns(4);
     }
 
     /**
@@ -95,6 +94,8 @@ final class ListKit
      * The list page address with a tile's filter state, under the `filters` key the list
      * page reads from its query string.
      *
+     * @internal Used by the kit's widgets; not part of the kit's API.
+     *
      * @param  class-string<resource>  $resource
      * @param  array<string, array<string, mixed>>  $filters
      */
@@ -106,6 +107,8 @@ final class ListKit
     /**
      * The cache key for one result over a list query: the actor's site scope is part of the
      * SQL, so actors with the same scope share it.
+     *
+     * @internal Used by the kit's widgets; not part of the kit's API.
      *
      * @param  Builder<Model>  $query
      * @param  list<string>  $parts
