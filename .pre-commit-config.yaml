@@ -72,6 +72,14 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-push]
+      # Turbo defers it with PHPStan: its id names a test (scripts/hooks/pre-push.py, SLOW_HOOK).
+      - id: pre-push-arch-contract-tests
+        name: Architecture and contract tests of the changed packages before push
+        entry: scripts/guards/pre-push-arch-tests.sh
+        language: script
+        always_run: true
+        pass_filenames: false
+        stages: [pre-push]
       - id: donotcommit
         name: DO NOT COMMIT check
         entry: 'do not commit|DO NOT COMMIT'
