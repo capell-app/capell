@@ -9,11 +9,14 @@
     $canViewTools = $this->canViewTools();
     $showsApps = $this->showsApps();
     $headerMenuRows = $this->headerMenuRows();
+    $siteRows = $this->siteRows();
+    // Site rows only exist below lg; with nothing else to offer, the Tools button is a phone-only control.
+    $onlySiteRows = ! ($canViewTools || $showsApps || $headerMenuRows !== []);
 @endphp
 
-<div class="flex items-center">
+<div @class(['flex items-center', 'lg:hidden' => $onlySiteRows])>
     {{-- Every admin user gets the apps grid and package entries; administrators also get the site tools. --}}
-    @if ($canViewTools || $showsApps || $headerMenuRows !== [])
+    @if (! $onlySiteRows || $siteRows->isNotEmpty())
         <x-filament::dropdown
             placement="bottom-end"
             :teleport="$inSidebar"
@@ -58,6 +61,19 @@
                         {{ CapellCore::getInstalledPrettyVersion('capell-app/admin') }}
                     </x-filament::badge>
                 </x-filament::dropdown.header>
+            @endif
+
+            @if ($siteRows->isNotEmpty())
+                <x-filament::dropdown.list
+                    class="lg:hidden"
+                    data-capell-mobile-site-rows
+                >
+                    @include('capell-admin::components.header.site-rows', [
+                        'sites' => $siteRows,
+                        'currentSiteId' => $this->currentSiteId(),
+                        'switchUrl' => fn (int|string $siteId): string => $this->siteSwitchUrl($siteId),
+                    ])
+                </x-filament::dropdown.list>
             @endif
 
             @if ($showsApps || $headerMenuRows !== [])

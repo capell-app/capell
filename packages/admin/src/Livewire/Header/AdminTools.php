@@ -13,10 +13,12 @@ use Capell\Admin\Enums\AdminHeaderItemEnum;
 use Capell\Admin\Enums\ListenerEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminTools\AdminToolRegistry;
+use Capell\Admin\Support\Loader\SiteLoader;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Exceptions\QueueConnectionNotReadyException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Registries\TaggedProviderRegistry;
 use Capell\Core\Support\Security\LockdownStore;
@@ -26,8 +28,10 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Throwable;
 
@@ -37,6 +41,10 @@ class AdminTools extends Component
 
     public bool $inSidebar = false;
 
+    /** The page the menu was rendered on, so site switch links still point there after a Livewire update. */
+    #[Locked]
+    public string $pageUrl = '';
+
     protected string $view = 'capell-admin::livewire.header.admin-tools';
 
     public function mount(): void
@@ -44,6 +52,7 @@ class AdminTools extends Component
         // Actions enforce assertGlobalAdmin() individually; mount must not throw
         // or it 403s the whole page render for non-super-admin users.
         $this->refreshLockdownState();
+        $this->pageUrl = request()->fullUrl();
     }
 
     public function rebuildSite(): void
@@ -187,6 +196,48 @@ class AdminTools extends Component
         }
 
         return $rows;
+    }
+
+    /**
+     * Sites for the Preview site and site switcher rows shown in Tools below lg, where the header has no room
+     * for them; empty when the site has switched Preview site off.
+     *
+     * @return Collection<int, Site>
+     */
+    public function siteRows(): Collection
+    {
+        if (! Filament::auth()->check() || ! CapellAdmin::settings()->showsHeaderItem(AdminHeaderItemEnum::SitePreview->value)) {
+            return new Collection;
+        }
+
+        $sites = SiteLoader::getSites();
+        $onlySite = $sites->count() === 1 ? $sites->first() : null;
+
+        // A single site with no domain has nothing to preview and nothing to switch to.
+        if ($onlySite instanceof Site && $onlySite->defaultDomain === null && $onlySite->siteDomains->isEmpty()) {
+            return new Collection;
+        }
+
+        return $sites;
+    }
+
+    public function currentSiteId(): int
+    {
+        $query = [];
+        parse_str((string) parse_url($this->pageUrl, PHP_URL_QUERY), $query);
+        $site = $query['site'] ?? null;
+
+        return is_numeric($site) && (int) $site > 0 ? (int) $site : (int) session('capell.current_site_id', 0);
+    }
+
+    public function siteSwitchUrl(int|string $siteId): string
+    {
+        $url = $this->pageUrl !== '' ? $this->pageUrl : url()->current();
+        $query = [];
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $query['site'] = $siteId;
+
+        return strtok($url, '?') . '?' . http_build_query($query);
     }
 
     public function showsApps(): bool

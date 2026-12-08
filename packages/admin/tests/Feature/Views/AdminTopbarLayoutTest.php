@@ -43,7 +43,8 @@ it('keeps the site and tool controls in the topbar at every width and never in t
             '.fi-topbar-end',
             fn (AssertElement $topbar): BaseAssert => $topbar
                 ->find('[data-capell-site-switcher]', fn (AssertElement $switcher): BaseAssert => $switcher
-                    ->doesntHave('class', 'max-lg:hidden')
+                    // Large screens only; below lg the site rows sit in the Tools menu.
+                    ->has('class', 'max-lg:hidden')
                     ->doesntHave('class', 'hidden')
                     ->containsText($site->name)
                     ->find('[aria-current="true"]'))
@@ -76,11 +77,11 @@ it('keeps the site and tool controls in the topbar at every width and never in t
 
     expect($inSidebar->length)->toBe(0);
 
-    // On narrow screens the switcher collapses to its icon; its name stays available to screen readers.
-    $switcherLabels = $xpath->query('//*[@data-capell-site-switcher]//button[@aria-label="' . __('capell-admin::generic.site_switcher_label', ['site' => $site->name]) . '"]//span[contains(@class, "max-lg:sr-only")]');
-    assert($switcherLabels instanceof DOMNodeList);
+    // Below lg the site switcher becomes Tools rows: switch to the other site, and preview the current one.
+    $siteRows = $xpath->query('//*[@data-capell-header-actions]//*[@data-capell-mobile-site-rows][contains(concat(" ", normalize-space(@class), " "), " lg:hidden ")]//*[@data-capell-site-row]');
+    assert($siteRows instanceof DOMNodeList);
 
-    expect($switcherLabels->length)->toBe(1);
+    expect($siteRows->length)->toBe(2);
 
     // The site, then the search box, then Tools, so the reading order matches the header: preview, search, tools, user menu.
     $topbarOrder = [];
@@ -127,7 +128,7 @@ it('keeps the site and tool controls in the topbar at every width and never in t
     'page edit' => true,
 ]);
 
-it('keeps a single site preview link in the topbar as an icon button with an accessible name on narrow screens', function (): void {
+it('shows Preview site in the topbar on large screens and in the Tools menu below lg', function (): void {
     test()->actingAsAdmin();
 
     $language = Language::factory()->createOne();
@@ -147,8 +148,13 @@ it('keeps a single site preview link in the topbar as an icon button with an acc
                 ->find('a[data-capell-site-preview]', fn (AssertElement $preview): BaseAssert => $preview
                     ->has('aria-label', $label)
                     ->has('target', '_blank')
-                    ->doesntHave('class', 'max-lg:hidden')
-                    ->find('span.max-lg\\:sr-only', fn (AssertElement $text): BaseAssert => $text->containsText($label))),
+                    ->has('class', 'max-lg:hidden'))
+                ->find('[data-capell-header-actions] [data-capell-mobile-site-rows]', fn (AssertElement $rows): BaseAssert => $rows
+                    ->has('class', 'lg:hidden')
+                    ->find('a[data-capell-site-preview-row]', fn (AssertElement $preview): BaseAssert => $preview
+                        ->has('href', 'http://only.example.test')
+                        ->has('target', '_blank')
+                        ->containsText($label))),
         );
 
     $html = $response->getContent();

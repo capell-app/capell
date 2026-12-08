@@ -49,6 +49,13 @@ function headerItemCount(DOMXPath $xpath, string $query): int
     return $nodes->length;
 }
 
+function hasUserMenuTrigger(DOMXPath $xpath, DOMElement $element): bool
+{
+    $triggers = $xpath->query('.//*[contains(@class, "fi-user-menu-trigger")]', $element);
+
+    return $triggers instanceof DOMNodeList && $triggers->length > 0;
+}
+
 /** @param  array<string, bool>  $items */
 function saveHeaderItems(array $items): void
 {
@@ -83,14 +90,15 @@ it('hides a header item the site has switched off', function (string $key, strin
     app()->tag([FixtureAskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
     createPreviewableSite();
 
-    expect(headerItemCount(headerItemsXPath(), $query))->toBe(1);
+    expect(headerItemCount(headerItemsXPath(), $query))->toBeGreaterThan(0);
 
     saveHeaderItems([$key => false]);
     app()->forgetInstance(AdminSettings::class);
 
     expect(headerItemCount(headerItemsXPath(), $query))->toBe(0);
 })->with([
-    'preview site' => [AdminHeaderItemEnum::SitePreview->value, TOPBAR . '//*[@data-capell-site-preview]'],
+    // In the topbar on large screens and as a Tools row below lg; the switch removes both.
+    'preview site' => [AdminHeaderItemEnum::SitePreview->value, TOPBAR . '//*[@data-capell-site-preview or @data-capell-site-preview-row]'],
     'search' => [AdminHeaderItemEnum::Search->value, TOPBAR . '//*[contains(@class, "fi-global-search-ctn")]'],
     'apps' => [AdminHeaderItemEnum::Apps->value, TOOLS_MENU . '//*[@data-capell-apps-trigger]'],
     'package entry' => ['fixture_ask_ai', TOOLS_MENU . '//*[@data-fixture-ask-ai]'],
@@ -133,4 +141,37 @@ it('lists every header item on the admin settings page, on by default, and saves
     expect($settings->showsHeaderItem('search'))->toBeFalse()
         ->and($settings->showsHeaderItem('apps'))->toBeTrue()
         ->and($settings->showsHeaderItem('fixture_ask_ai'))->toBeTrue();
+});
+
+it('leaves only the menu button, search, Tools and the user menu in the topbar below lg, with Preview site inside Tools', function (): void {
+    test()->actingAsAdmin();
+    app()->tag([FixtureAskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+    createPreviewableSite();
+
+    $xpath = headerItemsXPath();
+    $children = $xpath->query(TOPBAR . '/*');
+    assert($children instanceof DOMNodeList);
+    $onPhones = [];
+
+    foreach ($children as $child) {
+        assert($child instanceof DOMElement);
+        $classes = preg_split('/\s+/', trim($child->getAttribute('class'))) ?: [];
+
+        // A control marked max-lg:hidden (or plain hidden) is not shown below the lg breakpoint.
+        if (array_intersect($classes, ['max-lg:hidden', 'hidden']) !== []) {
+            continue;
+        }
+
+        $onPhones[] = match (true) {
+            in_array('fi-global-search-ctn', $classes, true) => 'search',
+            $child->hasAttribute('data-capell-header-actions') => 'tools',
+            in_array('fi-user-menu', $classes, true) || hasUserMenuTrigger($xpath, $child) => 'user menu',
+            default => $child->getAttribute('class') ?: $child->nodeName,
+        };
+    }
+
+    expect($onPhones)->toBe(['search', 'tools', 'user menu'])
+        // The menu button opens the sidebar from the start of the topbar.
+        ->and(headerItemCount($xpath, '//*[contains(@class, "fi-topbar-open-sidebar-btn")]'))->toBeGreaterThan(0)
+        ->and(headerItemCount($xpath, TOOLS_MENU . '/ancestor::*[1]//*[@data-capell-mobile-site-rows][contains(concat(" ", normalize-space(@class), " "), " lg:hidden ")]//a[@data-capell-site-preview-row]'))->toBe(1);
 });

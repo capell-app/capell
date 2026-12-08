@@ -13,6 +13,7 @@
     $singleSitePreviewUrl = $singleSite?->defaultDomain?->full_url ?? $singleSite?->siteDomains->first()?->full_url;
 @endphp
 
+{{-- Large screens only: below lg these move into the Tools menu (header.site-rows). --}}
 @if ($sites->count() === 1)
     @if ($singleSitePreviewUrl)
         <x-filament::button
@@ -23,19 +24,17 @@
             target="_blank"
             rel="noopener"
             :aria-label="__('capell-admin::generic.preview_site')"
+            class="max-lg:hidden"
             data-capell-site-preview
         >
-            {{-- Narrow screens show the icon alone; the name stays available to screen readers. --}}
-            <span class="max-lg:sr-only">
-                {{ __('capell-admin::generic.preview_site') }}
-            </span>
+            {{ __('capell-admin::generic.preview_site') }}
         </x-filament::button>
     @endif
 @else
     <x-filament::dropdown
         placement="bottom-end"
         shift
-        class="block"
+        class="block max-lg:hidden"
         data-capell-site-switcher
     >
         <x-slot name="trigger">
@@ -45,10 +44,7 @@
                 type="button"
                 :aria-label="__('capell-admin::generic.site_switcher_label', ['site' => $currentSite?->name ?? __('capell-admin::generic.all_sites')])"
             >
-                {{-- Narrow screens show the icon alone; the aria-label names the site. --}}
-                <span class="max-lg:sr-only">
-                    {{ $currentSite?->name ?? __('capell-admin::generic.all_sites') }}
-                </span>
+                {{ $currentSite?->name ?? __('capell-admin::generic.all_sites') }}
             </x-filament::button>
         </x-slot>
         @foreach ($sites as $site)
