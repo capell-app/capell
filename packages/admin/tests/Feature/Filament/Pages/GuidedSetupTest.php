@@ -36,7 +36,10 @@ use Filament\Actions\Action;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
+use Illuminate\Contracts\Console\Kernel as ConsoleKernelContract;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Foundation\Console\ClosureCommand;
+use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
@@ -886,6 +889,21 @@ it('opens on the developer track when the install chose it', function (): void {
     $site->forceFill(['meta' => $meta])->save();
 
     Livewire::test(GuidedSetup::class)->assertSet('track', 'developer')->assertSee(__('capell-admin::setup.developer_create_sample'));
+});
+
+it('offers the site import command once the optional site importer registers it', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    $import = 'php artisan ' . GuidedSetup::IMPORT_SITE_COMMAND . ' https://example.com --plan';
+
+    Livewire::test(GuidedSetup::class)->set('track', 'developer')->assertDontSee($import);
+
+    // The importer is detected by its command alone, so Core never has to name the optional package.
+    $kernel = resolve(ConsoleKernelContract::class);
+    throw_unless($kernel instanceof ConsoleKernel, LogicException::class, 'Expected the framework console kernel.');
+    $kernel->registerCommand(new ClosureCommand(GuidedSetup::IMPORT_SITE_COMMAND . ' {url} {--plan}', static fn (): int => 0));
+
+    Livewire::test(GuidedSetup::class)->set('track', 'developer')->assertSee($import);
 });
 
 it('shows only developer commands that exist, so a renamed command fails here', function (): void {

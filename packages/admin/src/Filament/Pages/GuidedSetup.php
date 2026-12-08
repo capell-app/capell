@@ -39,7 +39,6 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
 use Carbon\CarbonImmutable;
-use Composer\InstalledVersions;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
@@ -467,10 +466,10 @@ class GuidedSetup extends FilamentPage
         ];
     }
 
+    /** The site importer is optional, so it is detected by the command it registers rather than by its package name. */
     public function siteImporterAvailable(): bool
     {
-        return InstalledVersions::isInstalled('capell-app/site-importer')
-            && array_key_exists(self::IMPORT_SITE_COMMAND, Artisan::all());
+        return array_key_exists(self::IMPORT_SITE_COMMAND, Artisan::all());
     }
 
     public function skip(): void
