@@ -27,6 +27,7 @@ use Capell\Core\Support\Diagnostics\Checks\InstallLifecycleCheck;
 use Capell\Core\Support\Diagnostics\Checks\ManifestContractsCheck;
 use Capell\Core\Support\Diagnostics\Checks\MigrationsCheck;
 use Capell\Core\Support\Diagnostics\Checks\MorphMapCheck;
+use Capell\Core\Support\Diagnostics\Checks\PackageCacheFreshnessCheck;
 use Capell\Core\Support\Diagnostics\Checks\PageUrlSiteDomainsCheck;
 use Capell\Core\Support\Diagnostics\Checks\RuntimeRoleCheck;
 use Capell\Core\Support\Diagnostics\Checks\RuntimeToolingCheck;
@@ -58,6 +59,7 @@ final class BuildDoctorReportAction
         ConfigFilesCheck::class,
         ManifestContractsCheck::class,
         InstalledPackagesCheck::class,
+        PackageCacheFreshnessCheck::class,
         InstalledRuntimeCheck::class,
         ExtensionVerificationCheck::class,
         DeprecationsCheck::class,

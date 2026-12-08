@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Diagnostics;
 
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
+use Capell\Core\Enums\PackageCacheState;
 use Capell\Core\Enums\SchemaProbeResult;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -35,7 +37,41 @@ final class BuildProductionEnvironmentDiagnosticsAction
             $this->trustedProxiesCheck(),
             $this->writablePathCheck((string) __('capell-admin::diagnostics.storage_path'), storage_path(), 'storage'),
             $this->writablePathCheck((string) __('capell-admin::diagnostics.bootstrap_cache_path'), base_path('bootstrap/cache'), 'bootstrap/cache'),
+            $this->packageCacheCheck(),
         ];
+    }
+
+    /**
+     * Production boots from the package cache without rediscovering, so a cache older than the
+     * installed Composer packages hides new packages or breaks every request after a removal.
+     */
+    private function packageCacheCheck(): DiagnosticCheckData
+    {
+        $freshness = resolve(PackageCacheFreshness::class);
+        $state = $freshness->state();
+        $production = app()->environment('production');
+        $label = (string) __('capell-admin::diagnostics.package_cache');
+
+        if ($state === PackageCacheState::Current || ($state === PackageCacheState::Missing && ! $production)) {
+            return new DiagnosticCheckData(
+                status: 'green',
+                label: $label,
+                detail: $state === PackageCacheState::Current
+                    ? (string) __('capell-admin::diagnostics.package_cache_current')
+                    : (string) __('capell-admin::diagnostics.package_cache_on_demand'),
+            );
+        }
+
+        return new DiagnosticCheckData(
+            status: $production ? 'red' : 'amber',
+            label: $label,
+            detail: match ($state) {
+                PackageCacheState::RebuildFailed => (string) __('capell-admin::diagnostics.package_cache_rebuild_failed', ['exception' => $freshness->rebuildFailure()]),
+                PackageCacheState::Missing => (string) __('capell-admin::diagnostics.package_cache_missing'),
+                default => (string) __('capell-admin::diagnostics.package_cache_stale'),
+            },
+            remediation: (string) __('capell-admin::diagnostics.package_cache_remediation'),
+        );
     }
 
     private function appUrlCheck(): DiagnosticCheckData

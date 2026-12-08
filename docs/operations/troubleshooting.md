@@ -170,6 +170,19 @@ Replace `you@example.com` with the owner's email address. `optimize:clear` is sa
 
 **You should see:** The user can open `/admin` and reach the dashboard.
 
+### A package is missing after `composer install`, or every page fails after a removal
+
+**Why:** Production boots from the Capell package cache and never rediscovers packages. A cache built before Composer changed the vendor tree (for example `composer install --no-scripts`, or a vendor directory unpacked after `capell:package-cache`) hides new packages and still loads the providers of removed ones. When the automatic rebuild after `composer install` fails, Capell leaves `bootstrap/cache/capell-package-cache.stale` naming the exception.
+
+**Run:**
+
+```bash
+php artisan capell:doctor
+php artisan capell:package-cache
+```
+
+**You should see:** `core.packages.cache_fresh` passes in `capell:doctor`, the Package cache row in Site Health is green and `/up` answers 200. Reload PHP-FPM or restart Octane and the queue workers so every process reads the rebuilt cache.
+
 ### The dashboard loads, but Pages or Settings are missing
 
 **Why:** Package resources, permissions, or Filament navigation were not registered.
