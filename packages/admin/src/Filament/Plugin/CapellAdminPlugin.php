@@ -27,6 +27,9 @@ use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Redirects\Actions\SuggestedRedirectsAction;
+use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
+use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
@@ -303,6 +306,12 @@ class CapellAdminPlugin implements Plugin
         $panel->renderHook(
             name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
             hook: EditRecordAfterHeading::render(...),
+        );
+
+        $panel->renderHook(
+            name: PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,
+            hook: SuggestedRedirectsAction::banner(...),
+            scopes: [ManageRedirects::class, RedirectResource::class],
         );
 
         $panel->renderHook(

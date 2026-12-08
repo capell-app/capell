@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Redirects\Pages;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
 use Capell\Admin\Filament\Exports\RedirectExporter;
+use Capell\Admin\Filament\Resources\Redirects\Actions\SuggestedRedirectsAction;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -113,6 +114,7 @@ class ManageRedirects extends ManageRecords
     {
         return $this->prependImportHeaderAction([
             $this->createAction(),
+            SuggestedRedirectsAction::make(),
             ExportAction::make()
                 ->authorize(fn (): bool => Gate::allows('export', RedirectResource::getModel()))
                 ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export)

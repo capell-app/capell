@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'action' => 'Vorgeschlagene Weiterleitungen',
+    'heading' => 'Vorgeschlagene Weiterleitungen',
+    'description' => 'Adressen, die Besucher in den letzten 30 Tagen aufgerufen haben und die jetzt die Seite „Nicht gefunden“ zeigen, die meistbesuchten zuerst. Jede war früher eine Adresse dieser Website, etwa eine gelöschte Seite oder Weiterleitung. Wählen Sie die weiterzuleitenden aus, wählen Sie eine andere Seite oder verwerfen Sie einen Vorschlag, den Sie nicht möchten.',
+    'banner_title' => '{1} 1 vorgeschlagene Weiterleitung|[2,*] :count vorgeschlagene Weiterleitungen',
+    'banner_description' => '{1} Besucher haben 1 Adresse aufgerufen, die es nicht mehr gibt. Für :matched davon wurde eine veröffentlichte Seite gefunden.|[2,*] Besucher haben :count Adressen aufgerufen, die es nicht mehr gibt. Für :matched davon wurde eine veröffentlichte Seite gefunden.',
+    'review' => 'Vorschläge prüfen',
+    'close' => 'Schließen',
+    'missing_address' => 'Fehlende Adresse',
+    'hits' => 'Aufrufe ohne Treffer (30 Tage)',
+    'last_seen' => 'Zuletzt gesehen',
+    'not_known' => 'Unbekannt',
+    'suggested_page' => 'Vorgeschlagene Seite',
+    'no_match' => 'Keine Übereinstimmung: Seite wählen',
+    'match' => 'Übereinstimmung',
+    'confidence' => ':percent % Übereinstimmung',
+    'choose_page' => 'Seite wählen',
+    'choose_page_heading' => ':url weiterleiten',
+    'choose_page_description' => 'Besucher dieser Adresse werden dauerhaft (301) auf die gewählte Seite weitergeleitet.',
+    'destination_page' => 'Zielseite',
+    'destination_page_help' => 'Aufgeführt werden nur veröffentlichte Seiten derselben Website in derselben Sprache. Geben Sie einen Teil einer Adresse ein, um zu suchen.',
+    'create_redirect' => 'Weiterleitung erstellen',
+    'create_redirects' => 'Weiterleitungen erstellen',
+    'create_redirects_heading' => 'Ausgewählte Weiterleitungen erstellen?',
+    'create_redirects_description' => 'Jede ausgewählte Adresse leitet Besucher dauerhaft (301) auf die vorgeschlagene Seite weiter. Adressen, die eine Schleife oder Kette bilden oder mit einem vorhandenen Eintrag kollidieren würden, werden ausgelassen und anschließend aufgeführt. Sie können die neuen Weiterleitungen in der Weiterleitungsliste bearbeiten oder löschen.',
+    'created' => '{0} Es wurden keine Weiterleitungen erstellt|{1} 1 Weiterleitung erstellt|[2,*] :count Weiterleitungen erstellt',
+    'skipped' => '{1} 1 Adresse wurde ausgelassen:|[2,*] :count Adressen wurden ausgelassen:',
+    'dismiss' => 'Verwerfen',
+    'dismiss_heading' => 'Vorschlag für :url verwerfen?',
+    'dismiss_description' => 'Diese Adresse wird nicht mehr vorgeschlagen, auch wenn Besucher sie weiter aufrufen. Sie können in der Weiterleitungsliste trotzdem selbst eine Weiterleitung dafür anlegen.',
+    'dismissed' => 'Der Vorschlag für :url wurde verworfen',
+    'empty_heading' => 'Keine vorgeschlagenen Weiterleitungen',
+    'empty_description' => 'In den letzten 30 Tagen wurde keine fehlende Adresse aufgerufen, die früher zu Ihren Websites gehörte, oder alle wurden weitergeleitet oder verworfen.',
+];

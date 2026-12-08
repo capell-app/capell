@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'action' => 'Suggested redirects',
+    'heading' => 'Suggested redirects',
+    'description' => 'Addresses that visitors reached in the last 30 days and that now show the not-found page, busiest first. Each one used to be an address on this site, such as a deleted page or redirect. Select the ones to redirect, choose a different page, or dismiss a suggestion you do not want.',
+    'banner_title' => '{1} 1 suggested redirect|[2,*] :count suggested redirects',
+    'banner_description' => '{1} Visitors reached 1 address that no longer exists. A published page was found for :matched of them.|[2,*] Visitors reached :count addresses that no longer exist. A published page was found for :matched of them.',
+    'review' => 'Review suggestions',
+    'close' => 'Close',
+    'missing_address' => 'Missing address',
+    'hits' => 'Not-found visits (30 days)',
+    'last_seen' => 'Last seen',
+    'not_known' => 'Not known',
+    'suggested_page' => 'Suggested page',
+    'no_match' => 'No match found: choose a page',
+    'match' => 'Match',
+    'confidence' => ':percent% match',
+    'choose_page' => 'Choose page',
+    'choose_page_heading' => 'Redirect :url',
+    'choose_page_description' => 'Visitors to this address will be sent permanently (301) to the page you choose.',
+    'destination_page' => 'Destination page',
+    'destination_page_help' => 'Only published pages on the same site and in the same language are listed. Type part of an address to search.',
+    'create_redirect' => 'Create redirect',
+    'create_redirects' => 'Create redirects',
+    'create_redirects_heading' => 'Create the selected redirects?',
+    'create_redirects_description' => 'Each selected address will send visitors permanently (301) to its suggested page. Any that would loop, chain or clash with an existing entry are left out and listed afterwards. You can edit or delete the new redirects in the redirects list.',
+    'created' => '{0} No redirects were created|{1} 1 redirect created|[2,*] :count redirects created',
+    'skipped' => '{1} 1 address was left out:|[2,*] :count addresses were left out:',
+    'dismiss' => 'Dismiss',
+    'dismiss_heading' => 'Dismiss the suggestion for :url?',
+    'dismiss_description' => 'This address will no longer be suggested, even if visitors keep reaching it. You can still add a redirect for it yourself in the redirects list.',
+    'dismissed' => 'The suggestion for :url was dismissed',
+    'empty_heading' => 'No suggested redirects',
+    'empty_description' => 'No missing address that used to belong to your sites was reached in the last 30 days, or every one has been redirected or dismissed.',
+];
