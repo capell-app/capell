@@ -96,9 +96,9 @@ jobs:
               const block = text.split('paths:')[1]?.split(/^\s*workflow_call:/m)[0] ?? '';
               return [...block.matchAll(/^\s+- '([^']+)'\s*$/gm)].map(match => globToRegExp(match[1]));
             };
+            // `final` marks a result that will not change by itself: a push to a labelled pull request reaches
+            // this worker before its gate has started, and that wait needs no comment.
             const fastGate = async pr => {
-              // Dependabot pull requests never run the fast gate; their lock-only changes are checked by the queue.
-              if (pr.user?.login === 'dependabot[bot]') return { ok: true };
               const patterns = await gatePaths(pr);
               const files = await github.paginate(github.rest.pulls.listFiles, {
                 ...context.repo, pull_number: pr.number, per_page: 100,
@@ -106,15 +106,21 @@ jobs:
               if (!files.some(file => patterns.some(pattern => pattern.test(file.filename)))) {
                 return { ok: true };
               }
-              const runs = (await github.paginate(github.rest.checks.listForRef, {
+              const checks = (await github.paginate(github.rest.checks.listForRef, {
                 ...context.repo, ref: pr.head.sha, per_page: 100,
-              })).filter(run => run.name.startsWith('Fast PR gate / Test'));
+              })).filter(run => run.name.startsWith('Fast PR gate'));
+              const runs = checks.filter(run => run.name.startsWith('Fast PR gate / Test'));
+              // Test All skips the gate for a Dependabot run, so those pull requests have no gate to wait for.
+              if (!runs.length && pr.user?.login === 'dependabot[bot]') return { ok: true };
+              const head = pr.head.sha.slice(0, 9);
               if (!runs.length) {
-                return { ok: false, reason: `Fast PR gate has no run on head ${pr.head.sha.slice(0, 9)}.` };
+                return checks.length
+                  ? { ok: false, final: true, reason: `Fast PR gate was ${checks[0].conclusion} on head ${head}, so no test ran.` }
+                  : { ok: false, final: false, reason: `Fast PR gate has not run on head ${head} yet.` };
               }
               const bad = runs.filter(run => run.conclusion !== 'success');
               return bad.length
-                ? { ok: false, reason: `Fast PR gate is ${bad[0].conclusion ?? 'still running'} on head ${pr.head.sha.slice(0, 9)}.` }
+                ? { ok: false, final: bad.every(run => run.conclusion !== null), reason: `Fast PR gate is ${bad[0].conclusion ?? 'still running'} on head ${head}.` }
                 : { ok: true };
             };
             for (const number of numbers) {
@@ -161,7 +167,7 @@ jobs:
                 const comments = await github.paginate(github.rest.issues.listComments, {
                   ...context.repo, issue_number: number, per_page: 100,
                 });
-                if (!comments.some(comment => comment.body?.includes(marker))) {
+                if (gate.final && !comments.some(comment => comment.body?.includes(marker))) {
                   await github.rest.issues.createComment({
                     ...context.repo, issue_number: number,
                     body: `${marker}\nNot enqueued yet: ${gate.reason} The next sweep or finished Test All run enqueues it once the gate passes on this head.`,

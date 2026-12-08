@@ -233,7 +233,12 @@ async function run(pulls, options = {}) {
     for (const gate of ['skipped', 'cancelled', 'running', 'none']) {
         const refused = await run([noEvidence], { number: 10, gate })
         assert.deepEqual(refused.calls, [], `gate ${gate} must not enqueue`)
-        assert.match(refused.comments[0][1], /Fast PR gate/)
+        // A gate that has not finished is a wait, not a result: no comment until it ends badly.
+        assert.equal(
+            refused.comments.length,
+            gate === 'running' || gate === 'none' ? 0 : 1,
+            `comment for gate ${gate}`,
+        )
     }
     const repeat = await run([noEvidence], {
         number: 10,
@@ -267,9 +272,16 @@ async function run(pulls, options = {}) {
         'auto-merge armed for an earlier head is disarmed',
     )
     const bot = pr(13, { user: { login: 'dependabot[bot]' } })
-    assert.deepEqual((await run([bot], { number: 13, gate: 'none' })).calls, [
-        ['enable', 'PR_13', bot.head.sha],
-    ])
+    for (const gate of ['none', 'skipped']) {
+        assert.deepEqual((await run([bot], { number: 13, gate })).calls, [
+            ['enable', 'PR_13', bot.head.sha],
+        ])
+    }
+    // A person pushed a fix onto the Dependabot branch, so the gate ran and its result counts.
+    assert.deepEqual(
+        (await run([bot], { number: 13, gate: 'cancelled' })).calls,
+        [],
+    )
 
     const failing = pr(9)
     const broken = await run([failing], { number: 9, cleanStatus: false })
