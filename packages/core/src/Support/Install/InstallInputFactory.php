@@ -9,6 +9,7 @@ use Capell\Core\Actions\Install\FindTableCollisionsAction;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Illuminate\Support\Collection;
@@ -149,6 +150,7 @@ final class InstallInputFactory
         ?string $presetKey = null,
         bool $publish = false,
         ?string $suiteKey = null,
+        ?GuidedSetupTrack $guidedSetupTrack = null,
     ): InstallInputData {
         $catalogueFacts = $this->catalogueFacts($installDeveloperTooling, array_values(array_unique([...$packages, ...$extraPackages])));
 
@@ -179,6 +181,7 @@ final class InstallInputFactory
             presetKey: $presetKey,
             publish: $publish,
             suiteKey: $suiteKey,
+            guidedSetupTrack: $guidedSetupTrack,
             developerToolingPackage: $catalogueFacts['developerToolingPackage'],
             legacyTables: $catalogueFacts['legacyTables'],
         );

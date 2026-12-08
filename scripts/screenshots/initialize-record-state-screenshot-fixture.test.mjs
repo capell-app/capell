@@ -386,6 +386,11 @@ test('carries guided setup to the last step state named by the entry, one entry 
         ),
     )
     assert.ok(
+        commandsForEntries([{ id: 'guided-setup-developer' }]).includes(
+            'Workbench\\App\\Support\\GuidedSetupScreenshotFixture::initialize();',
+        ),
+    )
+    assert.ok(
         commandsForEntries([
             { id: 'guided-setup-last-step-edited' },
             { id: 'guided-setup-last-step-edited-dark' },
