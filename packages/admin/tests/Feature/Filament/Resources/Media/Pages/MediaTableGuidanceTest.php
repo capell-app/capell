@@ -59,9 +59,9 @@ it('offers a generated public download link while keeping file name copying sepa
     $component = Livewire::test(ListMedia::class)
         ->assertTableActionVisible('open-file', $public)
         ->assertTableActionHasUrl('open-file', $public->getUrl(), $public)
-        ->assertTableActionVisible('copy-public-link', $public)
+        ->assertTableActionEnabled('copy-public-link', $public)
         ->assertTableActionHidden('open-file', $private)
-        ->assertTableActionHidden('copy-public-link', $private)
+        ->assertTableActionDisabled('copy-public-link', $private)
         ->assertDontSee($private->getUrl());
 
     $column = $component->instance()->getTable()->getColumn('name');
@@ -120,8 +120,7 @@ it('keeps the media table accessible when public file visibility metadata fails'
     Livewire::test(ListMedia::class)
         ->assertCanSeeTableRecords([$affected, $unrelated])
         ->assertTableActionHidden('open-file', $affected)
-        ->assertTableActionHidden('copy-public-link', $affected)
-        ->assertTableActionVisible('public-link-unavailable', $affected)
+        ->assertTableActionDisabled('copy-public-link', $affected)
         ->assertTableActionHasUrl('open-file', $unrelated->getUrl(), $unrelated)
         ->assertDontSee($affected->getUrl())
         ->assertDontSee('secret storage credentials');
@@ -143,8 +142,7 @@ it('reuses public link lookups across all five media table callbacks for several
     $table = $component->instance()->getTable();
     $open = $table->getAction('open-file');
     $copy = $table->getAction('copy-public-link');
-    $unavailable = $table->getAction('public-link-unavailable');
-    assert($open instanceof Action && $copy instanceof Action && $unavailable instanceof Action);
+    assert($open instanceof Action && $copy instanceof Action);
 
     $disk = Storage::disk('public');
     $storage = Mockery::mock($disk)->makePartial();
@@ -158,18 +156,20 @@ it('reuses public link lookups across all five media table callbacks for several
     $previousRequest = request();
     try {
         app()->instance('request', Request::create('/admin'));
+        // The table eager-loads each row's owner; the menu's owner actions read it.
+        $records->each->load('model');
         DB::enableQueryLog();
         DB::flushQueryLog();
         foreach ($records as $record) {
+            // Both actions sit in the row's "More actions" menu, which the table renders with the row's record.
+            $open->getGroup()?->record($record);
             $open->record($record);
             $copy->record($record);
-            $unavailable->record($record);
             for ($evaluation = 0; $evaluation < 5; $evaluation++) {
                 expect($open->isVisible())->toBeTrue()
                     ->and($open->getUrl())->toBe($record->getUrl())
-                    ->and($copy->isVisible())->toBeTrue()
-                    ->and($copy->getAlpineClickHandler())->toBe(ClipboardScript::copy((string) Js::from($record->getUrl())))
-                    ->and($unavailable->isVisible())->toBeFalse();
+                    ->and($copy->isDisabled())->toBeFalse()
+                    ->and($copy->getAlpineClickHandler())->toBe(ClipboardScript::copy((string) Js::from($record->getUrl())));
             }
         }
 

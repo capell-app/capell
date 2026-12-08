@@ -653,6 +653,21 @@ php artisan capell:audit-media-uploads --quarantine
 
 Run it without options first and review the list. Quarantine destroys nothing: the file is kept privately and the media record can be restored after you replace its file.
 
+### `capell:media:repair-video-links`
+
+Corrects linked video media items that were saved as YouTube videos even though their link points at a video file. Those items showed the file type `video/youtube`, a `.youtube` file name and a size of 0 B in the media library. The command rewrites the file type, file name and size from the video's link, and fills in the size when the file is in your public directory. The link itself is not changed, so public pages play the video exactly as before.
+
+```bash
+php artisan capell:media:repair-video-links
+php artisan capell:media:repair-video-links --apply
+```
+
+| Option    | Use it for                                   |
+| --------- | -------------------------------------------- |
+| `--apply` | Save the corrections instead of listing them |
+
+Without `--apply` it only lists what it would change. With `--apply` it writes only the file type, file name and size columns, and logs each corrected item at info level with its old and new values. Running it again after `--apply` changes nothing.
+
 ### `capell:purge-soft-deleted-media`
 
 Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space.

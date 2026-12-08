@@ -22,12 +22,16 @@ use Override;
  * in the repeater's language tabs is shown. Their values count towards each language's completion.
  *
  *     TranslatedFields::for('meta')->fields([TextInput::make('title'), Textarea::make('description')])
+ *
+ * Pass a closure returning the fields when a field's own closures use \$this (such as a View whose
+ * view data reads its record): it is called once per language, where an array is cloned.
  */
 class TranslatedFields extends Group
 {
-    private string $base = 'meta';
+    /** The page form's translations repeater, whose language tabs these fields follow. */
+    private const string REPEATER_NAME = 'translations';
 
-    private string $repeaterName = 'translations';
+    private string $base = 'meta';
 
     /** @var array<Component>|Closure(): array<Component> */
     private array|Closure $fields = [];
@@ -61,27 +65,14 @@ class TranslatedFields extends Group
         return $this;
     }
 
-    /** The translations repeater whose language tabs these fields follow; translations by default. */
-    public function forRepeater(string $name): static
-    {
-        $this->repeaterName = $name;
-
-        return $this;
-    }
-
     public function getRepeater(): ?TranslationsRepeater
     {
         $repeater = $this->getRootContainer()->getComponent(
-            fn (Component $component): bool => $component instanceof TranslationsRepeater && $component->getName() === $this->repeaterName,
+            fn (Component $component): bool => $component instanceof TranslationsRepeater && $component->getName() === self::REPEATER_NAME,
             withHidden: true,
         );
 
         return $repeater instanceof TranslationsRepeater ? $repeater : null;
-    }
-
-    public function getRepeaterName(): string
-    {
-        return $this->repeaterName;
     }
 
     /**
@@ -137,7 +128,7 @@ class TranslatedFields extends Group
         foreach ($items as $index => $uuid) {
             $absolutePath = implode('.', array_filter([$repeaterPath, (string) $uuid, $this->base], filled(...)));
             $language = $repeater->languageForItem((string) $uuid);
-            $fields = array_map(static fn (Component $field): Component => $field->getClone(), $this->evaluate($this->fields));
+            $fields = $this->fieldsForOneLanguage();
 
             $groups[] = Group::make([
                 ...(count($items) > 1 && $language instanceof Language
@@ -156,6 +147,24 @@ class TranslatedFields extends Group
         }
 
         return $groups;
+    }
+
+    /**
+     * A closure is called once per language, so each language gets its own component instances;
+     * that suits components whose own closures refer to \$this. An array is cloned per language.
+     *
+     * @return array<Component>
+     */
+    private function fieldsForOneLanguage(): array
+    {
+        if ($this->fields instanceof Closure) {
+            /** @var array<Component> $fields */
+            $fields = $this->evaluate($this->fields);
+
+            return $fields;
+        }
+
+        return array_map(static fn (Component $field): Component => $field->getClone(), $this->fields);
     }
 
     private function hasErrorsUnder(string $statePath): bool

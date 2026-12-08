@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Media;
 
 use Capell\Core\Data\Media\ExternalVideoData;
+use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Media\ResolveLinkedVideoFileSize;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -27,7 +29,8 @@ final class CreateExternalVideoMediaAction
             'uuid' => (string) Str::uuid(),
             'collection_name' => MediaCollectionEnum::Video->value,
             'name' => $name,
-            'file_name' => $video->videoId . '.youtube',
+            // setExternalVideo() writes the provider's file name and type.
+            'file_name' => $video->videoId,
             'mime_type' => 'video/youtube',
             'disk' => config('media-library.disk_name', 'public'),
             'conversions_disk' => config('media-library.disk_name', 'public'),
@@ -39,6 +42,11 @@ final class CreateExternalVideoMediaAction
             'order_column' => $this->nextVideoOrderForSite($site),
         ]);
         $media->setExternalVideo($video);
+
+        if ($media->externalVideoProvider() === ExternalVideoProvider::File) {
+            $media->size = resolve(ResolveLinkedVideoFileSize::class)->forMedia($media) ?? 0;
+        }
+
         $media->save();
 
         return $media;

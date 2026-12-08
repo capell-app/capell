@@ -11,11 +11,16 @@ use Capell\Admin\Filament\Resources\Roles\Pages\CreateRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
+use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -103,12 +108,30 @@ class RoleResource extends ShieldRoleResource
         throw_unless($component instanceof Toggle, RuntimeException::class);
 
         return $component
+            // Shield's own callback ticks or clears every list first; then show the preset each list matches.
+            ->afterStateUpdated(fn (Get $get, Set $set) => RolePermissionPresetsSchema::syncPresetsFromTicks($get, $set))
             ->label(__('capell-admin::generic.role_select_all_permissions'))
             ->helperText(
                 __('capell-admin::generic.role_select_all_permissions_help') . ' ' .
                 __('capell-admin::generic.role_permissions_search_help') . ' ' .
                 __('capell-admin::generic.role_select_all_permissions_clear_warning'),
             );
+    }
+
+    /** The template picker and summary line sit above Shield's permission tabs. */
+    #[Override]
+    public static function getShieldFormComponents(): Component
+    {
+        return Group::make([
+            RolePermissionPresetsSchema::templateAndSummary(),
+            parent::getShieldFormComponents(),
+        ])->columnSpanFull();
+    }
+
+    #[Override]
+    public static function getTabFormComponentForResources(): Component
+    {
+        return RolePermissionPresetsSchema::resourcesTab();
     }
 
     /**
