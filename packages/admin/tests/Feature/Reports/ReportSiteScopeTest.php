@@ -110,7 +110,7 @@ it('limits the accessibility readiness report to the sites assigned to a site-sc
     expect(reportSiteScopeMetric($snapshot, 'capell-admin::reports.accessibility_metric_pages'))->toBe(1)
         ->and(collect($snapshot->findings)->pluck('evidence.site_id')->unique()->values()->all())
         ->toBe([(int) $sites['alpha']->getKey()])
-        ->and(collect($snapshot->findings)->pluck('recordLabel')->unique()->values()->all())->toBe(['Scope Alpha page'])
+        ->and(collect($snapshot->findings)->pluck('recordLabel')->unique()->values()->all())->toBe(['Scope Alpha page · Scope Alpha Site'])
         ->and($payload)->not->toContain('Scope Beta')
         ->and($payload)->not->toContain('Scope Gamma');
 });
