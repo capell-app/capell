@@ -37,7 +37,6 @@ use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
@@ -843,47 +842,4 @@ it('closes the last step on Skip for now but keeps the restore task open on the 
     guidedSetupHistoryRow($home, (int) $this->authenticatedUser()->getKey(), rollback: true);
 
     expect(ResolveFirstRunStateAction::run($this->authenticatedUser())->isFirstRun)->toBeFalse();
-});
-
-it('shows the developer track screen, creates one private sample page and reaches the last step, leaving the business steps as they were', function (): void {
-    $this->actingAsAdmin();
-    $site = guidedSetupSite();
-
-    Livewire::test(GuidedSetup::class)
-        ->assertSet('track', 'business')
-        ->assertSee(__('capell-admin::setup.step_business'))
-        ->assertDontSee(__('capell-admin::setup.developer_create_sample'))
-        ->set('track', 'developer')
-        ->assertSee(__('capell-admin::setup.developer_create_sample'))
-        ->assertSee('php artisan capell:doctor')
-        ->assertSee('app/Filament/Configurators/Pages')
-        ->assertSee(GuidedSetup::DOCS_FRONTEND_URL)
-        ->assertDontSee(__('capell-admin::setup.step_business'))
-        ->call('createSamplePage')
-        ->assertSet('created', true)
-        ->assertSee(__('capell-admin::setup.try_it_edit_title', ['page' => 'Sample page']));
-
-    $written = guidedSetupWrittenPages($site->refresh());
-
-    expect($written)->toHaveCount(1)
-        ->and($written[0]->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
-        ->and(data_get($site->meta, 'guided_setup.try_it_page_uuid'))->toBe((string) $written[0]->uuid);
-});
-
-it('opens on the developer track when the install chose it', function (): void {
-    $this->actingAsAdmin();
-    $site = guidedSetupSite();
-    $meta = $site->meta;
-    data_set($meta, 'guided_setup.fresh_install_at.track', 'developer');
-    $site->forceFill(['meta' => $meta])->save();
-
-    Livewire::test(GuidedSetup::class)->assertSet('track', 'developer')->assertSee(__('capell-admin::setup.developer_create_sample'));
-});
-
-it('shows only developer commands that exist, so a renamed command fails here', function (): void {
-    $registered = array_keys(Artisan::all());
-
-    foreach (GuidedSetup::DEVELOPER_COMMANDS as $command) {
-        expect($registered)->toContain(explode(' ', $command)[0]);
-    }
 });

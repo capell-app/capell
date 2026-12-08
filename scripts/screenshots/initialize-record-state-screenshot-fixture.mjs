@@ -10,7 +10,6 @@ const GUIDED_SETUP_LAST_STEP_PREFIX = 'guided-setup-last-step-'
 function isGuidedSetupEntry(entry) {
     return (
         entry.id === 'action-coverage-guided-setup' ||
-        entry.id === 'guided-setup-developer' ||
         entry.id.startsWith(GUIDED_SETUP_LAST_STEP_PREFIX)
     )
 }
@@ -18,7 +17,9 @@ function isGuidedSetupEntry(entry) {
 // The last step's entries each need setup carried to a different point, so one run covers one state (its light and dark captures).
 function guidedSetupState(entry) {
     return entry.id.startsWith(GUIDED_SETUP_LAST_STEP_PREFIX)
-        ? entry.id.slice(GUIDED_SETUP_LAST_STEP_PREFIX.length).replace(/-dark$/, '')
+        ? entry.id
+              .slice(GUIDED_SETUP_LAST_STEP_PREFIX.length)
+              .replace(/-dark$/, '')
         : null
 }
 
@@ -93,7 +94,8 @@ export function commandsForEntries(entries, frontendOrigin = null) {
     if (
         guidedSetup.length > 0 &&
         (guidedSetup.length !== entries.length ||
-            new Set(guidedSetup.map((entry) => entry.id.replace(/-dark$/, ''))).size !== 1)
+            new Set(guidedSetup.map((entry) => entry.id.replace(/-dark$/, '')))
+                .size !== 1)
     ) {
         throw new Error(
             'A guided setup entry changes shared data and must be captured on its own: run it with --only documentation:<entry id> and no other entry.',

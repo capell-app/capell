@@ -28,8 +28,8 @@ final class ResolveGuidedSetupTryItStateAction
     use AsObject;
 
     /**
-     * The page the last step is about, as setup recorded it when it created the pages: the sample page
-     * on the developer track, the home page otherwise. A site set up before the step existed has none,
+     * The page the last step is about, as setup recorded it when it created the pages, the home page.
+     * A site set up before the step existed has none,
      * so it is never sent back to a step it never had.
      */
     public static function page(Site $site): ?Page

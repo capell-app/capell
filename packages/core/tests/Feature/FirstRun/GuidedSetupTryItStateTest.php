@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Core\Actions\CreateDefaultLanguagesAction;
-use Capell\Core\Actions\FirstRun\BuildGuidedSetupSpecAction;
 use Capell\Core\Actions\FirstRun\CloseGuidedSetupTryItAction;
 use Capell\Core\Actions\FirstRun\CompleteGuidedSetupAction;
 use Capell\Core\Actions\FirstRun\MarkFreshInstallSitesAction;
@@ -14,7 +13,6 @@ use Capell\Core\Actions\FirstRun\ResolveGuidedSetupTryItStateAction;
 use Capell\Core\Contracts\Publishing\AuthorizesPublicationTransition;
 use Capell\Core\Data\FirstRun\GuidedSetupInputData;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
-use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
@@ -120,24 +118,6 @@ it('keeps the last step open after publishing until it is closed, and only for t
 
     expect(ResolveGuidedSetupStateAction::make()->awaitingTryIt($person))->toBeNull()
         ->and(data_get($site->refresh()->meta, 'guided_setup.try_it_closed_at'))->not->toBeNull();
-});
-
-it('makes exactly one private sample page on the developer track, whatever pages the browser asks for', function (): void {
-    $site = tryItSite();
-    $before = Page::query()->where('site_id', $site->getKey())->pluck('id')->all();
-
-    CompleteGuidedSetupAction::run(new GuidedSetupInputData('', 'Hartley Bookings', pageSlugs: ['about', 'contact'], track: GuidedSetupTrack::Developer), $site);
-
-    $site->refresh();
-    $created = Page::query()->where('site_id', $site->getKey())->whereNotIn('id', $before)->get();
-    $sample = ResolveGuidedSetupTryItStateAction::page($site);
-
-    expect($created)->toHaveCount(1)
-        ->and(ResolveGuidedSetupStateAction::isPrivateDraft($created->firstOrFail()))->toBeTrue()
-        ->and($sample?->getKey())->toBe($created->firstOrFail()->getKey())
-        ->and(data_get($site->meta, 'guided_setup.track'))->toBe('developer')
-        ->and(collect(BuildGuidedSetupSpecAction::developerSample()->spec['pages'])->pluck('slug')->all())
-        ->toBe([BuildGuidedSetupSpecAction::HOME_SLUG, BuildGuidedSetupSpecAction::DEVELOPER_SAMPLE_SLUG]);
 });
 
 it('never reopens the step for a site set up and published before the step existed', function (): void {
