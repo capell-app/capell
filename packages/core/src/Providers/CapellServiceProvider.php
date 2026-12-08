@@ -141,6 +141,7 @@ use Capell\Core\Listeners\PageTranslationSavedListener;
 use Capell\Core\Listeners\RebuildContentGraphOnPageRollbackSubscriber;
 use Capell\Core\Listeners\RebuildPackageCacheAfterPackageDiscovery;
 use Capell\Core\Listeners\RecordFirstSignIn;
+use Capell\Core\Listeners\RecordLastSignIn;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePagePublication;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePageSave;
 use Capell\Core\Listeners\ReindexPropertyReferencesOnCascadeListener;
@@ -628,6 +629,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(PublicationTransitioned::class, RecordSitePublishedOnHomePagePublication::class);
         Event::listen(PageSaved::class, RecordSitePublishedOnHomePageSave::class);
         Event::listen(Login::class, RecordFirstSignIn::class);
+        Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
