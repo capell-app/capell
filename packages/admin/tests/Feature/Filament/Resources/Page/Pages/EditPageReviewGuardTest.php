@@ -7,17 +7,25 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Pages\BulkCancelScheduleAction;
 use Capell\Admin\Actions\Publishing\CancelScheduledRecordUnpublishAction;
 use Capell\Admin\Actions\Publishing\RevertRecordToDraftAction;
+use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
+use Capell\Admin\Support\Activity\EventSourcedActivityRevertHandler;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
+use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
+use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Enums\Publishing\PublicationTransitionOutcome;
+use Capell\Core\EventSourcing\Events\PageRolledBack;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\GatePublicationTransitionAuthorizer;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -242,6 +250,82 @@ it('makes a live page web addresses read-only for an editor who cannot publish',
     $urls->pageClass = EditPage::class;
 
     expect($urls->isReadOnly())->toBeTrue();
+});
+
+it('refuses rolling a live page back from the activity log for an editor who cannot publish', function (): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard();
+    $page->load(['translations', 'pageUrls']);
+    $page->save();
+
+    $activity = activity()->performedOn($page)->event('updated')->log('edited page');
+    signInPageContributor($page);
+
+    $result = resolve(EventSourcedActivityRevertHandler::class)->revert(new ActivityRevertSelectionData(
+        activityId: expectPresent($activity)->id,
+        selectedPaths: [],
+        beforeValues: [],
+        actorId: null,
+        subjectMorphType: $page->getMorphClass(),
+        subjectClass: Page::class,
+        subjectId: $page->getKey(),
+        stableIdentifier: null,
+        workspaceId: null,
+    ));
+
+    expect($result->successful)->toBeFalse()
+        ->and(DB::table('stored_events')->where('aggregate_uuid', $page->uuid)->where('event_class', PageRolledBack::class)->count())->toBe(0);
+});
+
+it('refuses a take-down, an expiry cancel and a restore on a staged copy frozen for review, but not on one still open', function (): void {
+    $handler = new class
+    {
+        public bool $open = false;
+
+        public function stageForReview(): bool
+        {
+            return true;
+        }
+
+        public function canSaveRecord(): bool
+        {
+            return $this->open;
+        }
+    };
+    app()->instance(PageReviewGuard::HANDLER, $handler);
+    $page = livePageForReviewGuard(['visible_until' => now()->addWeek()]);
+    $editor = signInPageContributor($page);
+    $copy = $page->replicate();
+    $copy->setRawAttributes([...$copy->getAttributes(), 'workspace_id' => 7]);
+
+    $revert = fn (): bool => resolve(GatePublicationTransitionAuthorizer::class)->allows(new PublicationTransitionRequestData(
+        record: $copy,
+        transition: PublicationTransition::RevertToDraft,
+        actor: $editor,
+        now: CarbonImmutable::now(),
+    ));
+
+    expect($revert())->toBeFalse()
+        ->and(CancelScheduledRecordUnpublishAction::run($copy, $editor)->skipped)->toBeTrue()
+        ->and(resolve(EventSourcedRestoreAccess::class)->allowsRestore($copy))->toBeFalse();
+
+    $handler->open = true;
+
+    expect($revert())->toBeTrue()
+        ->and(resolve(EventSourcedRestoreAccess::class)->allowsRestore($copy))->toBeTrue();
+});
+
+it('lets an editor who cannot publish restore a deleted page that was never published, but not a deleted live one', function (): void {
+    bindReviewStagingHandler();
+    $draft = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
+    $live = livePageForReviewGuard();
+    $editor = signInPageContributor($draft);
+    $draft->delete();
+    $live->delete();
+
+    // The editor's Restore button is hidden exactly when this is true.
+    expect(PageReviewGuard::requiresReview($editor, $draft->refresh()))->toBeFalse()
+        ->and(PageReviewGuard::requiresReview($editor, $live->refresh()))->toBeTrue();
 });
 
 it('keeps saving a never-published draft for an editor who cannot publish when edits can be staged', function (): void {

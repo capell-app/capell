@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Publishing;
 
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
+use DateTimeInterface;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -51,11 +52,44 @@ final class PageReviewGuard
             return false;
         }
 
-        if ($record->publishVisibilityState() === PublishVisibilityStateEnum::draft) {
+        if (self::visibleState($record) === PublishVisibilityStateEnum::draft) {
             return false;
         }
 
         return ! $actor instanceof Authenticatable || ! PublishAbility::allows($actor, $record);
+    }
+
+    /**
+     * Whether a change to when the record is visible (back to draft, a
+     * cancelled schedule, a restored version) is refused: it needs review, or
+     * the record is a staged copy the installed handler no longer lets the
+     * signed-in person save (it is in review, approved or published), whose
+     * dates would otherwise go live unreviewed when the copy is published.
+     */
+    public static function refusesPublicationChange(?Authenticatable $actor, Model $record): bool
+    {
+        if (self::requiresReview($actor, $record)) {
+            return true;
+        }
+
+        return self::isLockedStagedCopy($record);
+    }
+
+    /**
+     * Whether the record is a staged copy that the installed handler does not
+     * let the signed-in person save.
+     */
+    public static function isLockedStagedCopy(Model $record): bool
+    {
+        if (! self::isStagedCopy($record)) {
+            return false;
+        }
+
+        $handler = self::handler();
+
+        return $handler !== null
+            && is_callable([$handler, 'canSaveRecord'])
+            && ! $handler->canSaveRecord($record);
     }
 
     /**
@@ -89,5 +123,25 @@ final class PageReviewGuard
         }
 
         return $handler->runForRecordKey($modelClass, $key, $callback);
+    }
+
+    /**
+     * A trashed page is judged by its dates, so one that was never published
+     * stays a draft: restoring it shows visitors nothing.
+     */
+    private static function visibleState(Model&Publishable $record): PublishVisibilityStateEnum
+    {
+        if (! method_exists($record, 'trashed') || ! $record->trashed()) {
+            return $record->publishVisibilityState();
+        }
+
+        $from = $record->getAttribute('visible_from');
+        $until = $record->getAttribute('visible_until');
+
+        return PublishVisibilityStateEnum::fromDates(
+            $from instanceof DateTimeInterface ? $from : null,
+            $until instanceof DateTimeInterface ? $until : null,
+            trashed: false,
+        );
     }
 }

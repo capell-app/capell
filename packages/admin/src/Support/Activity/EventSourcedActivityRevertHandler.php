@@ -66,8 +66,9 @@ final class EventSourcedActivityRevertHandler implements ActivityRevertHandler
         // Reverting an activity here performs a full page rollback, so it must
         // require page.rollback and the page's update decision in the page's own
         // site team, not merely activity_log.revert (the permission gating the
-        // Activity UI's revert button).
-        if (! resolve(EventSourcedRestoreAccess::class)->allows($model)) {
+        // Activity UI's revert button). On a page whose changes go to review it
+        // also needs the publish ability, as the Version history drawer does.
+        if (! resolve(EventSourcedRestoreAccess::class)->allowsRestore($model)) {
             return ActivityRevertResultData::failed('capell-admin::event-sourcing.rollback_forbidden');
         }
 

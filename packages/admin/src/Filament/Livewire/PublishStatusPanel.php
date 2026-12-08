@@ -397,11 +397,12 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
     /**
      * Taking a page visitors see back to draft, or keeping it past its expiry,
-     * changes what visitors see, so it needs review when edits to the page do.
+     * changes what visitors see, so it needs review when edits to the page do,
+     * and a staged copy frozen for review keeps its dates as reviewed.
      */
     private function changesNeedReview(): bool
     {
-        return PageReviewGuard::requiresReview($this->actor(), $this->record());
+        return PageReviewGuard::refusesPublicationChange($this->actor(), $this->record());
     }
 
     private function canEdit(): bool

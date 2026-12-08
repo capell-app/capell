@@ -27,7 +27,7 @@ final class GatePublicationTransitionAuthorizer implements AuthorizesPublication
             PublicationTransition::ScheduleUnpublish => PublishAbility::allows($request->actor, $request->record),
             PublicationTransition::RevertToDraft,
             PublicationTransition::CancelSchedule => Gate::forUser($request->actor)->allows('update', $request->record)
-                && ! PageReviewGuard::requiresReview($request->actor, $request->record),
+                && ! PageReviewGuard::refusesPublicationChange($request->actor, $request->record),
         };
     }
 }

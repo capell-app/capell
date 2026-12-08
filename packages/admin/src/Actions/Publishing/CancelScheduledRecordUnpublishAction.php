@@ -27,8 +27,8 @@ final class CancelScheduledRecordUnpublishAction
     public function handle(Model&Publishable $record, User $actor): PublishVisibilityActionResultData
     {
         // Cancelling the expiry keeps a page in front of visitors, so a person
-        // whose changes to it go to review may not.
-        if (! Gate::forUser($actor)->allows('update', $record) || PageReviewGuard::requiresReview($actor, $record)) {
+        // whose changes to it go to review may not, nor change a frozen staged copy.
+        if (! Gate::forUser($actor)->allows('update', $record) || PageReviewGuard::refusesPublicationChange($actor, $record)) {
             return PublishVisibilityActionResultData::skipped('unauthorized');
         }
 

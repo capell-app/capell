@@ -37,7 +37,8 @@ final class EventSourcedRestoreAccess
 
     /**
      * Restoring a version of a page visitors see rewrites what they see, so it
-     * also needs the page's publish ability when changes to it go to review.
+     * also needs the page's publish ability when changes to it go to review,
+     * and a staged copy frozen for review is never rolled back.
      */
     public function allowsRestore(Model $owner): bool
     {
@@ -45,7 +46,7 @@ final class EventSourcedRestoreAccess
 
         return $this->allows($owner)
             && $actor instanceof Authenticatable
-            && ! PageReviewGuard::requiresReview($actor, $owner);
+            && ! PageReviewGuard::refusesPublicationChange($actor, $owner);
     }
 
     /** @param Closure(): bool $decision */
