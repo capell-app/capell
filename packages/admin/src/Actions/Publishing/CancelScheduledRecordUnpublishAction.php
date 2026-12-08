@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions\Publishing;
 use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Core\Actions\Publishing\CancelScheduledUnpublishAction;
 use Capell\Core\Models\Contracts\Publishable;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
@@ -25,7 +26,9 @@ final class CancelScheduledRecordUnpublishAction
 
     public function handle(Model&Publishable $record, User $actor): PublishVisibilityActionResultData
     {
-        if (! Gate::forUser($actor)->allows('update', $record)) {
+        // Cancelling the expiry keeps a page in front of visitors, so a person
+        // whose changes to it go to review may not, nor change a frozen staged copy.
+        if (! Gate::forUser($actor)->allows('update', $record) || PageReviewGuard::refusesPublicationChange($actor, $record)) {
             return PublishVisibilityActionResultData::skipped('unauthorized');
         }
 

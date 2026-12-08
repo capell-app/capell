@@ -11,6 +11,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -117,4 +118,27 @@ it('refuses a restore when the page policy denies update even though the rollbac
 
     expect($table->getAction('rollback')?->record($this->target)->isAuthorized())->toBeFalse()
         ->and($table->getAction('compare')?->record($this->latest)->isAuthorized())->toBeFalse();
+});
+
+it('refuses a restore of a live page for an editor who holds the rollback permission but cannot publish, when edits can be staged for review', function (): void {
+    // An installed handler that stages page edits for review, as Publishing Studio binds.
+    app()->instance(PageReviewGuard::HANDLER, new class
+    {
+        public function stageForReview(): bool
+        {
+            return true;
+        }
+    });
+    Page::query()->whereKey($this->page->getKey())->update(['visible_from' => now()->subDay(), 'visible_until' => null]);
+    $this->page->refresh();
+    $this->editor->assignRoleForSite($this->siteA, 'history-restorer');
+    setPermissionsTeamId($this->siteA->getKey());
+    test()->actingAs($this->editor);
+
+    $component = restoreAccessHistory($this->page);
+    $component->assertActionHidden(TestAction::make('rollback')->table($this->target));
+
+    expect($component->instance()->getTable()->getAction('rollback')?->record($this->target)->isAuthorized())->toBeFalse()
+        ->and($this->translation->fresh()->title)->toBe('Second')
+        ->and(PageRevision::query()->where('page_uuid', $this->page->uuid)->where('is_rollback', true)->exists())->toBeFalse();
 });

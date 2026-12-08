@@ -25,6 +25,7 @@ use Capell\Core\Models\Contracts\Statusable;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -219,7 +220,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->icon('heroicon-m-arrow-uturn-left')
             ->color('gray')
             ->link()
-            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && ! $this->viewData()->isDraft())
+            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && ! $this->viewData()->isDraft() && ! $this->changesNeedReview())
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::publish_panel.switch_to_draft'))
             ->modalDescription(__('capell-admin::publish_panel.switch_to_draft_confirmation'))
@@ -258,7 +259,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->icon('heroicon-m-x-mark')
             ->color('gray')
             ->link()
-            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && $this->viewData()->hasScheduledUnpublish())
+            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && $this->viewData()->hasScheduledUnpublish() && ! $this->changesNeedReview())
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::button.cancel_scheduled_unpublish'))
             ->modalDescription(__('capell-admin::message.cancel_scheduled_unpublish_confirmation'))
@@ -369,7 +370,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             sprintf('[%s] must be a publishable or statusable model.', $class),
         );
 
-        $record = $class::query()->findOrFail($this->recordId);
+        $record = PageReviewGuard::runForRecordKey($class, $this->recordId, fn (): Model => $class::query()->findOrFail($this->recordId));
         $gate = Gate::forUser($this->actor());
         $policy = $gate->getPolicyFor($record);
 
@@ -392,6 +393,16 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         $user = auth()->user();
 
         return $user instanceof AuthenticatedUser ? $user : null;
+    }
+
+    /**
+     * Taking a page visitors see back to draft, or keeping it past its expiry,
+     * changes what visitors see, so it needs review when edits to the page do,
+     * and a staged copy frozen for review keeps its dates as reviewed.
+     */
+    private function changesNeedReview(): bool
+    {
+        return PageReviewGuard::refusesPublicationChange($this->actor(), $this->record());
     }
 
     private function canEdit(): bool

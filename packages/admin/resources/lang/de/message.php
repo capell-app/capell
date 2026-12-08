@@ -6,4 +6,8 @@ return [
     'site_force_delete_retained_title' => 'Die Website wurde nicht endgültig gelöscht',
     'site_force_delete_retained_body' => ':reason Es wurde nichts gelöscht, und die Website liegt weiterhin im Papierkorb. Lösche sie erneut, sobald diese Einträge freigegeben sind.',
     'site_force_delete_retained_bulk_body' => ':reason Keine der ausgewählten Websites wurde gelöscht. Lösche sie erneut, sobald diese Einträge freigegeben sind, oder nimm die Website, die sie enthält, aus der Auswahl.',
+    'page_changes_need_review' => 'Ihre Änderungen wurden nicht auf der Seite gespeichert',
+    'page_changes_need_review_body' => 'Besucher sehen diese Seite, und Änderungen daran müssen geprüft werden. Mit „Entwurf speichern“ behalten Sie sie in einer Kopie zur Prüfung, mit „Zur Prüfung einreichen“ senden Sie sie an eine Prüferin oder einen Prüfer. Die Seite bleibt unverändert, bis die Änderungen veröffentlicht werden.',
+    'staged_page_locked' => 'Diese Änderungen können nicht mehr bearbeitet werden',
+    'staged_page_locked_body' => 'Sie sind in Prüfung, freigegeben oder veröffentlicht, damit live geht, was geprüft wurde. Werden sie an Sie zurückgegeben, können Sie sie wieder bearbeiten.',
 ];

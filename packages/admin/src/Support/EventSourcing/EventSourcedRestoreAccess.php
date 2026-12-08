@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\EventSourcing;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,20 @@ final class EventSourcedRestoreAccess
 
         return $this->inOwnerTeam($actor, $owner, static fn (): bool => Gate::forUser($actor)->allows(CapellPermission::RollbackPage->name())
             && Gate::forUser($actor)->allows('update', $owner));
+    }
+
+    /**
+     * Restoring a version of a page visitors see rewrites what they see, so it
+     * also needs the page's publish ability when changes to it go to review,
+     * and a staged copy frozen for review is never rolled back.
+     */
+    public function allowsRestore(Model $owner): bool
+    {
+        $actor = auth()->user();
+
+        return $this->allows($owner)
+            && $actor instanceof Authenticatable
+            && ! PageReviewGuard::refusesPublicationChange($actor, $owner);
     }
 
     /** @param Closure(): bool $decision */

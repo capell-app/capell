@@ -208,7 +208,7 @@ final class SiteAccessQueryAllowList
                 // Filament resolves and authorises this page; its translations belong only to that page morph/key.
                 'pageTypeContentStructureUpdated|$this->record->translations',
                 // This is the parent-page relation of the page already resolved through PageResource and authorised by Filament.
-                'resolveRecord|$query->with([\'blueprint\', \'translations.language\'])',
+                'resolvePageRecord|$query->with([\'blueprint\', \'translations.language\'])',
                 // Filament's Livewire hydrate hook, not Model::hydrate(): it re-authorises the editor on every update.
                 'hydrate|parent::hydrate()',
             ],
