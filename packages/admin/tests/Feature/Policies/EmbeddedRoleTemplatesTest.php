@@ -188,8 +188,8 @@ it('leaves the host role and permission tables byte-identical when the migration
         foreach (['roles', 'permissions', 'model_has_roles', 'model_has_permissions', 'role_has_permissions'] as $key) {
             $table = (string) $tables[$key];
             $state[$table] = [
-                'schema' => DB::selectOne("select sql from sqlite_master where type = 'table' and name = ?", [$table])?->sql,
-                'indexes' => array_map(static fn (object $row): ?string => $row->sql, DB::select("select sql from sqlite_master where type = 'index' and tbl_name = ? order by name", [$table])),
+                'schema' => Schema::getColumns($table),
+                'indexes' => collect(Schema::getIndexes($table))->sortBy('name')->values()->all(),
                 'rows' => hash('sha256', (string) json_encode(DB::table($table)->get()->map(static fn (object $row): array => (array) $row)->sortBy(static fn (array $row): string => (string) json_encode($row))->values()->all())),
             ];
         }
