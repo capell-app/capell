@@ -285,14 +285,14 @@ it('edits modal-only media owners from the grouped owner actions', function (): 
         ->assertMountedActionModalSee('Media owner theme');
 });
 
-it('creates YouTube video media from the list page action', function (): void {
+it('creates YouTube video media from a pasted link in the upload modal', function (): void {
     $site = Site::factory()->createOne(['name' => 'Capell']);
 
     Livewire::test(ListMedia::class)
         ->assertSuccessful()
-        ->callAction('add-youtube-video', [
-            'name' => 'Product tour',
-            'youtube_url' => 'https://youtu.be/FgalLC99jzY',
+        ->callAction('upload-files', [
+            'title' => 'Product tour',
+            'video_url' => 'https://youtu.be/FgalLC99jzY',
             'site_id' => $site->getKey(),
         ])
         ->assertHasNoActionErrors()
@@ -1024,7 +1024,7 @@ it('rejects a forged replacement path and preserves the original media bytes', f
         ->and(Storage::disk('local')->get('private/secret.txt'))->toBe('private sentinel');
 });
 
-it('requires media creation permission for both creation actions', function (string $action): void {
+it('requires media creation permission for the upload action', function (string $action): void {
     $site = Site::factory()->createOne();
     Permission::findOrCreate('ViewAny:Media');
     Permission::findOrCreate('Create:Media');
@@ -1037,13 +1037,13 @@ it('requires media creation permission for both creation actions', function (str
     Livewire::test(ListMedia::class)->mountAction($action)->assertActionNotMounted();
     Livewire::test(ListMedia::class)->call('mountAction', $action)->call('callMountedAction', [
         'name' => 'Forbidden video',
-        'youtube_url' => 'https://youtu.be/FgalLC99jzY',
+        'video_url' => 'https://youtu.be/FgalLC99jzY',
         'site_id' => $site->getKey(),
         'files' => [UploadedFile::fake()->image('forbidden.png')],
     ])->assertActionNotMounted();
 
     expect(CapellMedia::query()->count())->toBe(0);
-})->with(['upload-files', 'add-youtube-video']);
+})->with(['upload-files']);
 
 it('honours a registered media resource that denies creation when the model policy allows it', function (string $action): void {
     $site = Site::factory()->createOne();
@@ -1058,7 +1058,7 @@ it('honours a registered media resource that denies creation when the model poli
         Livewire::test(ListMedia::class)->mountAction($action)->assertActionNotMounted();
         Livewire::test(ListMedia::class)->call('mountAction', $action)->call('callMountedAction', [
             'name' => 'Forbidden video',
-            'youtube_url' => 'https://youtu.be/FgalLC99jzY',
+            'video_url' => 'https://youtu.be/FgalLC99jzY',
             'site_id' => $site->getKey(),
             'files' => [UploadedFile::fake()->image('forbidden.png')],
         ])->assertActionNotMounted();
@@ -1067,7 +1067,7 @@ it('honours a registered media resource that denies creation when the model poli
     } finally {
         CapellAdmin::getAdminSurfaceRegistry()->replace(AdminSurfaceContributionData::resource(MediaResource::class, 'Media'));
     }
-})->with(['upload-files', 'add-youtube-video']);
+})->with(['upload-files']);
 
 it('recovers a batch when the second real temporary upload fails staging', function (string $operation): void {
     Exceptions::fake();

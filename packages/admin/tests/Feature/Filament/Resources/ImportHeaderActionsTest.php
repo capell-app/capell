@@ -34,13 +34,19 @@ it('prepends the shared import action before create and add actions on content r
 })->with([
     'pages' => [ListPages::class, 'getActions', 'create'],
     'sites' => [ListSites::class, 'getActions', 'create'],
-    'media' => [ListMedia::class, 'getHeaderActions', 'upload-files'],
     'layouts' => [ListLayouts::class, 'getActions', 'create'],
     'blueprints' => [ManageBlueprints::class, 'getActions', 'create'],
     'themes' => [ManageThemes::class, 'getActions', 'installMarketplaceTheme'],
     'page urls' => [ManagePageUrls::class, 'getActions', 'create'],
     'languages' => [ManageLanguages::class, 'getActions', 'create'],
 ]);
+
+it('offers no import on the media library, which has no importer', function (): void {
+    $actions = resourceHeaderActionsForImportHeaderActionTest(ListMedia::class, 'getHeaderActions');
+
+    expect(collect($actions)->contains(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup))->toBeFalse()
+        ->and(resourceHeaderActionNamesForImportHeaderActionTest($actions))->toBe(['upload-files', 'retry-upload-files']);
+});
 
 it('moves redirect csv import under the shared import group', function (): void {
     $actions = resourceHeaderActionsForImportHeaderActionTest(ManageRedirects::class, 'getActions');
