@@ -1,5 +1,4 @@
 @php
-    use Filament\Support\Enums\IconSize;
     use Filament\Support\Icons\Heroicon;
     use Illuminate\Support\Js;
 
