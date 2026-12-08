@@ -105,19 +105,28 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
     $root = dirname(__DIR__, 2);
     $composer = json_decode((string) file_get_contents($root . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
     $configuration = simplexml_load_file($root . '/phpunit.xml') ?: throw new RuntimeException('phpunit.xml cannot be read.');
-    $suites = array_map(
-        static fn (SimpleXMLElement $suite): string => (string) $suite['name'],
-        $configuration->xpath('/phpunit/testsuites/testsuite') ?: [],
-    );
+    $suites = [];
+    foreach ($configuration->xpath('/phpunit/testsuites/testsuite') ?: [] as $suite) {
+        $suites[(string) $suite['name']] = array_map(strval(...), $suite->xpath('directory') ?: []);
+    }
 
     $fast = Yaml::parseFile($root . '/.github/workflows/test-fast-pr.yml');
     $commands = array_column(array_filter($fast['jobs']['test']['steps'], static fn (array $step): bool => isset($step['run'])), 'run');
 
-    // A suite filter or exclusion on the gate's command would leave that suite to the merge queue.
-    expect($suites)->toContain('Arch')
-        ->and($commands)->toContain('composer run test:fast:ci');
+    // A suite or group filter, another configuration file or a path argument on the gate's command would
+    // leave Arch to the merge queue, and so would a group exclusion or an emptied Arch suite in phpunit.xml.
+    expect($commands)->toContain('composer run test:fast:ci')
+        ->and($suites['Arch'] ?? [])->toBe(['./packages/*/tests/Arch'])
+        ->and($configuration->xpath('/phpunit/groups'))->toBeEmpty()
+        ->and($configuration->xpath('/phpunit/testsuites/testsuite/exclude[contains(., "Arch")]'))->toBeEmpty();
     foreach (['test:fast', 'test:fast:ci'] as $script) {
-        expect($composer['scripts'][$script])->not->toMatch('/--(testsuite|exclude-testsuite|group|exclude-group|filter)\b/');
+        $command = $composer['scripts'][$script];
+        expect($command)->toBeString()
+            // A call to another script could hide a filter; only the @php launcher is expected.
+            ->and($command)->not->toMatch('/@(?!php\\b)/')
+            ->and($command)->toContain('--configuration=phpunit.xml')
+            ->and($command)->not->toMatch('/--(testsuite|exclude-testsuite|group|exclude-group|filter|exclude-filter)\b/')
+            ->and(preg_replace('/\$\{[^}]*\}/', 'x', (string) $command))->not->toMatch('/vendor\/bin\/pest(?: --[^ ]+)* [^-]/');
     }
 });
 
