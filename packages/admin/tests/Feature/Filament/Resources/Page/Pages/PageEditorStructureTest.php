@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Components\Forms\TranslatedFields;
+use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Support\Str;
@@ -177,3 +180,43 @@ function imageActionsKey(Testable $editor): string
 
     throw new RuntimeException('The page editor has no image actions.');
 }
+
+it("puts each language's search and sharing fields in the SEO settings tab, not in the content, and still saves them", function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $components = pageEditorComponents($editor);
+
+    $repeater = collect($components)->first(static fn (mixed $component): bool => $component instanceof TranslationsRepeater);
+    expect($repeater)->toBeInstanceOf(TranslationsRepeater::class);
+    assert($repeater instanceof TranslationsRepeater);
+
+    $children = $repeater->getDefaultChildComponents();
+    $itemKeys = [];
+
+    foreach (is_array($children) ? $children : [] as $component) {
+        if ($component instanceof Component) {
+            $itemKeys[] = $component->getKey(isAbsolute: false);
+        }
+    }
+
+    expect($itemKeys)->not->toContain('search-meta')
+        ->not->toContain('extra-content')
+        ->and(collect($components)->contains(static fn (mixed $component): bool => $component instanceof TranslatedFields
+            && $component->getKey(isAbsolute: false) === 'search-and-sharing'))->toBeTrue();
+
+    $data = $editor->get('data.translations');
+    expect($data)->toBeArray();
+    assert(is_array($data));
+    $item = (string) array_key_first($data);
+
+    $editor->set('data.translations.' . $item . '.meta.description', 'Described in the SEO tab')
+        ->set('data.translations.' . $item . '.meta.summary', 'Summarised in the SEO tab')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $translation = $page->refresh()->translations()->firstOrFail();
+
+    expect(data_get($translation->meta, 'description'))->toBe('Described in the SEO tab')
+        ->and(data_get($translation->meta, 'summary'))->toBe('Summarised in the SEO tab');
+});

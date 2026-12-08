@@ -23,6 +23,7 @@ use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Components\Forms\PublishDatesGrid;
 use Capell\Admin\Filament\Components\Forms\PublishSchema;
 use Capell\Admin\Filament\Components\Forms\RepeaterTabs;
+use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Admin\Filament\Concerns\HasDefaultRelationManagers;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
@@ -254,18 +255,20 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ];
         }
 
+        [$content, $searchAndSharing] = $this->translationComponentGroups($schema);
+
         return [
             FixedWidthSidebar::make()
                 ->mainSchema([
                     // The page's content comes first, with nothing above it.
-                    $this->getTranslationFormSchema($schema),
+                    $this->translationsRepeater($content),
                     // The rest of the page sits below the content, out of the way.
                     Tabs::make()
                         // Not inherited, so field keys and hint action paths stay the same.
                         ->key(self::SECTIONS_TABS_KEY, isInheritable: false)
                         ->columnSpanFull()
                         ->tabs([
-                            ...$this->sectionTabs($schema, $tabs),
+                            ...$this->sectionTabs($schema, $tabs, $searchAndSharing),
                             ...$this->relationTabs($schema),
                         ]),
                 ])
@@ -291,10 +294,14 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      * tab an extension adds. An extension's own Layout tab keeps its content
      * and gains the layout select.
      *
+     * Each language's search and sharing fields open the SEO settings tab, and
+     * follow the language chosen in the content above.
+     *
      * @param  array<int, mixed>  $extensionTabs
+     * @param  array<int, Component>  $searchAndSharing
      * @return array<int, mixed>
      */
-    protected function sectionTabs(Schema $schema, array $extensionTabs): array
+    protected function sectionTabs(Schema $schema, array $extensionTabs, array $searchAndSharing = []): array
     {
         $layoutLabel = __('capell-admin::tab.layout');
         $layoutSelect = LayoutSelect::make('layout_id')->reactive();
@@ -333,7 +340,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         foreach ($this->withWebAddressTab($schema, $extensionTabs) as $tab) {
             match (true) {
                 $tab instanceof Tab && $tab->getLabel() === $layoutLabel => $layoutTabs[] = $tab,
-                $tab instanceof Tab && $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY) => $seoTabs[] = $tab,
+                $tab instanceof Tab && $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY) => $seoTabs[] = $this->withSearchAndSharing($tab, $searchAndSharing),
                 default => $otherTabs[] = $tab,
             };
         }
@@ -503,12 +510,29 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 ->contained(fn (string $operation): bool => in_array($operation, ['create', 'edit'], true));
         }
 
-        $components = [
+        [$content, $searchAndSharing] = $this->translationComponentGroups($schema);
+
+        return $this->translationsRepeater([...$content, ...$searchAndSharing]);
+    }
+
+    /**
+     * One language's fields, split into the content and the search and sharing
+     * fields. Replacers see both together, as they always have; anything a
+     * replacer adds goes with search and sharing.
+     *
+     * @return array{0: array<int, mixed>, 1: array<int, Component>}
+     */
+    protected function translationComponentGroups(Schema $schema): array
+    {
+        $content = [
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::BeforeTitle),
             TitleWithSlugInput::makeForContext($schema, $this->context),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterTitle),
             $this->getContentEditor($schema),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterContentEditor),
+        ];
+
+        $searchAndSharing = [
             Group::make()
                 ->key('extra-content')
                 ->statePath('meta')
@@ -530,23 +554,48 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterSearchMeta),
         ];
 
-        $components = $this->applyReplacers($schema, $components);
+        $contentIds = array_map(spl_object_id(...), array_filter($content, is_object(...)));
+        $groups = [[], []];
 
+        foreach ($this->applyReplacers($schema, [...$content, ...$searchAndSharing]) as $component) {
+            if (is_object($component) && in_array(spl_object_id($component), $contentIds, true)) {
+                $groups[0][] = $component;
+            } elseif ($component instanceof Component) {
+                $groups[1][] = $component;
+            }
+        }
+
+        return $groups;
+    }
+
+    /** @param  array<int, mixed>  $components */
+    protected function translationsRepeater(array $components): TranslationsRepeater
+    {
         return TranslationsRepeater::make('translations')
             ->columnSpanFull()
-            ->schema($this->translationTabs($components))
+            ->schema($components)
             ->contained(fn (string $operation): bool => in_array($operation, ['create', 'edit'], true));
     }
 
     /**
-     * One language's fields, one after another, with no inner tabs.
+     * The SEO settings tab with each language's search and sharing fields first.
      *
-     * @param  array<int, mixed>  $components
-     * @return array<int, mixed>
+     * @param  array<int, Component>  $searchAndSharing
      */
-    protected function translationTabs(array $components): array
+    protected function withSearchAndSharing(Tab $tab, array $searchAndSharing): Tab
     {
-        return $components;
+        $children = $tab->getDefaultChildComponents();
+
+        if ($searchAndSharing === [] || ! is_array($children)) {
+            return $tab;
+        }
+
+        return $tab->schema([
+            TranslatedFields::for('')
+                ->key('search-and-sharing')
+                ->fields($searchAndSharing),
+            ...$children,
+        ]);
     }
 
     /** @return array<int, mixed> */
