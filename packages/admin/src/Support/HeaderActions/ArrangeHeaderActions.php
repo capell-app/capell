@@ -19,8 +19,8 @@ final class ArrangeHeaderActions
     /** Actions that are the main job of the page when they are offered. */
     private const array PRIMARY_NAMES = ['save', 'create'];
 
-    /** Colours that mark a secondary or destructive action, never the primary one. */
-    private const array SECONDARY_COLOURS = ['danger', 'gray'];
+    /** Colours that mark a secondary, cautionary or destructive action, never the primary one. */
+    private const array SECONDARY_COLOURS = ['danger', 'warning', 'gray'];
 
     /**
      * @param  array<Action|ActionGroup>  $actions
@@ -74,9 +74,16 @@ final class ArrangeHeaderActions
         }
 
         foreach ($candidates as $action) {
-            if (! in_array($action->getColor(), self::SECONDARY_COLOURS, true)) {
-                return $action;
+            if (in_array($action->getColor(), self::SECONDARY_COLOURS, true)) {
+                continue;
             }
+
+            // An action that asks for confirmation is risky enough to stay one step away.
+            if ($action->isConfirmationRequired()) {
+                continue;
+            }
+
+            return $action;
         }
 
         return null;

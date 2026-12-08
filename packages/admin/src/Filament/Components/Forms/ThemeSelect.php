@@ -48,8 +48,7 @@ class ThemeSelect extends CapellSelect
             return e($theme->name);
         }
 
-        return '<img src="' . e(Storage::disk('public')->url($image)) . '" alt="" width="20" height="20"'
-            . ' style="display:inline-block;vertical-align:middle;object-fit:cover;border-radius:0.25rem;margin-inline-end:0.5rem" />'
+        return '<img src="' . e(Storage::disk('public')->url($image)) . '" alt="" width="20" height="20" /> '
             . e($theme->name);
     }
 

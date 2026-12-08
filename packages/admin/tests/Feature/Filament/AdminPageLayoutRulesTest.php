@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
 use Capell\Admin\Filament\Components\Forms\ThemeSelect;
+use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Settings\AdminSettings;
@@ -14,6 +15,7 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Pages\Page;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
 
@@ -50,6 +52,19 @@ it('shows save as the only header button and puts the rest in the Actions menu o
 
     expect(topLevelHeaderButtons($page))->toBe(['save', 'menu'])
         ->and($menuNames)->toContain('cancel', 'delete');
+});
+
+it('keeps a confirm-first warning action in the Actions menu on Role edit', function (): void {
+    $role = Role::findOrCreate('editor', 'web');
+
+    $page = Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->assertSuccessful()
+        ->instance();
+
+    $menu = $page->getCachedHeaderActions()[0] ?? null;
+
+    expect(topLevelHeaderButtons($page))->toBe(['menu'])
+        ->and($menu instanceof ActionGroup ? array_keys($menu->getFlatActions()) : [])->toContain('resetRolePermissions');
 });
 
 it('keeps the header actions working from inside the Actions menu', function (): void {
