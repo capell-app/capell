@@ -225,22 +225,24 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Override]
     public function content(Schema $schema): Schema
     {
-        $components = [
-            $this->contentLockHeartbeatComponent(),
-        ];
-
-        $components = [
-            ...resolve(AdminZoneRegistry::class)->resolve(
-                AdminZone::PageEditContentBefore,
-                AdminZoneContextData::pageEdit($this, AdminZone::PageEditContentBefore),
-            ),
-            ...$components,
-        ];
+        // The lock and browser-draft notices usually render nothing, so they share
+        // a gapless group with what follows instead of taking a row of their own;
+        // a notice that shows keeps its own space below it.
+        $components = resolve(AdminZoneRegistry::class)->resolve(
+            AdminZone::PageEditContentBefore,
+            AdminZoneContextData::pageEdit($this, AdminZone::PageEditContentBefore),
+        );
 
         if ($this->hasCombinedRelationManagerTabsWithContent()) {
-            $components[] = $this->getRelationManagersContentComponent();
+            $components[] = Group::make([
+                $this->contentLockHeartbeatComponent(),
+                $this->getRelationManagersContentComponent(),
+            ])->key('page-editor-content')->gap(false);
         } else {
-            $components[] = $this->getFormContentComponent();
+            $components[] = Group::make([
+                $this->contentLockHeartbeatComponent(),
+                $this->getFormContentComponent(),
+            ])->key('page-editor-content')->gap(false);
             $components[] = $this->getRelationManagersContentComponent();
         }
 

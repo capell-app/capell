@@ -405,7 +405,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      * The page's web addresses, one per language, with the same create, edit and
      * delete actions and authorisation the URLs tab had.
      */
-    protected function webAddressSection(Schema $schema): Section
+    protected function webAddressSection(Schema $schema, bool $contained = true): Section
     {
         // The schema is built before it is bound to the editor in some callers,
         // so the editor class is read when the section is evaluated.
@@ -415,6 +415,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ->description(__('capell-admin::form.web_address_description'))
             ->key('web-address')
             ->compact()
+            // Inside the SEO settings tab the tab is the card, so no second frame.
+            ->contained($contained)
             ->columnSpanFull()
             ->visible(fn (?Model $record, mixed $livewire): bool => $record instanceof Page
                 && UrlsRelationManager::canViewForRecord($record, $pageClass($livewire)))
@@ -606,9 +608,29 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         return $tab->schema([
             TranslatedFields::for('')
                 ->key('search-and-sharing')
-                ->fields($searchAndSharing),
+                ->fields(array_map($this->withoutSeoHeading(...), $searchAndSharing)),
             ...$children,
         ]);
+    }
+
+    /**
+     * The search fields keep their SEO settings section while replacers look
+     * for it; inside the SEO settings tab the same fields sit without a second
+     * heading and card.
+     */
+    protected function withoutSeoHeading(Component $component): Component
+    {
+        if (! $component instanceof Section || $component->getKey(isAbsolute: false) !== 'search-meta') {
+            return $component;
+        }
+
+        $children = $component->getDefaultChildComponents();
+
+        return Group::make(is_array($children) ? $children : [])
+            ->key('search-meta')
+            ->statePath('meta')
+            ->columns()
+            ->columnSpanFull();
     }
 
     /** @return array<int, mixed> */
@@ -701,7 +723,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     protected function withWebAddressTab(Schema $schema, array $tabs): array
     {
-        $webAddress = $this->webAddressSection($schema);
+        $webAddress = $this->webAddressSection($schema, contained: false);
 
         foreach ($tabs as $tab) {
             if (! $tab instanceof Tab) {

@@ -254,6 +254,13 @@ class ImageSourcePicker extends Group
                     ->size('sm')
                     ->visible(static fn (Get $get): bool => ! $isChoosing($get) && $hasImage($get))
                     ->action(static fn (Set $set): mixed => $set($choosingPath, true)),
+                Action::make('cancelImage')
+                    ->label(__('capell-admin::button.cancel'))
+                    ->link()
+                    ->color('gray')
+                    ->size('sm')
+                    ->visible($isChoosing)
+                    ->action(static fn (Set $set): mixed => $set($choosingPath, false)),
                 Action::make('removeImage')
                     ->label(__('capell-admin::button.remove'))
                     ->link()

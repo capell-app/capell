@@ -17,8 +17,10 @@ use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\View;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -153,7 +155,13 @@ it('shows Add image until the page has an image, and the source choice only once
         ->assertDontSeeText(__('capell-admin::form.image_source_type'));
 
     $editor->callAction(TestAction::make('addImage')->schemaComponent($actions, schema: 'form'))
-        ->assertSeeText(__('capell-admin::form.image_source_type'));
+        ->assertSeeText(__('capell-admin::form.image_source_type'))
+        ->assertActionVisible(TestAction::make('cancelImage')->schemaComponent($actions, schema: 'form'));
+
+    // Cancel goes back to Add image without changing anything.
+    $editor->callAction(TestAction::make('cancelImage')->schemaComponent($actions, schema: 'form'))
+        ->assertDontSeeText(__('capell-admin::form.image_source_type'))
+        ->assertActionVisible(TestAction::make('addImage')->schemaComponent($actions, schema: 'form'));
 });
 
 it('shows a set image as a preview with Change and Remove, and Remove clears it', function (): void {
@@ -282,3 +290,50 @@ it('gives landing and results pages the same editor, with the content first and 
     'landing' => [LandingPageConfigurator::getKey()],
     'results' => [ResultsPageConfigurator::getKey()],
 ]);
+
+it('shows the search fields in the SEO settings tab without a second SEO settings heading', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $html = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html();
+
+    // The tab is labelled SEO settings; a section heading inside it would repeat it.
+    expect(preg_match_all('/fi-section-header-heading[^>]*>\s*' . preg_quote(__('capell-admin::tab.seo_settings'), '/') . '\s*</', $html))->toBe(0)
+        ->and($html)->toContain(__('capell-admin::form.meta_description.label'));
+});
+
+it('keeps the lock and draft notices in the same gapless group as the form, so they add no empty row', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $instance = $editor->instance();
+    assert($instance instanceof EditPage);
+
+    $topLevel = $instance->getSchema('content')?->getComponents() ?? [];
+    $group = collect($topLevel)->first(static fn (mixed $component): bool => $component instanceof Group);
+
+    expect(collect($topLevel)->contains(static fn (mixed $component): bool => $component instanceof View))->toBeFalse()
+        ->and($group)->toBeInstanceOf(Group::class);
+    assert($group instanceof Group);
+
+    expect($group->hasGap())->toBeFalse();
+});
+
+it('shows the web addresses in the SEO settings tab without a second card around them', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $html = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->html();
+
+    preg_match('/fi-section-header-heading[^>]*>\s*' . preg_quote(__('capell-admin::form.web_address'), '/') . '\s*</', $html, $match, PREG_OFFSET_CAPTURE);
+    $headingAt = $match[0][1] ?? null;
+    expect($headingAt)->toBeInt();
+    assert(is_int($headingAt));
+
+    // The section around the Web address heading is the nearest one opened before it.
+    $sectionAt = strrpos(substr($html, 0, $headingAt), '<section');
+    expect($sectionAt)->toBeInt();
+    assert(is_int($sectionAt));
+
+    $sectionTag = substr($html, $sectionAt, (int) strpos($html, '>', $sectionAt) - $sectionAt);
+
+    expect($sectionTag)->toContain('fi-section-not-contained');
+});
