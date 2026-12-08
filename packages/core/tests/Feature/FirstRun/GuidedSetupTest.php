@@ -117,8 +117,8 @@ function guidedInput(string ...$pageSlugs): GuidedSetupInputData
 {
     return new GuidedSetupInputData(
         presetKey: 'service-business',
-        siteName: 'Hartley Dental',
-        tagline: 'Family dentist in Leeds',
+        siteName: 'Hartley Bookings',
+        tagline: 'Booking software for independent gyms',
         primaryColour: '#0f766e',
         pageSlugs: $pageSlugs,
     );
@@ -150,8 +150,8 @@ it('lays a name, one-line description, colour and page choices over the chosen p
 
     $spec = BuildGuidedSetupSpecAction::run(guidedInput('about', 'contact'));
 
-    expect($spec->site->name)->toBe('Hartley Dental')
-        ->and($spec->site->description)->toBe('Family dentist in Leeds')
+    expect($spec->site->name)->toBe('Hartley Bookings')
+        ->and($spec->site->description)->toBe('Booking software for independent gyms')
         ->and($spec->theme->colors->primary)->toBe('#0f766e')
         ->and(array_map(fn ($page): string => $page->slug, $spec->pages))->toBe(['home', 'about', 'contact'])
         ->and($spec->navigations[0]->pageSlugs)->toBe(['home', 'about', 'contact'])
@@ -165,11 +165,11 @@ it('always creates the home page, even when no page is ticked', function (): voi
 });
 
 it('refuses a preset that is not registered', function (): void {
-    BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'missing', siteName: 'Hartley Dental'));
+    BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'missing', siteName: 'Hartley Bookings'));
 })->throws(InvalidArgumentException::class);
 
 it('refuses a colour that is not a hex value', function (): void {
-    BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Dental', primaryColour: 'teal'));
+    BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Bookings', primaryColour: 'teal'));
 })->throws(ValidationException::class);
 
 it('creates the chosen pages as private drafts on the existing site and records that setup is done', function (): void {
@@ -185,7 +185,7 @@ it('creates the chosen pages as private drafts on the existing site and records 
         ->map(fn (Page $page): ?string => $page->translations->first()?->meta['slug'] ?? null)
         ->filter()->sort()->values()->all();
 
-    expect($site->name)->toBe('Hartley Dental')
+    expect($site->name)->toBe('Hartley Bookings')
         ->and($slugs)->toBe(['/', 'about', 'contact', 'maintenance', 'not-found'])
         ->and(collect(guidedSetupPages($site))->every(fn (Page $page): bool => $page->publishVisibilityState() !== PublishVisibilityStateEnum::published))->toBeTrue()
         ->and($site->pages()->homePage()->firstOrFail()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published)
@@ -219,7 +219,7 @@ it('leaves the site untouched when the spec is refused', function (): void {
     $pages = $site->pages()->count();
 
     try {
-        CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Dental', primaryColour: 'teal'), $site);
+        CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Bookings', primaryColour: 'teal'), $site);
     } catch (ValidationException) {
         // Expected: the colour is not a hex value.
     }
@@ -307,7 +307,7 @@ it('applies every shipped preset to a freshly installed site', function (string 
     $preset = resolve(SiteSpecPresetRegistry::class)->get($presetKey);
     $slugs = array_column($preset?->spec['pages'] ?? [], 'slug');
 
-    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: $presetKey, siteName: 'Hartley Dental', pageSlugs: $slugs), $site);
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: $presetKey, siteName: 'Hartley Bookings', pageSlugs: $slugs), $site);
 
     expect($site->refresh()->pages()->count())->toBe(count($slugs) + INSTALLER_EXTRA_PAGES);
 })->with(['service-business', 'shop-front', 'studio']);
@@ -355,7 +355,7 @@ it('adds the contact form, sent to the address given, when the Form Builder exte
 
     $spec = BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(
         presetKey: 'service-business',
-        siteName: 'Hartley Dental',
+        siteName: 'Hartley Bookings',
         pageSlugs: ['contact'],
         contactEmail: 'reception@hartley.test',
     ));
@@ -367,7 +367,7 @@ it('adds the contact form, sent to the address given, when the Form Builder exte
 });
 
 it('leaves the contact form out when the Form Builder extension is not installed', function (): void {
-    $spec = BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Dental', pageSlugs: ['contact'], contactEmail: 'reception@hartley.test'));
+    $spec = BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Bookings', pageSlugs: ['contact'], contactEmail: 'reception@hartley.test'));
 
     expect($spec->packageData)->not->toHaveKey('forms');
 });
@@ -383,7 +383,7 @@ it('leaves the contact form out when the contact page is not chosen', function (
 it('refuses a contact address that is not an email address', function (): void {
     registerFormsApplier();
 
-    BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Dental', pageSlugs: ['contact'], contactEmail: 'reception'));
+    BuildGuidedSetupSpecAction::run(new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Hartley Bookings', pageSlugs: ['contact'], contactEmail: 'reception'));
 })->throws(ValidationException::class);
 
 it('hands the contact form to the Form Builder extension with the created contact page', function (): void {
@@ -392,7 +392,7 @@ it('hands the contact form to the Form Builder extension with the created contac
 
     CompleteGuidedSetupAction::run(new GuidedSetupInputData(
         presetKey: 'service-business',
-        siteName: 'Hartley Dental',
+        siteName: 'Hartley Bookings',
         pageSlugs: ['about', 'contact'],
         contactEmail: 'reception@hartley.test',
     ), $site);
@@ -801,7 +801,7 @@ it('publishes what setup created when the page set is removed after the pages ar
     $site = installedSite();
     allowPublishing();
     swapTestPreset(fn (array $spec): array => $spec);
-    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'test-pages', siteName: 'Hartley Dental', pageSlugs: ['about']), $site);
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'test-pages', siteName: 'Hartley Bookings', pageSlugs: ['about']), $site);
     swapTestPreset();
 
     PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
@@ -814,7 +814,7 @@ it('publishes what setup created when the page set gains a page after the pages 
     $site = installedSite();
     allowPublishing();
     swapTestPreset(fn (array $spec): array => $spec);
-    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'test-pages', siteName: 'Hartley Dental', pageSlugs: ['about', 'team']), $site);
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'test-pages', siteName: 'Hartley Bookings', pageSlugs: ['about', 'team']), $site);
     swapTestPreset(function (array $spec): array {
         $about = collect($spec['pages'])->firstWhere('slug', 'about');
         $spec['pages'][] = [...Arr::except($about, ['url']), 'slug' => 'team', 'name' => 'Team', 'title' => 'Team', 'order' => 99];

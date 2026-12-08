@@ -155,6 +155,9 @@ it('offers installed page sets, defaults to the install suite and counts the cho
     $page->assertSet('data.presetKey', 'service-business')
         ->assertSet('data.siteName', 'My Laravel App')
         ->assertSee(__('capell-admin::setup.step_business'))
+        ->assertSee('What is this site for?')
+        ->assertSee('Example: Booking software for independent gyms.')
+        ->assertDontSee('dentist')
         ->assertSee(__('capell-admin::setup.skip'))
         ->assertSeeHtml('value="about"')
         ->assertDontSeeHtml('value="home"')
@@ -174,8 +177,8 @@ it('creates the chosen pages as private drafts and offers to open the homepage o
     Livewire::test(GuidedSetup::class)
         ->fillForm([
             'presetKey' => 'service-business',
-            'siteName' => 'Hartley Dental',
-            'tagline' => 'Family dentist in Leeds',
+            'siteName' => 'Hartley Bookings',
+            'tagline' => 'Booking software for independent gyms',
             'pageSlugs' => ['about', 'contact'],
         ])
         ->call('createPages')
@@ -188,7 +191,7 @@ it('creates the chosen pages as private drafts and offers to open the homepage o
     $site->refresh();
     $drafts = collect(guidedSetupWrittenPages($site));
 
-    expect($site->name)->toBe('Hartley Dental')
+    expect($site->name)->toBe('Hartley Bookings')
         ->and($site->pages()->count())->toBe(3 + GUIDED_SETUP_INSTALLER_EXTRA_PAGES)
         ->and($site->pages()->homePage()->count())->toBe(1)
         ->and(data_get($site->meta, 'guided_setup.completed_at'))->not->toBeNull()
@@ -203,8 +206,8 @@ it('shows the finished card with Publish site as the only primary action', funct
     $html = Livewire::test(GuidedSetup::class)
         ->fillForm([
             'presetKey' => 'service-business',
-            'siteName' => 'Hartley Dental',
-            'tagline' => 'Family dentist in Leeds',
+            'siteName' => 'Hartley Bookings',
+            'tagline' => 'Booking software for independent gyms',
             'pageSlugs' => ['about', 'contact'],
         ])
         ->call('createPages')
@@ -317,7 +320,7 @@ it('shows the contact form preview and address only while Contact is selected', 
         ->assertFormFieldVisible('contactEmail')
         ->assertSee((string) __('capell-admin::setup.contact_email'));
 
-    $page->fillForm(['siteName' => 'Hartley Dental', 'contactEmail' => ''])
+    $page->fillForm(['siteName' => 'Hartley Bookings', 'contactEmail' => ''])
         ->set('data.pageSlugs', ['about'])
         ->call('createPages')
         ->assertHasNoFormErrors()
@@ -332,7 +335,7 @@ it('validates the contact address before creating pages and passes the corrected
     $received = guidedSetupFormsApplier();
 
     $page = Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about', 'contact'], 'contactEmail' => 'reception'])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about', 'contact'], 'contactEmail' => 'reception'])
         ->call('createPages')
         ->assertHasFormErrors(['contactEmail'])
         ->assertSet('created', false);
@@ -354,7 +357,7 @@ it('leaves pages private and keeps the dashboard available when publishing is re
     $this->actingAsAdmin();
     $site = guidedSetupSite();
     $page = Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about']])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about']])
         ->call('createPages')
         ->assertSet('created', true);
     app()->instance(AuthorizesPublicationTransition::class, new readonly class implements AuthorizesPublicationTransition
@@ -398,7 +401,7 @@ it('does nothing the second time Create pages is sent, so edits made in between 
     $this->actingAsAdmin();
     $site = guidedSetupSite();
     $page = Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about']])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about']])
         ->call('createPages')
         ->assertSet('created', true);
 
@@ -428,7 +431,7 @@ it('refuses a replayed publish once the site is live, so pages taken down since 
     $this->actingAsAdmin();
     $site = guidedSetupSite();
     $page = Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about']])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about']])
         ->call('createPages')
         ->assertSet('created', true)
         ->call('publishSite')
@@ -459,7 +462,7 @@ it('reads an uploaded logo from the local disk wherever that disk is rooted', fu
 
     try {
         $page = Livewire::test(GuidedSetup::class)
-            ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about'], 'logo' => UploadedFile::fake()->image('logo.png')])
+            ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about'], 'logo' => UploadedFile::fake()->image('logo.png')])
             ->call('createPages')
             ->assertHasNoFormErrors()
             ->assertSet('created', true);
@@ -482,7 +485,7 @@ it('tells the person what to do next without showing internal error text when cr
     Site::updating(fn () => throw new RuntimeException('SQLSTATE[HY000]: secret table detail'));
 
     Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental'])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings'])
         ->call('createPages')
         ->assertSet('created', false)
         ->assertNotified(__('capell-admin::setup.create_failed', ['reason' => __('capell-admin::setup.create_failed_unknown')]))
@@ -510,7 +513,7 @@ it('never reads a logo path the browser made up, so no server file can be copied
 
     try {
         $page = Livewire::test(GuidedSetup::class)
-            ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about']]);
+            ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about']]);
 
         try {
             $page->set('data.logo', ['x' => $path])->call('createPages');
@@ -581,7 +584,7 @@ it('keeps the placeholder live until the person reopens setup and publishes thei
 function createGuidedSetupPages(): void
 {
     Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about']])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about']])
         ->call('createPages')
         ->assertSet('created', true);
 }
@@ -662,7 +665,7 @@ it('says the site is published but the logo was not added, and adds it on a seco
 
     try {
         $page = Livewire::test(GuidedSetup::class)
-            ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about'], 'logo' => UploadedFile::fake()->image('logo.png')])
+            ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about'], 'logo' => UploadedFile::fake()->image('logo.png')])
             ->call('createPages');
         config()->set('media-library.disk_name', 'a-disk-that-does-not-exist');
 
@@ -688,18 +691,18 @@ it('names what setup will add, and what it will not touch, before anything is cr
     guidedSetupSite();
 
     $page = Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'tagline' => 'Family dentist in Leeds', 'pageSlugs' => ['about', 'contact']]);
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'tagline' => 'Booking software for independent gyms', 'pageSlugs' => ['about', 'contact']]);
     $summary = $page->instance()->reviewSummary();
 
     expect($summary)->toMatchArray([
-        (string) __('capell-admin::setup.site_name') => 'Hartley Dental',
-        (string) __('capell-admin::setup.one_liner') => 'Family dentist in Leeds',
+        (string) __('capell-admin::setup.site_name') => 'Hartley Bookings',
+        (string) __('capell-admin::setup.one_liner') => 'Booking software for independent gyms',
     ])
         ->and($summary[(string) __('capell-admin::setup.theme')])->not->toBe('')
         ->and($summary[(string) __('capell-admin::setup.review_new_pages')])->toContain('About')->toContain('Contact')
         // Home already exists, so it is not counted as a page setup adds.
         ->and($page->instance()->reviewBody())->toContain('2 new pages')->not->toContain('3 new pages');
-    $page->assertSee('Hartley Dental')->assertSee('Family dentist in Leeds');
+    $page->assertSee('Hartley Bookings')->assertSee('Booking software for independent gyms');
 });
 
 it('shows the pages instruction above the page choices', function (): void {
@@ -719,7 +722,7 @@ it('counts the new drafts, says the home page is still the placeholder, and link
     $site = guidedSetupSite();
 
     $page = Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about', 'contact']])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about', 'contact']])
         ->call('createPages')
         ->assertSet('created', true)
         ->assertSet('draftPageCount', 2)
@@ -736,7 +739,7 @@ it('offers the logo retry only once a logo upload has failed, never after a setu
     guidedSetupSite();
 
     Livewire::test(GuidedSetup::class)
-        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Dental', 'pageSlugs' => ['about']])
+        ->fillForm(['presetKey' => 'service-business', 'siteName' => 'Hartley Bookings', 'pageSlugs' => ['about']])
         ->call('createPages')
         ->assertSet('created', true)
         ->assertSet('logoPending', false)

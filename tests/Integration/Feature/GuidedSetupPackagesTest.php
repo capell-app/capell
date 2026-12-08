@@ -121,13 +121,13 @@ final class GuidedSetupPackagesTest extends AdminTestCase
 
         $wizard = Livewire::test(GuidedSetup::class);
         $wizard->fillForm([
-            'presetKey' => 'service-business', 'siteName' => 'Hartley Dental',
-            'tagline' => 'Family dentist in Leeds', 'primaryColour' => '#0f766e',
+            'presetKey' => 'service-business', 'siteName' => 'Hartley Bookings',
+            'tagline' => 'Booking software for independent gyms', 'primaryColour' => '#0f766e',
             'pageSlugs' => ['about', 'services', 'reviews', 'contact'], 'contactEmail' => 'reception@hartley.test',
         ])->call('createPages')->assertHasNoFormErrors()->assertSet('created', true)->assertSet('createdPageCount', 5);
 
         $site->refresh();
-        $this->assertSame('Hartley Dental', $site->name);
+        $this->assertSame('Hartley Bookings', $site->name);
         $this->assertNotNull(data_get($site->meta, 'guided_setup.completed_at'));
         $spec = CapellSiteSpecData::from(data_get($site->meta, 'guided_setup.spec'));
         $all = PlanSiteSpecAction::make()->existingPagesBySlug($spec, $site);
