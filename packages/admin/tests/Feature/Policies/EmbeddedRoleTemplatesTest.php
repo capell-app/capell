@@ -190,6 +190,7 @@ it('leaves the host role and permission tables byte-identical when the migration
             $state[$table] = [
                 'schema' => Schema::getColumns($table),
                 'indexes' => collect(Schema::getIndexes($table))->sortBy('name')->values()->all(),
+                'foreign_keys' => collect(Schema::getForeignKeys($table))->sortBy(static fn (array $key): string => (string) json_encode($key))->values()->all(),
                 'rows' => hash('sha256', (string) json_encode(DB::table($table)->get()->map(static fn (object $row): array => (array) $row)->sortBy(static fn (array $row): string => (string) json_encode($row))->values()->all())),
             ];
         }
