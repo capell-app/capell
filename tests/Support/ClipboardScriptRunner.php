@@ -70,7 +70,15 @@ final class ClipboardScriptRunner
         let result = null;
         let error = null;
         try {
-            result = await new Function('scope', 'with (scope) { return (' + expression + '); }')(scope);
+            // Like Alpine, read the handler as one expression, or as statements when it is not one.
+            let handler;
+            try {
+                handler = new Function('scope', 'with (scope) { return (' + expression + '); }');
+            } catch (syntax) {
+                if (!(syntax instanceof SyntaxError)) { throw syntax; }
+                handler = new Function('scope', 'with (scope) { ' + expression + ' }');
+            }
+            result = await handler(scope);
         } catch (thrown) {
             error = String(thrown);
         }
