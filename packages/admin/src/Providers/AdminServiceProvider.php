@@ -81,6 +81,7 @@ use Capell\Admin\Filament\Components\Forms\SpatieMediaLibraryFileUpload as Admin
 use Capell\Admin\Filament\Imports\RedirectImporter;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
+use Capell\Admin\Filament\Livewire\SuggestedRedirectsTable;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
@@ -1239,6 +1240,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             // Plain alias because the namespace resolves to Capell\Admin\Livewire.
             'capell-admin-page-scratch-draft-panel' => PageScratchDraftPanel::class,
             'capell-admin-publish-status-panel' => PublishStatusPanel::class,
+            'capell-admin-suggested-redirects-table' => SuggestedRedirectsTable::class,
         ], [
             'namespace' => 'capell-admin',
             'classNamespace' => 'Capell\\Admin\\Livewire',
