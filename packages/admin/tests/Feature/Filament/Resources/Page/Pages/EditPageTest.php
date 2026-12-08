@@ -224,36 +224,36 @@ it('enables Filament unsaved changes alerts for admin editing', function (): voi
     expect(FilamentPanels::get('admin')->hasUnsavedChangesAlerts())->toBeTrue();
 });
 
-it('keeps only the Sub-pages tab on the page editor, and only when the page has sub-pages', function (): void {
+it('shows Sub-pages and Siblings under the page editor only when the page has them', function (): void {
     $page = Page::factory()->createOne();
+    $editor = static function (Page $record): EditPage {
+        $component = Livewire::test(EditPage::class, ['record' => $record->getRouteKey()])->instance();
+        assert($component instanceof EditPage);
 
-    $component = Livewire::test(EditPage::class, [
-        'record' => $page->getRouteKey(),
-    ])->instance();
+        return $component;
+    };
 
-    assert($component instanceof EditPage);
-
-    expect($component->getRelationManagers())
+    expect($editor($page)->getRelationManagers())
         ->not->toContain(ActivityHistoryRelationManager::class)
         ->not->toContain(EventSourcedHistoryRelationManager::class)
         ->not->toContain(UrlsRelationManager::class)
         ->not->toContain(SiblingsRelationManager::class)
         ->not->toContain(ChildrenRelationManager::class);
 
-    Page::factory()->parent($page)->createOne();
-
-    $component = Livewire::test(EditPage::class, [
-        'record' => $page->getRouteKey(),
-    ])->instance();
-
-    assert($component instanceof EditPage);
+    $firstChild = Page::factory()->parent($page)->createOne();
 
     expect(array_values(array_filter(
-        $component->getRelationManagers(),
+        $editor($page)->getRelationManagers(),
         static fn (mixed $relationManager): bool => $relationManager === ChildrenRelationManager::class,
     )))->toHaveCount(1)
         ->and(ChildrenRelationManager::getTitle($page, EditPage::class))->toBe(__('capell-admin::tab.children'))
-        ->and(__('capell-admin::tab.children'))->toBe('Sub-pages');
+        ->and(__('capell-admin::tab.children'))->toBe('Sub-pages')
+        // An only child has no siblings: the page itself does not count.
+        ->and($editor($firstChild)->getRelationManagers())->not->toContain(SiblingsRelationManager::class);
+
+    Page::factory()->parent($page)->createOne();
+
+    expect($editor($firstChild)->getRelationManagers())->toContain(SiblingsRelationManager::class);
 });
 
 it('renders the typed Blocks page-body editor for a page-level content structure override', function (): void {

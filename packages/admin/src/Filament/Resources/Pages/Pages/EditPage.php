@@ -90,6 +90,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\TextSize;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Contracts\Support\Htmlable;
@@ -1147,12 +1148,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             AdminZoneContextData::pageEdit($this, AdminZone::PageEditHeaderWidgets),
         );
 
-        return [
+        $widgets = [
             ...$stableWidgets,
             ...collect(app()->tagged(PageEditExtender::TAG))
                 ->flatMap(fn (PageEditExtender $extender): array => $extender->getHeaderWidgets())
                 ->all(),
         ];
+
+        // Each header widget takes a row of the grid even when it renders
+        // nothing, so a widget that can tell it has nothing for this page is
+        // left out, and with none left the page has no gap above the form.
+        return array_values(array_filter(
+            $widgets,
+            $this->headerWidgetShowsForRecord(...),
+        ));
     }
 
     #[Override]
@@ -1183,6 +1192,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return new HtmlString($label . e($model->name));
+    }
+
+    private function headerWidgetShowsForRecord(mixed $widget): bool
+    {
+        $class = $widget instanceof WidgetConfiguration ? $widget->widget : $widget;
+
+        if (! is_string($class) || ! method_exists($class, 'showsForRecord')) {
+            return true;
+        }
+
+        return (bool) $class::showsForRecord($this->getRecord());
     }
 
     private function saveScratchDraft(): void

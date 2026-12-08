@@ -316,18 +316,51 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             break;
         }
 
+        // The tab row keeps Content, Layout, SEO settings and Advanced. Any
+        // other tab an extension adds (hero, navigation, campaign, critical
+        // CSS) opens inside Advanced, beside the page's own advanced settings.
+        $mainTabs = [];
+        $advancedTabs = [];
+
+        foreach ($this->withWebAddressTab($schema, $extensionTabs) as $tab) {
+            if ($tab instanceof Tab && $tab->getLabel() !== $layoutLabel && ! $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY)) {
+                $advancedTabs[] = $tab;
+
+                continue;
+            }
+
+            $mainTabs[] = $tab;
+        }
+
+        $advancedSettings = [
+            ...SettingsSchema::pageConfiguration($schema, withLayout: false, withType: false),
+            ...$this->resolvePageSidebarComponents($schema),
+        ];
+
         return [
             ...($hasLayoutTab ? [] : [
                 Tab::make($layoutLabel)
                     ->schema([$layoutSelect]),
             ]),
-            ...$this->withWebAddressTab($schema, $extensionTabs),
-            Tab::make(__('capell-admin::tab.advanced'))
-                ->columns(['default' => 1, '@lg' => 2])
-                ->schema([
-                    ...SettingsSchema::pageConfiguration($schema, withLayout: false, withType: false),
-                    ...$this->resolvePageSidebarComponents($schema),
-                ]),
+            ...$mainTabs,
+            $advancedTabs === []
+                ? Tab::make(__('capell-admin::tab.advanced'))
+                    ->columns(['default' => 1, '@lg' => 2])
+                    ->schema($advancedSettings)
+                : Tab::make(__('capell-admin::tab.advanced'))
+                    ->schema([
+                        // Unkeyed, so fields keep the component keys they have in a tab of their own.
+                        Tabs::make()
+                            ->contained(false)
+                            ->vertical()
+                            ->columnSpanFull()
+                            ->tabs([
+                                Tab::make(__('capell-admin::tab.page_settings'))
+                                    ->columns(['default' => 1, '@lg' => 2])
+                                    ->schema($advancedSettings),
+                                ...$advancedTabs,
+                            ]),
+                    ]),
         ];
     }
 

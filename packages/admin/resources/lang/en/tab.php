@@ -18,6 +18,7 @@ return [
     'navigation' => 'Navigation',
     'navigations' => 'Navigations',
     'none' => 'None',
+    'page_settings' => 'Page settings',
     'pages' => 'Pages',
     'seo' => 'SEO',
     'seo_settings' => 'SEO settings',

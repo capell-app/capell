@@ -7,6 +7,8 @@ use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
@@ -125,4 +127,59 @@ it('keeps the layout select but hides an extension layout editor while no layout
         ->fillForm(['layout_id' => null])
         ->assertFormFieldVisible('layout_id')
         ->assertDontSeeText('Extension layout editor');
+});
+
+it('opens an extension tab inside Advanced instead of adding it to the tab row, and still saves its fields', function (): void {
+    $extender = new class implements PageSchemaExtender
+    {
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            $tabs[] = Tab::make('Extension extras')
+                ->statePath('meta.extension_extras')
+                ->schema([TextInput::make('note')]);
+
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->instance($extender::class, $extender);
+    app()->tag([$extender::class], PageSchemaExtender::TAG);
+
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    // Each tab row in the form, as its tab labels.
+    $tabRows = collect($editor->instance()->getSchema('form')->getFlatComponents(withHidden: true))
+        ->filter(static fn (mixed $component): bool => $component instanceof Tabs)
+        ->map(static fn (Tabs $tabs): array => collect($tabs->getChildComponents())
+            ->map(static fn (mixed $tab): string => $tab instanceof Tab && is_string($label = $tab->getLabel()) ? $label : '')
+            ->all())
+        ->values();
+    $mainRow = $tabRows->first(static fn (array $labels): bool => in_array(__('capell-admin::tab.advanced'), $labels, true));
+
+    expect($mainRow)
+        ->toContain(__('capell-admin::tab.content'), __('capell-admin::tab.layout'))
+        ->not->toContain('Extension extras')
+        ->and($tabRows)->toContain([__('capell-admin::tab.page_settings'), 'Extension extras']);
+
+    $editor->fillForm(['meta' => ['extension_extras' => ['note' => 'Kept']]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect(data_get($page->refresh()->meta, 'extension_extras.note'))->toBe('Kept');
 });

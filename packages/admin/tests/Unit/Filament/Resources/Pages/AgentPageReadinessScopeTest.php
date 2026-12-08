@@ -46,6 +46,9 @@ function agentReadinessHeaderWidgets(Model $record): array
 }
 
 it('contributes the readiness widget exactly once for a Core Page editor', function (): void {
+    // The editor leaves the widget out when it has nothing to say, so the page is incomplete here.
+    EvaluatePropertyCompletenessAction::shouldRun()->andReturn(new PropertyCompletenessData(['product.price'], []));
+
     $widgets = agentReadinessHeaderWidgets(new Page);
 
     expect(array_keys($widgets, AgentPageReadinessWidget::class, true))->toHaveCount(1);
