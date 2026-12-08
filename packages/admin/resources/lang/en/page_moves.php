@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'batch' => 'the selected batch',
     'failed_rollback' => 'The move could not be saved. All changes from this batch were rolled back. Refresh the selection and parent, then try again; contact an administrator if the problem continues.',
-    'target_help' => 'Only parents eligible for at least one selected page are offered. Pages from other sites, recursive moves and pages you cannot update will be skipped. Select pages from one site to move them together.',
+    'target_help' => 'Only valid parents are listed. Pages from other sites, or that you cannot edit, are skipped.',
     'skipped' => ':page was skipped: :reason.',
     'moved' => ':page was moved under :parent.',
     'reasons' => [
