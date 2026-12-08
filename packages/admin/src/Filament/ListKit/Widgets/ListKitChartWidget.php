@@ -34,6 +34,9 @@ final class ListKitChartWidget extends ChartWidget
     /** @var ListKitChartData|null */
     private ?array $resolved = null;
 
+    /** The declaration, read once per request: false when there is none. */
+    private ListKitChart|false|null $declaration = null;
+
     #[Override]
     public static function canView(): bool
     {
@@ -111,12 +114,13 @@ final class ListKitChartWidget extends ChartWidget
 
     private function chart(): ?ListKitChart
     {
-        $resource = $this->resource;
-
-        if (! is_string($resource) || ! is_subclass_of($resource, DeclaresListKit::class) || ! is_subclass_of($resource, Resource::class) || ! $resource::canViewAny()) {
-            return null;
+        if ($this->declaration === null) {
+            $resource = $this->resource;
+            $this->declaration = is_string($resource) && is_subclass_of($resource, DeclaresListKit::class) && is_subclass_of($resource, Resource::class) && $resource::canViewAny()
+                ? ($resource::listKitChart() ?? false)
+                : false;
         }
 
-        return $resource::listKitChart();
+        return $this->declaration === false ? null : $this->declaration;
     }
 }
