@@ -18,6 +18,7 @@ use Override;
  * The stat tiles a resource declares through {@see DeclaresListKit}, above its list. Each
  * tile links to the list with its filter in the address, so it can be bookmarked or shared.
  * Counts are cached for 60 seconds per site scope.
+ * On a phone the tiles are one compact row that swipes sideways (see capell-admin.css).
  */
 final class ListKitStatsWidget extends StatsOverviewWidget
 {
@@ -55,6 +56,7 @@ final class ListKitStatsWidget extends StatsOverviewWidget
             $stats[] = Stat::make($tile->getLabel(), number_format($value))
                 ->icon($tile->getIcon())
                 ->color($value > 0 ? $tile->getColor() : 'gray')
+                ->extraAttributes(['class' => 'capell-list-kit-stat'])
                 ->url(ListKit::listUrl($resource, $tile->getFilters()));
         }
 

@@ -58,6 +58,14 @@ it('renders each declared tile with its count and a link carrying its filter', f
     expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
 });
 
+it('marks every tile so the phone stylesheet can lay them out as one swipe row', function (): void {
+    PageUrl::factory()->redirect()->createOne(['status' => true]);
+
+    $html = renderListKitTiles()->html();
+
+    expect(substr_count($html, 'capell-list-kit-stat'))->toBe(2);
+});
+
 it('opens the list showing only the rows a tile counted when its link is followed', function (): void {
     $on = PageUrl::factory()->redirect()->count(2)->create(['status' => true]);
     $off = PageUrl::factory()->redirect()->createOne(['status' => false]);
