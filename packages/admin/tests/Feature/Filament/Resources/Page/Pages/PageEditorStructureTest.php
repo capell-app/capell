@@ -5,7 +5,10 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
+use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
+use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -262,3 +265,20 @@ it('keeps the language tab strip when a page has more than one language', functi
 
     expect(pageEditorShowsLanguageTabs($editor))->toBeTrue();
 });
+
+it('gives landing and results pages the same editor, with the content first and the tabs below it', function (string $configurator): void {
+    $blueprint = Blueprint::factory()->page()->createOne(['admin' => ['configurator' => $configurator]]);
+    $page = Page::factory()->withTranslations()->type($blueprint)->createOne();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    expect(pageEditorTabRows($editor))->toContain([
+        __('capell-admin::tab.layout'),
+        __('capell-admin::tab.seo_settings'),
+        __('capell-admin::tab.children'),
+    ])
+        ->and(pageEditorFieldNames($editor))->not->toContain('order');
+})->with([
+    'landing' => [LandingPageConfigurator::getKey()],
+    'results' => [ResultsPageConfigurator::getKey()],
+]);

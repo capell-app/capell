@@ -245,11 +245,14 @@
                         {{
                         $attributes
                             ->merge([
-                                'aria-labelledby' => $item->getLivewireKey() . '.tab',
                                 'id' => $id,
-                                'role' => 'tabpanel',
-                                'tabindex' => '0',
                                 'wire:key' => $item->getLivewireKey() . '.item',
+                                // Without a tab strip there is no tab to label the panel.
+                                ...($showsTabStrip ? [
+                                    'aria-labelledby' => $item->getLivewireKey() . '.tab',
+                                    'role' => 'tabpanel',
+                                    'tabindex' => '0',
+                                ] : []),
                             ], escape: false)
                             ->merge($getExtraAttributes(), escape: false)
                             ->class([

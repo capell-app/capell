@@ -554,6 +554,19 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterSearchMeta),
         ];
 
+        return $this->splitTranslationComponents($schema, $content, $searchAndSharing);
+    }
+
+    /**
+     * Runs the replacers over one language's fields together, then puts each
+     * back with the content or with search and sharing.
+     *
+     * @param  array<int, mixed>  $content
+     * @param  array<int, mixed>  $searchAndSharing
+     * @return array{0: array<int, mixed>, 1: array<int, Component>}
+     */
+    protected function splitTranslationComponents(Schema $schema, array $content, array $searchAndSharing): array
+    {
         $contentIds = array_map(spl_object_id(...), array_filter($content, is_object(...)));
         $groups = [[], []];
 

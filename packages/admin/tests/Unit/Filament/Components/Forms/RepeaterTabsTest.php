@@ -565,7 +565,9 @@ it('renders tab labels from replaced item state without dehydrating stale editor
             // A mode switch hides the old editor until the next form mount.
             $editor->hidden()->dehydratedWhenHidden(),
         ])->itemLabel(fn (array $state): string => $state['title'])
-            ->addable(false)->deletable(false)->minimal($minimal),
+            // Another language can be added, so the tab strip shows its label.
+            ->createItems([['id' => 2, 'label' => 'French']])
+            ->deletable(false)->minimal($minimal),
         ['original-key' => ['title' => 'Original title', 'content' => $wasBuilder ? $blocks : $html]],
     );
 
@@ -580,12 +582,13 @@ it('renders tab labels from replaced item state without dehydrating stale editor
     }
 })->with([false, true])->with([false, true]);
 
-it('renders a labelled tab and panel even with only one translation', function (): void {
+it('renders a labelled tab and panel with one translation while another language can be added', function (): void {
     view()->share('errors', new ViewErrorBag);
     $component = mountedRepeaterTabs(
         RepeaterTabs::make('translations')->tabs([TextInput::make('title')])
             ->itemLabel(fn (array $state): string => $state['title'])
-            ->addable(false)->deletable(false),
+            ->createItems([['id' => 2, 'label' => 'French']])
+            ->deletable(false),
         ['english-tab' => ['language_id' => 1, 'title' => 'English']],
     );
     $document = new DOMDocument;
@@ -611,6 +614,37 @@ it('renders a labelled tab and panel even with only one translation', function (
         ->and($tab->getAttribute('tabindex'))->toBe('0')
         ->and($panel->getAttribute('aria-labelledby'))->toBe($tab->getAttribute('id'))
         ->and($tab->getAttribute('aria-controls'))->toBe($panel->getAttribute('id'));
+});
+
+it('renders one translation with nothing to add as a plain panel, with no tab strip', function (): void {
+    view()->share('errors', new ViewErrorBag);
+    $component = mountedRepeaterTabs(
+        RepeaterTabs::make('translations')->tabs([TextInput::make('title')])
+            ->itemLabel(fn (array $state): string => $state['title'])
+            ->addable(false)->deletable(false),
+        ['english-tab' => ['language_id' => 1, 'title' => 'English']],
+    );
+    $html = $component->toHtml();
+    throw_if($html === '', RuntimeException::class, 'The translations must render HTML.');
+    $document = new DOMDocument;
+    $previousLibxmlErrors = libxml_use_internal_errors(true);
+    try {
+        $document->loadHTML($html);
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($previousLibxmlErrors);
+    }
+
+    $xpath = new DOMXPath($document);
+    $tablists = $xpath->query('//*[@role="tablist"]');
+    $panels = $xpath->query('//*[@role="tabpanel"]');
+    $fields = $xpath->query('//input');
+    throw_unless($tablists !== false && $panels !== false && $fields !== false, RuntimeException::class);
+
+    // No tab strip, and no panel pointing at a tab that is not there.
+    expect($tablists->length)->toBe(0)
+        ->and($panels->length)->toBe(0)
+        ->and($fields->length)->toBeGreaterThan(0);
 });
 
 it('keeps the selected translation and content when languages change or are translated', function (): void {
