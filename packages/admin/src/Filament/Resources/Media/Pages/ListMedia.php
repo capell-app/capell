@@ -11,6 +11,7 @@ use Capell\Admin\Data\Media\MediaUploadFileData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
@@ -34,6 +35,7 @@ use Throwable;
 class ListMedia extends ListRecords
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
 
     #[Locked]
     public ?string $uploadBatchId = null;

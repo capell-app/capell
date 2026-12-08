@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Users\Pages;
 
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Users\Actions\InviteUserHeaderAction;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -14,6 +15,8 @@ use Override;
 
 class ListUsers extends ListRecords
 {
+    use HasPrimaryHeaderAction;
+
     /** @return class-string<UserResource> */
     #[Override]
     public static function getResource(): string

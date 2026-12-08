@@ -8,6 +8,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\Site\CreateSiteAction;
 use Capell\Admin\Filament\Concerns\ApplySearchRelationsTable;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Sites\Widgets\ListSiteAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -28,6 +29,7 @@ class ListSites extends ListRecords
 {
     use ApplySearchRelationsTable;
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
 
     /** @return class-string<SiteResource> */
     #[Override]

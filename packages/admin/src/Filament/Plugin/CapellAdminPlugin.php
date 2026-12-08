@@ -64,6 +64,7 @@ use Filament\Pages\Page as FilamentPage;
 use Filament\Pages\SettingsPage as FilamentSettingsPage;
 use Filament\Panel;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
@@ -191,6 +192,7 @@ class CapellAdminPlugin implements Plugin
         });
 
         $this->configureCreateActions();
+        $this->configureFormSections();
     }
 
     public function discoverConfigurators(string $in, string $for): static
@@ -699,6 +701,19 @@ class CapellAdminPlugin implements Plugin
             $sortDirection = $direction === 'asc' ? 'asc' : 'desc';
 
             return $query->orderBy($model->qualifyColumn($column), $sortDirection);
+        });
+    }
+
+    /**
+     * Sections take the full width of the form they sit in. A section placed in a
+     * multi-column grid otherwise shrinks to one column, which squeezes its fields.
+     * A section that should share a row sets its own column span, which still wins.
+     * Not applied when embedded, so a host panel's own forms keep their layout.
+     */
+    private function configureFormSections(): void
+    {
+        Section::configureUsing(function (Section $section): void {
+            $section->columnSpanFull();
         });
     }
 
