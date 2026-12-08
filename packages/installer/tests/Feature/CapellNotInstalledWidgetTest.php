@@ -14,6 +14,7 @@ use Capell\Installer\Filament\Pages\InstallProgressPage;
 use Capell\Installer\Filament\Widgets\CapellNotInstalledFilamentWidget;
 use Capell\Installer\Livewire\InstallerWarning;
 use Capell\Installer\Providers\InstallerServiceProvider;
+use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
@@ -281,6 +282,24 @@ it('shows the removal command instead of a disabled button when the site cannot 
         ->assertSee(__('capell-installer::widgets.delete_installer_manual_steps'))
         ->assertDontSee(__('capell-installer::widgets.delete_installer_action'))
         ->assertDontSee('Reinstall Capell');
+});
+
+it('copies the removal command on a plain-HTTP host, where the browser has no Clipboard API', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    config(['capell.server_side_tooling' => false]);
+    Livewire::withoutLazyLoading();
+
+    $button = ClipboardScriptRunner::element(Livewire::test(InstallerWarning::class)->html(), '//*[@data-command]');
+
+    $outcome = ClipboardScriptRunner::run($button->getAttribute('x-on:click'), 'missing', [
+        '$el' => ['dataset' => ['command' => $button->getAttribute('data-command')]],
+        'copied' => false,
+    ]);
+
+    expect($outcome['error'])->toBeNull()
+        ->and($outcome['execCommand'])->toBe([['command' => 'copy', 'value' => 'composer remove capell-app/installer', 'selected' => true]])
+        ->and($outcome['scope']['copied'])->toBeTrue();
 });
 
 it('asks a non-global user to fetch a global administrator instead of showing a disabled button', function (): void {
