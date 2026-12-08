@@ -751,7 +751,7 @@ it('offers the logo retry only once a logo upload has failed, never after a setu
 /** Whether the last step's row shows as done in the rendered page. */
 function tryItRowDone(string $html, string $row): ?bool
 {
-    if (preg_match('/data-try-it-row="' . preg_quote($row, '/') . '" data-done="(true|false)"/', $html, $match) !== 1) {
+    if (preg_match('/data-try-it-row="' . preg_quote($row, '/') . '"\s+data-done="(true|false)"/', $html, $match) !== 1) {
         return null;
     }
 
