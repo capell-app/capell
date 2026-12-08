@@ -9,7 +9,8 @@ declare(strict_types=1);
  *
  * Only the default UserAccess implementation and the User model traits
  * themselves may call these methods. `$role->` and `$package->` calls are on
- * Spatie's Role model and on package data, not on a user.
+ * Spatie's Role model and on package data, not on a user. Nullsafe calls,
+ * property chains and array elements are caught as well.
  */
 it('keeps role method calls on the user model inside UserAccess and the user traits', function (): void {
     $packagesPath = dirname(__DIR__, 3);
@@ -18,7 +19,7 @@ it('keeps role method calls on the user model inside UserAccess and the user tra
         'core/src/Models/Concerns/HasSitePermissions.php',
         'admin/src/Models/Concerns/HasImpersonation.php',
     ];
-    $pattern = '/(?<receiver>\$\w+|\))\s*->\s*(?<method>isGlobalAdmin|hasRole|hasAnyRole|hasAllRoles|assignRole|removeRole|syncRoles|hasPermissionTo|getRoleNames|getAllPermissions|assignRoleForSite|assignGlobalRole|getRolesForSite|checkPermissionTo|getAssignedSiteIds|getAllAssignedSiteIds|hasPermissionForSite|hasRoleForSite|hasGlobalRole|removeRoleForSite)\s*\(/';
+    $pattern = '/(?<receiver>\$?\w+|\)|\])\s*\??->\s*(?<method>isGlobalAdmin|hasRole|hasAnyRole|hasAllRoles|hasExactRoles|assignRole|removeRole|syncRoles|getRoleNames|hasPermissionTo|hasAnyPermission|hasAllPermissions|checkPermissionTo|givePermissionTo|revokePermissionTo|syncPermissions|getPermissionNames|getAllPermissions|assignRoleForSite|assignGlobalRole|removeRoleForSite|getRolesForSite|hasRoleForSite|hasPermissionForSite|hasGlobalRole|getAssignedSiteIds|getAllAssignedSiteIds)\s*\(/';
     $nonUserReceivers = ['$role', '$package'];
     $violations = [];
 

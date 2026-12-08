@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
+use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Role;
 
 final class CreateAdditionalInstallUsersAction
@@ -91,19 +92,19 @@ final class CreateAdditionalInstallUsersAction
         if ($this->isGlobalSuperAdminRole($userData->roleName)) {
             resolve(UserAccess::class)->assignGlobally(
                 $user,
-                PermissionTeamContext::run(null, fn (): \Spatie\Permission\Contracts\Role => Role::findOrCreate($userData->roleName, 'web')),
+                PermissionTeamContext::run(null, fn (): RoleContract => Role::findOrCreate($userData->roleName, 'web')),
             );
 
             return;
         }
 
-        if (! $site instanceof Site || ! method_exists($user, 'assignRoleForSite')) {
+        if (! $site instanceof Site || ! resolve(UserAccess::class)->managesRoles($user)) {
             $reporter->report(sprintf('→ Role %s could not be assigned to %s automatically because no site-scoped permission support is available.', $userData->roleName, $userData->email));
 
             return;
         }
 
-        $role = PermissionTeamContext::run($site->getKey(), fn (): \Spatie\Permission\Contracts\Role => Role::findOrCreate($userData->roleName, 'web'));
+        $role = PermissionTeamContext::run($site->getKey(), fn (): RoleContract => Role::findOrCreate($userData->roleName, 'web'));
         resolve(UserAccess::class)->assignOnSite($user, $site, $role);
     }
 

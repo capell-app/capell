@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Installer\Filament\Pages;
 
 use BackedEnum;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Data\Patching\PatchFilePreviewData;
 use Capell\Core\Support\Patching\Patch;
 use Capell\Core\Support\Patching\PatchStatus;
@@ -59,9 +60,7 @@ class InstallGuidePage extends Page
             return false;
         }
 
-        config('capell.roles.super_admin', 'super_admin');
-
-        return method_exists($user, 'hasRole') && SiteAccess::forActor($user)->isGlobal();
+        return resolve(UserAccess::class)->managesRoles($user) && SiteAccess::forActor($user)->isGlobal();
     }
 
     #[Override]

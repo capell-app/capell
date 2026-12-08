@@ -14,6 +14,7 @@ use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Exceptions\QueueConnectionNotReadyException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Security\LockdownStore;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -21,6 +22,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Livewire\Component;
 use Throwable;
@@ -228,6 +230,20 @@ class AdminTools extends Component
 
     private function isGlobalAdministrator(Authenticatable $user): bool
     {
-        return resolve(UserAccess::class)->isGlobalAdministrator($user);
+        $access = resolve(UserAccess::class);
+        $configured = config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
+        $role = is_string($configured) && $configured !== '' ? $configured : 'super_admin';
+
+        // Ask for the configured role by name first, so a remapped super-admin
+        // role is honoured even when the User model decides isGlobalAdmin() itself.
+        if ($access->managesRoles($user)) {
+            return PermissionTeamContext::run(
+                null,
+                fn (): bool => $access->holdsAnyRole($user, $role),
+                $user instanceof Model ? $user : null,
+            );
+        }
+
+        return $access->isGlobalAdministrator($user);
     }
 }

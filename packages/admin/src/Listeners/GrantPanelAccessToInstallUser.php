@@ -6,6 +6,7 @@ namespace Capell\Admin\Listeners;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Users\GrantPanelAccessAction;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Events\InstallUserCreated;
 use Illuminate\Database\Eloquent\Model;
 
@@ -20,7 +21,7 @@ final class GrantPanelAccessToInstallUser
     {
         $user = $event->user;
 
-        if (! $user instanceof Model || ! method_exists($user, 'assignRole') || ! method_exists($user, 'hasRole')) {
+        if (! $user instanceof Model || ! resolve(UserAccess::class)->managesRoles($user)) {
             return;
         }
 
