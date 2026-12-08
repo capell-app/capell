@@ -67,6 +67,10 @@ ln -sfn ../../../sibling-tools node_modules/@capell-app/sibling-tools
 ln -sfn acorn node_modules/acorn/acorn
 ln -sfn "$FIXTURE_ELSEWHERE" node_modules/acorn/outside
 ln -sfn ../@capell-app/sibling-tools node_modules/.bin/sibling-tools
+# Like npm, record what was installed; FIXTURE_NPM_BROKEN leaves the tree stale.
+if [ -f package-lock.json ] && [ -z "${FIXTURE_NPM_BROKEN:-}" ]; then
+    cp package-lock.json node_modules/.package-lock.json
+fi
 NPM
 chmod +x "$fixture/stubs/npm"
 # A cp that refuses copy-on-write clones forces the fallback path on any host.
@@ -133,37 +137,78 @@ test "$(readlink node_modules/@capell-app/sibling-tools)" = "$(cd "$fixture/sibl
 echo 'PASS non-clone fallback re-points linked sibling packages'
 # A primary whose node_modules/ predates the branch's package-lock.json (a lock bump merged
 # and the primary never re-installed, found 2026-12-08) clones a stale tree that the
-# pre-commit hook refuses. The script must run npm ci in the worktree instead.
-cd "$fixture/primary"
-cat > node_modules/.package-lock.json <<'JSON'
-{"packages":{"node_modules/cross-spawn":{"version":"7.0.6","resolved":"https://registry.example/cross-spawn-7.0.6.tgz","integrity":"sha512-old"}}}
-JSON
-git worktree add -q "$fixture/nested/stale" -b fixture-stale
-cd "$fixture/nested/stale"
-cat > package-lock.json <<'JSON'
-{"packages":{"node_modules/cross-spawn":{"version":"7.1.2","resolved":"https://registry.example/cross-spawn-7.1.2.tgz","integrity":"sha512-new"}}}
-JSON
-: > "$FIXTURE_NPM_LOG"
-stale_output=$(bash "$script" --host-only 2>&1)
-grep -qx 'ci' "$FIXTURE_NPM_LOG"
+# pre-commit hook refuses. The script must run npm ci in the worktree, never the primary.
 if cp -Rc "$fixture/primary/node_modules" "$fixture/clone-probe" 2>/dev/null; then
+    cd "$fixture/primary"
+    old_lock='{"packages":{"":{"name":"fixture"},"node_modules/cross-spawn":{"version":"7.0.6","resolved":"https://registry.example/cross-spawn-7.0.6.tgz","integrity":"sha512-old"}}}'
+    new_lock='{"packages":{"":{"name":"fixture"},"node_modules/cross-spawn":{"version":"7.1.2","resolved":"https://registry.example/cross-spawn-7.1.2.tgz","integrity":"sha512-new"}}}'
+    printf '%s\n' "$old_lock" > node_modules/.package-lock.json
+    primary_installed=$(shasum -a 256 node_modules/.package-lock.json)
+    git worktree add -q "$fixture/nested/stale" -b fixture-stale
+    cd "$fixture/nested/stale"
+    printf '%s\n' "$new_lock" > package-lock.json
+    : > "$FIXTURE_NPM_LOG"
+    stale_output=$(bash "$script" 2>&1)
+    grep -qx 'ci' "$FIXTURE_NPM_LOG"
     grep -q 'Cloned node_modules/ is stale: node_modules/cross-spawn differs from package-lock.json' <<<"$stale_output"
+    grep -q "OK: node_modules/ matches this branch's package-lock.json." <<<"$stale_output"
+    test "$primary_installed" = "$(cd "$fixture/primary" && shasum -a 256 node_modules/.package-lock.json)"
+    echo 'PASS a stale cloned node_modules/ is reinstalled in the worktree only'
+    # A clone that already matches the lock must not pay for a reinstall.
+    cd "$fixture/primary"
+    git worktree add -q "$fixture/nested/current" -b fixture-current
+    cd "$fixture/nested/current"
+    printf '%s\n' "$old_lock" > package-lock.json
+    : > "$FIXTURE_NPM_LOG"
+    current_output=$(bash "$script" 2>&1)
+    if grep -qx 'ci' "$FIXTURE_NPM_LOG" || grep -q 'is stale' <<<"$current_output"; then
+        echo "FAIL a matching node_modules/ was reported stale" >&2
+        exit 1
+    fi
+    echo 'PASS a matching cloned node_modules/ is kept without npm ci'
+    # Re-running with --force after the branch's lock moves on refreshes the worktree's own copy.
+    printf '%s\n' "$new_lock" > package-lock.json
+    : > "$FIXTURE_NPM_LOG"
+    force_output=$(bash "$script" --force 2>&1)
+    grep -qx 'ci' "$FIXTURE_NPM_LOG"
+    grep -q 'Existing node_modules/ is stale: node_modules/cross-spawn differs' <<<"$force_output"
+    echo 'PASS an existing stale node_modules/ is reinstalled on --force'
+    # An install that still leaves node_modules/ stale must fail setup, not carry on.
+    printf '%s\n' "$old_lock" > package-lock.json
+    : > "$FIXTURE_NPM_LOG"
+    if broken_output=$(FIXTURE_NPM_BROKEN=1 bash "$script" --force 2>&1); then
+        echo "FAIL setup succeeded although npm ci left node_modules/ stale" >&2
+        exit 1
+    fi
+    grep -q "FAILED: node_modules/ still differs from this branch's package-lock.json after 'npm ci' (node_modules/cross-spawn)" <<<"$broken_output"
+    echo 'PASS a reinstall that leaves node_modules/ stale fails setup'
+    # A node_modules/ symlink from an older setup is never reinstalled: npm ci would empty its target.
+    rm -rf node_modules
+    ln -s "$fixture/primary/node_modules" node_modules
+    : > "$FIXTURE_NPM_LOG"
+    bash "$script" --force >/dev/null 2>&1
+    if grep -qx 'ci' "$FIXTURE_NPM_LOG"; then
+        echo "FAIL npm ci ran through a symlinked node_modules/" >&2
+        exit 1
+    fi
+    test "$primary_installed" = "$(cd "$fixture/primary" && shasum -a 256 node_modules/.package-lock.json)"
+    echo 'PASS a symlinked node_modules/ is left alone'
 fi
-echo 'PASS a stale cloned node_modules/ is reinstalled in the worktree'
-# The helper agrees when the installed tree matches, and treats an entry the lock lacks as a mismatch.
+# The helper applies the pre-commit rule in both directions.
 helper="$(dirname "$script")/node-modules-matches-lock.py"
-cp package-lock.json node_modules/.package-lock.json
+lock_case="$fixture/lock-case"
+mkdir -p "$lock_case/node_modules"
+cd "$lock_case"
+printf '%s\n' '{"packages":{"":{"name":"fixture"},"node_modules/a":{"version":"1.0.0"},"node_modules/other-os":{"version":"1.0.0","optional":true}}}' > package-lock.json
+printf '%s\n' '{"packages":{"node_modules/a":{"version":"1.0.0"}}}' > node_modules/.package-lock.json
 python3 "$helper" .
-python3 - <<'PYTHON'
-import json
-p=json.load(open('node_modules/.package-lock.json'))
-p['packages']['node_modules/extra']={'version':'1.0.0'}
-json.dump(p,open('node_modules/.package-lock.json','w'))
-PYTHON
-if python3 "$helper" .; then
-    echo "FAIL an installed entry missing from the lock was not reported" >&2
-    exit 1
-fi
+printf '%s\n' '{"packages":{"node_modules/a":{"version":"1.0.0"},"node_modules/extra":{"version":"1.0.0"}}}' > node_modules/.package-lock.json
+test "$(python3 "$helper" . || true)" = 'node_modules/extra'
+printf '%s\n' '{"packages":{"":{"name":"fixture"},"node_modules/a":{"version":"1.0.0"},"node_modules/added":{"version":"2.0.0"}}}' > package-lock.json
+printf '%s\n' '{"packages":{"node_modules/a":{"version":"1.0.0"}}}' > node_modules/.package-lock.json
+test "$(python3 "$helper" . || true)" = 'node_modules/added'
+rm node_modules/.package-lock.json
+test "$(python3 "$helper" . || true)" = 'node_modules/.package-lock.json (missing)'
 echo 'PASS the lock comparison matches the pre-commit rule'
 # A branch whose composer.lock differs from the cloned vendor/ gets its own install,
 # so the first commit is not refused by the pre-commit lock check.

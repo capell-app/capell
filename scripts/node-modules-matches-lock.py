@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Exit 0 when node_modules/.package-lock.json agrees with package-lock.json, 1 when it does not.
+"""Exit 0 when node_modules/ agrees with package-lock.json, 1 when it does not.
 
 The rule is the one scripts/hooks/pre-commit.py applies before a commit: every installed
-entry must exist in the lock with the same version, resolved, integrity and link. Prints
-the first differing entry. Exits 0 when either file is absent, since there is nothing to compare.
+entry in node_modules/.package-lock.json must exist in the lock with the same version,
+resolved, integrity and link, and the hook's `npm ls` refuses a locked package that is not
+installed. Optional packages are skipped in that second direction, because npm leaves out
+the ones built for other platforms. Prints the first differing entry. Exits 0 when there
+is no package-lock.json or no node_modules/, since there is nothing to compare.
 """
 import json
 import sys
@@ -15,11 +18,20 @@ FIELDS = ('version', 'resolved', 'integrity', 'link')
 def first_mismatch(root: Path):
     lock = root / 'package-lock.json'
     installed = root / 'node_modules' / '.package-lock.json'
-    if not lock.is_file() or not installed.is_file():
+    if not lock.is_file() or not (root / 'node_modules').is_dir():
         return None
-    expected = json.loads(lock.read_text())['packages']
-    for name, package in json.loads(installed.read_text())['packages'].items():
+    if not installed.is_file():
+        return 'node_modules/.package-lock.json (missing)'
+    try:
+        expected = json.loads(lock.read_text())['packages']
+        actual = json.loads(installed.read_text())['packages']
+    except (ValueError, KeyError, TypeError):
+        return 'package-lock.json or node_modules/.package-lock.json (unreadable)'
+    for name, package in actual.items():
         if name not in expected or any(package.get(f) != expected[name].get(f) for f in FIELDS):
+            return name
+    for name, package in expected.items():
+        if name and name not in actual and not package.get('optional'):
             return name
     return None
 
