@@ -24,7 +24,10 @@ skip=",${SKIP:-},"
 for id in detect-private-key donotcommit pre-push-phpstan; do
     case "$skip" in *",$id,"*) continue ;; esac
     printf 'ran %s\n' "$id" >> "$EVENTS"
-    if [ "$id" = pre-push-phpstan ]; then printf 'pest: %s\n' "$(cat vendor/bin/pest 2> /dev/null || echo missing)" >> "$EVENTS"; fi
+    if [ "$id" = pre-push-phpstan ]; then
+        printf 'pest: %s\n' "$(cat vendor/bin/pest 2> /dev/null || echo missing)" >> "$EVENTS"
+        if [ -L vendor ]; then printf 'vendor is a link\n' >> "$EVENTS"; fi
+    fi
     # Stands for a deferred check queued for a heavy slot: it waits while a block file names the head it checks.
     if [ "$id" = pre-push-phpstan ] && head=$(git rev-parse HEAD 2>/dev/null) && [ -e "$BLOCK_DIR/$head" ]; then
         printf 'waiting %s\n' "$head" >> "$EVENTS"
@@ -47,6 +50,7 @@ case "$1" in
     dump-autoload) printf 'composer dump-autoload\n' >> "$EVENTS"; exit 0 ;;
     install)
         printf 'composer install\n' >> "$EVENTS"
+        if [ -n "${COMPOSER_SLEEP:-}" ]; then sleep "$COMPOSER_SLEEP"; fi
         if [ "${COMPOSER_FAIL:-0}" = 1 ]; then echo 'Your requirements could not be resolved to an installable set of packages.' >&2; exit 2; fi
         python3 - <<'PYTHON'
 import hashlib, json, os
@@ -202,6 +206,7 @@ deferred "$light"
 grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks did not run in a checkout with no vendor/'; }
 grep -qx 'heavy run -w 1 core-deferred-vendor -- .*composer install --no-interaction --no-scripts --prefer-dist' "$EVENTS" || fail 'composer install did not run under heavy at weight 1'
 grep -qx "pest: installed for $first_hash" "$EVENTS" || fail 'the slow checks did not see vendor/bin/pest'
+! grep -qx 'vendor is a link' "$EVENTS" || fail 'the snapshot vendor/ is a symlink'
 grep -q "for $light: exit 0" "$GH_EVENTS" || fail 'the deferred result was not posted as a pass'
 ! grep -q "for $light did not run" "$GH_EVENTS" || fail 'a provided vendor/ was still reported as not run'
 cmp -s "$cache/$first_hash/composer.lock" "$repo/composer.lock" || fail 'the installed vendor/ was not cached under its lock hash'
@@ -209,6 +214,13 @@ cmp -s "$cache/$first_hash/composer.lock" "$repo/composer.lock" || fail 'the ins
 [ -z "$(find "$cache" -maxdepth 1 -name '.*' ! -name . )" ] || fail 'a staging directory was left in the cache'
 
 # The same lock again: the cached vendor/ is cloned (with its autoloader regenerated) and composer install does not run.
+# The cache is pruned on the way: leftovers of killed jobs older than an hour go, entries beyond four go, least
+# recently used first, and the entry in use always stays.
+aged() { python3 -c 'import os, sys, time; t = time.time() - float(sys.argv[2]); os.utime(sys.argv[1], (t, t))' "$1" "$2"; }
+mkdir -p "$cache/.killed-staging/vendor" "$cache/.fresh-staging/vendor"
+aged "$cache/.killed-staging" 7200
+for n in 1 2 3 4 5; do mkdir -p "$cache/old$n/vendor"; aged "$cache/old$n" $((n * 86400)); done
+aged "$cache/$first_hash" $((6 * 86400))
 : > "$EVENTS"
 again=$(commit again)
 push feature/turbo 2> /dev/null
@@ -217,6 +229,11 @@ grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks 
 ! grep -q 'composer install' "$EVENTS" || fail 'a cached vendor/ for the same lock was installed again'
 grep -qx 'composer dump-autoload' "$EVENTS" || fail 'the cloned vendor/ kept the autoloader of another commit'
 grep -qx "pest: installed for $first_hash" "$EVENTS" || fail 'the cached vendor/ was not used'
+[ ! -e "$cache/.killed-staging" ] || fail 'a staging directory left by a killed job was not pruned'
+[ -d "$cache/.fresh-staging" ] || fail 'a staging directory still in use was pruned'
+[ -d "$cache/$first_hash" ] || fail 'the cache entry in use was pruned'
+[ -d "$cache/old1" ] && [ -d "$cache/old3" ] && [ ! -e "$cache/old4" ] && [ ! -e "$cache/old5" ] || { ls -a "$cache" >&2; fail 'the cache was not capped at four entries, least recently used first'; }
+rm -rf "$cache/.fresh-staging" "$cache"/old?
 
 # A cache entry for a different lock hash is never used: a new lock installs its own vendor/.
 : > "$EVENTS"
@@ -250,6 +267,15 @@ grep -q "^pr comment 7 .*for $broken did not run: no vendor/ for this composer.l
 ! grep -q "for $broken: exit" "$GH_EVENTS" || fail 'a failed install posted a pass or failure'
 ! grep -qx 'ran pre-push-phpstan' "$EVENTS" || fail 'the slow checks ran without a vendor/'
 
+# A composer install that times out is the machine, not the commit: also "did not run", never a failure.
+lock_for slow > "$repo/composer.lock"
+slow=$(commit slow)
+COMPOSER_SLEEP=5 CAPELL_TEST_VENDOR_INSTALL_TIMEOUT_SECONDS=1 push feature/turbo 2> /dev/null
+deferred "$slow"
+grep -qx 'EXIT=75' "$job_log" || { cat "$job_log" >&2; fail 'a composer install timeout was not reported as not run'; }
+grep -q "^pr comment 7 .*for $slow did not run: no vendor/ for this composer.lock (composer install .* did not finish" "$GH_EVENTS" || fail 'the timeout was not posted as not run'
+! grep -q "for $slow: exit" "$GH_EVENTS" || fail 'a composer install timeout posted a pass or failure'
+
 # A light worktree whose lock matches the primary checkout's installed vendor/ clones the primary's, read-only.
 lock_for primary > "$repo/composer.lock"
 commit 'primary lock' > /dev/null
@@ -270,8 +296,36 @@ grep -qx 'pest: primary pest' "$EVENTS" || fail "the primary checkout's matching
 ! grep -q 'composer install' "$EVENTS" || fail 'composer install ran although the primary vendor/ matched'
 [ ! -e "$light_tree/vendor" ] || fail 'the deferred checks wrote a vendor/ into the light worktree'
 [ "$(find "$repo/vendor" -type f -exec shasum {} + | sort)" = "$primary_before" ] || fail "the primary checkout's vendor/ changed"
+primary_hash=$(hash_of "$repo/composer.lock")
+[ ! -e "$cache/$primary_hash" ] || fail "a copy of the primary checkout's vendor/ was cached"
+
+# A symlinked vendor/ is never a source, in the primary checkout or in the cache: cloning the link would make
+# dump-autoload write through it into another tree.
+light_push() { # message: pushes a new commit from the light worktree and waits for its job
+    printf '%s\n' "$1" >> "$light_tree/changed.txt"
+    git -C "$light_tree" commit -qam "$1"
+    light_sha=$(git -C "$light_tree" rev-parse HEAD)
+    : > "$EVENTS"
+    git -C "$light_tree" -c core.hooksPath="$scratch/hooks" push -q origin feature/light 2> /dev/null
+    job_log="$HOME/.local/state/turbo-push/feature%2Flight-$light_sha.log"
+    wait_for '^EXIT=' "$job_log" || fail "the deferred job for $1 did not finish"
+    grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail "the deferred checks for $1 did not pass"; }
+}
+mv "$repo/vendor" "$scratch/shared-vendor"
+ln -s "$scratch/shared-vendor" "$repo/vendor"
+light_push 'linked primary'
+grep -qx 'composer install' "$EVENTS" || fail "a symlinked primary vendor/ was used"
+grep -qx "pest: installed for $primary_hash" "$EVENTS" || fail 'the install for a linked primary did not reach the checks'
+! grep -qx 'vendor is a link' "$EVENTS" || fail 'the snapshot vendor/ is a symlink'
+[ "$(find "$scratch/shared-vendor" -type f -exec shasum {} + | sort | sed "s#$scratch/shared-vendor#$repo/vendor#")" = "$primary_before" ] || fail 'a linked vendor/ was written to'
+rm -rf "$cache/$primary_hash/vendor"
+ln -s "$scratch/shared-vendor" "$cache/$primary_hash/vendor"
+light_push 'linked cache'
+grep -qx 'composer install' "$EVENTS" || fail 'a cache entry whose vendor/ is a symlink was used'
+! grep -qx 'vendor is a link' "$EVENTS" || fail 'the snapshot vendor/ is a symlink'
+[ ! -L "$cache/$primary_hash/vendor" ] || fail 'the linked cache entry was kept'
 git -C "$repo" worktree remove --force "$light_tree"
-rm -rf "$repo/vendor"
+rm -rf "$repo/vendor" "$scratch/shared-vendor"
 git -C "$repo" rm -q composer.json composer.lock
 git -C "$repo" commit -qm 'no composer'
 
