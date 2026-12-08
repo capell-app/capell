@@ -4,17 +4,22 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Pages;
 
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Core\Actions\FirstRun\AttachGuidedSetupLogoAction;
 use Capell\Core\Actions\FirstRun\BuildGuidedSetupSpecAction;
+use Capell\Core\Actions\FirstRun\CloseGuidedSetupTryItAction;
 use Capell\Core\Actions\FirstRun\CompleteGuidedSetupAction;
 use Capell\Core\Actions\FirstRun\PublishGuidedSetupSiteAction;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
+use Capell\Core\Actions\FirstRun\ResolveGuidedSetupTryItStateAction;
 use Capell\Core\Actions\FirstRun\SkipGuidedSetupAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Contracts\Publishing\AuthorizesPublicationTransition;
 use Capell\Core\Data\FirstRun\GuidedSetupInputData;
 use Capell\Core\Data\FirstRun\GuidedSetupStateData;
+use Capell\Core\Data\FirstRun\GuidedSetupTryItStateData;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
 use Capell\Core\Data\SiteSpec\SiteSpecPresetData;
 use Capell\Core\Enums\Publishing\PublicationTransition;
@@ -55,7 +60,9 @@ use Throwable;
 /**
  * The first screen a new administrator sees: four short steps that turn an empty site into a
  * private set of draft pages. It only gathers answers; the pages are written by the SiteSpec
- * apply path in Core, and nothing is public until the person chooses to publish.
+ * apply path in Core, and nothing is public until the person chooses to publish. The last step
+ * has them publish, change a line and bring the earlier version back, so they see page history
+ * working before they leave.
  */
 class GuidedSetup extends FilamentPage
 {
@@ -115,7 +122,10 @@ class GuidedSetup extends FilamentPage
 
         // Still reachable after the pages are created, until they are published, so the person can finish,
         // and after publishing while the logo setup held back is still waiting to be added.
-        $site = self::editableSite() ?? ResolveGuidedSetupStateAction::make()->awaitingPublication($actor) ?? self::siteWithPendingLogo();
+        $site = self::editableSite()
+            ?? ResolveGuidedSetupStateAction::make()->awaitingPublication($actor)
+            ?? ResolveGuidedSetupStateAction::make()->awaitingTryIt($actor)
+            ?? self::siteWithPendingLogo();
 
         return $site instanceof Site && SiteResource::canEdit($site);
     }
@@ -190,9 +200,17 @@ class GuidedSetup extends FilamentPage
 
         $actor = auth()->user();
         $awaiting = ! self::editableSite() instanceof Site && $actor !== null ? ResolveGuidedSetupStateAction::make()->awaitingPublication($actor) : null;
-        $pendingLogo = ! self::editableSite() instanceof Site && ! $awaiting instanceof Site ? self::siteWithPendingLogo() : null;
-        $site = self::editableSite() ?? $awaiting ?? $pendingLogo ?? abort(403);
+        $tryIt = ! self::editableSite() instanceof Site && ! $awaiting instanceof Site && $actor !== null ? ResolveGuidedSetupStateAction::make()->awaitingTryIt($actor) : null;
+        $pendingLogo = ! self::editableSite() instanceof Site && ! $awaiting instanceof Site && ! $tryIt instanceof Site ? self::siteWithPendingLogo() : null;
+        $site = self::editableSite() ?? $awaiting ?? $tryIt ?? $pendingLogo ?? abort(403);
         $this->siteId = (int) $site->getKey();
+
+        if ($tryIt instanceof Site) {
+            // Published, with the last step still open: carry on from where the person left it.
+            $this->finish($site);
+            $this->sitePublished = true;
+            $this->logoPending = AttachGuidedSetupLogoAction::pending($site);
+        }
 
         if ($pendingLogo instanceof Site) {
             // Published, but the logo could not be added: offer to add it again.
@@ -348,6 +366,31 @@ class GuidedSetup extends FilamentPage
         }
 
         $this->finish($site);
+    }
+
+    /** How far the person has got through the last step, read from the page's history. */
+    public function tryItState(): GuidedSetupTryItStateData
+    {
+        return ResolveGuidedSetupTryItStateAction::run($this->site(), auth()->user());
+    }
+
+    /** Finishing is allowed once every row is done; the button says so until then. */
+    public function finishTryIt(): void
+    {
+        abort_unless($this->created && $this->sitePublished && $this->tryItState()->complete(), 403);
+
+        CloseGuidedSetupTryItAction::run($this->site());
+        Notification::make()->success()->title((string) __('capell-admin::setup.try_it_finished'))->send();
+        $this->redirect(CapellDashboard::getUrl(), navigate: false);
+    }
+
+    /** Closes the last step without finishing it; the dashboard checklist keeps the restore task open. */
+    public function skipTryIt(): void
+    {
+        abort_unless($this->created && $this->sitePublished, 403);
+
+        CloseGuidedSetupTryItAction::run($this->site());
+        $this->redirect(CapellDashboard::getUrl(), navigate: false);
     }
 
     public function skip(): void
@@ -589,6 +632,34 @@ class GuidedSetup extends FilamentPage
                 ->color('gray')
                 ->visible(fn (): bool => ! $this->created)
                 ->action(fn () => $this->skip()),
+        ];
+    }
+
+    /**
+     * Everything the view shows, worked out once per render so the Blade template runs no queries:
+     * the last step's rows once pages exist.
+     *
+     * @return array<string, mixed>
+     */
+    #[Override]
+    protected function getViewData(): array
+    {
+        return ['tryIt' => $this->created ? $this->tryItViewData() : null];
+    }
+
+    /** @return array{state: GuidedSetupTryItStateData, editUrl: string|null, historyUrl: string|null, pageName: string} */
+    private function tryItViewData(): array
+    {
+        $site = $this->site();
+        $page = ResolveGuidedSetupTryItStateAction::page($site);
+        $editUrl = $page instanceof Page && PageResource::canEdit($page) ? GetEditPageResourceUrlAction::run($page) : null;
+        $name = $page instanceof Page ? trim((string) $page->name) : '';
+
+        return [
+            'state' => ResolveGuidedSetupTryItStateAction::run($site, auth()->user(), $page),
+            'editUrl' => $editUrl,
+            'historyUrl' => $editUrl === null ? null : $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION,
+            'pageName' => $name !== '' ? $name : (string) __('capell-admin::setup.try_it_page_fallback'),
         ];
     }
 

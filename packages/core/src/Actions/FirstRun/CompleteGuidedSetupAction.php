@@ -56,6 +56,7 @@ final class CompleteGuidedSetupAction
             // Re-read after the apply, which writes its own meta, so nothing recorded alongside is lost.
             $fresh = Site::query()->whereKey($locked->getKey())->firstOrFail();
             $meta = is_array($fresh->meta) ? $fresh->meta : [];
+            $drafts = $this->createdDrafts($spec, $fresh);
             $meta['guided_setup'] = [
                 ...(array) data_get($meta, 'guided_setup', []),
                 'preset_key' => $input->presetKey,
@@ -67,7 +68,9 @@ final class CompleteGuidedSetupAction
                 'logo' => GuidedSetupLogo::path($logo) !== null ? $logo : null,
                 // Publish works from what was created, whatever happens to the preset afterwards.
                 'spec' => $spec->toArray(),
-                'page_uuids' => $this->createdDrafts($spec, $fresh),
+                'page_uuids' => $drafts,
+                // The page the last step asks the person to change and restore.
+                'try_it_page_uuid' => $this->tryItPageUuid($fresh),
                 'completed_at' => now()->toIso8601String(),
             ];
             $fresh->forceFill(['meta' => $meta])->save();
@@ -79,6 +82,13 @@ final class CompleteGuidedSetupAction
         resolve(GuidedSetupStateMemo::class)->flush();
 
         return $plan;
+    }
+
+    private function tryItPageUuid(Site $site): ?string
+    {
+        $home = Page::query()->where('site_id', $site->getKey())->homePage()->orderBy('id')->first();
+
+        return $home instanceof Page ? (string) $home->uuid : null;
     }
 
     /**

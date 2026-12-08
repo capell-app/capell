@@ -14,6 +14,34 @@ On a new site that nobody has set up yet, Capell offers **Set up your site**. Sa
 
 ![The guided setup page](../images/generated/admin/action-guided-setup.png)
 
+### Publish, change a line and bring it back
+
+Once the pages exist, setup's last step lists three things to do. Each one ticks itself when it is done.
+
+1. **Publish**: **Publish site** puts the pages you have not touched live together. **Write your own home page** stays beside it if you would rather start the home page yourself.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-created-dark.png"><img src="../images/generated/admin/guided-setup-last-step-created.png" alt="The last step of guided setup straight after the pages are created, with Publish site as the only action"></picture>
+
+[Light](../images/generated/admin/guided-setup-last-step-created.png) · [Dark](../images/generated/admin/guided-setup-last-step-created-dark.png)
+
+2. **Change a line on the page**: opens the page editor in a new tab. Change the title or one sentence and select **Save changes**. This becomes available once the site is published, so the change is one visitors would see.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-published-dark.png"><img src="../images/generated/admin/guided-setup-last-step-published.png" alt="The last step after publishing, with changing a line next and restoring still waiting"></picture>
+
+[Light](../images/generated/admin/guided-setup-last-step-published.png) · [Dark](../images/generated/admin/guided-setup-last-step-published-dark.png)
+
+3. **Restore the earlier version**: opens **Version history** for the same page. Choose the version from before your change and restore it.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-edited-dark.png"><img src="../images/generated/admin/guided-setup-last-step-edited.png" alt="The last step after a line has been changed, with restoring the earlier version next"></picture>
+
+[Light](../images/generated/admin/guided-setup-last-step-edited.png) · [Dark](../images/generated/admin/guided-setup-last-step-edited-dark.png)
+
+**Finish** becomes available once all three are done. **Skip for now** closes the step; the dashboard checklist then keeps **See an earlier version come back** open until you have restored a version.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-restored-dark.png"><img src="../images/generated/admin/guided-setup-last-step-restored.png" alt="The last step with every row done and Finish available"></picture>
+
+[Light](../images/generated/admin/guided-setup-last-step-restored.png) · [Dark](../images/generated/admin/guided-setup-last-step-restored-dark.png)
+
 ## Start from Pages
 
 Open **Pages** from the sidebar. Pages are the main routable content records in Capell: they belong to a [Site](../reference/glossary.md#editing-terms), can sit inside a page tree, and publish to frontend URLs.
