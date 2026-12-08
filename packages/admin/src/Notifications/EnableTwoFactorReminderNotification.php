@@ -24,7 +24,9 @@ final class EnableTwoFactorReminderNotification extends Notification implements 
     public function __construct(
         private readonly string $requesterName,
         private readonly string $siteName,
-        private readonly string $settingsUrl,
+        private readonly string $url,
+        /** False when the panel has no profile page: the link then only signs the person in. */
+        private readonly bool $linksToProfile,
     ) {}
 
     /**
@@ -45,7 +47,12 @@ final class EnableTwoFactorReminderNotification extends Notification implements 
                 'site' => $this->siteName,
             ]))
             ->line((string) __('capell-admin::users_list.two_factor_reminder.mail.why'))
-            ->action((string) __('capell-admin::users_list.two_factor_reminder.mail.action'), $this->settingsUrl);
+            ->line((string) __($this->linksToProfile
+                ? 'capell-admin::users_list.two_factor_reminder.mail.how_profile'
+                : 'capell-admin::users_list.two_factor_reminder.mail.how_sign_in'))
+            ->action((string) __($this->linksToProfile
+                ? 'capell-admin::users_list.two_factor_reminder.mail.action_profile'
+                : 'capell-admin::users_list.two_factor_reminder.mail.action_sign_in'), $this->url);
     }
 
     public function failed(?Throwable $exception): void

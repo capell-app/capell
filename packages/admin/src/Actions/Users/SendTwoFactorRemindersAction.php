@@ -17,8 +17,9 @@ use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * Queues a request to turn on two-factor sign-in for each chosen person who
- * has not done so. People who already use it, who have not accepted their
- * invitation yet, or who have no email address are skipped and counted.
+ * can sign in to the admin and has not turned it on. People who already use
+ * it are counted apart; people still to accept an invitation, people with no
+ * admin access and accounts with no email address are skipped.
  */
 final class SendTwoFactorRemindersAction
 {
@@ -28,13 +29,16 @@ final class SendTwoFactorRemindersAction
     /**
      * @param  iterable<Model>  $users
      */
-    public function handle(iterable $users, Authenticatable $requester, string $settingsUrl): TwoFactorReminderResultData
+    public function handle(iterable $users, Authenticatable $requester, string $url, bool $linksToProfile): TwoFactorReminderResultData
     {
         $pendingEmails = UserListState::pendingInvitationEmails();
+        $adminAccessIds = null;
+        $adminAccessRead = false;
         $notification = new EnableTwoFactorReminderNotification(
             requesterName: (string) ($requester instanceof Model ? $requester->getAttribute('name') : ''),
             siteName: (string) config('app.name'),
-            settingsUrl: $settingsUrl,
+            url: $url,
+            linksToProfile: $linksToProfile,
         );
 
         $sent = 0;
@@ -48,10 +52,15 @@ final class SendTwoFactorRemindersAction
                 continue;
             }
 
+            if (! $adminAccessRead) {
+                $adminAccessIds = UserListState::adminAccessUserIds($user);
+                $adminAccessRead = true;
+            }
+
             if (
                 ! in_array(RoutesNotifications::class, class_uses_recursive($user), true)
                 || blank($user->getAttribute('email'))
-                || UserListState::statusFor($user, $pendingEmails) === UserAccountStatus::Invited
+                || UserListState::statusFor($user, $pendingEmails, $adminAccessIds) !== UserAccountStatus::Active
             ) {
                 $skipped++;
 

@@ -13,7 +13,7 @@ final class TwoFactorReminderResultData extends Data
         public readonly int $sent,
         /** People who already sign in with two-factor. */
         public readonly int $alreadyOn,
-        /** People still to accept an invitation, or with no email address. */
+        /** People still to accept an invitation, with no admin access, or with no email address. */
         public readonly int $skipped,
     ) {}
 }

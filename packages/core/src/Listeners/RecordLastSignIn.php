@@ -7,6 +7,7 @@ namespace Capell\Core\Listeners;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Database\Eloquent\Model;
+use Throwable;
 
 /** Records when a person last signed in, for the Users list. */
 final readonly class RecordLastSignIn
@@ -25,10 +26,18 @@ final readonly class RecordLastSignIn
 
         $now = now();
 
-        // Through the base query, so signing in neither fires model events nor touches updated_at.
-        $user->newQuery()->toBase()
-            ->where($user->getKeyName(), $user->getKey())
-            ->update([self::COLUMN => $now]);
+        // Best effort: the time is only shown on the Users list, so a failed write must never
+        // stop the person signing in.
+        try {
+            // Through the base query, so signing in neither fires model events nor touches updated_at.
+            $user->newQuery()->toBase()
+                ->where($user->getKeyName(), $user->getKey())
+                ->update([self::COLUMN => $now]);
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            return;
+        }
 
         $user->setAttribute(self::COLUMN, $now);
         $user->syncOriginalAttribute(self::COLUMN);

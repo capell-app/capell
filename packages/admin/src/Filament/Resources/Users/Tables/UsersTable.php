@@ -56,8 +56,9 @@ class UsersTable implements TableConfigurator
         $userModel = self::userModel($table);
         $tracksTwoFactor = $userModel instanceof Model && UserListState::twoFactorColumn($userModel) !== null;
         $tracksLastSignIn = $userModel instanceof Model && UserListState::tracksLastSignIn($userModel);
-        // Read once per render so the status column costs one query, not one per row.
+        // Read once per render so the status column costs two queries, not two per row.
         $pendingEmails = null;
+        $adminAccessIds = false;
 
         return $table
             ->columns([
@@ -81,10 +82,14 @@ class UsersTable implements TableConfigurator
                     ->toggleable(),
                 TextColumn::make('account_status')
                     ->label(__('capell-admin::users_list.columns.status'))
-                    ->state(function (Model $record) use (&$pendingEmails): string {
+                    ->state(function (Model $record) use (&$pendingEmails, &$adminAccessIds): string {
                         $pendingEmails ??= UserListState::pendingInvitationEmails();
 
-                        return UserListState::statusFor($record, $pendingEmails)->value;
+                        if ($adminAccessIds === false) {
+                            $adminAccessIds = UserListState::adminAccessUserIds($record);
+                        }
+
+                        return UserListState::statusFor($record, $pendingEmails, $adminAccessIds)->value;
                     })
                     ->formatStateUsing(fn (string $state): string => UserAccountStatus::from($state)->label())
                     ->color(fn (string $state): string => UserAccountStatus::from($state)->color())
@@ -264,10 +269,13 @@ class UsersTable implements TableConfigurator
 
                 abort_unless($actor instanceof Authenticatable, 403);
 
+                $profileUrl = Filament::getProfileUrl();
+
                 $result = SendTwoFactorRemindersAction::run(
                     $records,
                     $actor,
-                    Filament::getProfileUrl() ?? Filament::getUrl() ?? url('/'),
+                    $profileUrl ?? Filament::getLoginUrl() ?? Filament::getUrl() ?? url('/'),
+                    linksToProfile: $profileUrl !== null,
                 );
 
                 Notification::make()

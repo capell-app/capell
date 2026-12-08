@@ -9,17 +9,17 @@ use Capell\Admin\Enums\UserAccountStatus;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Listeners\RecordLastSignIn;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
 /**
  * The account facts the Users list shows and filters by: invitation status,
- * whether two-factor sign-in is on, and the last sign-in. Each fact has a
- * query form for tiles and filters and a per-record form for the columns, so
- * a tile count always matches the rows its filter shows.
+ * admin access, whether two-factor sign-in is on, and the last sign-in. Each
+ * fact has a query form for tiles and filters and a per-record form for the
+ * columns, so a tile count always matches the rows its filter shows.
  */
 final class UserListState
 {
@@ -44,11 +44,11 @@ final class UserListState
     /** The installation-wide role with this name, used by the role filter. */
     public static function globalRoleId(string $name): int|string|null
     {
-        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+        $role = new Role;
         $query = Role::query()->where('name', $name);
 
-        if (Schema::hasColumn((new Role)->getTable(), $team)) {
-            $query->whereNull($team);
+        if (self::columnExists($role->getConnectionName(), $role->getTable(), self::teamColumn())) {
+            $query->whereNull(self::teamColumn());
         }
 
         $id = $query->value('id');
@@ -77,8 +77,9 @@ final class UserListState
      */
     public static function whereStatus(Builder $query, UserAccountStatus $status): Builder
     {
+        $model = $query->getModel();
         $invitations = self::invitationTable();
-        $email = $query->getModel()->qualifyColumn('email');
+        $email = $model->qualifyColumn('email');
 
         if ($status === UserAccountStatus::Invited) {
             return $invitations === null
@@ -87,41 +88,40 @@ final class UserListState
         }
 
         if ($invitations !== null) {
-            $query->whereNotIn($email, DB::table($invitations)->select('email'));
+            // NOT IN never matches a NULL email, so name that case or those accounts drop out.
+            $query->where(fn (Builder $users): Builder => $users
+                ->whereNull($email)
+                ->orWhereNotIn($email, DB::table($invitations)->select('email')));
         }
 
-        if (! self::tracksAdminAccess($query->getModel())) {
+        $adminAccess = self::adminAccessUserIdsQuery($model);
+
+        if (! $adminAccess instanceof QueryBuilder) {
             return $status === UserAccountStatus::Active ? $query : $query->whereRaw('1 = 0');
         }
 
-        $roles = (string) config('permission.table_names.roles', 'roles');
-        $constraint = fn (Builder $role): Builder => $role->whereIn($roles . '.name', self::adminAccessRoleNames());
-
         return $status === UserAccountStatus::Active
-            ? $query->whereHas('roles', $constraint)
-            : $query->whereDoesntHave('roles', $constraint);
+            ? $query->whereIn($model->getQualifiedKeyName(), $adminAccess)
+            : $query->whereNotIn($model->getQualifiedKeyName(), $adminAccess);
     }
 
     /**
      * @param  array<string, true>  $pendingEmails  from pendingInvitationEmails()
+     * @param  array<string, true>|null  $adminAccessIds  from adminAccessUserIds(); null when admin access is not tracked
      */
-    public static function statusFor(Model $user, array $pendingEmails): UserAccountStatus
+    public static function statusFor(Model $user, array $pendingEmails, ?array $adminAccessIds): UserAccountStatus
     {
         if (isset($pendingEmails[mb_strtolower((string) $user->getAttribute('email'))])) {
             return UserAccountStatus::Invited;
         }
 
-        if (! self::tracksAdminAccess($user)) {
+        if ($adminAccessIds === null) {
             return UserAccountStatus::Active;
         }
 
-        $user->loadMissing('roles');
-        $roles = $user->getRelation('roles');
-        $names = $roles instanceof Collection ? $roles->pluck('name')->all() : [];
-
-        return array_intersect($names, self::adminAccessRoleNames()) === []
-            ? UserAccountStatus::NoAdminAccess
-            : UserAccountStatus::Active;
+        return isset($adminAccessIds[(string) $user->getKey()])
+            ? UserAccountStatus::Active
+            : UserAccountStatus::NoAdminAccess;
     }
 
     /**
@@ -146,6 +146,32 @@ final class UserListState
         }
 
         return $emails;
+    }
+
+    /**
+     * Keys of every account holding an installation-wide role that opens the
+     * admin, read once per list render or bulk action. Null when Capell cannot
+     * tell admin access from roles.
+     *
+     * @return array<string, true>|null
+     */
+    public static function adminAccessUserIds(Model $model): ?array
+    {
+        $query = self::adminAccessUserIdsQuery($model);
+
+        if (! $query instanceof QueryBuilder) {
+            return null;
+        }
+
+        $ids = [];
+
+        foreach ($query->pluck('model_id') as $id) {
+            if (is_int($id) || is_string($id)) {
+                $ids[(string) $id] = true;
+            }
+        }
+
+        return $ids;
     }
 
     /** The users column holding the two-factor secret, or null when the host stores none. */
@@ -193,28 +219,61 @@ final class UserListState
 
     public static function hasColumn(Model $user, string $column): bool
     {
-        return Schema::connection($user->getConnectionName())->hasColumn($user->getTable(), $column);
+        return self::columnExists($user->getConnectionName(), $user->getTable(), $column);
     }
 
     /**
-     * An embedded install leaves admin access to the host, so Capell cannot
-     * tell from roles who may sign in; every accepted account counts as active.
+     * Answered once per request: the list and the bulk action ask for every
+     * row, and Laravel does not cache schema lookups.
      */
-    private static function tracksAdminAccess(Model $user): bool
+    private static function columnExists(?string $connection, string $table, string $column): bool
     {
-        return ! InstallMode::isEmbedded() && method_exists($user, 'roles');
+        return once(static fn (): bool => Schema::connection($connection)->hasColumn($table, $column));
     }
 
-    /** @return list<string> */
-    private static function adminAccessRoleNames(): array
+    /**
+     * Account keys holding the panel user or super admin role installation-wide.
+     * Read from the role pivot directly, because Spatie's roles relation only
+     * shows the selected site's roles when site roles are on, and both of these
+     * roles are always held account-wide.
+     */
+    private static function adminAccessUserIdsQuery(Model $model): ?QueryBuilder
     {
-        return array_values(array_unique([Utils::getPanelUserRoleName(), self::superAdminRoleName()]));
+        // An embedded install leaves admin access to the host.
+        if (InstallMode::isEmbedded() || ! method_exists($model, 'roles')) {
+            return null;
+        }
+
+        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
+        $roles = (string) config('permission.table_names.roles', 'roles');
+        $connection = $model->getConnectionName();
+
+        if (! once(static fn (): bool => Schema::connection($connection)->hasTable($pivot))) {
+            return null;
+        }
+
+        $query = DB::connection($connection)->table($pivot)
+            ->join($roles, $roles . '.id', '=', $pivot . '.role_id')
+            ->whereIn($pivot . '.model_type', array_values(array_unique([$model::class, $model->getMorphClass()])))
+            ->whereIn($roles . '.name', array_values(array_unique([Utils::getPanelUserRoleName(), self::superAdminRoleName()])))
+            ->select($pivot . '.model_id');
+
+        if (self::columnExists($connection, $pivot, self::teamColumn())) {
+            $query->whereNull($pivot . '.' . self::teamColumn());
+        }
+
+        return $query;
+    }
+
+    private static function teamColumn(): string
+    {
+        return (string) config('permission.column_names.team_foreign_key', 'team_id');
     }
 
     private static function invitationTable(): ?string
     {
         $table = InvitationPasswordBroker::table();
 
-        return Schema::hasTable($table) ? $table : null;
+        return once(static fn (): bool => Schema::hasTable($table)) ? $table : null;
     }
 }
