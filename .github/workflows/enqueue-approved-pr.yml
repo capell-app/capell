@@ -15,6 +15,10 @@ on:
         converted_to_draft,
       ]
     branches: [main]
+  # A finished Test All run is the moment a waiting pull request may have become ready.
+  workflow_run:
+    workflows: [Test All]
+    types: [completed]
   workflow_dispatch:
     inputs:
       pr_number:
@@ -28,6 +32,8 @@ on:
 permissions:
   contents: read
   pull-requests: read
+  checks: read
+  issues: write
 
 concurrency:
   group: auto-merge-${{ github.event.pull_request.number || inputs.pr_number || 'sweep' }}
@@ -77,6 +83,38 @@ jobs:
               core.info('No open ready-to-merge pull requests.');
               return;
             }
+            const globToRegExp = glob => new RegExp('^' + glob
+              .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+              .replace(/\*\*\//g, '\u0000').replace(/\*\*/g, '\u0001').replace(/\*/g, '[^/]*')
+              .replace(/\u0000/g, '(?:.*/)?').replace(/\u0001/g, '.*') + '$');
+            // Test All only runs for the paths its pull_request trigger lists, so only those need the gate.
+            const gatePaths = async pr => {
+              const { data } = await github.rest.repos.getContent({
+                ...context.repo, path: '.github/workflows/test-full.yml', ref: pr.base.ref,
+              });
+              const text = Buffer.from(data.content, 'base64').toString('utf8');
+              const block = text.split('paths:')[1]?.split(/^\s*workflow_call:/m)[0] ?? '';
+              return [...block.matchAll(/^\s+- '([^']+)'\s*$/gm)].map(match => globToRegExp(match[1]));
+            };
+            const fastGate = async pr => {
+              const patterns = await gatePaths(pr);
+              const files = await github.paginate(github.rest.pulls.listFiles, {
+                ...context.repo, pull_number: pr.number, per_page: 100,
+              });
+              if (!files.some(file => patterns.some(pattern => pattern.test(file.filename)))) {
+                return { ok: true };
+              }
+              const runs = (await github.paginate(github.rest.checks.listForRef, {
+                ...context.repo, ref: pr.head.sha, per_page: 100,
+              })).filter(run => run.name.startsWith('Fast PR gate / Test'));
+              if (!runs.length) {
+                return { ok: false, reason: `Fast PR gate has no run on head ${pr.head.sha.slice(0, 9)}.` };
+              }
+              const bad = runs.filter(run => run.conclusion !== 'success');
+              return bad.length
+                ? { ok: false, reason: `Fast PR gate is ${bad[0].conclusion ?? 'still running'} on head ${pr.head.sha.slice(0, 9)}.` }
+                : { ok: true };
+            };
             for (const number of numbers) {
               const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
               const labels = pr.labels.map(label => label.name);
@@ -108,6 +146,23 @@ jobs:
               }
               if (autoMergeRequest || mergeQueueEntry) {
                 core.info(`PR #${number} is already set to merge${mergeQueueEntry ? ' and is in the merge queue' : ''}.`);
+                continue;
+              }
+              // The queue is the last safety net, not the first: a head whose Fast PR gate was
+              // skipped (a draft push cancelled the run) or cancelled has no test evidence.
+              const gate = await fastGate(pr);
+              if (!gate.ok) {
+                core.notice(`PR #${number} is not enqueued: ${gate.reason}`);
+                const marker = `<!-- fast-gate:${pr.head.sha} -->`;
+                const comments = await github.paginate(github.rest.issues.listComments, {
+                  ...context.repo, issue_number: number, per_page: 100,
+                });
+                if (!comments.some(comment => comment.body?.includes(marker))) {
+                  await github.rest.issues.createComment({
+                    ...context.repo, issue_number: number,
+                    body: `${marker}\nNot enqueued yet: ${gate.reason} The next sweep or finished Test All run enqueues it once the gate passes on this head.`,
+                  });
+                }
                 continue;
               }
               try {
