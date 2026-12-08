@@ -96,6 +96,7 @@ use Capell\Core\Contracts\Marketplace\ExtensionEntitlements;
 use Capell\Core\Contracts\Media\MediaUploadConfigurationFactory;
 use Capell\Core\Contracts\Media\MediaUploadMetadataResolver;
 use Capell\Core\Contracts\Metrics\MetricScopeAuthorizer;
+use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\Privacy\ConsentDecisionLookup;
 use Capell\Core\Contracts\Privacy\ConsentDecisionProvider;
@@ -116,6 +117,7 @@ use Capell\Core\Data\Runtime\RuntimeRoleSelectionData;
 use Capell\Core\Enums\AssetComponentEnum;
 use Capell\Core\Enums\AssetEnum;
 use Capell\Core\Enums\ComponentTypeEnum;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\LivewirePageComponentEnum;
 use Capell\Core\Enums\RenderableTypeEnum;
 use Capell\Core\Events\DatabaseSchemaChanged;
@@ -263,7 +265,10 @@ use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\ExtensionQuarantineGate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
+use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
+use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\GlobalAdminRequestState;
+use Capell\Core\Support\Permissions\NoRoleTemplatePermissions;
 use Capell\Core\Support\Permissions\TraitUserAccess;
 use Capell\Core\Support\Plugins\PluginPackagesFetcher;
 use Capell\Core\Support\Presentation\PresentationPresetRegistry;
@@ -474,6 +479,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ->registerMorphMap()
             ->registerPageVariationMorphAliases()
             ->registerGatePolicyGuesser()
+            ->registerEmbeddedAbilityGate()
             ->registerTranslationEvents()
             ->bootEventSourcing();
     }
@@ -776,6 +782,15 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         return $this;
     }
 
+    private function registerEmbeddedAbilityGate(): self
+    {
+        if (InstallMode::isEmbedded()) {
+            EmbeddedAbilityGate::register(Gate::getFacadeRoot());
+        }
+
+        return $this;
+    }
+
     private function registerMacros(): self
     {
         SchemaBlueprint::mixin(new BlueprintMacros);
@@ -794,7 +809,10 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(BackendResolver::class);
         $this->app->singleton(MediaCompositionGuidanceRegistry::class);
         $this->app->bindIf(AdminPanelUrlResolver::class, UnavailableAdminPanelUrlResolver::class);
-        $this->app->bindIf(UserAccess::class, TraitUserAccess::class);
+        $this->app->bindIf(RoleTemplatePermissions::class, NoRoleTemplatePermissions::class);
+        $this->app->bindIf(UserAccess::class, static fn (Application $app): UserAccess => InstallMode::isEmbedded()
+            ? $app->make(EmbeddedUserAccess::class)
+            : $app->make(TraitUserAccess::class));
         $this->app->bindIf(ExtensionEntitlements::class, NullExtensionEntitlements::class);
         $this->app->singletonIf(CommercialCatalogueStore::class);
         $this->app->singletonIf(SignedPackageLicenceManifest::class);

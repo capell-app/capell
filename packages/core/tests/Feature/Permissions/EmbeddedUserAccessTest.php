@@ -1,0 +1,212 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Models\RoleAssignment;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
+use Capell\Core\Support\Permissions\EmbeddedUserAccess;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
+use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Permissions\TraitUserAccess;
+use Capell\Tests\Fixtures\Models\User;
+use Illuminate\Auth\Access\Gate as AccessGate;
+use Illuminate\Contracts\Auth\Access\Gate;
+use Pest\Expectation;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+beforeEach(function (): void {
+    config(['capell.install.mode' => 'embedded']);
+
+    app()->instance(RoleTemplatePermissions::class, new class implements RoleTemplatePermissions
+    {
+        public function permissionsFor(RoleTemplate $template): array
+        {
+            return match ($template) {
+                RoleTemplate::Editor => ['Update:Page'],
+                RoleTemplate::Publisher => ['Update:Page', 'Publish:Page'],
+                RoleTemplate::SiteAdmin => ['Update:Page', 'Publish:Page', 'Update:Site'],
+                RoleTemplate::Developer => ['Update:Page', 'Publish:Page', 'Update:Site', 'Update:Blueprint'],
+            };
+        }
+
+        public function declaredPermissions(): array
+        {
+            return ['Update:Page', 'Publish:Page', 'Update:Site', 'Update:Blueprint', 'impersonate_users'];
+        }
+    });
+});
+
+afterEach(function (): void {
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
+    config(['capell.install.mode' => 'standalone']);
+});
+
+function embeddedAccess(): UserAccess
+{
+    return resolve(UserAccess::class);
+}
+
+function hostUser(): User
+{
+    return User::query()->create(['name' => 'Host user', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
+}
+
+function onSite(?Site $site, Closure $check): mixed
+{
+    return PermissionTeamContext::run($site?->getKey(), $check);
+}
+
+it('answers from the embedded store only when the install mode is embedded', function (): void {
+    expect(resolve(UserAccess::class))->toBeInstanceOf(EmbeddedUserAccess::class);
+
+    config(['capell.install.mode' => 'standalone']);
+
+    expect(resolve(UserAccess::class))->toBeInstanceOf(TraitUserAccess::class);
+});
+
+it('gives a user with no assignment no Capell role, permission or site', function (): void {
+    $site = Site::factory()->create();
+    $user = hostUser();
+
+    onSite($site, function () use ($user): void {
+        expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse()
+            ->and(embeddedAccess()->roleNames($user))->toBe([])
+            ->and(embeddedAccess()->permissionNames($user))->toBe([])
+            ->and(embeddedAccess()->assignedSiteIds($user)->all())->toBe([])
+            ->and(embeddedAccess()->isGlobalAdministrator($user))->toBeFalse();
+    });
+});
+
+it('ignores roles and permissions the host gave the user in its own Spatie tables', function (): void {
+    $site = Site::factory()->create();
+    $user = hostUser();
+    $hostRole = Role::findOrCreate('host-manager', 'web');
+    $hostRole->givePermissionTo(Permission::findOrCreate('Update:Page', 'web'));
+
+    $user->assignRole($hostRole);
+    $user->assignRole(Role::findOrCreate('super_admin', 'web'));
+
+    onSite($site, function () use ($user): void {
+        expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse()
+            ->and(embeddedAccess()->holdsAnyRole($user, ['host-manager', 'super_admin']))->toBeFalse()
+            ->and(embeddedAccess()->isGlobalAdministrator($user))->toBeFalse()
+            ->and(SiteAccess::forActor($user)->canSiteId((int) PermissionTeamContext::activeTeamId()))->toBeFalse();
+    });
+});
+
+it('grants a template only on the site it was given on', function (): void {
+    $siteA = Site::factory()->create();
+    $siteB = Site::factory()->create();
+    $user = hostUser();
+    embeddedAccess()->assignOnSite($user, $siteA, RoleTemplate::Editor->value);
+
+    onSite($siteA, function () use ($user, $siteA): void {
+        expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeTrue()
+            ->and(embeddedAccess()->hasPermission($user, 'Publish:Page'))->toBeFalse()
+            ->and(embeddedAccess()->holdsAnyRole($user, 'editor'))->toBeTrue()
+            ->and(embeddedAccess()->assignedSiteIds($user)->all())->toBe([(int) $siteA->getKey()])
+            ->and(SiteAccess::forActor($user)->can($siteA))->toBeTrue();
+    });
+
+    onSite($siteB, function () use ($user, $siteB): void {
+        expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse()
+            ->and(embeddedAccess()->roleNames($user))->toBe([])
+            ->and(SiteAccess::forActor($user)->can($siteB))->toBeFalse();
+    });
+
+    onSite(null, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse());
+
+    expect(embeddedAccess()->assignedSiteIds($user, acrossAllSites: true)->all())->toBe([(int) $siteA->getKey()]);
+});
+
+it('grants a template given without a site on every site', function (): void {
+    $siteA = Site::factory()->create();
+    $siteB = Site::factory()->create();
+    $user = hostUser();
+    embeddedAccess()->assignGlobally($user, RoleTemplate::SiteAdmin->value);
+
+    foreach ([$siteA, $siteB] as $site) {
+        onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Site'))->toBeTrue()
+            ->and(embeddedAccess()->hasPermission($user, 'Update:Blueprint'))->toBeFalse()
+            ->and(SiteAccess::forActor($user)->can($site))->toBeTrue());
+    }
+
+    expect(embeddedAccess()->assignedSiteIds($user, acrossAllSites: true)->sort()->values()->all())
+        ->toBe(Site::query()->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
+});
+
+it('never makes anyone a global administrator, even a developer on every site', function (): void {
+    $user = hostUser();
+    embeddedAccess()->assignGlobally($user, RoleTemplate::Developer->value);
+
+    expect(embeddedAccess()->isGlobalAdministrator($user))->toBeFalse()
+        ->and(SiteAccess::forActor($user)->isGlobal())->toBeFalse();
+});
+
+it("does not share one user's assignment with another user", function (): void {
+    $site = Site::factory()->create();
+    $editor = hostUser();
+    $other = hostUser();
+    embeddedAccess()->assignOnSite($editor, $site, RoleTemplate::Publisher->value);
+
+    onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($other, 'Update:Page'))->toBeFalse());
+});
+
+it('refuses a role that is not a Capell role template and stores nothing', function (string $role): void {
+    $user = hostUser();
+
+    expect(fn () => embeddedAccess()->assignGlobally($user, $role))->toThrow(InvalidArgumentException::class)
+        ->and(RoleAssignment::query()->count())->toBe(0);
+})->with(['super_admin', 'admin', 'host-manager']);
+
+it('takes a template away again', function (): void {
+    $site = Site::factory()->create();
+    $user = hostUser();
+    $access = resolve(EmbeddedUserAccess::class);
+    $access->assignOnSite($user, $site, RoleTemplate::Editor->value);
+    $access->assignOnSite($user, $site, RoleTemplate::Editor->value);
+
+    expect(RoleAssignment::query()->count())->toBe(1);
+
+    $access->revoke($user, RoleTemplate::Editor, $site);
+
+    onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse());
+});
+
+it('answers Capell abilities through the Gate and leaves host abilities to the host', function (): void {
+    $site = Site::factory()->create();
+    $gate = new AccessGate(app(), fn (): null => null);
+    app()->instance(Gate::class, $gate);
+    $gate->define('host.reports', fn (): bool => true);
+    // A host gate that would hand out a Capell ability to everyone.
+    $gate->define('Publish:Page', fn (): bool => true);
+    EmbeddedAbilityGate::register($gate);
+
+    $editor = hostUser();
+    $stranger = hostUser();
+    embeddedAccess()->assignOnSite($editor, $site, RoleTemplate::Editor->value);
+
+    onSite($site, function () use ($gate, $editor, $stranger): void {
+        expect($gate->forUser($editor)->allows('Update:Page'))->toBeTrue()
+            ->and($gate->forUser($editor)->allows('Publish:Page'))->toBeFalse()
+            ->and($gate->forUser($stranger)->allows('Update:Page'))->toBeFalse()
+            ->and($gate->forUser($stranger)->allows('impersonate_users'))->toBeFalse()
+            ->and($gate->forUser($stranger)->allows('host.reports'))->toBeTrue()
+            ->and($gate->forUser($editor)->allows('host.reports'))->toBeTrue();
+    });
+});
+
+it('leaves every ability to the host when the install is standalone', function (): void {
+    $gate = new AccessGate(app(), fn (): null => null);
+    $gate->define('Publish:Page', fn (): bool => true);
+    EmbeddedAbilityGate::register($gate);
+    config(['capell.install.mode' => 'standalone']);
+
+    expect($gate->forUser(hostUser())->allows('Publish:Page'))->toBeTrue();
+});

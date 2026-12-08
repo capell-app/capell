@@ -13,6 +13,7 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Core\Actions\Permissions\ResolveDeclaredPermissionsAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Permissions\PermissionSetData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Filament\Facades\Filament;
 use Filament\Widgets\WidgetConfiguration;
@@ -27,6 +28,11 @@ class SyncCapellPermissionsAction
 
     public function handle(PermissionSyncMode $mode = PermissionSyncMode::Install): void
     {
+        // An embedded install answers Capell permissions from role templates and never writes the host's roles or permissions.
+        if (InstallMode::isEmbedded()) {
+            return;
+        }
+
         $declared = ResolveDeclaredPermissionsAction::run();
         $declaredKeys = array_values(array_unique(array_merge(...array_map(
             static fn (PermissionSetData $set): array => $set->keys(),

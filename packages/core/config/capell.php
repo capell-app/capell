@@ -476,6 +476,11 @@ return [
     ],
 
     'install' => [
+        // "standalone" gives Capell its own admin panel and Spatie role tables. "embedded" adds
+        // Capell to a panel the host already runs and keeps Capell's role templates in its own
+        // capell_role_assignments table, leaving the host's roles and permission tables untouched.
+        'mode' => env('CAPELL_INSTALL_MODE', 'standalone'),
+
         'debug' => (bool) env('CAPELL_INSTALL_DEBUG', env('CAPELL_INSTALL_DEBUG_PACKAGE_SELECTION', false)),
         'debug_package_selection' => (bool) env('CAPELL_INSTALL_DEBUG_PACKAGE_SELECTION', env('CAPELL_INSTALL_DEBUG', false)),
         'welcome_routes_web_path' => env('CAPELL_INSTALL_WELCOME_ROUTES_WEB_PATH', base_path('routes/web.php')),

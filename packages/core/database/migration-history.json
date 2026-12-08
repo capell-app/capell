@@ -224,6 +224,14 @@
             "ea1963f58924914117f6c229ed5b2f208515864799f9cfc90b214befac046fd8"
         ]
     },
+    "create_capell_role_assignments_table": {
+        "names": [
+            "2026_12_08_000010_create_capell_role_assignments_table"
+        ],
+        "sha256": [
+            "99811b6813dc3598a8d351c59381380d2afa0348a6a7dec954e29975de5eb48c"
+        ]
+    },
     "create_capell_security_remediation_approvals_table": {
         "names": [
             "2026_11_02_000002_create_capell_security_remediation_approvals_table"
