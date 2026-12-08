@@ -46,6 +46,7 @@ use Capell\Admin\Support\Loader\SiteLoader;
 use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
+use Capell\Admin\Support\Schemas\SectionNesting;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
@@ -708,12 +709,16 @@ class CapellAdminPlugin implements Plugin
      * Sections take the full width of the form they sit in. A section placed in a
      * multi-column grid otherwise shrinks to one column, which squeezes its fields.
      * A section that should share a row sets its own column span, which still wins.
+     * A section inside another card (a section, tabs, a wizard or a repeater item)
+     * drops its own card, so the form never shows cards inside cards.
      * Not applied when embedded, so a host panel's own forms keep their layout.
      */
     private function configureFormSections(): void
     {
         Section::configureUsing(function (Section $section): void {
-            $section->columnSpanFull();
+            $section
+                ->columnSpanFull()
+                ->contained(static fn (Section $component): bool => ! SectionNesting::sitsInsideCard($component));
         });
     }
 

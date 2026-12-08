@@ -151,6 +151,7 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                 SettingsSchema::make(
                     $schema,
                     LanguagesSchema::make(),
+                    withOrderAndStatus: false,
                 ),
             );
     }
@@ -199,6 +200,11 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     ]),
                 ...resolve(AdminSchemaExtensionPipeline::class)
                     ->siteCreateWizardComponentsForHook(Schema::make(), SiteCreateWizardHookEnum::PagesStepEnd),
+                Grid::make()
+                    ->schema([
+                        SettingsSchema::orderInput(),
+                        SettingsSchema::statusToggle(),
+                    ]),
             ]);
     }
 
