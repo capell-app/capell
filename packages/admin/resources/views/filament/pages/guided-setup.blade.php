@@ -26,7 +26,11 @@
                     'done' => $state->restored,
                     'url' => $tryIt['historyUrl'],
                     'label' => __('capell-admin::setup.try_it_restore_action'),
-                    'blocked' => ! $state->edited ? __('capell-admin::setup.try_it_restore_blocked') : null,
+                    'blocked' => match (true) {
+                        ! $tryIt['canRestore'] => __('capell-admin::setup.try_it_restore_not_allowed'),
+                        ! $state->edited => __('capell-admin::setup.try_it_restore_blocked'),
+                        default => null,
+                    },
                 ],
             ];
         @endphp
@@ -169,17 +173,167 @@
                 </x-slot>
             </x-filament::section>
         </div>
-    @elseif ($this->presets() === [])
-        <p role="note">{{ __('capell-admin::setup.no_presets') }}</p>
     @else
-        <form
-            wire:submit="createPages"
-            class="space-y-4"
+        <fieldset
+            class="capell-guided-setup-track"
+            style="display: grid; gap: 0.5rem"
         >
-            {{ $this->form }}
-            <p wire:loading wire:target="createPages" role="status">
-                {{ __('capell-admin::setup.creating') }}
-            </p>
-        </form>
+            <legend class="text-sm font-medium text-gray-950 dark:text-white">
+                {{ __('capell-admin::setup.track_question') }}
+            </legend>
+            <label style="display: flex; gap: 0.5rem; align-items: center">
+                <input
+                    type="radio"
+                    wire:model.live="track"
+                    value="business"
+                    class="fi-radio-input"
+                />
+                <span
+                    class="text-sm"
+                    >{{ __('capell-admin::setup.track_business') }}</span
+                >
+            </label>
+            <label style="display: flex; gap: 0.5rem; align-items: center">
+                <input
+                    type="radio"
+                    wire:model.live="track"
+                    value="developer"
+                    class="fi-radio-input"
+                />
+                <span
+                    class="text-sm"
+                    >{{ __('capell-admin::setup.track_developer') }}</span
+                >
+            </label>
+        </fieldset>
+
+        @if ($developer !== null)
+            @php($installed = $developer['installed'])
+            <div
+                class="capell-guided-setup-developer"
+                style="display: grid; gap: 1.5rem; max-width: 48rem"
+            >
+                <x-filament::section
+                    :heading="__('capell-admin::setup.developer_installed_heading')"
+                >
+                    <p class="text-sm">{{ __('capell-admin::setup.developer_theme', ['theme' => $installed['theme']]) }}</p>
+                    @if ($installed['packages'] !== [])
+                        <ul
+                            class="text-sm"
+                            style="margin-top: 0.5rem; list-style: disc; padding-left: 1.25rem"
+                        >
+                            @foreach ($installed['packages'] as $package)
+                                <li><code>{{ $package }}</code></li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </x-filament::section>
+
+                <x-filament::section
+                    :heading="__('capell-admin::setup.developer_paths_heading')"
+                >
+                    <dl
+                        class="text-sm"
+                        style="display: grid; gap: 0.5rem"
+                    >
+                        @foreach ($developer['paths'] as $path => $purpose)
+                            <div>
+                                <dt><code>{{ $path }}</code></dt>
+                                <dd class="text-gray-500 dark:text-gray-400">
+                                    {{ $purpose }}
+                                </dd>
+                            </div>
+                        @endforeach
+                    </dl>
+                </x-filament::section>
+
+                <x-filament::section
+                    :heading="__('capell-admin::setup.developer_commands_heading')"
+                >
+                    <ul
+                        style="display: grid; gap: 0.5rem; list-style: none; margin: 0; padding: 0"
+                    >
+                        @foreach ($developer['commands'] as $command)
+                            <li
+                                x-data="{ copied: false, command: @js($command) }"
+                                style="display: flex; gap: 0.5rem; align-items: center; justify-content: space-between"
+                            >
+                                <code
+                                    class="text-sm"
+                                    data-developer-command
+                                    >{{ $command }}</code
+                                >
+                                <x-filament::button
+                                    size="xs"
+                                    color="gray"
+                                    x-on:click="navigator.clipboard.writeText(command); copied = true; setTimeout(() => copied = false, 2000)"
+                                >
+                                    <span
+                                        x-show="! copied"
+                                        >{{ __('capell-admin::setup.developer_copy') }}</span
+                                    >
+                                    <span
+                                        x-show="copied"
+                                        x-cloak
+                                        >{{ __('capell-admin::setup.developer_copied') }}</span
+                                    >
+                                </x-filament::button>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if ($developer['importer'])
+                        <p class="text-sm text-gray-500 dark:text-gray-400" style="margin-top: 0.5rem">{{ __('capell-admin::setup.developer_import_help') }}</p>
+                    @endif
+                </x-filament::section>
+
+                <x-filament::section
+                    :heading="__('capell-admin::setup.developer_links_heading')"
+                >
+                    <ul
+                        class="text-sm"
+                        style="display: grid; gap: 0.25rem; list-style: none; margin: 0; padding: 0"
+                    >
+                        @foreach ($developer['links'] as $label => $url)
+                            <li>
+                                <x-filament::link
+                                    :href="$url"
+                                    target="_blank"
+                                    rel="noopener"
+                                    icon="heroicon-m-arrow-top-right-on-square"
+                                    icon-position="after"
+                                >
+                                    {{ $label }}
+                                </x-filament::link>
+                            </li>
+                        @endforeach
+                    </ul>
+                </x-filament::section>
+
+                <div style="display: grid; gap: 0.5rem">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ __('capell-admin::setup.developer_sample_help') }}</p>
+                    <div>
+                        <x-filament::button
+                            wire:click="createSamplePage"
+                            wire:loading.attr="disabled"
+                            wire:target="createSamplePage"
+                        >
+                            {{ __('capell-admin::setup.developer_create_sample') }}
+                        </x-filament::button>
+                    </div>
+                </div>
+            </div>
+        @elseif ($this->presets() === [])
+            <p role="note">{{ __('capell-admin::setup.no_presets') }}</p>
+        @else
+            <form
+                wire:submit="createPages"
+                class="space-y-4"
+            >
+                {{ $this->form }}
+                <p wire:loading wire:target="createPages" role="status">
+                    {{ __('capell-admin::setup.creating') }}
+                </p>
+            </form>
+        @endif
     @endif
 </x-filament-panels::page>
