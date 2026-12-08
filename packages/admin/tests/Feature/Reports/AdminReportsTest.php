@@ -174,6 +174,12 @@ it('saves a report unticked for one role from the matrix using stable report key
         'core.public_render_safety' => false,
     ])
         ->and($saved['super_admin']['core.public_render_safety'])->toBeTrue();
+
+    // Reopening the page shows the saved matrix: the editor's box for that report stays unticked.
+    $reopened = collect(Livewire::test(SettingsPage::class)->get('data.admin.report_visibility'))
+        ->firstWhere('report_key', 'core.public_render_safety');
+
+    expect($reopened['roles'][$editorIndex])->toBeFalse();
 });
 
 it('shows reports in navigation by default for eligible users', function (): void {

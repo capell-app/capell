@@ -1,7 +1,4 @@
-<div
-    class="flex flex-wrap gap-x-4 gap-y-1 text-sm"
-    data-capell-language-setup
->
+<div data-capell-language-setup>
     @if ($setup->userUrl)
         <x-filament::link :href="$setup->userUrl">
             {{ __('capell-admin::form.language_edit_preference') }}

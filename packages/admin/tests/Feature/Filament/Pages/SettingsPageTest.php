@@ -54,6 +54,13 @@ function settingsPageHeaderActionNames(SettingsPage $page): array
     return array_values($names);
 }
 
+it('refuses the settings page to a user without View:SettingsPage', function (): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsUser();
+
+    $this->get(SettingsPage::getUrl())->assertForbidden();
+});
+
 it('saves core settings via the settings page', function (): void {
     Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
     test()->actingAsAdmin();
