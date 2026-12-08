@@ -7,6 +7,7 @@ namespace Capell\Admin\Http\Agent;
 use Capell\Admin\Support\Agent\AgentAdminAuthorization;
 use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Data\Agent\AgentToolDefinitionData;
 use Capell\Core\Support\Agent\AgentSchema;
 use Filament\Facades\Filament;
@@ -77,15 +78,13 @@ final readonly class AgentAdminToolController
             return $siteId;
         }
 
-        if (method_exists($user, 'getAssignedSiteIds')) {
-            $assignedSiteIds = $user->getAssignedSiteIds();
+        $assignedSiteIds = resolve(UserAccess::class)->assignedSiteIds($user);
 
-            if ($assignedSiteIds->count() === 1) {
-                $siteId = (int) $assignedSiteIds->first();
-                $this->authorization->site($user, $siteId);
+        if ($assignedSiteIds->count() === 1) {
+            $siteId = (int) $assignedSiteIds->first();
+            $this->authorization->site($user, $siteId);
 
-                return $siteId;
-            }
+            return $siteId;
         }
 
         abort(422, __('capell-admin::agent.active_site_required'));

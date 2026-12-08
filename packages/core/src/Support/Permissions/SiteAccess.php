@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Permissions;
 
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\ContentLock;
@@ -55,9 +56,8 @@ final readonly class SiteAccess
         }
 
         $global = self::isGlobalActor($actor);
-        $siteIds = ! $global && method_exists($actor, 'getAssignedSiteIds')
-            ? ($acrossAssignedSites && method_exists($actor, 'getAllAssignedSiteIds') ? $actor->getAllAssignedSiteIds() : $actor->getAssignedSiteIds())->map(fn (mixed $id): int => (int) $id)->filter(fn (int $id): bool => $id > 0)->unique()->values()->all()
-            : [];
+        $siteIds = $global ? [] : array_values(resolve(UserAccess::class)->assignedSiteIds($actor, $acrossAssignedSites)
+            ->filter(fn (int $id): bool => $id > 0)->unique()->all());
 
         return new self(true, $global, $siteIds);
     }
@@ -283,18 +283,7 @@ final readonly class SiteAccess
 
     private static function isGlobalActor(Authenticatable $actor): bool
     {
-        if (method_exists($actor, 'isGlobalAdmin')) {
-            return $actor->isGlobalAdmin();
-        }
-
-        if (! method_exists($actor, 'hasRole')) {
-            return false;
-        }
-
-        $configured = config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
-        $role = is_string($configured) && $configured !== '' ? $configured : 'super_admin';
-
-        return PermissionTeamContext::run(null, fn (): bool => $actor->hasRole($role), $actor instanceof Model ? $actor : null);
+        return resolve(UserAccess::class)->isGlobalAdministrator($actor);
     }
 
     private function canUseOwner(?Model $owner): bool

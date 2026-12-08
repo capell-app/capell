@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Agent;
 
 use Capell\Admin\Data\Agent\AgentAdminToolInvocationData;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
@@ -97,8 +98,7 @@ final class AgentAdminAuthorization
         try {
             $this->site($user, $siteId);
 
-            return method_exists($user, 'isGlobalAdmin')
-                && $user->isGlobalAdmin();
+            return resolve(UserAccess::class)->isGlobalAdministrator($user);
         } catch (ModelNotFoundException|AuthorizationException) {
             return false;
         }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Database\Eloquent\Model;
@@ -22,11 +23,11 @@ class RedirectPolicy
 
     public function viewAny(User $user): bool
     {
-        if ($user->checkPermissionTo(self::permission('view_any', $this->subject()))) {
+        if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', $this->subject()))) {
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('view', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('view', $this->subject()));
     }
 
     public function view(User $user, PageUrl $record): bool
@@ -37,11 +38,11 @@ class RedirectPolicy
             return $ownerDecision;
         }
 
-        if ($user->checkPermissionTo(self::permission('view_any', $this->subject()))) {
+        if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', $this->subject()))) {
             return $this->canAccessRecord($user, $record);
         }
 
-        return $user->checkPermissionTo(self::permission('view', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('view', $this->subject()))
             && $this->canAccessRecord($user, $record);
     }
 
@@ -54,7 +55,7 @@ class RedirectPolicy
             return false;
         }
 
-        return $user->checkPermissionTo(self::permission('create', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('create', $this->subject()));
     }
 
     /**
@@ -72,7 +73,7 @@ class RedirectPolicy
             return $ownerDecision;
         }
 
-        return $user->checkPermissionTo(self::permission('update', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('update', $this->subject()))
             && $this->canAccessRecord($user, $record);
     }
 
@@ -84,13 +85,13 @@ class RedirectPolicy
             return $ownerDecision;
         }
 
-        return $user->checkPermissionTo(self::permission('delete', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete', $this->subject()))
             && $this->canAccessRecord($user, $record);
     }
 
     public function replicate(User $user, PageUrl $record): bool
     {
-        $canReplicate = $user->checkPermissionTo(self::permission('replicate', $this->subject()))
+        $canReplicate = resolve(UserAccess::class)->hasPermission($user, self::permission('replicate', $this->subject()))
             && $this->canAccessRecord($user, $record);
         $ownerDecision = $this->ownerAllows($user, $record, 'update');
 
@@ -105,7 +106,7 @@ class RedirectPolicy
 
     public function deleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('delete_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete_any', $this->subject()));
     }
 
     public function restore(User $user, PageUrl $record): bool
@@ -116,13 +117,13 @@ class RedirectPolicy
             return $ownerDecision;
         }
 
-        return $user->checkPermissionTo(self::permission('restore', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore', $this->subject()))
             && $this->canAccessRecord($user, $record);
     }
 
     public function restoreAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('restore_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore_any', $this->subject()));
     }
 
     public function forceDelete(User $user, PageUrl $record): bool
@@ -133,23 +134,23 @@ class RedirectPolicy
             return $ownerDecision;
         }
 
-        return $user->checkPermissionTo(self::permission('force_delete', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete', $this->subject()))
             && $this->canAccessRecord($user, $record);
     }
 
     public function forceDeleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('force_delete_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete_any', $this->subject()));
     }
 
     public function import(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('import', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('import', $this->subject()));
     }
 
     public function export(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('export', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('export', $this->subject()));
     }
 
     private function subject(): string

@@ -14,6 +14,7 @@ use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasStableDashboardOrder;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
@@ -141,8 +142,7 @@ final class AttentionWidget extends Widget implements CapellFilamentWidgetContra
         return $actor instanceof Model
             && is_string($role)
             && $role !== ''
-            && method_exists($actor, 'hasRole')
-            && $actor->hasRole($role) === true;
+            && resolve(UserAccess::class)->holdsAnyRole($actor, $role);
     }
 
     private function saveDecision(string $key, ?string $until): void

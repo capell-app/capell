@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Impersonation;
 
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -50,7 +51,7 @@ final class ImpersonationCeiling
             return false;
         }
 
-        $siteIds = array_map(intval(...), $target->getAllAssignedSiteIds()->all());
+        $siteIds = array_map(intval(...), resolve(UserAccess::class)->assignedSiteIds($target, acrossAllSites: true)->all());
 
         foreach ($siteIds as $siteId) {
             if (! $access->canSiteId($siteId)) {
@@ -128,7 +129,9 @@ final class ImpersonationCeiling
     private function permissionNames(Model $user, ?int $teamId): ?array
     {
         return PermissionTeamContext::run($teamId, function () use ($user): ?array {
-            if (! method_exists($user, 'getAllPermissions') || ! method_exists($user, 'hasRole')) {
+            $access = resolve(UserAccess::class);
+
+            if (! $user instanceof Authenticatable || ! $access->managesPermissions($user) || ! $access->managesRoles($user)) {
                 return null;
             }
 
@@ -136,30 +139,26 @@ final class ImpersonationCeiling
             // query and Capell refuses lazy loading.
             $user->load(['roles.permissions', 'permissions']);
 
-            if ($user->hasRole($this->superAdminRole())) {
+            if ($access->holdsAnyRole($user, $this->superAdminRole())) {
                 return null;
             }
 
-            $names = [];
-
-            foreach ($user->getAllPermissions() as $permission) {
-                $names[(string) $permission->name] = true;
-            }
-
-            return $names;
+            return array_fill_keys($access->permissionNames($user) ?? [], true);
         }, $user);
     }
 
     private function isSuperAdmin(Model $user): bool
     {
         return $this->superAdmins[$user->getMorphClass() . ':' . $user->getKey()] ??= PermissionTeamContext::run(null, function () use ($user): bool {
-            if (! method_exists($user, 'hasRole')) {
+            $access = resolve(UserAccess::class);
+
+            if (! $user instanceof Authenticatable || ! $access->managesRoles($user)) {
                 return false;
             }
 
             $user->load('roles');
 
-            return (bool) $user->hasRole($this->superAdminRole());
+            return $access->holdsAnyRole($user, $this->superAdminRole());
         }, $user);
     }
 

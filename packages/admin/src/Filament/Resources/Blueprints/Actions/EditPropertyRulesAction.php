@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Blueprints\Actions;
 
 use Capell\Core\Actions\Properties\UpdatePropertyDefinitionConstraintsAction;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Data\Properties\PropertyConstraintsData;
 use Capell\Core\Enums\PropertyType;
 use Capell\Core\Models\Blueprint;
@@ -107,8 +108,7 @@ final class EditPropertyRulesAction extends Action
         $user = auth()->user();
 
         return $user !== null
-            && method_exists($user, 'isGlobalAdmin')
-            && $user->isGlobalAdmin() === true
+            && resolve(UserAccess::class)->isGlobalAdministrator($user)
             && Gate::allows('update', $record);
     }
 

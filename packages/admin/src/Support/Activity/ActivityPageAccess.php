@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Activity;
 
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PageRevision;
@@ -42,7 +43,7 @@ final class ActivityPageAccess
             return $activities;
         }
 
-        if ($actor->isGlobalAdmin()) {
+        if (resolve(UserAccess::class)->isGlobalAdministrator($actor)) {
             return $activities;
         }
 

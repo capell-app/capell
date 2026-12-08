@@ -10,10 +10,10 @@ use Capell\Admin\Actions\DeactivateLockdownAction;
 use Capell\Admin\Contracts\AdminTools\AdminToolItem;
 use Capell\Admin\Enums\ListenerEnum;
 use Capell\Admin\Support\AdminTools\AdminToolRegistry;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Exceptions\QueueConnectionNotReadyException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
-use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Security\LockdownStore;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -21,7 +21,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Livewire\Component;
 use Throwable;
@@ -162,7 +161,7 @@ class AdminTools extends Component
     {
         $user = Filament::auth()->user();
 
-        return $user !== null && $this->isGlobalAdmin($user);
+        return $user !== null && $this->isGlobalAdministrator($user);
     }
 
     public function render(): View
@@ -220,26 +219,15 @@ class AdminTools extends Component
 
         throw_unless(resolve(LockdownStore::class)->canAccessAdmin($user, Filament::getCurrentOrDefaultPanel()?->getAuthGuard(), Filament::getCurrentOrDefaultPanel()?->getAuthGuard()), AuthorizationException::class);
 
-        if ($this->isGlobalAdmin($user)) {
+        if ($this->isGlobalAdministrator($user)) {
             return;
         }
 
         throw new AuthorizationException;
     }
 
-    private function isGlobalAdmin(object $user): bool
+    private function isGlobalAdministrator(Authenticatable $user): bool
     {
-        $configured = config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
-        $role = is_string($configured) && $configured !== '' ? $configured : 'super_admin';
-
-        if (method_exists($user, 'hasRole')) {
-            return PermissionTeamContext::run(
-                null,
-                fn (): bool => $user->hasRole($role),
-                $user instanceof Model ? $user : null,
-            );
-        }
-
-        return method_exists($user, 'isGlobalAdmin') && $user->isGlobalAdmin();
+        return resolve(UserAccess::class)->isGlobalAdministrator($user);
     }
 }

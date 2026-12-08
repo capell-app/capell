@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Notifications\UserInvitationNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
@@ -75,12 +76,8 @@ final class ResendUserInvitationAction
 
     private function presetFor(Authenticatable $user): ?RolePreset
     {
-        if (! method_exists($user, 'getRoleNames')) {
-            return null;
-        }
-
-        foreach ($user->getRoleNames() as $roleName) {
-            $preset = RolePreset::forRoleName((string) $roleName);
+        foreach (resolve(UserAccess::class)->roleNames($user) as $roleName) {
+            $preset = RolePreset::forRoleName($roleName);
 
             if ($preset instanceof RolePreset) {
                 return $preset;

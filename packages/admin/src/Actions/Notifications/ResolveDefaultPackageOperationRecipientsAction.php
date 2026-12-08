@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Notifications;
 
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -46,22 +48,18 @@ final class ResolveDefaultPackageOperationRecipientsAction
         }
 
         return $query->get()
-            ->filter(fn (Model $user): bool => $this->isAdminRecipient($user, $role))
+            ->filter(fn (Model $user): bool => $this->isAdminRecipient($user))
             ->values();
     }
 
     /** Whether a user is one the default recipients would include; subscribers are held to the same rule. */
     public function canReceive(Model $user): bool
     {
-        return $this->isAdminRecipient($user, config('capell.roles.super_admin', 'super_admin'));
+        return $this->isAdminRecipient($user);
     }
 
-    private function isAdminRecipient(Model $user, mixed $role): bool
+    private function isAdminRecipient(Model $user): bool
     {
-        if (method_exists($user, 'isGlobalAdmin')) {
-            return $user->isGlobalAdmin();
-        }
-
-        return method_exists($user, 'hasRole') && $user->hasRole($role);
+        return $user instanceof Authenticatable && resolve(UserAccess::class)->isGlobalAdministrator($user);
     }
 }

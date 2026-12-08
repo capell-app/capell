@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Notifications\UserInvitationNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\CanResetPassword;
@@ -47,7 +48,7 @@ final class InviteUserAction
             return false;
         }
 
-        if (method_exists($actor, 'isGlobalAdmin') && $actor->isGlobalAdmin()) {
+        if (resolve(UserAccess::class)->isGlobalAdministrator($actor)) {
             return true;
         }
 
@@ -139,7 +140,7 @@ final class InviteUserAction
             ])->save();
 
             if ($invitation->siteIds === []) {
-                $user->assignRole($role);
+                resolve(UserAccess::class)->assign($user, $role);
             } else {
                 // Given on the chosen sites only. An account-wide role would stop applying on a site
                 // where the person holds a site role, leaving them with no pages.

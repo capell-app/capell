@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Layout;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Foundation\Auth\User;
@@ -26,18 +27,18 @@ class LayoutPolicy
 
     public function viewAny(User $user): bool
     {
-        if ($user->checkPermissionTo(self::permission('view_any', $this->subject()))) {
+        if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', $this->subject()))) {
             return true;
         }
 
-        return $user->checkPermissionTo(self::permission('view', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('view', $this->subject()));
     }
 
     public function view(User $user, Layout $layout): bool
     {
         if (
-            ! $user->checkPermissionTo(self::permission('view_any', $this->subject()))
-            && ! $user->checkPermissionTo(self::permission('view', $this->subject()))
+            ! resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', $this->subject()))
+            && ! resolve(UserAccess::class)->hasPermission($user, self::permission('view', $this->subject()))
         ) {
             return false;
         }
@@ -47,12 +48,12 @@ class LayoutPolicy
 
     public function create(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('create', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('create', $this->subject()));
     }
 
     public function update(User $user, Layout $layout): bool
     {
-        return $user->checkPermissionTo(self::permission('update', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('update', $this->subject()))
             && $this->canUseLayoutSite($user, $layout);
     }
 
@@ -76,46 +77,46 @@ class LayoutPolicy
 
     public function delete(User $user, Layout $layout): bool
     {
-        return $user->checkPermissionTo(self::permission('delete', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete', $this->subject()))
             && $this->canUseLayoutSite($user, $layout);
     }
 
     public function deleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('delete_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('delete_any', $this->subject()));
     }
 
     public function restore(User $user, Layout $layout): bool
     {
-        return $user->checkPermissionTo(self::permission('restore', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore', $this->subject()))
             && $this->canUseLayoutSite($user, $layout);
     }
 
     public function restoreAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('restore_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('restore_any', $this->subject()));
     }
 
     public function forceDelete(User $user, Layout $layout): bool
     {
-        return $user->checkPermissionTo(self::permission('force_delete', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete', $this->subject()))
             && $this->canUseLayoutSite($user, $layout);
     }
 
     public function forceDeleteAny(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('force_delete_any', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete_any', $this->subject()));
     }
 
     public function replicate(User $user, Layout $layout): bool
     {
-        return $user->checkPermissionTo(self::permission('replicate', $this->subject()))
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('replicate', $this->subject()))
             && $this->canUseLayoutSite($user, $layout);
     }
 
     public function reorder(User $user): bool
     {
-        return $user->checkPermissionTo(self::permission('reorder', $this->subject()));
+        return resolve(UserAccess::class)->hasPermission($user, self::permission('reorder', $this->subject()));
     }
 
     private function subject(): string
@@ -126,7 +127,7 @@ class LayoutPolicy
     private function hasPermission(User $user, string $permission): bool
     {
         try {
-            return $user->checkPermissionTo($permission);
+            return resolve(UserAccess::class)->hasPermission($user, $permission);
         } catch (PermissionDoesNotExist) {
             return false;
         }
