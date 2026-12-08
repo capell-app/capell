@@ -6,7 +6,10 @@ use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\Actions;
@@ -219,4 +222,43 @@ it("puts each language's search and sharing fields in the SEO settings tab, not 
 
     expect(data_get($translation->meta, 'description'))->toBe('Described in the SEO tab')
         ->and(data_get($translation->meta, 'summary'))->toBe('Summarised in the SEO tab');
+});
+
+/** A page on a site in English, translated into each of the given languages. */
+function pageEditorPageIn(Language ...$languages): Page
+{
+    $site = Site::factory()->language($languages[0])->createOne();
+    $page = Page::factory()->site($site)->createOne(['name' => 'Opening times']);
+    $page->translations()->forceDelete();
+
+    foreach ($languages as $language) {
+        Translation::factory()->translatable($page)->language($language)->createOne(['title' => 'Opening times ' . $language->getKey()]);
+    }
+
+    return $page;
+}
+
+function pageEditorShowsLanguageTabs(Testable $editor): bool
+{
+    return preg_match('/id="[^"]*\.translations\.[^"]*\.tab"/', $editor->html()) === 1;
+}
+
+it('shows a single-language page as one plain section, with no language tab strip', function (): void {
+    $page = pageEditorPageIn(Language::factory()->english()->createOne());
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSeeHtml('Opening times');
+
+    expect(pageEditorShowsLanguageTabs($editor))->toBeFalse();
+});
+
+it('keeps the language tab strip when a page has more than one language', function (): void {
+    $page = pageEditorPageIn(
+        Language::factory()->english()->createOne(),
+        Language::factory()->forCountry('Cymraeg', 'cy', 'cy', 'gb-wls', 2)->createOne(),
+    );
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    expect(pageEditorShowsLanguageTabs($editor))->toBeTrue();
 });
