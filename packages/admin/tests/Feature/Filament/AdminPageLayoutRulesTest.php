@@ -90,7 +90,7 @@ it('keeps a confirm-first warning action in the More menu on Role edit', functio
         ->and($menu instanceof ActionGroup ? array_keys($menu->getFlatActions()) : [])->toContain('resetRolePermissions');
 });
 
-it('keeps the header actions working from inside the Actions menu', function (): void {
+it('keeps the header actions working from inside the More menu', function (): void {
     $site = Site::factory()->createOne();
 
     Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])

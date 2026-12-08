@@ -19,17 +19,29 @@ final class SectionNesting
 {
     public static function sitsInsideCard(Component $component): bool
     {
-        $ancestor = $component->getContainer()->getParentComponent();
+        $ancestor = self::parentOf($component);
 
         while ($ancestor instanceof Component) {
             if (self::drawsCard($ancestor)) {
                 return true;
             }
 
-            $ancestor = $ancestor->getContainer()->getParentComponent();
+            $ancestor = self::parentOf($ancestor);
         }
 
         return false;
+    }
+
+    /**
+     * A component that is not yet placed in a schema has no container, and so no parent.
+     */
+    private static function parentOf(Component $component): ?Component
+    {
+        if (! $component->hasContainer()) {
+            return null;
+        }
+
+        return $component->getContainer()->getParentComponent();
     }
 
     private static function drawsCard(Component $component): bool
