@@ -52,7 +52,7 @@ class UsersTable implements TableConfigurator
         // Bio is a Capell column; a host's own users table may not have it, and searching it would fail.
         $hasBio = self::usersTableHasColumn($table, 'bio');
         $userModel = self::userModel($table);
-        $tracksTwoFactor = $userModel instanceof Model && UserListState::twoFactorColumn($userModel) !== null;
+        $tracksTwoFactor = $userModel instanceof Model && UserListState::tracksTwoFactor($userModel);
         $tracksLastSignIn = $userModel instanceof Model && UserListState::tracksLastSignIn($userModel);
         // Read once per render so the status column costs two queries, not two per row.
         $pendingEmails = null;

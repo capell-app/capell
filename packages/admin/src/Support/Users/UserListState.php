@@ -26,8 +26,8 @@ final class UserListState
     public const string LAST_SIGNED_IN_COLUMN = RecordLastSignIn::COLUMN;
 
     /**
-     * Columns that hold a confirmed two-factor secret, in the order they are
-     * checked: Filament's app authentication, then Laravel Fortify.
+     * Columns that record two-factor sign-in: Filament's app authentication
+     * secret and Laravel Fortify's confirmation time. Either one filled counts.
      */
     public const array TWO_FACTOR_COLUMNS = ['app_authentication_secret', 'two_factor_confirmed_at'];
 
@@ -78,20 +78,26 @@ final class UserListState
     public static function whereStatus(Builder $query, UserAccountStatus $status): Builder
     {
         $model = $query->getModel();
-        $invitations = self::invitationTable();
         $email = $model->qualifyColumn('email');
+        // Invitation addresses are compared lowercased on both sides, like the status column. The users
+        // query has no joins, so the bare column is the user's own email.
+        $lowerEmail = DB::raw('lower(email)');
 
         if ($status === UserAccountStatus::Invited) {
-            return $invitations === null
-                ? $query->whereRaw('1 = 0')
-                : $query->whereIn($email, DB::table($invitations)->select('email'));
+            $invitations = InvitationPasswordBroker::pendingEmailsQuery();
+
+            return $invitations instanceof QueryBuilder
+                ? $query->whereIn($lowerEmail, $invitations)
+                : $query->whereRaw('1 = 0');
         }
 
-        if ($invitations !== null) {
+        $invitations = InvitationPasswordBroker::pendingEmailsQuery();
+
+        if ($invitations instanceof QueryBuilder) {
             // NOT IN never matches a NULL email, so name that case or those accounts drop out.
             $query->where(fn (Builder $users): Builder => $users
                 ->whereNull($email)
-                ->orWhereNotIn($email, DB::table($invitations)->select('email')));
+                ->orWhereNotIn($lowerEmail, $invitations));
         }
 
         $adminAccess = self::adminAccessUserIdsQuery($model);
@@ -131,15 +137,15 @@ final class UserListState
      */
     public static function pendingInvitationEmails(): array
     {
-        $table = self::invitationTable();
+        $invitations = InvitationPasswordBroker::pendingEmailsQuery();
 
-        if ($table === null) {
+        if (! $invitations instanceof QueryBuilder) {
             return [];
         }
 
         $emails = [];
 
-        foreach (DB::table($table)->pluck('email') as $email) {
+        foreach ($invitations->pluck('email') as $email) {
             if (is_string($email)) {
                 $emails[mb_strtolower($email)] = true;
             }
@@ -174,23 +180,27 @@ final class UserListState
         return $ids;
     }
 
-    /** The users column holding the two-factor secret, or null when the host stores none. */
-    public static function twoFactorColumn(Model $user): ?string
+    /**
+     * The users columns that record two-factor sign-in, empty when the host stores none.
+     *
+     * @return list<string>
+     */
+    public static function twoFactorColumns(Model $user): array
     {
-        foreach (self::TWO_FACTOR_COLUMNS as $column) {
-            if (self::hasColumn($user, $column)) {
-                return $column;
-            }
-        }
-
-        return null;
+        return array_values(array_filter(self::TWO_FACTOR_COLUMNS, static fn (string $column): bool => self::hasColumn($user, $column)));
     }
 
+    public static function tracksTwoFactor(Model $user): bool
+    {
+        return self::twoFactorColumns($user) !== [];
+    }
+
+    /** On when any of the recorded two-factor columns is filled. */
     public static function hasTwoFactor(Model $user): bool
     {
-        $column = self::twoFactorColumn($user);
+        $attributes = $user->getAttributes();
 
-        return $column !== null && ($user->getAttributes()[$column] ?? null) !== null;
+        return array_any(self::twoFactorColumns($user), fn (string $column): bool => ($attributes[$column] ?? null) !== null);
     }
 
     /**
@@ -201,15 +211,22 @@ final class UserListState
      */
     public static function whereTwoFactor(Builder $query, bool $enabled): Builder
     {
-        $column = self::twoFactorColumn($query->getModel());
+        $model = $query->getModel();
+        $columns = array_map($model->qualifyColumn(...), self::twoFactorColumns($model));
 
-        if ($column === null) {
+        if ($columns === []) {
             return $enabled ? $query->whereRaw('1 = 0') : $query;
         }
 
-        $column = $query->getModel()->qualifyColumn($column);
+        if (! $enabled) {
+            return $query->whereNull($columns);
+        }
 
-        return $enabled ? $query->whereNotNull($column) : $query->whereNull($column);
+        return $query->where(function (Builder $users) use ($columns): void {
+            foreach ($columns as $column) {
+                $users->orWhereNotNull($column);
+            }
+        });
     }
 
     public static function tracksLastSignIn(Model $user): bool
@@ -231,12 +248,7 @@ final class UserListState
         return once(static fn (): bool => Schema::connection($connection)->hasColumn($table, $column));
     }
 
-    /**
-     * Account keys holding the panel user or super admin role installation-wide.
-     * Read from the role pivot directly, because Spatie's roles relation only
-     * shows the selected site's roles when site roles are on, and both of these
-     * roles are always held account-wide.
-     */
+    /** Account keys holding the panel user or super admin role account-wide. */
     private static function adminAccessUserIdsQuery(Model $model): ?QueryBuilder
     {
         // An embedded install leaves admin access to the host.
@@ -244,36 +256,11 @@ final class UserListState
             return null;
         }
 
-        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
-        $roles = (string) config('permission.table_names.roles', 'roles');
-        $connection = $model->getConnectionName();
-
-        if (! once(static fn (): bool => Schema::connection($connection)->hasTable($pivot))) {
-            return null;
-        }
-
-        $query = DB::connection($connection)->table($pivot)
-            ->join($roles, $roles . '.id', '=', $pivot . '.role_id')
-            ->whereIn($pivot . '.model_type', array_values(array_unique([$model::class, $model->getMorphClass()])))
-            ->whereIn($roles . '.name', array_values(array_unique([Utils::getPanelUserRoleName(), self::superAdminRoleName()])))
-            ->select($pivot . '.model_id');
-
-        if (self::columnExists($connection, $pivot, self::teamColumn())) {
-            $query->whereNull($pivot . '.' . self::teamColumn());
-        }
-
-        return $query;
+        return AccountWideRoles::holdersQuery($model, array_values(array_unique([Utils::getPanelUserRoleName(), self::superAdminRoleName()])));
     }
 
     private static function teamColumn(): string
     {
         return (string) config('permission.column_names.team_foreign_key', 'team_id');
-    }
-
-    private static function invitationTable(): ?string
-    {
-        $table = InvitationPasswordBroker::table();
-
-        return once(static fn (): bool => Schema::hasTable($table)) ? $table : null;
     }
 }

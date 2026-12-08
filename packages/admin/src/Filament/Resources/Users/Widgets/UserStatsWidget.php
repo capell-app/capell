@@ -48,7 +48,7 @@ final class UserStatsWidget extends StatsOverviewWidget
             ),
         ];
 
-        if (UserListState::twoFactorColumn($model) !== null) {
+        if (UserListState::tracksTwoFactor($model)) {
             $stats[] = $this->stat(
                 __('capell-admin::users_list.tiles.two_factor_off'),
                 UserListState::whereTwoFactor(clone $query, enabled: false)->count(),
