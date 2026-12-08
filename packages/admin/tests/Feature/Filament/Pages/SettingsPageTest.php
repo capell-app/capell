@@ -207,32 +207,47 @@ it('persists dashboard Filament widget layout across settings page admin tab sav
     ];
     $settings->save();
 
-    Livewire::test(SettingsPage::class)
-        ->assertSuccessful()
-        ->fillForm([
-            'admin' => ['widget_layout' => [
-                [
-                    'key' => 'my_work_queue',
-                    'label' => 'My work queue',
-                    'group' => 'Editor',
-                    'enabled' => true,
-                ],
-            ]],
-        ])
+    $component = Livewire::test(SettingsPage::class)->assertSuccessful();
+
+    // The form lists every dashboard widget; drag My work queue to the top and turn Site stats off.
+    $layout = array_values($component->get('data.admin.widget_layout'));
+    $keys = array_column($layout, 'key');
+    expect($keys)->toContain('my_work_queue', 'site_stats_overview', 'recently_published');
+
+    $moved = array_values(array_filter($layout, fn (array $item): bool => $item['key'] === 'my_work_queue'));
+    $layout = [...$moved, ...array_values(array_filter($layout, fn (array $item): bool => $item['key'] !== 'my_work_queue'))];
+    $layout = array_map(fn (array $item): array => $item['key'] === 'site_stats_overview' ? [...$item, 'enabled' => false] : [...$item, 'enabled' => true], $layout);
+
+    $component
+        ->fillForm(['admin' => ['widget_layout' => $layout]])
         ->call('save')
         ->assertHasNoFormErrors();
 
     $freshSettings = AdminSettings::instance()->refresh();
+    $expectedOrder = [];
 
-    expect($freshSettings->widget_order)->toEqual(array_replace(AdminSettings::defaultWidgetOrder(), [
-        'site_stats_overview' => 1,
-        'my_work_queue' => 1,
-        'recently_published' => 3,
-    ]))
+    foreach (array_column($layout, 'key') as $index => $key) {
+        $expectedOrder[$key] = $index + 1;
+    }
+
+    expect($freshSettings->widget_order)->toMatchArray($expectedOrder)
+        ->and($freshSettings->widget_order['my_work_queue'])->toBe(1)
         ->and($freshSettings->enabled_widgets)->toMatchArray([
             'my_work_queue' => true,
             'site_stats_overview' => false,
         ]);
+});
+
+it('shows each report description as visible text under its name in report visibility', function (): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $description = e(__('capell-admin::reports.public_render_safety_description'));
+
+    // A tooltip would carry the text only inside an attribute; a visible line is a text node.
+    expect(Livewire::test(SettingsPage::class)->assertSuccessful()->html())
+        ->toMatch('/>\s*' . preg_quote($description, '/') . '\s*</');
 });
 
 it('rejects an image default excluded by the selected policy', function (string $policy, string $source): void {

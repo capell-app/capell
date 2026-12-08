@@ -51,7 +51,7 @@ final class ReportsSettingsSchema implements HasSchema
                             TextEntry::make('report_name')
                                 ->hiddenLabel()
                                 ->state(fn (Get $get): string => (string) $get('report_label'))
-                                ->tooltip(fn (Get $get): ?string => is_string($get('report_description')) && $get('report_description') !== ''
+                                ->belowContent(fn (Get $get): ?string => is_string($get('report_description')) && $get('report_description') !== ''
                                     ? $get('report_description')
                                     : null),
                             ...array_map(
