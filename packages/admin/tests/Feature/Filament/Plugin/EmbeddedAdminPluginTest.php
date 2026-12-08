@@ -1,0 +1,221 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Tests\Feature\Filament\Plugin;
+
+use Acme\HostPanel\HostDashboard;
+use Acme\HostPanel\HostPanelProvider;
+use Acme\HostPanel\HostUserResource;
+use Acme\HostPanel\HostUserResource\ListHostUsers;
+use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Providers\Filament\AdminPanelProvider;
+use Capell\Admin\Tests\AdminTestCase;
+use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Security\LockdownStore;
+use Capell\Tests\Fixtures\Models\User;
+use Filament\Facades\Filament;
+use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
+use Filament\Panel;
+use Filament\Widgets\WidgetConfiguration;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Support\Htmlable;
+use Livewire\Livewire;
+use LogicException;
+use Override;
+use Spatie\Permission\Models\Role;
+
+/**
+ * A host adds Capell to its own panel with CapellAdminPlugin::make()->embedded(). The panel keeps the
+ * host's brand, sign-in page, dashboard, navigation and table defaults; Capell's screens sit under one
+ * group and answer to Capell's own role store.
+ */
+final class EmbeddedAdminPluginTest extends AdminTestCase
+{
+    public function test_the_host_panel_keeps_its_brand_and_its_own_sign_in_page(): void
+    {
+        $this->assertSame(HostPanelProvider::BRAND, $this->hostPanel()->getBrandName());
+
+        $this->get('/backoffice/login')
+            ->assertOk()
+            ->assertSee(HostPanelProvider::BRAND)
+            ->assertDontSee('/backoffice/sign-in-link/request', false)
+            ->assertDontSee('capell-admin', false);
+        $this->get('/backoffice/sign-in-link/request')->assertNotFound();
+    }
+
+    public function test_the_host_dashboard_stays_and_gains_no_capell_widgets(): void
+    {
+        $panel = $this->hostPanel();
+        $widgets = array_map(
+            static fn (string|WidgetConfiguration $widget): string => is_string($widget) ? $widget : $widget->widget,
+            $panel->getWidgets(),
+        );
+
+        $this->assertContains(HostDashboard::class, $panel->getPages());
+        $this->assertSame([], array_values(array_filter($panel->getPages(), static fn (string $page): bool => is_a($page, CapellDashboard::class, true))));
+        $this->assertSame([], array_values(array_filter($widgets, static fn (string $widget): bool => str_starts_with($widget, 'Capell\\'))));
+
+        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin))
+            ->get('/backoffice')
+            ->assertOk()
+            ->assertSee(HostDashboard::HEADING);
+    }
+
+    public function test_the_host_does_not_get_capell_users_or_roles_screens(): void
+    {
+        $resources = $this->hostPanel()->getResources();
+
+        $this->assertContains(HostUserResource::class, $resources);
+        $this->assertContains(PageResource::class, $resources);
+        $this->assertNotContains(UserResource::class, $resources);
+        $this->assertNotContains(RoleResource::class, $resources);
+    }
+
+    public function test_capell_table_defaults_leave_the_host_tables_alone(): void
+    {
+        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin));
+        // Serving a panel page boots the panel and its plugins, as on a real request.
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk();
+
+        $hostTable = Livewire::test(ListHostUsers::class)->instance()->getTable();
+        $capellTable = Livewire::test(ListPages::class)->instance()->getTable();
+
+        $this->assertNull($hostTable->getDefaultSortColumn());
+        $this->assertNull($hostTable->getDefaultSortQuery());
+        $this->assertNotNull($capellTable->getDefaultSortColumn() ?? $capellTable->getDefaultSortQuery());
+    }
+
+    public function test_capell_screens_are_listed_under_one_group_and_the_host_navigation_is_unchanged(): void
+    {
+        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin, RoleTemplate::Developer));
+        $this->get('/backoffice')->assertOk();
+
+        $groups = collect($this->hostPanel()->getNavigation())
+            ->mapWithKeys(fn (NavigationGroup $group): array => [$this->text($group->getLabel()) => collect($group->getItems())
+                ->map(fn (NavigationItem $item): string => $this->text($item->getLabel()))
+                ->values()
+                ->all()]);
+
+        $this->assertSame(
+            [__('capell-admin::navigation.pages'), __('capell-admin::navigation.media'), __('capell-admin::navigation.sites'), __('capell-admin::navigation.extensions')],
+            $groups->get(HostPanelProvider::GROUP),
+        );
+        $this->assertSame([HostUserResource::LABEL], $groups->get(HostUserResource::GROUP));
+        // The host's dashboard (ungrouped), the host's group and Capell's group: none of Capell's own groups.
+        $this->assertEqualsCanonicalizing(['', HostUserResource::GROUP, HostPanelProvider::GROUP], $groups->keys()->all());
+    }
+
+    public function test_capell_screens_answer_to_capells_role_store(): void
+    {
+        $this->actingAs($this->hostUser(null))
+            ->get(PageResource::getUrl('index', panel: 'backoffice'))
+            ->assertForbidden();
+
+        $this->actingAs($this->hostUser(RoleTemplate::Editor))
+            ->get(PageResource::getUrl('index', panel: 'backoffice'))
+            ->assertOk();
+    }
+
+    public function test_capell_middleware_runs_on_capell_screens_only(): void
+    {
+        // A lockdown held by someone else shuts Capell's screens, not the host's.
+        $lockdown = resolve(LockdownStore::class);
+        $lockdown->activateFor($this->hostUser(RoleTemplate::SiteAdmin));
+
+        try {
+            $this->actingAs($this->hostUser(RoleTemplate::Editor));
+
+            $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk();
+            $this->get(PageResource::getUrl('index', panel: 'backoffice'))->assertStatus(423);
+        } finally {
+            $lockdown->deactivate();
+        }
+    }
+
+    public function test_the_site_switcher_shows_on_capell_screens_only(): void
+    {
+        Site::factory()->count(2)->create();
+        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin));
+
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertDontSee('data-capell-site-switcher', false);
+        $this->get(PageResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertSee('data-capell-site-switcher', false);
+    }
+
+    public function test_the_capell_group_is_named_by_the_host_then_by_config_then_content(): void
+    {
+        $this->assertSame('Website', CapellAdminPlugin::make()->embedded('Website')->getEmbeddedNavigationGroup());
+        $this->assertSame(__('capell-admin::navigation.group_embedded'), CapellAdminPlugin::make()->embedded()->getEmbeddedNavigationGroup());
+
+        config(['capell-admin.embedded.navigation_group' => 'Public site']);
+
+        $this->assertSame('Public site', CapellAdminPlugin::make()->embedded()->getEmbeddedNavigationGroup());
+        $this->assertSame('Website', CapellAdminPlugin::make()->embedded('Website')->getEmbeddedNavigationGroup());
+    }
+
+    public function test_embedded_needs_the_embedded_install_mode(): void
+    {
+        config(['capell.install.mode' => 'standalone']);
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('CAPELL_PANEL_MODE=embedded');
+
+        CapellAdminPlugin::make()->embedded()->register(Panel::make()->id('elsewhere')->path('elsewhere'));
+    }
+
+    #[Override]
+    protected function getPackageProviders(mixed $app): array
+    {
+        return array_values(array_map(
+            static fn (string $provider): string => $provider === AdminPanelProvider::class ? HostPanelProvider::class : $provider,
+            parent::getPackageProviders($app),
+        ));
+    }
+
+    #[Override]
+    protected function getEnvironmentSetUp(mixed $app): void
+    {
+        HostPanelProvider::$embedded = true;
+        $app->make(Repository::class)->set('capell.install.mode', 'embedded');
+
+        parent::getEnvironmentSetUp($app);
+    }
+
+    private function hostPanel(): Panel
+    {
+        $panel = Filament::getPanel('backoffice');
+        $this->assertInstanceOf(Panel::class, $panel);
+
+        return $panel;
+    }
+
+    private function text(string|Htmlable|null $label): string
+    {
+        return $label instanceof Htmlable ? $label->toHtml() : (string) $label;
+    }
+
+    /** A host account the host lets into its panel with its own role, holding the given Capell templates. */
+    private function hostUser(?RoleTemplate ...$templates): Authenticatable
+    {
+        $user = User::factory()->createOne();
+        $user->assignRole(Role::findOrCreate('panel_user', 'web'));
+        if (! Site::query()->exists()) {
+            Site::factory()->createOne();
+        }
+
+        foreach (array_filter($templates) as $template) {
+            resolve(UserAccess::class)->assignGlobally($user, $template->value);
+        }
+
+        return $user;
+    }
+}

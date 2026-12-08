@@ -6,6 +6,7 @@ return [
     'group_website' => 'Website',
     'group_design' => 'Design',
     'group_business' => 'Business',
+    'group_embedded' => 'Content',
 
     'activity_trail' => 'Activity Log',
     'inbound_webhook_events' => 'Webhook events',

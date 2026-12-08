@@ -21,20 +21,28 @@ use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Filament\Pages\Auth\ChangeTemporaryPassword;
 use Capell\Admin\Filament\Pages\Auth\RequestLoginLink;
 use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
+use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
+use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
 use Capell\Admin\Http\Middleware\RedirectToInstallerWhenCapellIsNotInstalled;
 use Capell\Admin\Http\Middleware\RequireTemporaryPasswordChange;
+use Capell\Admin\Http\Middleware\RunOnCapellScreens;
 use Capell\Admin\Http\Middleware\SetAdminLocale;
 use Capell\Admin\Providers\AdminServiceProvider;
+use Capell\Admin\Support\AdminRuntimeActivator;
+use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Loader\SiteLoader;
+use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
 use Capell\Core\Data\PackageData;
@@ -47,6 +55,7 @@ use Filament\Clusters\Cluster;
 use Filament\Contracts\Plugin;
 use Filament\Facades\Filament as FilamentFacade;
 use Filament\FilamentManager;
+use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
 use Filament\Pages\Enums\SubNavigationPosition;
@@ -57,6 +66,9 @@ use Filament\Resources\Resource;
 use Filament\Support\Assets\Css;
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
+
+use function Filament\Support\original_request;
+
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Table;
 use Filament\View\PanelsRenderHook;
@@ -64,11 +76,13 @@ use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View;
 use LaraZeus\SpatieTranslatable\SpatieTranslatablePlugin;
+use LogicException;
 use Override;
 use ReflectionClass;
 use ReflectionProperty;
@@ -77,6 +91,13 @@ use Throwable;
 class CapellAdminPlugin implements Plugin
 {
     public const string ID = 'capell-admin';
+
+    /** Container marker: the host's navigation manager is wrapped once per application. */
+    private const string EMBEDDED_NAVIGATION_MARKER = 'capell-admin.embedded-navigation';
+
+    protected bool $embedded = false;
+
+    protected ?string $embeddedNavigationGroup = null;
 
     public static function make(): static
     {
@@ -114,30 +135,55 @@ class CapellAdminPlugin implements Plugin
         return static::ID;
     }
 
+    /**
+     * Add Capell's screens to a panel the host already runs, leaving the panel's brand, sign-in,
+     * dashboard, navigation layout, theme and other screens as the host set them. Capell's screens
+     * are listed under one navigation group, and access comes from Capell's own role store, so the
+     * install must run in embedded mode (`CAPELL_PANEL_MODE=embedded`).
+     */
+    public function embedded(?string $navigationGroup = null): static
+    {
+        $this->embedded = true;
+        $this->embeddedNavigationGroup = $navigationGroup;
+
+        return $this;
+    }
+
+    public function isEmbedded(): bool
+    {
+        return $this->embedded;
+    }
+
+    public function getEmbeddedNavigationGroup(): string
+    {
+        if (is_string($this->embeddedNavigationGroup) && trim($this->embeddedNavigationGroup) !== '') {
+            return $this->embeddedNavigationGroup;
+        }
+
+        $configured = config('capell-admin.embedded.navigation_group');
+
+        return is_string($configured) && trim($configured) !== ''
+            ? $configured
+            : (string) __('capell-admin::navigation.group_embedded');
+    }
+
     #[Override]
     public function boot(Panel $panel): void
     {
+        if ($this->embedded) {
+            $this->bootEmbedded();
+
+            return;
+        }
+
         $this->registerNavigationGroups($panel);
         app()->scoped(NavigationManager::class, WorkspaceNavigationManager::class);
 
         Table::configureUsing(function (Table $table): void {
-            $table->defaultSort(function (BuilderContract $query, string $direction) use ($table): BuilderContract {
-                $model = $query->getModel();
-
-                if ($model->usesTimestamps()) {
-                    return $query->orderBy($model->qualifyColumn('updated_at'), 'desc');
-                }
-
-                $column = $table->getColumn('name') instanceof Column ? 'name' : $model->getKeyName();
-                $sortDirection = $direction === 'asc' ? 'asc' : 'desc';
-
-                return $query->orderBy($model->qualifyColumn($column), $sortDirection);
-            });
+            $this->applyDefaultSort($table);
         });
 
-        CreateAction::configureUsing(function (CreateAction $action): void {
-            $action->forceRenderAfterCreateAnother();
-        });
+        $this->configureCreateActions();
     }
 
     public function discoverConfigurators(string $in, string $for): static
@@ -150,6 +196,12 @@ class CapellAdminPlugin implements Plugin
     {
         if (! app()->isBooted()) {
             resolve(InstalledRuntimeLifecycle::class)->refreshForBootstrap();
+        }
+
+        if ($this->embedded) {
+            $this->registerEmbedded($panel);
+
+            return;
         }
 
         /** @var view-string $logoView */
@@ -313,6 +365,14 @@ class CapellAdminPlugin implements Plugin
 
     public function synchronizePanelAdminSurface(Panel $panel): void
     {
+        // Callers resolve a fresh plugin; the one the panel holds knows whether it is embedded.
+        $registered = $this->registeredOn($panel);
+        if ($registered !== $this) {
+            $registered->synchronizePanelAdminSurface($panel);
+
+            return;
+        }
+
         $runtime = resolve(InstalledPanelRuntime::class);
         if (new ReflectionProperty($panel, 'id')->isInitialized($panel) && $runtime->isUnavailable($panel->getId())) {
             // Lifecycle callers may finish unrelated work without replaying denied wiring.
@@ -348,6 +408,14 @@ class CapellAdminPlugin implements Plugin
     {
         // Discovery contributes into the registry and returns its complete page list.
         $pages = $this->discoverInstalledPackageFilamentPages();
+
+        if ($this->embedded) {
+            // The host keeps its own dashboard: Capell's dashboard pages stay out of its panel.
+            $pages = array_values(array_filter(
+                $pages,
+                static fn (string $page): bool => ! is_a($page, CapellDashboard::class, true),
+            ));
+        }
 
         $panel->pages(array_values(array_diff($pages, $panel->getPages())));
 
@@ -433,6 +501,207 @@ class CapellAdminPlugin implements Plugin
         return $this;
     }
 
+    private function registerEmbedded(Panel $panel): void
+    {
+        throw_unless(InstallMode::isEmbedded(), LogicException::class, sprintf(
+            "CapellAdminPlugin::make()->embedded() needs %s=embedded (capell.install.mode), so Capell keeps its roles in its own table and leaves the host's permission tables alone.",
+            'CAPELL_PANEL_MODE',
+        ));
+
+        resolve(AdminRuntimeActivator::class)->prepare();
+
+        // Site scope, lockdown, locale and profiling, on Capell's own screens only. Persistent, so
+        // Livewire updates from a Capell screen keep the site scope they were rendered with.
+        $panel->authMiddleware([RunOnCapellScreens::class], isPersistent: true);
+        $panel->authenticatedRoutes(TransferDownloadEnum::registerPanelRoutes(...));
+
+        if (! CapellCore::getPackage(AdminServiceProvider::$packageName)->isInstalled()) {
+            // Nothing to add until `capell:install` has run; the host's panel serves as before.
+            return;
+        }
+
+        $this->registerInstalledPackageAdminProviders()
+            ->registerConfigurators()
+            ->registerPlugins($panel)
+            ->synchronizeAdminSurface($panel)
+            ->registerEmbeddedNavigationItems($panel);
+
+        app()->booted(function () use ($panel): void {
+            try {
+                $this->synchronizePanelAdminSurface($panel);
+            } catch (Throwable $throwable) {
+                // The panel guard recorded the cause; bootstrap must still serve public routes.
+                throw_unless(resolve(InstalledPanelRuntime::class)->isUnavailable($panel->getId()), $throwable);
+            }
+        });
+
+        /** @var view-string $sitesView */
+        $sitesView = 'capell-admin::components.header.sites';
+        /** @var view-string $lockdownBannerView */
+        $lockdownBannerView = 'capell-admin::components.header.lockdown-banner';
+
+        // Capell's site switcher, lockdown banner and record heading extensions, on Capell's screens only.
+        $panel
+            ->renderHook(
+                name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
+                hook: fn (): ?View => CapellScreen::isCurrent()
+                    ? view($sitesView, ['sites' => SiteLoader::getSites()])
+                    : null,
+            )
+            ->renderHook(
+                name: PanelsRenderHook::BODY_START,
+                hook: fn (): ?View => CapellScreen::isCurrent() ? view($lockdownBannerView) : null,
+            )
+            ->renderHook(
+                name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
+                hook: fn (): mixed => CapellScreen::isCurrent() ? EditRecordAfterHeading::render() : null,
+            );
+    }
+
+    private function bootEmbedded(): void
+    {
+        resolve(AdminRuntimeActivator::class)->activate();
+
+        $this->wrapHostNavigationManager();
+
+        // Capell's table defaults apply to Capell's own tables, never to the host's.
+        Table::configureUsing(function (Table $table): void {
+            if (CapellScreen::isCapellObject($table->getLivewire())) {
+                $this->applyDefaultSort($table);
+            }
+        });
+
+        $this->configureCreateActions();
+    }
+
+    /**
+     * Capell's resources and pages would otherwise add themselves to the sidebar in Capell's own
+     * groups. The wrapper drops only those items; the host's navigation is passed through as it is.
+     */
+    private function wrapHostNavigationManager(): void
+    {
+        if (app()->bound(self::EMBEDDED_NAVIGATION_MARKER)) {
+            return;
+        }
+
+        app()->instance(self::EMBEDDED_NAVIGATION_MARKER, true);
+        app()->extend(NavigationManager::class, static function (NavigationManager $manager): NavigationManager {
+            if ($manager instanceof EmbeddedNavigationManager) {
+                return $manager;
+            }
+
+            $panel = FilamentFacade::getCurrentOrDefaultPanel();
+            $plugin = $panel instanceof Panel && $panel->hasPlugin(self::ID) ? $panel->getPlugin(self::ID) : null;
+
+            return $plugin instanceof self && $plugin->isEmbedded() ? new EmbeddedNavigationManager($manager) : $manager;
+        });
+    }
+
+    /** Capell's screens as ordinary items under one group: Pages, Media, Navigation, Sites, Extensions. */
+    private function registerEmbeddedNavigationItems(Panel $panel): self
+    {
+        $group = $this->getEmbeddedNavigationGroup();
+        $items = [];
+        $sort = 0;
+
+        foreach (['pages', 'media', 'navigation', 'sites', 'extensions'] as $key) {
+            $target = fn (): ?string => $this->embeddedNavigationTarget($panel, $key);
+            $items[] = $this->embeddedNavigationItem($key, $target, ++$sort, $group);
+        }
+
+        $panel->navigationItems($items);
+
+        return $this;
+    }
+
+    /**
+     * The screen an embedded navigation item opens, when it is on the panel. Navigation comes from
+     * the optional Navigation package, so it is found among the panel's Capell resources.
+     *
+     * @return class-string<resource>|class-string<FilamentPage>|null
+     */
+    private function embeddedNavigationTarget(Panel $panel, string $key): ?string
+    {
+        $resources = $panel->getResources();
+
+        return match ($key) {
+            'pages' => in_array(PageResource::class, $resources, true) ? PageResource::class : null,
+            'media' => in_array(MediaResource::class, $resources, true) ? MediaResource::class : null,
+            'navigation' => $this->navigationPackageResource($resources),
+            'sites' => in_array(SiteResource::class, $resources, true) ? SiteResource::class : null,
+            'extensions' => in_array(ExtensionsPage::class, $panel->getPages(), true) ? ExtensionsPage::class : null,
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<class-string>  $resources
+     * @return class-string<resource>|null
+     */
+    private function navigationPackageResource(array $resources): ?string
+    {
+        foreach ($resources as $resource) {
+            if (is_subclass_of($resource, Resource::class)
+                && CapellScreen::isCapellClass($resource)
+                && class_basename($resource) === 'NavigationResource') {
+                return $resource;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  Closure(): (class-string<resource>|class-string<FilamentPage>|null)  $target
+     */
+    private function embeddedNavigationItem(string $key, Closure $target, int $sort, string $group): NavigationItem
+    {
+        return NavigationItem::make(static fn (): string|Htmlable => ($class = $target()) === null ? '' : $class::getNavigationLabel())
+            ->key(EmbeddedNavigationManager::ITEM_KEY_PREFIX . $key)
+            ->group($group)
+            ->sort($sort)
+            ->icon(static fn (): mixed => ($class = $target()) === null ? null : $class::getNavigationIcon())
+            ->activeIcon(static fn (): mixed => ($class = $target()) === null ? null : $class::getActiveNavigationIcon())
+            ->isActiveWhen(static fn (): bool => ($class = $target()) !== null && original_request()->routeIs($class::getNavigationItemActiveRoutePattern()))
+            ->url(static fn (): ?string => ($class = $target()) === null ? null : $class::getNavigationUrl())
+            ->visible(static fn (): bool => ($class = $target()) !== null && $class::canAccess());
+    }
+
+    private function registeredOn(Panel $panel): self
+    {
+        if (! $panel->hasPlugin(self::ID)) {
+            return $this;
+        }
+
+        $plugin = $panel->getPlugin(self::ID);
+
+        return $plugin instanceof self ? $plugin : $this;
+    }
+
+    private function applyDefaultSort(Table $table): void
+    {
+        $table->defaultSort(function (BuilderContract $query, string $direction) use ($table): BuilderContract {
+            $model = $query->getModel();
+
+            if ($model->usesTimestamps()) {
+                return $query->orderBy($model->qualifyColumn('updated_at'), 'desc');
+            }
+
+            $column = $table->getColumn('name') instanceof Column ? 'name' : $model->getKeyName();
+            $sortDirection = $direction === 'asc' ? 'asc' : 'desc';
+
+            return $query->orderBy($model->qualifyColumn($column), $sortDirection);
+        });
+    }
+
+    private function configureCreateActions(): void
+    {
+        // Capell's own CreateAction subclass, so the host's create actions are not changed.
+        CreateAction::configureUsing(function (CreateAction $action): void {
+            $action->forceRenderAfterCreateAnother();
+        });
+    }
+
     private function workspaceRole(string $role): string
     {
         $configured = config('capell.roles.' . $role, $role);
@@ -507,6 +776,11 @@ class CapellAdminPlugin implements Plugin
             $this->discoverInstalledPackageFilamentResources(),
         )));
 
+        if ($this->embedded) {
+            // The host's users and roles stay the host's to manage.
+            $resources = array_values(array_diff($resources, [UserResource::class, RoleResource::class]));
+        }
+
         $this->replacePanelResources($panel, $this->filterPanelClasses($resources));
 
         return $this;
@@ -516,6 +790,13 @@ class CapellAdminPlugin implements Plugin
     {
         /** @var list<class-string<Widget>> $widgets */
         $widgets = CapellAdmin::getAdminSurfaceRegistry()->widgets();
+
+        if ($this->embedded) {
+            // Capell's pages still render their widgets, but the host's dashboard does not gain them.
+            $panel->livewireComponents($widgets);
+
+            return $this;
+        }
 
         $existing = array_map(
             static fn (string|WidgetConfiguration $widget): string => is_string($widget) ? $widget : $widget->widget,
