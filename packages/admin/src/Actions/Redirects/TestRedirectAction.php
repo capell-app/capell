@@ -26,9 +26,11 @@ use Throwable;
 /**
  * Requests a redirect's source address from the server without letting the client follow
  * redirects, then follows each Location itself (up to MAX_HOPS) so every hop is checked
- * and a loop is caught. Every hop goes through the outbound guard, which refuses private,
- * loopback and link-local addresses and pins the checked address. The one exception is a
- * local environment, where the site's own domain may resolve to this machine.
+ * and a loop is caught. Only hosts that belong to the site's own domains are requested: a
+ * Location on any other host is reported as where the chain ends, and never fetched, so the
+ * check cannot be used to reach a third party. Every hop goes through the outbound guard,
+ * which refuses private, loopback and link-local addresses and pins the checked address. The
+ * one exception is a local environment, where the site's own domain may resolve to this machine.
  *
  * @method static RedirectTestResultData run(PageUrl $redirect)
  */
@@ -110,6 +112,11 @@ final class TestRedirectAction
             $next = $this->resolveLocation($url, $location);
             $hops++;
 
+            if (! in_array($this->hostOf($next), $ownHosts, true)) {
+                // The chain leaves the site: report where it goes without requesting it.
+                return $this->result(RedirectTestOutcomeEnum::Works, $sourceUrl, $firstStatus, $firstLocation, $next, null, $hops);
+            }
+
             if (in_array($this->normalise($next), $visited, true)) {
                 return $this->result(RedirectTestOutcomeEnum::Loop, $sourceUrl, $firstStatus, $firstLocation, $next, $status, $hops);
             }
@@ -129,9 +136,7 @@ final class TestRedirectAction
      */
     private function request(string $url, int $timeout, array $ownHosts, array $ports): Response
     {
-        $host = strtolower(trim((string) parse_url($url, PHP_URL_HOST), '[]'));
-
-        if (in_array($host, $ownHosts, true)) {
+        if (app()->environment('local') && in_array($this->hostOf($url), $ownHosts, true)) {
             // capell-security-scan: raw-http local environment only, for the site's own domain, which resolves to this machine.
             return Http::withoutRedirecting()->withHeaders(self::CHECK_HEADERS)->connectTimeout($timeout)->timeout($timeout)->get($url);
         }
@@ -146,17 +151,13 @@ final class TestRedirectAction
     }
 
     /**
-     * Hosts allowed to resolve to a private address: the site's own domains, and only in a
-     * local environment, where development domains point at this machine.
+     * The site's own domains: the only hosts the test requests. In a local environment they
+     * may also resolve to a private address, because development domains point at this machine.
      *
      * @return list<string>
      */
     private function ownHosts(PageUrl $redirect): array
     {
-        if (! app()->environment('local')) {
-            return [];
-        }
-
         return array_values(SiteAccess::forActor(auth()->user())
             ->query(SiteDomain::class)
             ->where('site_id', $redirect->site_id)
@@ -167,7 +168,16 @@ final class TestRedirectAction
             ->all());
     }
 
-    /** @return list<int> */
+    private function hostOf(string $url): string
+    {
+        return strtolower(trim((string) parse_url($url, PHP_URL_HOST), '[]'));
+    }
+
+    /**
+     * Ports for the site's own hosts: web ports, and the port the tested address itself uses.
+     *
+     * @return list<int>
+     */
     private function allowedPorts(string $sourceUrl): array
     {
         $port = parse_url($sourceUrl, PHP_URL_PORT);

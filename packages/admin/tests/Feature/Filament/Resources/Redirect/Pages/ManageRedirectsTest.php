@@ -378,12 +378,20 @@ it('keeps the filters collapsed above the list until opened', function (): void 
         ->assertSeeHtml('x-show="areFiltersOpen"');
 });
 
-it('charts the last 30 days of redirect hits with empty days as zero', function (): void {
-    test()->actingAsAdmin();
+it('charts the last 30 days of redirect hits with empty days as zero, counting only the sites the actor may see', function (): void {
+    Permission::findOrCreate('ViewAny:PageUrl');
     Cache::flush();
     $this->travelTo(CarbonImmutable::parse('2026-12-08 12:00:00', 'UTC'));
 
     $redirect = PageUrl::factory()->redirect()->createOne();
+    $otherSiteRedirect = PageUrl::factory()->redirect()->createOne();
+    RedirectHitDay::query()->create(['page_url_id' => $otherSiteRedirect->getKey(), 'day' => '2026-12-08', 'hits' => 99]);
+    RedirectHitDay::query()->create(['page_url_id' => $otherSiteRedirect->getKey(), 'day' => '2026-12-05', 'hits' => 77]);
+    $viewer = test()->createUserWithPermission('ViewAny:PageUrl');
+    // Assigned to the first redirect's site only, so the second site's hits must not be counted.
+    $viewer->assignedSiteIds = collect([(int) $redirect->site_id]);
+
+    test()->actingAs($viewer);
     RedirectHitDay::query()->create(['page_url_id' => $redirect->getKey(), 'day' => '2026-12-08', 'hits' => 5]);
     RedirectHitDay::query()->create(['page_url_id' => $redirect->getKey(), 'day' => '2026-12-05', 'hits' => 4]);
     RedirectHitDay::query()->create(['page_url_id' => $redirect->getKey(), 'day' => '2026-10-20', 'hits' => 50]);
