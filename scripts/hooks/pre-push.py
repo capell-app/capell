@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check pushed commits in an isolated checkout without stashing user edits."""
+import hashlib
 import importlib.util
 import json
 import os
@@ -71,8 +72,8 @@ def defer(root, remote, url, incoming, updates):
     except FileExistsError:
         return
     if (root / 'composer.json').is_file() and not (root / 'vendor').is_dir():
-        print('Turbo push: this checkout has no vendor/, so the deferred checks will report "did not run". '
-              'Provision it with bash scripts/init-worktree.sh.', file=sys.stderr)
+        print('Turbo push: this checkout has no vendor/; the deferred checks clone one for the pushed composer.lock '
+              '(installing it once per lock when none exists yet).', file=sys.stderr)
     for source in ('pre-push.py', 'pre-commit.py'):
         shutil.copy2(Path(__file__).with_name(source), job / source)
     (job / 'input').write_bytes(incoming)
@@ -82,6 +83,202 @@ def defer(root, remote, url, incoming, updates):
                                    stdin=stdin, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
     (job / 'pid').write_text(f'{process.pid}\n')
     print(f'Turbo deferred checks: {log} (pid {process.pid})', file=sys.stderr)
+
+
+class VendorUnavailable(Exception):
+    """No vendor/ matching the pushed composer.lock could be provided, so the slow checks cannot run (nothing failed)."""
+
+
+# Keyed by the sha256 of composer.lock: one entry per dependency set, shared by every light worktree's deferred checks.
+VENDOR_CACHE_REPOSITORY = 'capell'
+VENDOR_CACHE_KEEP_DAYS = 14
+# About 300 MB each: at most this many entries are kept, the most recently used first.
+VENDOR_CACHE_MAX_ENTRIES = 4
+# A dot-directory is a staging, stale or expired copy; one older than this was left by a killed job.
+VENDOR_CACHE_LEFTOVER_SECONDS = 3600
+
+
+def vendor_cache_root():
+    base = os.environ.get('CAPELL_VENDOR_CACHE') or Path(os.environ.get('XDG_CACHE_HOME') or Path.home() / '.cache') / 'capell/vendor'
+    return Path(base) / VENDOR_CACHE_REPOSITORY
+
+
+def clone_tree(source, destination):
+    """A copy-on-write clone on APFS (cp -c), a plain copy elsewhere. Links are copied as links, never followed, and the
+    copy is never a symlink: Composer derives the application base from vendor/'s real path, so a linked vendor/ would
+    load another checkout's sources."""
+    if source.is_symlink():
+        # cp -P copies a linked operand as a link, so dump-autoload would then write through it into another checkout.
+        raise VendorUnavailable(f'{source} is a symlink; a linked vendor/ is never cloned')
+    for flags in (['-c', '-R', '-P'], ['-R', '-P']):
+        try:
+            copied = safe.capture(['cp', *flags, str(source), str(destination)], cwd=destination.parent, timeout=1800).returncode == 0
+        except safe.HookFailure as error:
+            raise VendorUnavailable(f'could not copy {source}: {error}')
+        if copied and destination.is_dir() and not destination.is_symlink():
+            return
+        if destination.is_symlink():
+            destination.unlink()
+        shutil.rmtree(destination, ignore_errors=True)
+    raise VendorUnavailable(f'could not copy {source}')
+
+
+def installed_matches(vendor, lock_bytes):
+    """True when vendor/'s installed packages are exactly the lock's (name, version and dist reference)."""
+    try:
+        locked = json.loads(lock_bytes)
+        installed = json.loads((vendor / 'composer/installed.json').read_text())
+    except (OSError, ValueError):
+        return False
+
+    def packages(entries):
+        return {p['name']: (p.get('version'), (p.get('dist') or {}).get('reference')) for p in entries}
+
+    return packages(locked.get('packages', []) + locked.get('packages-dev', [])) == packages(installed.get('packages', []))
+
+
+def cached_vendor(entry, lock_bytes):
+    """A cache entry is used only when its stored lock is byte-identical to the pushed one and its vendor/ matches it."""
+    try:
+        if entry.is_symlink() or (entry / 'vendor').is_symlink():
+            return False
+        return (entry / 'composer.lock').read_bytes() == lock_bytes and installed_matches(entry / 'vendor', lock_bytes)
+    except OSError:
+        return False
+
+
+def store_vendor(cache, key, vendor, lock_bytes):
+    """Publish vendor/ as the cache entry for key: built in a private directory, then renamed into place, so a reader
+    never sees a half-written entry and two pushes building the same entry cannot corrupt it (the loser's rename fails
+    and its copy is discarded). Failing to store never fails the checks."""
+    try:
+        cache.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix=f'.{key}.', dir=cache))
+    except OSError as error:
+        print(f'Could not create the vendor cache under {cache}: {error}')
+        return
+    try:
+        clone_tree(vendor, staging / 'vendor')
+        (staging / 'composer.lock').write_bytes(lock_bytes)
+        os.rename(staging, cache / key)
+        print(f'Stored vendor/ for composer.lock {key[:12]} in {cache}.')
+    except (OSError, VendorUnavailable):
+        pass
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+    prune_cache(cache, key)
+
+
+def remove_entry(cache, path):
+    """Rename aside first, so a reader never clones a half-deleted entry, then delete."""
+    doomed = cache / f'.{path.name.lstrip(".")}.removed.{os.getpid()}.{time.monotonic_ns()}'
+    try:
+        os.rename(path, doomed)
+    except OSError:
+        return
+    if doomed.is_symlink():
+        doomed.unlink()
+    else:
+        shutil.rmtree(doomed, ignore_errors=True)
+
+
+def prune_cache(cache, keep):
+    """Remove leftovers of killed jobs (dot-directories older than an hour), entries unused for VENDOR_CACHE_KEEP_DAYS,
+    and the least recently used entries beyond VENDOR_CACHE_MAX_ENTRIES. The entry for keep is never removed."""
+    if not cache.is_dir():
+        return
+    now = time.time()
+    entries = []
+    for path in cache.iterdir():
+        try:
+            age = now - path.lstat().st_mtime
+        except OSError:
+            continue
+        if path.name.startswith('.'):
+            if age > VENDOR_CACHE_LEFTOVER_SECONDS:
+                if path.is_symlink() or not path.is_dir():
+                    path.unlink(missing_ok=True)
+                else:
+                    shutil.rmtree(path, ignore_errors=True)
+        elif path.name != keep:
+            entries.append((age, path))
+    entries.sort(key=lambda item: item[0])
+    room = VENDOR_CACHE_MAX_ENTRIES - (1 if (cache / keep).exists() else 0)
+    for index, (age, path) in enumerate(entries):
+        if index >= room or age > VENDOR_CACHE_KEEP_DAYS * 86400:
+            remove_entry(cache, path)
+
+
+def heavy_command(env, label, command):
+    """Run under the host's heavy queue at weight 1, unless already inside a reservation or the queue is absent."""
+    heavy = shutil.which('heavy', path=env.get('PATH'))
+    if heavy is None or env.get('HEAVY_SLOT_OWNER'):
+        return command
+    return [heavy, 'run', '-w', '1', label, '--', *command]
+
+
+def provide_vendor(root, snapshot, env):
+    """Give a snapshot pushed from a light worktree (no vendor/) a private vendor/ matching the pushed composer.lock.
+
+    Sources, in order: the shared cache entry for the lock's sha256, the primary checkout's vendor/ when its lock is
+    byte-identical and its install matches, else a composer install inside the snapshot. Each is cloned in, never
+    linked, and the pushing worktree and the primary checkout are only ever read.
+    """
+    lock = snapshot / 'composer.lock'
+    if not lock.is_file():
+        raise VendorUnavailable('the pushed commit has no composer.lock')
+    lock_bytes = lock.read_bytes()
+    key = hashlib.sha256(lock_bytes).hexdigest()
+    cache = vendor_cache_root()
+    entry = cache / key
+    composer = shutil.which('composer', path=env.get('PATH'))
+    if composer is None:
+        raise VendorUnavailable('composer is not installed')
+    primary = safe.primary_checkout(root)
+    prune_cache(cache, key)
+    if (entry.exists() or entry.is_symlink()) and not cached_vendor(entry, lock_bytes):
+        # An entry whose stored lock or install no longer matches its key, or that is a link, is never used; drop it.
+        remove_entry(cache, entry)
+    if cached_vendor(entry, lock_bytes):
+        os.utime(entry)
+        clone_tree(entry / 'vendor', snapshot / 'vendor')
+        source = f'the vendor cache ({entry})'
+    elif (primary != root and not (primary / 'vendor').is_symlink() and (primary / 'composer.lock').is_file()
+          and (primary / 'composer.lock').read_bytes() == lock_bytes and installed_matches(primary / 'vendor', lock_bytes)):
+        # Never cached: a local edit in the primary's vendor/ would otherwise be shared by every later push.
+        clone_tree(primary / 'vendor', snapshot / 'vendor')
+        source = f'the primary checkout ({primary})'
+    else:
+        print(f'No vendor/ matches composer.lock {key[:12]}; running composer install for it (once per lock).')
+        timeout = int(os.environ.get('CAPELL_TEST_VENDOR_INSTALL_TIMEOUT_SECONDS', '3600'))  # shortened only by shell tests
+        try:
+            installed = safe.capture(heavy_command(env, 'core-deferred-vendor', [composer, 'install', '--no-interaction', '--no-scripts', '--prefer-dist']),
+                                     cwd=snapshot, env=env, timeout=timeout)
+        except safe.HookFailure as error:
+            # A timeout is the machine, not the commit: report it as not run.
+            shutil.rmtree(snapshot / 'vendor', ignore_errors=True)
+            raise VendorUnavailable(f'composer install for composer.lock {key[:12]} did not finish: {error}')
+        if installed.returncode or not installed_matches(snapshot / 'vendor', lock_bytes):
+            output = (installed.stdout + installed.stderr).decode(errors='replace').strip().splitlines()
+            shutil.rmtree(snapshot / 'vendor', ignore_errors=True)
+            raise VendorUnavailable(f'composer install for composer.lock {key[:12]} failed (exit {installed.returncode}): ' + ' / '.join(output[-8:]))
+        store_vendor(cache, key, snapshot / 'vendor', lock_bytes)
+        print(f'Turbo deferred checks: vendor/ from composer install for composer.lock {key[:12]}.')
+        return
+    # A copied Testbench skeleton can hold a link an earlier checkout created; Testbench makes its own when needed.
+    skeleton_link = snapshot / 'vendor/orchestra/testbench-core/laravel/vendor'
+    if skeleton_link.is_symlink():
+        skeleton_link.unlink()
+    # The copied autoloader was generated for another commit's tree: regenerate it for this one, inside the snapshot.
+    if (snapshot / 'vendor').is_symlink():
+        raise VendorUnavailable('the cloned vendor/ is a symlink')
+    try:
+        dumped = safe.capture([composer, 'dump-autoload', '--no-interaction', '--no-scripts', '--no-plugins'], cwd=snapshot, env=env, timeout=1800)
+    except safe.HookFailure as error:
+        raise VendorUnavailable(f'composer dump-autoload did not finish: {error}')
+    if dumped.returncode:
+        raise VendorUnavailable('composer dump-autoload failed: ' + dumped.stderr.decode(errors='replace').strip()[-500:])
+    print(f'Turbo deferred checks: vendor/ for composer.lock {key[:12]} cloned from {source}.')
 
 
 class Superseded(BaseException):
@@ -219,19 +416,19 @@ def main():
             head = remote_head(root, url, branch)
             if head is not None and head != target:
                 raise Superseded()
-            if (root / 'composer.json').is_file() and not (root / 'vendor').is_dir():
-                # A light worktree: the slow checks would fail on a missing vendor/bin and post a false failure
-                # (2026-12-08: #1709's arch check posted "exit 1" for "Could not open input file: vendor/bin/pest").
-                body = (f'Turbo deferred checks for {target} did not run: this checkout has no vendor/. Nothing failed. '
-                        'Provision it (bash scripts/init-worktree.sh), then push a new commit or run the slow checks by hand.')
+            finished = watch_for_supersession(root, url, target, branch)
+            try:
+                status = run_checks(root, remote, url, incoming, updates, legacy, deferred=True)
+            except VendorUnavailable as error:
+                # A light worktree whose lock has no vendor/ anywhere and could not be installed: say so, never post a
+                # failure (2026-12-08: #1709's arch check posted "exit 1" for "Could not open input file: vendor/bin/pest").
+                finished.set()
+                body = f'Turbo deferred checks for {target} did not run: no vendor/ for this composer.lock ({error}). Nothing failed.'
                 print(body)
                 report(root, updates, body)
                 shutil.rmtree(sys.argv[2], ignore_errors=True)
                 print('EXIT=75')
                 return 75
-            finished = watch_for_supersession(root, url, target, branch)
-            try:
-                status = run_checks(root, remote, url, incoming, updates, legacy, deferred=True)
             except safe.HookFailure as error:
                 print(f'Deferred checks failed: {error}')
                 status = 1
@@ -303,6 +500,10 @@ def run_checks(root, remote, url, incoming, updates, legacy, *, deferred, turbo=
             safe.validate_symlinks(snapshot, symlinks)
             unknown_hooks = not safe.known_hook_config(snapshot) or run_legacy
             safe.copy_dependencies(root, snapshot, include_vendor=True, include_node=unknown_hooks)
+            # A light worktree has no vendor/ to copy. The slow checks (deferred, or every check without turbo) need one
+            # (2026-12-08: they never ran on builder pushes), so provide one matching the pushed composer.lock.
+            if (deferred or not turbo) and (snapshot / 'composer.json').is_file() and not (root / 'vendor').exists():
+                provide_vendor(root, snapshot, env)
             safe.validate_symlinks(snapshot, symlinks)
             safe.validate_dependencies(root, snapshot, env)
             # The guard resolves its analysis base and origin inside this private repository.
@@ -369,6 +570,6 @@ def run_checks(root, remote, url, incoming, updates, legacy, *, deferred, turbo=
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (OSError, ValueError, KeyError, TypeError, UnicodeError, safe.HookFailure) as error:
+    except (OSError, ValueError, KeyError, TypeError, UnicodeError, safe.HookFailure, VendorUnavailable) as error:
         print(f'Capell pre-push refused: {error}', file=sys.stderr)
         raise SystemExit(1)
