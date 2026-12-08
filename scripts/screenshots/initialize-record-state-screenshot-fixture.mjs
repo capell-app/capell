@@ -10,7 +10,7 @@ const GUIDED_SETUP_LAST_STEP_PREFIX = 'guided-setup-last-step-'
 function isGuidedSetupEntry(entry) {
     return (
         entry.id === 'action-coverage-guided-setup' ||
-        entry.id === 'guided-setup-developer' ||
+        entry.id.replace(/-dark$/, '') === 'guided-setup-developer' ||
         entry.id.startsWith(GUIDED_SETUP_LAST_STEP_PREFIX)
     )
 }
