@@ -13,6 +13,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Http\OutboundHttp;
 use Capell\Core\Support\Http\OutboundHttpPolicy;
+use Capell\Core\Support\Redirects\PageUrlRedirectHitRecorder;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
@@ -42,6 +43,9 @@ final class TestRedirectAction
     public const int TIMEOUT_SECONDS = 5;
 
     private const int MAX_BYTES = 2 * 1024 * 1024;
+
+    /** Marks each request as a check, so the site does not count it as a visit to the redirect. */
+    private const array CHECK_HEADERS = [PageUrlRedirectHitRecorder::CHECK_HEADER => '1'];
 
     public function handle(PageUrl $redirect): RedirectTestResultData
     {
@@ -129,7 +133,7 @@ final class TestRedirectAction
 
         if (in_array($host, $ownHosts, true)) {
             // capell-security-scan: raw-http local environment only, for the site's own domain, which resolves to this machine.
-            return Http::withoutRedirecting()->connectTimeout($timeout)->timeout($timeout)->get($url);
+            return Http::withoutRedirecting()->withHeaders(self::CHECK_HEADERS)->connectTimeout($timeout)->timeout($timeout)->get($url);
         }
 
         return OutboundHttp::guarded(new OutboundHttpPolicy(
@@ -138,7 +142,7 @@ final class TestRedirectAction
             maxBytes: self::MAX_BYTES,
             connectTimeoutSeconds: $timeout,
             timeoutSeconds: $timeout,
-        ))->get($url);
+        ))->withHeaders(self::CHECK_HEADERS)->get($url);
     }
 
     /**

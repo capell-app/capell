@@ -959,11 +959,7 @@
         ]
     },
     "redirect_hit_days": {
-        "indexes": [
-            "primary",
-            "redirect_hit_days_day_index",
-            "redirect_hit_days_identity_unique"
-        ],
+        "indexes": ["primary", "redirect_hit_days_day_index"],
         "foreign_keys": [
             {
                 "name": null,

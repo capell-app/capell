@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
-use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Policies\RedirectPolicy;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
@@ -393,7 +392,10 @@ it('charts the last 30 days of redirect hits with empty days as zero', function 
     $hits[26] = 4;
     $hits[29] = 5;
 
-    Livewire::test(ListKitChartWidget::class, ['resource' => RedirectResource::class])
+    Livewire::withoutLazyLoading();
+
+    Livewire::test(ManageRedirects::class)
+        ->assertSeeLivewire(ListKitChartWidget::class)
         ->assertSeeText(__('capell-admin::redirects.hits_chart_heading'))
         ->assertSeeHtml(json_encode($hits, JSON_THROW_ON_ERROR));
 });

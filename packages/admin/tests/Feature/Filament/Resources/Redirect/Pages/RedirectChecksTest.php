@@ -11,6 +11,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Redirects\PageUrlRedirectHitRecorder;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Http\Client\Request;
@@ -108,6 +109,8 @@ it('reports a working 301 chain with its first response, final page and hop coun
         ->and($result->finalStatusCode)->toBe(200)
         ->and($result->hops)->toBe(2);
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://shop.example.test/new');
+    // Every hop is marked as a check, so the site does not count it as a visit.
+    Http::assertNotSent(fn (Request $request): bool => ! $request->hasHeader(PageUrlRedirectHitRecorder::CHECK_HEADER));
 });
 
 it('stops and warns when the redirects loop back to an address already visited', function (): void {
