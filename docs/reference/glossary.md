@@ -73,8 +73,8 @@ These names were considered for renaming and rejected on 2026-12-08. Do not prop
 
 | Keep | Do not rename to | Why |
 | --- | --- | --- |
-| Blueprint | Template | "Template" sounds like "Layout", so editors cannot tell the two layers apart. A blueprint is the plan a page or section starts from; a layout is the frame it renders in. A rename also touches classes, routes, tables and every package that uses them. Admin labels must say Blueprint (or "page type" when creating a page), never "Template". |
-| Widget | Block | Filament already has "blocks" and Capell has body blocks, so "Block" would collide with both. A rename also touches classes, routes, tables and every package that uses them. |
+| Blueprint | Template | Capell already uses "template" for layouts and theme files, so editors could not tell the two layers apart. A blueprint is the reusable definition a page, site or theme starts from; a layout is the frame a page renders in. A rename also touches classes, tables and every package that uses them. Labels for blueprints say Blueprint (or "page type" when creating a page), never "Template". |
+| Widget | Block | Filament already has "blocks" and Capell has body blocks, so "Block" would collide with both. A rename also touches classes, tables and every package that uses them. |
 
 Rule: fix an unclear name with a one-line description in the screen or picker, not a rename.
 
