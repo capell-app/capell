@@ -6,9 +6,11 @@ import os
 from pathlib import Path
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 spec = importlib.util.spec_from_file_location('safe_commit', Path(__file__).with_name('pre-commit.py'))
@@ -75,7 +77,67 @@ def defer(root, remote, url, incoming, updates):
     with open(job / 'input', 'rb') as stdin, open(log, 'wb') as output:
         process = subprocess.Popen([sys.executable, str(job / 'pre-push.py'), '--deferred', str(job), remote, url], cwd=root,
                                    stdin=stdin, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+    (job / 'pid').write_text(f'{process.pid}\n')
     print(f'Turbo deferred checks: {log} (pid {process.pid})', file=sys.stderr)
+
+
+class Superseded(BaseException):
+    """The branch moved on while this deferred job waited or ran: its result would describe a dead head."""
+
+
+def remote_head(root, url, branch):
+    """The branch's head on the remote: a sha, '' when the branch is gone, None when the remote cannot be read."""
+    found = safe.capture(['git', 'ls-remote', '--refs', '--', url, branch], cwd=root)
+    if found.returncode:
+        return None
+    return (found.stdout.split()[:1] or [b''])[0].decode()
+
+
+def cancel_older_jobs(job):
+    """A deferred job for an older head of the same branch is superseded by this push: stop it (its process group)."""
+    stem, _, own_head = job.name.removesuffix('.log.job').rpartition('-')
+    for other in job.parent.iterdir():
+        if other == job or not other.name.endswith('.log.job') or other.name.removesuffix('.log.job').rpartition('-')[0] != stem:
+            continue
+        try:
+            pid = int((other / 'pid').read_text().strip())
+        except (OSError, ValueError):
+            continue
+        # The pid must still be that job, not a reused number: its command line names the job directory.
+        command = safe.capture(['ps', '-o', 'args=', '-p', str(pid)], cwd=job.parent)
+        if command.returncode or str(other).encode() not in command.stdout:
+            continue
+        try:
+            os.killpg(pid, signal.SIGTERM)
+            print(f'Stopped the deferred job for an older head of this branch: {other.name} (pid {pid}).')
+        except OSError:
+            pass
+
+
+def watch_for_supersession(root, url, target, branch):
+    """Stop this job (and the checks it runs, queued or running) once the branch head on the remote is no longer target."""
+    interval = float(os.environ.get('CAPELL_TURBO_SUPERSEDE_POLL_SECONDS', '60'))
+    finished = threading.Event()
+
+    def watch():
+        while not finished.wait(interval):
+            head = remote_head(root, url, branch)
+            if head is not None and head != target and not finished.is_set():
+                # The deferred job leads its own session (defer() starts it so), so the group is this job and its checks.
+                if os.getpgid(0) == os.getpid():
+                    os.killpg(os.getpid(), signal.SIGTERM)
+                else:
+                    os.kill(os.getpid(), signal.SIGTERM)
+                return
+
+    threading.Thread(target=watch, daemon=True).start()
+    return finished
+
+
+def superseded_note(root, url, target, branch):
+    head = remote_head(root, url, branch)
+    moved = 'a deleted branch' if head == '' else (head or 'a newer push')
+    return f'Turbo deferred checks for {target}: superseded by {moved}; no result posted.'
 
 
 def report(root, updates, body):
@@ -140,11 +202,33 @@ def main():
             shutil.rmtree(sys.argv[2], ignore_errors=True)
             print('EXIT=1')
             return 1
+        # A newer push of the branch makes this result worthless: check before taking a heavy slot, and stop at once if
+        # the head moves while the checks wait or run (2026-12-08: six of ten queued jobs were for superseded heads).
+        target = git(root, 'rev-parse', f'{updates[0][1]}^{{commit}}').decode().strip()
+        branch = next((b for _, _, b, _ in updates if b.startswith('refs/heads/')), updates[0][2])
+
+        def stop(signum, frame):
+            raise Superseded()
+
+        signal.signal(signal.SIGTERM, stop)
         try:
-            status = run_checks(root, remote, url, incoming, updates, legacy, deferred=True)
-        except safe.HookFailure as error:
-            print(f'Deferred checks failed: {error}')
-            status = 1
+            cancel_older_jobs(Path(sys.argv[2]))
+            head = remote_head(root, url, branch)
+            if head is not None and head != target:
+                raise Superseded()
+            finished = watch_for_supersession(root, url, target, branch)
+            try:
+                status = run_checks(root, remote, url, incoming, updates, legacy, deferred=True)
+            except safe.HookFailure as error:
+                print(f'Deferred checks failed: {error}')
+                status = 1
+            finished.set()
+        except Superseded:
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+            print(superseded_note(root, url, target, branch))
+            print('EXIT=75')
+            return 75
+        signal.signal(signal.SIGTERM, signal.SIG_DFL)
         body = f'Turbo deferred checks for {git(root, "rev-parse", f"{updates[0][1]}^{{commit}}").decode().strip()}: exit {status}.'
         print(body)
         status = report(root, updates, body) or status
