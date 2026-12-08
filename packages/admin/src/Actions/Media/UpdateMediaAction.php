@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Exceptions\MediaDerivativesFailedException;
+use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Models\Media;
@@ -127,7 +128,7 @@ final class UpdateMediaAction
 
         if ($currentProvider instanceof ExternalVideoProvider && ExternalVideoProvider::fromStored($externalVideo->provider) !== $currentProvider) {
             throw ValidationException::withMessages([
-                'external_video_url' => __('capell-admin::media.external_video_validation.' . $currentProvider->value),
+                'external_video_url' => MediaDisplay::providerMismatchMessage($currentProvider),
             ]);
         }
 

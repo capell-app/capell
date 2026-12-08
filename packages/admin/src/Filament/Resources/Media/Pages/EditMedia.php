@@ -410,7 +410,7 @@ class EditMedia extends EditRecord
         $current = $this->record->externalVideoProvider();
 
         if ($current instanceof ExternalVideoProvider && ExternalVideoProvider::fromStored($video->provider) !== $current) {
-            $fail(__('capell-admin::media.external_video_validation.' . $current->value));
+            $fail(MediaDisplay::providerMismatchMessage($current));
         }
     }
 

@@ -12,11 +12,20 @@ final class MediaDisplay
 {
     public static function typeLabel(Media $media): string
     {
-        $provider = $media->externalVideoProvider();
+        return match ($media->externalVideoProvider()) {
+            ExternalVideoProvider::YouTube => (string) __('capell-admin::media.external_video_provider_labels.youtube'),
+            ExternalVideoProvider::File => (string) __('capell-admin::media.external_video_provider_labels.file'),
+            null => (string) $media->mime_type,
+        };
+    }
 
-        return $provider instanceof ExternalVideoProvider
-            ? (string) __('capell-admin::media.external_video_provider_labels.' . $provider->value)
-            : (string) $media->mime_type;
+    /** Why a pasted link cannot replace the source of a video from this provider. */
+    public static function providerMismatchMessage(ExternalVideoProvider $provider): string
+    {
+        return match ($provider) {
+            ExternalVideoProvider::YouTube => (string) __('capell-admin::media.external_video_validation.youtube'),
+            ExternalVideoProvider::File => (string) __('capell-admin::media.external_video_validation.file'),
+        };
     }
 
     /** YouTube items store a bookkeeping file name; show the video id instead. */

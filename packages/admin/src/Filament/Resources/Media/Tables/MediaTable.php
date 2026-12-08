@@ -505,9 +505,9 @@ class MediaTable implements TableConfigurator
 
     protected static function noTrackedUsageLabel(): string
     {
-        return (string) __(SiteAccess::current()->isGlobal()
-            ? 'capell-admin::media.not_used'
-            : 'capell-admin::media.not_used_accessible');
+        return SiteAccess::current()->isGlobal()
+            ? (string) __('capell-admin::media.not_used')
+            : (string) __('capell-admin::media.not_used_accessible');
     }
 
     protected static function noTrackedUsageTooltip(): string
