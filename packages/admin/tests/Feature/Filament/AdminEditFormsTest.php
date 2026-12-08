@@ -8,8 +8,10 @@ use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Core\Models\Blueprint;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Field;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
+use Filament\Schemas\Schema;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
@@ -30,6 +32,33 @@ function wizardStepFieldNames(Step $step): array
             static fn (mixed $component): bool => $component instanceof Field,
         ),
     ));
+}
+
+/**
+ * Every visible field's state path, once per field. Filament's own flat list is keyed by
+ * state path, so it would hide a field that the form shows twice.
+ *
+ * @return list<string>
+ */
+function visibleFieldStatePaths(Schema $schema): array
+{
+    $paths = [];
+
+    foreach ($schema->getComponents() as $component) {
+        if (! $component instanceof Component) {
+            continue;
+        }
+
+        if ($component instanceof Field) {
+            $paths[] = (string) $component->getStatePath();
+        }
+
+        foreach ($component->getChildSchemas() as $childSchema) {
+            $paths = [...$paths, ...visibleFieldStatePaths($childSchema)];
+        }
+    }
+
+    return $paths;
 }
 
 it('asks for the site order and status on the last step of the Create Site wizard', function (): void {
@@ -97,13 +126,7 @@ it('shows the admin icon and description once on Page blueprint edit', function 
     $schema = $livewire->getMountedTableActionForm();
     throw_unless($schema !== null, RuntimeException::class, 'Blueprint edit must open a form.');
 
-    $visibleStatePaths = array_map(
-        static fn (Field $field): string => (string) $field->getStatePath(),
-        array_values(array_filter(
-            $schema->getFlatComponents(),
-            static fn (mixed $component): bool => $component instanceof Field,
-        )),
-    );
+    $visibleStatePaths = visibleFieldStatePaths($schema);
     $countEndingWith = static fn (string $path): int => count(array_filter(
         $visibleStatePaths,
         static fn (string $statePath): bool => str_ends_with($statePath, '.' . $path),
