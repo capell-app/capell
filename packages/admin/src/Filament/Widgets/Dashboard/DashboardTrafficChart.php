@@ -14,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Filament\Support\RawJs;
 use Filament\Widgets\ChartWidget;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Livewire\Attributes\Locked;
 use Override;
 
 /**
@@ -23,9 +24,11 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
 {
     use HasDashboardDateRange;
 
-    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
+    /** Set by the work-first dashboard, where the chart can take a full row and is kept to a readable height. */
+    #[Locked]
+    public bool $workFirstLayout = false;
 
-    protected ?string $maxHeight = '18rem';
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
     /** @var TrafficComparison|null */
     private ?array $comparison = null;
@@ -49,6 +52,12 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
         $actor = auth()->user();
 
         return $actor !== null && static::authorisedSiteIds($actor, null) !== [];
+    }
+
+    /** Whether the person may read analytics for the selected site, or for any of their sites when none is selected. */
+    public static function canViewSite(Authenticatable $actor, ?int $siteId): bool
+    {
+        return static::authorisedSiteIds($actor, $siteId) !== [];
     }
 
     #[Override]
@@ -115,6 +124,12 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
     protected function rejectInvalidWorkFirstScope(): bool
     {
         return true;
+    }
+
+    #[Override]
+    protected function getMaxHeight(): ?string
+    {
+        return $this->workFirstLayout ? '18rem' : parent::getMaxHeight();
     }
 
     #[Override]

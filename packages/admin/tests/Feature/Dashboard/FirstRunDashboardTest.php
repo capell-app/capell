@@ -495,7 +495,7 @@ it('draws the traffic chart after go-live before any visit is recorded, and hold
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
     RecordSitePublishedAction::run($site->id);
-    app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available));
+    app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available, collecting: true));
     nextDashboardRequest();
 
     $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
@@ -521,7 +521,7 @@ it('keeps the period filter above the traffic chart when analytics is connected 
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
     RecordSitePublishedAction::run($site->id);
-    app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available));
+    app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available, collecting: true));
     nextDashboardRequest();
 
     $html = Livewire::test(CapellDashboard::class)->assertOk()->html();

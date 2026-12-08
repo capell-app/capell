@@ -447,6 +447,7 @@ class CapellDashboard extends Dashboard
                         ...(property_exists($widgetClass, 'pageFilters') ? ['pageFilters' => $this->filters] : []),
                         ...($this->workFirstEnabled() && property_exists($widgetClass, 'dashboardSize') ? ['dashboardSize' => $this->dashboardWidgetOptions()['sizes'][$widgetClass] ?? 'standard'] : []),
                         ...($this->workFirstEnabled() && property_exists($widgetClass, 'attentionVisible') ? ['attentionVisible' => $this->isWorkFirstAttentionVisible()] : []),
+                        ...($this->workFirstEnabled() && property_exists($widgetClass, 'workFirstLayout') ? ['workFirstLayout' => true] : []),
                     ],
                 )->key(sprintf('%s-%d%s', $widgetClass, $widgetKey, property_exists($widgetClass, 'pageFilters') ? '-' . hash('xxh128', json_encode($this->filters, JSON_THROW_ON_ERROR)) : ''))->liberatedFromContainerGrid();
             })
@@ -676,8 +677,13 @@ class CapellDashboard extends Dashboard
             return $class === DashboardRecentChangesTable::class;
         }));
         $hasApprovals = array_any($review, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === DashboardApprovalsTable::class);
-        $showsAudience = $this->analyticsSnapshot()?->isAvailable() ?? false;
-        $audience = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget) use ($actor, $siteId, $state, $showsAudience): bool {
+        $snapshot = $this->analyticsSnapshot();
+        // The chart reads only the sites whose analytics the person may see, so a site they cannot read would
+        // draw as zeros; with collection switched off a quiet period is not "no visits", so only recorded views draw.
+        $readsSite = $actor !== null && DashboardTrafficChart::canViewSite($actor, $siteId);
+        $showsChart = $readsSite && ($snapshot?->isAvailable() ?? false)
+            && ($snapshot->collecting || DashboardTrafficChart::hasRecordedVisits($actor, $state->period->value, $siteId, $state->language));
+        $audience = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget) use ($actor, $siteId, $state, $showsChart): bool {
             $class = $this->normalizeWidgetClass($widget);
 
             if ($this->isWorkFirstAnalyticsWidget($widget)) {
@@ -691,7 +697,7 @@ class CapellDashboard extends Dashboard
             // The traffic chart is drawn whenever the source reports, so a quiet period reads as a flat line;
             // panels that would only list nothing wait until a visit is recorded.
             return is_a($class, DashboardTrafficChart::class, true)
-                ? $showsAudience
+                ? $showsChart
                 : $class::hasRecordedVisits($actor, $state->period->value, $siteId, $state->language);
         }));
         $other = array_values(array_filter($ordered, function (string|WidgetConfiguration $widget): bool {
@@ -708,12 +714,12 @@ class CapellDashboard extends Dashboard
             ...($scheduled === [] ? ($hasScheduled || $hasApprovals ? [] : [Text::make(__('capell-admin::dashboard.scheduled_empty'))->color('gray')->columnSpanFull()]) : [Grid::make(1)->schema($this->getWidgetsSchemaComponents($scheduled))->columnSpanFull()]),
             ...($review === [] ? [] : [Grid::make(count($review) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($review))->columnSpanFull()]),
             ...($other === [] ? [] : [Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($other))->columnSpanFull()]),
-            ...($audience === [] && ! $this->workFirstShowsPerformance() ? [] : [
+            ...($audience === [] && (! $readsSite || ! $this->workFirstShowsPerformance()) ? [] : [
                 Section::make(__('capell-admin::dashboard.audience_heading'))
                     ->contained(false)
                     ->afterHeader($this->workFirstEnabled() ? [EmbeddedSchema::make('periodFilterForm')] : [])
                     ->schema($audience === []
-                        ? [Text::make($this->analyticsNotice())->color('gray')]
+                        ? [Text::make($snapshot?->isAvailable() === true && ! $snapshot->collecting ? (string) __('capell-admin::dashboard.work_first_analytics_disconnected') : $this->analyticsNotice())->color('gray')]
                         : [Grid::make(count($audience) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($audience))])
                     ->columnSpanFull(),
             ]),

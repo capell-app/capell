@@ -8,9 +8,11 @@ use Capell\Admin\Actions\Dashboard\BuildRecentlyUpdatedAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
+use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\TableWidget;
+use Livewire\Attributes\Locked;
 use Override;
 
 final class DashboardRecentChangesTable extends TableWidget implements CapellFilamentWidgetContract
@@ -18,14 +20,26 @@ final class DashboardRecentChangesTable extends TableWidget implements CapellFil
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
 
+    /** Set by the work-first dashboard, where this table shares a row with Needs approval. */
+    #[Locked]
+    public bool $workFirstLayout = false;
+
     protected static string $workFirstSettingsKey = 'recent_changes';
 
-    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
+    protected int|string|array $columnSpan = 'full';
 
     #[Override]
     public static function canView(): bool
     {
         return self::widgetEnabled('recent_changes', requiresWorkFirst: false);
+    }
+
+    /** @return int|string|array<string, int|string|null> */
+    #[Override]
+    #[Unexposed]
+    public function getColumnSpan(): int|string|array
+    {
+        return $this->workFirstLayout ? ['default' => 'full', 'lg' => 1] : parent::getColumnSpan();
     }
 
     #[Override]
