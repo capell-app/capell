@@ -118,13 +118,15 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
     expect($commands)->toContain('composer run test:fast:ci')
         ->and($suites['Arch'] ?? [])->toBe(['./packages/*/tests/Arch'])
         ->and($configuration->xpath('/phpunit/groups'))->toBeEmpty()
+        ->and($configuration->xpath('/phpunit[@defaultTestSuite]'))->toBeEmpty()
+        ->and($configuration->xpath('/phpunit/testsuites/testsuite[@name="Arch"]/directory[@suffix="Test.php"]'))->toHaveCount(1)
         ->and($configuration->xpath('/phpunit/testsuites/testsuite/exclude[contains(., "Arch")]'))->toBeEmpty();
     foreach (['test:fast', 'test:fast:ci'] as $script) {
         $command = $composer['scripts'][$script];
         expect($command)->toBeString()
             // A call to another script could hide a filter; only the @php launcher is expected.
             ->and($command)->not->toMatch('/@(?!php\\b)/')
-            ->and($command)->toContain('--configuration=phpunit.xml')
+            ->and($command)->toMatch('/--configuration=phpunit\\.xml(?!\\S)/')
             ->and($command)->not->toMatch('/--(testsuite|exclude-testsuite|group|exclude-group|filter|exclude-filter)\b/')
             ->and(preg_replace('/\$\{[^}]*\}/', 'x', (string) $command))->not->toMatch('/vendor\/bin\/pest(?: --[^ ]+)* [^-]/');
     }
