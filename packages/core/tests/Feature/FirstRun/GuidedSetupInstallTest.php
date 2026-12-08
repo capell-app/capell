@@ -6,8 +6,10 @@ use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Data\FirstRun\GuidedSetupStateData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\UpgradeContext;
+use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Events\CapellInstallationCompleted;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -55,7 +57,7 @@ function seedPageOnInstallCompleted(string $slug): void
     });
 }
 
-function completeInstall(bool $initialInstallation, ?string $suiteKey = null, bool $demoContent = false): void
+function completeInstall(bool $initialInstallation, ?string $suiteKey = null, bool $demoContent = false, ?GuidedSetupTrack $track = null): void
 {
     $reporter = new class implements ProgressReporter
     {
@@ -77,6 +79,7 @@ function completeInstall(bool $initialInstallation, ?string $suiteKey = null, bo
             generateStaticSite: false,
             initialInstallation: $initialInstallation,
             suiteKey: $suiteKey,
+            guidedSetupTrack: $track,
         ),
         $reporter,
     ));
@@ -100,6 +103,23 @@ it('offers guided setup to the site a first install made, beside the pages packa
         ->and(ResolveGuidedSetupStateAction::isFreshInstall($site))->toBeTrue()
         ->and($state->needsSetup)->toBeTrue()
         ->and($state->siteId)->toBe((int) $site->getKey());
+});
+
+it('opens guided setup on the developer track when the install chose it', function (): void {
+    $site = installStepSite();
+
+    completeInstall(initialInstallation: true, track: GuidedSetupTrack::Developer);
+
+    expect(GuidedSetupStateData::forSite($site->refresh())->track)->toBe(GuidedSetupTrack::Developer);
+});
+
+it('leaves the guided setup track for the person to choose after any other install', function (): void {
+    $site = installStepSite();
+
+    completeInstall(initialInstallation: true);
+
+    expect(ResolveGuidedSetupStateAction::isFreshInstall($site->refresh()))->toBeTrue()
+        ->and(GuidedSetupStateData::forSite($site)->track)->toBeNull();
 });
 
 it("offers the blog suite's page set to a first install of that suite, beside the blog pages it seeded", function (): void {

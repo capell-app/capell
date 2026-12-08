@@ -8,10 +8,12 @@ use Capell\Admin\Data\Dashboard\FirstRunStateData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskContextData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Dashboard\FirstRunTaskRegistry;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
+use Capell\Core\Actions\FirstRun\ResolveGuidedSetupTryItStateAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
@@ -47,7 +49,9 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * the scheduled reconcile.
  *
  * Packages add tasks through FirstRunTaskContributor; they sit before the
- * publish task, which always comes last.
+ * publish task. A site guided setup built also gets a last task, bringing an
+ * earlier version of a page back, and its list stays after go-live until that
+ * is done, so the person sees page history working once.
  */
 final class ResolveFirstRunStateAction
 {
@@ -60,6 +64,7 @@ final class ResolveFirstRunStateAction
     public function handle(Authenticatable $actor): FirstRunStateData
     {
         [$home, $liveSiteIds] = $this->homeOfSiteBeingSetUp($actor);
+        $home ??= $this->homeOfSiteAwaitingRestore($actor);
         if (! $home instanceof Page) {
             return FirstRunStateData::notFirstRun();
         }
@@ -93,10 +98,16 @@ final class ResolveFirstRunStateAction
 
         $contributed = resolve(FirstRunTaskRegistry::class)->contributedTasks(
             new FirstRunTaskContextData($actor, $siteId, (int) $home->getKey()),
-            [...self::BUILT_IN_KEYS, 'publish'],
+            [...self::BUILT_IN_KEYS, 'publish', 'restore'],
         );
 
-        $tasks = [...$builtIn, ...$contributed, ...($homeUrl === null ? [] : [$this->task('publish', false, $homeUrl)])];
+        $siteIsLive = in_array($siteId, $liveSiteIds, true) || resolve(SitePublicationMilestones::class)->hasPublished($siteId);
+        $tasks = [
+            ...$builtIn,
+            ...$contributed,
+            ...($homeUrl === null ? [] : [$this->task('publish', $siteIsLive, $homeUrl)]),
+            ...($site instanceof Site ? $this->restoreTask($site) : []),
+        ];
         if (! array_any($tasks, static fn (FirstRunTaskData $task): bool => ! $task->complete && $task->url !== null)) {
             return FirstRunStateData::notFirstRun();
         }
@@ -108,6 +119,52 @@ final class ResolveFirstRunStateAction
             $hasLiveSite,
             count($accessibleSiteIds) > 1 && $site instanceof Site ? $this->siteName($site) : null,
         );
+    }
+
+    /**
+     * The home page of the first live site guided setup built whose earlier-version restore is still to do.
+     * Once it is done the list goes, as it does for any other live site.
+     */
+    private function homeOfSiteAwaitingRestore(Authenticatable $actor): ?Page
+    {
+        $access = SiteAccess::forActor($actor);
+
+        foreach ($access->query(Site::class)->excludingPreview()->orderBy('id')->get() as $site) {
+            if (blank(data_get($site->meta, 'guided_setup.completed_at'))) {
+                continue;
+            }
+
+            if (blank(data_get($site->meta, 'guided_setup.published_at'))) {
+                continue;
+            }
+
+            if (ResolveGuidedSetupTryItStateAction::run($site)->restored) {
+                continue;
+            }
+
+            $home = $access->query(Page::class)->where('site_id', $site->getKey())->homePage()->orderBy('id')->first();
+
+            if ($home instanceof Page) {
+                return $home;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<FirstRunTaskData> the restore task, for a site guided setup built and a page this person may edit */
+    private function restoreTask(Site $site): array
+    {
+        $page = ResolveGuidedSetupTryItStateAction::page($site);
+
+        if (! $page instanceof Page || ! PageResource::canEdit($page)) {
+            return [];
+        }
+
+        $url = GetEditPageResourceUrlAction::run($page);
+        $url .= (str_contains((string) $url, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION;
+
+        return [$this->task('restore', ResolveGuidedSetupTryItStateAction::run($site)->restored, $url)];
     }
 
     private function siteName(Site $site): ?string
@@ -181,6 +238,11 @@ final class ResolveFirstRunStateAction
                 (string) __('capell-admin::dashboard.first_run_task_publish_title'),
                 (string) __('capell-admin::dashboard.first_run_task_publish_consequence'),
                 (string) __('capell-admin::dashboard.first_run_task_publish_action'),
+            ],
+            'restore' => [
+                (string) __('capell-admin::dashboard.first_run_task_restore_title'),
+                (string) __('capell-admin::dashboard.first_run_task_restore_consequence'),
+                (string) __('capell-admin::dashboard.first_run_task_restore_action'),
             ],
             default => throw new InvalidArgumentException('Unknown first-run task: ' . $key),
         };

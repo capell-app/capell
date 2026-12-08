@@ -106,6 +106,8 @@ it('ticks tasks itself as they are done', function (): void {
         'logo' => true,
         'address' => true,
         'publish' => false,
+        // Guided setup built this site, so it ends with bringing an earlier version back.
+        'restore' => false,
     ]);
 });
 

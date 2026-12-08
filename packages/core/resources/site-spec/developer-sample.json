@@ -1,0 +1,63 @@
+{
+    "key": "developer-sample",
+    "label": "Sample page",
+    "description": "One private sample page for a developer building the site in code.",
+    "businessTypes": [],
+    "suiteKeys": [],
+    "requiredExtensions": [],
+    "spec": {
+        "site": {
+            "name": "Your site",
+            "description": "A site built in code with Capell."
+        },
+        "theme": {
+            "key": "default"
+        },
+        "language": {
+            "code": "en",
+            "name": "English",
+            "locale": "en_GB",
+            "flag": "gb-eng",
+            "default": true
+        },
+        "navigations": [],
+        "pages": [
+            {
+                "name": "Home",
+                "slug": "home",
+                "title": "Welcome",
+                "description": "The home page of a site built in code with Capell.",
+                "pageType": "home",
+                "order": 0,
+                "url": "/",
+                "sections": [
+                    {
+                        "type": "content",
+                        "title": "Welcome",
+                        "content": "<p>This site is being built in code with Capell. Replace this text from the page editor, or render the home page from your own frontend.</p>",
+                        "order": 0
+                    }
+                ]
+            },
+            {
+                "name": "Sample page",
+                "slug": "sample-page",
+                "title": "Sample page",
+                "description": "A private page to try editing, publishing and restoring an earlier version.",
+                "pageType": "default",
+                "order": 1,
+                "url": "/sample-page",
+                "sections": [
+                    {
+                        "type": "content",
+                        "title": "Sample page",
+                        "content": "<p>Change this line, save, then open Version history to bring the earlier version back.</p>",
+                        "order": 0
+                    }
+                ]
+            }
+        ],
+        "initialVisibility": "private",
+        "acknowledgePublic": false
+    }
+}

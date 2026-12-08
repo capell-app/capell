@@ -229,6 +229,14 @@ final class ResolveGuidedSetupStateAction
         return $site instanceof Site && self::awaitsPublication($site) ? $site : null;
     }
 
+    /** The site setup published whose last step (change a line, then restore it) the person has not finished or put aside. */
+    public function awaitingTryIt(Authenticatable $actor): ?Site
+    {
+        $site = SiteAccess::forActor($actor)->query(Site::class)->excludingPreview()->orderBy('id')->first();
+
+        return $site instanceof Site && ResolveGuidedSetupTryItStateAction::isOpen($site) ? $site : null;
+    }
+
     /** The person's site whose setup can no longer be published, so it can be settled with a message. */
     public function strandedSetup(Authenticatable $actor): ?Site
     {

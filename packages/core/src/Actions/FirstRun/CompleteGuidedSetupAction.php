@@ -9,6 +9,7 @@ use Capell\Core\Actions\PlanSiteSpecAction;
 use Capell\Core\Data\FirstRun\GuidedSetupInputData;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanData;
+use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Exceptions\GuidedSetupRefusedException;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -56,6 +57,7 @@ final class CompleteGuidedSetupAction
             // Re-read after the apply, which writes its own meta, so nothing recorded alongside is lost.
             $fresh = Site::query()->whereKey($locked->getKey())->firstOrFail();
             $meta = is_array($fresh->meta) ? $fresh->meta : [];
+            $drafts = $this->createdDrafts($spec, $fresh);
             $meta['guided_setup'] = [
                 ...(array) data_get($meta, 'guided_setup', []),
                 'preset_key' => $input->presetKey,
@@ -67,7 +69,10 @@ final class CompleteGuidedSetupAction
                 'logo' => GuidedSetupLogo::path($logo) !== null ? $logo : null,
                 // Publish works from what was created, whatever happens to the preset afterwards.
                 'spec' => $spec->toArray(),
-                'page_uuids' => $this->createdDrafts($spec, $fresh),
+                'page_uuids' => $drafts,
+                'track' => $input->track->value,
+                // The page the last step asks the person to change and restore: the sample page on the developer track, the home page otherwise.
+                'try_it_page_uuid' => $this->tryItPageUuid($input->track, $drafts, $fresh),
                 'completed_at' => now()->toIso8601String(),
             ];
             $fresh->forceFill(['meta' => $meta])->save();
@@ -79,6 +84,18 @@ final class CompleteGuidedSetupAction
         resolve(GuidedSetupStateMemo::class)->flush();
 
         return $plan;
+    }
+
+    /** @param  list<string>  $drafts */
+    private function tryItPageUuid(GuidedSetupTrack $track, array $drafts, Site $site): ?string
+    {
+        if ($track === GuidedSetupTrack::Developer && $drafts !== []) {
+            return $drafts[0];
+        }
+
+        $home = Page::query()->where('site_id', $site->getKey())->homePage()->orderBy('id')->first();
+
+        return $home instanceof Page ? (string) $home->uuid : null;
     }
 
     /**
