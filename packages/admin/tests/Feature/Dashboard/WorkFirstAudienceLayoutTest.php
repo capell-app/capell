@@ -13,8 +13,11 @@ use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Core\Enums\ActivityBucketSubjectEnum;
+use Capell\Core\Models\ActivityBucket;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Grid;
@@ -155,6 +158,17 @@ it('says page view collection is switched off instead of drawing a flat line of 
     expect($children)->toHaveCount(1);
     throw_unless($notice instanceof Text, LogicException::class, 'Expected the collection notice.');
     expect($notice->getContent())->toBe(__('capell-admin::dashboard.work_first_analytics_disconnected'));
+});
+
+it('still draws the chart with collection switched off when the period has views recorded before it was switched off', function (): void {
+    $site = Site::query()->firstOrFail();
+    ActivityBucket::query()->create(['site_id' => $site->id, 'language' => $site->language->code, 'subject_type' => ActivityBucketSubjectEnum::PageView, 'subject_key' => 'collection-off-fixture', 'bucket_started_at' => CarbonImmutable::yesterday('UTC')->addHour(), 'count' => 3]);
+
+    $section = audienceLayoutSection(audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available, collecting: false));
+
+    throw_unless($section instanceof Section, LogicException::class, 'Expected the audience section.');
+    $grids = array_values(array_filter(audienceLayoutChildren($section), static fn (Component $child): bool => $child instanceof Grid));
+    expect($grids)->toHaveCount(1)->and(audienceLayoutWidgets($grids[0]))->toContain(DashboardTrafficChart::class);
 });
 
 it('draws no chart for a selected site whose analytics the person cannot read', function (): void {

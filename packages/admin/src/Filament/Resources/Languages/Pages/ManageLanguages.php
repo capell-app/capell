@@ -8,6 +8,7 @@ use Capell\Admin\Actions\SetupSiteLanguageAction;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\Validate\LanguageValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\Resources\Languages\Actions\ExportTranslationsAction;
@@ -25,6 +26,7 @@ use Override;
 class ManageLanguages extends ManageRecords implements ValidatesDelete
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
     use LanguageValidation;
 
     /** @return class-string<LanguageResource> */

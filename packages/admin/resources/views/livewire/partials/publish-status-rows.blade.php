@@ -43,25 +43,21 @@
 @endif
 
 @if ($view->isPublishable())
-    {{-- Published: a page that was never published is already described by the summary line above --}}
-    @if ($view->publishedAt !== null || $view->isLive() || $view->isExpired())
+    {{-- Last published: only when a real date was recorded. A page that was never published is
+         described by the summary line above, and a live page with no recorded date shows nothing
+         rather than a placeholder. --}}
+    @if ($view->publishedAt !== null)
         <div class="flex items-center gap-2">
             @svg(Heroicon::OutlinedCheckCircle->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
             <span class="{{ $labelClass }}">
                 {{ __('capell-admin::publish_panel.published_label') }}
             </span>
-            @if ($view->publishedAt !== null)
-                <span
-                    class="{{ $valueClass }}"
-                    title="{{ $view->publishedAt->translatedFormat($titleFormat) }}"
-                >
-                    {{ $view->publishedAt->translatedFormat($displayFormat) }}
-                </span>
-            @else
-                <span class="ml-auto text-gray-400 dark:text-gray-500">
-                    {{ __('capell-admin::publish_panel.publication_date_unknown') }}
-                </span>
-            @endif
+            <span
+                class="{{ $valueClass }}"
+                title="{{ $view->publishedAt->translatedFormat($titleFormat) }}"
+            >
+                {{ $view->publishedAt->translatedFormat($displayFormat) }}
+            </span>
         </div>
     @endif
 

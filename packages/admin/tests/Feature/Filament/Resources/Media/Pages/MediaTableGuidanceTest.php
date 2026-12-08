@@ -6,6 +6,8 @@ use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Browser\ClipboardScript;
+use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -66,6 +68,20 @@ it('offers a generated public download link while keeping file name copying sepa
     assert($column instanceof TextColumn);
     $column->record($public);
     expect($column->getCopyableState($public->name))->toBe($public->file_name);
+});
+
+it('copies the public link on a plain-HTTP host, where the browser has no Clipboard API', function (): void {
+    $site = Site::factory()->createOne();
+    $public = $site->addMedia(UploadedFile::fake()->createWithContent('brochure.pdf', '%PDF brochure'))
+        ->toMediaCollection('uploads', 'public');
+    $copy = Livewire::test(ListMedia::class)->instance()->getTable()->getAction('copy-public-link');
+    assert($copy instanceof Action);
+    $copy->record($public);
+
+    $outcome = ClipboardScriptRunner::run($copy->getAlpineClickHandler() ?? '', 'missing');
+
+    expect($outcome['error'])->toBeNull()
+        ->and($outcome['execCommand'])->toBe([['command' => 'copy', 'value' => $public->getUrl(), 'selected' => true]]);
 });
 
 it('keeps foreign site media out of concurrent issue filters', function (): void {
@@ -152,7 +168,7 @@ it('reuses public link lookups across all five media table callbacks for several
                 expect($open->isVisible())->toBeTrue()
                     ->and($open->getUrl())->toBe($record->getUrl())
                     ->and($copy->isVisible())->toBeTrue()
-                    ->and($copy->getAlpineClickHandler())->toBe('navigator.clipboard.writeText(' . Js::from($record->getUrl()) . ')')
+                    ->and($copy->getAlpineClickHandler())->toBe(ClipboardScript::copy((string) Js::from($record->getUrl())))
                     ->and($unavailable->isVisible())->toBeFalse();
             }
         }

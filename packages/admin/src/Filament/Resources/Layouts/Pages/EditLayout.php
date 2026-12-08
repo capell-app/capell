@@ -15,6 +15,7 @@ use Capell\Admin\Filament\Actions\ReplicateAction;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\Validate\LayoutValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
@@ -42,6 +43,7 @@ class EditLayout extends EditRecord implements ValidatesDelete
     use HasConfigurableFormActionPosition;
     use HasCreateActionOnEditPage;
     use HasExtensibleRecordHeading;
+    use HasPrimaryHeaderAction;
     use LayoutValidation;
 
     #[Locked]

@@ -318,6 +318,7 @@ return [
     'page_model' => 'Page model',
     'page_name_placeholder' => 'Enter page name',
     'page_title' => 'Page title',
+    'translated_fields_language' => ':language, chosen in the language tabs',
     'page_type' => 'Page type',
     'page_address' => 'Page address',
     'page_type_access' => 'Access',
