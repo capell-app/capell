@@ -2,6 +2,8 @@
 
 Use this section if you build or test the public site with Blade, Livewire, or Inertia.
 
+Not sure which way to build it? Start with [Choose your frontend](choose-your-frontend.md), which compares a Capell theme, your own Blade, Livewire, Inertia, a hybrid site and a separate frontend, and says where themes, widgets and your own views each belong.
+
 ## Render Pages Safely
 
 | I need to...                               | Read                                                                       |

@@ -6,7 +6,10 @@ namespace Capell\Admin\Filament\Concerns;
 
 use BadMethodCallException;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Embedded\EmbeddedSiteScope;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Spatie\LaravelSettings\Exceptions\MissingSettings;
 
@@ -55,6 +58,12 @@ trait GatedByRoleAndSettings
             return true;
         }
 
+        if (InstallMode::isEmbedded()) {
+            $templates = self::embeddedTemplatesFor($roleKeys);
+
+            return EmbeddedSiteScope::run(static fn (): bool => resolve(UserAccess::class)->holdsAnyRole($user, $templates));
+        }
+
         $roleNames = [];
         foreach ($roleKeys as $roleKey) {
             $name = config('capell.roles.' . $roleKey);
@@ -84,5 +93,22 @@ trait GatedByRoleAndSettings
     public static function rolesConfigKeys(): array
     {
         return array_values(static::$rolesConfigKeys);
+    }
+
+    /**
+     * An embedded install holds role templates, not the standalone role names, so each widget role
+     * key is answered by the templates that hold that role.
+     *
+     * @param  list<string>  $roleKeys
+     * @return list<string>
+     */
+    private static function embeddedTemplatesFor(array $roleKeys): array
+    {
+        $templates = [];
+        foreach ($roleKeys as $roleKey) {
+            $templates = [...$templates, ...RoleTemplate::holdingStandaloneRole($roleKey)];
+        }
+
+        return array_values(array_unique(array_map(static fn (RoleTemplate $template): string => $template->value, $templates)));
     }
 }

@@ -60,7 +60,8 @@
         "psr-4": {
             "Capell\\Admin\\Tests\\": "tests/",
             "StandalonePackage\\": "tests/Fixtures/StandalonePackage/src/",
-            "Capell\\CompanionFixture\\": "tests/Fixtures/CompanionPackage/src/"
+            "Capell\\CompanionFixture\\": "tests/Fixtures/CompanionPackage/src/",
+            "Acme\\HostPanel\\": "tests/Fixtures/HostPanel/src/"
         }
     },
     "config": {

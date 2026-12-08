@@ -295,4 +295,10 @@ return [
         'max_items_per_group' => 10,
         'min_items_per_group' => 2,
     ],
+
+    'embedded' => [
+        // The sidebar group Capell's screens sit under in a host's panel, when the plugin is
+        // added with CapellAdminPlugin::make()->embedded(). Null uses the translated "Content".
+        'navigation_group' => null,
+    ],
 ];
