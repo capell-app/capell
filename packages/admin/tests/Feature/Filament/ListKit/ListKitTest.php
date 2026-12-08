@@ -7,6 +7,7 @@ use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixturePage;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixtureResource;
+use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Models\PageUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\Cache;
@@ -14,22 +15,6 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
-
-/**
- * The tiles as rendered: label => value, in page order.
- *
- * @return array<string, string>
- */
-function renderedListKitTiles(Testable $widget): array
-{
-    preg_match_all(
-        '/fi-wi-stats-overview-stat-label">\s*(.*?)\s*<.*?fi-wi-stats-overview-stat-value">\s*(.*?)\s*</s',
-        $widget->html(),
-        $matches,
-    );
-
-    return array_combine($matches[1], $matches[2]);
-}
 
 function renderListKitTiles(): Testable
 {
@@ -70,18 +55,18 @@ it('renders each declared tile with its count and a link carrying its filter', f
 
     $widget = renderListKitTiles()->assertSeeHtml('filters%5Bstatus%5D%5Bvalue%5D=0');
 
-    expect(renderedListKitTiles($widget))->toBe(['Everything' => '3', 'Switched off' => '1']);
+    expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
 });
 
 it('serves tile counts from the cache for 60 seconds', function (): void {
     PageUrl::factory()->redirect()->createOne(['status' => true]);
-    expect(renderedListKitTiles(renderListKitTiles()))->toBe(['Everything' => '1', 'Switched off' => '0']);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '1', 'Switched off' => '0']);
 
     PageUrl::factory()->redirect()->count(6)->create(['status' => true]);
-    expect(renderedListKitTiles(renderListKitTiles()))->toBe(['Everything' => '1', 'Switched off' => '0']);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '1', 'Switched off' => '0']);
 
     $this->travel(61)->seconds();
-    expect(renderedListKitTiles(renderListKitTiles()))->toBe(['Everything' => '7', 'Switched off' => '0']);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '7', 'Switched off' => '0']);
 });
 
 it('renders no tiles for a class that does not declare the kit or for an actor who cannot list it', function (): void {
