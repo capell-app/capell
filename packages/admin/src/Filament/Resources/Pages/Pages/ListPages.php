@@ -17,7 +17,9 @@ use Capell\Admin\Filament\Concerns\HasSiteTableFilterTabs;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Widgets\ListPageAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -135,12 +137,15 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
         );
     }
 
+    /** Setup alerts first, then the list kit's tiles, then widgets other packages add. */
     #[Override]
     protected function getHeaderWidgets(): array
     {
         $resource = static::getResource();
+        $widgets = $resource::getWidgets();
+        $alerts = array_filter($widgets, static fn (string $widget): bool => is_a($widget, ListPageAlertsWidget::class, true));
 
-        return $resource::getWidgets();
+        return [...array_values($alerts), ...ListKit::headerWidgets($resource), ...array_values(array_diff($widgets, $alerts))];
     }
 
     #[Override]

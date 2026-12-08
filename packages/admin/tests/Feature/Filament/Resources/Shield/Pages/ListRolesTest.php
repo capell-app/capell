@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Support\Users\UserListState;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -50,4 +52,34 @@ it('hides the update permissions action from users who cannot update roles', fun
     Livewire::test(ListRoles::class)
         ->assertSuccessful()
         ->assertTableActionHidden('updatePermissions', record: $role);
+});
+
+it('counts the people holding each role and links a row click to the permissions form', function (): void {
+    $role = Role::findOrCreate('content_manager', 'web');
+    $role->forceFill(['updated_at' => now()->subDays(3)])->saveQuietly();
+    test()->createUserWithRole('content_manager');
+    test()->createUserWithRole('content_manager');
+
+    Livewire::test(ListRoles::class)
+        ->assertSuccessful()
+        ->assertTableColumnStateSet('users_count', 2, record: $role)
+        ->assertSee('3 days ago');
+
+    $table = Livewire::test(ListRoles::class)->instance()->getTable();
+
+    expect($table->getRecordUrl($role))->toBe(RoleResource::getUrl('edit', ['record' => $role]));
+});
+
+it('keeps the built-in roles out of the delete action and bulk delete', function (): void {
+    $system = Role::findOrCreate(UserListState::editorRoleName(), 'web');
+    $custom = Role::findOrCreate('content_manager', 'web');
+
+    Livewire::test(ListRoles::class)
+        ->assertTableActionHidden('delete', record: $system)
+        ->assertTableActionVisible('delete', record: $custom)
+        ->selectTableRecords([$system->getKey()])
+        ->callAction(TestAction::make('delete')->table()->bulk())
+        ->assertNotified(__('capell-admin::generic.role_system_not_deletable'));
+
+    expect(Role::query()->whereKey($system->getKey())->exists())->toBeTrue();
 });
