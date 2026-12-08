@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Users\Tables;
 
 use Capell\Admin\Actions\Users\ResendUserInvitationAction;
-use Capell\Admin\Actions\Users\SendTwoFactorRemindersAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\UserAccountStatus;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
@@ -19,7 +18,6 @@ use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
 use Capell\Admin\Support\Users\UserListState;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -228,7 +226,6 @@ class UsersTable implements TableConfigurator
             ])
             ->toolbarActions([
                 ...self::extenderToolbarActions(),
-                ...($tracksTwoFactor ? [self::twoFactorReminderBulkAction()] : []),
                 DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
@@ -251,49 +248,6 @@ class UsersTable implements TableConfigurator
         $resource = $livewire instanceof ListRecords ? $livewire::getResource() : UserResource::class;
 
         return resolve($resource::getModel());
-    }
-
-    private static function twoFactorReminderBulkAction(): BulkAction
-    {
-        return BulkAction::make('ask-to-enable-two-factor')
-            ->label(__('capell-admin::users_list.two_factor_reminder.label'))
-            ->icon('heroicon-o-lock-closed')
-            ->requiresConfirmation()
-            ->modalHeading(__('capell-admin::users_list.two_factor_reminder.heading'))
-            ->modalDescription(__('capell-admin::users_list.two_factor_reminder.description'))
-            ->modalSubmitActionLabel(__('capell-admin::users_list.two_factor_reminder.submit'))
-            ->authorizeIndividualRecords('update')
-            ->deselectRecordsAfterCompletion()
-            ->action(function (Collection $records): void {
-                $actor = auth()->user();
-
-                abort_unless($actor instanceof Authenticatable, 403);
-
-                $profileUrl = Filament::getProfileUrl();
-
-                $result = SendTwoFactorRemindersAction::run(
-                    $records,
-                    $actor,
-                    $profileUrl ?? Filament::getLoginUrl() ?? Filament::getUrl() ?? url('/'),
-                    linksToProfile: $profileUrl !== null,
-                );
-
-                Notification::make()
-                    ->title(trans_choice('capell-admin::users_list.two_factor_reminder.sent_title', $result->sent, ['count' => $result->sent]))
-                    ->body(self::twoFactorReminderSkippedBody($result->alreadyOn, $result->skipped))
-                    ->success()
-                    ->send();
-            });
-    }
-
-    private static function twoFactorReminderSkippedBody(int $alreadyOn, int $skipped): ?string
-    {
-        $lines = array_filter([
-            $alreadyOn > 0 ? trans_choice('capell-admin::users_list.two_factor_reminder.already_on', $alreadyOn, ['count' => $alreadyOn]) : null,
-            $skipped > 0 ? trans_choice('capell-admin::users_list.two_factor_reminder.skipped', $skipped, ['count' => $skipped]) : null,
-        ]);
-
-        return $lines === [] ? null : implode(' ', $lines);
     }
 
     private static function canResendInvitation(Model $record): bool

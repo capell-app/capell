@@ -5,7 +5,6 @@ declare(strict_types=1);
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Filament\Resources\Users\Widgets\UserStatsWidget;
-use Capell\Admin\Notifications\EnableTwoFactorReminderNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Models\Site;
@@ -16,7 +15,6 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -126,13 +124,18 @@ it('counts super admins, editors, pending invites and people without two-factor'
     ]);
 });
 
-it('leaves out the two-factor tile and action when the users table stores no two-factor secret', function (): void {
+it('leaves out the two-factor tile, column and filter when the users table stores no two-factor secret', function (): void {
     expect(Schema::hasColumn('users', 'app_authentication_secret'))->toBeFalse()
         ->and(userTiles())->toHaveKeys(['Super admins', 'Editors', 'Pending invites'])
         ->not->toHaveKey('Two-factor off');
 
-    Livewire::test(ListUsers::class)
-        ->assertTableBulkActionDoesNotExist('ask-to-enable-two-factor');
+    $list = Livewire::test(ListUsers::class)
+        ->assertTableColumnDoesNotExist('two_factor')
+        ->instance();
+    assert($list instanceof ListUsers);
+
+    expect($list->getTable()->getFilter('two_factor'))->toBeNull()
+        ->and($list->getTable()->getFilter('status'))->not->toBeNull();
 });
 
 it('shows only the people each tile counts when its filter is applied', function (): void {
@@ -158,28 +161,8 @@ it('shows only the people each tile counts when its filter is applied', function
         ->assertCanNotSeeTableRecords([$secured]);
 });
 
-it('emails a two-factor request only to people who can sign in to the admin and do not use it yet', function (): void {
+it('counts only the people a site manager may see', function (): void {
     addTwoFactorColumn();
-    Notification::fake();
-
-    $unsecured = test()->createUserWithRole('super_admin');
-    $secured = test()->createUserWithRole('super_admin', ['app_authentication_secret' => 'secret']);
-    $noAccess = test()->createUser();
-    $invited = test()->createUser();
-    inviteUser($invited);
-
-    Livewire::test(ListUsers::class)
-        ->callTableBulkAction('ask-to-enable-two-factor', [$unsecured, $secured, $noAccess, $invited])
-        ->assertHasNoTableBulkActionErrors()
-        ->assertNotified('1 email sent');
-
-    Notification::assertSentTo($unsecured, EnableTwoFactorReminderNotification::class);
-    Notification::assertNotSentTo([$secured, $noAccess, $invited], EnableTwoFactorReminderNotification::class);
-});
-
-it('counts and reminds only the people a site manager may see and update', function (): void {
-    addTwoFactorColumn();
-    Notification::fake();
     config(['permission.teams' => true, 'auth.providers.users.model' => RealSiteScopedAdminResourceUser::class]);
     $registrar = resolve(PermissionRegistrar::class);
     $registrar->teams = true;
@@ -188,7 +171,6 @@ it('counts and reminds only the people a site manager may see and update', funct
         $site = Site::factory()->createOne();
         $foreignSite = Site::factory()->createOne();
         $viewer = siteScopedUser($site, ['ViewAny:User']);
-        $manager = siteScopedUser($site, ['ViewAny:User', 'Update:User']);
         $local = siteScopedUser($site);
         $foreign = siteScopedUser($foreignSite);
         grantAdminAccess($local);
@@ -201,21 +183,13 @@ it('counts and reminds only the people a site manager may see and update', funct
 
         test()->actingAs($viewer);
 
-        // Viewer, manager, local and the local invitee; nobody from the other site.
-        expect(userTiles())->toMatchArray(['Pending invites' => '1', 'Two-factor off' => '4']);
+        // The viewer, the local user and the local invitee; nobody from the other site.
+        expect(userTiles())->toMatchArray(['Pending invites' => '1', 'Two-factor off' => '3']);
 
         Livewire::test(ListUsers::class)
-            ->callTableBulkAction('ask-to-enable-two-factor', [$local]);
-
-        Notification::assertNothingSent();
-
-        test()->actingAs($manager);
-
-        Livewire::test(ListUsers::class)
-            ->callTableBulkAction('ask-to-enable-two-factor', [$local, $foreign]);
-
-        Notification::assertSentTo($local, EnableTwoFactorReminderNotification::class);
-        Notification::assertNotSentTo($foreign, EnableTwoFactorReminderNotification::class);
+            ->filterTable('status', 'active')
+            ->assertCanSeeTableRecords([$local])
+            ->assertCanNotSeeTableRecords([$foreign, $viewer]);
     } finally {
         auth()->logout();
         $registrar->setPermissionsTeamId(null);
