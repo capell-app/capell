@@ -88,6 +88,8 @@ Optional-package commands such as `capell:static-site` and `capell:xml-sitemap` 
 | Install or repair admin setup           | [Admin install setup](admin-install-setup.md)                   |
 | Seed content safely                     | [Seeding content](seeding-content.md)                           |
 | Understand page revisions and rollback  | [Page event history](page-event-history.md)                     |
+| Check access without User model traits  | [Embedded install design](../architecture/embedded-install.md)  |
+| Read the standalone history plugin design | [Standalone Filament history plugin](../architecture/standalone-filament-history.md) |
 | Add settings migrations                 | [Settings migrations](settings-migrations.md)                   |
 | Work with public page API output        | [Public page API](public-page-api.md)                           |
 | Maintain first-party packages           | [First-party package maintenance](first-party-package-maintenance.md) |
