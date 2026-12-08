@@ -609,7 +609,7 @@ php artisan capell:health --json
 
 Core includes `core.disk-capacity`. Configure its storage path, minimum free bytes, and timeout with `CAPELL_HEALTH_DISK_PATH`, `CAPELL_HEALTH_MINIMUM_FREE_BYTES`, and `CAPELL_HEALTH_DISK_TIMEOUT_SECONDS`. The default minimum is 1 GiB.
 
-Core also includes `core.package-cache`, which fails when the Capell package cache no longer matches `vendor/composer/installed.json` or the automatic rebuild after `composer install` failed. It is critical in production and a warning elsewhere, where Capell rediscovers packages Composer changed. `capell:doctor` reports the same finding as `core.packages.cache_fresh`, and in production Laravel's `/up` route answers 500 until `php artisan capell:package-cache` rebuilds the cache.
+Core also includes `core.package-cache`, which fails when the Capell package cache no longer matches `vendor/composer/installed.json` or the automatic rebuild after `composer install` failed. It is critical in production and a warning elsewhere, where Capell rediscovers packages Composer changed. `capell:doctor` reports the same finding as `core.packages.cache-fresh`, and in production Laravel's `/up` route answers 500 until `php artisan capell:package-cache` rebuilds the cache.
 
 Packages add checks by implementing `Capell\Core\Contracts\Health\HealthCheck` and tagging the service with `HealthCheck::TAG`. IDs and categories must be stable lowercase identifiers. Summaries and remediation are sanitized before output; sensitive diagnostic detail belongs in protected application logs.
 

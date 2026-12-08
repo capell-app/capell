@@ -28,7 +28,7 @@ final class PackageCacheFreshnessCheck extends AbstractDoctorCheck
 
     protected function id(): string
     {
-        return 'core.packages.cache_fresh';
+        return 'core.packages.cache-fresh';
     }
 
     protected function severity(): DoctorCheckSeverity

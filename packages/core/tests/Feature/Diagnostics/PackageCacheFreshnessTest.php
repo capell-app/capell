@@ -54,7 +54,7 @@ function packageCacheDoctorCheck(string $root): array
     /** @var array{checks: list<array<string, mixed>>} $report */
     $report = json_decode((string) file_get_contents($reportPath), true, flags: JSON_THROW_ON_ERROR);
 
-    $check = collect($report['checks'])->firstWhere('id', 'core.packages.cache_fresh');
+    $check = collect($report['checks'])->firstWhere('id', 'core.packages.cache-fresh');
 
     expect($check)->toBeArray();
     assert(is_array($check));

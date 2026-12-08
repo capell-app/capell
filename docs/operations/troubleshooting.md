@@ -181,7 +181,7 @@ php artisan capell:doctor
 php artisan capell:package-cache
 ```
 
-**You should see:** `core.packages.cache_fresh` passes in `capell:doctor`, the Package cache row in Site Health is green and `/up` answers 200. Reload PHP-FPM or restart Octane and the queue workers so every process reads the rebuilt cache.
+**You should see:** `core.packages.cache-fresh` passes in `capell:doctor`, the Package cache row in Site Health is green and `/up` answers 200. Reload PHP-FPM or restart Octane and the queue workers so every process reads the rebuilt cache.
 
 ### The dashboard loads, but Pages or Settings are missing
 
