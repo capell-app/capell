@@ -44,3 +44,6 @@ jobs:
 
       - name: Verify published admin assets match their source
         run: node ../../scripts/check-package-build.mjs .
+
+      - name: Test the admin runtimes
+        run: node --test tests/JavaScript/*.test.mjs
