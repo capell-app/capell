@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
+use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
+use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixturePage;
+use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixtureResource;
+use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
+use Capell\Core\Models\PageUrl;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\Cache;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+
+uses(CreatesAdminUser::class);
+
+function renderListKitTiles(): Testable
+{
+    return Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class]);
+}
+
+beforeEach(function (): void {
+    Cache::flush();
+    Livewire::withoutLazyLoading();
+    test()->actingAsAdmin();
+    ListKitFixtureResource::$chartCalls = 0;
+});
+
+it('renders the tiles, chart, collapsed filters and one header menu on a list that adopts the kit', function (): void {
+    Livewire::test(ListKitFixturePage::class)
+        ->assertSuccessful()
+        ->assertSeeLivewire(ListKitStatsWidget::class)
+        ->assertSeeLivewire(ListKitChartWidget::class)
+        ->assertSeeHtml('x-show="areFiltersOpen"')
+        ->assertSeeText('Fixture primary')
+        ->assertSeeText(__('capell-admin::list_kit.more_actions'));
+});
+
+it('renders no tiles or chart on the list while resource statistics are switched off', function (): void {
+    $settings = AdminSettings::instance();
+    $settings->show_resource_statistics = false;
+    $settings->save();
+
+    Livewire::test(ListKitFixturePage::class)
+        ->assertSuccessful()
+        ->assertDontSeeLivewire(ListKitStatsWidget::class)
+        ->assertDontSeeLivewire(ListKitChartWidget::class);
+});
+
+it('renders each declared tile with its count and a link carrying its filter', function (): void {
+    PageUrl::factory()->redirect()->count(2)->create(['status' => true]);
+    PageUrl::factory()->redirect()->createOne(['status' => false]);
+
+    $widget = renderListKitTiles()->assertSeeHtml('filters%5Bstatus%5D%5Bvalue%5D=0');
+
+    expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
+});
+
+it('opens the list showing only the rows a tile counted when its link is followed', function (): void {
+    $on = PageUrl::factory()->redirect()->count(2)->create(['status' => true]);
+    $off = PageUrl::factory()->redirect()->createOne(['status' => false]);
+
+    $query = RenderedListKitTiles::linkQuery(renderListKitTiles()->html(), 'Switched off');
+
+    expect($query)->toBe(['filters' => ['status' => ['value' => '0']]]);
+
+    Livewire::withQueryParams($query)
+        ->test(ListKitFixturePage::class)
+        ->assertCanSeeTableRecords([$off])
+        ->assertCanNotSeeTableRecords($on);
+});
+
+it('serves tile counts from the cache for 60 seconds', function (): void {
+    PageUrl::factory()->redirect()->createOne(['status' => true]);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '1', 'Switched off' => '0']);
+
+    PageUrl::factory()->redirect()->count(6)->create(['status' => true]);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '1', 'Switched off' => '0']);
+
+    $this->travel(61)->seconds();
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '7', 'Switched off' => '0']);
+});
+
+it('renders no tiles for a class that does not declare the kit or for an actor who cannot list it', function (): void {
+    PageUrl::factory()->redirect()->createOne();
+
+    Livewire::test(ListKitStatsWidget::class, ['resource' => PageUrl::class])
+        ->assertDontSeeText('Everything');
+
+    test()->actingAs(test()->createUser());
+
+    Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class])
+        ->assertDontSeeText('Everything');
+});
+
+it('draws the declared chart once per cache window', function (): void {
+    PageUrl::factory()->redirect()->count(3)->create();
+
+    Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])
+        ->assertSeeText('Fixture chart');
+    Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class]);
+
+    expect(ListKitFixtureResource::$chartCalls)->toBe(1);
+});
