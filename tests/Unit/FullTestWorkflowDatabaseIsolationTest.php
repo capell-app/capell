@@ -111,11 +111,14 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
     }
 
     $fast = Yaml::parseFile($root . '/.github/workflows/test-fast-pr.yml');
-    $commands = array_column(array_filter($fast['jobs']['test']['steps'], static fn (array $step): bool => isset($step['run'])), 'run');
+    $gateSteps = array_values(array_filter($fast['jobs']['test']['steps'], static fn (array $step): bool => ($step['run'] ?? '') === 'composer run test:fast:ci'));
 
-    // A suite or group filter, another configuration file or a path argument on the gate's command would
-    // leave Arch to the merge queue, and so would a group exclusion or an emptied Arch suite in phpunit.xml.
-    expect($commands)->toContain('composer run test:fast:ci')
+    // Any option that narrows the run, another configuration file or a path argument on the gate's command
+    // would leave Arch to the merge queue, and so would a group exclusion or an emptied Arch suite in phpunit.xml.
+    expect($gateSteps)->toHaveCount(1)
+        // A skipped or ignored gate step, or an environment variable that could smuggle in an option, narrows the run too.
+        ->and(array_diff(array_keys($gateSteps[0]), ['name', 'env', 'run']))->toBe([])
+        ->and(array_keys($gateSteps[0]['env']))->toBe(['PEST_JUNIT_LOG', 'PEST_SHARD'])
         ->and($suites['Arch'] ?? [])->toBe(['./packages/*/tests/Arch'])
         ->and($configuration->xpath('/phpunit/groups'))->toBeEmpty()
         ->and($configuration->xpath('/phpunit[@defaultTestSuite]'))->toBeEmpty()
@@ -127,7 +130,10 @@ it('runs every phpunit suite, Arch included, in the fast pull request gate', fun
             // A call to another script could hide a filter; only the @php launcher is expected.
             ->and($command)->not->toMatch('/@(?!php\\b)/')
             ->and($command)->toMatch('/--configuration=phpunit\\.xml(?!\\S)/')
-            ->and($command)->not->toMatch('/--(testsuite|exclude-testsuite|group|exclude-group|filter|exclude-filter)\b/')
+            ->and(array_diff(
+                preg_match_all('/ (--[a-z-]+)/', (string) preg_replace('/\$\{[^}]*\}/', 'x', (string) $command), $options) ? $options[1] : [],
+                ['--colors', '--parallel', '--processes', '--compact', '--shard', '--stop-on-error', '--stop-on-failure', '--log-junit', '--configuration'],
+            ))->toBe([], 'only options that do not narrow the run are allowed on the gate command')
             ->and(preg_replace('/\$\{[^}]*\}/', 'x', (string) $command))->not->toMatch('/vendor\/bin\/pest(?: --[^ ]+)* [^-]/');
     }
 });
