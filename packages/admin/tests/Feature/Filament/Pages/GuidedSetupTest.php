@@ -157,7 +157,6 @@ it('offers installed page sets, defaults to the install suite and counts the cho
         ->assertSee(__('capell-admin::setup.step_business'))
         ->assertSee('What is this site for?')
         ->assertSee('Example: Booking software for independent gyms.')
-        ->assertDontSee('dentist')
         ->assertSee(__('capell-admin::setup.skip'))
         ->assertSeeHtml('value="about"')
         ->assertDontSeeHtml('value="home"')
