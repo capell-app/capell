@@ -199,7 +199,7 @@ helper="$(dirname "$script")/node-modules-matches-lock.py"
 lock_case="$fixture/lock-case"
 mkdir -p "$lock_case/node_modules"
 cd "$lock_case"
-printf '%s\n' '{"packages":{"":{"name":"fixture"},"node_modules/a":{"version":"1.0.0"},"node_modules/other-os":{"version":"1.0.0","optional":true}}}' > package-lock.json
+printf '%s\n' '{"packages":{"":{"name":"fixture"},"node_modules/a":{"version":"1.0.0"},"node_modules/other-os":{"version":"1.0.0","optional":true},"node_modules/other-os-dev":{"version":"1.0.0","devOptional":true}}}' > package-lock.json
 printf '%s\n' '{"packages":{"node_modules/a":{"version":"1.0.0"}}}' > node_modules/.package-lock.json
 python3 "$helper" .
 printf '%s\n' '{"packages":{"node_modules/a":{"version":"1.0.0"},"node_modules/extra":{"version":"1.0.0"}}}' > node_modules/.package-lock.json

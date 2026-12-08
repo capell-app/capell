@@ -285,9 +285,15 @@ install_node_modules_if_stale() {
         return 0
     fi
     echo "$1 node_modules/ is stale: $stale differs from package-lock.json, running npm ci in this worktree."
-    if ! npm ci || ! stale=$(python3 "$lock_check" .); then
+    if ! npm ci; then
         echo >&2
-        echo "FAILED: node_modules/ still differs from this branch's package-lock.json after 'npm ci'${stale:+ ($stale)}." >&2
+        echo "FAILED: 'npm ci' could not install this branch's package-lock.json." >&2
+        echo "The pre-commit hook refuses this node_modules/; fix the install, then re-run with --force." >&2
+        exit 1
+    fi
+    if ! stale=$(python3 "$lock_check" .); then
+        echo >&2
+        echo "FAILED: node_modules/ still differs from this branch's package-lock.json after 'npm ci' ($stale)." >&2
         echo "The pre-commit hook refuses this node_modules/; fix the install, then re-run with --force." >&2
         exit 1
     fi

@@ -4,8 +4,8 @@
 The rule is the one scripts/hooks/pre-commit.py applies before a commit: every installed
 entry in node_modules/.package-lock.json must exist in the lock with the same version,
 resolved, integrity and link, and the hook's `npm ls` refuses a locked package that is not
-installed. Optional packages are skipped in that second direction, because npm leaves out
-the ones built for other platforms. Prints the first differing entry. Exits 0 when there
+installed. Optional packages (optional or devOptional) are skipped in that second direction,
+because npm leaves out the ones built for other platforms. Prints the first differing entry. Exits 0 when there
 is no package-lock.json or no node_modules/, since there is nothing to compare.
 """
 import json
@@ -31,7 +31,7 @@ def first_mismatch(root: Path):
         if name not in expected or any(package.get(f) != expected[name].get(f) for f in FIELDS):
             return name
     for name, package in expected.items():
-        if name and name not in actual and not package.get('optional'):
+        if name and name not in actual and not (package.get('optional') or package.get('devOptional')):
             return name
     return None
 
