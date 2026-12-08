@@ -97,6 +97,8 @@ jobs:
               return [...block.matchAll(/^\s+- '([^']+)'\s*$/gm)].map(match => globToRegExp(match[1]));
             };
             const fastGate = async pr => {
+              // Dependabot pull requests never run the fast gate; their lock-only changes are checked by the queue.
+              if (pr.user?.login === 'dependabot[bot]') return { ok: true };
               const patterns = await gatePaths(pr);
               const files = await github.paginate(github.rest.pulls.listFiles, {
                 ...context.repo, pull_number: pr.number, per_page: 100,
@@ -144,15 +146,17 @@ jobs:
                 core.warning(`PR #${number} is from a fork; update and merge it manually.`);
                 continue;
               }
-              if (autoMergeRequest || mergeQueueEntry) {
-                core.info(`PR #${number} is already set to merge${mergeQueueEntry ? ' and is in the merge queue' : ''}.`);
-                continue;
-              }
               // The queue is the last safety net, not the first: a head whose Fast PR gate was
               // skipped (a draft push cancelled the run) or cancelled has no test evidence.
-              const gate = await fastGate(pr);
+              const gate = mergeQueueEntry ? { ok: true } : await fastGate(pr);
               if (!gate.ok) {
                 core.notice(`PR #${number} is not enqueued: ${gate.reason}`);
+                // Auto-merge armed for an earlier head would enqueue this one as soon as the required checks pass.
+                if (autoMergeRequest) {
+                  await app.graphql(`
+                    mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }
+                  `, { id: pr.node_id });
+                }
                 const marker = `<!-- fast-gate:${pr.head.sha} -->`;
                 const comments = await github.paginate(github.rest.issues.listComments, {
                   ...context.repo, issue_number: number, per_page: 100,
@@ -163,6 +167,10 @@ jobs:
                     body: `${marker}\nNot enqueued yet: ${gate.reason} The next sweep or finished Test All run enqueues it once the gate passes on this head.`,
                   });
                 }
+                continue;
+              }
+              if (autoMergeRequest || mergeQueueEntry) {
+                core.info(`PR #${number} is already set to merge${mergeQueueEntry ? ' and is in the merge queue' : ''}.`);
                 continue;
               }
               try {

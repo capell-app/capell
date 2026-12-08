@@ -256,6 +256,21 @@ async function run(pulls, options = {}) {
         [['enable', 'PR_12', pr(12).head.sha]],
     )
 
+    const armed = await run([noEvidence], {
+        number: 10,
+        gate: 'skipped',
+        states: { PR_10: { autoMerge: true } },
+    })
+    assert.deepEqual(
+        armed.calls,
+        [['disable', 'PR_10']],
+        'auto-merge armed for an earlier head is disarmed',
+    )
+    const bot = pr(13, { user: { login: 'dependabot[bot]' } })
+    assert.deepEqual((await run([bot], { number: 13, gate: 'none' })).calls, [
+        ['enable', 'PR_13', bot.head.sha],
+    ])
+
     const failing = pr(9)
     const broken = await run([failing], { number: 9, cleanStatus: false })
     assert.equal(broken.error, null)
