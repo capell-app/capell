@@ -166,11 +166,9 @@ class TranslationsRepeater extends RepeaterTabs
     public function mutateRelationshipDataBeforeSave(array $data, Model $record): ?array
     {
         $data = parent::mutateRelationshipDataBeforeSave($this->withTranslatedFieldsElsewhere($data), $record);
-        // The form submits only the meta keys it has fields for. Keys written elsewhere, such as an
-        // extension's or imported content's, keep their stored values instead of being dropped.
         $storedMeta = $record->getAttribute('meta');
-        if ($data !== null && is_array($data['meta'] ?? null) && is_array($storedMeta)) {
-            $data['meta'] = array_replace($storedMeta, $data['meta']);
+        if ($data !== null && is_array($data['meta'] ?? null)) {
+            $data['meta'] = $this->mergeSubmittedMeta(is_array($storedMeta) ? $storedMeta : [], $data['meta']);
         }
 
         $key = 'record-' . $record->getKey();
@@ -484,6 +482,35 @@ class TranslationsRepeater extends RepeaterTabs
         return $query->select(['id', 'name', 'flag'])
             ->enabled()
             ->ordered();
+    }
+
+    /**
+     * The form submits only the meta keys it has fields for. Keys written elsewhere, such as an
+     * extension's or imported content's, keep their stored values instead of being dropped. An empty
+     * field leaves an empty or missing stored value as it was, so an unchanged save writes nothing new,
+     * and clearing a stored value stores null.
+     *
+     * @param  array<array-key, mixed>  $stored
+     * @param  array<array-key, mixed>  $submitted
+     * @return array<array-key, mixed>
+     */
+    private function mergeSubmittedMeta(array $stored, array $submitted): array
+    {
+        $meta = $stored;
+        foreach ($submitted as $key => $value) {
+            if ($value !== null && $value !== '') {
+                $meta[$key] = $value;
+
+                continue;
+            }
+
+            $storedValue = $stored[$key] ?? null;
+            if ($storedValue !== null && $storedValue !== '') {
+                $meta[$key] = null;
+            }
+        }
+
+        return $meta;
     }
 
     /**

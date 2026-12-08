@@ -149,6 +149,30 @@ it('keeps translation meta that no field edits when the page is saved', function
         ->and($welsh->title)->toBe('Oriau agor newydd');
 });
 
+it('leaves translation meta exactly as stored when the page is saved without changing it', function (): void {
+    [$page, , $welsh] = translatedFieldsPage();
+    $stored = $welsh->refresh()->meta;
+
+    translatedFieldsEditor($page)
+        ->set('data.translations.record-' . $welsh->getKey() . '.title', 'Oriau agor newydd')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($welsh->refresh()->meta)->toBe($stored);
+});
+
+it('stores null when an editor clears a translated meta value', function (): void {
+    [$page, , $welsh] = translatedFieldsPage();
+
+    translatedFieldsEditor($page)
+        ->set('data.translations.record-' . $welsh->getKey() . '.meta.share_text', '')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($welsh->refresh()->meta)->toHaveKey('share_text')
+        ->and(data_get($welsh->meta, 'share_text'))->toBeNull();
+});
+
 it("counts a repeater inside each translation in that language's percentage", function (array $welshQuestions, bool $complete): void {
     app()->tag([TranslationRepeaterFieldTestExtender::class], PageSchemaExtender::TAG);
     [$page, $english, $welsh] = translatedFieldsPage();
