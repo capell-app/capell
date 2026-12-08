@@ -7,6 +7,7 @@ namespace Capell\Tests\Support;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
+use JsonException;
 use RuntimeException;
 use Symfony\Component\Process\Process;
 
@@ -16,13 +17,6 @@ use Symfony\Component\Process\Process;
  */
 final class ClipboardScriptRunner
 {
-    /**
-     * @param  'missing'|'works'|'denied'  $clipboard  missing is a plain-HTTP host, where browsers leave navigator.clipboard undefined
-     * @param  array<string, mixed>  $scope  Alpine-style variables the expression reads or assigns, such as $el
-     * @return array{result: mixed, error: ?string, writeText: list<string>, execCommand: list<array{command: string, value: string, selected: bool}>, leftoverFields: int, scope: array<string, mixed>}
-     *
-     * @throws JsonException
-     */
     /** The first element an XPath query finds in rendered HTML, to read a copy button's Alpine attributes from. */
     public static function element(string $html, string $xpath): DOMElement
     {
@@ -39,16 +33,27 @@ final class ClipboardScriptRunner
         return $element;
     }
 
+    /**
+     * @param  'missing'|'works'|'denied'  $clipboard  missing is a plain-HTTP host, where browsers leave navigator.clipboard undefined
+     * @param  array<string, mixed>  $scope  Alpine-style variables the expression reads or assigns, such as $el
+     * @return array{result: mixed, error: ?string, writeText: list<string>, execCommand: list<array{command: string, value: string, selected: bool}>, leftoverFields: int, fieldStyles: list<array<string, string>>, focus: list<array{target: string, preventScroll: bool}>, focusReturned: bool, scope: array<string, mixed>}
+     *
+     * @throws JsonException
+     */
     public static function run(string $expression, string $clipboard, array $scope = []): array
     {
         $script = <<<'JS_WRAP'
         const [expression, clipboard, scopeJson] = process.argv.slice(1);
-        const calls = { writeText: [], execCommand: [], fields: [] };
+        const calls = { writeText: [], execCommand: [], fields: [], focus: [] };
+        // The copy button has focus when it is clicked, as it does for a keyboard user. Selecting the
+        // hidden field takes focus, as it does in browsers, and removing a focused field leaves it on the body.
+        const button = { focus(options) { calls.focus.push({ target: 'button', preventScroll: options?.preventScroll === true }); globalThis.document.activeElement = button; } };
         const body = { children: [], appendChild(element) { this.children.push(element); } };
         globalThis.document = {
             body,
+            activeElement: button,
             createElement() {
-                const field = { value: '', style: {}, selected: false, setAttribute() {}, select() { field.selected = true; }, remove() { body.children = body.children.filter((child) => child !== field); } };
+                const field = { value: '', style: {}, selected: false, setAttribute() {}, focus(options) { calls.focus.push({ target: 'field', preventScroll: options?.preventScroll === true }); globalThis.document.activeElement = field; }, select() { field.selected = true; globalThis.document.activeElement = field; }, remove() { body.children = body.children.filter((child) => child !== field); if (globalThis.document.activeElement === field) { globalThis.document.activeElement = body; } } };
                 calls.fields.push(field);
                 return field;
             },
@@ -70,7 +75,7 @@ final class ClipboardScriptRunner
             error = String(thrown);
         }
         delete scope.setTimeout;
-        console.log(JSON.stringify({ result: result ?? null, error, writeText: calls.writeText, execCommand: calls.execCommand, leftoverFields: body.children.length, scope }));
+        console.log(JSON.stringify({ result: result ?? null, error, writeText: calls.writeText, execCommand: calls.execCommand, leftoverFields: body.children.length, fieldStyles: calls.fields.map((field) => field.style), focus: calls.focus, focusReturned: globalThis.document.activeElement === button, scope }));
         JS_WRAP;
 
         $process = new Process(['node', '--input-type=module', '-e', $script, $expression, $clipboard, json_encode((object) $scope, JSON_THROW_ON_ERROR)]);
@@ -79,7 +84,7 @@ final class ClipboardScriptRunner
 
         throw_unless($process->isSuccessful(), RuntimeException::class, 'Node could not run the copy expression: ' . $process->getErrorOutput());
 
-        /** @var array{result: mixed, error: ?string, writeText: list<string>, execCommand: list<array{command: string, value: string, selected: bool}>, leftoverFields: int, scope: array<string, mixed>} $outcome */
+        /** @var array{result: mixed, error: ?string, writeText: list<string>, execCommand: list<array{command: string, value: string, selected: bool}>, leftoverFields: int, fieldStyles: list<array<string, string>>, focus: list<array{target: string, preventScroll: bool}>, focusReturned: bool, scope: array<string, mixed>} $outcome */
         $outcome = json_decode(trim($process->getOutput()), true, 512, JSON_THROW_ON_ERROR);
 
         return $outcome;

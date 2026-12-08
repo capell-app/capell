@@ -299,7 +299,8 @@ it('copies the removal command on a plain-HTTP host, where the browser has no Cl
 
     expect($outcome['error'])->toBeNull()
         ->and($outcome['execCommand'])->toBe([['command' => 'copy', 'value' => 'composer remove capell-app/installer', 'selected' => true]])
-        ->and($outcome['scope']['copied'])->toBeTrue();
+        ->and($outcome['scope']['copied'])->toBeTrue()
+        ->and($outcome['focusReturned'])->toBeTrue();
 });
 
 it('asks a non-global user to fetch a global administrator instead of showing a disabled button', function (): void {
