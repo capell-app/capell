@@ -247,15 +247,10 @@ it('escapes arbitrary flag renderer attributes without breaking the attribute bo
     expect($flag->getAttribute('title'))->toBe($name);
 });
 
-it('escapes the image URL attribute in the theme helper', function (): void {
+it('escapes the theme name and image URL in the theme option label', function (): void {
     $name = '<b>"x\'</b>';
-    $component = ThemeSelect::make('theme_id');
-    $schema = Schema::make(Livewire::make())->model(Site::class)->statePath('data')->components([$component]);
-    $schema->fill(['theme_id' => 1]);
-    new ReflectionProperty($component, 'cachedSelectedRecord')->setValue($component, new Theme([
-        'name' => $name, 'admin' => ['image' => $name],
-    ]));
-    $html = $component->toHtml();
+
+    $html = ThemeSelect::optionLabel(new Theme(['name' => $name, 'admin' => ['image' => $name]]));
 
     expect($html)->toContain(e($name))->not->toContain($name);
 });

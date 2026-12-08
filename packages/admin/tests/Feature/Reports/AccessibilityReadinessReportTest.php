@@ -12,6 +12,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
 
@@ -55,6 +56,19 @@ it('reports required translations localized urls media metadata and decorative i
     )->and($snapshot->findings)->each(
         fn ($finding) => $finding->evidence->not->toBeEmpty(),
     );
+});
+
+it('shows the page title and site name on a finding, not raw ids', function (): void {
+    [$site, $english] = accessibilitySiteFixture();
+    $site->update(['name' => 'Harbour Records']);
+    $page = Page::factory()->site($site)->withTranslations($english)->create(['name' => 'Opening hours']);
+    PageUrl::factory()->site($site)->language($english)->page($page)->create(['status' => false]);
+
+    Livewire::test(AccessibilityReadinessReport::class)
+        ->assertSuccessful()
+        ->assertSee('Opening hours · Harbour Records')
+        ->assertDontSee('Page Id')
+        ->assertDontSee('Site Id');
 });
 
 it('passes complete multilingual content and registers the report surface', function (): void {

@@ -125,7 +125,7 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Auth/IssueAdminLoginLinkAction.php' => ['handle|' . DB::class . '::table(' . AdminLoginLinks::class . '::table())->upsert([[\'user_id\' => $userId, \'token_hash\' => ' . AdminLoginLinks::class . '::hashToken($token), \'password_fingerprint\' => ' . AdminLoginLinks::class . '::passwordFingerprint($user), \'expires_at\' => $expiresAt, \'created_at\' => now()]], [\'user_id\'], [\'token_hash\', \'password_fingerprint\', \'expires_at\', \'created_at\'])'],
             'packages/admin/src/Actions/Auth/RedeemAdminLoginLinkAction.php' => ['handle|' . DB::class . '::table(' . AdminLoginLinks::class . '::table())', 'forget|' . DB::class . '::table(' . AdminLoginLinks::class . '::table())->where(\'user_id\', $userId)->where(\'token_hash\', $tokenHash)->delete()'],
             // Invitation tokens belong to an account, not to a site.
-            'packages/admin/src/Support/Users/InvitationPasswordBroker.php' => ['hasPendingInvitation|' . DB::class . '::table(self::table())->where(\'email\', $user->getEmailForPasswordReset())->exists()', 'revoke|' . DB::class . '::table($table)->where(\'email\', $user->getEmailForPasswordReset())->delete()'],
+            'packages/admin/src/Support/Users/InvitationPasswordBroker.php' => ['hasPendingInvitation|' . DB::class . '::table(self::table())->where(\'email\', $user->getEmailForPasswordReset())->exists()', 'revoke|' . DB::class . '::table($table)->where(\'email\', $user->getEmailForPasswordReset())->delete()', 'pendingEmailsQuery|' . DB::class . '::table($table)->selectRaw(\'lower(email) as email\')'],
             'packages/admin/src/Actions/Users/ResolveAdminLocaleForUserAction.php' => ['handle|$user->newQuery()->whereKey($user->getKey())->value(\'preferred_admin_language_id\')'],
             'packages/admin/src/Actions/Users/ResolvePreferredAdminLanguageIdAction.php' => ['handle|$user->newQuery()->whereKey($user->getKey())->value(\'preferred_admin_language_id\')'],
             'packages/marketplace/src/Actions/ResolveMarketplaceInstallAttemptUserAction.php' => ['handle|$user->newQuery()->whereKey($attempt->user_id)->first()'],
@@ -180,6 +180,9 @@ final class SiteAccessQueryAllowList
             // Metadata synchronisation is bounded by the edited media morph/key;
             // the same helper supports non-interactive media setup.
             'packages/admin/src/Actions/Media/UpdateMediaAction.php' => ['syncLocalizedMetadata|' . Translation::class . '::query()->updateOrCreate([\'language_id\' => $languageId, \'translatable_type\' => $media->getMorphClass(), \'translatable_id\' => $media->getKey()], [\'title\' => $translationData[\'title\'] ?? null, \'meta\' => $meta])'],
+            // Batch upload details write the default-language translation of
+            // media already scoped by scopeMedia and authorised with Gate::allows('update').
+            'packages/admin/src/Actions/Media/ApplyMediaBatchMetadataAction.php' => ['handle|$media->translations()->firstOrNew([\'language_id\' => $languageId])'],
             // Private staged media is deliberately deleted by its exact key
             // inside the replacement transaction, before it has a CMS owner.
             'packages/admin/src/Actions/ReplaceMediaFileAction.php' => [
@@ -282,6 +285,8 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/AccountWideRoles.php' => [
                 // Reads only role names assigned with no site (team) value; this is the account-wide role list, not site content.
                 'namesForUser|' . DB::class . '::table($pivot)->join($roles, $roles . \'.id\', \'=\', $pivot . \'.role_id\')->whereIn($pivot . \'.model_type\', array_values(array_unique([$user::class, $user->getMorphClass()])))->where($pivot . \'.model_id\', $user->getKey())->whereNull($pivot . \'.\' . $team)->pluck($roles . \'.name\')->all()',
+                // Account keys holding a role with no site (team) value; the Users list only uses it to narrow its already site-scoped query.
+                'holdersQuery|' . DB::class . '::connection($model->getConnectionName())->table($pivot)->join($roles, $roles . \'.id\', \'=\', $pivot . \'.role_id\')->whereIn($pivot . \'.model_type\', array_values(array_unique([$model::class, $model->getMorphClass()])))->whereIn($roles . \'.name\', $roleNames)->select($pivot . \'.model_id\')',
             ],
         ];
     }

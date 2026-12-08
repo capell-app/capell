@@ -226,7 +226,7 @@ it('keeps native traffic and top pages within the sites where the actor has anal
             ->and($action->dailyViews($actor, $start, $end, $siteB->id, null))->toBe([])
             ->and(DashboardTrafficChart::hasRecordedVisits($actor, 'last_30_days', $siteB->id, null))->toBeFalse();
         Livewire::test(DashboardTrafficChart::class, ['pageFilters' => ['site_id' => null, 'date_range' => 'last_30_days']])->assertSee('5 views.');
-        Livewire::test(DashboardTrafficChart::class, ['pageFilters' => ['site_id' => $siteB->id, 'date_range' => 'last_30_days']])->assertSee('0 views.');
+        Livewire::test(DashboardTrafficChart::class, ['pageFilters' => ['site_id' => $siteB->id, 'date_range' => 'last_30_days']])->assertSee(__('capell-admin::dashboard.traffic_no_visits'));
         Livewire::test(DashboardTopPagesTable::class, ['pageFilters' => ['site_id' => null, 'date_range' => 'last_30_days']])->assertSee('/allowed-native-page')->assertDontSee('/private-native-page');
         Livewire::test(DashboardTopPagesTable::class, ['pageFilters' => ['site_id' => $siteB->id, 'date_range' => 'last_30_days']])->assertDontSee('/private-native-page');
         expect($registrar->getPermissionsTeamId())->toBe($siteB->id);

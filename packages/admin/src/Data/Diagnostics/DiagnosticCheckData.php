@@ -15,6 +15,7 @@ final class DiagnosticCheckData extends Data
         public readonly ?string $remediation = null,
         public readonly ?string $path = null,
         public readonly ?string $generatedAt = null,
+        public readonly ?string $fixUrl = null,
     ) {}
 
     public function isGreen(): bool

@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Pages;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Core\Actions\FirstRun\AttachGuidedSetupLogoAction;
 use Capell\Core\Actions\FirstRun\BuildGuidedSetupSpecAction;
 use Capell\Core\Actions\FirstRun\CloseGuidedSetupTryItAction;
@@ -22,10 +23,12 @@ use Capell\Core\Data\FirstRun\GuidedSetupStateData;
 use Capell\Core\Data\FirstRun\GuidedSetupTryItStateData;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
 use Capell\Core\Data\SiteSpec\SiteSpecPresetData;
+use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Exceptions\GuidedSetupLogoNotAttachedException;
 use Capell\Core\Exceptions\GuidedSetupRefusedException;
 use Capell\Core\Exceptions\SiteSpecPublishRefusedException;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
@@ -51,6 +54,7 @@ use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\Artisan;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Override;
@@ -58,14 +62,41 @@ use RuntimeException;
 use Throwable;
 
 /**
- * The first screen a new administrator sees: four short steps that turn an empty site into a
- * private set of draft pages. It only gathers answers; the pages are written by the SiteSpec
- * apply path in Core, and nothing is public until the person chooses to publish. The last step
- * has them publish, change a line and bring the earlier version back, so they see page history
+ * The first screen a new administrator sees. A business owner answers four short steps that turn an
+ * empty site into a private set of draft pages; a developer building the site in code sees the paths
+ * and commands they need and gets one private sample page. Either way the pages are written by the
+ * SiteSpec apply path in Core, and nothing is public until the person chooses to publish. The last
+ * step has them publish, change a line and bring the earlier version back, so they see page history
  * working before they leave.
  */
 class GuidedSetup extends FilamentPage
 {
+    /**
+     * The commands the developer track shows, each with the example arguments it is shown with.
+     * The test checks every one is a registered Artisan command, so a renamed command fails it. {site}
+     * stands for this site's id.
+     *
+     * @var list<string>
+     */
+    public const array DEVELOPER_COMMANDS = [
+        'capell:make:page-type service-page',
+        'capell:make:theme my-theme --local',
+        'capell:doctor',
+        'capell:site-spec-export {site}',
+    ];
+
+    /** The command the Site Importer extension adds, shown only when it is installed. */
+    public const string IMPORT_SITE_COMMAND = 'capell:import-site';
+
+    public const string DOCS_FRONTEND_URL = 'https://docs.capell.app/frontend/';
+
+    public const string DOCS_QUICKSTART_URL = 'https://docs.capell.app/getting-started/quickstart/';
+
+    public const string DOCS_GUIDES_URL = 'https://docs.capell.app/getting-started/';
+
+    /** Which path the person is on: business (the four steps) or developer (one screen and a sample page). */
+    public string $track = 'business';
+
     /** @var array<string, mixed>|null */
     public ?array $data = [];
 
@@ -226,6 +257,7 @@ class GuidedSetup extends FilamentPage
 
         $state = GuidedSetupStateData::forSite($site);
         $presets = $this->presets();
+        $this->track = ($state->track ?? GuidedSetupTrack::Business)->value;
 
         $this->formSchema()->fill([
             'presetKey' => $this->defaultPresetKey($presets, $state),
@@ -334,38 +366,25 @@ class GuidedSetup extends FilamentPage
 
     public function createPages(): void
     {
-        $input = $this->input();
+        $this->runSetup($this->input(), $this->storedLogo());
+    }
+
+    /** The developer track's only action: one private sample page, then the last step. */
+    public function createSamplePage(): void
+    {
         $site = $this->site();
-        $logo = $this->storedLogo();
+        $name = trim((string) $site->name);
 
-        try {
-            CompleteGuidedSetupAction::run($input, $site, $logo);
-        } catch (GuidedSetupRefusedException $refused) {
-            GuidedSetupLogo::discard($logo);
-            Notification::make()
-                ->danger()
-                ->title((string) __('capell-admin::setup.create_failed', ['reason' => match ($refused->reason) {
-                    GuidedSetupRefusedException::HAS_EXISTING_WORK => (string) __('capell-admin::setup.create_refused_has_existing_work'),
-                    default => (string) __('capell-admin::setup.create_refused_already_set_up'),
-                }]))
-                ->persistent()
-                ->send();
+        $this->runSetup(new GuidedSetupInputData(
+            presetKey: '',
+            siteName: $name !== '' ? $name : (string) config('app.name', 'Capell'),
+            track: GuidedSetupTrack::Developer,
+        ), null);
+    }
 
-            return;
-        } catch (Throwable $throwable) {
-            // The detail can hold internal text, so it goes to the log and the person gets what to do next.
-            report($throwable);
-            GuidedSetupLogo::discard($logo);
-            Notification::make()
-                ->danger()
-                ->title((string) __('capell-admin::setup.create_failed', ['reason' => (string) __('capell-admin::setup.create_failed_unknown')]))
-                ->persistent()
-                ->send();
-
-            return;
-        }
-
-        $this->finish($site);
+    public function isDeveloperTrack(): bool
+    {
+        return GuidedSetupTrack::tryFrom($this->track) === GuidedSetupTrack::Developer;
     }
 
     /** How far the person has got through the last step, read from the page's history. */
@@ -391,6 +410,66 @@ class GuidedSetup extends FilamentPage
 
         CloseGuidedSetupTryItAction::run($this->site());
         $this->redirect(CapellDashboard::getUrl(), navigate: false);
+    }
+
+    /**
+     * What the install put in place, for the developer track: the Capell packages and the site's theme.
+     *
+     * @return array{packages: list<string>, theme: string}
+     */
+    public function installedSummary(): array
+    {
+        $packages = array_values(array_map(strval(...), CapellCore::getPackages()->keys()->all()));
+        $theme = trim((string) $this->site()->loadMissing('theme')->theme?->name);
+
+        return [
+            'packages' => $packages,
+            'theme' => $theme !== '' ? $theme : (string) __('capell-admin::setup.developer_no_theme'),
+        ];
+    }
+
+    /**
+     * Where a developer adds their own code, relative to the application root.
+     *
+     * @return array<string, string> path => what lives there
+     */
+    public function developerPaths(): array
+    {
+        return [
+            'app/Filament/Configurators/Pages' => (string) __('capell-admin::setup.developer_path_configurators'),
+            // capell:make:theme my-theme --local writes the package to packages/<key>-theme.
+            'packages/my-theme-theme' => (string) __('capell-admin::setup.developer_path_theme'),
+            'config/capell*.php' => (string) __('capell-admin::setup.developer_path_config'),
+        ];
+    }
+
+    /** @return list<string> the commands to show, as typed at the terminal */
+    public function developerCommands(bool $withImporter = false): array
+    {
+        $siteId = (string) $this->siteId;
+        $commands = array_map(static fn (string $command): string => 'php artisan ' . str_replace('{site}', $siteId, $command), self::DEVELOPER_COMMANDS);
+
+        if ($withImporter) {
+            $commands[] = 'php artisan ' . self::IMPORT_SITE_COMMAND . ' https://example.com --plan';
+        }
+
+        return $commands;
+    }
+
+    /** @return array<string, string> label => URL */
+    public function developerLinks(): array
+    {
+        return [
+            (string) __('capell-admin::setup.developer_link_frontend') => self::DOCS_FRONTEND_URL,
+            (string) __('capell-admin::setup.developer_link_quickstart') => self::DOCS_QUICKSTART_URL,
+            (string) __('capell-admin::setup.developer_link_guides') => self::DOCS_GUIDES_URL,
+        ];
+    }
+
+    /** The site importer is optional, so it is detected by the command it registers rather than by its package name. */
+    public function siteImporterAvailable(): bool
+    {
+        return array_key_exists(self::IMPORT_SITE_COMMAND, Artisan::all());
     }
 
     public function skip(): void
@@ -637,30 +716,83 @@ class GuidedSetup extends FilamentPage
 
     /**
      * Everything the view shows, worked out once per render so the Blade template runs no queries:
-     * the last step's rows once pages exist.
+     * the last step's rows once pages exist, otherwise the developer screen when that track is chosen.
      *
      * @return array<string, mixed>
      */
     #[Override]
     protected function getViewData(): array
     {
-        return ['tryIt' => $this->created ? $this->tryItViewData() : null];
+        if ($this->created) {
+            return ['tryIt' => $this->tryItViewData(), 'developer' => null];
+        }
+
+        if (! $this->isDeveloperTrack()) {
+            return ['tryIt' => null, 'developer' => null];
+        }
+
+        $importer = $this->siteImporterAvailable();
+
+        return ['tryIt' => null, 'developer' => [
+            'installed' => $this->installedSummary(),
+            'paths' => $this->developerPaths(),
+            'commands' => $this->developerCommands($importer),
+            'importer' => $importer,
+            'links' => $this->developerLinks(),
+        ]];
     }
 
-    /** @return array{state: GuidedSetupTryItStateData, editUrl: string|null, historyUrl: string|null, pageName: string} */
+    /** @return array{state: GuidedSetupTryItStateData, editUrl: string|null, historyUrl: string|null, canRestore: bool, pageName: string} */
     private function tryItViewData(): array
     {
         $site = $this->site();
         $page = ResolveGuidedSetupTryItStateAction::page($site);
         $editUrl = $page instanceof Page && PageResource::canEdit($page) ? GetEditPageResourceUrlAction::run($page) : null;
         $name = $page instanceof Page ? trim((string) $page->name) : '';
+        // Restoring needs the rollback permission as well as the right to edit, as Version history checks.
+        $canRestore = $editUrl !== null && $page instanceof Page && resolve(EventSourcedRestoreAccess::class)->allowsRestore($page);
 
         return [
             'state' => ResolveGuidedSetupTryItStateAction::run($site, auth()->user(), $page),
             'editUrl' => $editUrl,
-            'historyUrl' => $editUrl === null ? null : $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION,
+            'historyUrl' => $canRestore ? $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION : null,
+            'canRestore' => $canRestore,
             'pageName' => $name !== '' ? $name : (string) __('capell-admin::setup.try_it_page_fallback'),
         ];
+    }
+
+    private function runSetup(GuidedSetupInputData $input, ?string $logo): void
+    {
+        $site = $this->site();
+
+        try {
+            CompleteGuidedSetupAction::run($input, $site, $logo);
+        } catch (GuidedSetupRefusedException $refused) {
+            GuidedSetupLogo::discard($logo);
+            Notification::make()
+                ->danger()
+                ->title((string) __('capell-admin::setup.create_failed', ['reason' => match ($refused->reason) {
+                    GuidedSetupRefusedException::HAS_EXISTING_WORK => (string) __('capell-admin::setup.create_refused_has_existing_work'),
+                    default => (string) __('capell-admin::setup.create_refused_already_set_up'),
+                }]))
+                ->persistent()
+                ->send();
+
+            return;
+        } catch (Throwable $throwable) {
+            // The detail can hold internal text, so it goes to the log and the person gets what to do next.
+            report($throwable);
+            GuidedSetupLogo::discard($logo);
+            Notification::make()
+                ->danger()
+                ->title((string) __('capell-admin::setup.create_failed', ['reason' => (string) __('capell-admin::setup.create_failed_unknown')]))
+                ->persistent()
+                ->send();
+
+            return;
+        }
+
+        $this->finish($site);
     }
 
     /**
