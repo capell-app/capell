@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Support\Media;
+
+use Capell\Core\Enums\Media\ExternalVideoProvider;
+use Capell\Core\Models\Media;
+
+/** Readable file type and file name for a media item, including linked videos. */
+final class MediaDisplay
+{
+    public static function typeLabel(Media $media): string
+    {
+        return match ($media->externalVideoProvider()) {
+            ExternalVideoProvider::YouTube => (string) __('capell-admin::media.external_video_provider_labels.youtube'),
+            ExternalVideoProvider::File => (string) __('capell-admin::media.external_video_provider_labels.file'),
+            null => (string) $media->mime_type,
+        };
+    }
+
+    /** Why a pasted link cannot replace the source of a video from this provider. */
+    public static function providerMismatchMessage(ExternalVideoProvider $provider): string
+    {
+        return match ($provider) {
+            ExternalVideoProvider::YouTube => (string) __('capell-admin::media.external_video_validation.youtube'),
+            ExternalVideoProvider::File => (string) __('capell-admin::media.external_video_validation.file'),
+        };
+    }
+
+    /** YouTube items store a bookkeeping file name; show the video id instead. */
+    public static function fileName(Media $media): string
+    {
+        if ($media->externalVideoProvider() === ExternalVideoProvider::YouTube) {
+            return (string) $media->externalVideo()?->videoId;
+        }
+
+        return (string) $media->file_name;
+    }
+}

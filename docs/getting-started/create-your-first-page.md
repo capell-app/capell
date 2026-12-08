@@ -14,6 +14,14 @@ On a new site that nobody has set up yet, Capell offers **Set up your site**. Sa
 
 ![The guided setup page](../images/generated/admin/action-guided-setup.png)
 
+### Building the site in code
+
+Setup first asks **How are you building this site?** Choose **I am building this site in code** to skip the questions about a business. The screen lists the Capell packages and theme that were installed, where page configurators, a local theme and `config/capell*.php` live, the commands you will use (each with a copy button) and what to read next. **Create a sample page** makes one private draft page and takes you to the same last step, on that page. After `php artisan capell:install --minimal`, setup opens on this screen.
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-developer-dark.png"><img src="../images/generated/admin/guided-setup-developer.png" alt="The developer screen of guided setup, listing installed packages, paths, commands and links"></picture>
+
+[Light](../images/generated/admin/guided-setup-developer.png) · [Dark](../images/generated/admin/guided-setup-developer-dark.png)
+
 ### Publish, change a line and bring it back
 
 Once the pages exist, setup's last step lists three things to do. Each one ticks itself when it is done.

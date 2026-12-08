@@ -6,22 +6,24 @@ namespace Capell\Admin\Filament\Resources\Redirects\Pages;
 
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Exports\RedirectExporter;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Filament\Actions\ExportAction;
 use Filament\Resources\Pages\ManageRecords;
-use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Override;
 
 class ManageRedirects extends ManageRecords
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
 
     /** @return class-string<RedirectResource> */
     #[Override]
@@ -42,6 +44,8 @@ class ManageRedirects extends ManageRecords
     #[Override]
     public function mount(): void
     {
+        $this->applyLegacyTabFilter();
+
         parent::mount();
 
         if (! request()->boolean('create_redirect')) {
@@ -88,19 +92,17 @@ class ManageRedirects extends ManageRecords
         ];
     }
 
-    /** @return array<string, Tab> */
     #[Override]
-    public function getTabs(): array
+    public function getHeaderWidgetsColumns(): int|array
     {
-        return [
-            'all' => Tab::make(__('capell-admin::generic.all')),
-            'active' => Tab::make(__('capell-admin::generic.active'))
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', true)),
-            'inactive' => Tab::make(__('capell-admin::generic.inactive'))
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('status', false)),
-            'unused' => Tab::make(__('capell-admin::table.redirect_unused'))
-                ->modifyQueryUsing(fn (Builder $query): Builder => $query->where('hit_count', 0)),
-        ];
+        return 1;
+    }
+
+    /** @return list<WidgetConfiguration> */
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return ListKit::headerWidgets(static::getResource());
     }
 
     protected function createAction(): CreateAction
@@ -111,6 +113,7 @@ class ManageRedirects extends ManageRecords
     #[Override]
     protected function getActions(): array
     {
+        // Create stays the one visible button; HasPrimaryHeaderAction puts the rest in the Actions menu.
         return $this->prependImportHeaderAction([
             $this->createAction(),
             ExportAction::make()
@@ -118,5 +121,26 @@ class ManageRedirects extends ManageRecords
                 ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export)
                 ->exporter(RedirectExporter::class),
         ]);
+    }
+
+    /**
+     * The list once had All, Active, Inactive and Never used tabs. A saved `?tab=` link now
+     * applies the matching filter, the same one the stat tiles use.
+     */
+    private function applyLegacyTabFilter(): void
+    {
+        $filter = match (request()->string('tab')->toString()) {
+            'active' => ['status' => ['value' => '1']],
+            'inactive' => ['status' => ['value' => '0']],
+            'unused' => ['hit_count_bucket' => ['value' => 'none']],
+            default => null,
+        };
+
+        if ($filter === null || filled($this->tableFilters)) {
+            return;
+        }
+
+        $this->tableFilters = $filter;
+        $this->activeTab = null;
     }
 }

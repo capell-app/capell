@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\BlockTemplates\Pages;
 
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Filament\Resources\Pages\ManageRecords;
@@ -13,6 +14,8 @@ use Override;
 
 final class ManageBlockTemplates extends ManageRecords
 {
+    use HasPrimaryHeaderAction;
+
     /** @return class-string<BlockTemplateResource> */
     #[Override]
     public static function getResource(): string

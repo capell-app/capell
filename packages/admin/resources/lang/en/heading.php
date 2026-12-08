@@ -35,7 +35,6 @@ return [
     'page_layout_element_asset' => 'Page Layout Element Asset: :name',
     'related_pages' => 'Related pages',
     'settings' => 'Settings',
-    'site_type' => 'Site type',
     'stale_drafts' => 'Stale drafts',
     'translation_coverage' => 'Translation coverage',
     'upgrade' => 'Upgrade',

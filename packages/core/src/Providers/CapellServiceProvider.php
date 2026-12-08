@@ -67,6 +67,7 @@ use Capell\Core\Console\Commands\PurgeSoftDeletedMediaCommand;
 use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
 use Capell\Core\Console\Commands\ReconcileSitePublicationMilestonesCommand;
 use Capell\Core\Console\Commands\ReleaseExtensionQuarantineCommand;
+use Capell\Core\Console\Commands\RepairLinkedVideoMediaCommand;
 use Capell\Core\Console\Commands\ReplayInboundWebhookEventCommand;
 use Capell\Core\Console\Commands\RestoreBackupCommand;
 use Capell\Core\Console\Commands\RollbackCommand;
@@ -140,6 +141,7 @@ use Capell\Core\Listeners\PageTranslationSavedListener;
 use Capell\Core\Listeners\RebuildContentGraphOnPageRollbackSubscriber;
 use Capell\Core\Listeners\RebuildPackageCacheAfterPackageDiscovery;
 use Capell\Core\Listeners\RecordFirstSignIn;
+use Capell\Core\Listeners\RecordLastSignIn;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePagePublication;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePageSave;
 use Capell\Core\Listeners\ReindexPropertyReferencesOnCascadeListener;
@@ -165,6 +167,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRoleRestriction;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\PropertyDefinition;
+use Capell\Core\Models\RedirectHitDay;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
@@ -555,6 +558,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             RuntimeRefreshCommand::class,
             ThemeDoctorCommand::class,
             AuditStoredMediaUploadsCommand::class,
+            RepairLinkedVideoMediaCommand::class,
             PurgeSoftDeletedMediaCommand::class,
             PublishComponentsCommand::class,
             PublishMigrationsCommand::class,
@@ -626,6 +630,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(PublicationTransitioned::class, RecordSitePublishedOnHomePagePublication::class);
         Event::listen(PageSaved::class, RecordSitePublishedOnHomePageSave::class);
         Event::listen(Login::class, RecordFirstSignIn::class);
+        Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
@@ -1144,6 +1149,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->registerSchedule(function (Schedule $schedule): void {
             $schedule->command('model:prune', ['--model' => [InboundWebhookEvent::class, IdempotencyKey::class]])
                 ->dailyAt('01:30')
+                ->timezone('UTC')
+                ->withoutOverlapping()
+                ->onOneServer();
+
+            // Daily redirect hit counts older than RedirectHitDay::RETENTION_DAYS.
+            $schedule->command('model:prune', ['--model' => [RedirectHitDay::class]])
+                ->dailyAt('01:35')
                 ->timezone('UTC')
                 ->withoutOverlapping()
                 ->onOneServer();

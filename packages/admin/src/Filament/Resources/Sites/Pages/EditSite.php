@@ -18,6 +18,7 @@ use Capell\Admin\Filament\Concerns\FixFormDataWithMediaInsideState;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Sites\Widgets\SiteAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -25,7 +26,6 @@ use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
 use Capell\Core\Actions\RestoreSiteAction;
-use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Site;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -49,6 +49,7 @@ class EditSite extends EditRecord
     use HasConfigurableFormActionPosition;
     use HasCreateActionOnEditPage;
     use HasExtensibleRecordHeading;
+    use HasPrimaryHeaderAction;
 
     /** @return class-string<SiteResource> */
     #[Override]
@@ -84,20 +85,6 @@ class EditSite extends EditRecord
                 ],
             ),
         );
-    }
-
-    #[Override]
-    public function getSubheading(): string|Htmlable|null
-    {
-        $blueprint = $this->record->blueprint;
-
-        if (! $blueprint instanceof Blueprint) {
-            return null;
-        }
-
-        return __('capell-admin::heading.site_type', [
-            'type' => $blueprint->name,
-        ]);
     }
 
     #[Override]

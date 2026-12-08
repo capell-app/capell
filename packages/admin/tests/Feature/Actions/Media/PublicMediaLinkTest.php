@@ -6,6 +6,8 @@ use Capell\Admin\Actions\Media\CreateExternalVideoMediaAction;
 use Capell\Admin\Actions\Media\ResolvePublicMediaLinkAction;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Media\VideoFileUrl;
 use Capell\Core\Support\Media\YouTubeVideoUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Http\Request;
@@ -43,6 +45,16 @@ it('uses canonical external video sources and excludes unauthorised media', func
 
     test()->actingAs(test()->createUser());
     expect(ResolvePublicMediaLinkAction::run($video))->toBeNull();
+});
+
+it('builds a site-relative video file link on the site domain, not the admin app URL', function (): void {
+    test()->actingAsAdmin();
+    config()->set('app.url', 'https://admin.example.test');
+    $site = Site::factory()->createOne();
+    SiteDomain::factory()->createOne(['site_id' => $site->id, 'domain' => 'brand.example.com', 'scheme' => 'https', 'path' => null, 'default' => true]);
+    $video = CreateExternalVideoMediaAction::run($site->refresh(), 'Launch film', VideoFileUrl::parse('/videos/launch.mp4'));
+
+    expect(ResolvePublicMediaLinkAction::run($video))->toBe('https://brand.example.com/videos/launch.mp4');
 });
 
 it('shares each public media link across repeated callbacks for several rows', function (): void {

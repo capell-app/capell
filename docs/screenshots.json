@@ -1134,6 +1134,31 @@
         },
         {
             "package": "documentation",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "scenario": "admin-index",
+            "colorSchemes": ["light", "dark"],
+            "required": true,
+            "id": "guided-setup-developer",
+            "title": "Guided setup developer track.",
+            "target": "GuidedSetup",
+            "url": "/setup",
+            "waitFor": ".capell-guided-setup-developer",
+            "beforeWait": [
+                {
+                    "type": "click",
+                    "selector": "input[type='radio'][value='developer']"
+                }
+            ],
+            "docsPage": "docs/getting-started/create-your-first-page.md",
+            "output": "docs/images/generated/admin/guided-setup-developer.png",
+            "covers": [
+                "packages/admin/src/Filament/Pages/GuidedSetup.php"
+            ],
+            "notes": "The developer screen shown when the person chooses to build the site in code: installed packages, paths, commands and docs links."
+        },
+        {
+            "package": "documentation",
             "surface": "frontend",
             "targetType": "frontend-url",
             "target": null,

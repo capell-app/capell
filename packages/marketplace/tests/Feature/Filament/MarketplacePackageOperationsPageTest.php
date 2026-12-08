@@ -13,6 +13,7 @@ use Capell\Marketplace\Filament\Pages\MarketplacePackageOperationsPage;
 use Capell\Marketplace\Filament\Pages\MarketplacePage;
 use Capell\Marketplace\Filament\Support\MarketplaceErrorPresenter;
 use Capell\Marketplace\Models\MarketplaceInstallAttempt;
+use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Illuminate\Support\Facades\Log;
@@ -132,6 +133,18 @@ it('exposes redacted diagnostics and can mark operations resolved', function ():
         ->assertSet('activeTab', 'resolved');
 
     expect($attempt->refresh()->resolved_at)->not->toBeNull();
+});
+
+it('copies the diagnostics on a plain-HTTP host, where the browser has no Clipboard API', function (): void {
+    $page = ClipboardScriptRunner::element(Livewire::test(MarketplacePackageOperationsPage::class)->html(), '//*[@data-capell-marketplace-package-operations]');
+
+    $outcome = ClipboardScriptRunner::run($page->getAttribute('x-on:marketplace-copy-diagnostics.window'), 'missing', [
+        '$event' => ['detail' => ['diagnostics' => 'failure_type: composer_auth']],
+    ]);
+
+    expect($outcome['error'])->toBeNull()
+        ->and($outcome['result'])->toBeTrue()
+        ->and($outcome['execCommand'])->toBe([['command' => 'copy', 'value' => 'failure_type: composer_auth', 'selected' => true]]);
 });
 
 it('does not log raw operator exception details', function (): void {
