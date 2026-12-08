@@ -11,8 +11,6 @@ use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
 use Capell\Admin\Filament\ListKit\ListKitChart;
 use Capell\Admin\Filament\ListKit\ListKitTile;
-use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
-use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
 use Capell\Admin\Filament\Resources\Redirects\Schemas\RedirectForm;
 use Capell\Admin\Filament\Resources\Redirects\Tables\RedirectsTable;
@@ -107,12 +105,6 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
         return __('capell-admin::model_labels.redirect');
     }
 
-    #[Override]
-    public static function getWidgets(): array
-    {
-        return [ListKitStatsWidget::class, ListKitChartWidget::class];
-    }
-
     /**
      * The redirects the list shows the actor, without deleted ones (the list hides them
      * until the deleted filter is used).
@@ -135,25 +127,21 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
         return [
             ListKitTile::make('total')
                 ->label(__('capell-admin::redirects.stats_total'))
-                ->description(__('capell-admin::redirects.stats_total_description'))
                 ->icon('heroicon-o-arrow-uturn-right'),
             ListKitTile::make('active')
                 ->label(__('capell-admin::redirects.stats_active'))
-                ->description(__('capell-admin::redirects.stats_active_description'))
                 ->icon('heroicon-o-check-circle')
                 ->color('success')
                 ->query(fn (Builder $query): Builder => $query->where($query->qualifyColumn('status'), true))
                 ->filters(['status' => ['value' => '1']]),
             ListKitTile::make('inactive')
                 ->label(__('capell-admin::redirects.stats_inactive'))
-                ->description(__('capell-admin::redirects.stats_inactive_description'))
                 ->icon('heroicon-o-pause-circle')
                 ->color('gray')
                 ->query(fn (Builder $query): Builder => $query->where($query->qualifyColumn('status'), false))
                 ->filters(['status' => ['value' => '0']]),
             ListKitTile::make('unused')
                 ->label(__('capell-admin::redirects.stats_unused'))
-                ->description(__('capell-admin::redirects.stats_unused_description'))
                 ->icon('heroicon-o-eye-slash')
                 ->color('warning')
                 ->query(fn (Builder $query): Builder => $query->where($query->qualifyColumn('hit_count'), 0))
@@ -175,12 +163,6 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
 
         return ListKitChart::make()
             ->heading(__('capell-admin::redirects.hits_chart_heading'))
-            ->description(function (array $data): string {
-                $total = (int) array_sum($data['series'][0]['data'] ?? []);
-
-                return trans_choice('capell-admin::redirects.hits_chart_description', $total, ['count' => number_format($total)]);
-            })
-            ->cacheKeyParts([$today->toDateString()])
             ->data(fn (Builder $query): array => self::hitsPerDay($query, $today));
     }
 

@@ -4,16 +4,11 @@ declare(strict_types=1);
 
 return [
     'stats_total' => 'All redirects',
-    'stats_total_description' => 'Show every redirect',
     'stats_active' => 'Active',
-    'stats_active_description' => 'Redirecting visitors now',
     'stats_inactive' => 'Inactive',
-    'stats_inactive_description' => 'Switched off, not redirecting',
     'stats_unused' => 'Never used',
-    'stats_unused_description' => 'No visitor has followed these yet',
 
     'hits_chart_heading' => 'Redirect hits, last 30 days',
-    'hits_chart_description' => ':count hit in the last 30 days.|:count hits in the last 30 days.',
     'hits_chart_dataset' => 'Hits',
 
     'open' => 'Open',

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Policies\RedirectPolicy;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Language;
@@ -23,8 +23,6 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ExportAction;
 use Filament\Actions\Testing\TestAction;
-use Filament\Tables\Enums\FiltersLayout;
-use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
@@ -281,22 +279,10 @@ it('shows a non-blocking chain advisory in the create form before saving and kee
     expect(PageUrl::query()->where('url', '/old')->where('target_url', '/middle')->exists())->toBeTrue();
 });
 
-/**
- * The list's query string for a stat tile, as the tile links to it.
- *
- * @param  array<string, array<string, string>>  $filters
- * @return array<int|string, mixed>
- */
-function redirectTileQuery(array $filters): array
-{
-    parse_str((string) parse_url(ListKit::listUrl(RedirectResource::class, $filters), PHP_URL_QUERY), $query);
-
-    return $query;
-}
-
-it('counts redirects in stat tiles and links each tile to the matching filtered list', function (): void {
+it('renders tile counts on the list page and each tile opens the list showing the rows it counted', function (): void {
     test()->actingAsAdmin();
     Cache::flush();
+    Livewire::withoutLazyLoading();
 
     $page = Page::factory()->createOne();
     $active = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne(['status' => true, 'hit_count' => 4]);
@@ -304,34 +290,37 @@ it('counts redirects in stat tiles and links each tile to the matching filtered 
     $unused = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne(['status' => true, 'hit_count' => 0]);
     PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne(['status' => true, 'deleted_at' => now()]);
 
-    $widget = Livewire::test(ListKitStatsWidget::class, ['resource' => RedirectResource::class])
-        ->assertSeeText(['All redirects', 'Active', 'Inactive', 'Never used'])
-        ->assertSeeHtml(e(ListKit::listUrl(RedirectResource::class, ['status' => ['value' => '1']])))
-        ->assertSeeHtml(e(ListKit::listUrl(RedirectResource::class, ['hit_count_bucket' => ['value' => 'none']])));
+    $html = Livewire::test(ManageRedirects::class)
+        ->assertSuccessful()
+        ->assertSeeText(__('capell-admin::list_kit.more_actions'))
+        ->html();
 
-    $instance = $widget->instance();
-    assert($instance instanceof ListKitStatsWidget);
-    $values = array_map(
-        static fn (Stat $stat): string => is_scalar($value = $stat->getValue()) ? (string) $value : '',
-        (array) new ReflectionMethod($instance, 'getStats')->invoke($instance),
-    );
+    expect(RenderedListKitTiles::counts($html))->toBe([
+        'All redirects' => '3',
+        'Active' => '2',
+        'Inactive' => '1',
+        'Never used' => '1',
+    ])
+        ->and(RenderedListKitTiles::linkQuery($html, 'Inactive'))->toBe(['filters' => ['status' => ['value' => '0']]]);
 
-    expect($values)->toBe(['3', '2', '1', '1']);
-
-    Livewire::withQueryParams(redirectTileQuery(['status' => ['value' => '1']]))
-        ->test(ManageRedirects::class)
-        ->assertCanSeeTableRecords([$active, $unused])
-        ->assertCanNotSeeTableRecords([$inactive]);
-
-    Livewire::withQueryParams(redirectTileQuery(['status' => ['value' => '0']]))
+    Livewire::withQueryParams(RenderedListKitTiles::linkQuery($html, 'Inactive'))
         ->test(ManageRedirects::class)
         ->assertCanSeeTableRecords([$inactive])
         ->assertCanNotSeeTableRecords([$active, $unused]);
 
-    Livewire::withQueryParams(redirectTileQuery(['hit_count_bucket' => ['value' => 'none']]))
+    Livewire::withQueryParams(RenderedListKitTiles::linkQuery($html, 'Active'))
+        ->test(ManageRedirects::class)
+        ->assertCanSeeTableRecords([$active, $unused])
+        ->assertCanNotSeeTableRecords([$inactive]);
+
+    Livewire::withQueryParams(RenderedListKitTiles::linkQuery($html, 'Never used'))
         ->test(ManageRedirects::class)
         ->assertCanSeeTableRecords([$unused])
         ->assertCanNotSeeTableRecords([$active, $inactive]);
+
+    Livewire::withQueryParams(RenderedListKitTiles::linkQuery($html, 'All redirects'))
+        ->test(ManageRedirects::class)
+        ->assertCanSeeTableRecords([$active, $inactive, $unused]);
 });
 
 it('applies the matching filter for a saved link to a former tab', function (string $tab, string $expected): void {
@@ -359,32 +348,35 @@ it('applies the matching filter for a saved link to a former tab', function (str
     'never used' => ['unused', 'unused'],
 ]);
 
-it('shows the stats strip and hits chart above the list only while resource statistics are on', function (): void {
+it('renders no tiles or hits chart on the list while resource statistics are switched off', function (): void {
     test()->actingAsAdmin();
+    Livewire::withoutLazyLoading();
+    PageUrl::factory()->redirect()->createOne();
 
     Livewire::test(ManageRedirects::class)
         ->assertSeeLivewire(ListKitStatsWidget::class)
-        ->assertSeeLivewire(ListKitChartWidget::class);
+        ->assertSeeLivewire(ListKitChartWidget::class)
+        ->assertSeeText('All redirects');
 
     $settings = AdminSettings::instance();
     $settings->show_resource_statistics = false;
     $settings->save();
 
-    Livewire::test(ManageRedirects::class)
+    $html = Livewire::test(ManageRedirects::class)
+        ->assertSuccessful()
         ->assertDontSeeLivewire(ListKitStatsWidget::class)
-        ->assertDontSeeLivewire(ListKitChartWidget::class);
+        ->assertDontSeeLivewire(ListKitChartWidget::class)
+        ->assertDontSeeText(__('capell-admin::redirects.hits_chart_heading'))
+        ->html();
+
+    expect(RenderedListKitTiles::counts($html))->toBe([]);
 });
 
 it('keeps the filters collapsed above the list until opened', function (): void {
     test()->actingAsAdmin();
 
-    $component = Livewire::test(ManageRedirects::class)
+    Livewire::test(ManageRedirects::class)
         ->assertSeeHtml('x-show="areFiltersOpen"');
-
-    $table = $component->instance()->getTable();
-
-    expect($table->getFiltersLayout())->toBe(FiltersLayout::AboveContentCollapsible)
-        ->and($table->getFiltersFormColumns())->toBe(4);
 });
 
 it('charts the last 30 days of redirect hits with empty days as zero', function (): void {
@@ -397,15 +389,11 @@ it('charts the last 30 days of redirect hits with empty days as zero', function 
     RedirectHitDay::query()->create(['page_url_id' => $redirect->getKey(), 'day' => '2026-12-05', 'hits' => 4]);
     RedirectHitDay::query()->create(['page_url_id' => $redirect->getKey(), 'day' => '2026-10-20', 'hits' => 50]);
 
-    $widget = Livewire::test(ListKitChartWidget::class, ['resource' => RedirectResource::class])
-        ->assertSeeText('9 hits in the last 30 days.');
-    $instance = $widget->instance();
-    assert($instance instanceof ListKitChartWidget);
-    $data = (array) new ReflectionMethod($instance, 'getData')->invoke($instance);
-    $hits = $data['datasets'][0]['data'];
+    $hits = array_fill(0, 30, 0);
+    $hits[26] = 4;
+    $hits[29] = 5;
 
-    expect($hits)->toHaveCount(30)
-        ->and($hits[29])->toBe(5)
-        ->and($hits[26])->toBe(4)
-        ->and(array_sum($hits))->toBe(9);
+    Livewire::test(ListKitChartWidget::class, ['resource' => RedirectResource::class])
+        ->assertSeeText(__('capell-admin::redirects.hits_chart_heading'))
+        ->assertSeeHtml(json_encode($hits, JSON_THROW_ON_ERROR));
 });

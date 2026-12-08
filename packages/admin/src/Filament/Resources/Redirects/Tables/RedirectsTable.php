@@ -43,7 +43,7 @@ class RedirectsTable implements TableConfigurator
 {
     public static function configure(Table $table): Table
     {
-        return ListKit::collapsibleFilters($table, 4)
+        return ListKit::collapsibleFilters($table)
             ->modifyQueryUsing(
                 fn (Builder $query): Builder => $query->with(['language', 'site.defaultDomain', 'siteDomain', 'pageable', 'redirectHealthSnapshot']),
             )
