@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
+use Capell\Admin\Enums\AdminHeaderItemEnum;
+use Capell\Admin\Filament\Pages\SettingsPage;
+use Capell\Admin\Livewire\Header\AdminTools;
+use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Tests\Feature\Views\Fixtures\FixtureAskAiHeaderMenuItem;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Testing\TestResponse;
+use Livewire\Livewire;
+
+use function Pest\Laravel\get;
+
+use Sinnbeck\DomAssertions\Support\DomParser;
+use Spatie\Permission\Models\Permission;
+
+uses(CreatesAdminUser::class)->group('admin');
+
+function createPreviewableSite(): void
+{
+    $language = Language::factory()->createOne();
+    $site = Site::factory()->language($language)->withTranslations()->createOne(['name' => 'Only Site']);
+    SiteDomain::factory()->for($site)->default()->createOne(['domain' => 'only.example.test']);
+}
+
+function headerItemsXPath(): DOMXPath
+{
+    $response = get('/admin');
+    throw_unless($response instanceof TestResponse, RuntimeException::class, 'Expected the admin route to return an HTTP test response.');
+    $response->assertOk();
+
+    $html = $response->getContent();
+    assert(is_string($html));
+
+    return new DOMXPath(DomParser::new($html)->getDocument());
+}
+
+function headerItemCount(DOMXPath $xpath, string $query): int
+{
+    $nodes = $xpath->query($query);
+    assert($nodes instanceof DOMNodeList);
+
+    return $nodes->length;
+}
+
+/** @param  array<string, bool>  $items */
+function saveHeaderItems(array $items): void
+{
+    $settings = AdminSettings::instance();
+    $settings->header_items = $items;
+    $settings->save();
+}
+
+const TOPBAR = '//*[contains(concat(" ", normalize-space(@class), " "), " fi-topbar-end ")]';
+const TOOLS_MENU = TOPBAR . '//*[@data-capell-header-menu]';
+
+it('shows preview site, search, tools and the user menu in the header, with the apps grid and package entries inside Tools', function (): void {
+    test()->actingAsAdmin();
+    app()->tag([FixtureAskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+    createPreviewableSite();
+
+    $xpath = headerItemsXPath();
+
+    expect(headerItemCount($xpath, TOPBAR . '//*[@data-capell-site-preview]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-global-search-ctn")]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOPBAR . '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-user-menu-trigger")]'))->toBe(1)
+        // Moved into Tools: the apps grid and package entries are rows of the Tools menu, not header buttons.
+        ->and(headerItemCount($xpath, TOOLS_MENU . '//*[@data-capell-apps-trigger]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOOLS_MENU . '//*[@data-fixture-ask-ai]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOPBAR . '//*[@data-fixture-ask-ai][not(ancestor::*[@data-capell-header-menu])]'))->toBe(0)
+        ->and(headerItemCount($xpath, TOPBAR . '//button[@aria-label="' . __('capell-admin::workspace.switcher_tools.open') . '"]'))->toBe(0);
+});
+
+it('hides a header item the site has switched off', function (string $key, string $query): void {
+    test()->actingAsAdmin();
+    app()->tag([FixtureAskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+    createPreviewableSite();
+
+    expect(headerItemCount(headerItemsXPath(), $query))->toBe(1);
+
+    saveHeaderItems([$key => false]);
+    app()->forgetInstance(AdminSettings::class);
+
+    expect(headerItemCount(headerItemsXPath(), $query))->toBe(0);
+})->with([
+    'preview site' => [AdminHeaderItemEnum::SitePreview->value, TOPBAR . '//*[@data-capell-site-preview]'],
+    'search' => [AdminHeaderItemEnum::Search->value, TOPBAR . '//*[contains(@class, "fi-global-search-ctn")]'],
+    'apps' => [AdminHeaderItemEnum::Apps->value, TOOLS_MENU . '//*[@data-capell-apps-trigger]'],
+    'package entry' => ['fixture_ask_ai', TOOLS_MENU . '//*[@data-fixture-ask-ai]'],
+]);
+
+it('gives users without site tools a Tools menu holding only the apps grid and package entries', function (): void {
+    test()->actingAsUser();
+    app()->tag([FixtureAskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+
+    // Before, Tools rendered nothing at all for anyone but a global administrator.
+    $html = Livewire::test(AdminTools::class)->assertSuccessful()->html();
+    $xpath = new DOMXPath(DomParser::new($html)->getDocument());
+
+    expect(headerItemCount($xpath, '//*[@data-capell-header-menu]//*[@data-capell-apps-trigger]'))->toBe(1)
+        ->and(headerItemCount($xpath, '//*[@data-capell-header-menu]//*[@data-fixture-ask-ai]'))->toBe(1)
+        ->and(headerItemCount($xpath, '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
+        ->and($html)->not->toContain('wire:click="clearCache"');
+});
+
+it('lists every header item on the admin settings page, on by default, and saves a switched-off item', function (): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+    app()->tag([FixtureAskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+
+    $page = Livewire::test(SettingsPage::class)->assertSuccessful();
+
+    foreach ([...array_map(fn (AdminHeaderItemEnum $item): string => $item->value, AdminHeaderItemEnum::cases()), 'fixture_ask_ai'] as $key) {
+        $page->assertFormFieldExists('admin.header_items.' . $key)
+            ->assertSet('data.admin.header_items.' . $key, true);
+    }
+
+    $page->fillForm(['admin' => ['header_items' => ['search' => false]]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    app()->forgetInstance(AdminSettings::class);
+    $settings = AdminSettings::instance();
+
+    expect($settings->showsHeaderItem('search'))->toBeFalse()
+        ->and($settings->showsHeaderItem('apps'))->toBeTrue()
+        ->and($settings->showsHeaderItem('fixture_ask_ai'))->toBeTrue();
+});

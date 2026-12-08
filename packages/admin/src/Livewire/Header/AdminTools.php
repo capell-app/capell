@@ -8,13 +8,17 @@ use Capell\Admin\Actions\ActivateLockdownAction;
 use Capell\Admin\Actions\Cache\QueueFrontendBuildAction;
 use Capell\Admin\Actions\DeactivateLockdownAction;
 use Capell\Admin\Contracts\AdminTools\AdminToolItem;
+use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
+use Capell\Admin\Enums\AdminHeaderItemEnum;
 use Capell\Admin\Enums\ListenerEnum;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminTools\AdminToolRegistry;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Exceptions\QueueConnectionNotReadyException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
+use Capell\Core\Support\Registries\TaggedProviderRegistry;
 use Capell\Core\Support\Security\LockdownStore;
 use Filament\Facades\Filament;
 use Filament\Notifications\Notification;
@@ -157,6 +161,38 @@ class AdminTools extends Component
     public function tools(): iterable
     {
         return resolve(AdminToolRegistry::class)->all();
+    }
+
+    /**
+     * Rows every admin user may see, above the administrator tools: the apps grid and package entries
+     * such as an AI assistant, each unless the site has switched it off.
+     *
+     * @return list<string>
+     */
+    public function headerMenuRows(): array
+    {
+        $settings = CapellAdmin::settings();
+        $rows = [];
+
+        foreach (TaggedProviderRegistry::resolveTagged(app(), HeaderMenuItem::TAG, HeaderMenuItem::class) as $item) {
+            if (! $settings->showsHeaderItem($item->key())) {
+                continue;
+            }
+
+            $markup = $item->render();
+
+            if (trim($markup) !== '') {
+                $rows[] = $markup;
+            }
+        }
+
+        return $rows;
+    }
+
+    public function showsApps(): bool
+    {
+        return Filament::auth()->check()
+            && CapellAdmin::settings()->showsHeaderItem(AdminHeaderItemEnum::Apps->value);
     }
 
     public function canViewTools(): bool

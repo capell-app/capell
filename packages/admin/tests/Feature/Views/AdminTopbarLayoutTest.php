@@ -50,7 +50,7 @@ it('keeps the site and tool controls in the topbar at every width and never in t
                 ->find('[data-capell-header-actions]', fn (AssertElement $actions): BaseAssert => $actions
                     ->doesntHave('class', 'max-lg:hidden')
                     ->doesntHave('class', 'hidden')
-                    ->find('button[aria-label="' . __('capell-admin::workspace.switcher_tools.open') . '"]')
+                    ->find('[data-capell-header-menu] [data-capell-apps-trigger]')
                     ->find('button[title="' . __('capell-admin::button.site_tools') . '"]'))
                 ->find('.fi-global-search-ctn input[type="search"]')
                 ->find('.fi-user-menu-trigger'),
@@ -82,7 +82,7 @@ it('keeps the site and tool controls in the topbar at every width and never in t
 
     expect($switcherLabels->length)->toBe(1);
 
-    // Workspaces, tools, then the site, all before the search box, so the first-time reading order is left to right.
+    // The site, then the search box, then Tools, so the reading order matches the header: preview, search, tools, user menu.
     $topbarOrder = [];
     $topbarNodes = $xpath->query('//*[contains(@class, "fi-topbar-end")]//*[@data-capell-header-actions or @data-capell-site-switcher or contains(@class, "fi-global-search-ctn")]');
     assert($topbarNodes instanceof DOMNodeList);
@@ -94,7 +94,7 @@ it('keeps the site and tool controls in the topbar at every width and never in t
             : ($node->hasAttribute('data-capell-site-switcher') ? 'sites' : 'search');
     }
 
-    expect(array_values(array_unique($topbarOrder)))->toBe(['actions', 'sites', 'search']);
+    expect(array_values(array_unique($topbarOrder)))->toBe(['sites', 'search', 'actions']);
 
     // Workspaces open in a labelled Filament modal, and the vendor clear-cache trash button is gone.
     $dialogs = $xpath->query('//*[starts-with(@id, "admin-workspaces-")][@role="dialog"]');

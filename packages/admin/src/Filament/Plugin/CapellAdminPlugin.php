@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Plugin;
 use BezhanSalleh\FilamentShield\FilamentShieldPlugin;
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Data\AdminWorkspaceItemData;
+use Capell\Admin\Enums\AdminHeaderItemEnum;
 use Capell\Admin\Enums\AdminWorkspaceEnum;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
@@ -30,6 +31,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
 use Capell\Admin\Http\Middleware\RedirectToInstallerWhenCapellIsNotInstalled;
@@ -229,6 +231,8 @@ class CapellAdminPlugin implements Plugin
         $panel->authMiddleware(self::authMiddleware());
         // Persistent, so Livewire update requests from a page rendered earlier are held back too.
         $panel->authMiddleware([RequireTemporaryPasswordChange::class], isPersistent: true);
+        // The search box is panel configuration, so its site-wide switch is applied per request.
+        $panel->authMiddleware([ApplyAdminHeaderSettings::class], isPersistent: true);
         // Filament's global export and import downloads are served through the panel they were started in.
         $panel->authenticatedRoutes(TransferDownloadEnum::registerPanelRoutes(...));
         // Invited people choose their password here before they have an account session.
@@ -316,17 +320,17 @@ class CapellAdminPlugin implements Plugin
             ->brandLogoHeight('2.2rem')
             ->defaultAvatarProvider(InlineSvgAvatarProvider::class)
             ->userMenuItems($this->getUserMenuItems())
-            // Everything sits before the search box: workspaces and tools first, then the site being edited.
+            // The header holds the site preview or switcher, the search box, then Tools, before the user menu.
+            // Each item can be switched off site-wide in the admin settings; the user menu always stays.
             ->renderHook(
                 name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                hook: fn (): View => view($headerActionsView),
+                hook: fn (): ?View => CapellAdmin::settings()->showsHeaderItem(AdminHeaderItemEnum::SitePreview->value)
+                    ? view($sitesView, ['sites' => SiteLoader::getSites()])
+                    : null,
             )
             ->renderHook(
-                name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
-                hook: fn (): View => view(
-                    $sitesView,
-                    ['sites' => SiteLoader::getSites()],
-                ),
+                name: PanelsRenderHook::GLOBAL_SEARCH_AFTER,
+                hook: fn (): View => view($headerActionsView),
             )
             ->renderHook(
                 name: PanelsRenderHook::USER_MENU_PROFILE_AFTER,

@@ -38,6 +38,14 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
 
     public bool $enable_header_navigation_tree = true;
 
+    /**
+     * Header items switched on or off site-wide, keyed by AdminHeaderItemEnum value or a package's
+     * HeaderMenuItem key. A key that is missing is on, so a new item shows until someone turns it off.
+     *
+     * @var array<string, bool>
+     */
+    public array $header_items = [];
+
     public bool $enable_login_audit_user_bridge = true;
 
     public bool $enable_publishing_studio_user_bridge = true;
@@ -135,6 +143,11 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
     public function isWidgetEnabled(string $settingsKey, bool $default = true): bool
     {
         return $this->enabled_widgets[$settingsKey] ?? $default;
+    }
+
+    public function showsHeaderItem(string $key): bool
+    {
+        return ($this->header_items[$key] ?? true) !== false;
     }
 
     public function sortOrderFor(string $settingsKey): int
