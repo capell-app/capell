@@ -146,6 +146,21 @@ grep -qx "Turbo deferred checks for $waiting: superseded by $moved; no result po
 rm -f "$BLOCK_DIR/$older" "$BLOCK_DIR/$waiting"
 touch "$XDG_CONFIG_HOME/capell/turbo"
 
+# A PHP checkout with no vendor/ (a light worktree) cannot run the slow checks: the job says it did not run, posts
+# that, and never reports a failure (2026-12-08: a missing vendor/bin/pest was posted as "exit 1").
+printf '{}\n' > "$repo/composer.json"
+git -C "$repo" add composer.json
+light=$(commit light)
+push feature/turbo 2> "$scratch/err"
+grep -q 'no vendor/' "$scratch/err" || fail 'the push did not warn that the deferred checks cannot run'
+light_log="$HOME/.local/state/turbo-push/feature%2Fturbo-$light.log"
+wait_for '^EXIT=' "$light_log" || fail 'the deferred job for a checkout with no vendor/ did not finish'
+grep -qx 'EXIT=75' "$light_log" || { cat "$light_log" >&2; fail 'a checkout with no vendor/ was not reported as not run'; }
+grep -q "^pr comment 7 .*for $light did not run: this checkout has no vendor/" "$GH_EVENTS" || fail 'the not-run result was not posted'
+! grep -q "for $light: exit" "$GH_EVENTS" || fail 'a checkout with no vendor/ posted a pass or failure'
+git -C "$repo" rm -q composer.json
+git -C "$repo" commit -qm 'no composer'
+
 # Without turbo nothing is deferred.
 rm "$XDG_CONFIG_HOME/capell/turbo"
 : > "$EVENTS"

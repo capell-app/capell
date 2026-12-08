@@ -70,6 +70,9 @@ def defer(root, remote, url, incoming, updates):
         job.mkdir()
     except FileExistsError:
         return
+    if (root / 'composer.json').is_file() and not (root / 'vendor').is_dir():
+        print('Turbo push: this checkout has no vendor/, so the deferred checks will report "did not run". '
+              'Provision it with bash scripts/init-worktree.sh.', file=sys.stderr)
     for source in ('pre-push.py', 'pre-commit.py'):
         shutil.copy2(Path(__file__).with_name(source), job / source)
     (job / 'input').write_bytes(incoming)
@@ -216,6 +219,16 @@ def main():
             head = remote_head(root, url, branch)
             if head is not None and head != target:
                 raise Superseded()
+            if (root / 'composer.json').is_file() and not (root / 'vendor').is_dir():
+                # A light worktree: the slow checks would fail on a missing vendor/bin and post a false failure
+                # (2026-12-08: #1709's arch check posted "exit 1" for "Could not open input file: vendor/bin/pest").
+                body = (f'Turbo deferred checks for {target} did not run: this checkout has no vendor/. Nothing failed. '
+                        'Provision it (bash scripts/init-worktree.sh), then push a new commit or run the slow checks by hand.')
+                print(body)
+                report(root, updates, body)
+                shutil.rmtree(sys.argv[2], ignore_errors=True)
+                print('EXIT=75')
+                return 75
             finished = watch_for_supersession(root, url, target, branch)
             try:
                 status = run_checks(root, remote, url, incoming, updates, legacy, deferred=True)
