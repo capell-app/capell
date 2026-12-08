@@ -11,6 +11,8 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\TableName;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Actions\Exports\Models\Export;
+use Filament\Actions\Imports\Importer;
+use Filament\Actions\Imports\Models\Import;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +44,38 @@ final class EmbeddedTransferDownloadTest extends AdminTestCase
         // Signed in as another person: Filament's own rule for who may download an export.
         $this->actingAs(User::factory()->createOne())->get($url)->assertForbidden();
         $this->assertNotNull($owner);
+    }
+
+    /** The import failures download has the same route takeover, so a host import is also Filament's to serve. */
+    public function test_a_host_imports_failed_rows_download_for_its_owner_only(): void
+    {
+        Schema::create('imports', static function (Blueprint $table): void {
+            $table->id();
+            $table->timestamp('completed_at')->nullable();
+            $table->string('file_name');
+            $table->string('file_path');
+            $table->string('importer');
+            $table->unsignedInteger('processed_rows')->default(0);
+            $table->unsignedInteger('total_rows');
+            $table->unsignedInteger('successful_rows')->default(0);
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->timestamps();
+        });
+        Schema::create('failed_import_rows', static function (Blueprint $table): void {
+            $table->id();
+            $table->json('data');
+            $table->foreignId('import_id')->constrained()->cascadeOnDelete();
+            $table->text('validation_error')->nullable();
+            $table->timestamps();
+        });
+        Site::factory()->createOne();
+        $owner = User::factory()->createOne();
+        $import = new Import;
+        $import->forceFill(['file_name' => 'host.csv', 'file_path' => 'host.csv', 'importer' => Importer::class, 'total_rows' => 1, 'user_id' => $owner->getKey()])->save();
+        $url = URL::signedRoute('filament.imports.failed-rows.download', ['authGuard' => 'web', 'import' => $import], absolute: false);
+
+        $this->actingAs($owner)->get($url)->assertOk();
+        $this->actingAs(User::factory()->createOne())->get($url)->assertForbidden();
     }
 
     public function test_an_export_started_in_a_capell_panel_still_goes_to_that_panel(): void
