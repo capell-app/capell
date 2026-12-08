@@ -131,6 +131,40 @@ grep -qx 'ci' "$FIXTURE_NPM_LOG"
 test -e node_modules/@capell-app/sibling-tools
 test "$(readlink node_modules/@capell-app/sibling-tools)" = "$(cd "$fixture/sibling-tools" && pwd -P)"
 echo 'PASS non-clone fallback re-points linked sibling packages'
+# A primary whose node_modules/ predates the branch's package-lock.json (a lock bump merged
+# and the primary never re-installed, found 2026-12-08) clones a stale tree that the
+# pre-commit hook refuses. The script must run npm ci in the worktree instead.
+cd "$fixture/primary"
+cat > node_modules/.package-lock.json <<'JSON'
+{"packages":{"node_modules/cross-spawn":{"version":"7.0.6","resolved":"https://registry.example/cross-spawn-7.0.6.tgz","integrity":"sha512-old"}}}
+JSON
+git worktree add -q "$fixture/nested/stale" -b fixture-stale
+cd "$fixture/nested/stale"
+cat > package-lock.json <<'JSON'
+{"packages":{"node_modules/cross-spawn":{"version":"7.1.2","resolved":"https://registry.example/cross-spawn-7.1.2.tgz","integrity":"sha512-new"}}}
+JSON
+: > "$FIXTURE_NPM_LOG"
+stale_output=$(bash "$script" --host-only 2>&1)
+grep -qx 'ci' "$FIXTURE_NPM_LOG"
+if cp -Rc "$fixture/primary/node_modules" "$fixture/clone-probe" 2>/dev/null; then
+    grep -q 'Cloned node_modules/ is stale: node_modules/cross-spawn differs from package-lock.json' <<<"$stale_output"
+fi
+echo 'PASS a stale cloned node_modules/ is reinstalled in the worktree'
+# The helper agrees when the installed tree matches, and treats an entry the lock lacks as a mismatch.
+helper="$(dirname "$script")/node-modules-matches-lock.py"
+cp package-lock.json node_modules/.package-lock.json
+python3 "$helper" .
+python3 - <<'PYTHON'
+import json
+p=json.load(open('node_modules/.package-lock.json'))
+p['packages']['node_modules/extra']={'version':'1.0.0'}
+json.dump(p,open('node_modules/.package-lock.json','w'))
+PYTHON
+if python3 "$helper" .; then
+    echo "FAIL an installed entry missing from the lock was not reported" >&2
+    exit 1
+fi
+echo 'PASS the lock comparison matches the pre-commit rule'
 # A branch whose composer.lock differs from the cloned vendor/ gets its own install,
 # so the first commit is not refused by the pre-commit lock check.
 mkdir -p "$fixture/composer-installs" "$fixture/composer-fails"

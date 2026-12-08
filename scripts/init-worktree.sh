@@ -281,6 +281,15 @@ elif [ ! -d "$PRIMARY_ROOT/node_modules" ]; then
     echo "Run 'npm ci' here if you need the prettier and eslint preflight stages."
 elif cp -Rc "$PRIMARY_ROOT/node_modules" node_modules 2>/dev/null; then
     echo "Cloned node_modules/ ($(find node_modules -maxdepth 1 -mindepth 1 | wc -l | tr -d ' ') entries, copy-on-write, isolated from the primary)."
+    # The primary's node_modules/ can be older than this branch's package-lock.json
+    # (a lock bump merged and the primary never re-installed). The pre-commit hook then
+    # refuses the first commit, so install here, never in the primary.
+    if stale=$(python3 "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/node-modules-matches-lock.py" .); then
+        :
+    else
+        echo "Cloned node_modules/ is stale: $stale differs from package-lock.json, running npm ci in this worktree."
+        npm ci
+    fi
 else
     rm -rf node_modules
     echo "Copy-on-write clone unavailable (not an APFS volume?), running npm ci instead."
