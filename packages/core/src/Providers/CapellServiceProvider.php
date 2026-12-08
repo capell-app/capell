@@ -67,6 +67,7 @@ use Capell\Core\Console\Commands\PurgeSoftDeletedMediaCommand;
 use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
 use Capell\Core\Console\Commands\ReconcileSitePublicationMilestonesCommand;
 use Capell\Core\Console\Commands\ReleaseExtensionQuarantineCommand;
+use Capell\Core\Console\Commands\RepairLinkedVideoMediaCommand;
 use Capell\Core\Console\Commands\ReplayInboundWebhookEventCommand;
 use Capell\Core\Console\Commands\RestoreBackupCommand;
 use Capell\Core\Console\Commands\RollbackCommand;
@@ -140,6 +141,7 @@ use Capell\Core\Listeners\PageTranslationSavedListener;
 use Capell\Core\Listeners\RebuildContentGraphOnPageRollbackSubscriber;
 use Capell\Core\Listeners\RebuildPackageCacheAfterPackageDiscovery;
 use Capell\Core\Listeners\RecordFirstSignIn;
+use Capell\Core\Listeners\RecordLastSignIn;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePagePublication;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePageSave;
 use Capell\Core\Listeners\ReindexPropertyReferencesOnCascadeListener;
@@ -556,6 +558,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             RuntimeRefreshCommand::class,
             ThemeDoctorCommand::class,
             AuditStoredMediaUploadsCommand::class,
+            RepairLinkedVideoMediaCommand::class,
             PurgeSoftDeletedMediaCommand::class,
             PublishComponentsCommand::class,
             PublishMigrationsCommand::class,
@@ -627,6 +630,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(PublicationTransitioned::class, RecordSitePublishedOnHomePagePublication::class);
         Event::listen(PageSaved::class, RecordSitePublishedOnHomePageSave::class);
         Event::listen(Login::class, RecordFirstSignIn::class);
+        Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);

@@ -153,7 +153,7 @@ final class BuildAccessibilityReadinessReportAction implements BuildsReportSnaps
             severity: ReportFindingSeverity::Critical,
             title: $title,
             description: $description,
-            recordLabel: $page->name,
+            recordLabel: $page->site instanceof Site ? $page->name . ' · ' . $page->site->name : $page->name,
             remediation: $remediation,
             evidence: [
                 'page_id' => $page->getKey(),

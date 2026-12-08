@@ -86,9 +86,7 @@ class ListSites extends ListRecords
     #[Override]
     protected function getActions(): array
     {
-        return $this->prependImportHeaderAction([
-            CreateSiteAction::make()->redirectAfterCreate(),
-        ]);
+        return $this->primaryWithImportInOverflow(CreateSiteAction::make()->redirectAfterCreate());
     }
 
     /** @return array<string, array<int|string, string|Expression<literal-string|int|float>>> */

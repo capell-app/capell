@@ -852,7 +852,7 @@ it('filters media by tracked attachment use and links positive usage counts', fu
         ->filterTable('tracked_use', 'unused')
         ->assertCanSeeTableRecords([$unusedMedia])
         ->assertCanNotSeeTableRecords([$usedMedia])
-        ->assertSee(__('capell-admin::table.no_tracked_uses'));
+        ->assertSee(__('capell-admin::media.not_used_elsewhere'));
 
     $usageColumn = $livewire->instance()->getTable()->getColumn('usage_count');
 

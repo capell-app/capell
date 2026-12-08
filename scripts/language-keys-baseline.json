@@ -762,8 +762,8 @@
         "capell-marketplace::marketplace.marketplace.verify_button",
         "capell-marketplace::marketplace.selection.impact_reason_"
     ],
-    "dynamicSiteCount": 98,
-    "dynamicFamilyCount": 41,
+    "dynamicSiteCount": 97,
+    "dynamicFamilyCount": 40,
     "dynamicSites": [
         "packages/admin/resources/views/activity/details.blade.php::family:capell-admin::activity.skip_reasons.*",
         "packages/admin/resources/views/activity/details.blade.php::family:capell-admin::activity.statuses.*",
@@ -771,7 +771,6 @@
         "packages/admin/resources/views/filament/actions/bulk-publication-preview.blade.php::family:capell-admin::bulk_actions.outcome_*",
         "packages/admin/resources/views/filament/forms/theme-editor-preview.blade.php::family:capell-admin::theme-editor.options.*",
         "packages/admin/resources/views/filament/pages/extensions/extension-card.blade.php::family:capell-admin::marketplace.release_status.*",
-        "packages/admin/resources/views/filament/pages/reports/report.blade.php::family:capell-admin::reports.finding_severity.*",
         "packages/admin/resources/views/filament/pages/upgrade.blade.php::family:capell-admin::generic.*",
         "packages/admin/src/Actions/Sites/BuildSiteDeletionImpactDescriptionAction.php::family:capell-admin::generic.*",
         "packages/admin/src/Data/Pages/PageAvailabilityData.php::choices:capell-admin::table.page_availability_some_urls_disabled",
@@ -876,7 +875,6 @@
         "capell-admin::marketplace.release_status.*",
         "capell-admin::media.composition_guidance.status.*",
         "capell-admin::message.*",
-        "capell-admin::reports.finding_severity.*",
         "capell-admin::theme-editor.options.*",
         "capell-core::extensions.auto_update_policies.*",
         "capell-core::extensions.release_kinds.*",

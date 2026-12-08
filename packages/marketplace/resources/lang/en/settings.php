@@ -19,6 +19,6 @@ return [
     'bug_notifications' => 'Bug and reliability notifications',
     'bug_notifications_helper' => 'Opt in to messages about known bugs, fixes, and reliability issues that may affect this installation.',
     'marketing_notifications' => 'Marketing and product updates',
-    'marketing_notifications_helper' => 'Optional marketing consent: opt in to product news, feature updates, and other Capell marketing emails. This choice is separate from operational notifications and can be revoked here or through the unsubscribe link in any email.',
+    'marketing_notifications_helper' => 'Product news and feature updates by email. Separate from service emails; turn off here or unsubscribe at any time.',
     'settings_saved' => 'Marketplace owner contact settings saved.',
 ];

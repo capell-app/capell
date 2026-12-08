@@ -3,16 +3,23 @@
 declare(strict_types=1);
 
 use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
+use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
+use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Feature\Filament\Components\Fixtures\TranslatedFieldsTestExtender;
+use Capell\Admin\Tests\Feature\Filament\Components\Fixtures\TranslationRepeaterFieldTestExtender;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -111,4 +118,141 @@ it("counts a per-language field edited outside the language tabs in that languag
     $badge = translatedFieldsRepeater(translatedFieldsEditor($page))->getItemBadge('record-' . $welsh->getKey());
 
     expect(is_array($badge) ? $badge['label'] : null)->toMatch('/^\d+%/');
+});
+
+it('saves a per-language field typed outside the tabs for a language added before the first save', function (): void {
+    $english = Language::factory()->english()->createOne();
+    $welsh = Language::factory()->forCountry('Cymraeg', 'cy', 'cy', 'gb-wls', 2)->createOne();
+    $site = Site::factory()->language($english)->withTranslations([$english, $welsh])->createOne();
+    $page = Page::factory()->site($site)->withTranslations($english)->createOne();
+
+    $editor = translatedFieldsEditor($page)
+        ->callAction(TestAction::make('add')->schemaComponent('translations', schema: 'form')->arguments(['language_id' => $welsh->id]));
+    $welshKey = collect($editor->get('data.translations'))->search(fn (array $item): bool => (int) ($item['language_id'] ?? 0) === $welsh->id);
+    expect($welshKey)->toBeString();
+
+    $editor->assertSeeHtml('data.translations.' . $welshKey . '.meta.share_text')
+        ->set('data.translations.' . $welshKey . '.title', 'Oriau agor')
+        ->set('data.translations.' . $welshKey . '.meta.share_text', 'Rhannwch ein horiau')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $saved = $page->translations()->where('language_id', $welsh->id)->sole();
+    expect($saved->meta['share_text'] ?? null)->toBe('Rhannwch ein horiau');
+});
+
+it('keeps translation meta that no field edits when the page is saved', function (): void {
+    [$page, , $welsh] = translatedFieldsPage();
+    $welsh->forceFill(['meta' => [...($welsh->meta ?? []), 'imported_note' => 'Kept from the import']])->save();
+
+    translatedFieldsEditor($page)
+        ->set('data.translations.record-' . $welsh->getKey() . '.title', 'Oriau agor newydd')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($welsh->refresh()->meta['imported_note'] ?? null)->toBe('Kept from the import')
+        ->and($welsh->title)->toBe('Oriau agor newydd');
+});
+
+it('leaves translation meta exactly as stored when the page is saved without changing it', function (): void {
+    [$page, , $welsh] = translatedFieldsPage();
+    $stored = $welsh->refresh()->meta;
+
+    translatedFieldsEditor($page)
+        ->set('data.translations.record-' . $welsh->getKey() . '.title', 'Oriau agor newydd')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($welsh->refresh()->meta)->toBe($stored);
+});
+
+it('stores null when an editor clears a translated meta value', function (): void {
+    [$page, , $welsh] = translatedFieldsPage();
+
+    translatedFieldsEditor($page)
+        ->set('data.translations.record-' . $welsh->getKey() . '.meta.share_text', '')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($welsh->refresh()->meta)->toHaveKey('share_text')
+        ->and(data_get($welsh->meta, 'share_text'))->toBeNull();
+});
+
+it('clears a meta field bound inside the translation when the editor empties it', function (?string $cleared): void {
+    [$page, , $welsh] = translatedFieldsPage();
+    $welsh->forceFill(['meta' => [...($welsh->meta ?? []), 'description' => 'Ein horiau agor.']])->save();
+
+    translatedFieldsEditor($page)
+        ->set('data.translations.record-' . $welsh->getKey() . '.meta.description', $cleared)
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($welsh->refresh()->meta)->toHaveKey('description')
+        ->and(data_get($welsh->meta, 'description'))->toBeNull();
+})->with(['an empty string' => [''], 'null' => [null]]);
+
+it("counts a repeater inside each translation in that language's percentage", function (array $welshQuestions, bool $complete): void {
+    app()->tag([TranslationRepeaterFieldTestExtender::class], PageSchemaExtender::TAG);
+    [$page, $english, $welsh] = translatedFieldsPage();
+    $english->forceFill(['meta' => [...($english->meta ?? []), 'questions' => [['question' => 'When are you open?']]]])->save();
+    $welsh->forceFill(['meta' => [...($welsh->meta ?? []), 'questions' => $welshQuestions]])->save();
+
+    $badge = translatedFieldsRepeater(translatedFieldsEditor($page))->getItemBadge('record-' . $welsh->getKey());
+    $label = is_array($badge) ? $badge['label'] : null;
+
+    $complete
+        ? expect($label)->toBe(__('capell-admin::generic.translation_complete'))
+        : expect($label)->toMatch('/^\d+%/');
+})->with([
+    'no questions translated' => [[], false],
+    'every question translated' => [[['question' => 'Pryd ydych chi ar agor?']], true],
+]);
+
+it('builds the fields once per language when they are given as a closure', function (): void {
+    $calls = 0;
+    $extender = new class($calls) implements PageSchemaExtender
+    {
+        public function __construct(private int &$calls) {}
+
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            $tabs[] = Tab::make('Sharing')->schema([
+                TranslatedFields::for('meta')->fields(function (): array {
+                    $this->calls++;
+
+                    return [TextInput::make('share_text')];
+                }),
+            ]);
+
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->forgetInstance(TranslatedFieldsTestExtender::class);
+    app()->bind(TranslatedFieldsTestExtender::class, fn (): PageSchemaExtender => $extender);
+    [$page, $english, $welsh] = translatedFieldsPage();
+
+    translatedFieldsEditor($page)
+        ->assertSeeHtml('data.translations.record-' . $english->getKey() . '.meta.share_text')
+        ->assertSeeHtml('data.translations.record-' . $welsh->getKey() . '.meta.share_text')
+        ->set('data.translations.record-' . $welsh->getKey() . '.meta.share_text', 'Rhannwch yr oriau newydd')
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($calls)->toBeGreaterThanOrEqual(2)
+        ->and($welsh->refresh()->meta['share_text'] ?? null)->toBe('Rhannwch yr oriau newydd');
 });

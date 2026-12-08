@@ -17,7 +17,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Media\YouTubeVideoUrl;
+use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -147,7 +147,6 @@ class ListMedia extends ListRecords
                         ->helperText(__('capell-admin::media.external_video_url_helper'))
                         ->placeholder(__('capell-admin::media.external_video_url_placeholder'))
                         ->required()
-                        ->url()
                         ->maxLength(2048),
                     Select::make('site_id')
                         ->label(__('capell-admin::media.external_video_site'))
@@ -177,7 +176,7 @@ class ListMedia extends ListRecords
      */
     private function createYouTubeVideoMedia(array $data): null
     {
-        $video = YouTubeVideoUrl::parse((string) ($data['youtube_url'] ?? ''));
+        $video = ExternalVideoUrl::parse((string) ($data['youtube_url'] ?? ''));
 
         if (! $video instanceof ExternalVideoData) {
             throw ValidationException::withMessages([
