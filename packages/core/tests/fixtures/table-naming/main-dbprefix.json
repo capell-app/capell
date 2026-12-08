@@ -959,7 +959,10 @@
         ]
     },
     "redirect_hit_days": {
-        "indexes": ["primary", "redirect_hit_days_day_index"],
+        "indexes": [
+            "redirect_hit_days_day_index",
+            "sqlite_autoindex_dbp_redirect_hit_days_1"
+        ],
         "foreign_keys": [
             {
                 "name": null,
