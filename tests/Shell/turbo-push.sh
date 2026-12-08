@@ -8,7 +8,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 export HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/config"
-unset TURBO SKIP
+unset TURBO SKIP HEAVY_SLOT_OWNER
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.test
 export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.test
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -24,6 +24,7 @@ skip=",${SKIP:-},"
 for id in detect-private-key donotcommit pre-push-phpstan; do
     case "$skip" in *",$id,"*) continue ;; esac
     printf 'ran %s\n' "$id" >> "$EVENTS"
+    if [ "$id" = pre-push-phpstan ]; then printf 'pest: %s\n' "$(cat vendor/bin/pest 2> /dev/null || echo missing)" >> "$EVENTS"; fi
     # Stands for a deferred check queued for a heavy slot: it waits while a block file names the head it checks.
     if [ "$id" = pre-push-phpstan ] && head=$(git rev-parse HEAD 2>/dev/null) && [ -e "$BLOCK_DIR/$head" ]; then
         printf 'waiting %s\n' "$head" >> "$EVENTS"
@@ -37,6 +38,38 @@ cat > "$scratch/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_EVENTS"
 if [ "$1 $2" = 'pr list' ]; then echo 7; fi
+STUB
+# Composer: install writes a vendor/ matching composer.lock whose vendor/bin/pest names the lock it was installed for.
+cat > "$scratch/bin/composer" <<'STUB'
+#!/usr/bin/env bash
+case "$1" in
+    validate) exit 0 ;;
+    dump-autoload) printf 'composer dump-autoload\n' >> "$EVENTS"; exit 0 ;;
+    install)
+        printf 'composer install\n' >> "$EVENTS"
+        if [ "${COMPOSER_FAIL:-0}" = 1 ]; then echo 'Your requirements could not be resolved to an installable set of packages.' >&2; exit 2; fi
+        python3 - <<'PYTHON'
+import hashlib, json, os
+lock = open('composer.lock', 'rb').read()
+packages = json.loads(lock)['packages']
+for package in packages:
+    os.makedirs(f"vendor/{package['name']}", exist_ok=True)
+    json.dump({'name': package['name']}, open(f"vendor/{package['name']}/composer.json", 'w'))
+os.makedirs('vendor/composer', exist_ok=True)
+os.makedirs('vendor/bin', exist_ok=True)
+json.dump({'packages': packages}, open('vendor/composer/installed.json', 'w'))
+open('vendor/bin/pest', 'w').write('installed for ' + hashlib.sha256(lock).hexdigest() + '\n')
+PYTHON
+        ;;
+    *) exit 1 ;;
+esac
+STUB
+cat > "$scratch/bin/heavy" <<'STUB'
+#!/usr/bin/env bash
+printf 'heavy %s\n' "$*" >> "$EVENTS"
+while [ "$1" != -- ]; do shift; done
+shift
+exec "$@"
 STUB
 cat > "$scratch/hooks/pre-push" <<'HOOK'
 #!/usr/bin/env bash
@@ -146,19 +179,100 @@ grep -qx "Turbo deferred checks for $waiting: superseded by $moved; no result po
 rm -f "$BLOCK_DIR/$older" "$BLOCK_DIR/$waiting"
 touch "$XDG_CONFIG_HOME/capell/turbo"
 
-# A PHP checkout with no vendor/ (a light worktree) cannot run the slow checks: the job says it did not run, posts
-# that, and never reports a failure (2026-12-08: a missing vendor/bin/pest was posted as "exit 1").
+# A PHP checkout with no vendor/ (a light worktree) still runs the slow checks: the deferred job installs a vendor/
+# for the pushed composer.lock once, into a cache keyed by the lock's sha256, then clones it into its snapshot
+# (2026-12-08: builder pushes never ran pest, phpstan or the arch tests; they were posted as "did not run").
+cache="$HOME/.cache/capell/vendor/capell"
+lock_for() { printf '{"packages":[{"name":"acme/%s","version":"1.0.0","dist":{"type":"zip","reference":"%s"}}],"packages-dev":[]}\n' "$1" "$1"; }
+hash_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
+deferred() { # sha: waits for the job and returns its log path in $job_log
+    job_log="$HOME/.local/state/turbo-push/feature%2Fturbo-$1.log"
+    wait_for '^EXIT=' "$job_log" || { cat "$job_log" >&2 2> /dev/null; fail "the deferred job for $1 did not finish"; }
+}
+printf 'vendor/\n' > "$repo/.gitignore"
 printf '{}\n' > "$repo/composer.json"
-git -C "$repo" add composer.json
+lock_for first > "$repo/composer.lock"
+first_hash=$(hash_of "$repo/composer.lock")
+git -C "$repo" add .gitignore composer.json composer.lock
+: > "$EVENTS"
 light=$(commit light)
 push feature/turbo 2> "$scratch/err"
-grep -q 'no vendor/' "$scratch/err" || fail 'the push did not warn that the deferred checks cannot run'
-light_log="$HOME/.local/state/turbo-push/feature%2Fturbo-$light.log"
-wait_for '^EXIT=' "$light_log" || fail 'the deferred job for a checkout with no vendor/ did not finish'
-grep -qx 'EXIT=75' "$light_log" || { cat "$light_log" >&2; fail 'a checkout with no vendor/ was not reported as not run'; }
-grep -q "^pr comment 7 .*for $light did not run: this checkout has no vendor/" "$GH_EVENTS" || fail 'the not-run result was not posted'
-! grep -q "for $light: exit" "$GH_EVENTS" || fail 'a checkout with no vendor/ posted a pass or failure'
-git -C "$repo" rm -q composer.json
+grep -q 'no vendor/' "$scratch/err" || fail 'the push did not say the deferred checks provide a vendor/'
+deferred "$light"
+grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks did not run in a checkout with no vendor/'; }
+grep -qx 'heavy run -w 1 core-deferred-vendor -- .*composer install --no-interaction --no-scripts --prefer-dist' "$EVENTS" || fail 'composer install did not run under heavy at weight 1'
+grep -qx "pest: installed for $first_hash" "$EVENTS" || fail 'the slow checks did not see vendor/bin/pest'
+grep -q "for $light: exit 0" "$GH_EVENTS" || fail 'the deferred result was not posted as a pass'
+! grep -q "for $light did not run" "$GH_EVENTS" || fail 'a provided vendor/ was still reported as not run'
+cmp -s "$cache/$first_hash/composer.lock" "$repo/composer.lock" || fail 'the installed vendor/ was not cached under its lock hash'
+[ ! -e "$repo/vendor" ] || fail 'the deferred checks wrote a vendor/ into the pushing checkout'
+[ -z "$(find "$cache" -maxdepth 1 -name '.*' ! -name . )" ] || fail 'a staging directory was left in the cache'
+
+# The same lock again: the cached vendor/ is cloned (with its autoloader regenerated) and composer install does not run.
+: > "$EVENTS"
+again=$(commit again)
+push feature/turbo 2> /dev/null
+deferred "$again"
+grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks failed with a cached vendor/'; }
+! grep -q 'composer install' "$EVENTS" || fail 'a cached vendor/ for the same lock was installed again'
+grep -qx 'composer dump-autoload' "$EVENTS" || fail 'the cloned vendor/ kept the autoloader of another commit'
+grep -qx "pest: installed for $first_hash" "$EVENTS" || fail 'the cached vendor/ was not used'
+
+# A cache entry for a different lock hash is never used: a new lock installs its own vendor/.
+: > "$EVENTS"
+lock_for second > "$repo/composer.lock"
+second_hash=$(hash_of "$repo/composer.lock")
+bumped=$(commit bumped)
+push feature/turbo 2> /dev/null
+deferred "$bumped"
+grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks failed after a lock change'; }
+grep -qx 'composer install' "$EVENTS" || fail 'a changed lock reused the cache entry of another lock'
+grep -qx "pest: installed for $second_hash" "$EVENTS" || fail 'the slow checks ran against a stale vendor/'
+[ -d "$cache/$first_hash" ] && [ -d "$cache/$second_hash" ] || fail 'each lock did not get its own cache entry'
+
+# An entry stored under the right hash whose install differs from the lock (a stale or tampered copy) is not used either.
+printf '{"packages":[]}\n' > "$cache/$second_hash/vendor/composer/installed.json"
+: > "$EVENTS"
+tampered=$(commit tampered)
+push feature/turbo 2> /dev/null
+deferred "$tampered"
+grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks failed after a stale cache entry'; }
+grep -qx 'composer install' "$EVENTS" || fail 'a cache entry that differs from its lock was used'
+
+# Only when no vendor/ can be installed does the job report "did not run", with Composer's error, never a failure.
+lock_for third > "$repo/composer.lock"
+: > "$EVENTS"
+broken=$(commit broken)
+COMPOSER_FAIL=1 push feature/turbo 2> /dev/null
+deferred "$broken"
+grep -qx 'EXIT=75' "$job_log" || { cat "$job_log" >&2; fail 'a failed install was not reported as not run'; }
+grep -q "^pr comment 7 .*for $broken did not run: no vendor/ for this composer.lock (composer install .* failed (exit 2): Your requirements could not be resolved" "$GH_EVENTS" || fail 'the not-run result did not carry the composer error'
+! grep -q "for $broken: exit" "$GH_EVENTS" || fail 'a failed install posted a pass or failure'
+! grep -qx 'ran pre-push-phpstan' "$EVENTS" || fail 'the slow checks ran without a vendor/'
+
+# A light worktree whose lock matches the primary checkout's installed vendor/ clones the primary's, read-only.
+lock_for primary > "$repo/composer.lock"
+commit 'primary lock' > /dev/null
+(cd "$repo" && COMPOSER_FAIL=0 composer install > /dev/null)
+printf 'primary pest\n' > "$repo/vendor/bin/pest"
+primary_before=$(find "$repo/vendor" -type f -exec shasum {} + | sort)
+git -C "$repo" worktree add -q "$scratch/light" -b feature/light
+light_tree=$(cd "$scratch/light" && pwd -P)
+printf 'light\n' >> "$light_tree/changed.txt"
+git -C "$light_tree" commit -qam 'from a light worktree'
+light_sha=$(git -C "$light_tree" rev-parse HEAD)
+: > "$EVENTS"
+git -C "$light_tree" -c core.hooksPath="$scratch/hooks" push -q origin feature/light 2> /dev/null
+job_log="$HOME/.local/state/turbo-push/feature%2Flight-$light_sha.log"
+wait_for '^EXIT=' "$job_log" || fail 'the deferred job for the light worktree did not finish'
+grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the light worktree did not get the primary vendor/'; }
+grep -qx 'pest: primary pest' "$EVENTS" || fail "the primary checkout's matching vendor/ was not used"
+! grep -q 'composer install' "$EVENTS" || fail 'composer install ran although the primary vendor/ matched'
+[ ! -e "$light_tree/vendor" ] || fail 'the deferred checks wrote a vendor/ into the light worktree'
+[ "$(find "$repo/vendor" -type f -exec shasum {} + | sort)" = "$primary_before" ] || fail "the primary checkout's vendor/ changed"
+git -C "$repo" worktree remove --force "$light_tree"
+rm -rf "$repo/vendor"
+git -C "$repo" rm -q composer.json composer.lock
 git -C "$repo" commit -qm 'no composer'
 
 # Without turbo nothing is deferred.
