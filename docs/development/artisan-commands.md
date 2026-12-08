@@ -666,7 +666,7 @@ php artisan capell:media:repair-video-links --apply
 | --------- | -------------------------------------------- |
 | `--apply` | Save the corrections instead of listing them |
 
-Without `--apply` it only lists what it would change. Running it again after `--apply` changes nothing.
+Without `--apply` it only lists what it would change. With `--apply` it writes only the file type, file name and size columns, and logs each corrected item at info level with its old and new values. Running it again after `--apply` changes nothing.
 
 ### `capell:purge-soft-deleted-media`
 

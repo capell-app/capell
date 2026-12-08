@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /** A file link stored the way the YouTube-only code used to store every video. */
-function legacyFileVideoMedia(Site $site, string $url): Media
+function legacyFileVideoMedia(Site $site, string $url, string $collection = 'video'): Media
 {
     $media = new Media;
     $media->forceFill([
         'model_type' => $site->getMorphClass(),
         'model_id' => $site->getKey(),
         'uuid' => (string) Str::uuid(),
-        'collection_name' => MediaCollectionEnum::Video->value,
+        'collection_name' => $collection,
         'name' => 'Capell visual overview',
         'file_name' => 'capell-visual-overview.youtube',
         'mime_type' => 'video/youtube',
@@ -39,13 +39,15 @@ function legacyFileVideoMedia(Site $site, string $url): Media
     return $media;
 }
 
-it('lists linked videos stored as YouTube without changing them unless asked, then corrects them once', function (): void {
+it('lists linked videos stored as YouTube without changing them unless asked, then corrects only the file columns once', function (): void {
+    $log = Log::spy();
     $directory = public_path('capell-repair-videos');
     File::ensureDirectoryExists($directory);
     File::put($directory . '/capell-visual-overview.mp4', str_repeat('v', 4096));
 
     try {
-        $media = legacyFileVideoMedia(Site::factory()->createOne(), '/capell-repair-videos/capell-visual-overview.mp4');
+        // A video kept in another collection must stay there.
+        $media = legacyFileVideoMedia(Site::factory()->createOne(), '/capell-repair-videos/capell-visual-overview.mp4', 'hero');
         $source = $media->custom_properties;
 
         artisanCommand('capell:media:repair-video-links')
@@ -53,6 +55,7 @@ it('lists linked videos stored as YouTube without changing them unless asked, th
             ->assertSuccessful();
 
         expect($media->refresh()->mime_type)->toBe('video/youtube');
+        $log->shouldNotHaveReceived('info', ['Corrected linked video media item.', Mockery::any()]);
 
         artisanCommand('capell:media:repair-video-links', ['--apply' => true])
             ->expectsOutputToContain('Corrected 1 linked video media item(s).')
@@ -63,7 +66,13 @@ it('lists linked videos stored as YouTube without changing them unless asked, th
             ->and($media->file_name)->toBe('capell-visual-overview.mp4')
             ->and($media->size)->toBe(4096)
             // The stored source, which public themes render from, is untouched.
-            ->and($media->custom_properties)->toBe($source);
+            ->and($media->custom_properties)->toBe($source)
+            ->and($media->collection_name)->toBe('hero');
+        $log->shouldHaveReceived('info')->with('Corrected linked video media item.', Mockery::on(
+            fn (array $context): bool => $context['media_id'] === $media->getKey()
+                && $context['before']['mime_type'] === 'video/youtube'
+                && $context['after'] === ['mime_type' => 'video/mp4', 'file_name' => 'capell-visual-overview.mp4', 'size' => 4096],
+        ))->once();
 
         artisanCommand('capell:media:repair-video-links', ['--apply' => true])
             ->expectsOutputToContain('already has the right file type')

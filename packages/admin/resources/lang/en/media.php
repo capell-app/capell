@@ -80,7 +80,6 @@ return [
     'manage_media' => 'Manage media',
     'edit' => 'Edit',
     'more_actions' => 'More actions',
-    'delete_in_use' => 'Used in :count place. Remove it there before deleting it.|Used in :count places. Remove it there before deleting it.',
     'media_title' => 'Media title',
     'mime_groups' => [
         'audio' => 'Audio',
@@ -160,8 +159,9 @@ return [
     'not_attached' => 'Not attached',
     'not_used' => 'Not used anywhere',
     'not_used_accessible' => 'Not used anywhere you can access',
+    'not_used_elsewhere' => 'Not used anywhere else',
+    'not_used_elsewhere_accessible' => 'Not used anywhere else you can access',
     'size_unknown_linked' => 'Size unknown for linked files',
     'usage_count' => 'Used in :count place|Used in :count places',
-    'used_in' => 'Used in',
     'used_in_label' => ':type: :name',
 ];

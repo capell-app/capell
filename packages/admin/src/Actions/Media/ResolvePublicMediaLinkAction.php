@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Support\AuthoringLinkRequestCache;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Media;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Support\Facades\Gate;
@@ -48,7 +51,7 @@ final class ResolvePublicMediaLinkAction
 
             return ExternalVideoProvider::fromStored($parsed->provider) === ExternalVideoProvider::YouTube
                 ? 'https://www.youtube.com/watch?v=' . $parsed->videoId
-                : url($parsed->url);
+                : $this->videoFileLink($media, $parsed->url);
         }
 
         if (config('filesystems.disks.' . $media->disk . '.visibility') !== 'public') {
@@ -74,5 +77,28 @@ final class ResolvePublicMediaLinkAction
 
             return null;
         }
+    }
+
+    /**
+     * A site-relative file link plays from the domain of the site the item
+     * belongs to, so build it there rather than on the admin's app URL.
+     */
+    private function videoFileLink(Media $media, string $url): string
+    {
+        if (! str_starts_with($url, '/')) {
+            return $url;
+        }
+
+        $owner = $media->model;
+        $site = match (true) {
+            $owner instanceof Site => $owner,
+            $owner instanceof Pageable => Site::query()->find((int) $owner->getAttribute('site_id')),
+            default => null,
+        };
+        $domain = $site instanceof Site
+            ? $site->siteDomains->sortByDesc(fn (SiteDomain $domain): bool => (bool) $domain->default)->first()
+            : null;
+
+        return $domain instanceof SiteDomain ? rtrim($domain->root_url, '/') . $url : url($url);
     }
 }
