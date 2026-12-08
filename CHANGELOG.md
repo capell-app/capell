@@ -12,6 +12,7 @@ the `Update Changelog` workflow.
 
 ### Added
 
+- The package cache records which Composer packages it was built from. `capell:doctor` (`core.packages.cache-fresh`), the Site Health "Package cache" row, the dashboard health card (`core.package-cache`) and, in production, Laravel's `/up` route fail when the installed packages changed after the cache was built or the automatic rebuild after `composer install` failed, instead of the site quietly hiding new packages or breaking after a removal. Rebuild with `php artisan capell:package-cache`.
 - The activity rollup keeps a daily count per page and per click name for a year (at most 200 of each per site, language and day, the rest under `(other)`), so the dashboard's top pages, trending pages and top clicks cover the whole period instead of only the one to seven days of raw activity. Search terms are never kept. `capell:activity:rollup` also rolls up any held day that has no completed rollup, and keeps going past a day that fails.
 - Packages can catalogue every outbound message, whatever the channel, through a neutral contract: a stable source key per message class and channel (with raw mail kept as its own unattributed source), the owning package resolved from installed manifests, and discovery of the Mailable and Notification classes in installed packages before they are sent.
 
