@@ -5,8 +5,21 @@ function isFirstRunEntry(entry) {
     return entry.id.startsWith('admin-dashboard-first-run')
 }
 
+const GUIDED_SETUP_LAST_STEP_PREFIX = 'guided-setup-last-step-'
+
 function isGuidedSetupEntry(entry) {
-    return entry.id === 'action-coverage-guided-setup'
+    return (
+        entry.id === 'action-coverage-guided-setup' ||
+        entry.id === 'guided-setup-developer' ||
+        entry.id.startsWith(GUIDED_SETUP_LAST_STEP_PREFIX)
+    )
+}
+
+// The last step's entries each need setup carried to a different point, so one run covers one state (its light and dark captures).
+function guidedSetupState(entry) {
+    return entry.id.startsWith(GUIDED_SETUP_LAST_STEP_PREFIX)
+        ? entry.id.slice(GUIDED_SETUP_LAST_STEP_PREFIX.length).replace(/-dark$/, '')
+        : null
 }
 
 function hasRecordStateSeed(entries) {
@@ -77,9 +90,13 @@ export function commandsForEntries(entries, frontendOrigin = null) {
     // Setup is owed only to a site nobody has published, which undoes the demo install's publish for every other capture.
     const guidedSetup = entries.filter(isGuidedSetupEntry)
 
-    if (guidedSetup.length > 0 && guidedSetup.length !== entries.length) {
+    if (
+        guidedSetup.length > 0 &&
+        (guidedSetup.length !== entries.length ||
+            new Set(guidedSetup.map((entry) => entry.id.replace(/-dark$/, ''))).size !== 1)
+    ) {
         throw new Error(
-            'The guided setup entry changes shared data and must be captured on its own: run it with --only documentation:action-coverage-guided-setup and no other entry.',
+            'A guided setup entry changes shared data and must be captured on its own: run it with --only documentation:<entry id> and no other entry.',
         )
     }
 
@@ -110,7 +127,9 @@ export function commandsForEntries(entries, frontendOrigin = null) {
 
     if (guidedSetup.length > 0) {
         commands.push(
-            'Workbench\\App\\Support\\GuidedSetupScreenshotFixture::initialize();',
+            guidedSetupState(guidedSetup[0]) === null
+                ? 'Workbench\\App\\Support\\GuidedSetupScreenshotFixture::initialize();'
+                : `Workbench\\App\\Support\\GuidedSetupScreenshotFixture::initialize(${JSON.stringify(guidedSetupState(guidedSetup[0]))});`,
         )
     }
 

@@ -378,3 +378,32 @@ test('puts the install before guided setup only for a run of the guided setup en
         /must be captured on its own/,
     )
 })
+
+test('carries guided setup to the last step state named by the entry, one entry per run', () => {
+    assert.ok(
+        commandsForEntries([{ id: 'guided-setup-last-step-edited' }]).includes(
+            'Workbench\\App\\Support\\GuidedSetupScreenshotFixture::initialize("edited");',
+        ),
+    )
+    assert.ok(
+        commandsForEntries([{ id: 'guided-setup-developer' }]).includes(
+            'Workbench\\App\\Support\\GuidedSetupScreenshotFixture::initialize();',
+        ),
+    )
+    assert.ok(
+        commandsForEntries([
+            { id: 'guided-setup-last-step-edited' },
+            { id: 'guided-setup-last-step-edited-dark' },
+        ]).includes(
+            'Workbench\\App\\Support\\GuidedSetupScreenshotFixture::initialize("edited");',
+        ),
+    )
+    assert.throws(
+        () =>
+            commandsForEntries([
+                { id: 'guided-setup-last-step-created' },
+                { id: 'guided-setup-last-step-published' },
+            ]),
+        /must be captured on its own/,
+    )
+})
