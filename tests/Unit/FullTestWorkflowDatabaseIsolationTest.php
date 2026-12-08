@@ -101,6 +101,26 @@ it('starts sentinel independently of the still failing fast PR gate', function (
         ->and($fast['jobs']['test']['strategy']['matrix']['include'])->toHaveCount(3);
 });
 
+it('runs every phpunit suite, Arch included, in the fast pull request gate', function (): void {
+    $root = dirname(__DIR__, 2);
+    $composer = json_decode((string) file_get_contents($root . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
+    $configuration = simplexml_load_file($root . '/phpunit.xml') ?: throw new RuntimeException('phpunit.xml cannot be read.');
+    $suites = array_map(
+        static fn (SimpleXMLElement $suite): string => (string) $suite['name'],
+        $configuration->xpath('/phpunit/testsuites/testsuite') ?: [],
+    );
+
+    $fast = Yaml::parseFile($root . '/.github/workflows/test-fast-pr.yml');
+    $commands = array_column(array_filter($fast['jobs']['test']['steps'], static fn (array $step): bool => isset($step['run'])), 'run');
+
+    // A suite filter or exclusion on the gate's command would leave that suite to the merge queue.
+    expect($suites)->toContain('Arch')
+        ->and($commands)->toContain('composer run test:fast:ci');
+    foreach (['test:fast', 'test:fast:ci'] as $script) {
+        expect($composer['scripts'][$script])->not->toMatch('/--(testsuite|exclude-testsuite|group|exclude-group|filter)\b/');
+    }
+});
+
 it('configures isolated matrix jobs and retains portable runner safety flags', function (): void {
     $root = dirname(__DIR__, 2);
     $workflow = Yaml::parseFile($root . '/.github/workflows/test-full.yml');
