@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Js;
 use Livewire\Component as Livewire;
+use LogicException;
 
 /**
  * The role form's Resources tab as one preset per resource (None, View, Edit,
@@ -198,7 +199,7 @@ final class RolePermissionPresetsSchema
     {
         $checkboxList = RoleResource::getCheckBoxListComponentForResource($entity);
 
-        assert($checkboxList instanceof CheckboxList);
+        throw_unless($checkboxList instanceof CheckboxList, LogicException::class, 'Shield returned no permission list for a resource.');
 
         return $checkboxList
             // The preset buttons replace the list's own select and deselect all.
