@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Dashboard\FirstRunTaskRegistry;
+use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupTryItStateAction;
@@ -155,12 +156,13 @@ final class ResolveFirstRunStateAction
         return null;
     }
 
-    /** @return list<FirstRunTaskData> the restore task, for a site guided setup built and a page this person may edit */
+    /** @return list<FirstRunTaskData> the restore task, for a site guided setup built and a page this person may edit and restore */
     private function restoreTask(Site $site): array
     {
         $page = ResolveGuidedSetupTryItStateAction::page($site);
 
-        if (! $page instanceof Page || ! PageResource::canEdit($page)) {
+        // Restoring needs the rollback permission as well as the right to edit, as Version history checks.
+        if (! $page instanceof Page || ! PageResource::canEdit($page) || ! resolve(EventSourcedRestoreAccess::class)->allowsRestore($page)) {
             return [];
         }
 

@@ -90,6 +90,7 @@ return [
     'try_it_restore_title' => 'Restore the earlier version',
     'try_it_restore_help' => 'Opens Version history. Choose the version before your change and restore it.',
     'try_it_restore_action' => 'Open Version history',
+    'try_it_restore_not_allowed' => 'Your account cannot restore earlier versions. Ask an administrator for the rollback permission, or choose Skip for now.',
     'try_it_restore_blocked' => 'Change a line first, so there is an earlier version to bring back.',
     'try_it_finish' => 'Finish',
     'try_it_finish_disabled' => 'Finish each step above first, or choose Skip for now.',

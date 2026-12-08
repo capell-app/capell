@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Pages;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Core\Actions\FirstRun\AttachGuidedSetupLogoAction;
 use Capell\Core\Actions\FirstRun\BuildGuidedSetupSpecAction;
 use Capell\Core\Actions\FirstRun\CloseGuidedSetupTryItAction;
@@ -73,7 +74,8 @@ class GuidedSetup extends FilamentPage
 {
     /**
      * The commands the developer track shows, each with the example arguments it is shown with.
-     * The test checks every one is a registered Artisan command, so a renamed command fails it.
+     * The test checks every one is a registered Artisan command, so a renamed command fails it. {site}
+     * stands for this site's id.
      *
      * @var list<string>
      */
@@ -81,7 +83,7 @@ class GuidedSetup extends FilamentPage
         'capell:make:page-type service-page',
         'capell:make:theme my-theme --local',
         'capell:doctor',
-        'capell:site-spec-export',
+        'capell:site-spec-export {site}',
     ];
 
     /** The command the Site Importer extension adds, shown only when it is installed. */
@@ -445,7 +447,8 @@ class GuidedSetup extends FilamentPage
     /** @return list<string> the commands to show, as typed at the terminal */
     public function developerCommands(bool $withImporter = false): array
     {
-        $commands = array_map(static fn (string $command): string => 'php artisan ' . $command, self::DEVELOPER_COMMANDS);
+        $siteId = (string) $this->siteId;
+        $commands = array_map(static fn (string $command): string => 'php artisan ' . str_replace('{site}', $siteId, $command), self::DEVELOPER_COMMANDS);
 
         if ($withImporter) {
             $commands[] = 'php artisan ' . self::IMPORT_SITE_COMMAND . ' https://example.com --plan';
@@ -740,18 +743,21 @@ class GuidedSetup extends FilamentPage
         ]];
     }
 
-    /** @return array{state: GuidedSetupTryItStateData, editUrl: string|null, historyUrl: string|null, pageName: string} */
+    /** @return array{state: GuidedSetupTryItStateData, editUrl: string|null, historyUrl: string|null, canRestore: bool, pageName: string} */
     private function tryItViewData(): array
     {
         $site = $this->site();
         $page = ResolveGuidedSetupTryItStateAction::page($site);
         $editUrl = $page instanceof Page && PageResource::canEdit($page) ? GetEditPageResourceUrlAction::run($page) : null;
         $name = $page instanceof Page ? trim((string) $page->name) : '';
+        // Restoring needs the rollback permission as well as the right to edit, as Version history checks.
+        $canRestore = $editUrl !== null && $page instanceof Page && resolve(EventSourcedRestoreAccess::class)->allowsRestore($page);
 
         return [
             'state' => ResolveGuidedSetupTryItStateAction::make()->handle($site, auth()->user(), $page),
             'editUrl' => $editUrl,
-            'historyUrl' => $editUrl === null ? null : $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION,
+            'historyUrl' => $canRestore ? $editUrl . (str_contains((string) $editUrl, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION : null,
+            'canRestore' => $canRestore,
             'pageName' => $name !== '' ? $name : (string) __('capell-admin::setup.try_it_page_fallback'),
         ];
     }

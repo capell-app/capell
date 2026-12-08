@@ -26,7 +26,11 @@
                     'done' => $state->restored,
                     'url' => $tryIt['historyUrl'],
                     'label' => __('capell-admin::setup.try_it_restore_action'),
-                    'blocked' => ! $state->edited ? __('capell-admin::setup.try_it_restore_blocked') : null,
+                    'blocked' => match (true) {
+                        ! $tryIt['canRestore'] => __('capell-admin::setup.try_it_restore_not_allowed'),
+                        ! $state->edited => __('capell-admin::setup.try_it_restore_blocked'),
+                        default => null,
+                    },
                 ],
             ];
         @endphp

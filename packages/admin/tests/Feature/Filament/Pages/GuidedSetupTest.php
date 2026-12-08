@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Actions\Publishing\PublishRecordAction;
+use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\GuidedSetup;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
@@ -44,6 +45,8 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\Permission\Contracts\Permission as PermissionContract;
+use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(CreatesAdminUser::class);
@@ -856,6 +859,8 @@ it('shows the developer track screen, creates one private sample page and reache
         ->set('track', 'developer')
         ->assertSee(__('capell-admin::setup.developer_create_sample'))
         ->assertSee('php artisan capell:doctor')
+        // The export command needs the site, so the line shown runs as copied.
+        ->assertSee('php artisan capell:site-spec-export ' . $site->getKey())
         // Each copy button reads its command from the row, so no Blade directive reaches the browser unrendered.
         ->assertDontSee('@js(', false)
         ->assertSeeHtml("command: 'php artisan capell:doctor'")
@@ -889,4 +894,34 @@ it('shows only developer commands that exist, so a renamed command fails here', 
     foreach (GuidedSetup::DEVELOPER_COMMANDS as $command) {
         expect($registered)->toContain(explode(' ', $command)[0]);
     }
+});
+
+it('offers restoring a version only to a person who may restore versions, on the setup page and the dashboard', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    createGuidedSetupPages();
+    Livewire::test(GuidedSetup::class)->call('publishSite')->assertSet('sitePublished', true);
+    $home = $site->pages()->homePage()->firstOrFail();
+
+    // May set up the site and edit its pages, but not restore versions.
+    $editor = $this->createUserWithPermission(array_map(
+        static fn (string $name): PermissionContract => Permission::findOrCreate($name, 'web'),
+        ['ViewAny:Site', 'View:Site', 'Update:Site', 'ViewAny:Page', 'View:Page', 'Update:Page'],
+    ));
+    $editor->assignedSiteIds = collect([(int) $site->getKey()]);
+    $this->actingAs($editor);
+    guidedSetupHistoryRow($home, (int) $editor->getKey());
+
+    $html = Livewire::test(GuidedSetup::class)->html();
+    expect(tryItRowDone($html, 'edit'))->toBeTrue()
+        ->and($html)->toContain(__('capell-admin::setup.try_it_restore_not_allowed'))
+        ->and($html)->not->toContain('action=versionHistory')
+        ->and(collect(ResolveFirstRunStateAction::run($editor)->tasks)->pluck('key')->all())->not->toContain('restore');
+
+    $editor->givePermissionTo(Permission::findOrCreate(CapellPermission::RollbackPage->name(), 'web'));
+
+    $html = Livewire::test(GuidedSetup::class)->html();
+    expect($html)->toContain('action=versionHistory')
+        ->and($html)->not->toContain(__('capell-admin::setup.try_it_restore_not_allowed'))
+        ->and(collect(ResolveFirstRunStateAction::run($editor)->tasks)->pluck('key')->all())->toContain('restore');
 });
