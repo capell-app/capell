@@ -106,3 +106,7 @@ The first action stays a button; the rest go behind one **More actions** menu. A
 - Tiles link to the list page, so clicking one reloads the page rather than filtering in place, and no tile shows as selected.
 - Counts and chart data can be up to 60 seconds old.
 - Each tile runs one count query on a cache miss, so keep tile queries on indexed columns.
+
+## Reports: tiles, then findings
+
+A page that reports on the site (Site health, Accessibility readiness) uses the same shape as a list: a row of counts, then the findings, worst first. Render it with `<x-capell-admin::list-kit.report :metrics="..." :findings="..." :empty-state="..." />`, passing `ReportMetricData` and `ReportFindingData`. Each finding shows a severity badge, what is wrong, the record it concerns (name the page and the site, never raw ids) and, when `url` and `actionLabel` are set, a link to fix it. Ids kept in `evidence` under a key ending in `_id` are not shown.
