@@ -9,14 +9,16 @@ use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Models\Media;
 use Capell\Core\Support\Media\ResolveLinkedVideoFileSize;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Linked videos were once all stored as YouTube bookkeeping (MIME type
  * `video/youtube`, a `<id>.youtube` file name and size 0), even when the link
  * pointed at a video file. This command rewrites those columns from the
  * provider recorded in the video source, and fills in the size of file links
- * served from the public directory. The video source itself is never changed,
- * so public pages render exactly as before.
+ * served from the public directory. Only those three columns are written: the
+ * video source and the collection are never changed, so public pages render
+ * exactly as before. Each correction is logged.
  *
  * It only reports unless --apply is given, and running it twice changes nothing.
  */
@@ -43,14 +45,21 @@ final class RepairLinkedVideoMediaCommand extends Command
                 continue;
             }
 
-            $before = ['mime_type' => $media->mime_type, 'file_name' => $media->file_name, 'size' => (int) $media->size];
-            $media->setExternalVideo($video);
+            $before = ['mime_type' => (string) $media->mime_type, 'file_name' => (string) $media->file_name, 'size' => (int) $media->size];
 
-            if ($media->externalVideoProvider() === ExternalVideoProvider::File) {
-                $media->size = $sizes->forMedia($media) ?? (int) $media->size;
-            }
+            // Work out the corrected values on a copy, so nothing else that
+            // setExternalVideo() touches (the stored source, the collection)
+            // can be written back.
+            $corrected = (clone $media)->setExternalVideo($video);
+            $after = [
+                'mime_type' => (string) $corrected->mime_type,
+                'file_name' => (string) $corrected->file_name,
+                'size' => $corrected->externalVideoProvider() === ExternalVideoProvider::File
+                    ? ($sizes->forMedia($corrected) ?? (int) $corrected->size)
+                    : (int) $corrected->size,
+            ];
 
-            if (! $media->isDirty(['mime_type', 'file_name', 'size'])) {
+            if ($after === $before) {
                 continue;
             }
 
@@ -59,17 +68,24 @@ final class RepairLinkedVideoMediaCommand extends Command
                 '  - #%d %s: %s, %s, %d bytes -> %s, %s, %d bytes',
                 $media->getKey(),
                 $media->name,
-                (string) $before['mime_type'],
-                (string) $before['file_name'],
+                $before['mime_type'],
+                $before['file_name'],
                 $before['size'],
-                (string) $media->mime_type,
-                (string) $media->file_name,
-                (int) $media->size,
+                $after['mime_type'],
+                $after['file_name'],
+                $after['size'],
             ));
 
-            if ($apply) {
-                $media->saveQuietly();
+            if (! $apply) {
+                continue;
             }
+
+            Media::withTrashed()->whereKey($media->getKey())->toBase()->update($after);
+            Log::info('Corrected linked video media item.', [
+                'media_id' => $media->getKey(),
+                'before' => $before,
+                'after' => $after,
+            ]);
         }
 
         if ($changed === 0) {

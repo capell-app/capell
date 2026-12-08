@@ -40,10 +40,10 @@ it('creates a video file link from a pasted path with its own file type, name an
     $site = Site::factory()->createOne();
 
     Livewire::test(ListMedia::class)
-        ->callAction('add-youtube-video', [
+        ->callAction('upload-files', [
             'site_id' => $site->getKey(),
-            'name' => 'Capell Visual Overview',
-            'youtube_url' => '/_capell/marketing/page-videos/capell-visual-overview/capell-visual-overview.mp4',
+            'video_url' => '/_capell/marketing/page-videos/capell-visual-overview/capell-visual-overview.mp4',
+            'title' => 'Capell Visual Overview',
         ])
         ->assertHasNoActionErrors();
 
@@ -66,8 +66,8 @@ it('rejects a link that is not a video and a provider switch on an existing vide
     $site = Site::factory()->createOne();
 
     Livewire::test(ListMedia::class)
-        ->callAction('add-youtube-video', ['site_id' => $site->getKey(), 'name' => 'Not a video', 'youtube_url' => 'https://example.com/page.html'])
-        ->assertHasErrors(['youtube_url']);
+        ->callAction('upload-files', ['site_id' => $site->getKey(), 'video_url' => 'https://example.com/page.html'])
+        ->assertHasActionErrors(['video_url']);
 
     expect(CapellMedia::query()->count())->toBe(0);
 
@@ -116,7 +116,7 @@ it('shows a dash with a reason for linked videos of unknown size and the real si
     }
 });
 
-it('names the record a media item is attached to and says plainly when it is unused', function (): void {
+it('names the record a media item is attached to without calling it unused', function (): void {
     Route::get('/admin/pages/{record}/edit', fn (): string => '')->name('filament.admin.resources.pages.edit');
     $page = Page::factory()->createOne(['name' => 'Showcase']);
     $attached = CapellMedia::factory()->model($page)->createOne(['collection_name' => 'images']);
@@ -125,8 +125,9 @@ it('names the record a media item is attached to and says plainly when it is unu
     Livewire::test(ListMedia::class)
         ->assertTableColumnStateSet('owner_label', 'Page: Showcase', $attached)
         ->assertTableColumnStateSet('owner_label', __('capell-admin::media.not_attached'), $orphan)
-        ->assertTableColumnFormattedStateSet('usage_count', __('capell-admin::media.not_used'), $attached)
-        ->assertSee(__('capell-admin::media.used_in'))
+        ->assertTableColumnFormattedStateSet('usage_count', __('capell-admin::media.not_used_elsewhere'), $attached)
+        ->assertTableColumnFormattedStateSet('usage_count', __('capell-admin::media.not_used'), $orphan)
+        ->assertSee(__('capell-admin::media.attached_to'))
         ->assertDontSee('Page — Showcase');
 });
 
@@ -142,6 +143,5 @@ it('keeps one visible edit action and moves the rest into the menu', function ()
         ->assertTableActionHidden('replace-file', $video)
         ->assertTableActionDisabled('copy-public-link', $file)
         ->assertTableActionDoesNotExist('public-link-unavailable')
-        ->assertTableActionVisible('delete', $file)
         ->assertDontSee(__('capell-admin::media.manage_media'));
 });

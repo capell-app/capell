@@ -39,7 +39,6 @@ it('does not trust a persisted external-video thumbnail URL', function (): void 
         ],
     ]);
 
-    expect($media->original_url)
-        ->toEndWith('/storage/24/FgalLC99jzY.youtube')
-        ->not->toContain('invalid.example.test');
+    // An unparseable source gets no URL at all: neither its stored thumbnail nor a fictitious storage file.
+    expect($media->original_url)->toBe('');
 });

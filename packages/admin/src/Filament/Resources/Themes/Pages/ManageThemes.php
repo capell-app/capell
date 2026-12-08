@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Themes\CreateCustomThemeAction;
 use Capell\Admin\Actions\Themes\ResolveThemeLibraryAction;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\Validate\ThemeValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
@@ -40,6 +41,7 @@ use Override;
 class ManageThemes extends ManageRecords implements ValidatesDelete
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
     use ThemeValidation;
 
     /** @var array{installed: array<int, mixed>, available: array<int, mixed>, pending: int, pendingInstalls: list<array{name: string, package: string, command: string}>, warnings: array<int, mixed>}|null */

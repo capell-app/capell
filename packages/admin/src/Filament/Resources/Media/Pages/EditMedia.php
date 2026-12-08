@@ -9,6 +9,7 @@ use Capell\Admin\Contracts\Extenders\MediaEditActionExtender;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Exceptions\MediaDerivativesFailedException;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Media\Tables\MediaTable;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -51,6 +52,7 @@ use Override;
 class EditMedia extends EditRecord
 {
     use HasConfigurableFormActionPosition;
+    use HasPrimaryHeaderAction;
 
     /** Whether the tracked usage list shows every permitted reference instead of the first few. */
     public bool $showAllMediaUsage = false;

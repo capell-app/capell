@@ -67,6 +67,17 @@ Implementation-level definitions for package and theme authors.
 
 The Draft, Live, Publish, Version, Rebase and Approval level rows above describe the optional Publishing Studio package where they mention workspaces; a Foundation-only install has the editing-term meanings.
 
+## Names we decided to keep
+
+These names were considered for renaming and rejected on 2026-12-08. Do not propose them again without new evidence.
+
+| Keep | Do not rename to | Why |
+| --- | --- | --- |
+| Blueprint | Template | Capell already uses "template" for layouts and theme files, so editors could not tell the two layers apart. A blueprint is the reusable definition a page, site or theme starts from; a layout is the frame a page renders in. A rename also touches classes, tables and every package that uses them. Labels for blueprints say Blueprint (or "page type" when creating a page), never "Template". |
+| Widget | Block | Filament already has "blocks" and Capell has body blocks, so "Block" would collide with both. A rename also touches classes, tables and every package that uses them. |
+
+Rule: fix an unclear name with a one-line description in the screen or picker, not a rename.
+
 ## Related guides
 
 - [Learn Capell](../getting-started/capell-learn.md) to return to the guided path.

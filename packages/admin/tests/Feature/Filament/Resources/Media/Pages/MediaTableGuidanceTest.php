@@ -156,9 +156,13 @@ it('reuses public link lookups across all five media table callbacks for several
     $previousRequest = request();
     try {
         app()->instance('request', Request::create('/admin'));
+        // The table eager-loads each row's owner; the menu's owner actions read it.
+        $records->each->load('model');
         DB::enableQueryLog();
         DB::flushQueryLog();
         foreach ($records as $record) {
+            // Both actions sit in the row's "More actions" menu, which the table renders with the row's record.
+            $open->getGroup()?->record($record);
             $open->record($record);
             $copy->record($record);
             for ($evaluation = 0; $evaluation < 5; $evaluation++) {

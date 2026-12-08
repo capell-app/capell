@@ -11,6 +11,7 @@ use Capell\Admin\Data\Media\MediaUploadBatchData;
 use Capell\Admin\Data\Media\MediaUploadFileData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
@@ -38,6 +39,8 @@ use Throwable;
 
 class ListMedia extends ListRecords
 {
+    use HasPrimaryHeaderAction;
+
     #[Locked]
     public ?string $uploadBatchId = null;
 
@@ -197,7 +200,9 @@ class ListMedia extends ListRecords
         abort_unless(static::getResource()::canCreate(), 403);
         $mediaIds = [];
 
-        if ($this->hasUploadedFiles($data)) {
+        // Files were submitted when a batch was prepared, even if storing them
+        // left no paths; uploadFiles() then reports that instead of doing nothing.
+        if ($this->submissionBatchId !== null || $this->hasUploadedFiles($data)) {
             $this->uploadFiles($data);
             $batch = $this->uploadBatchId === null ? null : UploadSiteMediaAction::make()->outcome($this->uploadBatchId);
             foreach ($batch->files ?? [] as $file) {
