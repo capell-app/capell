@@ -14,8 +14,8 @@ use Livewire\Attributes\Locked;
 use Override;
 
 /**
- * The chart a resource declares through {@see DeclaresListKit}, above its list. The data is
- * cached for 60 seconds per site scope.
+ * The chart a resource declares through {@see DeclaresListKit}, above its list, as a bar
+ * chart. The data is cached for 60 seconds per site scope and locale.
  *
  * @phpstan-import-type ListKitChartData from ListKitChart
  */
