@@ -576,7 +576,7 @@ function compatibilityRenderMarkdown(array $matrix): string
         ## How to read this page
 
         - Pull requests and the merge queue install the versions in `composer.lock`, which tracks the newest Laravel and Filament releases in the tested major. The lowest version a constraint allows is not tested unless this page says so.
-        - **Line started** is the date of the line's `## vX.Y.0` heading in `CHANGELOG.md`, which can differ by a day or so from the first tag on Packagist.
+        - **Line started** is the date of the line's `## vX.Y.0` heading in `CHANGELOG.md`, not the date of the line's first tag.
         - **Databases in CI** are the engines continuous integration runs. MySQL and SQLite run the full test suite; PostgreSQL and MariaDB run narrower portability and MariaDB groups. Production needs one of them; SQLite uses the library bundled with PHP.
         - Capell's support dates do not follow PHP, Laravel or Filament end-of-life dates. The [support policy](support-policy.md) explains what each line receives.
         - The [installation requirements](../getting-started/install.md#requirements) list the PHP extensions and services an install needs.
