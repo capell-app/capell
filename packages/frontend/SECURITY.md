@@ -18,12 +18,12 @@ Include the affected package and version, a short reproduction, the impact, and 
 | Step                                           | Target                                        |
 | ---------------------------------------------- | --------------------------------------------- |
 | Acknowledge your report                        | Within 2 business days                        |
-| Fix for a critical vulnerability               | Within 7 days of confirming it                |
-| Fix for a high-severity vulnerability          | Within 30 days of confirming it               |
+| Fix for a critical vulnerability               | Within 7 days of your report                  |
+| Fix for a high-severity vulnerability          | Within 30 days of your report                 |
 | Fix for a medium or low-severity vulnerability | In a normal release, with no published target |
 
-Targets run from the day we confirm the impact and affected versions after triage. If a fix needs longer, we tell you why and agree a date with you before the target passes.
+Every target runs from your report; the acknowledgement target runs from our receipt of it. If a fix needs longer, we tell you why before the target passes.
 
 ## After a Fix
 
-When a fix is released we publish a GitHub security advisory that names the affected and patched versions, request a CVE through GitHub, and credit the reporter unless they ask us not to. We coordinate the disclosure date with the reporter before publishing.
+When a fix is released we publish a GitHub security advisory that names the affected and patched versions, and request a CVE through GitHub. We coordinate the disclosure date with the reporter before publishing.
