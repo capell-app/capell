@@ -1,0 +1,246 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
+use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
+use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
+use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
+use Capell\Admin\Enums\DashboardDateRangeEnum;
+use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardApprovalsTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
+use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Core\Models\Site;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Livewire as LivewireComponent;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
+use Filament\Schemas\Schema;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+uses(CreatesAdminUser::class);
+
+beforeEach(function (): void {
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    // A reviewer, so Needs approval is on the dashboard beside Recent changes.
+    app()->instance(DashboardApprovalsDataProvider::class, new class implements DashboardApprovalsDataProvider
+    {
+        public function build(Authenticatable $actor, ?int $siteId, int $limit, ?string $language = null, array $retainedPageIds = []): DashboardApprovalsData
+        {
+            return new DashboardApprovalsData(true, true, false, 0, 0, null, []);
+        }
+    });
+});
+
+/** @return list<Component> */
+function audienceLayoutChildren(Component|Schema $parent, ?string $key = null): array
+{
+    $children = $parent instanceof Schema ? $parent->getComponents() : $parent->getDefaultChildComponents();
+    if ($key !== null && $parent instanceof Component) {
+        $children = $parent->getChildComponents($key);
+    }
+
+    $children = $children instanceof Schema ? $children->getComponents() : $children;
+
+    return array_values(array_filter($children, static fn (mixed $child): bool => $child instanceof Component));
+}
+
+/** @return list<string> the widget classes directly inside a grid */
+function audienceLayoutWidgets(Component $grid): array
+{
+    return array_values(array_map(
+        static fn (LivewireComponent $widget): string => $widget->getComponent(),
+        array_filter(audienceLayoutChildren($grid), static fn (Component $child): bool => $child instanceof LivewireComponent),
+    ));
+}
+
+/** @return list<Component> the dashboard's top-level regions */
+function audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum $availability, bool $collecting = true, ?int $siteId = null): array
+{
+    app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider($availability, $collecting));
+    $dashboard = Livewire::test(CapellDashboard::class)
+        ->set('filters.date_range', DashboardDateRangeEnum::Last30Days->value)
+        ->set('filters.site_id', $siteId)
+        ->instance();
+    $content = $dashboard->getSchema('content');
+    throw_unless($content instanceof Schema, LogicException::class, 'Expected the dashboard content schema.');
+
+    return audienceLayoutChildren($content);
+}
+
+it('puts Needs approval and Recent changes side by side, half the width each on large screens', function (): void {
+    $regions = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
+    $pair = array_values(array_filter($regions, static fn (Component $region): bool => $region instanceof Grid
+        && audienceLayoutWidgets($region) === [DashboardApprovalsTable::class, DashboardRecentChangesTable::class]));
+
+    expect($pair)->toHaveCount(1)
+        ->and($pair[0]->getColumns('lg'))->toBe(2)
+        ->and($pair[0]->getColumns('default'))->toBe(1);
+});
+
+it('groups the audience figures in one section with the period beside its heading, and draws the chart before any visit is recorded', function (): void {
+    $regions = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
+    $sections = array_values(array_filter($regions, static fn (Component $region): bool => $region instanceof Section
+        && $region->getHeading() === __('capell-admin::dashboard.audience_heading')));
+
+    expect($sections)->toHaveCount(1);
+    $section = $sections[0];
+    $header = audienceLayoutChildren($section, Section::AFTER_HEADER_SCHEMA_KEY);
+    $grids = array_values(array_filter(audienceLayoutChildren($section), static fn (Component $child): bool => $child instanceof Grid));
+
+    expect($header)->toHaveCount(1)
+        ->and($header[0])->toBeInstanceOf(EmbeddedSchema::class)
+        ->and($grids)->toHaveCount(1)
+        ->and(audienceLayoutWidgets($grids[0]))->toContain(DashboardTrafficChart::class)
+        ->and(array_filter($regions, static fn (Component $region): bool => $region instanceof Text
+            && $region->getContent() === __('capell-admin::dashboard.audience_heading')))->toBe([]);
+});
+
+it('draws no chart when the analytics source cannot report, so a missing source never reads as zero visits', function (DashboardAnalyticsAvailabilityEnum $availability): void {
+    $regions = audienceLayoutRegions($availability);
+    $audience = array_filter($regions, static fn (Component $region): bool => $region instanceof Section
+        && $region->getHeading() === __('capell-admin::dashboard.audience_heading'));
+
+    expect($audience)->toBe([]);
+})->with([
+    'could not load' => [DashboardAnalyticsAvailabilityEnum::Unavailable],
+    'not configured' => [DashboardAnalyticsAvailabilityEnum::NotConfigured],
+]);
+
+it('names the periods without saying complete days', function (): void {
+    app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available, collecting: true));
+
+    Livewire::test(CapellDashboard::class)
+        ->assertSee('Last 30 days')
+        ->assertDontSee('complete days')
+        // The section heading says what the period changes, so the select needs no note of its own.
+        ->assertDontSee('Applies to performance figures only.');
+});
+
+it('tells the person no visits were recorded on the chart itself when the period has none', function (): void {
+    Livewire::test(DashboardTrafficChart::class, ['pageFilters' => ['date_range' => DashboardDateRangeEnum::Last30Days->value]])
+        ->assertOk()
+        ->assertSee(__('capell-admin::dashboard.traffic_no_visits'));
+});
+
+/** @param list<Component> $regions */
+function audienceLayoutSection(array $regions): ?Section
+{
+    $sections = array_values(array_filter($regions, static fn (Component $region): bool => $region instanceof Section
+        && $region->getHeading() === __('capell-admin::dashboard.audience_heading')));
+
+    return $sections[0] ?? null;
+}
+
+it('says page view collection is switched off instead of drawing a flat line of no visits', function (): void {
+    $section = audienceLayoutSection(audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available, collecting: false));
+
+    throw_unless($section instanceof Section, LogicException::class, 'Expected the audience section.');
+    $children = audienceLayoutChildren($section);
+    $notice = $children[0] ?? null;
+
+    expect($children)->toHaveCount(1);
+    throw_unless($notice instanceof Text, LogicException::class, 'Expected the collection notice.');
+    expect($notice->getContent())->toBe(__('capell-admin::dashboard.work_first_analytics_disconnected'));
+});
+
+it('draws no chart for a selected site whose analytics the person cannot read', function (): void {
+    $registrar = resolve(PermissionRegistrar::class);
+    $oldRole = config('capell.roles.admin');
+    config(['permission.teams' => true, 'capell.roles.admin' => 'audience-layout-admin']);
+    $registrar->teams = true;
+    $registrar->setPermissionsTeamId(null);
+    $registrar->forgetCachedPermissions();
+    try {
+        $readable = Site::factory()->createOne();
+        $hidden = Site::factory()->createOne();
+        $admin = Role::query()->firstOrCreate(['name' => 'audience-layout-admin', 'guard_name' => 'web']);
+        $editor = Role::query()->firstOrCreate(['name' => 'audience-layout-editor', 'guard_name' => 'web']);
+        foreach (['ViewAny:Page', 'View:Page', 'page_Dashboard'] as $ability) {
+            $permission = Permission::findOrCreate($ability, 'web');
+            $admin->givePermissionTo($permission);
+            $editor->givePermissionTo($permission);
+        }
+
+        $actor = new RealSiteScopedAdminResourceUser;
+        $actor->forceFill(['name' => 'Mixed site roles', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')])->save();
+        $actor->refresh();
+        $actor->assignRoleForSite($readable, $admin);
+        $actor->assignRoleForSite($hidden, $editor);
+        $registrar->setPermissionsTeamId($readable->id);
+        test()->actingAs($actor);
+
+        expect(audienceLayoutSection(audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available, siteId: $hidden->id)))->toBeNull();
+
+        $section = audienceLayoutSection(audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available, siteId: $readable->id));
+        throw_unless($section instanceof Section, LogicException::class, 'Expected the audience section for the readable site.');
+        $grids = array_values(array_filter(audienceLayoutChildren($section), static fn (Component $child): bool => $child instanceof Grid));
+        expect($grids)->toHaveCount(1)->and(audienceLayoutWidgets($grids[0]))->toContain(DashboardTrafficChart::class);
+    } finally {
+        auth()->logout();
+        $registrar->setPermissionsTeamId(null);
+        $registrar->teams = false;
+        $registrar->forgetCachedPermissions();
+        config(['permission.teams' => false, 'capell.roles.admin' => $oldRole]);
+    }
+});
+
+it('keeps Recent changes full width and the chart at its own height on the classic dashboard', function (): void {
+    // The widget's own root element carries its grid span; tags inside the table have spans of their own.
+    $rootTag = static fn (string $html): string => Str::before($html, '>');
+
+    expect($rootTag(Livewire::test(DashboardRecentChangesTable::class)->html()))->toContain('--col-span-lg: 1 / -1;')
+        ->and($rootTag(Livewire::test(DashboardRecentChangesTable::class, ['workFirstLayout' => true])->html()))->toContain('--col-span-lg: span 1 / span 1')
+        ->and(Livewire::test(DashboardTrafficChart::class)->html())->not->toContain('max-height: 18rem')
+        ->and(Livewire::test(DashboardTrafficChart::class, ['workFirstLayout' => true])->html())->toContain('max-height: 18rem');
+
+    // Widget data is worked out when it is read, so read the work-first values before switching layouts.
+    $workFirst = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
+    expect(audienceLayoutWidgetProperty($workFirst, DashboardRecentChangesTable::class, 'workFirstLayout'))->toBeTrue()
+        ->and(audienceLayoutWidgetProperty($workFirst, DashboardTrafficChart::class, 'workFirstLayout'))->toBeTrue();
+
+    config()->set('capell-admin.dashboard.work_first.enabled', false);
+    $classic = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
+
+    expect(audienceLayoutWidgetProperty($classic, DashboardRecentChangesTable::class, 'pageFilters'))->not->toBeNull('Expected Recent changes on the classic dashboard')
+        ->and(audienceLayoutWidgetProperty($classic, DashboardRecentChangesTable::class, 'workFirstLayout'))->toBeNull()
+        ->and(audienceLayoutWidgetProperty($classic, DashboardTrafficChart::class, 'workFirstLayout'))->toBeNull();
+});
+
+/**
+ * The value the dashboard hands a widget for one property, found anywhere in its layout.
+ *
+ * @param  list<Component>  $components
+ */
+function audienceLayoutWidgetProperty(array $components, string $widget, string $property): mixed
+{
+    foreach ($components as $component) {
+        if ($component instanceof LivewireComponent && $component->getComponent() === $widget) {
+            return $component->getComponentProperties()[$property] ?? null;
+        }
+
+        if ($component instanceof LivewireComponent) {
+            continue;
+        }
+
+        $found = audienceLayoutWidgetProperty(audienceLayoutChildren($component), $widget, $property);
+        if ($found !== null) {
+            return $found;
+        }
+    }
+
+    return null;
+}
