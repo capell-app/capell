@@ -107,7 +107,6 @@ trait GatedByRoleAndSettings
             $templates = [...$templates, ...match ($roleKey) {
                 'editor' => [RoleTemplate::Editor, RoleTemplate::Publisher],
                 'admin', 'super_admin' => [RoleTemplate::SiteAdmin],
-                'developer' => [RoleTemplate::Developer],
                 default => [],
             }];
         }
