@@ -178,6 +178,19 @@ it('stores null when an editor clears a translated meta value', function (): voi
         ->and(data_get($welsh->meta, 'share_text'))->toBeNull();
 });
 
+it('clears a meta field bound inside the translation when the editor empties it', function (?string $cleared): void {
+    [$page, , $welsh] = translatedFieldsPage();
+    $welsh->forceFill(['meta' => [...($welsh->meta ?? []), 'description' => 'Ein horiau agor.']])->save();
+
+    translatedFieldsEditor($page)
+        ->set('data.translations.record-' . $welsh->getKey() . '.meta.description', $cleared)
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($welsh->refresh()->meta)->toHaveKey('description')
+        ->and(data_get($welsh->meta, 'description'))->toBeNull();
+})->with(['an empty string' => [''], 'null' => [null]]);
+
 it("counts a repeater inside each translation in that language's percentage", function (array $welshQuestions, bool $complete): void {
     app()->tag([TranslationRepeaterFieldTestExtender::class], PageSchemaExtender::TAG);
     [$page, $english, $welsh] = translatedFieldsPage();
