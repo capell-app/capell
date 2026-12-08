@@ -39,7 +39,7 @@ The Publish panel reads **Draft** and "Not live yet. Visitors cannot see this pa
 
 The starter kit's layout prints the page title and the **Summary** field, so that is the text you edit here.
 
-1. Under **Translations**, open the **SEO** tab and type `This is my first Capell page.` in **Summary**.
+1. Under **Translations**, open the **SEO** tab (not **SEO settings**) and type `This is my first Capell page.` in **Summary**.
 2. Click **Save draft** at the top of the page.
 
 ## 5. Preview the draft
@@ -55,7 +55,7 @@ Now open `http://localhost:8000/hello-capell` in a private browser window. It sh
 
 ## 7. Change the page and restore it
 
-1. In the **SEO** tab, replace the **Summary** with `I changed this sentence.` and click **Save changes**.
+1. In the **SEO** tab under **Translations**, replace the **Summary** with `I changed this sentence.` and click **Save changes**.
 2. Reload the public page. It shows the new sentence.
 3. In the Publish panel, click **Version history**. The newest edit is the row marked "Summary changed".
 4. On that row, click **Changes**. The panel lists **Before** `This is my first Capell page.` and **After** `I changed this sentence.` Click **Close**.
