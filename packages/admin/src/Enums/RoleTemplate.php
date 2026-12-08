@@ -29,7 +29,12 @@ enum RoleTemplate: string
 
     public function label(): string
     {
-        return (string) __('capell-admin::role_editor.templates.' . $this->value);
+        return match ($this) {
+            self::Editor => (string) __('capell-admin::role_editor.templates.editor'),
+            self::Reviewer => (string) __('capell-admin::role_editor.templates.reviewer'),
+            self::Contributor => (string) __('capell-admin::role_editor.templates.contributor'),
+            self::Admin => (string) __('capell-admin::role_editor.templates.admin'),
+        };
     }
 
     /** The preset this template gives every resource in an area; null means resources outside the sidebar groups. */

@@ -109,9 +109,14 @@ final class RolePermissionAreas
 
         foreach ([ResourcePermissionPreset::Full, ResourcePermissionPreset::Custom, ResourcePermissionPreset::Edit, ResourcePermissionPreset::View, ResourcePermissionPreset::None] as $preset) {
             if (isset($byPreset[$preset->value])) {
-                $parts[] = (string) __('capell-admin::role_editor.summary.' . $preset->value, [
-                    'areas' => Arr::join($byPreset[$preset->value], ', ', ' ' . __('capell-admin::role_editor.summary.and') . ' '),
-                ]);
+                $areas = Arr::join($byPreset[$preset->value], ', ', ' ' . __('capell-admin::role_editor.summary.and') . ' ');
+                $parts[] = match ($preset) {
+                    ResourcePermissionPreset::Full => (string) __('capell-admin::role_editor.summary.full', ['areas' => $areas]),
+                    ResourcePermissionPreset::Custom => (string) __('capell-admin::role_editor.summary.custom', ['areas' => $areas]),
+                    ResourcePermissionPreset::Edit => (string) __('capell-admin::role_editor.summary.edit', ['areas' => $areas]),
+                    ResourcePermissionPreset::View => (string) __('capell-admin::role_editor.summary.view', ['areas' => $areas]),
+                    ResourcePermissionPreset::None => (string) __('capell-admin::role_editor.summary.none', ['areas' => $areas]),
+                };
             }
         }
 

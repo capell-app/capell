@@ -63,7 +63,13 @@ enum ResourcePermissionPreset: string
 
     public function label(): string
     {
-        return (string) __('capell-admin::role_editor.presets.' . $this->value);
+        return match ($this) {
+            self::None => (string) __('capell-admin::role_editor.presets.none'),
+            self::View => (string) __('capell-admin::role_editor.presets.view'),
+            self::Edit => (string) __('capell-admin::role_editor.presets.edit'),
+            self::Full => (string) __('capell-admin::role_editor.presets.full'),
+            self::Custom => (string) __('capell-admin::role_editor.presets.custom'),
+        };
     }
 
     /**
