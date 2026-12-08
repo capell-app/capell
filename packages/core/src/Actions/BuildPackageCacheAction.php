@@ -9,6 +9,7 @@ use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Manifest\ThemeManifestKey;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
+use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
 use Capell\Core\ThemeStudio\Discovery\LocalAppThemeDefinitionRepository;
 use Composer\InstalledVersions;
 use Illuminate\Contracts\Foundation\Application;
@@ -31,17 +32,21 @@ class BuildPackageCacheAction
         private readonly ManifestLoader $manifestLoader,
         private readonly LocalAppThemeDefinitionRepository $localAppThemes,
         private readonly BuildRuntimeRoleProviderManifestsAction $buildRuntimeRoleProviderManifests,
+        private readonly PackageCacheFreshness $freshness,
     ) {}
 
     /** @param array<string, CapellManifestData>|null $manifests */
     public function handle(?array $manifests = null): void
     {
+        // Taken before discovery, so a Composer change made while the cache is built is reported as stale.
+        $installed = $this->freshness->snapshot();
         $manifests ??= $this->manifestLoader->discover();
 
         $this->writePackagesCache($manifests);
         $this->writeThemeChainCache($manifests);
         $this->localAppThemes->writeCache();
         $this->buildRuntimeRoleProviderManifests->run();
+        $this->freshness->recordBuilt($installed);
     }
 
     /** @param array<string, CapellManifestData> $manifests */

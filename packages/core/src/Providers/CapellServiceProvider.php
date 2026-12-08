@@ -131,6 +131,7 @@ use Capell\Core\Http\Middleware\CapPublicReadResponseCaching;
 use Capell\Core\Http\Middleware\DeprecatedHttpSurface;
 use Capell\Core\Http\Middleware\EnsureMultiNodeUploadsUseSharedStorage;
 use Capell\Core\Listeners\CreateRedirectsForChangedPageUrls;
+use Capell\Core\Listeners\FailHealthRouteWhenPackageCacheIsStale;
 use Capell\Core\Listeners\PageTranslationCreatingListener;
 use Capell\Core\Listeners\PageTranslationDeletedListener;
 use Capell\Core\Listeners\PageTranslationSavedListener;
@@ -213,6 +214,7 @@ use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
 use Capell\Core\Support\Health\ActivityMaintenanceLockHealthCheck;
 use Capell\Core\Support\Health\DiskCapacityHealthCheck;
 use Capell\Core\Support\Health\HealthCheckRegistry;
+use Capell\Core\Support\Health\PackageCacheHealthCheck;
 use Capell\Core\Support\HostMonitor\DeferrableTaskPolicy;
 use Capell\Core\Support\HostMonitor\HostLoadGate;
 use Capell\Core\Support\HostMonitor\LocalHostMetricsSource;
@@ -256,6 +258,7 @@ use Capell\Core\Support\Migration\MigrationRootRegistry;
 use Capell\Core\Support\Models\ModelInterceptorRegistry;
 use Capell\Core\Support\OutboundEventRegistry;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
+use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\ExtensionQuarantineGate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
@@ -352,6 +355,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint as SchemaBlueprint;
+use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Queue\Events\JobProcessing;
@@ -400,6 +405,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->bindManagers();
         $this->app->scoped(RuntimeSchemaState::class);
         $this->app->scoped(PublicReadRequestMemo::class);
+        // Resolved each time, so the paths follow the application's current base and bootstrap paths.
+        $this->app->bind(PackageCacheFreshness::class, static fn (Application $app): PackageCacheFreshness => new PackageCacheFreshness(
+            $app->make(Filesystem::class),
+            $app->basePath(),
+            $app->bootstrapPath('cache'),
+        ));
+        Event::listen(DiagnosingHealth::class, FailHealthRouteWhenPackageCacheIsStale::class);
         Event::listen(QueryExecuted::class, GlobalAdminRequestState::recordWrite(...));
         // A write anywhere may change a memoised page lookup; forget them all.
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'], static function (): void {
@@ -893,6 +905,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
                 max(1, (int) config('capell.health.disk.timeout_seconds', 10)),
             ));
             $registry->register(new ActivityMaintenanceLockHealthCheck(resolve(ActivityMaintenanceLock::class)));
+            $registry->register(new PackageCacheHealthCheck($this->app));
         });
         $this->app->singleton(PresentationPresetRegistry::class);
         $this->app->singleton(VendorAssetConditionRegistry::class);

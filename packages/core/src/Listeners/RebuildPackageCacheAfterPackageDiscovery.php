@@ -6,6 +6,7 @@ namespace Capell\Core\Listeners;
 
 use Capell\Core\Actions\BuildPackageCacheAction;
 use Capell\Core\Actions\ClearStaleFilamentComponentCacheAction;
+use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
 use Illuminate\Console\Events\CommandFinished;
 use Illuminate\Contracts\Foundation\Application;
 use Throwable;
@@ -15,6 +16,8 @@ use Throwable;
  * manifest cache there keeps it in step with the installed packages, so a newly required package is
  * registered without a separate `capell:package-cache` step. It also drops a Filament panel component cache
  * that still names a class from a removed package, which would otherwise fail every admin request.
+ * A failed rebuild leaves a marker beside the cache, so Doctor, Site Health and `/up` report it
+ * instead of the failure staying in the log.
  */
 final readonly class RebuildPackageCacheAfterPackageDiscovery
 {
@@ -42,6 +45,7 @@ final readonly class RebuildPackageCacheAfterPackageDiscovery
         try {
             BuildPackageCacheAction::run();
         } catch (Throwable $throwable) {
+            resolve(PackageCacheFreshness::class)->recordRebuildFailure($throwable);
             report($throwable);
         }
     }
