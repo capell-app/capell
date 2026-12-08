@@ -72,7 +72,7 @@ In the second terminal, run the health check:
 php artisan capell:doctor
 ```
 
-It ends with "All checks passed." or "Checks passed with warnings. The site works; fix the warnings when you can." A warning does not stop you. A failed check is marked with a red cross and ends with "One or more checks failed. See suggestions above." Run the `Fix:` line printed under it, then the health check again.
+The summary line reads "All checks passed.", "Checks passed with warnings. The site works; fix the warnings when you can." or, if a check failed, "One or more checks failed. See suggestions above." When any check reports a warning, a last line gives the count and tells you to run `php artisan capell:doctor --warnings` to read each one. A fresh install can still list a few, and a warning does not stop you. A failed check is marked with a red cross and has a `Fix:` line under it. Follow that line, then run the health check again.
 
 ## Optional, when you need it
 
