@@ -32,6 +32,7 @@ final class DispatchQueueHeartbeatsAction
                 continue;
             }
 
+            $this->heartbeat->markDispatched($monitored['connection'], $monitored['queue']);
             dispatch(new RecordQueueHeartbeatJob($monitored['connection'], $monitored['queue']));
             $dispatched++;
         }

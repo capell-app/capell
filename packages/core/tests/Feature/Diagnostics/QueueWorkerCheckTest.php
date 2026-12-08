@@ -67,9 +67,18 @@ it('warns naming the queue when its heartbeat is stale while the scheduler runs'
         ->and($result->remediation)->toContain('queue:work');
 });
 
-it('warns about a monitored queue that has never recorded a heartbeat, named with its connection', function (): void {
+it('warns about a monitored queue that never recorded a heartbeat once its first job is 15 minutes old, named with its connection', function (): void {
     Config::set('queue.connections.marketplace', ['driver' => 'redis', 'queue' => 'marketplace']);
     Config::set('capell.health.queues', ['default', 'marketplace:installs']);
+    Cache::forget(QueueHeartbeat::DISPATCHED_KEY_PREFIX . 'marketplace:installs');
+    resolve(QueueHeartbeat::class)->markDispatched('marketplace', 'installs');
+    $this->travel(10)->minutes();
+    resolve(SchedulerHeartbeat::class)->record();
+    resolve(QueueHeartbeat::class)->record('redis', 'default');
+
+    expect(queueWorkerResult()->passed)->toBeTrue();
+
+    $this->travel(10)->minutes();
     resolve(SchedulerHeartbeat::class)->record();
     resolve(QueueHeartbeat::class)->record('redis', 'default');
 

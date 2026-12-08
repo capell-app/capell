@@ -79,8 +79,10 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
         if ($schedulerRunning) {
             foreach ($queues as $monitored) {
                 $beatAt = $this->queueHeartbeat->lastBeatAt($monitored['connection'], $monitored['queue']);
+                // A queue that has never recorded a beat counts once its first heartbeat job is older than the window.
+                $evidenceAt = $beatAt ?? $this->queueHeartbeat->firstDispatchedAt($monitored['connection'], $monitored['queue']);
 
-                if (! $beatAt instanceof CarbonImmutable || $this->queueHeartbeat->isStale($beatAt)) {
+                if ($evidenceAt instanceof CarbonImmutable && $this->queueHeartbeat->isStale($evidenceAt)) {
                     $staleQueues[QueueHeartbeat::displayName($monitored['connection'], $monitored['queue'])] = $beatAt?->toIso8601String();
                 }
             }

@@ -23,6 +23,8 @@ final readonly class QueueHeartbeat
 {
     public const string CACHE_KEY_PREFIX = 'capell:queue:heartbeat:';
 
+    public const string DISPATCHED_KEY_PREFIX = 'capell:queue:heartbeat-dispatched:';
+
     public const string SCHEDULE_NAME = 'capell:queue-heartbeat';
 
     /** Three missed five-minute beats before the worker is reported as stopped. */
@@ -55,6 +57,25 @@ final readonly class QueueHeartbeat
         return $connection === self::defaultConnection() ? $queue : $connection . ':' . $queue;
     }
 
+    /**
+     * Notes when the first heartbeat job was sent to a queue, so a queue that
+     * has never recorded a beat is only reported once a worker has had the
+     * whole staleness window to take one, for example after an upgrade.
+     */
+    public function markDispatched(string $connection, string $queue): void
+    {
+        try {
+            $this->cache->add(self::DISPATCHED_KEY_PREFIX . $connection . ':' . $queue, CarbonImmutable::now()->getTimestamp());
+        } catch (Throwable) {
+            // An unwritable cache is reported by the cache checks.
+        }
+    }
+
+    public function firstDispatchedAt(string $connection, string $queue): ?CarbonImmutable
+    {
+        return $this->timestampAt(self::DISPATCHED_KEY_PREFIX . $connection . ':' . $queue);
+    }
+
     public function record(string $connection, string $queue): void
     {
         $this->cache->forever(self::cacheKey($connection, $queue), CarbonImmutable::now()->getTimestamp());
@@ -66,19 +87,7 @@ final readonly class QueueHeartbeat
      */
     public function lastBeatAt(string $connection, string $queue): ?CarbonImmutable
     {
-        try {
-            $timestamp = $this->cache->get(self::cacheKey($connection, $queue));
-        } catch (Throwable) {
-            return null;
-        }
-
-        // The Redis store, which Valkey uses, keeps numbers unserialised and
-        // returns them as numeric strings.
-        if (is_string($timestamp) && ctype_digit($timestamp)) {
-            $timestamp = (int) $timestamp;
-        }
-
-        return is_int($timestamp) ? CarbonImmutable::createFromTimestamp($timestamp) : null;
+        return $this->timestampAt(self::cacheKey($connection, $queue));
     }
 
     public function isStale(CarbonImmutable $beatAt): bool
@@ -128,6 +137,23 @@ final readonly class QueueHeartbeat
         }
 
         return array_values($queues);
+    }
+
+    private function timestampAt(string $key): ?CarbonImmutable
+    {
+        try {
+            $timestamp = $this->cache->get($key);
+        } catch (Throwable) {
+            return null;
+        }
+
+        // The Redis store, which Valkey uses, keeps numbers unserialised and
+        // returns them as numeric strings.
+        if (is_string($timestamp) && ctype_digit($timestamp)) {
+            $timestamp = (int) $timestamp;
+        }
+
+        return is_int($timestamp) ? CarbonImmutable::createFromTimestamp($timestamp) : null;
     }
 
     private function defaultQueueName(string $connection): string
