@@ -12,12 +12,6 @@ use Filament\Notifications\Notification;
 /** Turns redirect test results into the notification the editor sees. */
 final class RedirectTestNotification
 {
-    /** Most redirects one bulk test requests, so the request stays within a page load's time. */
-    public const int BULK_LIMIT = 25;
-
-    /** Problem addresses named in a bulk summary before it stops listing them. */
-    private const int SUMMARY_URLS = 5;
-
     public static function forResult(RedirectTestResultData $result): Notification
     {
         $notification = Notification::make()
@@ -31,45 +25,7 @@ final class RedirectTestNotification
         };
     }
 
-    /**
-     * @param  list<array{url: string, result: RedirectTestResultData}>  $results
-     */
-    public static function forSummary(array $results, int $skipped): Notification
-    {
-        $problems = array_values(array_filter($results, static fn (array $item): bool => ! $item['result']->outcome->works()));
-        $works = count($results) - count($problems);
-        $lines = [trans_choice('capell-admin::redirects.test_summary_works', $works, ['count' => $works])];
-
-        if ($problems !== []) {
-            $urls = array_map(
-                static fn (array $item): string => $item['url'] . ' (' . self::title($item['result']->outcome) . ')',
-                array_slice($problems, 0, self::SUMMARY_URLS),
-            );
-
-            if (count($problems) > self::SUMMARY_URLS) {
-                $urls[] = '…';
-            }
-
-            $lines[] = trans_choice('capell-admin::redirects.test_summary_problems', count($problems), [
-                'count' => count($problems),
-                'urls' => implode(', ', $urls),
-            ]);
-        }
-
-        if ($skipped > 0) {
-            $lines[] = (string) __('capell-admin::redirects.test_summary_skipped', ['count' => $skipped, 'limit' => self::BULK_LIMIT]);
-        }
-
-        $notification = Notification::make()
-            ->title(trans_choice('capell-admin::redirects.test_summary_title', count($results), ['count' => count($results)]))
-            ->body(self::body($lines));
-
-        return $problems === [] && $skipped === 0
-            ? $notification->success()
-            : $notification->warning()->persistent();
-    }
-
-    public static function title(RedirectTestOutcomeEnum $outcome): string
+    private static function title(RedirectTestOutcomeEnum $outcome): string
     {
         return (string) match ($outcome) {
             RedirectTestOutcomeEnum::Works => __('capell-admin::redirects.test_result_works'),

@@ -167,28 +167,3 @@ it('hides the test action from people who cannot edit redirects', function (): v
     Livewire::test(ManageRedirects::class)
         ->assertActionHidden(TestAction::make('test-redirect')->table($redirect));
 });
-
-it('tests at most 25 selected redirects and summarises the results', function (): void {
-    test()->actingAsAdmin();
-    $first = redirectOnTestDomain('/r-0');
-    $records = collect([$first]);
-
-    foreach (range(1, 26) as $index) {
-        $records->push(PageUrl::factory()->manualRedirect()->site($first->site)->language($first->language)->createOne([
-            'url' => '/r-' . $index,
-            'status' => true,
-        ]));
-    }
-
-    Http::fake([
-        'https://shop.example.test/r-*' => Http::response('', 301, ['Location' => '/landing']),
-        'https://shop.example.test/landing' => Http::response('ok', 200),
-    ]);
-
-    Livewire::test(ManageRedirects::class)
-        ->selectTableRecords($records->pluck('id')->all())
-        ->callAction(TestAction::make('test-redirects')->table()->bulk())
-        ->assertNotified(trans_choice('capell-admin::redirects.test_summary_title', 25, ['count' => 25]));
-
-    Http::assertSentCount(50);
-});

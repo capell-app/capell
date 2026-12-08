@@ -14,7 +14,6 @@ use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
-use Capell\Core\Models\RedirectHealthSnapshot;
 use Capell\Core\Models\RedirectHitDay;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
@@ -307,7 +306,6 @@ it('counts redirects in stat tiles and links each tile to the matching filtered 
 
     $widget = Livewire::test(ListKitStatsWidget::class, ['resource' => RedirectResource::class])
         ->assertSeeText(['All redirects', 'Active', 'Inactive', 'Never used'])
-        ->assertDontSeeText('Needs attention')
         ->assertSeeHtml(e(ListKit::listUrl(RedirectResource::class, ['status' => ['value' => '1']])))
         ->assertSeeHtml(e(ListKit::listUrl(RedirectResource::class, ['hit_count_bucket' => ['value' => 'none']])));
 
@@ -334,40 +332,6 @@ it('counts redirects in stat tiles and links each tile to the matching filtered 
         ->test(ManageRedirects::class)
         ->assertCanSeeTableRecords([$unused])
         ->assertCanNotSeeTableRecords([$active, $inactive]);
-});
-
-it('offers a needs-attention tile once health checks ran and filters to chains and loops', function (): void {
-    test()->actingAsAdmin();
-    Cache::flush();
-
-    $page = Page::factory()->createOne();
-    $chained = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne();
-    $looping = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne();
-    $healthy = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne();
-    $unchecked = PageUrl::factory()->site($page->site)->page($page)->redirect()->createOne();
-
-    foreach ([[$chained, true, false], [$looping, false, true], [$healthy, false, false]] as [$redirect, $chain, $loop]) {
-        RedirectHealthSnapshot::query()->create([
-            'page_url_id' => $redirect->getKey(),
-            'source_url' => $redirect->url,
-            'has_chain' => $chain,
-            'has_loop' => $loop,
-            'computed_at' => now(),
-        ]);
-    }
-
-    $widget = Livewire::test(ListKitStatsWidget::class, ['resource' => RedirectResource::class])->assertSeeText('Needs attention');
-    $instance = $widget->instance();
-    assert($instance instanceof ListKitStatsWidget);
-    $stats = (array) new ReflectionMethod($instance, 'getStats')->invoke($instance);
-
-    expect(end($stats))->toBeInstanceOf(Stat::class)
-        ->and(end($stats)->getValue())->toBe('2');
-
-    Livewire::withQueryParams(redirectTileQuery(['health' => ['value' => 'needs_attention']]))
-        ->test(ManageRedirects::class)
-        ->assertCanSeeTableRecords([$chained, $looping])
-        ->assertCanNotSeeTableRecords([$healthy, $unchecked]);
 });
 
 it('applies the matching filter for a saved link to a former tab', function (string $tab, string $expected): void {

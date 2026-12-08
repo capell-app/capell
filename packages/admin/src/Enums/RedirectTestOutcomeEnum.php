@@ -28,9 +28,4 @@ enum RedirectTestOutcomeEnum: string
 
     /** The redirect's site has no domain, so there is no address to request. */
     case NoDomain = 'no_domain';
-
-    public function works(): bool
-    {
-        return $this === self::Works;
-    }
 }

@@ -23,12 +23,10 @@ use Capell\Admin\Support\Redirects\RedirectSourceUrl;
 use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
-use Capell\Core\Models\RedirectHealthSnapshot;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
@@ -39,7 +37,6 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 
 class RedirectsTable implements TableConfigurator
@@ -79,7 +76,6 @@ class RedirectsTable implements TableConfigurator
                     ->color('gray'),
             ])
             ->toolbarActions([
-                self::testSelectedAction(),
                 DeleteBulkAction::make()
                     ->authorizeIndividualRecords('delete'),
                 RestoreBulkAction::make()
@@ -89,16 +85,6 @@ class RedirectsTable implements TableConfigurator
             ->emptyStateHeading(__('capell-admin::generic.no_redirects'))
             ->emptyStateDescription(__('capell-admin::generic.no_redirects_description'))
             ->emptyStateIcon('heroicon-o-arrow-path');
-    }
-
-    /**
-     * Narrows health snapshots to those that found a chain or a loop.
-     *
-     * @param  Builder<RedirectHealthSnapshot>  $snapshot
-     */
-    public static function healthProblems(Builder $snapshot): void
-    {
-        $snapshot->where(fn (Builder $problems): Builder => $problems->where('has_chain', true)->orWhere('has_loop', true));
     }
 
     /** @return array<int, mixed> */
@@ -144,17 +130,6 @@ class RedirectsTable implements TableConfigurator
                     'none' => $query->where('hit_count', 0),
                     'any' => $query->where('hit_count', '>', 0),
                     'ten_plus' => $query->where('hit_count', '>=', 10),
-                    default => $query,
-                }),
-            SelectFilter::make('health')
-                ->label(__('capell-admin::redirects.health_filter'))
-                ->options([
-                    'needs_attention' => __('capell-admin::redirects.health_needs_attention'),
-                    'no_problems' => __('capell-admin::redirects.health_no_problems'),
-                ])
-                ->query(fn (Builder $query, array $data): Builder => match ($data['value'] ?? null) {
-                    'needs_attention' => $query->whereHas('redirectHealthSnapshot', self::healthProblems(...)),
-                    'no_problems' => $query->whereHas('redirectHealthSnapshot', fn (Builder $snapshot): Builder => $snapshot->where('has_chain', false)->where('has_loop', false)),
                     default => $query,
                 }),
         ];
@@ -241,30 +216,6 @@ class RedirectsTable implements TableConfigurator
             ->action(function (PageUrl $record): void {
                 RedirectTestNotification::forResult(TestRedirectAction::run($record))->send();
             });
-    }
-
-    private static function testSelectedAction(): BulkAction
-    {
-        return BulkAction::make('test-redirects')
-            ->label(__('capell-admin::redirects.test_selected'))
-            ->icon('heroicon-o-signal')
-            ->color('gray')
-            ->requiresConfirmation()
-            ->modalIcon('heroicon-o-signal')
-            ->modalDescription(__('capell-admin::redirects.test_selected_modal_description', [
-                'hops' => TestRedirectAction::MAX_HOPS,
-                'limit' => RedirectTestNotification::BULK_LIMIT,
-            ]))
-            ->authorizeIndividualRecords('update')
-            ->action(function (Collection $records): void {
-                $tested = $records->take(RedirectTestNotification::BULK_LIMIT);
-                $results = array_values($tested
-                    ->map(fn (PageUrl $record): array => ['url' => $record->url, 'result' => TestRedirectAction::run($record)])
-                    ->all());
-
-                RedirectTestNotification::forSummary($results, $records->count() - $tested->count())->send();
-            })
-            ->deselectRecordsAfterCompletion();
     }
 
     private static function redirectHealthState(PageUrl $record): string

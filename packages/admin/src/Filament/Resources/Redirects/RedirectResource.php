@@ -158,15 +158,6 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
                 ->color('warning')
                 ->query(fn (Builder $query): Builder => $query->where($query->qualifyColumn('hit_count'), 0))
                 ->filters(['hit_count_bucket' => ['value' => 'none']]),
-            ListKitTile::make('needs_attention')
-                ->label(__('capell-admin::redirects.stats_needs_attention'))
-                ->description(__('capell-admin::redirects.stats_needs_attention_description'))
-                ->icon('heroicon-o-exclamation-triangle')
-                ->color('danger')
-                ->query(fn (Builder $query): Builder => $query->whereHas('redirectHealthSnapshot', RedirectsTable::healthProblems(...)))
-                ->filters(['health' => ['value' => 'needs_attention']])
-                // Only meaningful once a health check has looked at these redirects.
-                ->visibleWhen(fn (Builder $query): bool => $query->has('redirectHealthSnapshot')->exists()),
         ];
     }
 

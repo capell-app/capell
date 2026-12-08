@@ -11,23 +11,15 @@ return [
     'stats_inactive_description' => 'Switched off, not redirecting',
     'stats_unused' => 'Never used',
     'stats_unused_description' => 'No visitor has followed these yet',
-    'stats_needs_attention' => 'Needs attention',
-    'stats_needs_attention_description' => 'Chains or loops found by the last health check',
 
     'hits_chart_heading' => 'Redirect hits, last 30 days',
     'hits_chart_description' => ':count hit in the last 30 days.|:count hits in the last 30 days.',
     'hits_chart_dataset' => 'Hits',
 
-    'health_filter' => 'Health',
-    'health_needs_attention' => 'Needs attention (chain or loop)',
-    'health_no_problems' => 'No problems found',
-
     'open' => 'Open',
     'open_tooltip' => 'Open the old address in a new tab to see where it goes',
     'test' => 'Test',
     'test_tooltip' => 'Request the old address and follow where it redirects',
-    'test_selected' => 'Test selected',
-    'test_selected_modal_description' => 'Requests each selected redirect from the server and follows up to :hops redirects. At most :limit are tested at a time.',
 
     'test_result_works' => 'Redirect works',
     'test_result_error_page' => 'Redirect ends on an error page',
@@ -51,8 +43,4 @@ return [
     'test_line_no_domain' => 'Add a domain to the site, then test again.',
     'test_line_not_redirecting' => 'Check that the redirect is active and that no page uses the same address.',
 
-    'test_summary_title' => ':count redirect tested|:count redirects tested',
-    'test_summary_works' => ':count works|:count work',
-    'test_summary_problems' => ':count needs a look: :urls|:count need a look: :urls',
-    'test_summary_skipped' => ':count not tested. Select :limit or fewer to test them all.',
 ];
