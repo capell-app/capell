@@ -83,6 +83,14 @@ final class MarketplacePage extends Page implements HasActions
         return resolve(MarketplaceConnectionFormModel::class);
     }
 
+    /**
+     * Mounted from the status banner's Set up account button, so the page header does not show a second one.
+     */
+    public function connectMarketplaceAccountAction(): Action
+    {
+        return ConnectMarketplaceAccountAction::make($this->marketplaceConnection());
+    }
+
     public function mount(): void
     {
         resolve(MarketplaceCatalogueRecordProvider::class)->queueDefaultWarm(includeLocalExtensionState: ExtensionsPage::canAccess());
@@ -110,7 +118,6 @@ final class MarketplacePage extends Page implements HasActions
         $connection = $this->marketplaceConnection();
 
         return [
-            ConnectMarketplaceAccountAction::make($connection),
             ActionGroup::make([
                 Action::make('ownerContactSettings')
                     ->label(__('capell-marketplace::settings.title'))

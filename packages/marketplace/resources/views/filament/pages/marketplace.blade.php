@@ -42,17 +42,20 @@
             'marketplaceConnectionDetailsVisible' => $this->marketplaceConnection()->canViewConnectionDetails(),
         ])
 
-        <div class="min-w-0">
-            <livewire:capell-marketplace.marketplace-extensions-browser
-                :include-local-extension-state="\Capell\Admin\Filament\Pages\ExtensionsPage::canAccess()"
-                :initial-search="request()->query('tableSearch')"
-            />
+        {{-- Until an account is connected the status banner above is the whole page: it says what to do next. --}}
+        @if ($this->marketplaceConnection()->connectionState() === 'connected')
+            <div class="min-w-0">
+                <livewire:capell-marketplace.marketplace-extensions-browser
+                    :include-local-extension-state="\Capell\Admin\Filament\Pages\ExtensionsPage::canAccess()"
+                    :initial-search="request()->query('tableSearch')"
+                />
 
-            <div
-                id="capell-marketplace-browser-modal-footer"
-                class="mt-4 flex justify-end"
-            ></div>
-        </div>
+                <div
+                    id="capell-marketplace-browser-modal-footer"
+                    class="mt-4 flex justify-end"
+                ></div>
+            </div>
+        @endif
     </div>
 
     <x-filament-actions::modals />

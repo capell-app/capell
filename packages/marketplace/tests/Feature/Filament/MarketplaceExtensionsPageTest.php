@@ -262,6 +262,14 @@ it('renders the marketplace page through the same marketplace browser backend', 
         ]),
     ]);
 
+    MarketplaceInstance::query()->create([
+        'instance_id' => 'instance-marketplace-page-browser',
+        'signing_secret_encrypted' => 'secret-value',
+        'connection_mode' => MarketplaceConnectionMode::AccountLinked,
+        'account_id' => 'acct_123',
+        'last_heartbeat_at' => now(),
+    ]);
+
     Livewire::test(MarketplacePage::class)
         ->assertSuccessful()
         ->assertSee(__('capell-marketplace::marketplace.page.heading'))
@@ -283,6 +291,14 @@ it('serves the marketplace page over the admin route', function (): void {
             'data' => [],
             'links' => ['next' => null],
         ]),
+    ]);
+
+    MarketplaceInstance::query()->create([
+        'instance_id' => 'instance-marketplace-page-route',
+        'signing_secret_encrypted' => 'secret-value',
+        'connection_mode' => MarketplaceConnectionMode::AccountLinked,
+        'account_id' => 'acct_123',
+        'last_heartbeat_at' => now(),
     ]);
 
     $this->get(MarketplacePage::getUrl())
