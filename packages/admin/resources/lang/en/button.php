@@ -209,4 +209,5 @@ return [
     'update_extension_to' => 'Update to :version',
     'browse_extensions_on_capell' => 'Browse extensions on capell.app',
     'get_more_extensions' => 'Get more extensions',
+    'save_draft_for_review_tooltip' => 'Keep your changes in a copy for review and keep editing there. Visitors keep seeing the page as it is.',
 ];

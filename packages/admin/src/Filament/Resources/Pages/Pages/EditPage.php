@@ -74,6 +74,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -283,6 +284,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         Gate::authorize('create', PageUrl::class);
 
+        // A redirect from the page's old address changes what visitors reach.
+        // Someone whose changes go to review has not changed the live address.
+        if ($this->editsNeedReview()) {
+            return;
+        }
+
         $result = RecordPageUrlRedirectsAction::run(new PageUrlRedirectRequestData(
             page: $this->record,
             submittedUrls: $urls,
@@ -374,9 +381,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[On('page-type-content-structure-updated')]
     public function pageTypeContentStructureUpdated(ContentStructure $contentStructure): void
     {
-        // This listener persists the page directly, so it needs the same lock
-        // guard as save(): a locked-out editor must not change the structure.
-        if ($this->isSaveBlockedByContentLock()) {
+        // This listener persists the page directly, so it needs the same guards
+        // as save(): a locked-out editor must not change the structure, and
+        // neither may someone whose changes to this page go to review.
+        $this->authorizeAccess();
+
+        if ($this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
             return;
         }
 
@@ -498,47 +508,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     public function updatedData(mixed $value = null, ?string $key = null): void
     {
-        if (! is_array($this->data)) {
-            return;
-        }
-
-        $result = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
-            page: $this->record,
-            user: $this->currentUser(),
-            locale: app()->getLocale(),
-            payload: $this->data,
-            context: $this->scratchDraftContext,
-            expectedRevision: $this->scratchDraftRevision,
-        ));
-
-        if ($result->status === PageEditorScratchDraftStatus::Conflict) {
-            $newContext = 'page-editor:' . Str::uuid();
-            $replacement = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
-                page: $this->record,
-                user: $this->currentUser(),
-                locale: app()->getLocale(),
-                payload: $this->data,
-                context: $newContext,
-            ));
-            if ($replacement->wasSaved()) {
-                $this->scratchDraftContext = $newContext;
-                $this->scratchDraftRevision = $replacement->revision;
-                $this->dispatch('page-scratch-context-changed', pageId: (int) $this->record->getKey(), context: $newContext);
-                $this->dispatch('page-scratch-draft-conflict', pageId: (int) $this->record->getKey(), currentContext: $newContext);
-                Notification::make('editor-scratch-draft-conflict')->warning()->title(__('capell-admin::scratch_drafts.conflict_preserved'))->send();
-            } else {
-                Notification::make('editor-scratch-draft-conflict')->warning()->title(__('capell-admin::scratch_drafts.conflict'))->send();
-            }
-
-            return;
-        }
-
-        if (! $result->wasSaved()) {
-            return;
-        }
-
-        $this->scratchDraftRevision = $result->revision;
-        $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
+        // A staged copy's row is only found inside its workspace.
+        $this->runInRecordContext(fn () => $this->saveScratchDraft());
     }
 
     /** @param array<string, mixed> $data */
@@ -597,11 +568,21 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByContentLock()) {
+        if ($this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
             return;
         }
 
-        parent::save($shouldRedirect, $shouldSendSavedNotification);
+        $this->runInRecordContext(fn () => parent::save($shouldRedirect, $shouldSendSavedNotification));
+    }
+
+    /**
+     * Whether this editor must stage the form's changes for review instead of
+     * saving them to the page, because visitors see the page and this person
+     * may not publish it. See {@see PageReviewGuard}.
+     */
+    public function editsNeedReview(): bool
+    {
+        return PageReviewGuard::requiresReview($this->currentUser(), $this->record);
     }
 
     #[Override]
@@ -724,13 +705,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByContentLock()) {
+        if ($this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
             return false;
         }
 
         $this->wasSavedInThisRequest = false;
 
-        parent::save(shouldRedirect: false, shouldSendSavedNotification: $notify);
+        $this->runInRecordContext(fn () => parent::save(shouldRedirect: false, shouldSendSavedNotification: $notify));
 
         return $this->wasSavedInThisRequest;
     }
@@ -749,6 +730,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->discardEditorScratchDraft();
         $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+    }
+
+    /**
+     * A staged copy's translations and addresses live in its workspace, so the
+     * form reads them there.
+     */
+    #[Override]
+    protected function fillForm(): void
+    {
+        $this->runInRecordContext(fn () => parent::fillForm());
     }
 
     #[Override]
@@ -937,7 +928,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($action, self::SLOT_MENU_DANGER);
         }
 
-        foreach ([$this->saveDraftAction(), $this->getPageSaveFormAction(), RestorePageAction::make()->icon('heroicon-m-arrow-uturn-left')] as $action) {
+        foreach ([$this->saveDraftAction(), $this->getPageSaveFormAction(), RestorePageAction::make()->icon('heroicon-m-arrow-uturn-left')->hidden(fn (): bool => $this->editsNeedReview())] as $action) {
             $actions[] = $this->place($action, self::SLOT_PRIMARY);
         }
 
@@ -1033,9 +1024,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 return $this->isLivePublishedRecord() ? (string) __('capell-admin::button.save_changes_tooltip') : null;
             })
             // Cmd/Ctrl+S only ever saves: it is bound here only where this button saves.
-            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() ? null : ['mod+s'])
+            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() || $this->editsNeedReview() ? null : ['mod+s'])
             ->visible(fn (): bool => ! $this->isTrashedRecord()
                 && ! $this->isWorkspaceRow()
+                && ! $this->editsNeedReview()
                 && (! $this->isDraftRecord() || ($this->canPublishRecord() && ! $this->isHeaderActionVisible('publish'))))
             ->action(function (): void {
                 if ($this->isDraftRecord()) {
@@ -1049,20 +1041,30 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Grey "Save draft" beside Publish. It saves this page where it is, with no
-     * dialog and no workspace, and never changes its publish dates, so it never
-     * appears on a live page. Content lock, update authorisation, validation and
-     * the impact confirmation apply as to any save. A package that stages edits
-     * elsewhere (a workspace) offers that under More instead.
+     * Grey "Save draft" beside the primary button. On a draft or a staged copy
+     * it saves the record where it is, with no dialog, and never changes its
+     * publish dates. On a page visitors see, for someone whose changes go to
+     * review, it keeps the changes in a staged copy instead and opens that copy,
+     * leaving the page as it is. Content lock, update authorisation, validation
+     * and the impact confirmation apply as to any save.
      */
     protected function saveDraftAction(): Action
     {
         return $this->withImpactConfirmation(Action::make('saveDraft'))
             ->label(__('capell-admin::button.save_draft'))
-            ->tooltip(__('capell-admin::button.save_as_draft_tooltip'))
-            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() ? ['mod+s'] : null)
-            ->visible(fn (): bool => ($this->isDraftRecord() || $this->isWorkspaceRow()) && ! $this->isTrashedRecord())
+            ->tooltip(fn (): string => $this->editsNeedReview()
+                ? (string) __('capell-admin::button.save_draft_for_review_tooltip')
+                : (string) __('capell-admin::button.save_as_draft_tooltip'))
+            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() || $this->editsNeedReview() ? ['mod+s'] : null)
+            ->visible(fn (): bool => ! $this->isTrashedRecord()
+                && ($this->isDraftRecord() || $this->editsNeedReview() || ($this->isWorkspaceRow() && $this->canSaveWorkspaceRow())))
             ->action(function (): void {
+                if ($this->editsNeedReview()) {
+                    $this->stageEditsForReview(submit: false);
+
+                    return;
+                }
+
                 $this->keepsPublishDates = true;
 
                 try {
@@ -1155,6 +1157,80 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Override]
     protected function resolveRecord(int|string $key): Model
     {
+        // A staged copy lives in a workspace that the record lookup and its
+        // relations only see from inside; the handler loads it there.
+        return PageReviewGuard::runForRecordKey(static::getResource()::getModel(), $key, fn (): Model => $this->resolvePageRecord($key));
+    }
+
+    /**
+     * @param  Page  $model
+     */
+    protected function selectChangerItemGroup(Model $model): ?string
+    {
+        return $model->site->name;
+    }
+
+    protected function selectChangerItemLabel(Page $model): HtmlString
+    {
+        $label = '';
+
+        if ($model->ancestors->isNotEmpty()) {
+            $label .= $model->ancestors->pluck('name')
+                ->map(fn (string $name): string => e(Str::limit($name, 30)))
+                ->implode(' &raquo; ')
+                . ' &raquo; ';
+        }
+
+        return new HtmlString($label . e($model->name));
+    }
+
+    private function saveScratchDraft(): void
+    {
+        if (! is_array($this->data)) {
+            return;
+        }
+
+        $result = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
+            page: $this->record,
+            user: $this->currentUser(),
+            locale: app()->getLocale(),
+            payload: $this->data,
+            context: $this->scratchDraftContext,
+            expectedRevision: $this->scratchDraftRevision,
+        ));
+
+        if ($result->status === PageEditorScratchDraftStatus::Conflict) {
+            $newContext = 'page-editor:' . Str::uuid();
+            $replacement = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
+                page: $this->record,
+                user: $this->currentUser(),
+                locale: app()->getLocale(),
+                payload: $this->data,
+                context: $newContext,
+            ));
+            if ($replacement->wasSaved()) {
+                $this->scratchDraftContext = $newContext;
+                $this->scratchDraftRevision = $replacement->revision;
+                $this->dispatch('page-scratch-context-changed', pageId: (int) $this->record->getKey(), context: $newContext);
+                $this->dispatch('page-scratch-draft-conflict', pageId: (int) $this->record->getKey(), currentContext: $newContext);
+                Notification::make('editor-scratch-draft-conflict')->warning()->title(__('capell-admin::scratch_drafts.conflict_preserved'))->send();
+            } else {
+                Notification::make('editor-scratch-draft-conflict')->warning()->title(__('capell-admin::scratch_drafts.conflict'))->send();
+            }
+
+            return;
+        }
+
+        if (! $result->wasSaved()) {
+            return;
+        }
+
+        $this->scratchDraftRevision = $result->revision;
+        $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
+    }
+
+    private function resolvePageRecord(int|string $key): Model
+    {
         /** @var Page $record */
         $record = parent::resolveRecord($key);
 
@@ -1195,28 +1271,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * @param  Page  $model
-     */
-    protected function selectChangerItemGroup(Model $model): ?string
-    {
-        return $model->site->name;
-    }
-
-    protected function selectChangerItemLabel(Page $model): HtmlString
-    {
-        $label = '';
-
-        if ($model->ancestors->isNotEmpty()) {
-            $label .= $model->ancestors->pluck('name')
-                ->map(fn (string $name): string => e(Str::limit($name, 30)))
-                ->implode(' &raquo; ')
-                . ' &raquo; ';
-        }
-
-        return new HtmlString($label . e($model->name));
-    }
-
-    /**
      * Top-level page meta keys that a field on the edit form writes, hidden fields included.
      *
      * @return array<string, true>
@@ -1241,6 +1295,93 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $keys;
+    }
+
+    /**
+     * Refuses, with a message, a save that would write a page visitors see for
+     * someone whose changes go to review, or a staged copy that can no longer
+     * change (it is in review, approved or published).
+     */
+    private function isSaveRefusedForReview(): bool
+    {
+        if ($this->editsNeedReview()) {
+            Notification::make('page-changes-need-review')
+                ->warning()
+                ->title(__('capell-admin::message.page_changes_need_review'))
+                ->body(__('capell-admin::message.page_changes_need_review_body'))
+                ->persistent()
+                ->send();
+
+            return true;
+        }
+
+        if ($this->isWorkspaceRow() && ! $this->canSaveWorkspaceRow()) {
+            Notification::make('staged-page-locked')
+                ->warning()
+                ->title(__('capell-admin::message.staged_page_locked'))
+                ->body(__('capell-admin::message.staged_page_locked_body'))
+                ->persistent()
+                ->send();
+
+            return true;
+        }
+
+        return false;
+    }
+
+    /** Whether the installed handler lets this person save the open staged copy. */
+    private function canSaveWorkspaceRow(): bool
+    {
+        $handler = $this->draftHandler();
+
+        if ($handler === null || ! is_callable([$handler, 'canSaveRecord'])) {
+            return true;
+        }
+
+        return (bool) $handler->canSaveRecord($this->record);
+    }
+
+    /**
+     * Stages the form's changes in a copy for review, through the installed
+     * handler, and submits that copy when asked. The page itself is not changed.
+     */
+    private function stageEditsForReview(bool $submit): bool
+    {
+        $this->authorizeAccess();
+
+        $handler = PageReviewGuard::handler();
+
+        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || $this->isSaveBlockedByContentLock()) {
+            return false;
+        }
+
+        $staged = (bool) $handler->stageForReview($this, $submit);
+
+        // Staging saves the copy, not the page, so the page's addresses did not change.
+        $this->urlChanges = [];
+        $this->descendantUrlChanges = [];
+
+        return $staged;
+    }
+
+    /**
+     * Runs the callback in the open record's own context: a staged copy keeps
+     * its translations and addresses in its workspace.
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    private function runInRecordContext(callable $callback): mixed
+    {
+        $handler = $this->draftHandler();
+
+        if ($handler !== null && is_callable([$handler, 'runInRecordContext'])) {
+            return $handler->runInRecordContext($this->record, $callback);
+        }
+
+        return $callback();
     }
 
     private function isSaveBlockedByContentLock(): bool
@@ -1347,10 +1488,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             // Cmd/Ctrl+S only ever saves.
             $action->keyBindings(null);
             $action->before(function (Action $action): void {
-                // Only a true draft saves first: saving a live, scheduled or expired
-                // page here would put unreviewed edits in front of visitors. A
-                // workspace copy is not a draft in this sense either: its
-                // translations stay with the live page, so its form cannot save.
+                // Submitting changes to a page visitors see, or to a staged copy,
+                // stages the form's changes and submits that copy, never the page.
+                if ($action->getName() === 'submitPageForReview'
+                    && ($this->editsNeedReview() || ($this->isWorkspaceRow() && PageReviewGuard::handler() !== null))) {
+                    if (! $this->stageEditsForReview(submit: true)) {
+                        $action->cancel();
+                    }
+
+                    return;
+                }
+
+                // Otherwise only a true draft saves first: saving a live, scheduled
+                // or expired page here would put unreviewed edits in front of
+                // visitors, and an approved staged copy is published as approved.
                 if (! $this->isDraftRecord()) {
                     return;
                 }
@@ -1743,7 +1894,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         return DeletePageAction::make()
             ->label(fn (): string => __('capell-admin::button.delete'))
-            ->hidden(fn (): bool => $this->record->trashed())
+            // Deleting a page visitors see takes it down, which needs review.
+            ->hidden(fn (): bool => $this->record->trashed() || $this->editsNeedReview())
             ->successRedirectUrl(function (): ?string {
                 $resource = GetResourceFromBlueprintAction::run($this->record->blueprint);
                 if ($resource !== null) {

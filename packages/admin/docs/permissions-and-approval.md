@@ -96,6 +96,8 @@ Install grants `Publish:Page` to `editor`, `admin` and `super_admin`. On upgrade
 
 Core exposes the review steps as Actions for workflow packages to call: `SubmitPageForReviewAction` (needs update), `ApprovePageReviewAction` and `RequestPageReviewChangesAction` (need publish).
 
+When a package that can stage page edits is installed (Publishing Studio binds `capell.workspace.page-draft-handler`), someone who can update a page but not publish it cannot change what visitors see or will see on a live, scheduled or expired page. The editor offers them **Submit for review** and **Save draft**, which keep their changes in a staged copy of the page and leave the page as it is; Save changes, Delete, Restore, returning the page to draft, cancelling its expiry, changing its web addresses, restoring a version and changing its layout in the layout builder are refused on the server. `Capell\Core\Support\Publishing\PageReviewGuard` makes that decision. Without such a package there is nothing to stage the changes in, so editing works as before.
+
 ## Advanced presentation permission
 
 `presentation.manage_advanced` gates advanced presentation and delivery controls. Users without it can still use the basic editor-facing presentation and interaction controls, but they do not see lower-level delivery settings such as lazy fragment delivery, loading strategy, connection requirement, viewport range, or custom width.
