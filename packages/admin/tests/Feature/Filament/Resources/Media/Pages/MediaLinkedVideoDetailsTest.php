@@ -40,10 +40,10 @@ it('creates a video file link from a pasted path with its own file type, name an
     $site = Site::factory()->createOne();
 
     Livewire::test(ListMedia::class)
-        ->callAction('add-youtube-video', [
+        ->callAction('upload-files', [
             'site_id' => $site->getKey(),
-            'name' => 'Capell Visual Overview',
-            'youtube_url' => '/_capell/marketing/page-videos/capell-visual-overview/capell-visual-overview.mp4',
+            'video_url' => '/_capell/marketing/page-videos/capell-visual-overview/capell-visual-overview.mp4',
+            'title' => 'Capell Visual Overview',
         ])
         ->assertHasNoActionErrors();
 
@@ -66,8 +66,8 @@ it('rejects a link that is not a video and a provider switch on an existing vide
     $site = Site::factory()->createOne();
 
     Livewire::test(ListMedia::class)
-        ->callAction('add-youtube-video', ['site_id' => $site->getKey(), 'name' => 'Not a video', 'youtube_url' => 'https://example.com/page.html'])
-        ->assertHasErrors(['youtube_url']);
+        ->callAction('upload-files', ['site_id' => $site->getKey(), 'video_url' => 'https://example.com/page.html'])
+        ->assertHasActionErrors(['video_url']);
 
     expect(CapellMedia::query()->count())->toBe(0);
 

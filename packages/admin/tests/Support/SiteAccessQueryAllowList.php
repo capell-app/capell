@@ -180,6 +180,9 @@ final class SiteAccessQueryAllowList
             // Metadata synchronisation is bounded by the edited media morph/key;
             // the same helper supports non-interactive media setup.
             'packages/admin/src/Actions/Media/UpdateMediaAction.php' => ['syncLocalizedMetadata|' . Translation::class . '::query()->updateOrCreate([\'language_id\' => $languageId, \'translatable_type\' => $media->getMorphClass(), \'translatable_id\' => $media->getKey()], [\'title\' => $translationData[\'title\'] ?? null, \'meta\' => $meta])'],
+            // Batch upload details write the default-language translation of
+            // media already scoped by scopeMedia and authorised with Gate::allows('update').
+            'packages/admin/src/Actions/Media/ApplyMediaBatchMetadataAction.php' => ['handle|$media->translations()->firstOrNew([\'language_id\' => $languageId])'],
             // Private staged media is deliberately deleted by its exact key
             // inside the replacement transaction, before it has a CMS owner.
             'packages/admin/src/Actions/ReplaceMediaFileAction.php' => [
