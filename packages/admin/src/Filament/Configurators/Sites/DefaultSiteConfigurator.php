@@ -198,13 +198,13 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                                     ->placeholder(__('capell-admin::form.page_name_placeholder')),
                             ),
                     ]),
-                ...resolve(AdminSchemaExtensionPipeline::class)
-                    ->siteCreateWizardComponentsForHook(Schema::make(), SiteCreateWizardHookEnum::PagesStepEnd),
                 Grid::make()
                     ->schema([
                         SettingsSchema::orderInput(),
                         SettingsSchema::statusToggle(),
                     ]),
+                ...resolve(AdminSchemaExtensionPipeline::class)
+                    ->siteCreateWizardComponentsForHook(Schema::make(), SiteCreateWizardHookEnum::PagesStepEnd),
             ]);
     }
 

@@ -77,7 +77,7 @@ it('offers no other primary button on Site edit when Save sits below the form, a
         ->and(end($topLevel))->toBe('delete');
 });
 
-it('keeps a confirm-first warning action in the Actions menu on Role edit', function (): void {
+it('keeps a confirm-first warning action in the More menu on Role edit', function (): void {
     $role = Role::findOrCreate('editor', 'web');
 
     $page = Livewire::test(EditRole::class, ['record' => $role->getKey()])
