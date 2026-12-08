@@ -13,7 +13,7 @@ return [
     'min_help' => 'Leave empty for no lower limit.',
     'max_help' => 'Leave empty for no upper limit.',
     'length_help' => 'Counted in characters, including spaces.',
-    'pattern_help' => 'The format the whole value must match, written as a regular expression. For example, [A-Z]{3}-[0-9]{4} accepts ABC-1234. Ask a developer if you are unsure.',
+    'pattern_help' => 'A regular expression the whole value must match, e.g. [A-Z]{3}-[0-9]{4} accepts ABC-1234.',
     'unique_help' => 'Stop two pages on the same site from using the same value.',
     'allowed_blueprints_help' => 'Editors can only link to pages of these types. Leave empty to allow any page on the site.',
     'allowed_taxonomies_help' => 'Editors can only choose terms from these taxonomies. Leave empty to allow any term on the site.',
