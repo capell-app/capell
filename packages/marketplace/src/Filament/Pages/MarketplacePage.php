@@ -5,9 +5,10 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Marketplace\Actions\UpdateMarketplaceSettingsAction;
 use Capell\Marketplace\Enums\MarketplacePermission;
 use Capell\Marketplace\Filament\Actions\ConnectMarketplaceAccountAction;
@@ -30,7 +31,7 @@ use Override;
 
 final class MarketplacePage extends Page implements HasActions
 {
-    use HasPageShield;
+    use HasCapellPageShield;
     use InteractsWithActions;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedShoppingBag;
@@ -50,7 +51,7 @@ final class MarketplacePage extends Page implements HasActions
             return true;
         }
 
-        return auth()->user()?->can(MarketplacePermission::ViewMarketplacePage->value) ?? false;
+        return CapellAbility::allows(MarketplacePermission::ViewMarketplacePage->value);
     }
 
     #[Override]

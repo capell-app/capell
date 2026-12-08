@@ -7,6 +7,9 @@ use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Pages\SecurityPage;
+use Capell\Admin\Filament\Pages\SettingsPage;
+use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Support\Permissions\CapellAbility;
@@ -270,4 +273,43 @@ it('leaves the host permission migrations out of the lists only when embedded', 
 
     expect(array_values(array_intersect(InstallMode::HOST_PERMISSION_MIGRATIONS, [...CapellCore::getMigrations(), ...CapellAdmin::getMigrations()])))
         ->toBe(InstallMode::HOST_PERMISSION_MIGRATIONS);
+});
+
+it('lets only Capell roles open Capell pages whose permission names the host may also use', function (): void {
+    $hostRole = Role::findOrCreate('host-settings-manager', 'web');
+    $hostRole->givePermissionTo(Permission::findOrCreate('View:SettingsPage', 'web'));
+    $hostRole->givePermissionTo(Permission::findOrCreate('View:SecurityPage', 'web'));
+
+    $host = User::factory()->createOne();
+    $host->assignRole($hostRole);
+
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    $developer = templateUser(RoleTemplate::Developer, null);
+
+    $this->actingAs($host);
+    expect(SettingsPage::canAccess())->toBeFalse()
+        ->and(SecurityPage::canAccess())->toBeFalse();
+
+    $this->actingAs($developer);
+    expect(SettingsPage::canAccess())->toBeTrue()
+        ->and(SiteHealthPage::canAccess())->toBeTrue()
+        ->and(SecurityPage::canAccess())->toBeFalse();
+});
+
+it('asks the agent tools about Capell permissions from the role store', function (): void {
+    $hostRole = Role::findOrCreate('host-blueprint-viewer', 'web');
+    $hostRole->givePermissionTo(Permission::findOrCreate(ResourceEnum::Blueprint->permission('view_any'), 'web'));
+
+    $host = User::factory()->createOne();
+    $host->assignRole($hostRole);
+
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    $developer = templateUser(RoleTemplate::Developer, null);
+
+    expect(CapellAbility::allowsFor($host, ResourceEnum::Blueprint->permission('view_any')))->toBeFalse()
+        ->and(CapellAbility::allowsFor($developer, ResourceEnum::Blueprint->permission('view_any')))->toBeTrue();
+
+    config(['capell.install.mode' => 'standalone']);
+
+    expect(CapellAbility::allowsFor($host, ResourceEnum::Blueprint->permission('view_any')))->toBeTrue();
 });

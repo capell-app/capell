@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Actions\ListRecentlyDeletedRecordsAction;
 use Capell\Admin\Actions\RestorePageCascadeAction;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -36,7 +36,7 @@ use Override;
  */
 class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
 {
-    use HasPageShield;
+    use HasCapellPageShield;
     use PageValidation;
     use WithPagination;
 

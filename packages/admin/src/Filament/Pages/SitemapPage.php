@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -18,7 +18,7 @@ use Override;
 
 class SitemapPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     #[Url]
     public ?int $language_id = null;

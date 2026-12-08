@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
-use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
+use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Core\Actions\CreateThemeAction;
 use Capell\Core\Models\Page as PageModel;
@@ -29,7 +29,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 final class ThemeExtensionPage extends Page
 {
-    use HasPageShield;
+    use HasCapellPageShield;
 
     public string $themeKey = '';
 

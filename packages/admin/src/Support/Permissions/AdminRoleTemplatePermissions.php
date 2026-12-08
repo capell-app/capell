@@ -52,6 +52,7 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             ...$this->affixes('PageUrl', ['view_any', 'view', 'create', 'update']),
             ...$this->affixes('Media', ['view_any', 'view', 'create', 'update']),
             ...$this->affixes('Navigation', ['view_any', 'view']),
+            self::permission('view', 'TranslationBoardPage'),
         ];
     }
 
@@ -63,6 +64,7 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             CapellPermission::PublishPage->name(),
             CapellPermission::RollbackPage->name(),
             ...$this->affixes('Page', ['restore']),
+            self::permission('view', 'RecentlyDeletedPage'),
         ]));
     }
 
@@ -78,6 +80,8 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             ...$this->affixes('Redirect', ['view_any', 'view', 'create', 'update', 'delete']),
             CapellPermission::UpdateOwnSite->name(),
             CapellPermission::ManagePageRestrictions->name(),
+            self::permission('view', 'SitemapPage'),
+            self::permission('view', 'SiteAdminMetricsPage'),
         ]));
     }
 
@@ -94,6 +98,9 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             ...$this->affixes('BlockTemplate', $everything),
             ...$this->affixes('Language', ['view_any', 'view', 'create', 'update']),
             CapellPermission::ManageExtensions->name(),
+            self::permission('view', 'SettingsPage'),
+            self::permission('view', 'SiteHealthPage'),
+            self::permission('view', 'ExtensionsPage'),
             CapellPermission::ManageAdvancedPresentationSettings->name(),
         ]));
     }

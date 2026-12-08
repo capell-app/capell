@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard;
 
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Pages\SecurityPage;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Enums\Security\SecurityFindingStatus;
 use Capell\Core\Enums\Security\SecurityWeaknessSeverity;
 use Capell\Core\Models\SecurityWeaknessFinding;
@@ -23,7 +24,7 @@ final class SecurityAttentionFilamentWidget extends Widget implements CapellFila
     #[Override]
     public static function canView(): bool
     {
-        return (auth()->user()?->can('View:SecurityPage') ?? false) && self::countFindings() > 0;
+        return CapellAbility::allows('View:SecurityPage') && self::countFindings() > 0;
     }
 
     #[Override]
