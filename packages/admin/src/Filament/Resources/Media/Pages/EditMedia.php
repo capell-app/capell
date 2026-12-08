@@ -13,12 +13,17 @@ use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Media\Tables\MediaTable;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\MediaDisplay;
+use Capell\Core\Data\Media\ExternalVideoData;
+use Capell\Core\Enums\Media\ExternalVideoProvider;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Media\BackendResolver;
+use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Repeater;
@@ -178,9 +183,11 @@ class EditMedia extends EditRecord
                         ->label(__('capell-admin::media.external_video_url'))
                         ->helperText(__('capell-admin::media.external_video_url_helper'))
                         ->placeholder(__('capell-admin::media.external_video_url_placeholder'))
-                        ->url()
                         ->required()
-                        ->maxLength(2048),
+                        ->maxLength(2048)
+                        ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                            $this->externalVideoUrlRule($value, $fail);
+                        }),
                 ]),
             Section::make(__('capell-admin::media.localized_metadata_heading'))
                 ->description(__('capell-admin::media.localized_metadata_description'))
@@ -286,6 +293,8 @@ class EditMedia extends EditRecord
         }
 
         $data['external_video_url'] = $this->record->externalVideo()?->url;
+        $data['mime_type'] = MediaDisplay::typeLabel($this->record);
+        $data['file_name'] = MediaDisplay::fileName($this->record);
 
         return $data;
     }
@@ -381,6 +390,30 @@ class EditMedia extends EditRecord
     private function translationsQuery(): Builder
     {
         return SiteAccess::current()->scope($this->record->translations()->getQuery());
+    }
+
+    /** The pasted link must be a video link of the provider this item already uses. */
+    private function externalVideoUrlRule(mixed $value, Closure $fail): void
+    {
+        $value = trim(is_string($value) ? $value : '');
+
+        if ($value === '' || $value === $this->record->externalVideo()?->url) {
+            return;
+        }
+
+        $video = ExternalVideoUrl::parse($value);
+
+        if (! $video instanceof ExternalVideoData) {
+            $fail(__('capell-admin::media.external_video_invalid'));
+
+            return;
+        }
+
+        $current = $this->record->externalVideoProvider();
+
+        if ($current instanceof ExternalVideoProvider && ExternalVideoProvider::fromStored($video->provider) !== $current) {
+            $fail(MediaDisplay::providerMismatchMessage($current));
+        }
     }
 
     private function ownerUrl(): ?string
