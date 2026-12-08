@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Diagnostics\BuildDoctorReportAction;
+use Capell\Core\Actions\Diagnostics\DispatchQueueHeartbeatsAction;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
 use Capell\Core\Jobs\Diagnostics\RecordQueueHeartbeatJob;
@@ -12,9 +13,11 @@ use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Queue\QueueManager;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 
@@ -129,6 +132,85 @@ it('warns on the database driver when an unreserved job has waited 20 minutes', 
         ->and($result->evidence['waiting_jobs'])->toBe(['default' => 1])
         ->and($result->evidence['stale_queues'])->toBe([])
         ->and($result->message)->toContain('Jobs have waited more than 15 minutes for a worker on default (1).');
+});
+
+it('warns on the database driver when an unreserved job has waited 20 minutes and the scheduler heartbeat is stale too', function (): void {
+    Config::set('queue.default', 'database');
+    Config::set('queue.connections.database', ['driver' => 'database', 'table' => 'queue_worker_check_jobs', 'queue' => 'default']);
+    Schema::dropIfExists('queue_worker_check_jobs');
+    Schema::create('queue_worker_check_jobs', function (Blueprint $table): void {
+        $table->id();
+        $table->string('queue');
+        $table->longText('payload');
+        $table->unsignedTinyInteger('attempts');
+        $table->unsignedInteger('reserved_at')->nullable();
+        $table->unsignedInteger('available_at');
+        $table->unsignedInteger('created_at');
+    });
+    resolve(SchedulerHeartbeat::class)->record();
+    $this->travel(20)->minutes();
+    $twentyMinutesAgo = now()->subMinutes(20)->getTimestamp();
+    DB::table('queue_worker_check_jobs')->insert([
+        'queue' => 'default', 'payload' => '{}', 'attempts' => 0, 'reserved_at' => null, 'available_at' => $twentyMinutesAgo, 'created_at' => $twentyMinutesAgo,
+    ]);
+
+    $result = queueWorkerResult();
+
+    expect($result->passed)->toBeFalse()
+        ->and($result->evidence['state'])->toBe(QueueWorkerCheck::STATE_STOPPED)
+        ->and($result->evidence['scheduler_heartbeat_at'])->not->toBeNull()
+        ->and($result->evidence['stale_queues'])->toBe([])
+        ->and($result->evidence['waiting_jobs'])->toBe(['default' => 1])
+        ->and($result->message)->toContain('Jobs have waited more than 15 minutes for a worker on default (1).');
+});
+
+it('names a monitored queue on a connection config/queue.php does not define, and still checks the others', function (): void {
+    Config::set('capell.health.queues', ['default', 'markteplace:installs']);
+    resolve(SchedulerHeartbeat::class)->record();
+    resolve(QueueHeartbeat::class)->record('redis', 'default');
+
+    $result = queueWorkerResult();
+
+    expect($result->passed)->toBeFalse()
+        ->and($result->isCriticalFailure())->toBeFalse()
+        ->and($result->evidence['state'])->toBe(QueueWorkerCheck::STATE_STOPPED)
+        ->and($result->evidence['queues'])->toBe(['default'])
+        ->and($result->evidence['unknown_connections'])->toBe(['markteplace:installs'])
+        ->and($result->message)->toContain('CAPELL_HEALTH_QUEUES names markteplace:installs on a queue connection that config/queue.php does not define');
+});
+
+it('skips an unknown connection and keeps sending beats to the other queues when one refuses its job', function (): void {
+    Config::set('capell.health.queues', ['markteplace:installs', 'broken:installs', 'quiet:default']);
+    Config::set('queue.connections.broken', ['driver' => 'exploding']);
+    Config::set('queue.connections.quiet', ['driver' => 'null']);
+    resolve(QueueManager::class)->addConnector('exploding', static fn (): never => throw new RuntimeException('connector refused'));
+    Exceptions::fake();
+
+    $dispatched = DispatchQueueHeartbeatsAction::run();
+
+    expect($dispatched)->toBe(1)
+        ->and(resolve(QueueHeartbeat::class)->firstDispatchedAt('quiet', 'default'))->not->toBeNull()
+        ->and(resolve(QueueHeartbeat::class)->firstDispatchedAt('broken', 'installs'))->not->toBeNull()
+        ->and(resolve(QueueHeartbeat::class)->firstDispatchedAt('markteplace', 'installs'))->toBeNull();
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'connector refused');
+});
+
+it('does not flood a queue: a second beat within ten minutes adds no job, and one after the unique window does', function (): void {
+    Queue::fake();
+    Config::set('capell.health.queues', ['default', 'marketplace:installs']);
+    Config::set('queue.connections.marketplace', ['driver' => 'redis', 'queue' => 'marketplace']);
+    $event = collect(resolve(Schedule::class)->events())
+        ->first(fn (Event $event): bool => $event->description === QueueHeartbeat::SCHEDULE_NAME);
+
+    $event?->run(app());
+    $event?->run(app());
+
+    Queue::assertPushed(RecordQueueHeartbeatJob::class, 2);
+
+    $this->travel(11)->minutes();
+    $event?->run(app());
+
+    Queue::assertPushed(RecordQueueHeartbeatJob::class, 4);
 });
 
 it('does not check the worker outside production or on the sync driver', function (): void {

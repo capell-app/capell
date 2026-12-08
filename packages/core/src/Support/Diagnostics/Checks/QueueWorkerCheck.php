@@ -60,12 +60,19 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
             return $this->passed($label, self::STATE_NOT_CHECKED, $this->text(__('capell-core::health.queue_worker.not_checked')));
         }
 
+        $monitoredQueues = $this->queueHeartbeat->monitoredQueues();
+        // A connection config/queue.php does not define (a typo in CAPELL_HEALTH_QUEUES) is named rather than checked.
+        $unknown = array_values(array_map(
+            static fn (array $monitored): string => QueueHeartbeat::displayName($monitored['connection'], $monitored['queue']),
+            array_filter($monitoredQueues, static fn (array $monitored): bool => ! QueueHeartbeat::isConfigured($monitored['connection'])),
+        ));
         $queues = array_values(array_filter(
-            $this->queueHeartbeat->monitoredQueues(),
-            static fn (array $monitored): bool => QueueHeartbeat::driver($monitored['connection']) !== 'sync',
+            $monitoredQueues,
+            static fn (array $monitored): bool => QueueHeartbeat::isConfigured($monitored['connection'])
+                && QueueHeartbeat::driver($monitored['connection']) !== 'sync',
         ));
 
-        if ($queues === []) {
+        if ($queues === [] && $unknown === []) {
             return $this->passed($label, self::STATE_SYNC, $this->text(__('capell-core::health.queue_worker.sync')));
         }
 
@@ -93,9 +100,10 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
             'scheduler_heartbeat_at' => $schedulerBeatAt?->toIso8601String(),
             'stale_queues' => $staleQueues,
             'waiting_jobs' => $waiting,
+            'unknown_connections' => $unknown,
         ];
 
-        if ($staleQueues === [] && $waiting === []) {
+        if ($staleQueues === [] && $waiting === [] && $unknown === []) {
             return $schedulerRunning
                 ? $this->passed($label, self::STATE_HEALTHY, $this->text(__('capell-core::health.queue_worker.healthy', ['queues' => implode(', ', $evidence['queues'])])), $evidence)
                 : $this->passed($label, self::STATE_SCHEDULER_STOPPED, $this->text(__('capell-core::health.queue_worker.scheduler_stopped')), $evidence);
@@ -115,6 +123,10 @@ final class QueueWorkerCheck extends AbstractDoctorCheck
                     $waiting,
                 )),
             ]));
+        }
+
+        if ($unknown !== []) {
+            $messages[] = $this->text(__('capell-core::health.queue_worker.unknown_connection', ['queues' => implode(', ', $unknown)]));
         }
 
         return new DoctorCheckResultData(

@@ -51,6 +51,15 @@ final readonly class QueueHeartbeat
         return is_string($driver) && $driver !== '' ? $driver : $connection;
     }
 
+    /**
+     * Whether config/queue.php defines the connection. A typo in
+     * CAPELL_HEALTH_QUEUES names one it does not, which can take no job.
+     */
+    public static function isConfigured(string $connection): bool
+    {
+        return is_array(config('queue.connections.' . $connection));
+    }
+
     /** How a monitored queue is named to the operator: the queue alone on the default connection. */
     public static function displayName(string $connection, string $queue): string
     {
