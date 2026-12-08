@@ -9,10 +9,10 @@ use Capell\Admin\Enums\RedirectTestOutcomeEnum;
 use Capell\Admin\Support\Redirects\RedirectSourceUrl;
 use Capell\Core\Exceptions\OutboundRequestRefusedException;
 use Capell\Core\Models\PageUrl;
-use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Http\OutboundHttp;
 use Capell\Core\Support\Http\OutboundHttpPolicy;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Redirects\PageUrlRedirectHitRecorder;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
@@ -157,13 +157,9 @@ final class TestRedirectAction
             return [];
         }
 
-        $site = $redirect->getRelationValue('site');
-
-        if (! $site instanceof Site) {
-            return [];
-        }
-
-        return array_values($site->siteDomains()
+        return array_values(SiteAccess::forActor(auth()->user())
+            ->query(SiteDomain::class)
+            ->where('site_id', $redirect->site_id)
             ->get()
             ->map(static fn (SiteDomain $domain): string => strtolower((string) parse_url($domain->root_url, PHP_URL_HOST)))
             ->filter(static fn (string $host): bool => $host !== '')
