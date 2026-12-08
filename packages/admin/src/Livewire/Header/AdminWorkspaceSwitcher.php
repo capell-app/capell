@@ -20,9 +20,6 @@ final class AdminWorkspaceSwitcher extends Component
 
     public string $search = '';
 
-    /** Rendered as a row in the Tools menu rather than as its own header button. */
-    public bool $rowTrigger = false;
-
     public function setWorkspace(string $workspace): void
     {
         if (AdminWorkspaceEnum::tryFrom($workspace) === null) {

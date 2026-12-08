@@ -12,6 +12,8 @@
     $siteRows = $this->siteRows();
     // Site rows only exist below lg; with nothing else to offer, the Tools button is a phone-only control.
     $onlySiteRows = ! ($canViewTools || $showsApps || $headerMenuRows !== []);
+    // Only administrators can lift lockdown, so only they see it on the button; everyone else gets a plain Tools button.
+    $showsLockdown = $canViewTools && $this->lockdownActive;
 @endphp
 
 <div @class(['flex items-center', 'lg:hidden' => $onlySiteRows])>
@@ -19,21 +21,19 @@
     @if (! $onlySiteRows || $siteRows->isNotEmpty())
         <x-filament::dropdown
             placement="bottom-end"
-            :teleport="$inSidebar"
             shift
-            :size="$inSidebar"
             x-on:close-dropdown="if ($event.detail.id === 'admin-tools-dropdown') close();"
         >
             <x-slot name="trigger">
                 <button
                     @class([
                         'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full',
-                        'text-danger-600 ring-danger-500/70 dark:text-danger-400 ring-2' => $this->lockdownActive,
+                        'text-danger-600 ring-danger-500/70 dark:text-danger-400 ring-2' => $showsLockdown,
                     ])
                     type="button"
-                    title="{{ $this->lockdownActive ? __('capell-admin::button.disable_lockdown_tooltip') : __('capell-admin::button.site_tools') }}"
-                    aria-label="{{ $this->lockdownActive ? __('capell-admin::button.disable_lockdown_tooltip') : __('capell-admin::button.site_tools') }}"
-                    x-tooltip.raw="{{ $this->lockdownActive ? __('capell-admin::message.lockdown_banner') : __('capell-admin::button.site_tools') }}"
+                    title="{{ $showsLockdown ? __('capell-admin::button.disable_lockdown_tooltip') : __('capell-admin::button.site_tools') }}"
+                    aria-label="{{ $showsLockdown ? __('capell-admin::button.disable_lockdown_tooltip') : __('capell-admin::button.site_tools') }}"
+                    x-tooltip.raw="{{ $showsLockdown ? __('capell-admin::message.lockdown_banner') : __('capell-admin::button.site_tools') }}"
                 >
                     @svg(Heroicon::WrenchScrewdriver->getIconForSize(IconSize::Small), 'h-4 w-4')
                 </button>
@@ -79,7 +79,7 @@
             @if ($showsApps || $headerMenuRows !== [])
                 <x-filament::dropdown.list data-capell-header-menu>
                     @if ($showsApps)
-                        @livewire('capell-admin::header.admin-workspace-switcher', ['rowTrigger' => true])
+                        @livewire('capell-admin::header.admin-workspace-switcher')
                     @endif
 
                     @foreach ($headerMenuRows as $row)
@@ -91,7 +91,7 @@
             @if ($canViewTools)
                 <x-filament::dropdown.list>
                     @if (CapellAdmin::settings()->enable_header_navigation_tree)
-                        @livewire('capell-admin::header.navigation-tree', ['rowTrigger' => true, 'inSidebar' => $inSidebar])
+                        @livewire('capell-admin::header.navigation-tree', ['rowTrigger' => true])
                     @endif
 
                     <button

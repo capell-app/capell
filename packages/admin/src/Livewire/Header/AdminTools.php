@@ -39,8 +39,6 @@ class AdminTools extends Component
 {
     public bool $lockdownActive = false;
 
-    public bool $inSidebar = false;
-
     /** The page the menu was rendered on, so site switch links still point there after a Livewire update. */
     #[Locked]
     public string $pageUrl = '';

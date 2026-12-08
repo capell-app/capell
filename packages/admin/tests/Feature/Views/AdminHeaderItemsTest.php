@@ -5,12 +5,12 @@ declare(strict_types=1);
 use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
 use Capell\Admin\Enums\AdminHeaderItemEnum;
 use Capell\Admin\Filament\Pages\SettingsPage;
-use Capell\Admin\Livewire\Header\AdminTools;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Feature\Views\Fixtures\FixtureAskAiHeaderMenuItem;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Security\LockdownStore;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
@@ -19,6 +19,7 @@ use function Pest\Laravel\get;
 
 use Sinnbeck\DomAssertions\Support\DomParser;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)->group('admin');
 
@@ -104,18 +105,33 @@ it('hides a header item the site has switched off', function (string $key, strin
     'package entry' => ['fixture_ask_ai', TOOLS_MENU . '//*[@data-fixture-ask-ai]'],
 ]);
 
-it('gives users without site tools a Tools menu holding only the apps grid and package entries', function (): void {
-    test()->actingAsUser();
+it('gives a signed-in non-administrator the header with a Tools menu holding the apps grid and package entries', function (): void {
+    Role::findOrCreate('panel_user', 'web');
+    test()->actingAsRole('panel_user');
     app()->tag([FixtureAskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+    // Lockdown is for administrators to lift; it must not turn everyone else's Tools button into its control.
+    $lockdown = resolve(LockdownStore::class);
+    $lockdown->activateFor(test()->authenticatedUser());
 
-    // Before, Tools rendered nothing at all for anyone but a global administrator.
-    $html = Livewire::test(AdminTools::class)->assertSuccessful()->html();
-    $xpath = new DOMXPath(DomParser::new($html)->getDocument());
+    try {
+        $xpath = headerItemsXPath();
+    } finally {
+        $lockdown->deactivate();
+    }
 
-    expect(headerItemCount($xpath, '//*[@data-capell-header-menu]//*[@data-capell-apps-trigger]'))->toBe(1)
-        ->and(headerItemCount($xpath, '//*[@data-capell-header-menu]//*[@data-fixture-ask-ai]'))->toBe(1)
-        ->and(headerItemCount($xpath, '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
-        ->and($html)->not->toContain('wire:click="clearCache"');
+    $tools = TOPBAR . '//*[@data-capell-header-actions]';
+
+    // In the topbar: Tools and the user menu. This user has no site, so no Preview site, and no searchable
+    // resource, so Filament shows no Search box.
+    expect(headerItemCount($xpath, $tools . '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
+        ->and(headerItemCount($xpath, $tools . '//button[@title="' . __('capell-admin::button.disable_lockdown_tooltip') . '"]'))->toBe(0)
+        ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-user-menu-trigger")]'))->toBe(1)
+        // In Tools: the apps grid and the package entry.
+        ->and(headerItemCount($xpath, TOOLS_MENU . '//*[@data-capell-apps-trigger][contains(@class, "fi-dropdown-list-item")]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOOLS_MENU . '//*[@data-fixture-ask-ai]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOPBAR . '//*[@data-capell-apps-trigger or @data-fixture-ask-ai][not(ancestor::*[@data-capell-header-actions])]'))->toBe(0)
+        // Not for them: the administrator site tools.
+        ->and(headerItemCount($xpath, $tools . '//*[@*[name()="wire:click"]="clearCache"]'))->toBe(0);
 });
 
 it('lists every header item on the admin settings page, on by default, and saves a switched-off item', function (): void {
