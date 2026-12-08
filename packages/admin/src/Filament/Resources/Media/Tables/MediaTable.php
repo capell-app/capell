@@ -38,6 +38,7 @@ use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Browser\ClipboardScript;
 use Capell\Core\Support\Media\StorableUploadRule;
 use Capell\Core\Support\Media\YouTubeVideoUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -157,7 +158,7 @@ class MediaTable implements TableConfigurator
                     ->visible(fn (Media $record): bool => ResolvePublicMediaLinkAction::run($record) !== null),
                 Action::make('copy-public-link')
                     ->label(__('capell-admin::media_links.copy_public_link'))
-                    ->alpineClickHandler(fn (Media $record): string => 'navigator.clipboard.writeText(' . Js::from(ResolvePublicMediaLinkAction::run($record)) . ')')
+                    ->alpineClickHandler(fn (Media $record): string => ClipboardScript::copy((string) Js::from(ResolvePublicMediaLinkAction::run($record))))
                     ->visible(fn (Media $record): bool => ResolvePublicMediaLinkAction::run($record) !== null),
                 Action::make('public-link-unavailable')
                     ->label(__('capell-admin::media_links.unavailable'))

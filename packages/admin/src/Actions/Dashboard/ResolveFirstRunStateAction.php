@@ -8,10 +8,13 @@ use Capell\Admin\Data\Dashboard\FirstRunStateData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskContextData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Dashboard\FirstRunTaskRegistry;
+use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
+use Capell\Core\Actions\FirstRun\ResolveGuidedSetupTryItStateAction;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
@@ -47,7 +50,9 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * the scheduled reconcile.
  *
  * Packages add tasks through FirstRunTaskContributor; they sit before the
- * publish task, which always comes last.
+ * publish task. A site guided setup built also gets a last task, bringing an
+ * earlier version of a page back, and its list stays after go-live until that
+ * is done, so the person sees page history working once.
  */
 final class ResolveFirstRunStateAction
 {
@@ -57,9 +62,13 @@ final class ResolveFirstRunStateAction
     /** @var list<string> */
     private const array BUILT_IN_KEYS = ['site', 'homepage', 'logo', 'address'];
 
+    /** @var array<int, bool> */
+    private array $restoredBySite = [];
+
     public function handle(Authenticatable $actor): FirstRunStateData
     {
         [$home, $liveSiteIds] = $this->homeOfSiteBeingSetUp($actor);
+        $home ??= $this->homeOfSiteAwaitingRestore($actor);
         if (! $home instanceof Page) {
             return FirstRunStateData::notFirstRun();
         }
@@ -93,10 +102,16 @@ final class ResolveFirstRunStateAction
 
         $contributed = resolve(FirstRunTaskRegistry::class)->contributedTasks(
             new FirstRunTaskContextData($actor, $siteId, (int) $home->getKey()),
-            [...self::BUILT_IN_KEYS, 'publish'],
+            [...self::BUILT_IN_KEYS, 'publish', 'restore'],
         );
 
-        $tasks = [...$builtIn, ...$contributed, ...($homeUrl === null ? [] : [$this->task('publish', false, $homeUrl)])];
+        $siteIsLive = in_array($siteId, $liveSiteIds, true) || resolve(SitePublicationMilestones::class)->hasPublished($siteId);
+        $tasks = [
+            ...$builtIn,
+            ...$contributed,
+            ...($homeUrl === null ? [] : [$this->task('publish', $siteIsLive, $homeUrl)]),
+            ...($site instanceof Site ? $this->restoreTask($site) : []),
+        ];
         if (! array_any($tasks, static fn (FirstRunTaskData $task): bool => ! $task->complete && $task->url !== null)) {
             return FirstRunStateData::notFirstRun();
         }
@@ -108,6 +123,67 @@ final class ResolveFirstRunStateAction
             $hasLiveSite,
             count($accessibleSiteIds) > 1 && $site instanceof Site ? $this->siteName($site) : null,
         );
+    }
+
+    /**
+     * The home page of the first live site guided setup built whose earlier-version restore is still to do,
+     * within the work-first dashboard's site scope. Once it is done the list goes, as it does for any other
+     * live site. Only sites whose setup recorded the step's page and published are read.
+     */
+    private function homeOfSiteAwaitingRestore(Authenticatable $actor): ?Page
+    {
+        $access = SiteAccess::forActor($actor);
+        $scopedSiteId = $this->scopedSiteId($actor);
+        $sites = $access->query(Site::class)->excludingPreview()
+            ->when($scopedSiteId !== null, fn (Builder $query): Builder => $query->whereKey($scopedSiteId))
+            ->whereNotNull('meta->guided_setup->try_it_page_uuid')
+            ->whereNotNull('meta->guided_setup->published_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($sites as $site) {
+            if ($this->restored($site)) {
+                continue;
+            }
+
+            $home = $access->query(Page::class)->where('site_id', $site->getKey())->homePage()->orderBy('id')->first();
+
+            if ($home instanceof Page) {
+                return $home;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<FirstRunTaskData> the restore task, for a site guided setup built and a page this person may edit and restore */
+    private function restoreTask(Site $site): array
+    {
+        $page = ResolveGuidedSetupTryItStateAction::page($site);
+
+        // Restoring needs the rollback permission as well as the right to edit, as Version history checks.
+        if (! $page instanceof Page || ! PageResource::canEdit($page) || ! resolve(EventSourcedRestoreAccess::class)->allowsRestore($page)) {
+            return [];
+        }
+
+        $url = GetEditPageResourceUrlAction::run($page);
+        $url .= (str_contains((string) $url, '?') ? '&' : '?') . 'action=' . EditPage::VERSION_HISTORY_ACTION;
+
+        return [$this->task('restore', $this->restored($site, $page), $url)];
+    }
+
+    /** Whether a person brought an earlier version of the step's page back, read once per site for this render. */
+    private function restored(Site $site, ?Page $page = null): bool
+    {
+        return $this->restoredBySite[(int) $site->getKey()] ??= ResolveGuidedSetupTryItStateAction::run($site, null, $page)->restored;
+    }
+
+    private function scopedSiteId(Authenticatable $actor): ?int
+    {
+        // Only the work-first dashboard has a site picker, so only its saved scope names a current site.
+        return $actor instanceof Model && config('capell-admin.dashboard.work_first.enabled', false) === true
+            ? resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor)?->siteId
+            : null;
     }
 
     private function siteName(Site $site): ?string
@@ -124,10 +200,7 @@ final class ResolveFirstRunStateAction
     private function homeOfSiteBeingSetUp(Authenticatable $actor): array
     {
         $published = resolve(SitePublicationMilestones::class)->publishedSiteIds();
-        // Only the work-first dashboard has a site picker, so only its saved scope names a current site.
-        $scopedSiteId = $actor instanceof Model && config('capell-admin.dashboard.work_first.enabled', false) === true
-            ? resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor)?->siteId
-            : null;
+        $scopedSiteId = $this->scopedSiteId($actor);
 
         $homes = SiteAccess::forActor($actor)->query(Page::class)->homePage()
             ->when($scopedSiteId !== null, fn (Builder $query): Builder => $query->where('site_id', $scopedSiteId))
@@ -181,6 +254,11 @@ final class ResolveFirstRunStateAction
                 (string) __('capell-admin::dashboard.first_run_task_publish_title'),
                 (string) __('capell-admin::dashboard.first_run_task_publish_consequence'),
                 (string) __('capell-admin::dashboard.first_run_task_publish_action'),
+            ],
+            'restore' => [
+                (string) __('capell-admin::dashboard.first_run_task_restore_title'),
+                (string) __('capell-admin::dashboard.first_run_task_restore_consequence'),
+                (string) __('capell-admin::dashboard.first_run_task_restore_action'),
             ],
             default => throw new InvalidArgumentException('Unknown first-run task: ' . $key),
         };

@@ -1,0 +1,63 @@
+{
+    "key": "developer-sample",
+    "label": "Sample page",
+    "description": "One private sample page for a developer building the site in code.",
+    "businessTypes": [],
+    "suiteKeys": [],
+    "requiredExtensions": [],
+    "spec": {
+        "site": {
+            "name": "Your site",
+            "description": "A site built in code with Capell."
+        },
+        "theme": {
+            "key": "default"
+        },
+        "language": {
+            "code": "en",
+            "name": "English",
+            "locale": "en_GB",
+            "flag": "gb-eng",
+            "default": true
+        },
+        "navigations": [],
+        "pages": [
+            {
+                "name": "Home",
+                "slug": "home",
+                "title": "Welcome",
+                "description": "The home page of a site that is being built.",
+                "pageType": "home",
+                "order": 0,
+                "url": "/",
+                "sections": [
+                    {
+                        "type": "content",
+                        "title": "Welcome",
+                        "content": "<p>Welcome. This site is being built, so check back soon.</p>",
+                        "order": 0
+                    }
+                ]
+            },
+            {
+                "name": "Sample page",
+                "slug": "sample-page",
+                "title": "Sample page",
+                "description": "A sample page that shows how editor content appears on the site.",
+                "pageType": "default",
+                "order": 1,
+                "url": "/sample-page",
+                "sections": [
+                    {
+                        "type": "content",
+                        "title": "Sample page",
+                        "content": "<p>This page shows how text written in the editor appears on the site. It will be replaced before launch.</p>",
+                        "order": 0
+                    }
+                ]
+            }
+        ],
+        "initialVisibility": "private",
+        "acknowledgePublic": false
+    }
+}

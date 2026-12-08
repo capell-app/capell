@@ -44,6 +44,7 @@ use Capell\Core\Data\Install\TableCollisionData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Exceptions\UnknownInstallPreset;
@@ -1479,6 +1480,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             presetKey: $this->presetKey,
             publish: (bool) $this->option('publish'),
             suiteKey: $this->suiteKey,
+            // A minimal install is a developer building the site in code, so guided setup opens on the developer track.
+            guidedSetupTrack: $this->option('minimal') ? GuidedSetupTrack::Developer : null,
         );
     }
 

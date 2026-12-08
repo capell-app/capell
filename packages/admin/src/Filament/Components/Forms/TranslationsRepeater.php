@@ -33,6 +33,7 @@ use Filament\Forms\Components\Field;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Override;
 use RuntimeException;
@@ -42,6 +43,9 @@ class TranslationsRepeater extends RepeaterTabs
 {
     /** @var array<string, array<array-key, mixed>> */
     private array $restoredTranslationMetadata = [];
+
+    /** @var list<TranslatedFields>|null */
+    private ?array $translatedFieldsElsewhere = null;
 
     #[Override]
     protected function setUp(): void
@@ -135,6 +139,10 @@ class TranslationsRepeater extends RepeaterTabs
                  * @var array<string, array<int, string>|null> $keys
                  */
                 $keys = GetFlatComponentKeysAction::run($item);
+                // Fields edited away from the tabs, such as the SEO tab's, count for each language too.
+                foreach ($this->translatedFieldsElsewhere() as $fields) {
+                    $keys = array_replace_recursive($keys, $fields->completenessKeys());
+                }
 
                 return $this->resolveItemBadge($record, $keys);
             })
@@ -157,7 +165,7 @@ class TranslationsRepeater extends RepeaterTabs
     #[Override]
     public function mutateRelationshipDataBeforeSave(array $data, Model $record): ?array
     {
-        $data = parent::mutateRelationshipDataBeforeSave($data, $record);
+        $data = parent::mutateRelationshipDataBeforeSave($this->withTranslatedFieldsElsewhere($data), $record);
         $key = 'record-' . $record->getKey();
         if (array_key_exists($key, $this->restoredTranslationMetadata)) {
             throw_if($data === null, RuntimeException::class, 'The restored translation save was cancelled.');
@@ -383,6 +391,43 @@ class TranslationsRepeater extends RepeaterTabs
         ];
     }
 
+    /**
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>|null
+     */
+    #[Override]
+    public function mutateRelationshipDataBeforeCreate(array $data): ?array
+    {
+        return parent::mutateRelationshipDataBeforeCreate($this->withTranslatedFieldsElsewhere($data));
+    }
+
+    public function languageForItem(string $uuid): ?Language
+    {
+        $state = $this->getRawState();
+        $item = is_array($state) && is_array($state[$uuid] ?? null) ? $state[$uuid] : [];
+
+        /** @var array<string, mixed> $item */
+        return static::getLanguage($this, $uuid, $item);
+    }
+
+    /** @return list<TranslatedFields> */
+    public function translatedFieldsElsewhere(): array
+    {
+        // Every badge and every saved item asks, so the form is walked once per request.
+        if ($this->translatedFieldsElsewhere !== null) {
+            return $this->translatedFieldsElsewhere;
+        }
+
+        $fields = [];
+        foreach ($this->getRootContainer()->getFlatComponents(withHidden: true) as $component) {
+            if ($component instanceof TranslatedFields && $component->getRepeaterName() === $this->getName()) {
+                $fields[] = $component;
+            }
+        }
+
+        return $this->translatedFieldsElsewhere = $fields;
+    }
+
     public function withoutRelationship(): static
     {
         return $this->dehydrated()
@@ -432,6 +477,38 @@ class TranslationsRepeater extends RepeaterTabs
         return $query->select(['id', 'name', 'flag'])
             ->enabled()
             ->ordered();
+    }
+
+    /**
+     * The repeater saves only its items' own fields, so per-language fields edited elsewhere are
+     * copied in from the same translation's state, found by its language.
+     *
+     * @param  array<array-key, mixed>  $data
+     * @return array<array-key, mixed>
+     */
+    private function withTranslatedFieldsElsewhere(array $data): array
+    {
+        $languageId = $data['language_id'] ?? null;
+        $state = $this->getRawState();
+        if (! is_scalar($languageId) || ! is_array($state)) {
+            return $data;
+        }
+
+        $item = array_find($state, fn ($candidate): bool => is_array($candidate) && (string) ($candidate['language_id'] ?? '') === (string) $languageId);
+
+        if ($item === null) {
+            return $data;
+        }
+
+        foreach ($this->translatedFieldsElsewhere() as $fields) {
+            foreach ($fields->itemStatePaths() as $path) {
+                if (Arr::has($item, $path)) {
+                    data_set($data, $path, data_get($item, $path));
+                }
+            }
+        }
+
+        return $data;
     }
 
     /**
