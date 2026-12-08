@@ -51,7 +51,7 @@ final class ResolvePublicMediaLinkAction
 
             return ExternalVideoProvider::fromStored($parsed->provider) === ExternalVideoProvider::YouTube
                 ? 'https://www.youtube.com/watch?v=' . $parsed->videoId
-                : $this->videoFileLink($media, $parsed->url);
+                : $this->videoFileLink($media, $parsed->url, $access);
         }
 
         if (config('filesystems.disks.' . $media->disk . '.visibility') !== 'public') {
@@ -83,7 +83,7 @@ final class ResolvePublicMediaLinkAction
      * A site-relative file link plays from the domain of the site the item
      * belongs to, so build it there rather than on the admin's app URL.
      */
-    private function videoFileLink(Media $media, string $url): string
+    private function videoFileLink(Media $media, string $url, SiteAccess $access): string
     {
         if (! str_starts_with($url, '/')) {
             return $url;
@@ -92,7 +92,7 @@ final class ResolvePublicMediaLinkAction
         $owner = $media->model;
         $site = match (true) {
             $owner instanceof Site => $owner,
-            $owner instanceof Pageable => Site::query()->find((int) $owner->getAttribute('site_id')),
+            $owner instanceof Pageable => $access->query(Site::class)->find((int) $owner->getAttribute('site_id')),
             default => null,
         };
         $domain = $site instanceof Site
