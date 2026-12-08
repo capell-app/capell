@@ -106,9 +106,8 @@ final class MarketplacePage extends Page implements HasActions
     }
 
     /**
-     * One primary action (connect, when there is no account yet); everything
-     * else is a secondary destination or an occasional task, so it sits in a
-     * single menu rather than competing for attention.
+     * Setting up an account is offered by the status banner, not here, so the
+     * header holds only one menu of secondary destinations and occasional tasks.
      *
      * @return array<int, Action|ActionGroup>
      */

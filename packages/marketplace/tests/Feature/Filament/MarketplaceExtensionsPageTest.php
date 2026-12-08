@@ -366,6 +366,30 @@ it('redirects extension managers to the Capell account approval URL from the ins
         ->assertRedirect('https://capell.test/marketplace/connect/mcs_123');
 });
 
+it('redirects extension managers to the Capell account approval URL from the Marketplace page banner', function (): void {
+    grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
+
+    config([
+        'app.url' => 'http://capell-ruby.test',
+        'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
+    ]);
+
+    Http::fake([
+        'https://capell.test/api/v1/marketplace/connections' => Http::response([
+            'data' => [
+                'connection_session_id' => 'mcs_456',
+                'approval_url' => 'https://capell.test/marketplace/connect/mcs_456',
+                'expires_at' => now()->addMinutes(10)->toIso8601String(),
+            ],
+        ], 201),
+    ]);
+
+    // The banner's Set up account button mounts this action; the page header no longer lists it.
+    Livewire::test(MarketplacePage::class)
+        ->mountAction('connectMarketplaceAccount')
+        ->assertRedirect('https://capell.test/marketplace/connect/mcs_456');
+});
+
 it('keeps extension managers in the workspace with safe recovery when the connection session cannot start', function (): void {
     grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
 
