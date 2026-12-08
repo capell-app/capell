@@ -2,7 +2,7 @@
 
 Start here if you are evaluating Capell, installing it, or opening the admin for the first time.
 
-> **New to Capell?** Follow [Learn Capell](capell-learn.md): eight stages, about 95 minutes, from deciding whether Capell fits to a published page you understand. The tables below are for finding one specific task.
+> **New to Capell?** Follow [Learn Capell](capell-learn.md): six stages, about 60 minutes, from deciding whether Capell fits to a page you have published, previewed and restored. The tables below are for finding one specific task.
 
 ## Evaluate
 
@@ -19,7 +19,8 @@ Start here if you are evaluating Capell, installing it, or opening the admin for
 | I need to...                  | Read                                                                   |
 | ----------------------------- | ---------------------------------------------------------------------- |
 | Start a new project           | [Starter kit](install.md#new-project-from-the-starter-kit)             |
-| Try a disposable app          | [Quickstart](quickstart.md)                                            |
+| Publish a first page in 15 minutes | [Hello world](hello-world.md)                                     |
+| Try a disposable app          | [Installer route](quickstart.md)                                       |
 | Choose an install path        | [Install matrix](install-matrix.md)                                    |
 | Install into a Laravel app    | [Install guide](install.md)                                            |
 | Run locally on Mac or Windows | [Local development](local-development.md)                              |

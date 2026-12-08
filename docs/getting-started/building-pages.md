@@ -1,6 +1,6 @@
 # Build a page
 
-> **Learn Capell · Stage 6 of 8 · about 15 min** · Previous: [How Capell works](how-capell-works.md) · [All stages](capell-learn.md) · Next: [Theme Library](../admin/theme-library.md), then [page history](../development/page-event-history.md)
+> **Learn Capell · Stage 5 of 6 · about 15 min** · Previous: [How Capell works](how-capell-works.md) · [All stages](capell-learn.md) · Next: [Theme Library](../admin/theme-library.md), then [Choose your next track](capell-learn.md#choose-your-next-track)
 
 Start with the smallest page-building path that gives editors what they need. Move from HTML to blocks when the page body needs typed, reorderable units; move to Layout Builder when the page needs approved section composition; use a custom Blade layout only when the page is genuinely bespoke.
 
@@ -85,7 +85,7 @@ Start every new page with HTML unless the content itself needs structured blocks
 
 ## Next steps
 
-- [Theme Library](../admin/theme-library.md) (Learn Capell stage 6, continued) to preview and apply how the site looks, then [Page history and rollback](../development/page-event-history.md) for stage 7.
+- [Theme Library](../admin/theme-library.md) (Learn Capell stage 5, continued) to preview and apply how the site looks, then [choose your next track](capell-learn.md#choose-your-next-track) for stage 6.
 
 Dive deeper (optional):
 

@@ -1,6 +1,6 @@
 # Why Capell
 
-> **Learn Capell · Stage 1 of 8 · about 5 min** · [All stages](capell-learn.md) · Next: [Quickstart](quickstart.md)
+> **Learn Capell · Stage 1 of 6 · about 5 min** · [All stages](capell-learn.md) · Next: [Hello world](hello-world.md)
 
 Capell is a Laravel CMS built on Filament. It lets the people who own a website's content manage its pages, addresses, images, and publishing themselves, without moving the whole product into a separate CMS.
 
@@ -115,7 +115,7 @@ Read [Upgrading](../operations/upgrading.md), [Backups](../operations/backups.md
 
 ## Next steps
 
-- [Run the verified quickstart](quickstart.md) (Learn Capell stage 2).
+- [Hello world](hello-world.md) (Learn Capell stage 2) publishes, previews and restores a page in 15 minutes.
 
 Dive deeper (optional):
 
