@@ -78,7 +78,8 @@ it('asks for the site order and status on the last step of the Create Site wizar
     ));
 
     expect($steps)->toHaveCount(3)
-        ->and(wizardStepFieldNames($steps[0]))->toContain('name', 'theme_id')->not->toContain('order', 'status')
+        ->and(wizardStepFieldNames($steps[0]))->toContain('name', 'theme_id')->not->toContain('order')
+        ->and(wizardStepFieldNames($steps[0]))->not->toContain('status')
         ->and(wizardStepFieldNames($steps[2]))->toContain('order', 'status');
 });
 
