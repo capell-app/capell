@@ -161,8 +161,12 @@ it('refuses a loopback site domain outside the local environment', function (): 
 
 it('hides the test action from people who cannot edit redirects', function (): void {
     Permission::findOrCreate('ViewAny:PageUrl');
-    test()->actingAs(test()->createUserWithPermission('ViewAny:PageUrl'));
     $redirect = redirectOnTestDomain('/old');
+    $viewer = test()->createUserWithPermission('ViewAny:PageUrl');
+    // Assigned to the redirect's site, so the row is listed and only edit permission is missing.
+    $viewer->assignedSiteIds = collect([(int) $redirect->site_id]);
+
+    test()->actingAs($viewer);
 
     Livewire::test(ManageRedirects::class)
         ->assertActionHidden(TestAction::make('test-redirect')->table($redirect));
