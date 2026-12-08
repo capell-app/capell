@@ -65,8 +65,9 @@ it('lists linked videos stored as YouTube without changing them unless asked, th
         expect($media->mime_type)->toBe('video/mp4')
             ->and($media->file_name)->toBe('capell-visual-overview.mp4')
             ->and($media->size)->toBe(4096)
-            // The stored source, which public themes render from, is untouched.
-            ->and($media->custom_properties)->toBe($source)
+            // The stored source, which public themes render from, is untouched. MySQL's JSON column reorders keys, so
+            // compare by key rather than by order.
+            ->and($media->custom_properties)->toEqual($source)
             ->and($media->collection_name)->toBe('hero');
         $log->shouldHaveReceived('info')->with('Corrected linked video media item.', Mockery::on(
             fn (array $context): bool => $context['media_id'] === $media->getKey()
