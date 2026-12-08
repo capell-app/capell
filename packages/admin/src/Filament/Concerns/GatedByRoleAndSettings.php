@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Concerns;
 
 use BadMethodCallException;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\Embedded\EmbeddedSiteScope;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
@@ -58,7 +59,9 @@ trait GatedByRoleAndSettings
         }
 
         if (InstallMode::isEmbedded()) {
-            return resolve(UserAccess::class)->holdsAnyRole($user, self::embeddedTemplatesFor($roleKeys));
+            $templates = self::embeddedTemplatesFor($roleKeys);
+
+            return EmbeddedSiteScope::run(static fn (): bool => resolve(UserAccess::class)->holdsAnyRole($user, $templates));
         }
 
         $roleNames = [];
@@ -94,8 +97,7 @@ trait GatedByRoleAndSettings
 
     /**
      * An embedded install holds role templates, not the standalone role names, so each widget role
-     * key is answered by the templates that do that job: editors by Editor and Publisher, admins by
-     * Site admin. Nobody is a super admin in an embedded install.
+     * key is answered by the templates that hold that role.
      *
      * @param  list<string>  $roleKeys
      * @return list<string>
@@ -104,11 +106,7 @@ trait GatedByRoleAndSettings
     {
         $templates = [];
         foreach ($roleKeys as $roleKey) {
-            $templates = [...$templates, ...match ($roleKey) {
-                'editor' => [RoleTemplate::Editor, RoleTemplate::Publisher],
-                'admin', 'super_admin' => [RoleTemplate::SiteAdmin],
-                default => [],
-            }];
+            $templates = [...$templates, ...RoleTemplate::holdingStandaloneRole($roleKey)];
         }
 
         return array_values(array_unique(array_map(static fn (RoleTemplate $template): string => $template->value, $templates)));

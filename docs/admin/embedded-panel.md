@@ -71,7 +71,7 @@ Or set it once with `capell-admin.embedded.navigation_group` in `config/capell-a
 ],
 ```
 
-A name passed to `embedded()` wins over the configuration value.
+A name passed to `embedded()` wins over the configuration value. If your panel names its groups with an enum, pass the case instead: `embedded(NavigationGroup::Website)`.
 
 ## What changes in your panel and what does not
 
@@ -96,6 +96,8 @@ use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 $panel->widgets([FirstRunChecklistFilamentWidget::class]);
 ```
 
+It shows to anyone holding a role template, on every site or on the site they are working in.
+
 ## Not included yet
 
-Embedded mode does not yet include impersonation, invitations and sign-in links, Capell's Users and Roles screens, or activity logging on your User model. The `capell:install --panel=<id>` option that adds the plugin and sets the panel mode for you is coming next.
+Embedded mode does not yet include impersonation, invitations and sign-in links, Capell's Users and Roles screens, or activity logging on your User model. If your panel uses Spatie's teams feature, Capell reads your team id as a Capell site id on your own screens, so Capell's group and checklist there follow the Capell site with that id. The `capell:install --panel=<id>` option that adds the plugin and sets the panel mode for you is coming next.

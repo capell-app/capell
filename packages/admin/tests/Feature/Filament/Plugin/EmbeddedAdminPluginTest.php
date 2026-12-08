@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Feature\Filament\Plugin;
 
 use Acme\HostPanel\HostDashboard;
+use Acme\HostPanel\HostNavigationGroup;
 use Acme\HostPanel\HostPanelProvider;
 use Acme\HostPanel\HostUserResource;
 use Acme\HostPanel\HostUserResource\ListHostUsers;
+use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -16,6 +18,7 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
+use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
@@ -25,6 +28,7 @@ use Capell\Tests\Fixtures\Models\User;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
+use Filament\Navigation\NavigationManager;
 use Filament\Panel;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -33,6 +37,8 @@ use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Livewire;
 use LogicException;
 use Override;
+use ReflectionClass;
+use ReflectionMethod;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -164,8 +170,66 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->assertTrue($canSee(RoleTemplate::SiteAdmin));
         $this->assertTrue($canSee(RoleTemplate::Publisher));
         $this->assertTrue($canSee(RoleTemplate::Editor));
-        $this->assertFalse($canSee(RoleTemplate::Developer));
+        // Each template adds to the one before it, so Developer holds everything Site admin does.
+        $this->assertTrue($canSee(RoleTemplate::Developer));
         $this->assertFalse($canSee(null));
+    }
+
+    public function test_admin_widgets_show_to_site_admins_and_developers_only(): void
+    {
+        $adminWidget = new class
+        {
+            use GatedByRoleAndSettings;
+
+            /** @var list<string> */
+            protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+
+            protected static string $settingsKey = '';
+        };
+
+        $canSee = function (?RoleTemplate $template) use ($adminWidget): bool {
+            $this->actingAs($this->hostUser($template));
+
+            return $adminWidget::canViewCheck();
+        };
+
+        $this->assertTrue($canSee(RoleTemplate::SiteAdmin));
+        $this->assertTrue($canSee(RoleTemplate::Developer));
+        $this->assertFalse($canSee(RoleTemplate::Publisher));
+        $this->assertFalse($canSee(RoleTemplate::Editor));
+    }
+
+    /** Someone given a template on one site sees Capell's group and the checklist on the host's own screens too. */
+    public function test_people_with_a_role_on_one_site_see_the_capell_group_on_host_screens(): void
+    {
+        $this->actingAs($this->siteUser(RoleTemplate::Editor));
+        $pages = PageResource::getUrl('index', panel: 'backoffice');
+
+        $this->get('/backoffice')->assertOk()->assertSee(HostPanelProvider::GROUP)->assertSee($pages);
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertSee(HostPanelProvider::GROUP)->assertSee($pages);
+        $this->assertTrue(FirstRunChecklistFilamentWidget::canViewCheck());
+    }
+
+    public function test_someone_with_no_template_sees_no_capell_group_on_host_screens(): void
+    {
+        $this->actingAs($this->hostUser(null));
+
+        $this->get('/backoffice')->assertOk()->assertDontSee(HostPanelProvider::GROUP);
+    }
+
+    /** The wrapper skips the parent constructor, so a method Filament adds later must be passed to the host's manager too. */
+    public function test_the_navigation_wrapper_overrides_every_public_navigation_manager_method(): void
+    {
+        $missing = array_values(array_map(
+            static fn (ReflectionMethod $method): string => $method->getName(),
+            array_filter(
+                new ReflectionClass(NavigationManager::class)->getMethods(ReflectionMethod::IS_PUBLIC),
+                static fn (ReflectionMethod $method): bool => ! $method->isConstructor()
+                    && new ReflectionMethod(EmbeddedNavigationManager::class, $method->getName())->getDeclaringClass()->getName() !== EmbeddedNavigationManager::class,
+            ),
+        ));
+
+        $this->assertSame([], $missing);
     }
 
     public function test_the_capell_group_is_named_by_the_host_then_by_config_then_content(): void
@@ -177,6 +241,7 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
 
         $this->assertSame('Public site', CapellAdminPlugin::make()->embedded()->getEmbeddedNavigationGroup());
         $this->assertSame('Website', CapellAdminPlugin::make()->embedded('Website')->getEmbeddedNavigationGroup());
+        $this->assertSame(HostNavigationGroup::Website, CapellAdminPlugin::make()->embedded(HostNavigationGroup::Website)->getEmbeddedNavigationGroup());
     }
 
     public function test_embedded_needs_the_embedded_install_mode(): void
@@ -218,6 +283,15 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
     private function text(string|Htmlable|null $label): string
     {
         return $label instanceof Htmlable ? $label->toHtml() : (string) $label;
+    }
+
+    /** A host account holding the template on one site only, as `assignOnSite()` gives it. */
+    private function siteUser(RoleTemplate $template): Authenticatable
+    {
+        $user = $this->hostUser(null);
+        resolve(UserAccess::class)->assignOnSite($user, Site::query()->firstOrFail(), $template->value);
+
+        return $user;
     }
 
     /** A host account the host lets into its panel with its own role, holding the given Capell templates. */

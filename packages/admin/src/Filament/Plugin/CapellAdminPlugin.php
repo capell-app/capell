@@ -39,6 +39,7 @@ use Capell\Admin\Http\Middleware\SetAdminLocale;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Embedded\CapellScreen;
+use Capell\Admin\Support\Embedded\EmbeddedSiteScope;
 use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Loader\SiteLoader;
@@ -87,6 +88,7 @@ use Override;
 use ReflectionClass;
 use ReflectionProperty;
 use Throwable;
+use UnitEnum;
 
 class CapellAdminPlugin implements Plugin
 {
@@ -97,7 +99,7 @@ class CapellAdminPlugin implements Plugin
 
     protected bool $embedded = false;
 
-    protected ?string $embeddedNavigationGroup = null;
+    protected string|UnitEnum|null $embeddedNavigationGroup = null;
 
     public static function make(): static
     {
@@ -139,9 +141,10 @@ class CapellAdminPlugin implements Plugin
      * Add Capell's screens to a panel the host already runs, leaving the panel's brand, sign-in,
      * dashboard, navigation layout, theme and other screens as the host set them. Capell's screens
      * are listed under one navigation group, and access comes from Capell's own role store, so the
-     * install must run in embedded mode (`CAPELL_PANEL_MODE=embedded`).
+     * install must run in embedded mode (`CAPELL_PANEL_MODE=embedded`). The group may be the host's
+     * own navigation group enum.
      */
-    public function embedded(?string $navigationGroup = null): static
+    public function embedded(string|UnitEnum|null $navigationGroup = null): static
     {
         $this->embedded = true;
         $this->embeddedNavigationGroup = $navigationGroup;
@@ -154,8 +157,12 @@ class CapellAdminPlugin implements Plugin
         return $this->embedded;
     }
 
-    public function getEmbeddedNavigationGroup(): string
+    public function getEmbeddedNavigationGroup(): string|UnitEnum
     {
+        if ($this->embeddedNavigationGroup instanceof UnitEnum) {
+            return $this->embeddedNavigationGroup;
+        }
+
         if (is_string($this->embeddedNavigationGroup) && trim($this->embeddedNavigationGroup) !== '') {
             return $this->embeddedNavigationGroup;
         }
@@ -510,8 +517,8 @@ class CapellAdminPlugin implements Plugin
 
         resolve(AdminRuntimeActivator::class)->prepare();
 
-        // Site scope, lockdown, locale and profiling, on Capell's own screens only. Persistent, so
-        // Livewire updates from a Capell screen keep the site scope they were rendered with.
+        // Site scope, lockdown, locale and profiling, on Capell's own screens only. Persistent, so a
+        // lockdown also stops Livewire updates from a Capell screen rendered before it began.
         $panel->authMiddleware([RunOnCapellScreens::class], isPersistent: true);
         $panel->authenticatedRoutes(TransferDownloadEnum::registerPanelRoutes(...));
 
@@ -654,7 +661,7 @@ class CapellAdminPlugin implements Plugin
     /**
      * @param  Closure(): (class-string<resource>|class-string<FilamentPage>|null)  $target
      */
-    private function embeddedNavigationItem(string $key, Closure $target, int $sort, string $group): NavigationItem
+    private function embeddedNavigationItem(string $key, Closure $target, int $sort, string|UnitEnum $group): NavigationItem
     {
         return NavigationItem::make(static fn (): string|Htmlable => ($class = $target()) === null ? '' : $class::getNavigationLabel())
             ->key(EmbeddedNavigationManager::ITEM_KEY_PREFIX . $key)
@@ -664,7 +671,8 @@ class CapellAdminPlugin implements Plugin
             ->activeIcon(static fn (): mixed => ($class = $target()) === null ? null : $class::getActiveNavigationIcon())
             ->isActiveWhen(static fn (): bool => ($class = $target()) !== null && original_request()->routeIs($class::getNavigationItemActiveRoutePattern()))
             ->url(static fn (): ?string => ($class = $target()) === null ? null : $class::getNavigationUrl())
-            ->visible(static fn (): bool => ($class = $target()) !== null && $class::canAccess());
+            // Host screens set no site scope, so a person given a template on one site is checked in that site.
+            ->visible(static fn (): bool => ($class = $target()) !== null && EmbeddedSiteScope::run(static fn (): bool => $class::canAccess()));
     }
 
     private function registeredOn(Panel $panel): self
