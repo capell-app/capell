@@ -28,7 +28,11 @@ enum UserAccountStatus: string
 
     public function label(): string
     {
-        return (string) __('capell-admin::users_list.status.' . $this->value);
+        return match ($this) {
+            self::Invited => (string) __('capell-admin::users_list.status.invited'),
+            self::Active => (string) __('capell-admin::users_list.status.active'),
+            self::NoAdminAccess => (string) __('capell-admin::users_list.status.no_admin_access'),
+        };
     }
 
     public function color(): string
