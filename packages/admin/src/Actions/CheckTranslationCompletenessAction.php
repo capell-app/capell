@@ -191,10 +191,8 @@ class CheckTranslationCompletenessAction
 
             $transVal = $translatedJson[$subKey] ?? '';
             if (is_array($subSubKeys)) {
-                /** @var array<string, array<int, string>|null> $nestedKeys */
-                $nestedKeys = array_fill_keys($subSubKeys, null);
-
-                [$jsonFilled, $jsonTotal] = $this->calculateCompleteness($defVal, $transVal, $nestedKeys);
+                // Deeper fields, such as meta.editor.preset, nest again in either key shape.
+                [$jsonFilled, $jsonTotal] = $this->calculateNestedJsonCompleteness(is_array($defVal) || is_string($defVal) ? $defVal : null, is_array($transVal) || is_string($transVal) ? $transVal : null, $subSubKeys);
                 $filled += $jsonFilled;
                 $total += $jsonTotal;
             } else {
