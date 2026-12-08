@@ -10,7 +10,7 @@ The required steps are: start from Pages, choose the page context, add the title
 
 ## Start from guided setup
 
-On a new site that nobody has set up yet, Capell offers **Set up your site**. Choose the kind of business, name the site and Capell creates the starting pages for you to edit.
+On a new site that nobody has set up yet, Capell offers **Set up your site**. Say what the site is for, name the site and Capell creates the starting pages for you to edit.
 
 ![The guided setup page](../images/generated/admin/action-guided-setup.png)
 
