@@ -260,14 +260,15 @@ it('ignores a save event belonging to another page', function (): void {
         ->and($component->readiness)->toBe($readiness);
 });
 
-it('shows an unknown publication date honestly for an immediately published or expired page', function (bool $expired): void {
+it('leaves out the Last published row when no publication date was recorded', function (bool $expired): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create([
         'visible_from' => null,
         'visible_until' => $expired ? now()->subDay() : null,
     ]);
     $panel = panelFor($page)
-        ->assertSee('Date not recorded')
+        ->assertDontSee('Last published')
+        ->assertDontSee('Date not recorded')
         ->assertDontSee('Not published yet');
 
     expect($panel->instance()->viewData->publishedAt)->toBeNull()
@@ -308,6 +309,7 @@ it('retains the recorded publication date for a dated live page', function (): v
     $page = Page::factory()->create(['visible_from' => $publishedAt, 'visible_until' => null]);
 
     panelFor($page)
+        ->assertSee('Last published')
         ->assertSee($publishedAt->translatedFormat('j M Y, H:i'))
         ->assertDontSee('Date not recorded')
         ->assertDontSee('Not published yet');

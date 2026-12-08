@@ -40,3 +40,4 @@ scripts/check-phpstan-baseline-growth.sh
 scripts/php-modernization-skill.sh
 .github/workflows/code-quality-and-styling.yml
 tests/Shell/rector-changed-scope-parity.sh
+tests/Shell/rector-changed-untracked.sh

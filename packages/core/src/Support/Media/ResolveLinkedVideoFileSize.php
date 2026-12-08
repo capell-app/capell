@@ -11,10 +11,9 @@ use Capell\Core\Models\Media;
 /**
  * Finds the byte size of a video file link when the file is served from this
  * application's public directory. Remote links and files served by a route
- * stay unknown (null). Applications that serve linked videos another way can
- * bind their own subclass in the container.
+ * stay unknown (null).
  */
-class ResolveLinkedVideoFileSize
+final class ResolveLinkedVideoFileSize
 {
     public function forMedia(Media $media): ?int
     {

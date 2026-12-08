@@ -34,7 +34,7 @@ final class AdminUserPreferenceStore
             return $default;
         }
 
-        $raw = DB::table(self::table())
+        $raw = DB::table(TableName::resolve('capell_admin_user_preferences'))
             ->where('user_id', (string) $user->getAuthIdentifier())
             ->where('key', $key)
             ->value('value');
@@ -58,7 +58,7 @@ final class AdminUserPreferenceStore
 
         $now = now();
 
-        DB::table(self::table())->upsert(
+        DB::table(TableName::resolve('capell_admin_user_preferences'))->upsert(
             [[
                 'user_id' => (string) $user->getAuthIdentifier(),
                 'key' => $key,

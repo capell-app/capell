@@ -33,12 +33,32 @@ it('prepends the shared import action before create and add actions on content r
         ->and(resourceHeaderActionNamesForImportHeaderActionTest($actions)[1] ?? null)->toBe($nextAction);
 })->with([
     'pages' => [ListPages::class, 'getActions', 'create'],
-    'sites' => [ListSites::class, 'getActions', 'create'],
     'layouts' => [ListLayouts::class, 'getActions', 'create'],
     'blueprints' => [ManageBlueprints::class, 'getActions', 'create'],
     'themes' => [ManageThemes::class, 'getActions', 'installMarketplaceTheme'],
     'page urls' => [ManagePageUrls::class, 'getActions', 'create'],
-    'languages' => [ManageLanguages::class, 'getActions', 'create'],
+]);
+
+it('keeps import and export translations behind one More actions menu on Sites and Languages', function (string $pageClass, array $expectedInMenu): void {
+    $actions = resourceHeaderActionsForImportHeaderActionTest($pageClass, 'getActions');
+    $primary = $actions[0] ?? null;
+    $menu = $actions[1] ?? null;
+
+    expect($actions)->toHaveCount(2)
+        ->and($primary)->toBeInstanceOf(Action::class)
+        ->and($menu)->toBeInstanceOf(ActionGroup::class);
+
+    throw_unless($primary instanceof Action && $menu instanceof ActionGroup, RuntimeException::class, 'Expected a primary action and a More actions menu.');
+
+    expect((string) $primary->getName())->toBe('create')
+        ->and($menu->getLabel())->toBe(__('capell-admin::list_kit.more_actions'));
+
+    foreach ($expectedInMenu as $name) {
+        expect($menu->getFlatActions())->toHaveKey($name);
+    }
+})->with([
+    'sites' => [ListSites::class, ['migrationAssistantRequired']],
+    'languages' => [ManageLanguages::class, ['migrationAssistantRequired', 'export-translations']],
 ]);
 
 it('offers no import on the media library, which has no importer', function (): void {

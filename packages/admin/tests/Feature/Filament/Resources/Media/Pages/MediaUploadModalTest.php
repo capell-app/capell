@@ -2,14 +2,12 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Actions\Media\CreateExternalVideoMediaAction;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
-use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -28,11 +26,6 @@ beforeEach(function (): void {
     config()->set('capell.media.model', CapellMedia::class);
     config()->set('media-library.media_model', CapellMedia::class);
 });
-
-function workbenchFileVideo(Site $site, string $url = '/videos/capell-tour.mp4'): CapellMedia
-{
-    return CreateExternalVideoMediaAction::run($site, 'Capell tour', expectPresent(ExternalVideoUrl::parse($url)));
-}
 
 it('offers one upload action and no separate video or import action', function (): void {
     Site::factory()->createOne();

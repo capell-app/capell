@@ -8,6 +8,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\AppliesNameSearchRelevanceToTable;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\HasSiteTableFilterTabs;
 use Capell\Admin\Filament\Concerns\Validate\LayoutValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
@@ -23,6 +24,7 @@ class ListLayouts extends ListRecords implements ValidatesDelete
 {
     use AppliesNameSearchRelevanceToTable;
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
     use HasSiteTableFilterTabs;
     use LayoutValidation;
 

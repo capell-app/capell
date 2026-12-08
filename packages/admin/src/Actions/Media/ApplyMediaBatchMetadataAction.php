@@ -50,11 +50,8 @@ final class ApplyMediaBatchMetadataAction
                 continue;
             }
 
-            $translation = Translation::query()->firstOrNew([
-                'language_id' => $languageId,
-                'translatable_type' => $media->getMorphClass(),
-                'translatable_id' => $media->getKey(),
-            ]);
+            /** @var Translation $translation */
+            $translation = $media->translations()->firstOrNew(['language_id' => $languageId]);
             $meta = is_array($translation->meta) ? $translation->meta : [];
 
             if ($alt !== null && $media->isImage()) {

@@ -137,7 +137,7 @@
             </div>
 
             <p class="truncate border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-white/10 dark:text-gray-400">
-                {{ __('capell-admin::media.used_in') }}:
+                {{ __('capell-admin::media.attached_to') }}:
                 @if ($card['ownerUrl'] !== null)
                     <a
                         href="{{ $card['ownerUrl'] }}"

@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'more_actions' => 'More actions',
+    'fix_it' => 'Fix it',
+    'health' => [
+        'failing' => 'Failing',
+        'warnings' => 'Needs attention',
+        'passing' => 'Passing',
+        'passing_heading' => 'Passing checks',
+        'all_passing' => 'Every check is passing.',
+    ],
+];

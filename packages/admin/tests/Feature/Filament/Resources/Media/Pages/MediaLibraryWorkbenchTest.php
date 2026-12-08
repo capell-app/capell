@@ -38,7 +38,7 @@ it('opens the media library as cards and remembers each person’s layout', func
         ->and(collect($component->instance()->getTable()->getColumnsLayout())->first())->toBeInstanceOf(LayoutView::class);
 
     // Cards show the file name as the title and the readable owner line.
-    $component->assertSee('campaign-hero.png')->assertSee(__('capell-admin::media.used_in'));
+    $component->assertSee('campaign-hero.png')->assertSee(__('capell-admin::media.attached_to'));
 
     $component->callTableAction('switch-layout')
         ->assertTableColumnExists('usage_count');

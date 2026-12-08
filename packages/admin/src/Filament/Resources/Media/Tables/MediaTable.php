@@ -48,7 +48,6 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Text;
@@ -195,11 +194,6 @@ class MediaTable implements TableConfigurator
                             ? (string) __('capell-admin::media_links.private_help')
                             : null),
                     self::replaceFileAction(),
-                    DeleteAction::make()
-                        ->disabled(fn (Media $record): bool => (int) $record->getAttribute('tracked_usage_count') > 0)
-                        ->tooltip(fn (Media $record): ?string => (int) $record->getAttribute('tracked_usage_count') > 0
-                            ? trans_choice('capell-admin::media.delete_in_use', (int) $record->getAttribute('tracked_usage_count'), ['count' => (int) $record->getAttribute('tracked_usage_count')])
-                            : null),
                 ])
                     ->label(__('capell-admin::media.more_actions'))
                     ->iconButton()
@@ -299,7 +293,7 @@ class MediaTable implements TableConfigurator
             'typeLabel' => MediaDisplay::typeLabel($media),
             'sizeLabel' => $size === null ? self::UnknownSize : Number::fileSize($size),
             'sizeTooltip' => $size === null ? (string) __('capell-admin::media.size_unknown_linked') : null,
-            'usageLabel' => $usage === 0 ? self::noTrackedUsageLabel() : trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]),
+            'usageLabel' => $usage === 0 ? self::zeroUsageLabel($media) : trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]),
             'usageColor' => $usage === 0 ? 'warning' : 'success',
             'healthLabel' => $healthIssue?->label(),
             'healthTooltip' => self::healthTooltip($media),
@@ -399,7 +393,7 @@ class MediaTable implements TableConfigurator
                 ->toggleable(isToggledHiddenByDefault: true)
                 ->alignCenter(),
             TextColumn::make('owner_label')
-                ->label(__('capell-admin::media.used_in'))
+                ->label(__('capell-admin::media.attached_to'))
                 ->getStateUsing(fn (Media $record): string => self::getOwnerLabel($record) ?? (string) __('capell-admin::media.not_attached'))
                 ->color(fn (Media $record): ?string => self::getOwnerLabel($record) === null ? 'gray' : null)
                 ->url(fn (Media $record): ?string => self::getOwnerUrl($record))
@@ -409,8 +403,8 @@ class MediaTable implements TableConfigurator
                 ->badge()
                 ->color(fn (int $state): string => $state === 0 ? 'warning' : ($state > 5 ? 'warning' : 'success'))
                 ->getStateUsing(fn (Media $record): int => (int) $record->getAttribute('tracked_usage_count'))
-                ->formatStateUsing(fn (int $state): string => $state === 0
-                    ? self::noTrackedUsageLabel()
+                ->formatStateUsing(fn (Media $record, int $state): string => $state === 0
+                    ? self::zeroUsageLabel($record)
                     : trans_choice('capell-admin::media.usage_count', $state, ['count' => $state]))
                 ->tooltip(fn (int $state): string => $state === 0
                     ? self::noTrackedUsageTooltip()
@@ -624,6 +618,18 @@ class MediaTable implements TableConfigurator
         return SiteAccess::current()->isGlobal()
             ? (string) __('capell-admin::media.not_used')
             : (string) __('capell-admin::media.not_used_accessible');
+    }
+
+    /** An item attached to a record is in use there, so say only that it is not used anywhere else. */
+    protected static function zeroUsageLabel(Media $media): string
+    {
+        if (self::getOwnerLabel($media) === null) {
+            return self::noTrackedUsageLabel();
+        }
+
+        return SiteAccess::current()->isGlobal()
+            ? (string) __('capell-admin::media.not_used_elsewhere')
+            : (string) __('capell-admin::media.not_used_elsewhere_accessible');
     }
 
     protected static function noTrackedUsageTooltip(): string

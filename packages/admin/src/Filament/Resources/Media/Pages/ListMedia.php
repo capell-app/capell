@@ -12,6 +12,7 @@ use Capell\Admin\Data\Media\MediaUploadFileData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\RemembersTableLayout;
 use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
@@ -41,6 +42,7 @@ use Throwable;
 
 class ListMedia extends ListRecords implements HasTableLayoutPreference
 {
+    use HasPrimaryHeaderAction;
     use RemembersTableLayout;
 
     #[Locked]
@@ -214,7 +216,9 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
         abort_unless(static::getResource()::canCreate(), 403);
         $mediaIds = [];
 
-        if ($this->hasUploadedFiles($data)) {
+        // Files were submitted when a batch was prepared, even if storing them
+        // left no paths; uploadFiles() then reports that instead of doing nothing.
+        if ($this->submissionBatchId !== null || $this->hasUploadedFiles($data)) {
             $this->uploadFiles($data);
             $batch = $this->uploadBatchId === null ? null : UploadSiteMediaAction::make()->outcome($this->uploadBatchId);
             foreach ($batch->files ?? [] as $file) {
