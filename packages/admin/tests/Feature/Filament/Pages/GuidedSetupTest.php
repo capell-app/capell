@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Actions\Publishing\PublishRecordAction;
+use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\GuidedSetup;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
@@ -35,14 +36,20 @@ use Filament\Actions\Action;
 use Filament\Notifications\Livewire\Notifications;
 use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
+use Illuminate\Contracts\Console\Kernel as ConsoleKernelContract;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Foundation\Console\ClosureCommand;
+use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Spatie\Permission\Contracts\Permission as PermissionContract;
+use Spatie\Permission\Models\Permission;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 uses(CreatesAdminUser::class);
@@ -842,4 +849,97 @@ it('closes the last step on Skip for now but keeps the restore task open on the 
     guidedSetupHistoryRow($home, (int) $this->authenticatedUser()->getKey(), rollback: true);
 
     expect(ResolveFirstRunStateAction::run($this->authenticatedUser())->isFirstRun)->toBeFalse();
+});
+
+it('shows the developer track screen, creates one private sample page and reaches the last step, leaving the business steps as they were', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+
+    Livewire::test(GuidedSetup::class)
+        ->assertSet('track', 'business')
+        ->assertSee(__('capell-admin::setup.step_business'))
+        ->assertDontSee(__('capell-admin::setup.developer_create_sample'))
+        ->set('track', 'developer')
+        ->assertSee(__('capell-admin::setup.developer_create_sample'))
+        ->assertSee('php artisan capell:doctor')
+        // The export command needs the site, so the line shown runs as copied.
+        ->assertSee('php artisan capell:site-spec-export ' . $site->getKey())
+        // Each copy button reads its command from the row, so no Blade directive reaches the browser unrendered.
+        ->assertDontSee('@js(', false)
+        ->assertSeeHtml("command: 'php artisan capell:doctor'")
+        ->assertSee('app/Filament/Configurators/Pages')
+        ->assertSee(GuidedSetup::DOCS_FRONTEND_URL)
+        ->assertDontSee(__('capell-admin::setup.step_business'))
+        ->call('createSamplePage')
+        ->assertSet('created', true)
+        ->assertSee(__('capell-admin::setup.try_it_edit_title', ['page' => 'Sample page']));
+
+    $written = guidedSetupWrittenPages($site->refresh());
+
+    expect($written)->toHaveCount(1)
+        ->and($written[0]->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
+        ->and(data_get($site->meta, 'guided_setup.try_it_page_uuid'))->toBe((string) $written[0]->uuid);
+});
+
+it('opens on the developer track when the install chose it', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    $meta = $site->meta;
+    data_set($meta, 'guided_setup.fresh_install_at.track', 'developer');
+    $site->forceFill(['meta' => $meta])->save();
+
+    Livewire::test(GuidedSetup::class)->assertSet('track', 'developer')->assertSee(__('capell-admin::setup.developer_create_sample'));
+});
+
+it('offers the site import command once the optional site importer registers it', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+    $import = 'php artisan ' . GuidedSetup::IMPORT_SITE_COMMAND . ' https://example.com --plan';
+
+    Livewire::test(GuidedSetup::class)->set('track', 'developer')->assertDontSee($import);
+
+    // The importer is detected by its command alone, so Core never has to name the optional package.
+    $kernel = resolve(ConsoleKernelContract::class);
+    throw_unless($kernel instanceof ConsoleKernel, LogicException::class, 'Expected the framework console kernel.');
+    $kernel->registerCommand(new ClosureCommand(GuidedSetup::IMPORT_SITE_COMMAND . ' {url} {--plan}', static fn (): int => 0));
+
+    Livewire::test(GuidedSetup::class)->set('track', 'developer')->assertSee($import);
+});
+
+it('shows only developer commands that exist, so a renamed command fails here', function (): void {
+    $registered = array_keys(Artisan::all());
+
+    foreach (GuidedSetup::DEVELOPER_COMMANDS as $command) {
+        expect($registered)->toContain(explode(' ', $command)[0]);
+    }
+});
+
+it('offers restoring a version only to a person who may restore versions, on the setup page and the dashboard', function (): void {
+    $this->actingAsAdmin();
+    $site = guidedSetupSite();
+    createGuidedSetupPages();
+    Livewire::test(GuidedSetup::class)->call('publishSite')->assertSet('sitePublished', true);
+    $home = $site->pages()->homePage()->firstOrFail();
+
+    // May set up the site and edit its pages, but not restore versions.
+    $editor = $this->createUserWithPermission(array_map(
+        static fn (string $name): PermissionContract => Permission::findOrCreate($name, 'web'),
+        ['ViewAny:Site', 'View:Site', 'Update:Site', 'ViewAny:Page', 'View:Page', 'Update:Page'],
+    ));
+    $editor->assignedSiteIds = collect([(int) $site->getKey()]);
+    $this->actingAs($editor);
+    guidedSetupHistoryRow($home, (int) $editor->getKey());
+
+    $html = Livewire::test(GuidedSetup::class)->html();
+    expect(tryItRowDone($html, 'edit'))->toBeTrue()
+        ->and($html)->toContain(__('capell-admin::setup.try_it_restore_not_allowed'))
+        ->and($html)->not->toContain('action=versionHistory')
+        ->and(collect(ResolveFirstRunStateAction::run($editor)->tasks)->pluck('key')->all())->not->toContain('restore');
+
+    $editor->givePermissionTo(Permission::findOrCreate(CapellPermission::RollbackPage->name(), 'web'));
+
+    $html = Livewire::test(GuidedSetup::class)->html();
+    expect($html)->toContain('action=versionHistory')
+        ->and($html)->not->toContain(__('capell-admin::setup.try_it_restore_not_allowed'))
+        ->and(collect(ResolveFirstRunStateAction::run($editor)->tasks)->pluck('key')->all())->toContain('restore');
 });
