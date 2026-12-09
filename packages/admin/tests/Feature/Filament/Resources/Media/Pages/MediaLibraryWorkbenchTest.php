@@ -5,12 +5,16 @@ declare(strict_types=1);
 use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Support\Preferences\AdminUserPreferenceStore;
+use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Enums\FiltersLayout;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -102,4 +106,55 @@ it("shows a person limited to one site only that site's cards", function (): voi
         ->assertCanNotSeeTableRecords([$otherMedia])
         ->assertSee('own-site-card.png')
         ->assertDontSee('other-site-card.png');
+});
+
+it('shows tiles with counts and each tile opens the list showing the files it counted', function (): void {
+    Cache::flush();
+    Livewire::withoutLazyLoading();
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    $site = Site::factory()->createOne();
+    $small = CapellMedia::factory()->model($site)->createOne(['collection_name' => 'uploads', 'size' => 2048]);
+    $large = CapellMedia::factory()->model($site)->createOne(['collection_name' => 'uploads', 'size' => 20 * 1024 * 1024]);
+
+    $html = Livewire::test(ListMedia::class)->assertSuccessful()->html();
+    $counts = RenderedListKitTiles::counts($html);
+
+    expect($counts[__('capell-admin::media.stats_total')])->toBe('2')
+        ->and($counts[__('capell-admin::media.stats_large')])->toBe('1');
+
+    Livewire::withQueryParams(RenderedListKitTiles::linkQuery($html, __('capell-admin::media.stats_large')))
+        ->test(ListMedia::class)
+        ->assertCanSeeTableRecords([$large])
+        ->assertCanNotSeeTableRecords([$small]);
+});
+
+it('sets alt text and rights credit on the selected media in one go', function (): void {
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    Language::factory()->english()->createOne();
+    $site = Site::factory()->createOne();
+    $image = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads']);
+    $untouched = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads']);
+
+    Livewire::test(ListMedia::class)
+        ->assertTableBulkActionExists('set-media-details')
+        ->callTableBulkAction('set-media-details', [$image], ['alt' => 'A red door', 'credit' => 'Capell Studio']);
+
+    $meta = Translation::query()->where('translatable_id', $image->getKey())->where('translatable_type', $image->getMorphClass())->value('meta');
+
+    expect($meta)->toMatchArray(['alt' => 'A red door', 'credit' => 'Capell Studio'])
+        ->and(Translation::query()->where('translatable_id', $untouched->getKey())->where('translatable_type', $untouched->getMorphClass())->exists())->toBeFalse();
+});
+
+it('opens a side panel with the details of a file from its row', function (): void {
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    $site = Site::factory()->createOne();
+    $media = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads', 'name' => 'Side panel hero', 'file_name' => 'side-panel-hero.png']);
+
+    Livewire::test(ListMedia::class)
+        ->mountTableAction('preview', $media)
+        ->assertSee('Side panel hero');
+
+    expect(view('capell-admin::filament.resources.media.preview', ['previewUrl' => null, 'name' => 'Side panel hero', 'details' => ['Size' => '1 KB']])->render())
+        ->toContain('Size')
+        ->toContain('1 KB');
 });

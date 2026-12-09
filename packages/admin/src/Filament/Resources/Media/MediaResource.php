@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Media;
 
 use BackedEnum;
+use Capell\Admin\Enums\MediaHealthIssueEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
+use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
+use Capell\Admin\Filament\ListKit\ListKitChart;
+use Capell\Admin\Filament\ListKit\ListKitTile;
 use Capell\Admin\Filament\Resources\Media\Pages\EditMedia;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Filament\Resources\Media\Tables\MediaTable;
@@ -17,11 +21,12 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Override;
 use Spatie\MediaLibrary\MediaCollections\Models\Media as SpatieMedia;
 use UnitEnum;
 
-class MediaResource extends SiteScopedResource
+class MediaResource extends SiteScopedResource implements DeclaresListKit
 {
     use HasConfiguredTable;
     use HasNavigationBadge;
@@ -49,6 +54,52 @@ class MediaResource extends SiteScopedResource
     {
         return SiteAccess::current()->scopeMedia(parent::getEloquentQuery())
             ->with(['model', 'translations.language']);
+    }
+
+    /**
+     * @return Builder<Model>
+     */
+    #[Override]
+    public static function listKitQuery(): Builder
+    {
+        $query = static::getEloquentQuery()->setEagerLoads([]);
+
+        return $query->whereNull($query->getModel()->qualifyColumn('deleted_at'));
+    }
+
+    /** @return list<ListKitTile> */
+    #[Override]
+    public static function listKitTiles(): array
+    {
+        return [
+            ListKitTile::make('total')
+                ->label(__('capell-admin::media.stats_total'))
+                ->icon('heroicon-o-photo'),
+            ListKitTile::make('unused')
+                ->label(__('capell-admin::media.stats_unused'))
+                ->icon('heroicon-o-eye-slash')
+                ->color('warning')
+                ->query(fn (Builder $query): Builder => MediaTable::applyTrackedUseFilterQuery($query, ['value' => 'unused']))
+                ->filters(['tracked_use' => ['value' => 'unused']]),
+            ListKitTile::make('needs_credit')
+                ->label(__('capell-admin::media.stats_needs_credit'))
+                ->icon('heroicon-o-identification')
+                ->color('danger')
+                ->query(fn (Builder $query): Builder => MediaTable::applyHealthFilterQuery($query, ['value' => MediaHealthIssueEnum::MissingRights->value]))
+                ->filters(['health' => ['value' => MediaHealthIssueEnum::MissingRights->value]]),
+            ListKitTile::make('large')
+                ->label(__('capell-admin::media.stats_large'))
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('warning')
+                ->query(fn (Builder $query): Builder => MediaTable::applySizeFilterQuery($query, ['value' => 'large']))
+                ->filters(['size_band' => ['value' => 'large']]),
+        ];
+    }
+
+    #[Override]
+    public static function listKitChart(): ?ListKitChart
+    {
+        return null;
     }
 
     /**
