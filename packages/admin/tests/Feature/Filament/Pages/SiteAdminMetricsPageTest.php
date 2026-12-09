@@ -165,3 +165,9 @@ it('explains what will appear and when instead of rendering a blank page when th
         ->assertSee(__('capell-admin::metrics.empty_heading'))
         ->assertSee(__('capell-admin::metrics.empty_description'));
 });
+
+it('tells the reader the figures are collected daily by the scheduler', function (): void {
+    expect(resolve(SiteAdminMetricsPage::class)->getSubheading())
+        ->toContain('once a day')
+        ->toContain('scheduler');
+});

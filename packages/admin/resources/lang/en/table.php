@@ -39,7 +39,7 @@ return [
     'http_status' => 'HTTP status',
     'id' => 'ID',
     'image' => 'Image',
-    'is_manual' => 'Source',
+    'is_manual' => 'Origin',
     'items' => 'Items',
     'key' => 'Key',
     'language' => 'Language',

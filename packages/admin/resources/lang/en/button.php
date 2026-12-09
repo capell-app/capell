@@ -55,7 +55,7 @@ return [
     'done' => 'Done',
     'edit' => 'Edit',
     'edit_layout' => 'Edit layout',
-    'edit_blueprint' => 'Edit page type',
+    'edit_blueprint' => 'Edit blueprint',
     'edit_theme' => 'Edit theme',
     'edit_page' => 'Edit page',
     'edit_site' => 'Edit site',
