@@ -18,15 +18,24 @@ class SyncPermissionsCommand extends Command
 
     public function handle(): int
     {
-        resolve(AdminRuntimeActivator::class)->activate();
-
-        $mode = match (strtolower((string) $this->option('mode'))) {
+        $requested = strtolower(trim((string) $this->option('mode')));
+        $modes = [
+            'install' => PermissionSyncMode::Install,
             'upgrade' => PermissionSyncMode::Upgrade,
             'extension' => PermissionSyncMode::Extension,
-            default => PermissionSyncMode::Install,
-        };
+        ];
 
-        SyncCapellPermissionsAction::run($mode);
+        // An unknown mode is refused rather than read as install: install also grants the default roles, so a mistyped
+        // extension sync would hand permissions to roles other than the super admin.
+        if (! array_key_exists($requested, $modes)) {
+            $this->error(sprintf('Unknown --mode "%s". Use one of: %s.', $requested, implode(', ', array_keys($modes))));
+
+            return static::FAILURE;
+        }
+
+        resolve(AdminRuntimeActivator::class)->activate();
+
+        SyncCapellPermissionsAction::run($modes[$requested]);
 
         $this->info('Capell admin permissions synced.');
 

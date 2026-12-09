@@ -54,3 +54,15 @@ it('keeps the extension installed and names the recovery command when its permis
     expect($processes->commands())->toHaveCount(1)
         ->and(CapellCore::isPackageInstalled('vendor/fixture-admin-extension'))->toBeTrue();
 });
+
+it('refuses an unknown sync mode instead of running an install sync that grants the default roles', function (): void {
+    // Bug caught: a typo such as --mode=extention fell back to install mode, which also grants permissions to the
+    // default roles, so a super-admin-only sync could hand an editor new access.
+    $editor = Role::findOrCreate('editor', 'web');
+
+    artisanCommand('capell:admin-sync-permissions', ['--mode' => 'extention'])
+        ->expectsOutputToContain('Use one of: install, upgrade, extension.')
+        ->assertFailed();
+
+    expect($editor->permissions()->count())->toBe(0);
+});
