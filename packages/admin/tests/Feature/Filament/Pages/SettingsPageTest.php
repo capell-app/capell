@@ -498,7 +498,9 @@ it('lists pinned dashboard widgets as fixed at the top, not draggable, and keeps
     Permission::findOrCreate('View:SettingsPage', 'web');
     test()->actingAsAdmin();
     test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
-    $orderBefore = AdminSettings::instance()->widget_order['account'] ?? null;
+    $settings = AdminSettings::instance();
+    $settings->widget_order = array_replace($settings->widget_order, ['account' => 7]);
+    $settings->save();
 
     $page = Livewire::test(SettingsPage::class)
         ->assertSuccessful()
@@ -518,5 +520,5 @@ it('lists pinned dashboard widgets as fixed at the top, not draggable, and keeps
     $saved = AdminSettings::instance()->refresh();
 
     expect($saved->enabled_widgets['account'])->toBeFalse()
-        ->and($saved->widget_order['account'] ?? null)->toBe($orderBefore);
+        ->and($saved->widget_order)->toHaveKey('account', 7);
 });
