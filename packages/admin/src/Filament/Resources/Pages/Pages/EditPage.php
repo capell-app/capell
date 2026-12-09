@@ -1343,6 +1343,15 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
+     * Whether the form gives the page a new parent or a new slug, which rewrites the address of every
+     * page beneath it.
+     */
+    private function saveChangesAddresses(): bool
+    {
+        return PageReviewGuard::formChangesAddress($this->record, is_array($this->data) ? $this->data : []);
+    }
+
+    /**
      * Refuses, with a message, a save that would write a page visitors see for
      * someone whose changes go to review, or a staged copy that can no longer
      * change (it is in review, approved or published).
@@ -1354,6 +1363,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 ->warning()
                 ->title(__('capell-admin::message.page_changes_need_review'))
                 ->body(__('capell-admin::message.page_changes_need_review_body'))
+                ->persistent()
+                ->send();
+
+            return true;
+        }
+
+        if ($this->saveChangesAddresses() && PageReviewGuard::requiresReviewIncludingDescendants($this->currentUser(), $this->record)) {
+            Notification::make('page-address-needs-review')
+                ->warning()
+                ->title(__('capell-admin::message.page_address_needs_review'))
+                ->body(__('capell-admin::message.page_address_needs_review_body'))
                 ->persistent()
                 ->send();
 

@@ -183,3 +183,15 @@ it('reuses public link lookups across all five media table callbacks for several
         app()->instance('request', $previousRequest);
     }
 });
+
+it('lists media collections in words while still filtering on the stored name', function (): void {
+    $owner = Site::factory()->createOne();
+    $media = CapellMedia::factory()->model($owner)->createOne(['collection_name' => 'hero_images']);
+
+    $component = Livewire::test(ListMedia::class);
+    $options = $component->instance()->getTable()->getFilter('collection_name')->getOptions();
+
+    expect($options)->toHaveKey('hero_images', 'Hero Images');
+
+    $component->filterTable('collection_name', 'hero_images')->assertCanSeeTableRecords([$media]);
+});

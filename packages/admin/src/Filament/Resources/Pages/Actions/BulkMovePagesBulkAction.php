@@ -130,6 +130,7 @@ class BulkMovePagesBulkAction extends BulkAction
                         'cycle' => __('capell-admin::page_moves.reasons.cycle'),
                         'unauthorized' => __('capell-admin::page_moves.reasons.unauthorized'),
                         'target_parent_denied' => __('capell-admin::page_moves.reasons.target_parent_denied'),
+                        'needs_review' => __('capell-admin::page_moves.reasons.needs_review'),
                         default => __('capell-admin::page_moves.reasons.unavailable'),
                     },
                 ]);

@@ -6,9 +6,13 @@ namespace Capell\Core\Support\Publishing;
 
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Whether someone's changes to a page must go to review instead of onto the page.
@@ -57,6 +61,140 @@ final class PageReviewGuard
         }
 
         return ! $actor instanceof Authenticatable || ! PublishAbility::allows($actor, $record);
+    }
+
+    /**
+     * Whether the record, or any page beneath it that visitors see, needs review for this person.
+     *
+     * Deleting a page deletes everything beneath it, and moving or renaming it rewrites the web
+     * addresses of everything beneath it, so a never-published parent does not make that safe while
+     * a live child sits under it.
+     *
+     * Cheap on purpose, because the Pages list asks it for every row: someone who may publish the
+     * page itself is taken to be able to publish what sits beneath it, and anyone else costs one
+     * existence query for a page that is, or will be, visible.
+     */
+    public static function requiresReviewIncludingDescendants(?Authenticatable $actor, Model $record): bool
+    {
+        if (self::requiresReview($actor, $record)) {
+            return true;
+        }
+
+        if (! $record instanceof Publishable || self::handler() === null || ! method_exists($record, 'descendants')) {
+            return false;
+        }
+
+        if ($actor instanceof Authenticatable && PublishAbility::allows($actor, $record)) {
+            return false;
+        }
+
+        $descendants = $record->descendants();
+
+        if (! $descendants instanceof Builder && ! $descendants instanceof Relation) {
+            return false;
+        }
+
+        // A draft is a far-future placeholder (see PublishSentinel); everything else is, or will be, visible.
+        $draftBoundary = CarbonImmutable::now()->addYears(PublishSentinel::DRAFT_BOUNDARY_YEARS);
+
+        return $descendants
+            ->where(fn (Builder $query): Builder => $query->whereNull('visible_from')->orWhere('visible_from', '<=', $draftBoundary))
+            ->exists();
+    }
+
+    /**
+     * Whether restoring an earlier version of the page would put it live again, or give it a slug or
+     * parent that would carry the live pages beneath it with it, for someone whose changes need review.
+     * A version restore writes the snapshot with model events off, so it never meets the checks on
+     * those events and has to ask here instead.
+     *
+     * @param  array<string, mixed>  $state  the serialised page state being restored
+     */
+    public static function restoreNeedsReview(?Authenticatable $actor, Model $page, array $state): bool
+    {
+        if (! $actor instanceof Authenticatable || ! $page instanceof Publishable || self::handler() === null) {
+            return false;
+        }
+
+        $attributes = (array) ($state['attributes'] ?? []);
+
+        // The version's own dates decide whether the page is visible once it is restored.
+        $restored = clone $page;
+        $restored->forceFill([
+            'visible_from' => $attributes['visible_from'] ?? null,
+            'visible_until' => $attributes['visible_until'] ?? null,
+        ]);
+
+        if (self::requiresReview($actor, $restored)) {
+            return true;
+        }
+
+        return self::restoreChangesAddress($page, $state) && self::requiresReviewIncludingDescendants($actor, $page);
+    }
+
+    /**
+     * Whether a page form's data gives the page a new parent or a new slug, either of which rewrites the
+     * address of every page beneath it.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function formChangesAddress(Model $page, array $data): bool
+    {
+        if ((int) ($data['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+            return true;
+        }
+
+        if (! method_exists($page, 'translations')) {
+            return false;
+        }
+
+        $stored = $page->translations()->get()->keyBy(fn (Model $translation): int => (int) $translation->getKey());
+
+        return array_any((array) ($data['translations'] ?? []), function (mixed $translation) use ($stored): bool {
+            $existing = $stored->get((int) data_get($translation, 'id'));
+
+            return $existing instanceof Model && data_get($translation, 'meta.slug') !== $existing->getAttribute('slug');
+        });
+    }
+
+    /**
+     * Refuses a version restore that {@see self::restoreNeedsReview()} says needs review.
+     *
+     * @param  array<string, mixed>  $state
+     *
+     * @throws AuthorizationException
+     */
+    public static function refuseUnreviewedRestore(Model $page, array $state): void
+    {
+        if (self::restoreNeedsReview(auth()->user(), $page, $state)) {
+            throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
+        }
+    }
+
+    /**
+     * Refuses a change that would rewrite the address of, or delete, a page visitors see when
+     * the signed-in person's changes need review. It is the one check the page policy, the
+     * editor and the models all share, so a route that reaches the write by another way is
+     * still refused. Writes with nobody signed in (the console, queued jobs, imports) are not
+     * a person's changes and carry on.
+     *
+     * @throws AuthorizationException
+     */
+    public static function refuseUnreviewedChange(Model $page, bool $includingDescendants = true): void
+    {
+        $actor = auth()->user();
+
+        if (! $actor instanceof Authenticatable) {
+            return;
+        }
+
+        $needsReview = $includingDescendants
+            ? self::requiresReviewIncludingDescendants($actor, $page)
+            : self::requiresReview($actor, $page);
+
+        if ($needsReview) {
+            throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
+        }
     }
 
     /**
@@ -123,6 +261,28 @@ final class PageReviewGuard
         }
 
         return $handler->runForRecordKey($modelClass, $key, $callback);
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private static function restoreChangesAddress(Model $page, array $state): bool
+    {
+        $attributes = (array) ($state['attributes'] ?? []);
+
+        if ((int) ($attributes['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+            return true;
+        }
+
+        if (! method_exists($page, 'translations')) {
+            return false;
+        }
+
+        $current = $page->translations()->get()->mapWithKeys(
+            fn (Model $translation): array => [(int) $translation->getAttribute('language_id') => $translation->getAttribute('slug')],
+        );
+
+        return array_any((array) ($state['translations'] ?? []), fn ($data): bool => data_get($data, 'meta.slug') !== $current->get((int) data_get($data, 'language_id')));
     }
 
     /**

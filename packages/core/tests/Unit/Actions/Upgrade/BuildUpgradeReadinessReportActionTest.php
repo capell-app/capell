@@ -124,7 +124,10 @@ it('warns when a package still runs a registered legacy manifest upgrade command
 
     $report = BuildUpgradeReadinessReportAction::run();
 
-    expect(implode("\n", $report->warnings))->toContain('still uses legacy manifest upgrade command "test:upgrade"');
+    expect(implode("\n", $report->warnings))
+        ->toContain('package still uses an older update step')
+        ->not->toContain('test:upgrade')
+        ->not->toContain('UpgradeStepContract');
 });
 
 it('blocks queued upgrades when operation tables are missing', function (): void {

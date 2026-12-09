@@ -40,6 +40,9 @@ use Throwable;
 
 class ContentBuilder extends Builder
 {
+    /** @var list<string> Keys of the built-in templates, which a stored template must not take. */
+    public const array DEFAULT_TEMPLATE_KEYS = ['content_section', 'content_stack'];
+
     /**
      * @var array<string, array{label: string, blocks: list<array{type: string, data?: array<string, mixed>}|array<string, mixed>>}>|Closure|null
      */

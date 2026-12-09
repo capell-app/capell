@@ -1213,3 +1213,10 @@ it('recovers staging even when the failure journal cannot be written', function 
     UploadSiteMediaAction::make()->retry($id);
     expect(CapellMedia::query()->count())->toBe(3);
 });
+
+// Catches: the owner lookup passing a null model_type to class_exists(), which is a TypeError, for a Media that is
+// not stored yet (the column is not nullable, so no saved row can hit it) - the admin surface coverage test builds
+// exactly that (CAP-5115).
+it('returns no owner url for a media record that has no owner type', function (): void {
+    expect(MediaTable::getOwnerUrl(new CapellMedia))->toBeNull();
+});

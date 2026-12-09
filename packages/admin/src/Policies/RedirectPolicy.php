@@ -8,6 +8,7 @@ use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
@@ -166,14 +167,27 @@ class RedirectPolicy
      */
     private function ownerAllows(User $user, PageUrl $record, string $ability): ?bool
     {
-        if ($record->isRedirect() || $record->pageable_type === null || $record->pageable_id === null) {
+        if ($record->pageable_type === null || $record->pageable_id === null) {
             return null;
         }
 
         $record->loadMissing('pageable');
         $owner = $record->pageable;
 
+        if ($record->isRedirect()) {
+            // An automatic redirect of a live page can be turned into one of its addresses by changing its
+            // type or url, so it is guarded like the page's own addresses; otherwise it stays under the
+            // redirect permissions.
+            return $ability !== 'view' && $owner instanceof Model && PageReviewGuard::requiresReview($user, $owner) ? false : null;
+        }
+
         if (! $owner instanceof Model) {
+            return false;
+        }
+
+        // Changing a live page's own web address changes what visitors reach, which needs review for
+        // someone who cannot publish it (see PageReviewGuard). Reading it stays open.
+        if ($ability !== 'view' && PageReviewGuard::requiresReview($user, $owner)) {
             return false;
         }
 
@@ -187,6 +201,7 @@ class RedirectPolicy
     private function canPointAt(User $user, Model $target): bool
     {
         return SiteAccess::forActor($user)->canUseRecord($target)
+            && ! PageReviewGuard::requiresReview($user, $target)
             && Gate::forUser($user)->check('update', $target);
     }
 

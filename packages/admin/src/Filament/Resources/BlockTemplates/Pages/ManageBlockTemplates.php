@@ -30,7 +30,11 @@ final class ManageBlockTemplates extends ManageRecords
     protected function getActions(): array
     {
         return [
-            CreateAction::make(),
+            CreateAction::make()
+                ->mutateDataUsing(fn (array $data): array => [
+                    ...$data,
+                    'key' => BlockTemplateResource::uniqueKeyFor((string) ($data['name'] ?? '')),
+                ]),
         ];
     }
 }

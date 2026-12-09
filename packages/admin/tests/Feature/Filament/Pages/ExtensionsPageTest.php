@@ -2248,6 +2248,22 @@ it('does not display an urgent health badge for an advisory without an action', 
         ->and($html)->not->toContain('data-extension-attention');
 });
 
+it('shows an extension row group in plain words with capitals for acronyms', function (string $group, string $shown): void {
+    $html = view('capell-admin::filament.pages.extensions.extension-row', [
+        'record' => ['label' => 'Example', 'packageName' => 'vendor/example', 'version' => '1.0.0', 'installed' => true, 'productGroup' => $group],
+    ])->render();
+
+    expect(domElement(domXPath($html), '//*[@data-extension-row]')->textContent)
+        ->toContain($shown)
+        ->not->toContain($group)
+        ->not->toContain('Capell Ai');
+})->with([
+    'ai' => ['capell-ai', 'AI'],
+    'seo' => ['Capell Search & Seo', 'Search & SEO'],
+    'crm' => ['Capell Engagement & Crm', 'Engagement & CRM'],
+    'plain' => ['Capell Publishing', 'Publishing'],
+]);
+
 it('gives each extension row one status, most urgent first, and keeps updates separate from faults', function (array $record, string $status, bool $showsUpdate): void {
     $html = view('capell-admin::filament.pages.extensions.extension-row', [
         'record' => ['label' => 'Example', 'packageName' => 'vendor/example', 'version' => '1.0.0', ...$record],
@@ -2509,4 +2525,41 @@ it('groups the Extensions dashboard widgets into sections when customising it', 
     foreach ($layout['content'] as $item) {
         expect($order['extensions.health'])->toBeGreaterThan($order[$item['key']]);
     }
+});
+
+it('shows an installed extension card group in plain words in the heading and the tags', function (): void {
+    $html = view('capell-admin::filament.pages.extensions.extension-card', [
+        'record' => ['label' => 'Example', 'packageName' => 'vendor/example', 'version' => '1.0.0', 'installed' => true, 'productGroup' => 'Capell AI'],
+    ])->render();
+
+    expect(strip_tags($html))
+        ->toContain('AI')
+        ->not->toContain('Capell Ai')
+        ->not->toContain('Capell AI')
+        ->not->toContain('A I');
+});
+
+it('names product groups in plain words in the extensions filter and its indicator', function (): void {
+    grantExtensionsPageAccess();
+
+    $manifest = CapellManifestData::fromArray(capellManifestV3Array(
+        name: 'vendor/ai-helper',
+        surfaces: ['admin'],
+        overrides: ['displayName' => 'Helper', 'product' => ['group' => 'Capell AI', 'tier' => 'free', 'bundle' => 'ai']],
+    ), sys_get_temp_dir());
+    resolve(CapellPackageRegistry::class)->fill([$manifest->name => $manifest]);
+    CapellCore::registerManifestPackage($manifest);
+    CapellExtension::query()->create([
+        'composer_name' => 'vendor/ai-helper',
+        'name' => 'Helper',
+        'version' => '1.0.0',
+        'status' => ExtensionStatusEnum::Enabled,
+        'installed_at' => now(),
+    ]);
+
+    Livewire::test(InstalledExtensionsFilamentWidget::class)
+        ->filterTable('extension_filters', ['tag' => 'Capell AI'])
+        ->assertCanSeeTableRecords(['vendor/ai-helper'])
+        ->assertSee(__('capell-admin::filter.product_group') . ': AI')
+        ->assertSeeHtmlInOrder(['value="Capell AI"', '>', 'AI']);
 });

@@ -13,6 +13,21 @@ use Spatie\Activitylog\Models\Activity;
 
 final class DefaultActivityDecorator implements ActivityDecorator
 {
+    /**
+     * A plain-English label for a bare event word, or null when the text is something else.
+     */
+    public static function eventLabel(?string $event): ?string
+    {
+        $label = match (Str::lower(mb_trim((string) $event))) {
+            'created' => __('capell-admin::activity.statuses.created'),
+            'updated' => __('capell-admin::activity.statuses.updated'),
+            'deleted' => __('capell-admin::activity.statuses.deleted'),
+            default => null,
+        };
+
+        return is_string($label) ? $label : null;
+    }
+
     public function supports(Activity $activity): bool
     {
         return true;
@@ -34,7 +49,8 @@ final class DefaultActivityDecorator implements ActivityDecorator
     private function summary(Activity $activity): string
     {
         if (filled($activity->description)) {
-            return $activity->description;
+            // Many entries are logged with the bare event word as their description ("updated").
+            return self::eventLabel($activity->description) ?? $activity->description;
         }
 
         return __('capell-admin::generic.unknown');
@@ -48,11 +64,15 @@ final class DefaultActivityDecorator implements ActivityDecorator
             return __('capell-admin::activity.subject_missing');
         }
 
-        $title = $subject->getAttribute('name')
-            ?? $subject->getAttribute('title')
-            ?? $subject->getKey();
+        $type = Str::headline(class_basename($subject));
+        $title = $subject->getAttribute('name') ?? $subject->getAttribute('title');
 
-        return sprintf('%s #%s', class_basename($subject), $title);
+        // A name reads as "Language: French"; with no name the record number stands in ("Language #4").
+        if (is_string($title) && $title !== '') {
+            return sprintf('%s: %s', $type, $title);
+        }
+
+        return sprintf('%s #%s', $type, $subject->getKey());
     }
 
     private function subjectUrl(Activity $activity): ?string

@@ -306,6 +306,8 @@ return [
     'extension_migrations_failed' => 'The migrations did not finish',
     'extension_migrations_not_allowed' => 'This site does not allow server commands from the admin.',
     'page_changes_need_review' => 'Your changes were not saved to the page',
+    'page_address_needs_review' => 'The web address of pages beneath this page was not changed',
+    'page_address_needs_review_body' => 'Visitors see a page beneath this one, so a new slug or a new parent, which changes its address, needs review. Ask someone who can publish it.',
     'page_changes_need_review_body' => 'Visitors see this page, and changes to it need review. Use Save draft to keep them in a copy for review, or Submit for review to send them to a reviewer. The page stays as it is until a reviewer publishes them.',
     'staged_page_locked' => 'These changes can no longer be edited',
     'staged_page_locked_body' => 'They are in review, approved or published, so what the reviewer sees is what goes live. If they are sent back to you, you can edit them again.',

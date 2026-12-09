@@ -127,7 +127,6 @@ return [
     'custom_css' => 'Custom CSS',
     'custom_group' => 'Custom group',
     'dark_color' => 'Dark colour',
-    'dashboard_widget_description_missing' => 'No description provided for this widget.',
     'dashboard_widget_enabled' => 'Enabled',
     'dashboard_widget_grid' => 'Dashboard Filament widgets',
     'dashboard_widget_grid_helper' => 'Turn widgets on or off, and drag them into the order you want.',

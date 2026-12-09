@@ -18,6 +18,7 @@ use Capell\Core\Events\PageSaved;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\CapellCoreHelper;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -51,7 +52,20 @@ class PageObserver
      */
     public function updating(Page $page): void
     {
+        // A new parent rewrites the address of everything beneath the page; refuse before the row is written.
+        if ($page->isDirty('parent_id')) {
+            PageReviewGuard::refuseUnreviewedChange($page);
+        }
+
         ValidatePromotedPropertyValuesAction::run($page);
+    }
+
+    /**
+     * Deleting a page deletes everything beneath it, so it is refused while a page visitors see needs review.
+     */
+    public function deleting(Page $page): void
+    {
+        PageReviewGuard::refuseUnreviewedChange($page);
     }
 
     public function updated(Page $page): void
@@ -87,6 +101,8 @@ class PageObserver
 
     public function restoring(Page $page): void
     {
+        PageReviewGuard::refuseUnreviewedChange($page, includingDescendants: false);
+
         if (! $page->isPageRestoreCascadePrepared()) {
             AssertRestoredPagePropertyValuesAreUniqueAction::run($page);
             $this->restoreTrashedAncestors($page);

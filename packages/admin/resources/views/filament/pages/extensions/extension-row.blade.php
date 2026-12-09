@@ -18,9 +18,9 @@
         is_array($record['attentionReasons'] ?? null) ? $record['attentionReasons'] : [],
         fn (mixed $reason): bool => is_string($reason) && $reason !== '',
     ));
-    $productGroup = is_string($record['productGroup'] ?? null) && $record['productGroup'] !== ''
-        ? str($record['productGroup'])->replace(['-', '_'], ' ')->headline()->toString()
-        : null;
+    $productGroup = \Capell\Admin\Support\Extensions\ExtensionProductGroupLabel::for(
+        is_string($record['productGroup'] ?? null) ? $record['productGroup'] : null,
+    );
 
     // One status per row, most urgent first, so the list can be scanned top to
     // bottom. Updates are not a fault and get their own quieter badge.

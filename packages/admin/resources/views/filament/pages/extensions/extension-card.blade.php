@@ -71,7 +71,7 @@
         $categoryLabels = is_array($record['category_labels'] ?? null) ? $record['category_labels'] : [];
         $capabilityLabels = is_array($record['capability_labels'] ?? null) ? $record['capability_labels'] : [];
         $allTags = [...$stateLabels, ...$categoryLabels, ...$capabilityLabels];
-        $visibleTags = array_slice($allTags, 0, 5);
+        $visibleTags = array_map($formatState, array_slice($allTags, 0, 5));
         $hiddenTags = array_slice($allTags, count($visibleTags));
     } else {
         $label = (string) ($record['label'] ?? '');
@@ -110,7 +110,12 @@
         $ratingsCountLabel = null;
         $ratingAriaLabel = null;
         $ratingStars = [];
-        $visibleTags = array_filter([$productGroup, $formatState($certification), $formatState($tier)]);
+        // Tags are worded here: a group label must not be re-cased, which would turn "AI" into "A I".
+        $visibleTags = array_filter([
+            \Capell\Admin\Support\Extensions\ExtensionProductGroupLabel::for(is_string($productGroup) ? $productGroup : null),
+            $formatState($certification),
+            $formatState($tier),
+        ]);
         $hiddenTags = [];
     }
 
@@ -427,7 +432,7 @@
     <div class="flex flex-1 flex-col gap-2.5 p-2">
         <div class="min-w-0">
             <p class="text-xs font-semibold text-gray-500 uppercase dark:text-gray-400">
-                {{ $formatState($productGroup ?? __('capell-admin::generic.extensions')) }}
+                {{ \Capell\Admin\Support\Extensions\ExtensionProductGroupLabel::for(is_string($productGroup) ? $productGroup : null) ?? __('capell-admin::generic.extensions') }}
             </p>
             <h3
                 id="{{ $cardTitleId }}"
@@ -527,7 +532,7 @@
             @endif
 
             @foreach ($visibleTags as $tag)
-                <span>{{ $formatState($tag) }}</span>
+                <span>{{ $tag }}</span>
             @endforeach
 
             @if ($hiddenTags !== [])
