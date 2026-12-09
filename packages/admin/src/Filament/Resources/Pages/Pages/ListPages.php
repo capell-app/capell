@@ -255,18 +255,8 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
                 ->required()
                 ->maxLength(255)
                 ->autofocus(),
-            Select::make('parent_id')
-                ->label(__('capell-admin::form.parent_page'))
-                ->placeholder(__('capell-admin::form.no_parent_page'))
-                ->searchable()
-                ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->parentPageOptions($get('site_id'), $search))
-                ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->parentPageOptions($get('site_id'), parentId: $value)[$value] ?? null)
-                ->options(fn (Get $get): array => $this->parentPageOptions($get('site_id'))),
-            Select::make('blueprint_id')
-                ->label(__('capell-admin::form.page_template'))
-                ->options(fn (): array => $this->editorialPageTypeOptions())
-                ->required()
-                ->native(false),
+            // Shown only on a multi-site or multi-language install, before Parent page, whose options
+            // depend on the site.
             Select::make('site_id')
                 ->label(__('capell-admin::form.site'))
                 ->options($sites->pluck('name', 'id')->all())
@@ -284,6 +274,18 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
                 ->required()
                 ->visible(fn (Get $get): bool => ($sites->firstWhere('id', $get('site_id'))?->languages->count() ?? 0) > 1)
                 ->dehydratedWhenHidden(),
+            Select::make('parent_id')
+                ->label(__('capell-admin::form.parent_page'))
+                ->placeholder(__('capell-admin::form.no_parent_page'))
+                ->searchable()
+                ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->parentPageOptions($get('site_id'), $search))
+                ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->parentPageOptions($get('site_id'), parentId: $value)[$value] ?? null)
+                ->options(fn (Get $get): array => $this->parentPageOptions($get('site_id'))),
+            Select::make('blueprint_id')
+                ->label(__('capell-admin::form.page_template'))
+                ->options(fn (): array => $this->editorialPageTypeOptions())
+                ->required()
+                ->native(false),
         ];
     }
 
