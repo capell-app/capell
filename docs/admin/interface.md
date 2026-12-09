@@ -41,6 +41,10 @@ Content stays in the page editor unless a package registers richer fields or sec
 
 Start with [Create your first page](../getting-started/create-your-first-page.md) when you need the full authoring flow.
 
+### On a phone
+
+The admin works on a phone for quick edits and checks: correcting text, swapping an image, publishing or unpublishing, and reviewing what is live. In the page editor, Save, Save draft, Preview and More stay in a bar at the bottom of the screen. Tabs that do not fit collapse into a menu. Building or rearranging a layout is a desktop task.
+
 ## Sites And Languages
 
 Sites define the public web properties managed in the installation. Languages define the locale set used for URLs, labels, and translated content.

@@ -585,6 +585,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return PageReviewGuard::requiresReview($this->currentUser(), $this->record);
     }
 
+    /**
+     * Hooks the page editor's phone layout in capell-admin.css, which pins the header actions to
+     * the bottom of the screen.
+     *
+     * @return array<string>
+     */
+    #[Override]
+    public function getPageClasses(): array
+    {
+        return [...parent::getPageClasses(), 'capell-page-editor'];
+    }
+
     #[Override]
     public function getFormActionsContentComponent(): Component
     {
