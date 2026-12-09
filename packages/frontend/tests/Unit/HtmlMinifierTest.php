@@ -83,15 +83,44 @@ it('preserves alpine expression line breaks inside attributes', function (): voi
         ->not->toContain("active = 'Package' scheduleSearchLog()");
 });
 
-it('keeps every inline script byte for byte, so a CSP hash of its content still matches', function (): void {
+it('keeps inline script and style bodies byte for byte, so their CSP hashes still match', function (): void {
     // The activity beacon source ends with a newline; trimming it broke its hash on capell.app.
     $script = "// counter\n(() => {\n    const endpoint = '/_capell/activity'\n})()\n";
-    $html = '<html><body><p> Hi </p><script>' . $script . '</script><script type="module">  import("/a.js")  </script></body></html>';
+    $module = '  import("/a.js")  ';
+    $jsonLd = "\n  {\"@context\": \"https://schema.org\",  \"@type\": \"Organization\"}\n";
+    $style = "\n  .hero { display: grid; }\n";
+    $html = '<html><head><style data-critical-css>' . $style . '</style><script type="application/ld+json">' . $jsonLd . '</script></head>'
+        . '<body><p> Hi </p><script>' . $script . '</script><script type="module">' . $module . '</script></body></html>';
 
     $minified = (new HtmlMinifier)->minify($html);
 
-    preg_match_all('/<script\\b[^>]*>(.*?)<\/script>/s', $minified, $matches);
+    preg_match_all('/<script\\b[^>]*>(.*?)<\/script>/s', $minified, $scripts);
+    preg_match_all('/<style\\b[^>]*>(.*?)<\/style>/s', $minified, $styles);
 
-    expect($matches[1])->toBe([$script, '  import("/a.js")  '])
-        ->and(CspHashSource::forContent($matches[1][0]))->toBe(CspHashSource::forContent($script));
+    expect($scripts[1])->toBe([$jsonLd, $script, $module])
+        ->and($styles[1])->toBe([$style])
+        ->and(array_map(CspHashSource::forContent(...), $scripts[1]))->toBe(array_map(CspHashSource::forContent(...), [$jsonLd, $script, $module]))
+        ->and(CspHashSource::forContent($styles[1][0]))->toBe(CspHashSource::forContent($style));
 });
+
+it('keeps preformatted text as written', function (): void {
+    $html = "<main><pre>  line one\n    indented\n</pre></main>";
+
+    expect((new HtmlMinifier)->minify($html))->toContain("<pre>  line one\n    indented\n</pre>");
+});
+
+it('serves the page unminified when a protecting regex fails, rather than blank', function (string $html): void {
+    $limit = ini_get('pcre.backtrack_limit');
+    ini_set('pcre.backtrack_limit', '1');
+
+    try {
+        $minified = (new HtmlMinifier)->minify($html);
+    } finally {
+        ini_set('pcre.backtrack_limit', (string) $limit);
+    }
+
+    expect($minified)->toBe($html);
+})->with([
+    'script body' => ['<div>  <script>  const a = 1  </script>  </div>'],
+    'alpine attribute' => ['<div x-data="{ open: false }">  <p> Hi </p>  </div>'],
+]);
