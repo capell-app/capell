@@ -11,9 +11,11 @@ use Capell\Admin\Filament\Actions;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
 use Capell\Admin\Support\Filament\RawState;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
 use Closure;
+use DateTimeInterface;
 use Filament\Schemas\Schema;
 use Illuminate\Validation\ValidationException;
 
@@ -56,6 +58,20 @@ trait CanReplicatePage
         } finally {
             $action->success();
         }
+    }
+
+    /**
+     * A copy made by someone whose changes to a live page need review starts as a draft
+     * (see ReplicatePageAction), and the notification says so.
+     */
+    protected function replicatePageSuccessTitle(): string
+    {
+        $replica = $this->getReplica();
+        $visibleFrom = $replica?->getAttribute('visible_from');
+
+        return $visibleFrom instanceof DateTimeInterface && PagePublishSentinel::isDraftValue($visibleFrom)
+            ? (string) __('capell-admin::message.replicate_success_draft')
+            : (string) __('capell-admin::message.replicate_success', ['name' => $this->getRecordTitle()]);
     }
 
     /**

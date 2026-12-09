@@ -43,6 +43,9 @@ class PageObserver
             throw_unless($page->layout_id !== null, InvalidArgumentException::class, 'Unable to create page without a layout.');
         }
 
+        // A new page visitors would see is a publication; refuse it when this person's changes need review.
+        PageReviewGuard::refuseUnreviewedChange($page, includingDescendants: false);
+
         ValidatePromotedPropertyValuesAction::run($page);
     }
 

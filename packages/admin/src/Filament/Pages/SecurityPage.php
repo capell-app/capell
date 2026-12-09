@@ -90,7 +90,7 @@ final class SecurityPage extends Page implements HasTable
             return false;
         }
 
-        return CapellAbility::allowsFor($user, 'View:SecurityPage') && $user->can(self::MANAGE_PERMISSION);
+        return CapellAbility::allowsFor($user, 'View:SecurityPage') && CapellAbility::allowsFor($user, self::MANAGE_PERMISSION);
     }
 
     #[Override]

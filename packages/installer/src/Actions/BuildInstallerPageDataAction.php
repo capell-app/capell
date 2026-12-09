@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Installer\Actions;
 
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\DeveloperToolingInstallationState;
 use Capell\Core\Support\Install\InstallRecommendationRepository;
@@ -18,6 +21,7 @@ use Capell\Installer\Support\InstallerOptions;
 use Capell\Installer\Support\InstallerSessionRepository;
 use Capell\Installer\Support\Preflight\InstallerPreflight;
 use Filament\Facades\Filament;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -90,6 +94,8 @@ final class BuildInstallerPageDataAction
                 && ! $this->packageArrayIsTheme($package),
         ));
 
+        $existingUsers = $this->existingUserOptions();
+
         return new InstallerPageData([
             'packages' => $packages,
             'corePackages' => $corePackages,
@@ -98,7 +104,8 @@ final class BuildInstallerPageDataAction
             'preflightReport' => resolve(InstallerPreflight::class)->run(),
             'languages' => $this->options->languageOptions(),
             'customLanguageSuggestions' => $this->options->customLanguageSuggestions(),
-            'existingUsers' => $this->existingUserOptions(),
+            'existingUsers' => $existingUsers,
+            'preselectedExistingUserId' => $this->preselectedExistingUserId($existingUsers),
             'defaultSiteName' => InstallSiteName::fallback(),
             'defaultSiteUrl' => (string) config('app.url'),
             'defaultLocale' => config('app.locale', 'en'),
@@ -239,7 +246,12 @@ final class BuildInstallerPageDataAction
     }
 
     /**
-     * @return array<int, array{id: int|string, label: string}>
+     * Administrators come first, so the only account the form preselects is one
+     * that already has administrator access. A rerun after a failed install can
+     * leave starter role users (an Editor, say) behind; promoting one of those
+     * must be a deliberate choice, never the default.
+     *
+     * @return array<int, array{id: int|string, label: string, administrator: bool}>
      */
     private function existingUserOptions(): array
     {
@@ -251,17 +263,54 @@ final class BuildInstallerPageDataAction
             /** @var class-string<Model> $userModel */
             $userModel = $this->options->userModel();
 
-            return $userModel::query()
+            $users = $userModel::query()
                 ->orderBy('name')
                 ->limit(100)
-                ->get(['id', 'name', 'email'])
+                ->get();
+
+            return $users
                 ->map(fn (Model $user): array => [
                     'id' => $user->getKey(),
                     'label' => sprintf('%s <%s>', (string) $user->getAttribute('name'), (string) $user->getAttribute('email')),
+                    'administrator' => $this->isAdministrator($user),
                 ])
+                ->sortBy(fn (array $option): int => $option['administrator'] ? 0 : 1)
+                ->values()
                 ->all();
         } catch (Throwable) {
             return [];
+        }
+    }
+
+    /** @param  array<int, array{id: int|string, label: string, administrator: bool}>  $existingUsers */
+    private function preselectedExistingUserId(array $existingUsers): int|string|null
+    {
+        foreach ($existingUsers as $existingUser) {
+            if ($existingUser['administrator']) {
+                return $existingUser['id'];
+            }
+        }
+
+        return null;
+    }
+
+    private function isAdministrator(Model $user): bool
+    {
+        if (! $user instanceof Authenticatable) {
+            return false;
+        }
+
+        try {
+            $access = resolve(UserAccess::class);
+
+            if (InstallMode::isEmbedded()) {
+                return $access->holdsAnyRole($user, RoleTemplate::SiteAdmin->value);
+            }
+
+            return $access->isGlobalAdministrator($user);
+        } catch (Throwable) {
+            // Before the permission tables exist nobody holds administrator access yet.
+            return false;
         }
     }
 

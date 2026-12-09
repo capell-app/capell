@@ -12,7 +12,9 @@ use Capell\Admin\Data\Activity\ActivityRevertResultData;
 use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
 use Capell\Admin\Data\Agent\AgentAdminToolResultData;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Filament\Actions\Page\ReplicatePageAction as HeaderReplicatePageAction;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
+use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
@@ -26,11 +28,16 @@ use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
 use Capell\Core\Enums\PropertyType;
 use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Enums\Publishing\PublicationTransitionOutcome;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\EventSourcing\Events\PageRolledBack;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\BlueprintPropertySet;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\PropertySet;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\GatePublicationTransitionAuthorizer;
 use Capell\Core\Support\Publishing\PageReviewGuard;
@@ -45,6 +52,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -55,12 +63,19 @@ uses(CreatesAdminUser::class)->group('page');
  * Stands in for an installed handler that stages edits for review, such as
  * Publishing Studio's, and records what the editor asked it to do.
  */
-function bindReviewStagingHandler(): object
+function bindReviewStagingHandler(bool $workspaceOpen = false): object
 {
-    $handler = new class
+    $handler = new class($workspaceOpen)
     {
         /** @var list<bool> */
         public array $staged = [];
+
+        public function __construct(private readonly bool $workspaceOpen) {}
+
+        public function stagesNewRecords(): bool
+        {
+            return $this->workspaceOpen;
+        }
 
         public function stageForReview(EditPage $editPage, bool $submit = false): bool
         {
@@ -815,4 +830,138 @@ it('refuses restoring an earlier slug of a never-published page while a live pag
 
     expect(restorePageVersion($parent->refresh(), $activityId)->successful)->toBeTrue()
         ->and($parent->translations()->firstOrFail()->slug)->toBe($original);
+});
+
+/**
+ * A contributor who may create pages (and replicate them) but not publish.
+ */
+function signInPageCreator(Site $site): User
+{
+    Permission::findOrCreate(CapellPermission::PublishPage->name());
+    $permissions = collect(['view_any', 'view', 'create', 'update', 'replicate'])
+        ->map(fn (string $affix): string => reviewGuardPermission($affix))
+        ->all();
+
+    foreach ($permissions as $permission) {
+        Permission::findOrCreate($permission);
+    }
+
+    $creator = test()->createUserWithPermission($permissions);
+    $creator->assignedSiteIds = collect([(int) $site->getKey()]);
+
+    test()->actingAs($creator);
+
+    return $creator;
+}
+
+function creatorSite(): Site
+{
+    $language = Language::factory()->createOne();
+
+    return Site::factory()->recycle($language)->withTranslations()->createOne();
+}
+
+function createPageFromCreateForm(Site $site, Blueprint $blueprint, string $name, string $method = 'create'): void
+{
+    $language = $site->language;
+
+    Livewire::test(CreatePage::class)
+        ->assertSuccessful()
+        ->set('data.translations', [])
+        ->fillForm([
+            'name' => $name,
+            'blueprint_id' => $blueprint->getKey(),
+            'layout_id' => Layout::factory()->site($site)->createOne()->getKey(),
+            'translations' => [
+                (string) Str::uuid() => ['language_id' => $language->getKey(), 'title' => $name],
+            ],
+        ])
+        ->call($method)
+        ->assertHasNoFormErrors();
+}
+
+it('saves a new page as a draft, and hides Save and publish, for a creator who cannot publish when edits can be staged', function (): void {
+    bindReviewStagingHandler();
+    $site = creatorSite();
+    $blueprint = Blueprint::factory()->page()->createOne();
+    signInPageCreator($site);
+
+    Livewire::test(CreatePage::class)
+        ->assertDontSee(__('capell-admin::button.save_and_publish'))
+        ->assertSee(__('capell-admin::button.save_as_draft'));
+    createPageFromCreateForm($site, $blueprint, 'Contributor page');
+
+    expect(Page::query()->where('name', 'Contributor page')->firstOrFail()->publishVisibilityState())
+        ->toBe(PublishVisibilityStateEnum::draft);
+});
+
+it('still publishes a new page on creation for a publisher, and for a creator when nothing can stage edits', function (bool $handler, bool $publisher): void {
+    if ($handler) {
+        bindReviewStagingHandler();
+    }
+
+    $site = creatorSite();
+    $blueprint = Blueprint::factory()->page()->createOne();
+    $creator = signInPageCreator($site);
+
+    if ($publisher) {
+        $creator->givePermissionTo(CapellPermission::PublishPage->name());
+    }
+
+    Livewire::test(CreatePage::class)->assertSee(__('capell-admin::button.save_and_publish'));
+    createPageFromCreateForm($site, $blueprint, 'Published page');
+
+    expect(Page::query()->where('name', 'Published page')->firstOrFail()->publishVisibilityState())
+        ->not->toBe(PublishVisibilityStateEnum::draft);
+})->with([
+    'publisher with staging' => [true, true],
+    'creator without staging' => [false, false],
+]);
+
+it('makes a copy of a live page a draft for a creator who cannot publish when edits can be staged', function (): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard();
+    signInPageCreator($page->site);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction(HeaderReplicatePageAction::class, ['name' => 'Copy of live page'])
+        ->assertNotified(__('capell-admin::message.replicate_success_draft'));
+
+    expect(Page::query()->where('name', 'Copy of live page')->firstOrFail()->publishVisibilityState())
+        ->toBe(PublishVisibilityStateEnum::draft)
+        ->and($page->refresh()->publishVisibilityState())->not->toBe(PublishVisibilityStateEnum::draft);
+});
+
+it('refuses creating a live page through the model for a creator whose changes need review', function (): void {
+    bindReviewStagingHandler();
+    $site = creatorSite();
+    signInPageCreator($site);
+
+    expect(fn (): Page => Page::factory()->site($site)->createOne(['name' => 'Straight to live', 'visible_from' => now()->subMinute()]))
+        ->toThrow(AuthorizationException::class);
+
+    $draft = Page::factory()->site($site)->createOne(['name' => 'Draft is fine', 'visible_from' => PublishSentinel::draftValue()]);
+
+    expect(Page::query()->where('name', 'Straight to live')->exists())->toBeFalse()
+        ->and($draft->exists)->toBeTrue();
+});
+
+it('keeps the dates of a page a creator makes inside an open workspace, which goes live only with the workspace', function (): void {
+    bindReviewStagingHandler(workspaceOpen: true);
+    $page = livePageForReviewGuard();
+    $site = $page->site;
+    $blueprint = Blueprint::factory()->page()->createOne();
+    signInPageCreator($site);
+
+    Livewire::test(CreatePage::class)->assertSee(__('capell-admin::button.save_and_publish'));
+    createPageFromCreateForm($site, $blueprint, 'Workspace page');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction(HeaderReplicatePageAction::class, ['name' => 'Workspace copy']);
+
+    $created = Page::factory()->site($site)->createOne(['name' => 'Workspace model page', 'visible_from' => now()->subMinute()]);
+
+    expect(Page::query()->where('name', 'Workspace page')->firstOrFail()->publishVisibilityState())->not->toBe(PublishVisibilityStateEnum::draft)
+        ->and(Page::query()->where('name', 'Workspace copy')->firstOrFail()->publishVisibilityState())->not->toBe(PublishVisibilityStateEnum::draft)
+        ->and($created->exists)->toBeTrue();
 });

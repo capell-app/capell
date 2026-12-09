@@ -270,6 +270,7 @@ it('shows the installer when capell core is not yet recorded as installed', func
             'languages',
             'customLanguageSuggestions',
             'existingUsers',
+            'preselectedExistingUserId',
             'defaultSiteName',
             'defaultSiteUrl',
             'defaultLocale',
@@ -1239,20 +1240,36 @@ it('offers existing users as admin account choices', function (): void {
         ->assertSee('value="' . $user->id . '"', false);
 });
 
-it('selects an existing admin user by default when one exists', function (): void {
-    $user = User::factory()->createOne([
-        'name' => 'Existing Admin',
-        'email' => 'existing-admin@example.com',
-    ]);
+it('selects an existing administrator by default and lists administrators first', function (): void {
+    Role::findOrCreate('editor', 'web');
+    Role::findOrCreate((string) config('capell.roles.super_admin', 'super_admin'), 'web');
+    $this->createUserWithRole('editor', ['name' => 'Alex Editor', 'email' => 'editor@example.com']);
+    $administrator = $this->createUserWithRole(
+        (string) config('capell.roles.super_admin', 'super_admin'),
+        ['name' => 'Zoe Owner', 'email' => 'owner@example.com'],
+    );
 
-    $html = get(route('capell-installer.show'))
-        ->assertOk()
-        ->content();
+    $page = installerShowMarkup();
 
-    expect($html)
-        ->toMatch('/name="admin_user_mode"[^>]*value="existing"[^>]*checked/s')
-        ->toMatch('/value="' . preg_quote((string) $user->id, '/') . '"[^>]*selected/s')
-        ->not->toMatch('/name="new_user_name"[^>]*required/s');
+    expect(installerElement($page, '//input[@name="admin_user_mode" and @value="existing"]')->hasAttribute('checked'))->toBeTrue()
+        ->and(installerElement($page, '//select[@name="existing_user_id"]/option[@selected]')->getAttribute('value'))->toBe((string) $administrator->id)
+        ->and(installerElement($page, '//select[@name="existing_user_id"]/option[@value!=""][1]')->getAttribute('value'))->toBe((string) $administrator->id);
+});
+
+it('does not preselect a starter role user for administrator access when the installer is restarted', function (): void {
+    // A failed install with starter role users leaves an Editor behind; it sorts
+    // before most names, so a rerun must not offer it for promotion by default.
+    Role::findOrCreate('editor', 'web');
+    $editor = $this->createUserWithRole('editor', ['name' => 'Alex Editor', 'email' => 'editor@example.com']);
+    User::factory()->createOne(['name' => 'Bea Author', 'email' => 'author@example.com']);
+
+    $page = installerShowMarkup();
+
+    expect(domCount($page, '//select[@name="existing_user_id"]/option[@selected]'))->toBe(0)
+        ->and(installerElement($page, '//input[@name="admin_user_mode" and @value="create"]')->hasAttribute('checked'))->toBeTrue()
+        ->and(installerElement($page, '//input[@name="admin_user_mode" and @value="existing"]')->hasAttribute('checked'))->toBeFalse()
+        ->and(installerElement($page, '//input[@name="new_user_name"]')->hasAttribute('required'))->toBeTrue()
+        ->and(domCount($page, sprintf('//select[@name="existing_user_id"]/option[@value="%s"]', $editor->id)))->toBe(1);
 });
 
 it('prefills new admin user details from installer config defaults', function (): void {

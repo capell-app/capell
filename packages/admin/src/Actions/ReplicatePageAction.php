@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\IncrementNameAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Slug\SlugGenerator;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -41,6 +44,17 @@ class ReplicatePageAction
             throw_if($model === null, RuntimeException::class, 'Page could not be refreshed for replication.');
 
             $model->fill($data);
+
+            // A copy of a live page is live too, and duplicating saves it at once; when publishing
+            // needs review for this person, the copy starts as a draft instead (see PageReviewGuard).
+            // $model is an unsaved working copy, so the page itself is unchanged. A copy made inside an
+            // open workspace is staged there and goes live with the workspace, so its dates are kept.
+            $actor = auth()->user();
+
+            if ($actor instanceof Authenticatable && ! PageReviewGuard::stagesNewRecords() && PageReviewGuard::requiresReview($actor, $model)) {
+                $model->visible_from = PagePublishSentinel::draftValue();
+                $model->visible_until = null;
+            }
 
             $replica = $model->duplicate();
             throw_if($replica === null, RuntimeException::class, 'Page could not be duplicated.');
