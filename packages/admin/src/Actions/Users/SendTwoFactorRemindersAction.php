@@ -9,6 +9,7 @@ use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\UserListState;
 use Filament\Facades\Filament;
 use Filament\Panel;
+use Illuminate\Contracts\Translation\HasLocalePreference;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Gate;
@@ -56,12 +57,19 @@ final class SendTwoFactorRemindersAction
                 self::rateLimitKey($user),
                 1,
                 function () use ($user, $actor, $panel): void {
-                    $user->notify(new TwoFactorReminderNotification(
+                    $reminder = new TwoFactorReminderNotification(
                         url: $this->urlFor($panel),
                         opensProfile: $panel instanceof Panel && $panel->hasProfile(),
                         requesterName: (string) $actor->getAttribute('name'),
                         siteName: (string) config('app.name'),
-                    ));
+                    );
+
+                    // A model with its own locale preference keeps it; otherwise use the admin language the person chose.
+                    if (! $user instanceof HasLocalePreference) {
+                        $reminder->locale(ResolveAdminLocaleForUserAction::run($user));
+                    }
+
+                    $user->notify($reminder);
                 },
                 self::REMIND_EVERY_SECONDS,
             );

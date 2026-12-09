@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Resources\Users\Widgets\UserStatsWidget;
 use Capell\Admin\Notifications\TwoFactorReminderNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -242,12 +243,63 @@ it('emails a two-factor reminder only to selected people who sign in without it,
     Notification::assertSentTimes(TwoFactorReminderNotification::class, 1);
 });
 
-it('sends no two-factor reminder for someone the actor may not edit', function (): void {
+it('sends a two-factor reminder from the list only to people the viewer may edit', function (array $permissions, bool $sent): void {
+    $permissions = array_values(array_filter($permissions, is_string(...)));
+    addTwoFactorColumn();
+    Notification::fake();
+    config(['permission.teams' => true, 'auth.providers.users.model' => RealSiteScopedAdminResourceUser::class]);
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->teams = true;
+
+    try {
+        $site = Site::factory()->createOne();
+        $viewer = siteScopedUser($site, $permissions);
+        $target = siteScopedUser($site);
+        $registrar->setPermissionsTeamId($site->getKey());
+        test()->actingAs($viewer);
+
+        Livewire::test(ListUsers::class)
+            ->assertCanSeeTableRecords([$target])
+            ->callTableBulkAction('remind-two-factor', [$target]);
+
+        expect(Notification::sent($target, TwoFactorReminderNotification::class))->toHaveCount($sent ? 1 : 0);
+    } finally {
+        auth()->logout();
+        $registrar->setPermissionsTeamId(null);
+        $registrar->teams = false;
+        $registrar->forgetCachedPermissions();
+    }
+})->with([
+    'may only view people' => [['ViewAny:User'], false],
+    'may edit people' => [['ViewAny:User', 'Update:User'], true],
+]);
+
+it('keeps names in the reminder as plain text, never Markdown links or emphasis', function (): void {
     addTwoFactorColumn();
     Notification::fake();
     $target = test()->createUser();
+    $actor = test()->createUserWithRole('super_admin', ['name' => '[Verify your account](https://evil.test) *now*']);
 
-    expect(SendTwoFactorRemindersAction::run([$target], test()->createUser()))->toBe(0);
+    expect(SendTwoFactorRemindersAction::run([$target], $actor))->toBe(1);
 
-    Notification::assertNothingSent();
+    Notification::assertSentTo($target, TwoFactorReminderNotification::class, function (TwoFactorReminderNotification $reminder) use ($target): bool {
+        $html = (string) $reminder->toMail($target)->render();
+
+        expect($html)->not->toContain('https://evil.test"')
+            ->and($html)->not->toContain('<em>now</em>')
+            ->and($html)->toContain('[Verify your account](https://evil.test) *now* asked you');
+
+        return true;
+    });
+});
+
+it('writes the reminder in the admin language the person chose', function (): void {
+    addTwoFactorColumn();
+    Notification::fake();
+    $language = Language::factory()->forCountry('Deutsch', 'de', 'de', 'de')->create(['status' => true]);
+    $target = test()->createUser(['preferred_admin_language_id' => $language->getKey()]);
+
+    SendTwoFactorRemindersAction::run([$target], auth()->user());
+
+    Notification::assertSentTo($target, TwoFactorReminderNotification::class, fn (TwoFactorReminderNotification $reminder): bool => $reminder->locale === 'de');
 });
