@@ -23,21 +23,33 @@
             {{ __('capell-admin::publish_panel.title') }}
         </h3>
 
-        @if ($view->isPublishable())
-            <x-filament::badge
-                :color="$status->getColor()"
-                :icon="$status->getIcon()"
-            >
-                {{ $status->getLabel() }}
-            </x-filament::badge>
-        @else
-            <x-filament::badge
-                :color="$view->isEnabled() ? 'success' : 'gray'"
-                :icon="$view->isEnabled() ? 'heroicon-m-check-circle' : 'heroicon-m-pause-circle'"
-            >
-                {{ $view->isEnabled() ? __('capell-admin::publish_panel.status_active') : __('capell-admin::publish_panel.status_inactive') }}
-            </x-filament::badge>
-        @endif
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+            @if ($this->blockers !== [])
+                <x-filament::badge
+                    color="danger"
+                    icon="heroicon-m-no-symbol"
+                    :tooltip="__('capell-admin::publish_panel.blocked_tooltip', ['reasons' => implode('; ', $this->blockers)])"
+                    data-publish-blocked
+                >
+                    {{ __('capell-admin::publish_panel.blocked') }}
+                </x-filament::badge>
+            @endif
+            @if ($view->isPublishable())
+                <x-filament::badge
+                    :color="$status->getColor()"
+                    :icon="$status->getIcon()"
+                >
+                    {{ $status->getLabel() }}
+                </x-filament::badge>
+            @else
+                <x-filament::badge
+                    :color="$view->isEnabled() ? 'success' : 'gray'"
+                    :icon="$view->isEnabled() ? 'heroicon-m-check-circle' : 'heroicon-m-pause-circle'"
+                >
+                    {{ $view->isEnabled() ? __('capell-admin::publish_panel.status_active') : __('capell-admin::publish_panel.status_inactive') }}
+                </x-filament::badge>
+            @endif
+        </div>
     </div>
 
     {{-- Summary rows --}}
@@ -64,15 +76,21 @@
             <details
                 class="group border-t border-gray-100 pt-2.5 dark:border-white/10"
                 data-publish-checks
-                @if ($readiness->blockingCheckIds !== []) open @endif
+                @if ($readiness->blockingCheckIds !== [] || $this->blockers !== []) open @endif
             >
                 <summary
                     class="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden"
                 >
-                    @if ($readiness->blockingCheckIds === [])
+                    @if ($readiness->blockingCheckIds === [] && $this->blockers === [])
                         @svg(Heroicon::CheckCircle->getIconForSize(IconSize::Small), 'text-success-600 dark:text-success-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
                         <span class="text-gray-950 dark:text-white">
                             {{ __('capell-admin::publish_panel.readiness_ready') }}
+                        </span>
+                    @elseif ($readiness->blockingCheckIds === [])
+                        {{-- The editor's own checks pass, but the publishing readiness report has Critical findings. --}}
+                        @svg(Heroicon::ExclamationTriangle->getIconForSize(IconSize::Small), 'text-danger-600 dark:text-danger-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
+                        <span class="text-danger-600 dark:text-danger-400">
+                            {{ trans_choice('capell-admin::publish_panel.readiness_to_fix', count($this->blockers), ['count' => count($this->blockers)]) }}
                         </span>
                     @else
                         @svg(Heroicon::ExclamationTriangle->getIconForSize(IconSize::Small), 'text-danger-600 dark:text-danger-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
@@ -84,7 +102,16 @@
                 </summary>
 
                 <div class="mt-2 text-gray-700 dark:text-gray-300">
-                    @if ($readiness->blockingCheckIds === [])
+                    @if ($readiness->blockingCheckIds === [] && $this->blockers !== [])
+                        <ul
+                            class="list-disc space-y-2 pl-5 text-gray-700 dark:text-gray-300"
+                            data-publish-blockers
+                        >
+                            @foreach ($this->blockers as $blocker)
+                                <li>{{ $blocker }}</li>
+                            @endforeach
+                        </ul>
+                    @elseif ($readiness->blockingCheckIds === [])
                         <ul class="space-y-1.5">
                             <li class="flex items-center gap-1.5">
                                 @svg(Heroicon::Check->getIconForSize(IconSize::Small), 'text-success-600 dark:text-success-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])

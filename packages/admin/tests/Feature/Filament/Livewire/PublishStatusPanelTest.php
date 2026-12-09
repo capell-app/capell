@@ -182,6 +182,9 @@ it('hides every management action from a user who cannot update the page', funct
 it('refreshes the existing panel when its parent saves and then publishes from the panel without a reload', function (): void {
     test()->actingAsAdmin();
     $site = Site::factory()->hasSiteDomains()->create();
+    // A site whose default language has a domain, so the publishing readiness report finds no blocker.
+    $site->update(['language_id' => $site->siteDomains->first()->language_id]);
+
     $page = Page::factory()->site($site)->home()->create([
         'visible_from' => PagePublishSentinel::draftValue(),
         'visible_until' => null,
@@ -437,6 +440,9 @@ it('names each publishing blocker and explains the next step', function (): void
 it('reports basic checks separately from the publication lifecycle', function (bool $scheduled): void {
     test()->actingAsAdmin();
     $site = Site::factory()->hasSiteDomains()->create();
+    // A site whose default language has a domain, so the publishing readiness report finds no blocker.
+    $site->update(['language_id' => $site->siteDomains->first()->language_id]);
+
     $page = Page::factory()->site($site)->home()->create([
         'visible_from' => $scheduled ? now()->addDay() : PagePublishSentinel::draftValue(),
         'visible_until' => null,
