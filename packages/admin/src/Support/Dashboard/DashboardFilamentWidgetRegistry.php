@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Dashboard;
 
+use Capell\Admin\Contracts\DashboardSettingsContributor;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Filament\Widgets\Widget;
+use ReflectionProperty;
 use Throwable;
 
 /** @extends AbstractKeyedRegistry<class-string<Widget>> */
@@ -16,6 +19,31 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
 {
     /** @var array<string, DashboardRegionEnum> */
     private array $regions = [];
+
+    /** @var array<string, DashboardWidgetSectionEnum>|null */
+    private ?array $contributedSections = null;
+
+    /**
+     * A widget is pinned to the top of the dashboard only when its class sets a
+     * negative static \$sort itself. Filament's default sort (-1 when \$sort is null)
+     * does not pin, so such a widget follows its saved order and section.
+     */
+    public static function isPinned(string $widgetClass): bool
+    {
+        if (! class_exists($widgetClass) || ! property_exists($widgetClass, 'sort')) {
+            return false;
+        }
+
+        $sort = new ReflectionProperty($widgetClass, 'sort');
+
+        if (! $sort->isStatic()) {
+            return false;
+        }
+
+        $value = $sort->getValue();
+
+        return is_int($value) && $value < 0;
+    }
 
     /** @param class-string<Widget> $widgetClass */
     public function register(string $widgetClass, DashboardEnum ...$dashboards): void
@@ -52,6 +80,7 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
             ARRAY_FILTER_USE_KEY,
         ));
 
+        $this->contributedSections = null;
         usort($widgets, $this->compare(...));
 
         return $widgets;
@@ -76,8 +105,8 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
     {
         $firstDefault = $this->defaultSort($first);
         $secondDefault = $this->defaultSort($second);
-        $firstPinned = $firstDefault < 0;
-        $secondPinned = $secondDefault < 0;
+        $firstPinned = self::isPinned($first);
+        $secondPinned = self::isPinned($second);
 
         if ($firstPinned || $secondPinned) {
             if ($firstPinned !== $secondPinned) {
@@ -85,6 +114,16 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
             }
 
             return ($firstDefault <=> $secondDefault) ?: ($first <=> $second);
+        }
+
+        // Settings groups widgets into Content, Health and Marketing; the dashboard follows that grouping.
+        if ($this->settingsKey($first) !== '' && $this->settingsKey($second) !== '') {
+            $sections = array_flip(array_map(fn (DashboardWidgetSectionEnum $section): string => $section->value, DashboardWidgetSectionEnum::cases()));
+            $bySection = $sections[$this->sectionFor($first)->value] <=> $sections[$this->sectionFor($second)->value];
+
+            if ($bySection !== 0) {
+                return $bySection;
+            }
         }
 
         $firstConfigured = $this->configuredSort($first);
@@ -99,6 +138,26 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
         }
 
         return $this->compareDefaults($first, $second);
+    }
+
+    private function sectionFor(string $widgetClass): DashboardWidgetSectionEnum
+    {
+        if ($this->contributedSections === null) {
+            $this->contributedSections = [];
+
+            /** @var iterable<DashboardSettingsContributor> $contributors */
+            $contributors = app()->tagged(DashboardSettingsContributor::TAG);
+
+            foreach ($contributors as $contributor) {
+                foreach ($contributor->settingsKeys() as $entry) {
+                    if (($entry['section'] ?? null) instanceof DashboardWidgetSectionEnum) {
+                        $this->contributedSections[$entry['key']] = $entry['section'];
+                    }
+                }
+            }
+        }
+
+        return DashboardWidgetSectionEnum::resolve($this->contributedSections[$this->settingsKey($widgetClass)] ?? null, $widgetClass);
     }
 
     private function compareDefaults(string $first, string $second): int
@@ -120,9 +179,10 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
             return null;
         }
 
+        // Before settings is first saved, a built-in widget keeps its default place.
         return array_key_exists($settingsKey, $settings->widget_order)
             ? $settings->sortOrderFor($settingsKey)
-            : null;
+            : AdminSettings::defaultWidgetOrder()[$settingsKey] ?? null;
     }
 
     private function defaultSort(string $widgetClass): int

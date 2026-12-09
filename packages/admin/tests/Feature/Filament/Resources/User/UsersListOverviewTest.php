@@ -231,6 +231,19 @@ it('records the last sign-in without touching the account', function (): void {
         ->and($user->updated_at?->toDateTimeString())->toBe($updatedAt);
 });
 
+it('counts people with no sign-in for 90 days as inactive and filters the list to them', function (): void {
+    $dormant = test()->createUser(['last_signed_in_at' => now()->subDays(91)]);
+    $recent = test()->createUser(['last_signed_in_at' => now()->subDays(89)]);
+    $neverRecorded = test()->createUser(['last_signed_in_at' => null]);
+
+    expect(userTiles())->toMatchArray(['Inactive' => '1']);
+
+    Livewire::test(ListUsers::class)
+        ->filterTable('inactive')
+        ->assertCanSeeTableRecords([$dormant])
+        ->assertCanNotSeeTableRecords([$recent, $neverRecorded]);
+});
+
 it('emails a two-factor reminder only to selected people who sign in without it, at most once a day', function (): void {
     addTwoFactorColumn();
     addEmailCodeColumn();

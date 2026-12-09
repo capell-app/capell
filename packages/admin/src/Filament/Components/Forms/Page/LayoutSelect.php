@@ -23,14 +23,11 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\Storage;
 use Override;
 
 class LayoutSelect extends CapellSelect
 {
     use HasCustomSelectOption;
-
-    private const string GENERATED_PREVIEW_IMAGE = 'generated_preview_image';
 
     protected ?Closure $modifyQueryUsing = null;
 
@@ -51,7 +48,6 @@ class LayoutSelect extends CapellSelect
                         TableName::resolve('layouts') . '.*',
                         LayoutsTable::getUsesCountSelect($query, 'pages_count'),
                     ])
-                    ->with(['image'])
                     ->when(
                         $search,
                         function (Builder $query, string $search): void {
@@ -123,12 +119,6 @@ class LayoutSelect extends CapellSelect
                     ],
                 ];
 
-                $imageUrl = $this->layoutPreviewImageUrl($record);
-
-                if ($imageUrl !== null) {
-                    $data['image'] = $imageUrl;
-                }
-
                 return static::getSelectOption($record, $data);
             });
     }
@@ -180,31 +170,6 @@ class LayoutSelect extends CapellSelect
         return filled($siteId) ? (int) $siteId : ($record instanceof Pageable
             ? $record->site_id
             : null);
-    }
-
-    private function layoutPreviewImageUrl(Layout $layout): ?string
-    {
-        if ($layout->image !== null) {
-            return $layout->image->getUrl();
-        }
-
-        $admin = $layout->admin;
-
-        if (! is_array($admin)) {
-            return null;
-        }
-
-        if (isset($admin['image']) && is_string($admin['image']) && $admin['image'] !== '') {
-            return url('storage/' . $admin['image']);
-        }
-
-        $generatedPreviewImage = $admin[self::GENERATED_PREVIEW_IMAGE] ?? null;
-
-        if (is_string($generatedPreviewImage) && $generatedPreviewImage !== '') {
-            return Storage::disk('public')->url($generatedPreviewImage);
-        }
-
-        return null;
     }
 
     private function isUsageCountAuthoritative(): bool

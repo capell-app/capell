@@ -25,6 +25,9 @@ final class UserListState
 {
     public const string LAST_SIGNED_IN_COLUMN = RecordLastSignIn::COLUMN;
 
+    /** Someone whose last recorded sign-in is older than this counts as inactive. */
+    public const int INACTIVE_AFTER_DAYS = 90;
+
     /**
      * Columns that record two-factor sign-in: Filament's app authentication
      * secret and Laravel Fortify's confirmation time. Either one filled counts.
@@ -250,6 +253,25 @@ final class UserListState
     public static function tracksLastSignIn(Model $user): bool
     {
         return self::hasColumn($user, self::LAST_SIGNED_IN_COLUMN);
+    }
+
+    /**
+     * People whose last recorded sign-in is more than INACTIVE_AFTER_DAYS ago.
+     * Nobody without a recorded sign-in counts: the column is empty for
+     * accounts until their first sign-in after it was added.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public static function whereInactive(Builder $query): Builder
+    {
+        return $query->where(
+            $query->getModel()->qualifyColumn(self::LAST_SIGNED_IN_COLUMN),
+            '<',
+            now()->subDays(self::INACTIVE_AFTER_DAYS),
+        );
     }
 
     public static function hasColumn(Model $user, string $column): bool

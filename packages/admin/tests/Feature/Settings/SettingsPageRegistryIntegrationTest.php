@@ -238,7 +238,8 @@ it('opens on the general settings, with each package group, the dashboard and re
         ->getSchema('form');
 
     $tabLabels = collect($form?->getFlatComponents(withHidden: true) ?? [])
-        ->filter(fn (mixed $component): bool => $component instanceof Tab)
+        // The dashboard's own Content, Health and Marketing tabs sit inside the Dashboard tab, not beside it.
+        ->filter(fn (mixed $component): bool => $component instanceof Tab && ! str_contains((string) $component->getKey(), 'dashboard-widgets-'))
         ->map(fn (Tab $tab): Htmlable|string|null => $tab->getLabel())
         ->values()
         ->all();
@@ -272,7 +273,7 @@ it("shows a second schema in a group below the group's own settings, not as a ne
         ->assertFormFieldExists('admin.html_editor');
 
     $tabsContainers = collect($page->instance()->getSchema('form')?->getFlatComponents(withHidden: true) ?? [])
-        ->filter(fn (mixed $component): bool => $component instanceof Tabs);
+        ->filter(fn (mixed $component): bool => $component instanceof Tabs && $component->getLabel() !== 'dashboard_widget_sections');
 
     expect($tabsContainers)->toHaveCount(1);
 });

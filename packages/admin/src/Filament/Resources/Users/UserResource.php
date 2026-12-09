@@ -94,6 +94,15 @@ class UserResource extends Resource implements DeclaresListKit
 
         $model = new (static::getModel());
 
+        if ($model instanceof Model && UserListState::tracksLastSignIn($model)) {
+            $tiles[] = ListKitTile::make('inactive')
+                ->label(__('capell-admin::users_list.tiles.inactive'))
+                ->icon('heroicon-o-moon')
+                ->color('gray')
+                ->query(static fn (Builder $query): Builder => UserListState::whereInactive($query))
+                ->filters(['inactive' => ['isActive' => true]]);
+        }
+
         if ($model instanceof Model && UserListState::tracksTwoFactor($model)) {
             $tiles[] = ListKitTile::make('two_factor_off')
                 ->label(__('capell-admin::users_list.tiles.two_factor_off'))

@@ -269,8 +269,11 @@ it('restores only recommended main dashboard choices in a reviewable layout', fu
 
     $before = $settings->enabled_widgets;
     $layout = RestoreMainDashboardLayoutAction::run();
-    expect(collect($layout)->firstWhere('key', 'list_pages')['enabled'])->toBeTrue()
-        ->and(collect($layout)->pluck('key')->all())->not->toContain('extensions.stats')
+    $widgets = collect($layout)->flatten(1);
+    expect(array_keys($layout))->toBe(['pinned', 'content', 'health', 'marketing'])
+        ->and(collect($layout['health'])->pluck('key')->all())->toContain('update_advisories')
+        ->and($widgets->firstWhere('key', 'list_pages')['enabled'])->toBeTrue()
+        ->and($widgets->pluck('key')->all())->not->toContain('extensions.stats')
         ->and(AdminSettings::instance()->refresh()->enabled_widgets)->toEqual($before);
     $normalised = NormalizeDashboardFilamentWidgetSettingsAction::run(['widget_layout' => $layout], DashboardEnum::Main);
     expect($normalised['enabled_widgets']['extensions.stats'])->toBeFalse();
@@ -322,3 +325,14 @@ it('renders the extensions page and the dashboard settings without writing to th
     'extensions' => ExtensionsPage::class,
     'settings' => SettingsPage::class,
 ]);
+
+it('saves a flat widget layout exactly as given, without regrouping it', function (): void {
+    $normalised = NormalizeDashboardFilamentWidgetSettingsAction::run(['widget_layout' => [
+        ['key' => 'site_stats_overview', 'enabled' => true, 'order' => 1],
+        ['key' => 'update_advisories', 'enabled' => false, 'order' => 2],
+        ['key' => 'list_pages', 'enabled' => true, 'order' => 3],
+    ]], DashboardEnum::Main);
+
+    expect($normalised['widget_order'])->toMatchArray(['site_stats_overview' => 1, 'update_advisories' => 2, 'list_pages' => 3])
+        ->and($normalised['enabled_widgets'])->toMatchArray(['site_stats_overview' => true, 'update_advisories' => false, 'list_pages' => true]);
+});

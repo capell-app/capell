@@ -8,9 +8,13 @@
     'emptyIcon' => 'heroicon-o-check-circle',
     'emptyIconColor' => 'success',
     'generatedAt' => null,
+    /** Replaces the "Findings" heading, and shows above the empty state too, when the report is a panel of its own. */
+    'heading' => null,
+    'description' => null,
 ])
 
 @php
+    $findingsHeading = $heading ?? __('capell-admin::reports.findings_heading');
     $severityRank = ['critical' => 0, 'warning' => 1, 'info' => 2];
     $findings = collect($findings)->sortBy(fn ($finding) => $severityRank[$finding->severity->value] ?? 3)->values()->all();
 @endphp
@@ -47,8 +51,12 @@
     @if ($findings !== [])
         <div class="space-y-3">
             <h2 class="text-base font-semibold text-gray-950 dark:text-white">
-                {{ __('capell-admin::reports.findings_heading') }}
+                {{ $findingsHeading }}
             </h2>
+
+            @if ($description !== null)
+                <p class="text-sm text-gray-600 dark:text-gray-300">{{ $description }}</p>
+            @endif
 
             @foreach ($findings as $finding)
                 @php
@@ -134,6 +142,20 @@
         </div>
     @endif
     @if ($findings === [])
+        @if ($heading !== null)
+            <div class="space-y-1">
+                <h2
+                    class="text-base font-semibold text-gray-950 dark:text-white"
+                >
+                    {{ $heading }}
+                </h2>
+
+                @if ($description !== null)
+                    <p class="text-sm text-gray-600 dark:text-gray-300">{{ $description }}</p>
+                @endif
+            </div>
+        @endif
+
         <x-filament::empty-state
             :icon="$emptyIcon"
             :icon-color="$emptyIconColor"

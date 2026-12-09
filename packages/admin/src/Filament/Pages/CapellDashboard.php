@@ -329,11 +329,9 @@ class CapellDashboard extends Dashboard
         // Under the status tiles, what needs someone leads (the getting-started list beside Needs attention), then the
         // audience chart, then recent activity.
         $setupClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Setup);
-        $attention = array_values(array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === NeedsAttentionFilamentWidget::class));
-        $work = $this->getWidgetsSchemaComponents([
-            ...array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $setupClasses, true))),
-            ...$attention,
-        ]);
+        // Needs attention sits in the same row and takes its place from the saved or default widget order.
+        $work = $this->getWidgetsSchemaComponents(array_values(array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === NeedsAttentionFilamentWidget::class
+            || (in_array($widget, $widgets, true) && in_array($this->normalizeWidgetClass($widget), $setupClasses, true)))));
         if ($work !== []) {
             $regions[] = Grid::make(['default' => 1, 'lg' => min(2, count($work))])
                 ->schema(array_map(fn (Component|Action|ActionGroup $component): Grid => Grid::make(1)

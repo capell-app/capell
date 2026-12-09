@@ -933,6 +933,13 @@ it('unifies media health state filters and guarded bulk actions in the media wor
         ->assertCanNotSeeTableRecords([$healthy]);
 });
 
+it('shows usage as plain text so the health badge is the only badge on a row', function (): void {
+    $livewire = Livewire::test(ListMedia::class)->assertSuccessful();
+    $table = $livewire->instance()->getTable();
+
+    expect($table->getColumn('usage_count')?->isBadge())->toBeFalse();
+});
+
 it('limits tracked media usage to accessible related records', function (): void {
     $assignedSite = Site::factory()->createOne();
     $hiddenSite = Site::factory()->createOne();
