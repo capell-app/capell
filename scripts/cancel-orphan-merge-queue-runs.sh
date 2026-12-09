@@ -20,6 +20,7 @@ settle="${CANCEL_SETTLE_SECONDS:-15}"
 remote="${REMOTE_URL:-https://github.com/${repo}.git}"
 
 # Without the live queue we cannot tell a live group from a dead one, so cancel nothing.
+# shellcheck disable=SC2016 # $owner, $name and $branch are GraphQL variables, not shell ones.
 if ! live_prs="$(gh api graphql \
     -f query='query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: 100) { nodes { pullRequest { number } } } } } }' \
     -F owner="${repo%%/*}" -F name="${repo#*/}" -F branch="$queue_branch" \
