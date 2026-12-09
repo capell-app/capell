@@ -20,6 +20,7 @@ use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\UninstallExtensionActi
 use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\UpdateExtensionHelpAction;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Extensions\ExtensionProductGroupLabel;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
@@ -311,7 +312,7 @@ class ExtensionsTable implements TableConfigurator
                 ? __('capell-admin::filter.search') . ': ' . trim($data['search'])
                 : null,
             'tag' => is_string($data['tag'] ?? null) && $data['tag'] !== ''
-                ? __('capell-admin::filter.product_group') . ': ' . $data['tag']
+                ? __('capell-admin::filter.product_group') . ': ' . ExtensionProductGroupLabel::for($data['tag'])
                 : null,
             'price' => self::filterIndicator(__('capell-admin::filter.price'), self::priceOptions(), $data['price'] ?? null),
             'health' => self::filterIndicator(__('capell-admin::filter.health'), self::healthOptions(), $data['health'] ?? null),
@@ -362,7 +363,7 @@ class ExtensionsTable implements TableConfigurator
         $groups = $livewire->getProductGroups();
 
         return collect($groups)
-            ->mapWithKeys(fn (string $group): array => [$group => $group])
+            ->mapWithKeys(fn (string $group): array => [$group => ExtensionProductGroupLabel::for($group) ?? $group])
             ->all();
     }
 
