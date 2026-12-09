@@ -301,6 +301,21 @@ class MediaTable implements TableConfigurator
     }
 
     /**
+     * Files with no rights credit in any language, found in SQL so the Rights credit needed tile and filter never
+     * load the whole library. The health badge on a card judges the default language only, so a file credited
+     * in a non-default language only is not counted here.
+     *
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
+     */
+    public static function whereMissingCredit(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('translations', fn (Builder $translations): Builder => $translations
+            ->whereNotNull('meta->credit')
+            ->where('meta->credit', '!=', ''));
+    }
+
+    /**
      * @param  Builder<Model>  $query
      * @param  array<string, mixed>  $data
      * @return Builder<Model>
@@ -311,6 +326,10 @@ class MediaTable implements TableConfigurator
 
         if ($value === null || $value === '') {
             return $query;
+        }
+
+        if ($value === MediaHealthIssueEnum::MissingRights->value) {
+            return self::whereMissingCredit($query);
         }
 
         /** @var array<int, string> $healthIndex */

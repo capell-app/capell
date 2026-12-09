@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 use Capell\Admin\Enums\TableLayoutEnum;
+use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Support\Preferences\AdminUserPreferenceStore;
 use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
+use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media as CapellMedia;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -18,6 +21,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)->group('media');
 
@@ -108,24 +112,72 @@ it("shows a person limited to one site only that site's cards", function (): voi
         ->assertDontSee('other-site-card.png');
 });
 
-it('shows tiles with counts and each tile opens the list showing the files it counted', function (): void {
+it('counts each tile in SQL and opening the tile shows exactly the files it counted', function (): void {
     Cache::flush();
     Livewire::withoutLazyLoading();
     config()->set('capell-admin.media_library.default_layout', 'list');
+    Language::factory()->english()->createOne();
     $site = Site::factory()->createOne();
-    $small = CapellMedia::factory()->model($site)->createOne(['collection_name' => 'uploads', 'size' => 2048]);
-    $large = CapellMedia::factory()->model($site)->createOne(['collection_name' => 'uploads', 'size' => 20 * 1024 * 1024]);
+    $owner = Page::factory()->createOne();
+    $credited = CapellMedia::factory()->model($site)->createOne(['collection_name' => 'uploads', 'size' => 2048]);
+    $uncreditedLarge = CapellMedia::factory()->model($site)->createOne(['collection_name' => 'uploads', 'size' => 20 * 1024 * 1024]);
+    Translation::query()->create([
+        'language_id' => Language::query()->value('id'),
+        'translatable_type' => $credited->getMorphClass(),
+        'translatable_id' => $credited->getKey(),
+        'title' => 'Credited',
+        'meta' => ['credit' => 'Capell Studio'],
+    ]);
+    AssetAttachment::query()->create([
+        'related_type' => $owner->getMorphClass(),
+        'related_id' => $owner->getKey(),
+        'asset_type' => $credited->getMorphClass(),
+        'asset_id' => $credited->getKey(),
+        'order' => 1,
+    ]);
 
     $html = Livewire::test(ListMedia::class)->assertSuccessful()->html();
     $counts = RenderedListKitTiles::counts($html);
 
-    expect($counts[__('capell-admin::media.stats_total')])->toBe('2')
-        ->and($counts[__('capell-admin::media.stats_large')])->toBe('1');
+    expect($counts)->toMatchArray([
+        __('capell-admin::media.stats_total') => '2',
+        __('capell-admin::media.stats_unused') => '1',
+        __('capell-admin::media.stats_needs_credit') => '1',
+        __('capell-admin::media.stats_large') => '1',
+    ]);
 
-    Livewire::withQueryParams(RenderedListKitTiles::linkQuery($html, __('capell-admin::media.stats_large')))
-        ->test(ListMedia::class)
-        ->assertCanSeeTableRecords([$large])
-        ->assertCanNotSeeTableRecords([$small]);
+    // Open every tile the way the list kit links it: its own filter state on the list.
+    $expectedRecords = [
+        'total' => [$credited, $uncreditedLarge],
+        'unused' => [$uncreditedLarge],
+        'needs_credit' => [$uncreditedLarge],
+        'large' => [$uncreditedLarge],
+    ];
+
+    foreach (MediaResource::listKitTiles() as $tile) {
+        $component = Livewire::test(ListMedia::class)->set('tableFilters', $tile->getFilters());
+
+        $component->assertCanSeeTableRecords($expectedRecords[$tile->key], inOrder: false)
+            ->assertCountTableRecords(count($expectedRecords[$tile->key]));
+    }
+});
+
+it('leaves other sites out of the tile counts', function (): void {
+    Cache::flush();
+    Livewire::withoutLazyLoading();
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    $own = Site::factory()->createOne();
+    $other = Site::factory()->createOne();
+    CapellMedia::factory()->model($own)->createOne(['collection_name' => 'uploads', 'size' => 2048]);
+    CapellMedia::factory()->model($other)->createOne(['collection_name' => 'uploads', 'size' => 20 * 1024 * 1024]);
+    CapellMedia::factory()->model($other)->createOne(['collection_name' => 'uploads', 'size' => 2048]);
+
+    test()->actingAs(ScopedAdminUser::make(collect([$own->getKey()])));
+
+    $counts = RenderedListKitTiles::counts(Livewire::test(ListMedia::class)->html());
+
+    expect($counts[__('capell-admin::media.stats_total')])->toBe('1')
+        ->and($counts[__('capell-admin::media.stats_large')])->toBe('0');
 });
 
 it('sets alt text and rights credit on the selected media in one go', function (): void {
@@ -144,6 +196,62 @@ it('sets alt text and rights credit on the selected media in one go', function (
     expect($meta)->toMatchArray(['alt' => 'A red door', 'credit' => 'Capell Studio'])
         ->and(Translation::query()->where('translatable_id', $untouched->getKey())->where('translatable_type', $untouched->getMorphClass())->exists())->toBeFalse();
 });
+
+it('changes only media on the person’s own sites in the bulk action', function (): void {
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    Language::factory()->english()->createOne();
+    $own = Site::factory()->createOne();
+    $other = Site::factory()->createOne();
+    $foreign = CapellMedia::factory()->model($other)->fileType('png')->createOne(['collection_name' => 'uploads']);
+    $mine = CapellMedia::factory()->model($own)->fileType('png')->createOne(['collection_name' => 'uploads']);
+
+    foreach (['ViewAny:Media', 'View:Media', 'Update:Media'] as $permission) {
+        Permission::findOrCreate($permission);
+    }
+
+    $editor = test()->createUserWithPermission(['ViewAny:Media', 'View:Media', 'Update:Media']);
+    $editor->assignedSiteIds = collect([$own->getKey()]);
+
+    test()->actingAs($editor);
+
+    Livewire::test(ListMedia::class)
+        ->callTableBulkAction('set-media-details', [$mine, $foreign], ['credit' => 'Capell Studio']);
+
+    expect(mediaCredit($mine))->toBe('Capell Studio')
+        ->and(mediaCredit($foreign))->toBeNull();
+});
+
+it('changes nothing for a person without permission to update media', function (): void {
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    Language::factory()->english()->createOne();
+    $site = Site::factory()->createOne();
+    $media = CapellMedia::factory()->model($site)->fileType('png')->createOne(['collection_name' => 'uploads']);
+
+    foreach (['ViewAny:Media', 'View:Media', 'Update:Media'] as $permission) {
+        Permission::findOrCreate($permission);
+    }
+
+    $viewer = test()->createUserWithPermission(['ViewAny:Media', 'View:Media']);
+    $viewer->assignedSiteIds = collect([$site->getKey()]);
+
+    test()->actingAs($viewer);
+
+    Livewire::test(ListMedia::class)
+        ->callTableBulkAction('set-media-details', [$media], ['credit' => 'Capell Studio']);
+
+    expect(mediaCredit($media))->toBeNull();
+});
+
+function mediaCredit(CapellMedia $media): ?string
+{
+    return Translation::query()
+        ->where('translatable_type', $media->getMorphClass())
+        ->where('translatable_id', $media->getKey())
+        ->get()
+        ->map(fn (Translation $translation): ?string => $translation->meta['credit'] ?? null)
+        ->filter()
+        ->first();
+}
 
 it('opens a side panel with the details of a file from its row', function (): void {
     config()->set('capell-admin.media_library.default_layout', 'list');

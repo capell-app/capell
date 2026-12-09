@@ -67,7 +67,13 @@ class MediaResource extends SiteScopedResource implements DeclaresListKit
         return $query->whereNull($query->getModel()->qualifyColumn('deleted_at'));
     }
 
-    /** @return list<ListKitTile> */
+    /**
+     * Unused: no tracked use anywhere (no attachment to a record and no page or term property pointing at it).
+     * Rights credit needed: no credit in any language. Large files: over 10 MB. Each count is the same SQL as
+     * the table filter of the same name, so a tile and the list it opens always agree.
+     *
+     * @return list<ListKitTile>
+     */
     #[Override]
     public static function listKitTiles(): array
     {
@@ -85,7 +91,7 @@ class MediaResource extends SiteScopedResource implements DeclaresListKit
                 ->label(__('capell-admin::media.stats_needs_credit'))
                 ->icon('heroicon-o-identification')
                 ->color('danger')
-                ->query(fn (Builder $query): Builder => MediaTable::applyHealthFilterQuery($query, ['value' => MediaHealthIssueEnum::MissingRights->value]))
+                ->query(fn (Builder $query): Builder => MediaTable::whereMissingCredit($query))
                 ->filters(['health' => ['value' => MediaHealthIssueEnum::MissingRights->value]]),
             ListKitTile::make('large')
                 ->label(__('capell-admin::media.stats_large'))
