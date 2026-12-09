@@ -151,6 +151,7 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                 SettingsSchema::make(
                     $schema,
                     LanguagesSchema::make(),
+                    withOrderAndStatus: false,
                 ),
             );
     }
@@ -197,6 +198,8 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                                     ->placeholder(__('capell-admin::form.page_name_placeholder')),
                             ),
                     ]),
+                SettingsSchema::orderInput(),
+                SettingsSchema::statusToggle(),
                 ...resolve(AdminSchemaExtensionPipeline::class)
                     ->siteCreateWizardComponentsForHook(Schema::make(), SiteCreateWizardHookEnum::PagesStepEnd),
             ]);

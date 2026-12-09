@@ -25,6 +25,8 @@ beforeEach(function (): void {
     test()->actingAsAdmin();
     config()->set('capell.media.model', CapellMedia::class);
     config()->set('media-library.media_model', CapellMedia::class);
+    // These cases read the row columns; the card layout has its own tests.
+    config()->set('capell-admin.media_library.default_layout', 'list');
 });
 
 function mediaUsedOnlyByProperty(Page $page, PropertyRequirement $requirement = PropertyRequirement::None, string $name = 'Property image'): CapellMedia

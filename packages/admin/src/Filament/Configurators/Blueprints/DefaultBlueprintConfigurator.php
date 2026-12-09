@@ -145,14 +145,14 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
                     IconPicker::make('admin.icon')
                         ->label(__('capell-admin::form.admin_icon'))
                         ->helperText(__('capell-admin::generic.admin_icon_info'))
-                        ->visible(fn (Get $get): bool => $this->isBasicCreationMode($get)),
+                        ->visible(fn (Get $get): bool => $this->showsAdminDetailsInBasicSection($get)),
 
                     Textarea::make('admin.notes')
                         ->label(__('capell-admin::form.description'))
                         ->helperText(__('capell-admin::generic.type_description_info'))
                         ->rows(2)
                         ->columnSpanFull()
-                        ->visible(fn (Get $get): bool => $this->isBasicCreationMode($get)),
+                        ->visible(fn (Get $get): bool => $this->showsAdminDetailsInBasicSection($get)),
                 ]),
         ];
     }
@@ -239,6 +239,15 @@ class DefaultBlueprintConfigurator implements ConfiguratorInterface
                         ]),
                 ]),
         ];
+    }
+
+    /**
+     * The admin icon and description show in the basic details only while no other
+     * part of the form offers them, so each field appears once.
+     */
+    protected function showsAdminDetailsInBasicSection(Get $get): bool
+    {
+        return $this->isBasicCreationMode($get);
     }
 
     private function isBasicCreationMode(Get $get): bool

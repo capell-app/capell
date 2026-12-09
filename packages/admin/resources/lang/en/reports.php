@@ -5,14 +5,8 @@ declare(strict_types=1);
 return [
     'settings_tab' => 'Reports',
     'settings_heading' => 'Report navigation visibility',
-    'settings_description' => 'Choose which reports each role sees in navigation. This only changes menu visibility; page permissions and policies still decide access.',
-    'role' => 'Role',
-    'roles' => 'Roles',
-    'roles_helper' => 'Each role can show a different set of report links in the admin navigation.',
+    'settings_description' => 'Tick the reports each role sees in the menu. Permissions still decide who can open them.',
     'report' => 'Report',
-    'reports' => 'Reports',
-    'reports_helper' => 'Toggle reports on or off for this role. Disabled reports are hidden from navigation only.',
-    'enabled' => 'Enabled',
 
     'category_content' => 'Content',
     'category_operations' => 'Operations',

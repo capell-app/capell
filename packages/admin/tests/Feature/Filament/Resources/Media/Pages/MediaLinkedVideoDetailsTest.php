@@ -29,6 +29,8 @@ beforeEach(function (): void {
     Storage::fake('public');
     config()->set('capell.media.model', CapellMedia::class);
     config()->set('media-library.media_model', CapellMedia::class);
+    // These cases read the row columns; the card layout has its own tests.
+    config()->set('capell-admin.media_library.default_layout', 'list');
 });
 
 function workbenchFileVideo(Site $site, string $url = '/videos/capell-tour.mp4'): CapellMedia

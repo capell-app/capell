@@ -226,7 +226,10 @@ class SettingsPage extends AbstractAdminSettingsPage
             $reportVisibility = $adminSettings['report_visibility'] ?? [];
 
             if (is_array($reportVisibility)) {
-                $adminSettings['enabled_reports_by_role'] = NormalizeReportVisibilitySettingsAction::run($reportVisibility);
+                $adminSettings['enabled_reports_by_role'] = NormalizeReportVisibilitySettingsAction::run(
+                    $reportVisibility,
+                    array_column(BuildReportVisibilityFormStateAction::roles(), 'name'),
+                );
             }
 
             unset($adminSettings['report_visibility']);

@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Core\Actions\BladeComponentFacadeResolver;
 use Capell\Core\Actions\ConfigureMailMarkdownComponentsAction;
 use Capell\Core\Actions\ConfigureMailMarkdownLogoAction;
+use Capell\Core\Actions\Diagnostics\DispatchQueueHeartbeatsAction;
 use Capell\Core\Actions\HostMonitor\ApplyDeferrableTasksAction;
 use Capell\Core\Actions\HostMonitor\CatchUpDeferredTasksAction;
 use Capell\Core\Actions\HostMonitor\PruneHostLoadRollupsAction;
@@ -211,6 +212,7 @@ use Capell\Core\Support\Database\Platforms\MySqlDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\PostgresDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\SqliteDatabasePlatform;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Diagnostics\QueueHeartbeat;
 use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Capell\Core\Support\Extensions\Deprecations;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
@@ -1252,6 +1254,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
                 resolve(SchedulerHeartbeat::class)->record();
             })
                 ->name(SchedulerHeartbeat::SCHEDULE_NAME)
+                ->everyFiveMinutes();
+
+            // Proves a worker is taking jobs from each queue in capell.health.queues.
+            $schedule->call(static function (): void {
+                DispatchQueueHeartbeatsAction::run();
+            })
+                ->name(QueueHeartbeat::SCHEDULE_NAME)
                 ->everyFiveMinutes();
         });
 
