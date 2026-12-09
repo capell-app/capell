@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Tests\Fixtures\Publishing\SharedStatusRecordPolicy;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusOnlyRecord;
+use Capell\Admin\Tests\Fixtures\Publishing\StatusPublishableRecord;
+use Capell\Admin\Tests\Fixtures\Publishing\StatusPublishableRecordPolicy;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Gate;
@@ -75,3 +77,28 @@ it('ignores a saved page with the same identifier as a non-page resource', funct
     expect($component->viewData)->toBe($view)
         ->and($component->viewData->isEnabled())->toBeTrue();
 });
+
+it('shows one status for a record that is both publishable and statusable', function (bool $enabled, string $shown, string $absent): void {
+    test()->actingAsAdmin();
+    Schema::create('status_publishable_records', function (Blueprint $table): void {
+        $table->id();
+        $table->boolean('status')->default(true);
+        $table->dateTime('visible_from')->nullable();
+        $table->dateTime('visible_until')->nullable();
+        $table->softDeletes();
+        $table->timestamps();
+    });
+    Gate::policy(StatusPublishableRecord::class, StatusPublishableRecordPolicy::class);
+    $record = StatusPublishableRecord::query()->create(['status' => $enabled, 'visible_from' => now()->subDay()]);
+
+    Livewire::test(PublishStatusPanel::class, ['recordClass' => StatusPublishableRecord::class, 'recordId' => $record->getKey()])
+        ->assertSee($shown)
+        ->assertDontSee($absent)
+        ->assertActionVisible('toggleStatus')
+        ->callAction('toggleStatus');
+
+    expect($record->fresh()?->isEnabled())->toBe(! $enabled);
+})->with([
+    'enabled' => [true, 'Published', 'Active'],
+    'disabled' => [false, 'Inactive', 'Published'],
+]);

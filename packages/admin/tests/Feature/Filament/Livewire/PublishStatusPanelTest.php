@@ -199,9 +199,9 @@ it('refreshes the existing panel when its parent saves and then publishes from t
     $panel = panelFor($page);
     $componentId = $panel->instance()->getId();
     expect($panel->instance()->viewData->isDraft())->toBeTrue();
-    $panel->assertSee(__('capell-admin::publish_panel.readiness_ready'))
-        ->assertSee(__('capell-admin::publish_panel.summary_not_live'))
-        ->assertSee(__('capell-admin::publish_panel.check_live_not_verified'));
+    $panel->assertDontSeeHtml('data-publish-blockers')
+        ->assertDontSee('Ready to publish')
+        ->assertSee(__('capell-admin::publish_panel.summary_not_live'));
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->call('save')
@@ -210,7 +210,7 @@ it('refreshes the existing panel when its parent saves and then publishes from t
 
     expect($page->refresh()->publishVisibilityState()->value)->toBe('draft');
     $panel->dispatch('page-editor-saved', pageId: (int) $page->getKey())
-        ->assertSee(__('capell-admin::publish_panel.readiness_ready'))
+        ->assertDontSeeHtml('data-publish-blockers')
         ->callAction('publishNow')
         ->assertDontSeeHtml('data-publish-summary')
         ->assertSee(__('capell-admin::publish_panel.published_label'))
@@ -437,7 +437,7 @@ it('names each publishing blocker and explains the next step', function (): void
         ->assertSee(__('capell-admin::publish_panel.blocker_next_url_active_missing'));
 });
 
-it('reports basic checks separately from the publication lifecycle', function (bool $scheduled): void {
+it('says nothing about publishing checks when they pass', function (bool $scheduled): void {
     test()->actingAsAdmin();
     $site = Site::factory()->hasSiteDomains()->create();
     // A site whose default language has a domain, so the publishing readiness report finds no blocker.
@@ -455,9 +455,23 @@ it('reports basic checks separately from the publication lifecycle', function (b
     expect($panel->instance()->readiness->blockingCheckIds)->toBe([])
         ->and($panel->instance()->readiness->publicEligible)->toBeFalse()
         ->and($panel->instance()->viewData->status)->toBe($scheduled ? PublishPanelStatusEnum::scheduled : PublishPanelStatusEnum::draft);
-    $panel->assertSee(__('capell-admin::publish_panel.readiness_ready'))
-        ->assertDontSee(trans_choice('capell-admin::publish_panel.readiness_to_fix', 1, ['count' => 1]));
+    $panel->assertDontSeeHtml('data-publish-blockers')
+        ->assertDontSeeHtml('data-publish-checks')
+        ->assertDontSee('Ready to publish')
+        ->assertDontSee('Not checked yet')
+        ->assertDontSee('Page type chosen');
 })->with([false, true]);
+
+it('lists an expired publish window as a blocker and says how to fix it', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->create(['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()]);
+
+    panelFor($page)
+        ->assertSeeHtml('data-publish-blockers')
+        ->assertSee(__('capell-admin::reports.publishing_readiness_expired_title'))
+        ->assertSee('Publish it again with Publish now.')
+        ->assertActionVisible('publishNow');
+});
 
 it('links to the page Version history drawer from the panel', function (): void {
     test()->actingAsAdmin();

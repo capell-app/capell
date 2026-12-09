@@ -126,8 +126,8 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
 
     /**
      * The Critical findings of the given pages, keyed by page id. Pages without one are left out.
-     * The Pages list and the page editor show these as a red Blocked badge, so both read the same
-     * blockers as this report.
+     * The Pages list shows these as a red Blocked badge and the page editor lists them with their
+     * fix, so both read the same blockers as this report.
      *
      * @param  list<int|string>  $pageIds
      * @return array<int|string, list<ReportFindingData>>
@@ -203,11 +203,11 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
         $critical = ReportFindingSeverity::Critical;
 
         if (! $page->getRelationValue('blueprint') instanceof Blueprint) {
-            $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_missing_blueprint_title'), __('capell-admin::reports.publishing_readiness_missing_blueprint_description')];
+            $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_missing_blueprint_title'), __('capell-admin::reports.publishing_readiness_missing_blueprint_description'), 'publishing.blueprint.missing', __('capell-admin::publish_panel.blocker_next_blueprint_missing')];
         }
 
         if (! $page->getRelationValue('layout') instanceof Layout) {
-            $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_missing_layout_title'), __('capell-admin::reports.publishing_readiness_missing_layout_description')];
+            $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_missing_layout_title'), __('capell-admin::reports.publishing_readiness_missing_layout_description'), 'publishing.layout.missing', __('capell-admin::publish_panel.blocker_next_layout_missing')];
         }
 
         $visibilityState = $page->publishVisibilityState();
@@ -215,7 +215,7 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
         if ($visibilityState === PublishVisibilityStateEnum::expired) {
             $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_expired_title'), __('capell-admin::reports.publishing_readiness_expired_description', [
                 'date' => $this->formatDate($page->visible_until),
-            ])];
+            ]), 'publishing.expired', __('capell-admin::reports.publishing_readiness_expired_fix')];
         }
 
         if ($visibilityState === PublishVisibilityStateEnum::scheduled) {
@@ -234,6 +234,8 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
                     $critical,
                     __('capell-admin::reports.publishing_readiness_missing_translation_title', ['language' => $language->name]),
                     __('capell-admin::reports.publishing_readiness_missing_translation_description', ['language' => $language->name]),
+                    'publishing.translation.missing',
+                    __('capell-admin::reports.publishing_readiness_missing_translation_fix', ['language' => $language->name]),
                 ];
             }
         }
@@ -244,6 +246,8 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
                     $critical,
                     __('capell-admin::reports.publishing_readiness_missing_url_title', ['language' => $language->name]),
                     __('capell-admin::reports.publishing_readiness_missing_url_description', ['language' => $language->name]),
+                    'publishing.url.active-missing',
+                    __('capell-admin::reports.publishing_readiness_missing_url_fix', ['language' => $language->name]),
                 ];
 
                 continue;
@@ -254,6 +258,8 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
                     $critical,
                     __('capell-admin::reports.publishing_readiness_disabled_url_title', ['language' => $language->name]),
                     __('capell-admin::reports.publishing_readiness_disabled_url_description', ['language' => $language->name]),
+                    'publishing.url.active-missing',
+                    __('capell-admin::reports.publishing_readiness_disabled_url_fix', ['language' => $language->name]),
                 ];
             }
         }
@@ -276,6 +282,8 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
             recordLabel: $recordLabel,
             actionLabel: __('capell-admin::reports.action_edit_page'),
             url: $editUrl,
+            remediation: isset($problem[4]) ? (string) $problem[4] : null,
+            evidence: isset($problem[3]) ? ['check' => $problem[3]] : [],
         ), $problems);
     }
 
