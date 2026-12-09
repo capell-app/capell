@@ -27,6 +27,7 @@ $requested = array_values(array_filter(
 /** @var array<string, string> $quickStages */
 $quickStages = [
     'composer-majors' => 'check:composer-majors',
+    'compatibility-matrix' => 'check:compatibility-matrix',
     'queue-contract' => 'check:queue-contract',
     'test-weak-assertions' => 'check:test-weak-assertions',
     'language-keys' => 'check:lang-keys',
@@ -49,6 +50,7 @@ $fullStages = [
     'package-dependencies' => 'check:package-dependencies',
     'split-repository-health' => 'check:split-repository-health',
     'support-contract' => 'check:support-contract',
+    'compatibility-matrix' => 'check:compatibility-matrix',
     'queue-contract' => 'check:queue-contract',
     'test-weak-assertions' => 'check:test-weak-assertions',
     'language-keys' => 'check:lang-keys',
