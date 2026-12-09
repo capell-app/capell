@@ -117,11 +117,11 @@ class ManageRedirects extends ManageRecords
         // Create stays the one visible button; HasPrimaryHeaderAction puts the rest in the Actions menu.
         return $this->prependImportHeaderAction([
             $this->createAction(),
-            SuggestedRedirectsAction::make(),
             ExportAction::make()
                 ->authorize(fn (): bool => Gate::allows('export', RedirectResource::getModel()))
                 ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export)
                 ->exporter(RedirectExporter::class),
+            SuggestedRedirectsAction::make(),
         ]);
     }
 
