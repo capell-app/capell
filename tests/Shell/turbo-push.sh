@@ -268,6 +268,17 @@ deferred "$tampered"
 grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks failed after a stale cache entry'; }
 grep -qx 'composer install' "$EVENTS" || fail 'a cache entry that differs from its lock was used'
 
+# An entry whose vendor/ holds a link into a deleted worktree (it matches its lock, so only the link gives it away) is
+# dropped and rebuilt, never cloned: every clone of it crashed on the dangling link.
+ln -s "$scratch/deleted-worktree/vendor/filament/support" "$cache/$second_hash/vendor/dangling"
+: > "$EVENTS"
+dangling=$(commit dangling)
+push feature/turbo 2> /dev/null
+deferred "$dangling"
+grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks failed on a cache entry with a dangling link'; }
+grep -qx 'composer install' "$EVENTS" || fail 'a cache entry with a dangling link was used instead of rebuilt'
+[ ! -L "$cache/$second_hash/vendor/dangling" ] || fail 'the rebuilt cache entry still holds the dangling link'
+
 # Only when no vendor/ can be installed does the job report "did not run", with Composer's error, never a failure.
 lock_for third > "$repo/composer.lock"
 : > "$EVENTS"

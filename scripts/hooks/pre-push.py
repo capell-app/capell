@@ -137,12 +137,32 @@ def installed_matches(vendor, lock_bytes):
     return packages(locked.get('packages', []) + locked.get('packages-dev', [])) == packages(installed.get('packages', []))
 
 
+def stray_link(vendor):
+    """The first link inside vendor/ whose target is missing or lies outside vendor/, else None.
+
+    Composer's own links (vendor/bin, relative and inside the tree) stay. A link into another worktree's vendor/ is
+    copied as a link by clone_tree (cp -P): once that worktree is deleted every clone of the entry crashes on it
+    (2026-12-09: composer.lock 2e60dfe6 held links into a removed .capell-wt/cap5105/vendor/filament)."""
+    root = os.path.realpath(vendor)
+    for directory, names, files in os.walk(vendor):
+        for name in names + files:
+            path = os.path.join(directory, name)
+            if not os.path.islink(path):
+                continue
+            target = os.path.realpath(path)
+            if not os.path.exists(target) or os.path.commonpath([root, target]) != root:
+                return path
+    return None
+
+
 def cached_vendor(entry, lock_bytes):
-    """A cache entry is used only when its stored lock is byte-identical to the pushed one and its vendor/ matches it."""
+    """A cache entry is used only when its stored lock is byte-identical to the pushed one, its vendor/ matches it and
+    no link in it dangles or leaves it."""
     try:
         if entry.is_symlink() or (entry / 'vendor').is_symlink():
             return False
-        return (entry / 'composer.lock').read_bytes() == lock_bytes and installed_matches(entry / 'vendor', lock_bytes)
+        return ((entry / 'composer.lock').read_bytes() == lock_bytes and installed_matches(entry / 'vendor', lock_bytes)
+                and stray_link(entry / 'vendor') is None)
     except OSError:
         return False
 
