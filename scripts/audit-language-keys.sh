@@ -9,15 +9,23 @@ ROOTS=("packages")
 FORMAT="text"
 STRICT=0
 CUSTOM_ROOT=0
+EXTERNAL_ROOTS=()
+USE_DEFAULT_EXTERNAL=1
 
 for argument in "$@"; do
   case "$argument" in
     --root=*)
       ROOTS=("${argument#*=}")
-      CUSTOM_ROOT=1
+      [[ "${argument#*=}" != "packages" ]] && CUSTOM_ROOT=1
       ;;
     --format=*)
       FORMAT="${argument#*=}"
+      ;;
+    --external-root=*)
+      EXTERNAL_ROOTS+=("${argument#*=}")
+      ;;
+    --no-external)
+      USE_DEFAULT_EXTERNAL=0
       ;;
     --strict)
       STRICT=1
@@ -40,7 +48,18 @@ for root in "${ROOTS[@]}"; do
   fi
 done
 
-AUDIT_ROOTS="$(IFS=:; echo "${ROOTS[*]}")" AUDIT_FORMAT="$FORMAT" AUDIT_STRICT="$STRICT" php <<'PHP'
+# Keys are also used by the Packages, App and Demo checkouts. Scan them when they
+# are present (or named with --external-root); a custom --root disables the defaults.
+if [[ ${#EXTERNAL_ROOTS[@]} -eq 0 && "$USE_DEFAULT_EXTERNAL" == "1" && "$CUSTOM_ROOT" == "0" ]]; then
+  for candidate in \
+    "$HOME/Sites/packages/capell/capell-packages-4/packages" \
+    "$HOME/Sites/capell-app" \
+    "$HOME/Sites/capell-demo"; do
+    [[ -d "$candidate" ]] && EXTERNAL_ROOTS+=("$candidate")
+  done
+fi
+
+AUDIT_EXTERNAL_ROOTS="$(IFS=:; echo "${EXTERNAL_ROOTS[*]:-}")" AUDIT_ROOTS="$(IFS=:; echo "${ROOTS[*]}")" AUDIT_FORMAT="$FORMAT" AUDIT_STRICT="$STRICT" php <<'PHP'
 <?php
 
 declare(strict_types=1);
@@ -50,6 +69,8 @@ $format = getenv('AUDIT_FORMAT') ?: 'text';
 $strict = (getenv('AUDIT_STRICT') ?: '0') === '1';
 $basePath = getcwd();
 $rootPaths = array_map(static fn (string $root): string|false => realpath($root), $roots);
+$externalRoots = array_filter(explode(PATH_SEPARATOR, getenv('AUDIT_EXTERNAL_ROOTS') ?: ''));
+$externalPaths = array_values(array_filter(array_map(static fn (string $root): string|false => realpath($root), $externalRoots)));
 
 if (in_array(false, $rootPaths, true)) {
     fwrite(STDERR, "Unable to resolve one or more audit roots.\n");
@@ -91,7 +112,7 @@ function auditFiles(string $rootPath): array
         $extension = $file->getExtension();
         $path = $file->getPathname();
 
-        if ($extension === 'php' || str_ends_with($path, '.blade.php')) {
+        if (($extension === 'php' || str_ends_with($path, '.blade.php')) && $file->getSize() < 2_000_000) {
             $files[] = $path;
         }
     }
@@ -255,9 +276,12 @@ function dynamicTranslationCallSpans(string $contents, string $pattern): array
  * @param array<string, array{file: string, value: string}> $definitions
  * @return array{static: array<string, list<string>>, dynamic: list<array{id: string, file: string, line: int, text: string, family: ?string, validated: bool}>, families: list<string>}
  */
-function usedTranslations(string $basePath, array $rootPaths, array $definitions): array
+function usedTranslations(string $basePath, array $rootPaths, array $definitions, array $externalPaths = []): array
 {
     $static = [];
+    $plainCore = [];
+    $plainExternal = [];
+    $plainFamilies = [];
     $dynamic = [];
     $families = [];
     $callPattern = <<<'REGEX'
@@ -284,7 +308,17 @@ REGEX;
 )\s*(?!(['"])capell-[a-z0-9-]+::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\1)~x
 REGEX;
 
+    $scans = [];
+
     foreach ($rootPaths as $rootPath) {
+        $scans[] = [$rootPath, false];
+    }
+
+    foreach ($externalPaths as $rootPath) {
+        $scans[] = [$rootPath, true];
+    }
+
+    foreach ($scans as [$rootPath, $external]) {
         foreach (auditFiles($rootPath) as $file) {
             if (str_contains($file, '/resources/lang/')) {
                 continue;
@@ -297,6 +331,32 @@ REGEX;
             }
 
             $relativePath = relativePath($basePath, $file);
+
+            // A key counts as used when it appears anywhere as a plain quoted string
+            // (enum returns, config arrays, helpers), not only inside __() or trans().
+            if (preg_match_all('~[\'"](capell-[a-z0-9-]+::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)[\'"]~', $contents, $plainMatches) > 0) {
+                foreach ($plainMatches[1] as $plainKey) {
+                    if ($external) {
+                        $plainExternal[$plainKey] = true;
+                    } else {
+                        $plainCore[$plainKey] = true;
+                    }
+                }
+            }
+
+            // Keys built at runtime: a quoted prefix ending in a dot ('pkg::group.' . $x),
+            // an interpolated key ("pkg::group.{$x}") or an sprintf template ('pkg::group.%s').
+            if (preg_match_all('~[\'"](capell-[a-z0-9-]+::[A-Za-z0-9_.-]*?)(\.[\'"]|%s|\{\$|\$)([A-Za-z0-9_.-]*)~', $contents, $familyMatches, PREG_SET_ORDER) > 0) {
+                foreach ($familyMatches as $familyMatch) {
+                    $prefix = $familyMatch[1] . (str_starts_with($familyMatch[2], '.') ? '.' : '');
+                    $suffix = $familyMatch[2] === '%s' ? $familyMatch[3] : '';
+                    $plainFamilies[] = [$prefix, $suffix, $external];
+                }
+            }
+
+            if ($external) {
+                continue;
+            }
 
             if (preg_match_all($callPattern, $contents, $matches, PREG_SET_ORDER)) {
                 foreach ($matches as $match) {
@@ -363,6 +423,29 @@ REGEX;
         }
     }
 
+    $externalUsed = [];
+    $coreUsed = [];
+
+    foreach ($plainFamilies as [$prefix, $suffix, $external]) {
+        foreach (array_keys($definitions) as $definedKey) {
+            if (str_starts_with($definedKey, $prefix) && str_ends_with($definedKey, $suffix) && $definedKey !== $prefix) {
+                if ($external) {
+                    $externalUsed[$definedKey] = true;
+                } else {
+                    $coreUsed[$definedKey] = true;
+                }
+            }
+        }
+    }
+
+    foreach ($plainCore as $plainKey => $_) {
+        $coreUsed[$plainKey] = true;
+    }
+
+    foreach ($plainExternal as $plainKey => $_) {
+        $externalUsed[$plainKey] = true;
+    }
+
     ksort($static);
     usort($dynamic, static fn (array $first, array $second): int => strcmp($first['id'], $second['id']));
     ksort($families);
@@ -371,14 +454,20 @@ REGEX;
         'static' => $static,
         'dynamic' => $dynamic,
         'families' => array_keys($families),
+        'core_plain' => array_keys($coreUsed),
+        'external_used' => array_keys($externalUsed),
     ];
 }
 
 $definitions = definedTranslations($basePath, $rootPaths);
-$usage = usedTranslations($basePath, $rootPaths, $definitions);
+$usage = usedTranslations($basePath, $rootPaths, $definitions, $externalPaths);
 $usedKeys = array_keys($usage['static']);
+$usedInCore = array_unique([...$usedKeys, ...$usage['core_plain']]);
 
-$unused = array_values(array_diff(array_keys($definitions), $usedKeys));
+$unused = array_values(array_diff(array_keys($definitions), $usedInCore, $usage['external_used']));
+// Defined keys that only a scanned external checkout (Packages, App, Demo) uses.
+$externalOnly = array_values(array_diff(array_intersect(array_keys($definitions), $usage['external_used']), $usedInCore));
+sort($externalOnly);
 $missing = array_values(array_diff($usedKeys, array_keys($definitions)));
 
 sort($unused);
@@ -392,6 +481,8 @@ $report = [
     'dynamic_count' => count($usage['dynamic']),
     'dynamic_family_count' => count($usage['families']),
     'roots' => array_values($roots),
+    'external_roots' => array_values($externalRoots),
+    'external_only' => $externalOnly,
     'unused' => array_map(static fn (string $key): array => [
         'key' => $key,
         'file' => $definitions[$key]['file'] ?? null,

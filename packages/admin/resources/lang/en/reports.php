@@ -8,6 +8,13 @@ return [
     'settings_description' => 'Tick the reports each role sees in the menu. Permissions still decide who can open them.',
     'report' => 'Report',
 
+    'category_content' => 'Content',
+    'category_operations' => 'Operations',
+    'category_security' => 'Security',
+    'category_workflow' => 'Workflow',
+
+    'accessibility_readiness_label' => 'Accessibility readiness',
+    'accessibility_readiness_description' => 'Find required-language content, localized media metadata, decorative intent, and localized URL gaps before publishing.',
     'empty_state_accessibility_readiness' => 'Required translations, localized media metadata, decorative intent, and URLs are complete.',
     'accessibility_metric_pages' => 'Pages checked',
     'accessibility_metric_images' => 'Images checked',
@@ -26,6 +33,8 @@ return [
     'accessibility_media_field_description' => 'Informative images need localized metadata for every required site language.',
     'accessibility_media_field_remediation' => 'Add the missing localized media metadata or explicitly mark the image decorative.',
 
+    'publishing_readiness_label' => 'Publishing readiness',
+    'publishing_readiness_description' => 'List content that is close to launch but still blocked by schedules, missing translations, disabled URLs, workflow state, or required fields.',
     'empty_state_publishing_readiness' => 'No publishing blockers have been reported.',
     'findings_heading' => 'Findings',
     'generated_at' => 'Generated :time',
@@ -62,6 +71,8 @@ return [
     'publishing_readiness_disabled_url_title' => ':language URL is disabled',
     'publishing_readiness_disabled_url_description' => 'This page has a :language URL record, but no active public URL is available for that language.',
 
+    'demo_install_health_label' => 'Demo / install health',
+    'demo_install_health_description' => 'Check whether a fresh or demo install has the expected sites, languages, domains, pages, layouts, settings, and package surfaces.',
     'empty_state_demo_install_health' => 'No demo or install setup issues have been reported.',
     'demo_install_health_metric_sites' => 'Sites',
     'demo_install_health_metric_sites_description' => 'Site records available to this install.',
@@ -94,6 +105,8 @@ return [
     'demo_install_health_schema_probe_remediation' => 'Restore database connectivity, then rerun this report.',
     'demo_install_health_settings_rows_remediation' => 'Rerun php artisan capell:install so settings defaults are published.',
 
+    'package_readiness_label' => 'Package readiness',
+    'package_readiness_description' => 'Check installed package manifests, migrations, frontend asset declarations, settings schemas, Marketplace metadata, and public render safety status.',
     'empty_state_package_readiness' => 'All package readiness checks are clear.',
     'package_readiness_metric_packages_checked' => 'Packages checked',
     'package_readiness_metric_packages_checked_description' => 'Manifest v3 packages included in this readiness scan.',
@@ -131,6 +144,7 @@ return [
     'package_readiness_public_render_failed' => 'Latest attributed public render contract check failed. Matched: :matched.',
     'package_readiness_public_render_passed' => 'Latest attributed public render contract check passed.',
 
+    'public_render_safety_label' => 'Public render safety',
     'public_render_safety_description' => 'Review recent public render contract failures without exposing raw HTML, signed URLs, request cookies, or user-specific payloads.',
     'empty_state_public_render_safety' => 'No public render safety failures have been reported.',
     'public_render_safety_table_missing_title' => 'Render diagnostics table is missing',

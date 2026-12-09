@@ -31,7 +31,9 @@ return [
     'expires' => 'Unpublishes on',
     'goes_live' => 'Publishes on',
     'not_scheduled' => 'Not scheduled',
+    'preview' => 'Preview',
     'published_label' => 'Last published',
+    'published_on' => 'Published on',
     'publishing_actions' => 'Publishing actions',
     'publish_now' => 'Publish now',
     'reschedule' => 'Reschedule',
@@ -50,6 +52,8 @@ return [
     'switch_to_draft' => 'Move back to draft',
     'switch_to_draft_confirmation' => 'Visitors will no longer see this page, and its publish date is cleared so it is treated as never published. Use this when the page needs more work before it goes live again.',
     'updated' => 'Updated',
+    'will_unpublish' => 'Will unpublish',
     'unpublished_on' => 'Unpublished on',
     'title' => 'Publish',
+    'workspace' => 'Workspace',
 ];

@@ -33,6 +33,7 @@ return [
     'revert_fields_help' => 'Only selected fields will be restored. Fields that need a package-specific handler are not selectable here.',
     'revert_heading' => 'Revert this activity log entry?',
     'revert_selected' => 'Revert selected',
+    'revert_unauthorized' => 'You do not have permission to revert activity log entries',
     'revertible' => 'Revertible',
     'reverted' => 'Activity log entry reverted',
     'relation_empty_description' => 'A line is added here each time someone saves, publishes or deletes something on this record, showing who did it and when. Use Versions to restore earlier content.',
@@ -73,4 +74,5 @@ return [
         'mine' => 'Mine',
         'system' => 'System',
     ],
+    'workspace_revert_not_available' => 'Workspace activity must be reverted through Publishing Studio',
 ];

@@ -6,6 +6,8 @@ return [
     'admin_language_updated' => 'Admin language updated.',
     'created_successfully' => ':name created successfully.',
     'dashboard_customised' => 'Dashboard Filament widgets updated.',
+    'detected_cached_pages' => '{1} Detected :count stale cached page|[0,*] Detected :count stale cached pages',
+    'page_cache_refreshed' => 'Page cache refreshed',
     'theme_colors_updated' => 'Theme changes applied; rebuild may be needed.',
     'updated_successfully' => ':name updated successfully.',
     'upgrade_summary_cta' => 'Review upgrades',

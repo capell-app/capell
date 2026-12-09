@@ -11,6 +11,7 @@ return [
     'custom_error_page_enabled_helper' => "Render Capell-managed 404 pages instead of Laravel's default 404 page.",
     'custom_maintenance_page_enabled' => 'Use custom maintenance page',
     'custom_maintenance_page_enabled_helper' => "Render Capell-managed maintenance pages instead of Laravel's default maintenance page.",
+    'enable_lazy_loading' => 'Enable lazy loading for images',
     'enable_static_generation' => 'Enable static site generation',
     'enable_static_generation_helper' => 'Build pages as static HTML files.',
     'generate_sitemap' => 'Auto-generate Sitemap',

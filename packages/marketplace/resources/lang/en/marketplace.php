@@ -178,6 +178,7 @@ return [
         'ratings_count' => '{0} No ratings|{1} :count rating|[2,*] :count ratings',
         'unknown_author' => 'Unknown author',
         'unknown_version' => 'Unknown',
+        'update_available' => 'Update available',
         'version_label' => 'Version',
     ],
     'platform-builder' => [
@@ -1027,6 +1028,7 @@ return [
         'apply_description' => 'Preview :theme on a real page first, then choose which sites should use it.',
         'apply_heading' => 'Apply theme',
         'current_usage_heading' => 'Site usage',
+        'management_entry_label' => 'Manage theme sites',
         'navigation_label' => 'Theme sites',
         'no_sites' => 'There are no sites yet. Create a site before applying this theme.',
         'no_theme' => 'No theme',

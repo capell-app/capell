@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\File;
+use Symfony\Component\Process\Process;
+
+/**
+ * @return array{unused: list<string>, external_only: list<string>}
+ */
+function runLanguageKeyAudit(): array
+{
+    $base = sys_get_temp_dir() . '/capell-lang-audit-' . bin2hex(random_bytes(4));
+    File::ensureDirectoryExists($base . '/packages/demo/resources/lang/en');
+    File::ensureDirectoryExists($base . '/packages/demo/src');
+    File::ensureDirectoryExists($base . '/external/src');
+
+    File::put($base . '/packages/demo/resources/lang/en/g.php', <<<'PHP'
+        <?php
+
+        return [
+            'called' => 'Called',
+            'plain' => 'Plain string',
+            'fam' => ['a' => 'A', 'b' => 'B'],
+            'interp' => ['x' => 'X'],
+            'tpl' => ['one' => ['label' => 'One']],
+            'ext' => 'Used by another checkout',
+            'dead' => 'Nothing uses this',
+        ];
+        PHP);
+
+    File::put($base . '/packages/demo/src/Uses.php', <<<'PHP'
+        <?php
+
+        $a = __('capell-demo::g.called');
+        $b = ['label' => 'capell-demo::g.plain'];
+        $c = __('capell-demo::g.fam.' . $key);
+        $d = __("capell-demo::g.interp.{$key}");
+        $e = sprintf('capell-demo::g.tpl.%s.label', $key);
+        PHP);
+
+    File::put($base . '/external/src/Uses.php', <<<'PHP'
+        <?php
+
+        $a = 'capell-demo::g.ext';
+        PHP);
+
+    $process = new Process(
+        ['bash', dirname(__DIR__, 2) . '/scripts/audit-language-keys.sh', '--root=packages', '--external-root=external', '--format=json'],
+        $base,
+    );
+    $process->mustRun();
+
+    File::deleteDirectory($base);
+
+    /** @var array{unused: list<array{key: string}>, external_only: list<string>} $report */
+    $report = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+
+    return [
+        'unused' => array_column($report['unused'], 'key'),
+        'external_only' => $report['external_only'],
+    ];
+}
+
+it('counts plain strings, runtime-built prefixes and other checkouts as using a key, so only dead keys are reported unused', function (): void {
+    $report = runLanguageKeyAudit();
+
+    expect($report['unused'])->toBe(['capell-demo::g.dead'])
+        ->and($report['external_only'])->toBe(['capell-demo::g.ext']);
+});
