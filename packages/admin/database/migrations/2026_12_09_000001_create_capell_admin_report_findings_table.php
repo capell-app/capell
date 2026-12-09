@@ -29,7 +29,7 @@ return new class extends Migration
                 $table->string('category', 60);
                 $table->timestamp('refreshed_at');
 
-                $table->index(['category', 'site_id']);
+                $table->index(['category', 'site_id'], 'report_slices_category_site');
             });
         }
     }
@@ -57,8 +57,8 @@ return new class extends Migration
             $table->json('evidence')->nullable();
             $table->timestamps();
 
-            $table->index(['category', 'site_id', 'severity']);
-            $table->index(['severity', 'id']);
+            $table->index(['category', 'site_id', 'severity'], 'report_findings_category_site_severity');
+            $table->index(['severity', 'id'], 'report_findings_severity_id');
         });
     }
 };
