@@ -285,6 +285,7 @@ use Capell\Admin\Support\Upgrade\InvalidateCachedLivewireSnapshotsStep;
 use Capell\Admin\Support\Upgrade\RequireRecordedRouteCacheStep;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemResolver;
+use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Support\Workspace\AdminWorkspaceNavigator;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
@@ -392,6 +393,7 @@ use ReflectionClass;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\LaravelPackageTools\Package;
+use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
 class AdminServiceProvider extends AbstractPackageServiceProvider
@@ -865,6 +867,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             ->registerModelInterceptors()
             ->registerPageUrlRewritePrompt()
             ->registerInvitationRevocation()
+            ->registerSuperAdminProtection()
             ->registerInstallUserPanelAccess()
             ->registerActAsOwnerAuditing()
             ->registerEventSourcingBridges()
@@ -1591,6 +1594,20 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         if (is_string($userModel) && $userModel !== '') {
             Event::listen('eloquent.updated: ' . $userModel, [RevokePendingInvitation::class, 'handleUpdated']);
         }
+
+        return $this;
+    }
+
+    private function registerSuperAdminProtection(): self
+    {
+        $userModel = config('auth.providers.users.model');
+
+        if (is_string($userModel) && $userModel !== '') {
+            Event::listen('eloquent.deleting: ' . $userModel, SuperAdminProtection::guardDeleting(...));
+        }
+
+        $roleModel = resolve(PermissionRegistrar::class)->getRoleClass();
+        Event::listen('eloquent.updating: ' . $roleModel, SuperAdminProtection::guardRoleUpdating(...));
 
         return $this;
     }

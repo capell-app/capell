@@ -8,16 +8,19 @@ use Capell\Admin\Actions\Users\ListAdminLanguageOptionsAction;
 use Capell\Admin\Actions\Users\ShouldOfferAdminLanguageChoiceAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\UserSchemaHookEnum;
+use Capell\Admin\Exceptions\ProtectedAccountException;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteAccessFields;
+use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
+use Closure;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -112,12 +115,26 @@ class UserForm implements FormConfigurator
                 ->live()
                 ->visible(fn (): bool => self::canManageRoles())
                 ->dehydrated(false)
+                ->rule(fn (?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                    $refusal = $record instanceof Model && $record->exists
+                        ? SuperAdminProtection::roleChangeRefusal($record, is_array($value) ? array_values($value) : [])
+                        : null;
+
+                    if ($refusal !== null) {
+                        $fail($refusal);
+                    }
+                })
                 ->saveRelationshipsUsing(function (Model $record, mixed $state): void {
                     if (! self::canManageRoles() || ! method_exists($record, 'roles')) {
                         return;
                     }
 
-                    $roleIds = is_array($state) ? $state : [];
+                    $roleIds = is_array($state) ? array_values($state) : [];
+
+                    // The form rule shows this in place; this stops any other caller.
+                    $refusal = SuperAdminProtection::roleChangeRefusal($record, $roleIds);
+
+                    throw_if($refusal !== null, ProtectedAccountException::class, $refusal);
 
                     $record->roles()->sync($roleIds);
                 }),
