@@ -7,6 +7,7 @@ use Capell\Admin\Enums\Reports\ReportFindingCategory;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Admin\Support\Reports\ReportFindingStore;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Database\RuntimeSchemaState;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -24,6 +25,25 @@ function reportFinding(ReportFindingSeverity $severity, string $title, ?string $
         remediation: 'Fix it',
         evidence: ['page' => 1],
     );
+}
+
+/**
+ * Run DDL on a throwaway in-memory SQLite connection. On MySQL every DDL statement commits the
+ * test transaction, so doing it on the default connection would leave rows committed and the
+ * findings tables dropped for the rest of the worker's run.
+ */
+function withReportFindingsConnection(Closure $callback): void
+{
+    $original = DB::getDefaultConnection();
+    config()->set('database.connections.report-findings-ddl', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
+    DB::setDefaultConnection('report-findings-ddl');
+
+    try {
+        $callback();
+    } finally {
+        DB::setDefaultConnection($original);
+        DB::purge('report-findings-ddl');
+    }
 }
 
 /**
@@ -154,42 +174,47 @@ it('removes a site’s findings and slices when the site is deleted', function (
 });
 
 it('creates both tables with their keys and indexes, drops them, and can run again', function (): void {
-    $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_12_09_000001_create_capell_admin_report_findings_table.php';
-    $findings = ReportFindingStore::table();
-    $slices = ReportFindingStore::slicesTable();
+    withReportFindingsConnection(function (): void {
+        $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_12_09_000001_create_capell_admin_report_findings_table.php';
+        $findings = ReportFindingStore::table();
+        $slices = ReportFindingStore::slicesTable();
 
-    $migration->down();
-    expect(Schema::hasTable($findings))->toBeFalse()
-        ->and(Schema::hasTable($slices))->toBeFalse();
+        $migration->down();
+        expect(Schema::hasTable($findings))->toBeFalse()
+            ->and(Schema::hasTable($slices))->toBeFalse();
 
-    $migration->up();
-    $migration->up();
+        $migration->up();
+        $migration->up();
 
-    expect(Schema::hasColumns($findings, ['site_id', 'category', 'finding_key', 'severity', 'title', 'description', 'evidence']))->toBeTrue()
-        ->and(Schema::hasColumns($slices, ['site_id', 'category', 'slice_key', 'refreshed_at']))->toBeTrue();
+        expect(Schema::hasColumns($findings, ['site_id', 'category', 'finding_key', 'severity', 'title', 'description', 'evidence']))->toBeTrue()
+            ->and(Schema::hasColumns($slices, ['site_id', 'category', 'slice_key', 'refreshed_at']))->toBeTrue();
 
-    $indexes = collect(Schema::getIndexes($findings))->map(fn (array $index): array => $index['columns'])->all();
-    $sliceIndexes = collect(Schema::getIndexes($slices))->filter(fn (array $index): bool => $index['unique'])->map(fn (array $index): array => $index['columns'])->all();
-    $foreign = collect(Schema::getForeignKeys($findings))->map(fn (array $key): array => [$key['columns'], $key['on_delete']])->all();
+        $indexes = collect(Schema::getIndexes($findings))->map(fn (array $index): array => $index['columns'])->all();
+        $sliceIndexes = collect(Schema::getIndexes($slices))->filter(fn (array $index): bool => $index['unique'])->map(fn (array $index): array => $index['columns'])->all();
+        $foreign = collect(Schema::getForeignKeys($findings))->map(fn (array $key): array => [$key['columns'], $key['on_delete']])->all();
 
-    expect($indexes)->toContain(['category', 'site_id', 'severity'])
-        ->and($sliceIndexes)->toContain(['slice_key'])
-        ->and($foreign)->toContain([['site_id'], 'cascade']);
+        expect($indexes)->toContain(['category', 'site_id', 'severity'])
+            ->and($sliceIndexes)->toContain(['slice_key'])
+            ->and($foreign)->toContain([['site_id'], 'cascade']);
 
-    $migration->down();
-    expect(Schema::hasTable($findings))->toBeFalse()
-        ->and(Schema::hasTable($slices))->toBeFalse();
+        $migration->down();
+        expect(Schema::hasTable($findings))->toBeFalse()
+            ->and(Schema::hasTable($slices))->toBeFalse();
+    });
 });
 
 it('reads nothing and writes nothing while either table is not migrated', function (string $missing): void {
-    $store = resolve(ReportFindingStore::class);
-    $site = Site::factory()->createOne()->id;
-    Schema::drop($missing === 'findings' ? ReportFindingStore::table() : ReportFindingStore::slicesTable());
+    withReportFindingsConnection(function () use ($missing): void {
+        (require dirname(__DIR__, 3) . '/database/migrations/2026_12_09_000001_create_capell_admin_report_findings_table.php')->up();
+        $store = new ReportFindingStore(new RuntimeSchemaState);
+        $site = 1;
+        Schema::drop($missing === 'findings' ? ReportFindingStore::table() : ReportFindingStore::slicesTable());
 
-    $store->replace(ReportFindingCategory::PublishingReadiness, $site, [reportFinding(ReportFindingSeverity::Critical, 'Ignored')]);
+        $store->replace(ReportFindingCategory::PublishingReadiness, $site, [reportFinding(ReportFindingSeverity::Critical, 'Ignored')]);
 
-    expect($store->slice(ReportFindingCategory::PublishingReadiness, $site))->toBe([])
-        ->and($store->needingAttention())->toBe([])
-        ->and($store->refreshedAt(ReportFindingCategory::PublishingReadiness, $site))->toBeNull()
-        ->and($store->oldestRefresh())->toBeNull();
+        expect($store->slice(ReportFindingCategory::PublishingReadiness, $site))->toBe([])
+            ->and($store->needingAttention())->toBe([])
+            ->and($store->refreshedAt(ReportFindingCategory::PublishingReadiness, $site))->toBeNull()
+            ->and($store->oldestRefresh())->toBeNull();
+    });
 })->with(['findings', 'slices']);
