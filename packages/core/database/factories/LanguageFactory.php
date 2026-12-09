@@ -30,6 +30,12 @@ class LanguageFactory extends Factory
     private static int $codeSequence = 0;
 
     /**
+     * An install has one live default language and the database refuses a second. A batch builds every row
+     * before it saves any, so the batch remembers handing out the default instead of asking the table alone.
+     */
+    private bool $handedOutDefault = false;
+
+    /**
      * Define the model's default state.
      */
     public function definition(): array
@@ -42,7 +48,7 @@ class LanguageFactory extends Factory
             'code' => $code,
             'flag' => str($code)->replace('_', '-')->lower()->toString(),
             'status' => true,
-            'default' => fn (): bool => ! Language::query()->default()->exists(),
+            'default' => $this->firstDefault(...),
             'order' => $this->faker->numberBetween(1, 100),
             'created_at' => $this->faker->dateTimeBetween('-1 year', '-6 month'),
             'updated_at' => $this->faker->dateTimeBetween('-5 month'),
@@ -56,7 +62,7 @@ class LanguageFactory extends Factory
             'flag' => 'gb-eng',
             'locale' => 'en',
             'order' => 1,
-            'default' => true,
+            'default' => $this->takeDefault(...),
         ]);
     }
 
@@ -68,7 +74,7 @@ class LanguageFactory extends Factory
             'code' => $code,
             'flag' => $flag,
             'status' => true,
-            'default' => $isDefault,
+            'default' => fn (): bool => $isDefault && $this->takeDefault(),
             'order' => $order,
         ]);
     }
@@ -107,5 +113,28 @@ class LanguageFactory extends Factory
         }
 
         return 'x' . base_convert((string) $index, 10, 36);
+    }
+
+    /** The first language of an install without a default becomes it. */
+    private function firstDefault(): bool
+    {
+        if ($this->handedOutDefault || Language::query()->default()->exists()) {
+            return false;
+        }
+
+        return $this->handedOutDefault = true;
+    }
+
+    /**
+     * A language asked for as the default takes it over, as a spec stating "default": true does, so the
+     * previous default steps down first.
+     */
+    private function takeDefault(): true
+    {
+        Language::query()->default()->get()->each(static fn (Language $language): bool => $language->forceFill(['default' => false])->save());
+
+        $this->handedOutDefault = true;
+
+        return true;
     }
 }
