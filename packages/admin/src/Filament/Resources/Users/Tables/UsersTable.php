@@ -31,6 +31,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\BaseFilter;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -159,6 +160,12 @@ class UsersTable implements TableConfigurator
                             false: fn (Builder $query): Builder => UserListState::whereTwoFactor($query, enabled: false),
                             blank: fn (Builder $query): Builder => $query,
                         ),
+                ] : []),
+                ...($tracksLastSignIn ? [
+                    Filter::make('inactive')
+                        ->label(__('capell-admin::users_list.inactive_filter', ['days' => UserListState::INACTIVE_AFTER_DAYS]))
+                        ->toggle()
+                        ->query(fn (Builder $query): Builder => UserListState::whereInactive($query)),
                 ] : []),
                 ...($hasEmailVerifiedAt ? [
                     TernaryFilter::make('email_verified_at')
