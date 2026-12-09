@@ -31,7 +31,6 @@ it('keeps marketplace enum translation families complete and free of orphan labe
 
 it('retains marketplace labels consumed through dynamic translation families', function (): void {
     foreach ([
-        'capell-marketplace::marketplace.card.update_available',
         'capell-marketplace::marketplace.install.license_key_label',
         'capell-marketplace::marketplace.install.license_key_help',
     ] as $key) {

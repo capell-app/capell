@@ -64,17 +64,4 @@ return [
     'preview' => [
         'current' => ':device preview, :mode mode',
     ],
-    'schema_labels' => [
-        'layout' => 'Layout',
-        'typography' => 'Typography',
-        'media' => 'Media',
-        'identity' => 'Identity',
-        'spacing' => 'Spacing',
-        'layout_presentation' => 'Layout presentation',
-        'card_style' => 'Card style',
-        'card_density' => 'Card density',
-        'heading_scale' => 'Heading scale',
-        'overlay_treatment' => 'Overlay treatment',
-        'glass_depth' => 'Glass depth',
-    ],
 ];
