@@ -280,6 +280,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                             SettingsSchema::nameField(),
                             ...SettingsSchema::pageContext($schema),
                             SettingsSchema::templateField($schema),
+                            SettingsSchema::orderField(),
                             SiteSelect::make(),
                             $this->featuredImageField($schema),
                             ...$this->resolvePageSidebarComponents($schema),

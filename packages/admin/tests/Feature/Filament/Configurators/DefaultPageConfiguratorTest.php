@@ -22,6 +22,7 @@ use Capell\Admin\Tests\Feature\Filament\Configurators\Fixtures\PageConfiguratorT
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
@@ -130,12 +131,14 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
 
         $contextComponents = ReadsRawSchemaComponents::childComponents($contextSection);
 
-        $this->assertCount(5, $contextComponents);
+        $this->assertCount(6, $contextComponents);
         $this->assertInstanceOf(NameInput::class, $contextComponents[0]);
         $this->assertInstanceOf(ParentSelect::class, $contextComponents[1]);
         $this->assertInstanceOf(BlueprintSelect::class, $contextComponents[2]);
-        $this->assertInstanceOf(SiteSelect::class, $contextComponents[3]);
-        $this->assertInstanceOf(ImageSourcePicker::class, $contextComponents[4]);
+        $this->assertInstanceOf(TextInput::class, $contextComponents[3]);
+        $this->assertSame('order', $contextComponents[3]->getName());
+        $this->assertInstanceOf(SiteSelect::class, $contextComponents[4]);
+        $this->assertInstanceOf(ImageSourcePicker::class, $contextComponents[5]);
         $this->assertCount(3, $sidebar, 'Only the publish panel, essentials and draft panel belong in the sidebar.');
     }
 
