@@ -43,6 +43,7 @@ class MemoryStorage {
 async function mount(
     heartbeatFactory,
     respond = () => ({ ok: true, status: 200 }),
+    { secureContext = true } = {},
 ) {
     const storage = new MemoryStorage()
     storage.setItem(PAGE_KEY, draft('current'))
@@ -66,8 +67,11 @@ async function mount(
     }
     globalThis.window = {
         localStorage: storage,
-        crypto: { randomUUID: () => 'uuid' },
-        navigator: { locks: { request: async (_n, cb) => cb() } },
+        // A plain HTTP admin (not HTTPS or localhost) has neither API.
+        crypto: secureContext ? { randomUUID: () => 'uuid' } : {},
+        navigator: secureContext
+            ? { locks: { request: async (_n, cb) => cb() } }
+            : {},
         fetch: async () => respond(),
         setInterval: () => 1,
         clearInterval() {},
@@ -224,6 +228,30 @@ for (const [label, factory] of sources) {
             } finally {
                 m.restore()
             }
+        }
+    })
+}
+
+
+for (const [label, factory] of sources) {
+    test(`${label}: an admin served over plain HTTP still keeps the unsaved edit in the browser`, async () => {
+        const m = await mount(factory, undefined, { secureContext: false })
+        try {
+            const key = `${PAGE_KEY}:page-editor:ctx-1`
+            m.storage.removeItem(key)
+            m.component.$wire.data = { title: 'typed after opening' }
+            await m.component.persistLocalDraft()
+            assert.equal(
+                JSON.parse(m.storage.getItem(key)).data.title,
+                'typed after opening',
+            )
+            const before = m.storage.keys().filter((k) => k.includes(':emergency:')).length
+            m.component.saveEmergencyDraft()
+            const after = m.storage.keys().filter((k) => k.includes(':emergency:')).length
+            assert.equal(after, before + 1)
+            assert.equal(m.component.localDraftUnavailable, false)
+        } finally {
+            m.restore()
         }
     })
 }
