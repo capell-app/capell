@@ -2050,11 +2050,17 @@ it('keeps the extensions hub free of sub navigation and moves sibling extension 
 });
 
 it('does not suppress core page navigation when registering extension pages', function (): void {
-    CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
+    try {
+        CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
 
-    expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse()
-        ->and(CapellDashboard::shouldRegisterNavigation())->toBeTrue()
-        ->and(ExtensionsPage::shouldRegisterNavigation())->toBeTrue();
+        expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse()
+            ->and(CapellDashboard::shouldRegisterNavigation())->toBeTrue()
+            ->and(ExtensionsPage::shouldRegisterNavigation())->toBeTrue();
+    } finally {
+        // The plain page inherits Filament's flag, so silencing it silenced that shared flag for the rest of the
+        // process; put it back so later tests in this worker still see pages such as Reports in the sidebar.
+        new ReflectionProperty(PlainRegisteredExtensionPage::class, 'shouldRegisterNavigation')->setValue(null, true);
+    }
 });
 
 it('keeps every registered extension page for a package', function (): void {
