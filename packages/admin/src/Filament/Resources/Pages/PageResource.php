@@ -30,7 +30,6 @@ use Capell\Admin\Filament\ListKit\ListKitTile;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Schemas\PageForm;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Pages\Widgets\ListPageAlertsWidget;
@@ -278,12 +277,11 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     #[Override]
     public static function getRelations(): array
     {
-        return [
-            // Version history opens in a drawer from the publish panel, web
-            // addresses live in the SEO settings tab and the activity log has
-            // its own admin screen, so only sub-pages remain a tab.
-            ChildrenRelationManager::class,
-        ];
+        // Version history opens in a drawer from the publish panel, web
+        // addresses live in the SEO settings tab, the activity log has its own
+        // admin screen, and Sub-pages and Siblings are tabs below the page's
+        // content, so the editor lists only managers extensions add.
+        return [];
     }
 
     public static function getResourceName(): string

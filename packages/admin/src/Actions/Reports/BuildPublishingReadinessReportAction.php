@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Reports;
 
-use Capell\Admin\Actions\Publishing\BuildPublishReadinessAction;
 use Capell\Admin\Contracts\Reports\BuildsReportSnapshot;
 use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Admin\Data\Reports\ReportMetricData;
@@ -86,6 +85,7 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
         return new ReportSnapshotData(
             key: 'core.publishing_readiness',
             emptyState: __('capell-admin::reports.empty_state_publishing_readiness'),
+            emptyDescription: __('capell-admin::reports.empty_checked_publishing_readiness'),
             metrics: [
                 new ReportMetricData(
                     label: __('capell-admin::reports.publishing_readiness_metric_pages_checked'),
@@ -113,11 +113,45 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
     }
 
     /**
+     * The Critical findings of the given pages, keyed by page id. Pages without one are left out.
+     * The Pages list and the page editor show these as a red Blocked badge, so both read the same
+     * blockers as this report.
+     *
+     * @param  list<int|string>  $pageIds
+     * @return array<int|string, list<ReportFindingData>>
+     */
+    public function criticalFindings(array $pageIds): array
+    {
+        if ($pageIds === []) {
+            return [];
+        }
+
+        $blockers = [];
+
+        foreach ($this->pages($pageIds) as $page) {
+            $critical = $this->findingsForPage($page, criticalOnly: true);
+
+            if ($critical !== []) {
+                $blockers[$page->getKey()] = $critical;
+            }
+        }
+
+        return $blockers;
+    }
+
+    /**
+     * @param  list<int|string>|null  $pageIds
      * @return LazyCollection<int, Page>
      */
-    private function pages(): LazyCollection
+    private function pages(?array $pageIds = null): LazyCollection
     {
-        return SiteAccess::current()->query(Page::class)
+        $query = SiteAccess::current()->query(Page::class);
+
+        if ($pageIds !== null) {
+            $query->whereKey($pageIds);
+        }
+
+        return $query
             ->with([
                 'layout:id,name',
                 'pageUrls:id,pageable_type,pageable_id,site_id,language_id,status,url,type',
@@ -146,132 +180,91 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
     }
 
     /**
+     * Each finding is worked out from the eager-loaded page alone, so a batch of pages costs the same
+     * queries as one. The edit link is built once per page, and only for a page that has a finding.
+     *
      * @return list<ReportFindingData>
      */
-    private function findingsForPage(Page $page): array
+    private function findingsForPage(Page $page, bool $criticalOnly = false): array
     {
-        $findings = [];
-        $blueprint = $page->getRelationValue('blueprint');
-        $layout = $page->getRelationValue('layout');
-        $editUrl = $blueprint instanceof Blueprint
-            ? GetEditPageResourceUrlAction::run($page)
-            : null;
-        $recordLabel = $this->recordLabel($page);
+        $problems = [];
+        $critical = ReportFindingSeverity::Critical;
 
-        if (! $blueprint instanceof Blueprint) {
-            $findings[] = new ReportFindingData(
-                severity: ReportFindingSeverity::Critical,
-                title: __('capell-admin::reports.publishing_readiness_missing_blueprint_title'),
-                description: __('capell-admin::reports.publishing_readiness_missing_blueprint_description'),
-                recordLabel: $recordLabel,
-                actionLabel: __('capell-admin::reports.action_edit_page'),
-                url: $editUrl,
-            );
+        if (! $page->getRelationValue('blueprint') instanceof Blueprint) {
+            $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_missing_blueprint_title'), __('capell-admin::reports.publishing_readiness_missing_blueprint_description')];
         }
 
-        if (! $layout instanceof Layout) {
-            $findings[] = new ReportFindingData(
-                severity: ReportFindingSeverity::Critical,
-                title: __('capell-admin::reports.publishing_readiness_missing_layout_title'),
-                description: __('capell-admin::reports.publishing_readiness_missing_layout_description'),
-                recordLabel: $recordLabel,
-                actionLabel: __('capell-admin::reports.action_edit_page'),
-                url: $editUrl,
-            );
+        if (! $page->getRelationValue('layout') instanceof Layout) {
+            $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_missing_layout_title'), __('capell-admin::reports.publishing_readiness_missing_layout_description')];
         }
 
-        $readiness = BuildPublishReadinessAction::run($page);
-        $visibilityState = $readiness->currentState;
+        $visibilityState = $page->publishVisibilityState();
 
         if ($visibilityState === PublishVisibilityStateEnum::expired) {
-            $findings[] = new ReportFindingData(
-                severity: ReportFindingSeverity::Critical,
-                title: __('capell-admin::reports.publishing_readiness_expired_title'),
-                description: __('capell-admin::reports.publishing_readiness_expired_description', [
-                    'date' => $this->formatDate($page->visible_until),
-                ]),
-                recordLabel: $recordLabel,
-                actionLabel: __('capell-admin::reports.action_edit_page'),
-                url: $editUrl,
-            );
+            $problems[] = [$critical, __('capell-admin::reports.publishing_readiness_expired_title'), __('capell-admin::reports.publishing_readiness_expired_description', [
+                'date' => $this->formatDate($page->visible_until),
+            ])];
         }
 
         if ($visibilityState === PublishVisibilityStateEnum::scheduled) {
-            $findings[] = new ReportFindingData(
-                severity: ReportFindingSeverity::Warning,
-                title: __('capell-admin::reports.publishing_readiness_scheduled_title'),
-                description: __('capell-admin::reports.publishing_readiness_scheduled_description', [
-                    'date' => $this->formatDate($page->visible_from),
-                ]),
-                recordLabel: $recordLabel,
-                actionLabel: __('capell-admin::reports.action_edit_page'),
-                url: $editUrl,
-            );
+            $problems[] = [ReportFindingSeverity::Warning, __('capell-admin::reports.publishing_readiness_scheduled_title'), __('capell-admin::reports.publishing_readiness_scheduled_description', [
+                'date' => $this->formatDate($page->visible_from),
+            ])];
         }
 
         if ($visibilityState === PublishVisibilityStateEnum::draft) {
-            $findings[] = new ReportFindingData(
-                severity: ReportFindingSeverity::Warning,
-                title: __('capell-admin::reports.publishing_readiness_draft_title'),
-                description: __('capell-admin::reports.publishing_readiness_draft_description'),
-                recordLabel: $recordLabel,
-                actionLabel: __('capell-admin::reports.action_edit_page'),
-                url: $editUrl,
-            );
+            $problems[] = [ReportFindingSeverity::Warning, __('capell-admin::reports.publishing_readiness_draft_title'), __('capell-admin::reports.publishing_readiness_draft_description')];
         }
 
         foreach ($this->languagesRequiringContent($page) as $language) {
             if (! $this->hasTranslation($page, $language)) {
-                $findings[] = new ReportFindingData(
-                    severity: ReportFindingSeverity::Critical,
-                    title: __('capell-admin::reports.publishing_readiness_missing_translation_title', [
-                        'language' => $language->name,
-                    ]),
-                    description: __('capell-admin::reports.publishing_readiness_missing_translation_description', [
-                        'language' => $language->name,
-                    ]),
-                    recordLabel: $recordLabel,
-                    actionLabel: __('capell-admin::reports.action_edit_page'),
-                    url: $editUrl,
-                );
+                $problems[] = [
+                    $critical,
+                    __('capell-admin::reports.publishing_readiness_missing_translation_title', ['language' => $language->name]),
+                    __('capell-admin::reports.publishing_readiness_missing_translation_description', ['language' => $language->name]),
+                ];
             }
         }
 
         foreach ($this->languagesRequiringUrls($page) as $language) {
             if (! $this->hasAnyPageUrl($page, $language)) {
-                $findings[] = new ReportFindingData(
-                    severity: ReportFindingSeverity::Critical,
-                    title: __('capell-admin::reports.publishing_readiness_missing_url_title', [
-                        'language' => $language->name,
-                    ]),
-                    description: __('capell-admin::reports.publishing_readiness_missing_url_description', [
-                        'language' => $language->name,
-                    ]),
-                    recordLabel: $recordLabel,
-                    actionLabel: __('capell-admin::reports.action_edit_page'),
-                    url: $editUrl,
-                );
+                $problems[] = [
+                    $critical,
+                    __('capell-admin::reports.publishing_readiness_missing_url_title', ['language' => $language->name]),
+                    __('capell-admin::reports.publishing_readiness_missing_url_description', ['language' => $language->name]),
+                ];
 
                 continue;
             }
 
             if (! $this->hasActivePublicPageUrl($page, $language)) {
-                $findings[] = new ReportFindingData(
-                    severity: ReportFindingSeverity::Critical,
-                    title: __('capell-admin::reports.publishing_readiness_disabled_url_title', [
-                        'language' => $language->name,
-                    ]),
-                    description: __('capell-admin::reports.publishing_readiness_disabled_url_description', [
-                        'language' => $language->name,
-                    ]),
-                    recordLabel: $recordLabel,
-                    actionLabel: __('capell-admin::reports.action_edit_page'),
-                    url: $editUrl,
-                );
+                $problems[] = [
+                    $critical,
+                    __('capell-admin::reports.publishing_readiness_disabled_url_title', ['language' => $language->name]),
+                    __('capell-admin::reports.publishing_readiness_disabled_url_description', ['language' => $language->name]),
+                ];
             }
         }
 
-        return $findings;
+        if ($criticalOnly) {
+            $problems = array_values(array_filter($problems, static fn (array $problem): bool => $problem[0] === ReportFindingSeverity::Critical));
+        }
+
+        if ($problems === []) {
+            return [];
+        }
+
+        $editUrl = $page->getRelationValue('blueprint') instanceof Blueprint ? GetEditPageResourceUrlAction::run($page) : null;
+        $recordLabel = $this->recordLabel($page);
+
+        return array_map(static fn (array $problem): ReportFindingData => new ReportFindingData(
+            severity: $problem[0],
+            title: (string) $problem[1],
+            description: (string) $problem[2],
+            recordLabel: $recordLabel,
+            actionLabel: __('capell-admin::reports.action_edit_page'),
+            url: $editUrl,
+        ), $problems);
     }
 
     /**

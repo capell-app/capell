@@ -43,6 +43,7 @@ class MemoryStorage {
 async function mount(
     heartbeatFactory,
     respond = () => ({ ok: true, status: 200 }),
+    { secureContext = true, config = {} } = {},
 ) {
     const storage = new MemoryStorage()
     storage.setItem(PAGE_KEY, draft('current'))
@@ -66,8 +67,11 @@ async function mount(
     }
     globalThis.window = {
         localStorage: storage,
-        crypto: { randomUUID: () => 'uuid' },
-        navigator: { locks: { request: async (_n, cb) => cb() } },
+        // A plain HTTP admin (not HTTPS or localhost) has neither API.
+        crypto: secureContext ? { randomUUID: () => 'uuid' } : {},
+        navigator: secureContext
+            ? { locks: { request: async (_n, cb) => cb() } }
+            : {},
         fetch: async () => respond(),
         setInterval: () => 1,
         clearInterval() {},
@@ -93,6 +97,7 @@ async function mount(
             logoutUrl: 'https://admin.test/logout',
             storageKey: PAGE_KEY,
             localDraftSession: 'page-editor:ctx-1',
+            ...config,
         }),
         {
             $nextTick: (cb) => cb(),
@@ -204,6 +209,42 @@ for (const [label, factory] of sources) {
         })
     }
 
+    test(`${label}: a 409 names the editor who now holds the lock`, async () => {
+        const config = {
+            contentLockReadOnlyMessage: 'Another editor is editing this page.',
+            contentLockHeldByMessage: ':name is editing this page.',
+        }
+        const named = await mount(
+            factory,
+            () => ({
+                ok: false,
+                status: 409,
+                json: async () => ({ holder: 'Sam Jones' }),
+            }),
+            { config },
+        )
+        const unnamed = await mount(
+            factory,
+            () => ({ ok: false, status: 409 }),
+            { config },
+        )
+        try {
+            assert.equal(named.component.conflict, true)
+            assert.equal(
+                named.component.contentLockReadOnlyMessage,
+                'Sam Jones is editing this page.',
+            )
+            assert.equal(unnamed.component.conflict, true)
+            assert.equal(
+                unnamed.component.contentLockReadOnlyMessage,
+                'Another editor is editing this page.',
+            )
+        } finally {
+            named.restore()
+            unnamed.restore()
+        }
+    })
+
     test(`${label}: a rejected save with 419 clears the drafts and one with 500 keeps them`, async () => {
         for (const [status, expected] of [
             [419, SURVIVORS],
@@ -224,6 +265,30 @@ for (const [label, factory] of sources) {
             } finally {
                 m.restore()
             }
+        }
+    })
+}
+
+
+for (const [label, factory] of sources) {
+    test(`${label}: an admin served over plain HTTP still keeps the unsaved edit in the browser`, async () => {
+        const m = await mount(factory, undefined, { secureContext: false })
+        try {
+            const key = `${PAGE_KEY}:page-editor:ctx-1`
+            m.storage.removeItem(key)
+            m.component.$wire.data = { title: 'typed after opening' }
+            await m.component.persistLocalDraft()
+            assert.equal(
+                JSON.parse(m.storage.getItem(key)).data.title,
+                'typed after opening',
+            )
+            const before = m.storage.keys().filter((k) => k.includes(':emergency:')).length
+            m.component.saveEmergencyDraft()
+            const after = m.storage.keys().filter((k) => k.includes(':emergency:')).length
+            assert.equal(after, before + 1)
+            assert.equal(m.component.localDraftUnavailable, false)
+        } finally {
+            m.restore()
         }
     })
 }

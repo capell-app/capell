@@ -6,6 +6,7 @@ namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Actions\Install\DescribePackageInstallPlanAction;
 use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
@@ -84,6 +85,16 @@ class InstallExtensionCommand extends Command
 
             InstallPackageAction::run($package, $arguments, $reporter);
         });
+
+        if (! $this->option('dry-run')) {
+            $synced = SyncAdminPermissionsAfterExtensionInstallAction::run(function (string $line): void {
+                $this->line($line);
+            });
+
+            if (! $synced) {
+                $this->warn('The extension is installed, but its admin permissions could not be created, so its screens are refused until you run: ' . SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND);
+            }
+        }
 
         return CommandAlias::SUCCESS;
     }

@@ -157,6 +157,8 @@ return [
     'model' => 'Model',
     'preview' => 'Preview',
     'publish_status' => 'Publish status',
+    'publish_status_blocked' => 'Blocked',
+    'publish_status_blocked_tooltip' => 'Blocked: :reasons.',
     'usage' => 'Usage',
     'total_assets' => 'Total assets',
     'total_children' => 'Children',

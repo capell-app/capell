@@ -10,6 +10,7 @@ use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
@@ -82,4 +83,10 @@ it('counts pages needing attention and lists exactly those when the tile is foll
         ->test(ListPages::class)
         ->assertCanSeeTableRecords([$noDescription, $noLayout, $orphan])
         ->assertCanNotSeeTableRecords([$healthy]);
+});
+
+it('collapses the Pages filters above the list', function (): void {
+    $table = Livewire::test(ListPages::class)->assertSuccessful()->instance()->getTable();
+
+    expect($table->getFiltersLayout())->toBe(FiltersLayout::AboveContentCollapsible);
 });
