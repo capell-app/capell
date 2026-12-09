@@ -27,6 +27,8 @@ function runLanguageKeyAudit(): array
             'tpl' => ['one' => ['label' => 'One']],
             'ext' => 'Used by another checkout',
             'dead' => 'Nothing uses this',
+            'reason_direct' => 'Stem key one',
+            'reason_dependency' => 'Stem key two',
         ];
         PHP);
 
@@ -48,6 +50,7 @@ function runLanguageKeyAudit(): array
         $d = __("capell-demo::g.interp.{$key}");
         $e = sprintf('capell-demo::g.tpl.%s.label', $key);
         $f = __('capell::h.bare');
+        $g = __('capell-demo::g.reason_' . $code);
         PHP);
 
     File::put($base . '/external/src/Uses.php', <<<'PHP'

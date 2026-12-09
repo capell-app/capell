@@ -362,6 +362,13 @@ REGEX;
                 }
             }
 
+            // Key stems joined to a runtime value ('pkg::group.impact_reason_' . $code).
+            if (preg_match_all('~[\'"](capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_.-]*[_-])[\'"]\s*\.~', $contents, $stemMatches) > 0) {
+                foreach ($stemMatches[1] as $stem) {
+                    $plainFamilies[] = [canonicalKey($stem), '', $external];
+                }
+            }
+
             if ($external) {
                 continue;
             }
@@ -383,7 +390,7 @@ REGEX;
                         [$prefix, $suffix] = explode('%s', $familyMatch['template'], 2);
                         $prefix = canonicalKey($prefix);
                         $family = $prefix . '*' . $suffix;
-                    } elseif (preg_match('/[\'"](?<prefix>capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.)[\'"]\s*\./', $expression, $familyMatch) === 1) {
+                    } elseif (preg_match('/[\'"](?<prefix>capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*(?:\.|[_-]))[\'"]\s*\./', $expression, $familyMatch) === 1) {
                         $prefix = canonicalKey($familyMatch['prefix']);
                         $suffix = '';
                         $family = $prefix . '*';

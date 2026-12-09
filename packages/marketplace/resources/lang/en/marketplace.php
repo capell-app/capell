@@ -953,6 +953,8 @@ return [
         'dependency_badge' => 'Dependency',
         'complete_impact_heading' => 'Complete install impact',
         'complete_impact_description' => 'Review direct and transitive package maturity, entitlement, operational effects, and Composer changes before installation.',
+        'impact_reason_direct' => 'Selected directly',
+        'impact_reason_dependency' => 'Required transitively',
         'impact_maturity' => 'Maturity',
         'impact_entitlement' => 'Entitlement',
         'impact_package_change' => 'Package change',

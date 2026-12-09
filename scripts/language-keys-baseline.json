@@ -316,7 +316,7 @@
         "capell-frontend::workspace.preview.previewing",
         "capell-marketplace::marketplace.theme_extension.management_entry_label"
     ],
-    "dynamicFamilyCount": 43,
+    "dynamicFamilyCount": 44,
     "dynamicSites": [
         "packages/admin/resources/views/activity/details.blade.php::family:capell-admin::activity.skip_reasons.*",
         "packages/admin/resources/views/activity/details.blade.php::family:capell-admin::activity.statuses.*",
@@ -409,9 +409,9 @@
         "packages/marketplace/src/Enums/MarketplaceReadinessStatus.php::family:capell-marketplace::marketplace.readiness.statuses.*",
         "packages/marketplace/src/Enums/MarketplaceSort.php::family:capell-marketplace::marketplace.sort.*",
         "packages/marketplace/src/Filament/Livewire/MarketplaceExtensionsBrowser.php::choices:capell-marketplace::marketplace.install.tooltip",
-        "packages/marketplace/src/Filament/Livewire/MarketplaceExtensionsBrowser.php::choices:capell-marketplace::marketplace.selection.impact_reason_",
         "packages/marketplace/src/Filament/Livewire/MarketplaceExtensionsBrowser.php::family:capell-marketplace::marketplace.install.blocked.*",
         "packages/marketplace/src/Filament/Livewire/MarketplaceExtensionsBrowser.php::family:capell-marketplace::marketplace.selection.blocked.*",
+        "packages/marketplace/src/Filament/Livewire/MarketplaceExtensionsBrowser.php::family:capell-marketplace::marketplace.selection.impact_reason_*",
         "packages/marketplace/src/Filament/Pages/MarketplaceExtensionDetailPage.php::family:capell-marketplace::marketplace.detail.licence_statuses.*",
         "packages/marketplace/src/Filament/Support/MarketplaceInstallActionPresenter.php::family:capell-marketplace::marketplace.install.blocked.*",
         "packages/marketplace/src/Filament/Widgets/MarketplaceInstallOperationsFilamentWidget.php::family:capell-marketplace::marketplace.operations.flow_status.*",
@@ -457,6 +457,7 @@
         "capell-marketplace::marketplace.readiness.preflight.*",
         "capell-marketplace::marketplace.readiness.statuses.*",
         "capell-marketplace::marketplace.selection.blocked.*",
+        "capell-marketplace::marketplace.selection.impact_reason_*",
         "capell-marketplace::marketplace.selection.impact_values.entitlement.*",
         "capell-marketplace::marketplace.selection.impact_values.maturity.*",
         "capell-marketplace::marketplace.selection.impact_values.operation.*",

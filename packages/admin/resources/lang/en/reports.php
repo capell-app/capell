@@ -33,6 +33,9 @@ return [
     'accessibility_media_field_title' => ':language media :field is missing',
     'accessibility_media_field_description' => 'Informative images need localized metadata for every required site language.',
     'accessibility_media_field_remediation' => 'Add the missing localized media metadata or explicitly mark the image decorative.',
+    'accessibility_media_field_alt' => 'alternative text',
+    'accessibility_media_field_caption' => 'caption',
+    'accessibility_media_field_credit' => 'credit',
 
     'publishing_readiness_label' => 'Publishing readiness',
     'publishing_readiness_description' => 'List content that is close to launch but still blocked by schedules, missing translations, disabled URLs, workflow state, or required fields.',
