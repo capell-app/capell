@@ -78,23 +78,13 @@ final class BlockTemplateResource extends Resource
         return $schema
             ->components([
                 Section::make(__('capell-admin::form.block_template_details'))
-                    ->columns()
                     ->schema([
                         TextInput::make('name')
                             ->label(__('capell-admin::form.name'))
                             ->required()
                             ->maxLength(255),
-                        TextInput::make('key')
-                            ->label(__('capell-admin::form.key'))
-                            ->required()
-                            ->maxLength(255)
-                            ->unique(
-                                table: BlockTemplate::class,
-                                ignoreRecord: true,
-                            ),
                         Textarea::make('description')
-                            ->label(__('capell-admin::form.description'))
-                            ->columnSpanFull(),
+                            ->label(__('capell-admin::form.description')),
                         Toggle::make('enabled')
                             ->label(__('capell-admin::form.enabled'))
                             ->default(true),
@@ -118,10 +108,6 @@ final class BlockTemplateResource extends Resource
                     ->label(__('capell-admin::table.name'))
                     ->searchable()
                     ->sortable(),
-                TextColumn::make('key')
-                    ->label(__('capell-admin::table.key'))
-                    ->searchable()
-                    ->copyable(),
                 IconColumn::make('enabled')
                     ->label(__('capell-admin::form.enabled'))
                     ->boolean()
@@ -155,6 +141,24 @@ final class BlockTemplateResource extends Resource
         return [
             'index' => ManageBlockTemplates::route('/'),
         ];
+    }
+
+    /**
+     * Editors never type the key: it is the name in lower case with underscores, made unique with a number.
+     */
+    public static function uniqueKeyFor(string $name): string
+    {
+        $base = Str::slug($name, '_');
+        $base = $base === '' ? 'block_template' : $base;
+
+        $key = $base;
+        $suffix = 2;
+
+        while (BlockTemplate::query()->where('key', $key)->exists()) {
+            $key = $base . '_' . $suffix++;
+        }
+
+        return $key;
     }
 
     private static function formatBlocksState(mixed $state): string

@@ -2248,6 +2248,22 @@ it('does not display an urgent health badge for an advisory without an action', 
         ->and($html)->not->toContain('data-extension-attention');
 });
 
+it('shows an extension row group in plain words with capitals for acronyms', function (string $group, string $shown): void {
+    $html = view('capell-admin::filament.pages.extensions.extension-row', [
+        'record' => ['label' => 'Example', 'packageName' => 'vendor/example', 'version' => '1.0.0', 'installed' => true, 'productGroup' => $group],
+    ])->render();
+
+    expect(domElement(domXPath($html), '//*[@data-extension-row]')->textContent)
+        ->toContain($shown)
+        ->not->toContain('Capell Ai')
+        ->not->toContain('Capell Foundation');
+})->with([
+    'ai' => ['capell-ai', 'AI'],
+    'seo' => ['Capell Search & Seo', 'Search & SEO'],
+    'crm' => ['Capell Engagement & Crm', 'Engagement & CRM'],
+    'plain' => ['Capell Publishing', 'Publishing'],
+]);
+
 it('gives each extension row one status, most urgent first, and keeps updates separate from faults', function (array $record, string $status, bool $showsUpdate): void {
     $html = view('capell-admin::filament.pages.extensions.extension-row', [
         'record' => ['label' => 'Example', 'packageName' => 'vendor/example', 'version' => '1.0.0', ...$record],

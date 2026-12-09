@@ -427,7 +427,7 @@
     <div class="flex flex-1 flex-col gap-2.5 p-2">
         <div class="min-w-0">
             <p class="text-xs font-semibold text-gray-500 uppercase dark:text-gray-400">
-                {{ $formatState($productGroup ?? __('capell-admin::generic.extensions')) }}
+                {{ \Capell\Admin\Support\Extensions\ExtensionProductGroupLabel::for(is_string($productGroup) ? $productGroup : null) ?? __('capell-admin::generic.extensions') }}
             </p>
             <h3
                 id="{{ $cardTitleId }}"
