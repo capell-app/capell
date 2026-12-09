@@ -129,22 +129,22 @@ function editorFor(Page $page, string $class = EditPage::class): EditPage
     return $component;
 }
 
-it('lays out an unpublished page header as Preview, More, Save draft and Publish with one coloured button', function (): void {
+it('lays out an unpublished page header as Publish, Save draft, Preview and More with one coloured button', function (): void {
     test()->actingAsAdmin();
 
     $component = editorFor(unpublishedPage());
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['previewDraftPage', 'more', 'saveDraft', 'save'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'saveDraft', 'previewDraftPage', 'more'])
         ->and(colouredHeaderButtons($component))->toBe(['save'])
         ->and(moreMenuNames($component))->toContain('create', 'replicate', EditPage::VERSION_HISTORY_ACTION, 'delete');
 });
 
-it('lays out a live page header with Save changes and no Save draft', function (): void {
+it('lays out a live page header with Save changes first, More last and no Save draft', function (): void {
     test()->actingAsAdmin();
 
     $component = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]));
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['more', 'save'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'more'])
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });
 
@@ -437,6 +437,6 @@ it('keeps one Preview in the header, preferring a package live preview, and puts
 
     $component = editorFor(unpublishedPage());
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['peekPagePreview', 'more', 'saveDraft', 'save'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'saveDraft', 'peekPagePreview', 'more'])
         ->and(moreMenuNames($component))->toContain('previewDraftPage');
 });

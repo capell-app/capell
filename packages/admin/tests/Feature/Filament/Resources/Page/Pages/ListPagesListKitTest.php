@@ -13,6 +13,7 @@ use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Tables\Enums\FiltersLayout;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
@@ -110,4 +111,10 @@ it('keeps New page as the one primary action and puts contributed actions in the
 
     expect($topLevel)->toBe(['create'])
         ->and($menu)->toContain('sitemap');
+});
+
+it('collapses the Pages filters above the list', function (): void {
+    $table = Livewire::test(ListPages::class)->assertSuccessful()->instance()->getTable();
+
+    expect($table->getFiltersLayout())->toBe(FiltersLayout::AboveContentCollapsible);
 });

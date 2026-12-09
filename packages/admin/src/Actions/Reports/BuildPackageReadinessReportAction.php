@@ -67,6 +67,7 @@ final class BuildPackageReadinessReportAction implements BuildsReportSnapshot
         return new ReportSnapshotData(
             key: 'core.package_readiness',
             emptyState: __('capell-admin::reports.empty_state_package_readiness'),
+            emptyDescription: __('capell-admin::reports.empty_checked_package_readiness'),
             metrics: [
                 new ReportMetricData(
                     label: __('capell-admin::reports.package_readiness_metric_packages_checked'),

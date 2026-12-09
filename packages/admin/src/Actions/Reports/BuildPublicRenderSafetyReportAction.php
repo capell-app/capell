@@ -33,6 +33,7 @@ final class BuildPublicRenderSafetyReportAction implements BuildsReportSnapshot
             return new ReportSnapshotData(
                 key: 'core.public_render_safety',
                 emptyState: __('capell-admin::reports.empty_state_public_render_safety'),
+                emptyDescription: __('capell-admin::reports.empty_checked_public_render_safety'),
                 findings: [
                     new ReportFindingData(
                         severity: ReportFindingSeverity::Warning,
@@ -51,6 +52,7 @@ final class BuildPublicRenderSafetyReportAction implements BuildsReportSnapshot
         return new ReportSnapshotData(
             key: 'core.public_render_safety',
             emptyState: __('capell-admin::reports.empty_state_public_render_safety'),
+            emptyDescription: __('capell-admin::reports.empty_checked_public_render_safety'),
             metrics: [
                 new ReportMetricData(
                     label: __('capell-admin::reports.public_render_safety_metric_events'),

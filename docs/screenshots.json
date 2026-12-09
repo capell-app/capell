@@ -185,9 +185,11 @@
             "output": "docs/images/generated/admin/admin-page-edit-form.png",
             "colorSchemes": ["light"],
             "required": false,
-            "notes": "Shows a real page edit form with tabs, content fields, page actions, and publishing controls.",
+            "notes": "Shows a real page edit form with tabs, content fields, page actions, and publishing controls. The sidebar's featured image actions and the Sub-pages section's actions live on this form; the capture shows the form they live on without claiming either is open.",
             "covers": [
-                "packages/admin/src/Filament/Components/Forms/ContentEditor.php"
+                "packages/admin/src/Filament/Components/Forms/ContentEditor.php",
+                "packages/admin/src/Filament/Components/Forms/ImageSourcePicker.php",
+                "packages/admin/src/Filament/Resources/Pages/RelationManagers/ChildrenRelationManager.php"
             ]
         },
         {
@@ -1059,9 +1061,7 @@
             "waitFor": "body",
             "docsPage": "docs/getting-started/create-your-first-page.md",
             "output": "docs/images/generated/admin/action-guided-setup.png",
-            "covers": [
-                "packages/admin/src/Filament/Pages/GuidedSetup.php"
-            ],
+            "covers": ["packages/admin/src/Filament/Pages/GuidedSetup.php"],
             "notes": "The setup page where a new site is created from the first-run flow."
         },
         {
@@ -1152,9 +1152,7 @@
             ],
             "docsPage": "docs/getting-started/create-your-first-page.md",
             "output": "docs/images/generated/admin/guided-setup-developer.png",
-            "covers": [
-                "packages/admin/src/Filament/Pages/GuidedSetup.php"
-            ],
+            "covers": ["packages/admin/src/Filament/Pages/GuidedSetup.php"],
             "notes": "The developer screen shown when the person chooses to build the site in code: installed packages, paths, commands and docs links."
         },
         {

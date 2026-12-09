@@ -8,4 +8,6 @@ enum PermissionSyncMode
 {
     case Install;
     case Upgrade;
+    /** After one extension is installed: create its permission records and grant the super admin only. */
+    case Extension;
 }

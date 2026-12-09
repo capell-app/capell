@@ -523,16 +523,17 @@ Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`.
 
 ### `capell:admin-sync-permissions`
 
-Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it after adding an extension that registers permissions, or when an upgrade reports missing permissions.
+Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open for the super admin straight away.
 
 ```bash
 php artisan capell:admin-sync-permissions
 php artisan capell:admin-sync-permissions --mode=upgrade
+php artisan capell:admin-sync-permissions --mode=extension
 ```
 
-| Option    | Use it for                                                                           |
-| --------- | ------------------------------------------------------------------------------------ |
-| `--mode=` | `install` (default) for a first sync, `upgrade` when reconciling an existing install |
+| Option    | Use it for                                                                                                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--mode=` | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records and grant them to the super admin only |
 
 ## Deployment And Maintenance
 

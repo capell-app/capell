@@ -50,7 +50,10 @@ final class BuildDemoInstallHealthReportAction implements BuildsReportSnapshot
         if ($installationState === CapellInstallationState::NotInstalled) {
             return new ReportSnapshotData(
                 key: self::REPORT_KEY,
-                emptyState: __('capell-admin::reports.empty_state_demo_install_health'),
+                emptyState: __('capell-admin::reports.empty_state_demo_install_not_installed'),
+                emptyDescription: __('capell-admin::reports.empty_checked_demo_install_not_installed'),
+                emptyIcon: 'heroicon-o-information-circle',
+                emptyIconColor: 'gray',
             );
         }
 
@@ -68,6 +71,7 @@ final class BuildDemoInstallHealthReportAction implements BuildsReportSnapshot
             return new ReportSnapshotData(
                 key: self::REPORT_KEY,
                 emptyState: __('capell-admin::reports.empty_state_demo_install_health'),
+                emptyDescription: __('capell-admin::reports.empty_checked_demo_install_health'),
                 findings: $findings,
             );
         }
@@ -119,6 +123,7 @@ final class BuildDemoInstallHealthReportAction implements BuildsReportSnapshot
         return new ReportSnapshotData(
             key: self::REPORT_KEY,
             emptyState: __('capell-admin::reports.empty_state_demo_install_health'),
+            emptyDescription: __('capell-admin::reports.empty_checked_demo_install_health'),
             metrics: [
                 new ReportMetricData(
                     label: __('capell-admin::reports.demo_install_health_metric_sites'),

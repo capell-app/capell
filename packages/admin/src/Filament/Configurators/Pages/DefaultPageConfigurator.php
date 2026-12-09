@@ -17,11 +17,13 @@ use Capell\Admin\Filament\Components\Forms\Page\ContentEditor;
 use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
 use Capell\Admin\Filament\Components\Forms\Page\SettingsSchema;
+use Capell\Admin\Filament\Components\Forms\Page\SiteSelect;
 use Capell\Admin\Filament\Components\Forms\Page\TitleWithSlugInput;
 use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Components\Forms\PublishDatesGrid;
 use Capell\Admin\Filament\Components\Forms\PublishSchema;
 use Capell\Admin\Filament\Components\Forms\RepeaterTabs;
+use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Concerns\HasConfigurator;
 use Capell\Admin\Filament\Concerns\HasDefaultRelationManagers;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
@@ -37,6 +39,7 @@ use Capell\Core\Models\Page;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Livewire;
@@ -59,8 +62,20 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         HasDefaultRelationManagers::relationManagers as protected baseRelationManagers;
     }
 
+    /** The tab row below the page's content. */
+    public const string SECTIONS_TABS_KEY = 'page-sections';
+
     /** Shared with extensions that add their own SEO settings tab. */
     public const string SEO_SETTINGS_TAB_KEY = 'seo-settings';
+
+    /**
+     * An extension tab whose key starts with this shows as a section of the Layout tab, for
+     * settings about how the page looks (the hero, for example).
+     */
+    public const string LAYOUT_SECTION_KEY_PREFIX = 'layout-section-';
+
+    /** Other extension tabs, Sub-pages and Siblings show as sections of this tab. */
+    public const string ADVANCED_TAB_KEY = 'page-advanced';
 
     protected static ConfiguratorTypeEnumInterface $configuratorType = ConfiguratorTypeEnum::Page;
 
@@ -70,10 +85,10 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     #[Override]
     public static function relationManagers(Model $record): array
     {
-        $relationManagers = $record instanceof Page ? static::baseRelationManagers($record) : [];
-
+        // Sub-pages and Siblings render as tabs below the page's content (see
+        // relationSections()), so only managers extensions add are listed here.
         return resolve(AdminSchemaExtensionPipeline::class)
-            ->pageRelationManagers($record, $relationManagers);
+            ->pageRelationManagers($record, []);
     }
 
     /** @return iterable<int, PageSchemaExtender> */
@@ -241,6 +256,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                                     withLayout: false,
                                     withParent: false,
                                     withType: false,
+                                    withOrder: false,
                                 ),
                             ]),
                         $this->scratchDraftPanel($schema),
@@ -248,27 +264,32 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ];
         }
 
+        [$content, $searchAndSharing] = $this->translationComponentGroups($schema);
+
         return [
             FixedWidthSidebar::make()
                 ->mainSchema([
+                    // The page's content comes first, with nothing above it.
+                    $this->translationsRepeater($content),
+                    // The rest of the page sits below the content, out of the way.
                     Tabs::make()
+                        // Not inherited, so field keys and hint action paths stay the same.
+                        ->key(self::SECTIONS_TABS_KEY, isInheritable: false)
                         ->columnSpanFull()
-                        ->tabs([
-                            Tab::make(__('capell-admin::tab.content'))
-                                ->schema([
-                                    $this->getTranslationFormSchema($schema),
-                                ]),
-                            ...$this->mainColumnTabs($schema, $tabs),
-                        ]),
+                        ->tabs($this->sectionTabs($schema, $tabs, $searchAndSharing)),
                 ])
                 ->sidebarSchema([
                     $this->publishPanel($schema),
                     Section::make()
                         ->compact()
                         ->schema([
+                            SettingsSchema::nameField(),
                             ...SettingsSchema::pageContext($schema),
                             SettingsSchema::templateField($schema),
+                            SettingsSchema::orderField(),
+                            SiteSelect::make(),
                             $this->featuredImageField($schema),
+                            ...$this->resolvePageSidebarComponents($schema),
                         ]),
                     $this->scratchDraftPanel($schema),
                 ]),
@@ -276,13 +297,20 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     }
 
     /**
-     * Layout and Advanced tabs, merged with tabs that extensions add. An
-     * extension's own Layout tab keeps its content and gains the layout select.
+     * The tabs below the page's content: Layout, SEO settings and Advanced. An
+     * extension's own Layout tab keeps its content and gains the layout select;
+     * an extension tab keyed with LAYOUT_SECTION_KEY_PREFIX becomes a section of
+     * Layout. Every other extension tab, then Sub-pages and Siblings, becomes a
+     * section of Advanced, so the row never grows past these three.
+     *
+     * Each language's search and sharing fields open the SEO settings tab, and
+     * follow the language chosen in the content above.
      *
      * @param  array<int, mixed>  $extensionTabs
+     * @param  array<int, Component>  $searchAndSharing
      * @return array<int, mixed>
      */
-    protected function mainColumnTabs(Schema $schema, array $extensionTabs): array
+    protected function sectionTabs(Schema $schema, array $extensionTabs, array $searchAndSharing = []): array
     {
         $layoutLabel = __('capell-admin::tab.layout');
         $layoutSelect = LayoutSelect::make('layout_id')->reactive();
@@ -314,26 +342,125 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             break;
         }
 
+        $layoutTab = null;
+        $seoTabs = [];
+        $layoutSections = [];
+        $advancedSections = [];
+
+        foreach ($this->withWebAddressTab($schema, $extensionTabs) as $tab) {
+            // A component an extension adds that is not a tab still shows, in Advanced.
+            if (! $tab instanceof Tab) {
+                if ($tab instanceof Component) {
+                    $advancedSections[] = $tab;
+                }
+
+                continue;
+            }
+
+            match (true) {
+                $hasLayoutTab && ! $layoutTab instanceof Tab && $tab->getLabel() === $layoutLabel => $layoutTab = $tab,
+                $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY) => $seoTabs[] = $this->withSearchAndSharing($tab, $searchAndSharing),
+                str_starts_with($this->ownKey($tab) ?? '', self::LAYOUT_SECTION_KEY_PREFIX) => $layoutSections[] = $this->tabAsSection($schema, $tab),
+                default => $advancedSections[] = $this->tabAsSection($schema, $tab),
+            };
+        }
+
+        $layoutTab ??= Tab::make($layoutLabel)->schema([$layoutSelect]);
+
+        if ($layoutSections !== []) {
+            $children = $layoutTab->getDefaultChildComponents();
+            $layoutTab->schema([...(is_array($children) ? $children : []), ...$layoutSections]);
+        }
+
+        $advancedSections = [...$advancedSections, ...$this->relationSections($schema)];
+
         return [
-            ...($hasLayoutTab ? [] : [
-                Tab::make($layoutLabel)
-                    ->schema([$layoutSelect]),
+            $layoutTab,
+            ...$seoTabs,
+            ...($advancedSections === [] ? [] : [
+                Tab::make(__('capell-admin::tab.advanced'))
+                    // Not inherited, as a Tab's default key is not, so the fields moved in keep their keys.
+                    ->key(self::ADVANCED_TAB_KEY, isInheritable: false)
+                    ->schema($advancedSections),
             ]),
-            ...$this->withWebAddressTab($schema, $extensionTabs),
-            Tab::make(__('capell-admin::tab.advanced'))
-                ->columns(['default' => 1, '@lg' => 2])
-                ->schema([
-                    ...SettingsSchema::pageConfiguration($schema, withLayout: false, withType: false),
-                    ...$this->resolvePageSidebarComponents($schema),
-                ]),
         ];
+    }
+
+    /**
+     * Shows an extension's tab as a section with the same heading, key, state path, columns and
+     * visibility, so its fields keep their paths and conditions. The tab decides its own
+     * visibility, evaluated in the section's place in the form.
+     */
+    protected function tabAsSection(Schema $schema, Tab $tab): Section
+    {
+        // Its columns are read through the form, until the section's own place takes over below.
+        $tab->container($schema);
+        $children = $tab->getDefaultChildComponents();
+
+        return Section::make($tab->getLabel())
+            // Only a key the extension set: a tab's default key is a closure typed for Tab.
+            ->key($this->ownKey($tab), $tab->isKeyInheritable())
+            ->statePath($tab->getStatePath(isAbsolute: false))
+            ->columns($tab->getColumns())
+            ->hidden(static fn (Section $component): bool => $tab->container($component->getContainer())->isHidden())
+            ->compact()
+            ->columnSpanFull()
+            ->schema(is_array($children) ? $children : []);
+    }
+
+    /**
+     * Sub-pages and Siblings, as the last sections of the Advanced tab. Sub-pages
+     * shows on every page, with Add sub-page when it has none; Siblings shows
+     * when the page has a parent.
+     *
+     * @return array<int, Section>
+     */
+    protected function relationSections(Schema $schema): array
+    {
+        $record = $schema->getRecord();
+        $livewire = $schema->getLivewire();
+
+        if (! $record instanceof Page || ! $livewire instanceof EditPage) {
+            return [];
+        }
+
+        $tabs = [];
+
+        foreach (static::baseRelationManagers($record) as $relationManager) {
+            if (! is_string($relationManager)) {
+                continue;
+            }
+
+            if (! is_subclass_of($relationManager, RelationManager::class)) {
+                continue;
+            }
+
+            if (! $relationManager::canViewForRecord($record, $livewire::class)) {
+                continue;
+            }
+
+            $tabs[] = Section::make($relationManager::getTitle($record, $livewire::class))
+                ->key('page-relation-' . $relationManager::getRelationshipName())
+                ->compact()
+                ->columnSpanFull()
+                ->schema([
+                    Livewire::make($relationManager, [
+                        'ownerRecord' => $record,
+                        'pageClass' => $livewire::class,
+                    ])
+                        ->key('page-relation-manager-' . $relationManager::getRelationshipName())
+                        ->columnSpanFull(),
+                ]);
+        }
+
+        return $tabs;
     }
 
     /**
      * The page's web addresses, one per language, with the same create, edit and
      * delete actions and authorisation the URLs tab had.
      */
-    protected function webAddressSection(Schema $schema): Section
+    protected function webAddressSection(Schema $schema, bool $contained = true): Section
     {
         // The schema is built before it is bound to the editor in some callers,
         // so the editor class is read when the section is evaluated.
@@ -343,6 +470,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ->description(__('capell-admin::form.web_address_description'))
             ->key('web-address')
             ->compact()
+            // Inside the SEO settings tab the tab is the card, so no second frame.
+            ->contained($contained)
             ->columnSpanFull()
             ->visible(fn (?Model $record, mixed $livewire): bool => $record instanceof Page
                 && UrlsRelationManager::canViewForRecord($record, $pageClass($livewire)))
@@ -377,6 +506,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
 
         return Livewire::make(PageScratchDraftPanel::class, [
             'pageId' => (int) ($record instanceof Model ? $record->getKey() : 0),
+            'recordClass' => $record instanceof Model ? $record::class : Page::class,
             'currentContext' => $schema->getLivewire() instanceof EditPage
                 ? $schema->getLivewire()->scratchDraftContext
                 : null,
@@ -386,7 +516,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     protected function featuredImageField(?Schema $schema = null): Component
     {
         $field = ImageSourcePicker::make('image')
-            ->sourceStatePath('meta.image_source');
+            ->sourceStatePath('meta.image_source')
+            ->compact();
 
         if ($schema instanceof Schema) {
             $field->imageSourcePolicy(blueprintSources: $this->blueprintImageSourcePolicy($schema, 'image'));
@@ -437,12 +568,29 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 ->contained(fn (string $operation): bool => in_array($operation, ['create', 'edit'], true));
         }
 
-        $components = [
+        [$content, $searchAndSharing] = $this->translationComponentGroups($schema);
+
+        return $this->translationsRepeater([...$content, ...$searchAndSharing]);
+    }
+
+    /**
+     * One language's fields, split into the content and the search and sharing
+     * fields. Replacers see both together, as they always have; anything a
+     * replacer adds goes with search and sharing.
+     *
+     * @return array{0: array<int, mixed>, 1: array<int, Component>}
+     */
+    protected function translationComponentGroups(Schema $schema): array
+    {
+        $content = [
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::BeforeTitle),
             TitleWithSlugInput::makeForContext($schema, $this->context),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterTitle),
             $this->getContentEditor($schema),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterContentEditor),
+        ];
+
+        $searchAndSharing = [
             Group::make()
                 ->key('extra-content')
                 ->statePath('meta')
@@ -464,48 +612,81 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterSearchMeta),
         ];
 
-        $components = $this->applyReplacers($schema, $components);
+        return $this->splitTranslationComponents($schema, $content, $searchAndSharing);
+    }
 
+    /**
+     * Runs the replacers over one language's fields together, then puts each
+     * back with the content or with search and sharing.
+     *
+     * @param  array<int, mixed>  $content
+     * @param  array<int, mixed>  $searchAndSharing
+     * @return array{0: array<int, mixed>, 1: array<int, Component>}
+     */
+    protected function splitTranslationComponents(Schema $schema, array $content, array $searchAndSharing): array
+    {
+        $contentIds = array_map(spl_object_id(...), array_filter($content, is_object(...)));
+        $groups = [[], []];
+
+        foreach ($this->applyReplacers($schema, [...$content, ...$searchAndSharing]) as $component) {
+            if (is_object($component) && in_array(spl_object_id($component), $contentIds, true)) {
+                $groups[0][] = $component;
+            } elseif ($component instanceof Component) {
+                $groups[1][] = $component;
+            }
+        }
+
+        return $groups;
+    }
+
+    /** @param  array<int, mixed>  $components */
+    protected function translationsRepeater(array $components): TranslationsRepeater
+    {
         return TranslationsRepeater::make('translations')
             ->columnSpanFull()
-            ->schema($this->translationTabs($components))
+            ->schema($components)
             ->contained(fn (string $operation): bool => in_array($operation, ['create', 'edit'], true));
     }
 
     /**
-     * Splits one language's fields into Content and SEO tabs. Search and
-     * listing fields go to SEO; everything else, extension fields included,
-     * stays in Content.
+     * The SEO settings tab with each language's search and sharing fields first.
      *
-     * @param  array<int, mixed>  $components
-     * @return array<int, mixed>
+     * @param  array<int, Component>  $searchAndSharing
      */
-    protected function translationTabs(array $components): array
+    protected function withSearchAndSharing(Tab $tab, array $searchAndSharing): Tab
     {
-        $seo = [];
-        $content = [];
+        $children = $tab->getDefaultChildComponents();
 
-        foreach ($components as $component) {
-            if ($component instanceof Component && in_array($component->getKey(isAbsolute: false), ['extra-content', 'search-meta'], true)) {
-                $seo[] = $component;
-
-                continue;
-            }
-
-            $content[] = $component;
+        if ($searchAndSharing === [] || ! is_array($children)) {
+            return $tab;
         }
 
-        return [
-            Tabs::make()
-                ->contained(false)
-                ->columnSpanFull()
-                ->tabs([
-                    Tab::make(__('capell-admin::tab.content'))
-                        ->schema($content),
-                    Tab::make(__('capell-admin::tab.seo'))
-                        ->schema($seo),
-                ]),
-        ];
+        return $tab->schema([
+            TranslatedFields::for('')
+                ->key('search-and-sharing')
+                ->fields(array_map($this->withoutSeoHeading(...), $searchAndSharing)),
+            ...$children,
+        ]);
+    }
+
+    /**
+     * The search fields keep their SEO settings section while replacers look
+     * for it; inside the SEO settings tab the same fields sit without a second
+     * heading and card.
+     */
+    protected function withoutSeoHeading(Component $component): Component
+    {
+        if (! $component instanceof Section || $component->getKey(isAbsolute: false) !== 'search-meta') {
+            return $component;
+        }
+
+        $children = $component->getDefaultChildComponents();
+
+        return Group::make(is_array($children) ? $children : [])
+            ->key('search-meta')
+            ->statePath('meta')
+            ->columns()
+            ->columnSpanFull();
     }
 
     /** @return array<int, mixed> */
@@ -598,7 +779,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     protected function withWebAddressTab(Schema $schema, array $tabs): array
     {
-        $webAddress = $this->webAddressSection($schema);
+        $webAddress = $this->webAddressSection($schema, contained: false);
 
         foreach ($tabs as $tab) {
             if (! $tab instanceof Tab) {
@@ -632,6 +813,13 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     private function hasOwnKey(Tab $tab, string $key): bool
     {
-        return new ReflectionProperty($tab, 'key')->getValue($tab) === $key;
+        return $this->ownKey($tab) === $key;
+    }
+
+    private function ownKey(Tab $tab): ?string
+    {
+        $key = new ReflectionProperty($tab, 'key')->getValue($tab);
+
+        return is_string($key) ? $key : null;
     }
 }

@@ -14,17 +14,28 @@ class SyncPermissionsCommand extends Command
     protected $description = 'Sync Capell admin permissions against the registered Filament panel resources, pages and widgets';
 
     protected $signature = 'capell:admin-sync-permissions
-        {--mode=install : Permission sync mode (install or upgrade)}';
+        {--mode=install : Permission sync mode (install, upgrade, or extension: records and the super admin grant only)}';
 
     public function handle(): int
     {
+        $requested = strtolower(trim((string) $this->option('mode')));
+        $modes = [
+            'install' => PermissionSyncMode::Install,
+            'upgrade' => PermissionSyncMode::Upgrade,
+            'extension' => PermissionSyncMode::Extension,
+        ];
+
+        // An unknown mode is refused rather than read as install: install also grants the default roles, so a mistyped
+        // extension sync would hand permissions to roles other than the super admin.
+        if (! array_key_exists($requested, $modes)) {
+            $this->error(sprintf('Unknown --mode "%s". Use one of: %s.', $requested, implode(', ', array_keys($modes))));
+
+            return static::FAILURE;
+        }
+
         resolve(AdminRuntimeActivator::class)->activate();
 
-        $mode = strtolower((string) $this->option('mode')) === 'upgrade'
-            ? PermissionSyncMode::Upgrade
-            : PermissionSyncMode::Install;
-
-        SyncCapellPermissionsAction::run($mode);
+        SyncCapellPermissionsAction::run($modes[$requested]);
 
         $this->info('Capell admin permissions synced.');
 

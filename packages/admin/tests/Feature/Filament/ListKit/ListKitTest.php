@@ -58,6 +58,17 @@ it('renders each declared tile with its count and a link carrying its filter', f
     expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
 });
 
+it('marks the tiles as one compact row that scrolls sideways on a phone', function (): void {
+    PageUrl::factory()->redirect()->createOne(['status' => false]);
+
+    $html = renderListKitTiles()->html();
+    $css = (string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-admin.css');
+
+    expect(substr_count($html, ListKitStatsWidget::TILE_CLASS . '"') + substr_count($html, ListKitStatsWidget::TILE_CLASS . ' '))->toBe(2)
+        ->and($html)->toMatch('/class="' . ListKitStatsWidget::TILES_CLASS . ' fi-sc-section">.*class="fi-section-content /s')
+        ->and($css)->toMatch('/\.' . ListKitStatsWidget::TILES_CLASS . ' \.fi-section-content \{[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory;/');
+});
+
 it('opens the list showing only the rows a tile counted when its link is followed', function (): void {
     $on = PageUrl::factory()->redirect()->count(2)->create(['status' => true]);
     $off = PageUrl::factory()->redirect()->createOne(['status' => false]);
