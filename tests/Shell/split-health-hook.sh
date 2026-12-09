@@ -41,4 +41,12 @@ git -C "$repo" commit -qm probe --no-verify
 printf '\nEdited.\n' >>"$repo/docs/operations/split-health-probe.md"
 git -C "$repo" add docs/operations/split-health-probe.md
 hook || fail 'the hook refused a commit that only edits a file'
+
+git -C "$repo" commit -qm edit --no-verify
+git -C "$repo" mv docs/operations/split-health-probe.md docs/operations/split-health-renamed.md
+if hook; then fail 'a staged rename of a docs page without the new export-ignore line was not refused'; fi
+(cd "$repo" && php scripts/sync-split-repository-health.php >/dev/null)
+grep -q '^/docs/operations/split-health-renamed.md export-ignore$' "$repo/.gitattributes" || fail 'the sync did not add the renamed page'
+git -C "$repo" add .gitattributes
+hook || fail 'the hook refused a rename once the health files were regenerated'
 echo 'split repository health hook: OK'
