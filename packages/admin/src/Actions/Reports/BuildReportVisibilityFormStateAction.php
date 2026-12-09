@@ -11,37 +11,52 @@ use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\Models\Role;
 
+/**
+ * Builds the report-by-role matrix shown on the settings page: one row per
+ * report, one ticked box per role. Role boxes are keyed by the role's position
+ * in roles(), so role names never become form state paths.
+ */
 final class BuildReportVisibilityFormStateAction
 {
     use AsFake;
     use AsObject;
 
     /**
-     * @return list<array{role_name: string, role_label: string, reports: list<array{report_key: string, report_label: string, report_description: string, enabled: bool}>}>
+     * @return list<array{name: string, label: string}>
      */
-    public function handle(?AdminSettings $settings = null): array
+    public static function roles(): array
     {
-        $settings ??= AdminSettings::instance();
-        $reports = CapellAdmin::getReports();
-
         return array_values(Role::query()
             ->orderBy('name')
             ->pluck('name')
             ->filter(fn (mixed $roleName): bool => is_string($roleName) && $roleName !== '')
-            ->values()
             ->map(fn (string $roleName): array => [
-                'role_name' => $roleName,
-                'role_label' => str($roleName)->replace('_', ' ')->headline()->toString(),
-                'reports' => array_values(collect($reports)
-                    ->map(fn (ReportDefinitionData $report): array => [
-                        'report_key' => $report->key,
-                        'report_label' => $report->resolvedLabel(),
-                        'report_description' => $report->resolvedDescription(),
-                        'enabled' => $settings->isReportEnabledForRole($roleName, $report),
-                    ])
-                    ->values()
-                    ->all()),
+                'name' => $roleName,
+                'label' => str($roleName)->replace('_', ' ')->headline()->toString(),
             ])
+            ->values()
+            ->all());
+    }
+
+    /**
+     * @return list<array{report_key: string, report_label: string, report_description: string, roles: array<int, bool>}>
+     */
+    public function handle(?AdminSettings $settings = null): array
+    {
+        $settings ??= AdminSettings::instance();
+        $roles = self::roles();
+
+        return array_values(collect(CapellAdmin::getReports())
+            ->map(fn (ReportDefinitionData $report): array => [
+                'report_key' => $report->key,
+                'report_label' => $report->resolvedLabel(),
+                'report_description' => $report->resolvedDescription(),
+                'roles' => array_map(
+                    fn (array $role): bool => $settings->isReportEnabledForRole($role['name'], $report),
+                    $roles,
+                ),
+            ])
+            ->values()
             ->all());
     }
 }

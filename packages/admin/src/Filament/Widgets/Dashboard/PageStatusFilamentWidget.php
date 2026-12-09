@@ -8,12 +8,14 @@ use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Dashboard\CapellOverviewStatData;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\Computed;
 
 final class PageStatusFilamentWidget extends Widget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
+    use HasDashboardSkeleton;
 
     /** @var list<string> */
     protected static array $rolesConfigKeys = [];

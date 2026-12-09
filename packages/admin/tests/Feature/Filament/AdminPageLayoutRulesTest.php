@@ -34,7 +34,7 @@ function topLevelHeaderButtons(Page $page): array
     ));
 }
 
-it('shows save as the only header button and puts the rest in the Actions menu on Site edit', function (): void {
+it('shows save as the only header button and puts the rest in the More menu on Site edit', function (): void {
     $settings = AdminSettings::instance();
     $settings->form_action_position = AdminFormActionPositionEnum::AboveForm;
     $settings->save();
@@ -43,7 +43,7 @@ it('shows save as the only header button and puts the rest in the Actions menu o
 
     $page = Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
         ->assertSuccessful()
-        ->assertSee(__('filament-actions::group.trigger.label'))
+        ->assertSee(__('capell-admin::button.more'))
         ->instance();
 
     $menu = $page->getCachedHeaderActions()[1];
@@ -54,7 +54,30 @@ it('shows save as the only header button and puts the rest in the Actions menu o
         ->and($menuNames)->toContain('cancel', 'delete');
 });
 
-it('keeps a confirm-first warning action in the Actions menu on Role edit', function (): void {
+it('offers no other primary button on Site edit when Save sits below the form, and lists Delete last in the More menu', function (): void {
+    $settings = AdminSettings::instance();
+    $settings->form_action_position = AdminFormActionPositionEnum::BelowForm;
+    $settings->save();
+
+    $site = Site::factory()->createOne();
+
+    $page = Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+        ->assertSuccessful()
+        ->instance();
+
+    $menu = $page->getCachedHeaderActions()[0] ?? null;
+    assert($menu instanceof ActionGroup);
+    $topLevel = array_map(
+        static fn (Action|ActionGroup $action): string => $action instanceof ActionGroup ? 'group' : (string) $action->getName(),
+        $menu->getActions(),
+    );
+
+    expect(topLevelHeaderButtons($page))->toBe(['menu'])
+        ->and($menu->getLabel())->toBe(__('capell-admin::button.more'))
+        ->and(end($topLevel))->toBe('delete');
+});
+
+it('keeps a confirm-first warning action in the More menu on Role edit', function (): void {
     $role = Role::findOrCreate('editor', 'web');
 
     $page = Livewire::test(EditRole::class, ['record' => $role->getKey()])
@@ -67,7 +90,7 @@ it('keeps a confirm-first warning action in the Actions menu on Role edit', func
         ->and($menu instanceof ActionGroup ? array_keys($menu->getFlatActions()) : [])->toContain('resetRolePermissions');
 });
 
-it('keeps the header actions working from inside the Actions menu', function (): void {
+it('keeps the header actions working from inside the More menu', function (): void {
     $site = Site::factory()->createOne();
 
     Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])

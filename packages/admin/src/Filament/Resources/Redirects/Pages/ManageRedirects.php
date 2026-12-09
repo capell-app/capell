@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Exports\RedirectExporter;
 use Capell\Admin\Filament\ListKit\ListKit;
+use Capell\Admin\Filament\Resources\Redirects\Actions\SuggestedRedirectsAction;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -120,6 +121,7 @@ class ManageRedirects extends ManageRecords
                 ->authorize(fn (): bool => Gate::allows('export', RedirectResource::getModel()))
                 ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export)
                 ->exporter(RedirectExporter::class),
+            SuggestedRedirectsAction::make(),
         ]);
     }
 

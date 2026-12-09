@@ -6,13 +6,16 @@ namespace Capell\Admin\Support\HeaderActions;
 
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Resources\Pages\EditRecord;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Icons\Heroicon;
 use Livewire\Component;
 
 /**
- * Lays out a page's header actions as one visible primary button plus an Actions menu,
- * so a header never shows a row of competing buttons.
+ * Lays out a page's header actions as one visible primary button plus a More menu,
+ * so a header never shows a row of competing buttons. On an edit page Save is the
+ * only primary action; when Save sits below the form the header shows just the menu.
+ * Red actions such as Delete go last in the menu.
  */
 final class ArrangeHeaderActions
 {
@@ -37,7 +40,7 @@ final class ArrangeHeaderActions
             return $visible;
         }
 
-        $primary = self::primary($visible);
+        $primary = self::primary($visible, allowFallback: ! $livewire instanceof EditRecord);
 
         $menu = array_values(array_map(
             static fn (Action|ActionGroup $action): Action|ActionGroup => $action instanceof ActionGroup
@@ -46,7 +49,10 @@ final class ArrangeHeaderActions
             array_filter($visible, static fn (Action|ActionGroup $action): bool => $action !== $primary),
         ));
 
+        usort($menu, static fn (Action|ActionGroup $a, Action|ActionGroup $b): int => self::isDanger($a) <=> self::isDanger($b));
+
         $group = ActionGroup::make($menu)
+            ->label(__('capell-admin::button.more'))
             ->button()
             ->color('gray')
             ->icon(Heroicon::ChevronDown)
@@ -60,7 +66,7 @@ final class ArrangeHeaderActions
     /**
      * @param  list<Action|ActionGroup>  $actions
      */
-    private static function primary(array $actions): ?Action
+    private static function primary(array $actions, bool $allowFallback): ?Action
     {
         $candidates = array_values(array_filter(
             $actions,
@@ -71,6 +77,10 @@ final class ArrangeHeaderActions
             if (in_array($action->getName(), self::PRIMARY_NAMES, true)) {
                 return $action;
             }
+        }
+
+        if (! $allowFallback) {
+            return null;
         }
 
         foreach ($candidates as $action) {
@@ -87,5 +97,10 @@ final class ArrangeHeaderActions
         }
 
         return null;
+    }
+
+    private static function isDanger(Action|ActionGroup $action): bool
+    {
+        return $action instanceof Action && $action->getColor() === 'danger';
     }
 }

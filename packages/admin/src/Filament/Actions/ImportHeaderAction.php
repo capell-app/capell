@@ -18,12 +18,11 @@ final class ImportHeaderAction
     public static function make(string $pageClass): ActionGroup
     {
         $registry = resolve(ImportEntryRegistry::class);
-        $registeredEntries = $registry->registeredForPage($pageClass);
-        $entries = $registry->forPage($pageClass);
-
-        $actions = $registeredEntries === []
-            ? [self::migrationAssistantRequiredAction()]
-            : array_map(fn (ImportEntryData $entry): Action|ActionGroup => $entry->makeAction(), $entries);
+        // With no importer installed for this list there is nothing to offer, so the menu stays hidden.
+        $actions = array_map(
+            fn (ImportEntryData $entry): Action|ActionGroup => $entry->makeAction(),
+            $registry->forPage($pageClass),
+        );
 
         return ActionGroup::make($actions)
             ->label(__('capell-admin::exchanger.import.action_label'))
@@ -32,16 +31,5 @@ final class ImportHeaderAction
             ->color('gray')
             ->dropdownPlacement('bottom-start')
             ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export && $actions !== []);
-    }
-
-    private static function migrationAssistantRequiredAction(): Action
-    {
-        return Action::make('migrationAssistantRequired')
-            ->label(__('capell-admin::exchanger.import.migration_assistant_required'))
-            ->icon('heroicon-o-puzzle-piece')
-            ->modalHeading(__('capell-admin::exchanger.import.migration_assistant_required'))
-            ->modalDescription(__('capell-admin::exchanger.import.migration_assistant_required_description'))
-            ->modalSubmitAction(false)
-            ->modalCancelActionLabel(__('capell-admin::button.close'));
     }
 }

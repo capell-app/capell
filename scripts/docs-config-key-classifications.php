@@ -52,6 +52,7 @@ return [
         $internalAdminPresentation,
         'Internal Filament presentation defaults; extension authors use the registered admin extension points.',
     ),
+    'capell-admin.media_library.default_layout' => 'Public default for the Media library layout (grid or list); classified for the ranked admin configuration documentation backlog.',
     'capell-admin.user_resource.default_schema_type' => 'Internal fallback for the built-in user resource schema.',
     'capell-frontend.fastly_service_id' => 'Public CDN integration key; classified for the ranked configuration documentation backlog.',
     'capell-frontend.foundation_theme' => 'Public fallback paired with default_layout; classified by the existing combined configuration row.',

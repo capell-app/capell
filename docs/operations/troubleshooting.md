@@ -80,7 +80,9 @@ php artisan queue:work database --queue=capell-marketplace
 
 The last line shows the defaults (`database` and `capell-marketplace`). Substitute the two values the first commands print. The Marketplace readiness panel prints the same command with your values filled in. With `QUEUE_CONNECTION=sync` there is no worker to start, because the work runs inside the request.
 
-**You should see:** Queued installation, publishing, cache, notification, and package jobs move from pending to completed. Retry a known safe failed job with `php artisan queue:retry <job-id>` only after fixing its reported cause.
+To have Site Health and `php artisan capell:doctor` watch the Marketplace queue as well, list it with the default queue in `CAPELL_HEALTH_QUEUES`, for example `CAPELL_HEALTH_QUEUES=default,database:capell-marketplace`.
+
+**You should see:** Queued installation, publishing, cache, notification, and package jobs move from pending to completed, and Site Health's Queue worker row is green within five minutes. Retry a known safe failed job with `php artisan queue:retry <job-id>` only after fixing its reported cause.
 
 <a id="scheduler"></a>
 
@@ -100,7 +102,7 @@ In production, configure one cron or hosting-panel scheduled task to run Laravel
 * * * * * cd /path/to/application && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-**You should see:** `php artisan schedule:list` shows the next run times and the scheduled commands begin running. Site Health keeps this check amber because Capell cannot verify a recent scheduler heartbeat from local state; use it as an operational reminder.
+**You should see:** `php artisan schedule:list` shows the next run times and the scheduled commands begin running. Within five minutes Site Health's Scheduler row turns green and shows when the scheduler last ran. In production the row is red when no run has been recorded for 15 minutes (amber on a site installed in the last 15 minutes, and amber outside production).
 
 <a id="installation-logs"></a>
 

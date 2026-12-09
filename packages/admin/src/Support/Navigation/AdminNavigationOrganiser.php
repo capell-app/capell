@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteAdminMetricsPage;
@@ -60,6 +61,7 @@ final class AdminNavigationOrganiser
         SiteResource::class,
         LanguageResource::class,
         SiteHealthPage::class,
+        ReportsPage::class,
         SecurityPage::class,
         ExtensionsPage::class,
         UpgradePage::class,

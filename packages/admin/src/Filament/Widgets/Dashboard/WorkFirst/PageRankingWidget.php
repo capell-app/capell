@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Dashboard\CanViewWorkFirstAnalyticsAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Dashboard\DashboardPageRankingsData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
 use Filament\Widgets\Widget;
@@ -19,6 +20,7 @@ abstract class PageRankingWidget extends Widget implements CapellFilamentWidgetC
 {
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
     use HasPersonalDashboardSize;
 
     protected string $view = 'capell-admin::widgets.dashboard.work-first-page-ranking';

@@ -297,7 +297,7 @@ return [
     'recently_deleted_force_deleted' => 'Item permanently deleted.',
     'page_created' => '“:title” created',
     'quick_create_page_failed' => 'The page was not created',
-    'quick_create_page_slug_taken' => 'Another page on this site already uses the address “:slug”. Change the slug and create the page again.',
+    'quick_create_page_slug_taken' => 'Another page on this site already uses the address “:slug”. Choose a different name, or change the address of the existing page.',
     'quick_create_page_no_layout' => 'This site has no layout to use for new pages. Add a layout under Layouts, then create the page again.',
     'copied' => 'Copied',
     'extension_migrations_ran' => 'Database updated',

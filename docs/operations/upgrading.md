@@ -272,7 +272,7 @@ Admin upgrades never execute inline in a web request. Before queueing, Capell ch
 - the upgrade coordination lock is available;
 - migration lock path is writable;
 - database connection is available;
-- legacy package upgrade commands exist when installed packages still declare `commands.upgrade`.
+- installed packages that still declare a legacy `commands.upgrade` command whose command is registered (a warning: move it to an upgrade step). A declared command that is not registered is skipped by the run and not reported.
 
 If any blocking check fails, Capell creates a `manual_required` run. The admin page shows the warnings/errors, keeps the manual commands visible, and does not try to run the upgrade through the web process.
 
@@ -455,7 +455,7 @@ lock. A database-backed lock expires automatically within 25 minutes after a har
 process kill. On the one-time legacy fallback path, inspect the configured cache lock;
 do not delete a lock while an upgrade could still be active.
 
-**Admin shows manual required** — check the readiness timeline on the Upgrades page. Common causes are `QUEUE_CONNECTION=sync`, a missing `jobs` table for the database queue driver, an unwritable `storage/framework/cache` directory, or a legacy package command that is no longer registered.
+**Admin shows manual required** — check the readiness timeline on the Upgrades page. Common causes are `QUEUE_CONNECTION=sync`, a missing `jobs` table for the database queue driver, or an unwritable `storage/framework/cache` directory.
 
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
 

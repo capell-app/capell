@@ -13,7 +13,7 @@
         $attributes->merge($getExtraAttributes(), escape: false)
             ->merge($getExtraAlpineAttributeBag()->getAttributes(), escape: false)->class([
             'fi-fo-repeater fi-fo-repeater-minimal',
-            'fi-contained sticky top-16 flex flex-col' => $isContained,
+            'fi-contained' => $isContained,
             'p-4' => $isCompact && $isContained,
             'p-6' => ! $isCompact && $isContained,
         ])

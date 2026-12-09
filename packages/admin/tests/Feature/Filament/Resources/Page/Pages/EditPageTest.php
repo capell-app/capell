@@ -2093,3 +2093,13 @@ it('shows the accessible page address and groups secondary actions under More', 
             ->and($action->getModalDescription())->toBe(__($description));
     }
 });
+
+it('marks the page editor so its phone layout pins Save and the other header actions to the bottom', function (): void {
+    $page = Page::factory()->createOne();
+
+    $html = get(PageResource::getUrl('edit', ['record' => $page]))
+        ->assertSuccessful()
+        ->getContent();
+
+    expect(preg_match('/<div[^>]*class="[^"]*\bfi-page\b[^"]*\bcapell-page-editor\b/', (string) $html))->toBe(1);
+});

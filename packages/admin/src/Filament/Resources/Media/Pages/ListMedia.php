@@ -10,8 +10,12 @@ use Capell\Admin\Actions\Media\UploadSiteMediaAction;
 use Capell\Admin\Data\Media\MediaUploadBatchData;
 use Capell\Admin\Data\Media\MediaUploadFileData;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\TableLayoutEnum;
 use Capell\Admin\Filament\Components\Forms\FileUpload;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Concerns\RemembersTableLayout;
+use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
@@ -30,6 +34,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -37,9 +42,10 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Override;
 use Throwable;
 
-class ListMedia extends ListRecords
+class ListMedia extends ListRecords implements HasTableLayoutPreference
 {
     use HasPrimaryHeaderAction;
+    use RemembersTableLayout;
 
     #[Locked]
     public ?string $uploadBatchId = null;
@@ -54,6 +60,12 @@ class ListMedia extends ListRecords
         $resource = AdminSurfaceLookup::resource(ResourceEnum::Media);
 
         return $resource;
+    }
+
+    #[Override]
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
     }
 
     /** @return array<int, mixed> */
@@ -179,6 +191,25 @@ class ListMedia extends ListRecords
                 })
                 ->action(fn (): null => $this->retryUploadFiles()),
         ];
+    }
+
+    /** @return list<WidgetConfiguration> */
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return ListKit::headerWidgets(static::getResource());
+    }
+
+    protected function tableLayoutPreferenceKey(): string
+    {
+        return 'media.table_layout';
+    }
+
+    protected function defaultTableLayout(): TableLayoutEnum
+    {
+        $configured = config('capell-admin.media_library.default_layout');
+
+        return (is_string($configured) ? TableLayoutEnum::tryFrom($configured) : null) ?? TableLayoutEnum::Grid;
     }
 
     /** @param array<string, mixed> $data */
