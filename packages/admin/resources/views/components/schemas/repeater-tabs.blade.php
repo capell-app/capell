@@ -28,8 +28,6 @@
     $refreshTabs = '$event.detail.statePath === ' . \Illuminate\Support\Js::from($statePath) . ' ? refresh($event.detail.tabId) : null';
     $label = $getLabel();
     $flagIconRenderer = app(FlagIconRenderer::class);
-    // One language with none left to add needs no tab strip: the fields sit in a plain section.
-    $showsTabStrip = count($items) > 1 || ($isAddable && filled($createItems));
 @endphp
 
 <x-dynamic-component
@@ -63,145 +61,139 @@
             ])
             wire:key="{{ $livewireKey }}.container"
         >
-            @if ($showsTabStrip)
-                <x-filament::tabs
-                    :label="$label"
-                    :contained="$isContained"
-                    :vertical="$isVertical"
-                    role="tablist"
-                    aria-orientation="{{ $isVertical ? 'vertical' : 'horizontal' }}"
-                    x-ref="tablist"
-                    x-on:keydown="keydown($event)"
-                    x-on:focusin="tablistHasFocus = true"
-                    x-on:focusout="blur($event)"
-                    x-cloak
-                >
-                    @foreach ($items as $itemKey => $item)
-                        @php
+            <x-filament::tabs
+                :label="$label"
+                :contained="$isContained"
+                :vertical="$isVertical"
+                role="tablist"
+                aria-orientation="{{ $isVertical ? 'vertical' : 'horizontal' }}"
+                x-ref="tablist"
+                x-on:keydown="keydown($event)"
+                x-on:focusin="tablistHasFocus = true"
+                x-on:focusout="blur($event)"
+                x-cloak
+            >
+                @foreach ($items as $itemKey => $item)
+                    @php
                         $tab = $getTabPresentation($itemKey);
                     @endphp
 
-                        <x-filament::tabs.item
-                            :alpine-active="'tab === ' . $loop->iteration"
-                            :icon="$tab['isFlagIcon'] ? null : $tab['icon']"
-                            :badge="$tab['badge']"
-                            :badge-color="$tab['badgeColor']"
-                            :title="$tab['badgeTooltip']"
-                            role="tab"
-                            data-tab-index="{{ $loop->iteration }}"
-                            aria-selected="{{ $activeTab === $loop->iteration ? 'true' : 'false' }}"
-                            tabindex="{{ $activeTab === $loop->iteration ? '0' : '-1' }}"
-                            id="{{ $item->getLivewireKey() }}.tab"
-                            aria-controls="{{ $item->getLivewireKey() }}.panel"
-                            wire:key="{{ $item->getLivewireKey() }}.nav"
-                            x-bind:aria-selected="tab === {{ $loop->iteration }}"
-                            x-on:click.stop="activate({{ $loop->iteration }})"
-                            x-on:focus="focusedTab = {{ $loop->iteration }}"
-                            x-bind:tabindex="(focusedTab ?? tab) === {{ $loop->iteration }} ? 0 : -1"
+                    <x-filament::tabs.item
+                        :alpine-active="'tab === ' . $loop->iteration"
+                        :icon="$tab['isFlagIcon'] ? null : $tab['icon']"
+                        :badge="$tab['badge']"
+                        :badge-color="$tab['badgeColor']"
+                        :title="$tab['badgeTooltip']"
+                        role="tab"
+                        data-tab-index="{{ $loop->iteration }}"
+                        aria-selected="{{ $activeTab === $loop->iteration ? 'true' : 'false' }}"
+                        tabindex="{{ $activeTab === $loop->iteration ? '0' : '-1' }}"
+                        id="{{ $item->getLivewireKey() }}.tab"
+                        aria-controls="{{ $item->getLivewireKey() }}.panel"
+                        wire:key="{{ $item->getLivewireKey() }}.nav"
+                        x-bind:aria-selected="tab === {{ $loop->iteration }}"
+                        x-on:click.stop="activate({{ $loop->iteration }})"
+                        x-on:focus="focusedTab = {{ $loop->iteration }}"
+                        x-bind:tabindex="(focusedTab ?? tab) === {{ $loop->iteration }} ? 0 : -1"
+                    >
+                        <span
+                            class="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap"
                         >
-                            <span
-                                class="inline-flex min-w-0 items-center gap-1.5 whitespace-nowrap"
-                            >
-                                @if ($tab['isFlagIcon'])
-                                    {!!
+                            @if ($tab['isFlagIcon'])
+                                {!!
                                     $flagIconRenderer->render(
                                         $tab['icon'],
                                         $tab['label'],
                                         attributes: ['class' => 'text-sm'],
                                     )
                                 !!}
+                            @endif
+
+                            <span class="truncate"> {{ $tab['label'] }} </span>
+                        </span>
+                    </x-filament::tabs.item>
+                @endforeach
+
+                @if ($isAddable || $isDeletable)
+                    <div
+                        @class(['flex items-center', 'ms-auto' => ! $isVertical, 'mt-auto pt-2' => $isVertical])
+                    >
+                        <x-filament::dropdown placement="bottom-end">
+                            <x-slot name="trigger">
+                                <x-filament::icon-button
+                                    color="gray"
+                                    icon="heroicon-m-ellipsis-vertical"
+                                    size="sm"
+                                    :label="__('capell-admin::generic.actions')"
+                                />
+                            </x-slot>
+                            <x-filament::dropdown.list>
+                                @if (count($items) > 1 && ($translateAction = $getAction('translate')) && $translateAction->isVisible())
+                                    {{ $translateAction }}
                                 @endif
 
-                                <span class="truncate">
-                                    {{ $tab['label'] }}
-                                </span>
-                            </span>
-                        </x-filament::tabs.item>
-                    @endforeach
-
-                    @if ($isAddable || $isDeletable)
-                        <div
-                            @class(['flex items-center', 'ms-auto' => ! $isVertical, 'mt-auto pt-2' => $isVertical])
-                        >
-                            <x-filament::dropdown placement="bottom-end">
-                                <x-slot name="trigger">
-                                    <x-filament::icon-button
-                                        color="gray"
-                                        icon="heroicon-m-ellipsis-vertical"
-                                        size="sm"
-                                        :label="__('capell-admin::generic.actions')"
-                                    />
-                                </x-slot>
-                                <x-filament::dropdown.list>
-                                    @if (count($items) > 1 && ($translateAction = $getAction('translate')) && $translateAction->isVisible())
-                                        {{ $translateAction }}
-                                    @endif
-
-                                    @if ($isAddable && $createItems)
-                                        <div
-                                            class="relative"
-                                            x-data="{
+                                @if ($isAddable && $createItems)
+                                    <div
+                                        class="relative"
+                                        x-data="{
                                             isCollapsed: true,
                                         }"
+                                    >
+                                        <x-filament::dropdown.list.item
+                                            x-on:click.stop="isCollapsed = ! isCollapsed"
+                                            icon="heroicon-o-square-2-stack"
+                                            icon-color="gray"
                                         >
-                                            <x-filament::dropdown.list.item
-                                                x-on:click.stop="isCollapsed = ! isCollapsed"
-                                                icon="heroicon-o-square-2-stack"
-                                                icon-color="gray"
-                                            >
-                                                {{ __('filament-forms::components.repeater.actions.clone.label') }}
-                                            </x-filament::dropdown.list.item>
+                                            {{ __('filament-forms::components.repeater.actions.clone.label') }}
+                                        </x-filament::dropdown.list.item>
 
-                                            <div
-                                                class="fi-dropdown-panel z-10 w-full rounded-lg bg-white ring-1 ring-gray-950/5 transition md:absolute md:top-0 md:right-full md:max-w-[14rem] md:shadow-lg dark:divide-white/5 dark:bg-gray-900 dark:ring-white/10"
-                                                x-show="! isCollapsed"
-                                            >
-                                                <x-filament::dropdown.list>
-                                                    @foreach ($createItems as $item)
-                                                        {{ $getAction('cloneItem')->arguments(['key' => $key, 'language_id' => $item['id']])->label($item['label'])->icon($getCreateItemIcon($item)) }}
-                                                    @endforeach
-                                                </x-filament::dropdown.list>
-                                            </div>
-                                        </div>
-                                    @endif
-
-                                    @if ($isDeletable)
-                                        {{ $getAction('deleteItem')->arguments(['key' => $key]) }}
-                                    @endif
-
-                                    @if ($isAddable && $createItems)
-                                        <x-filament::dropdown
-                                            placement="bottom"
+                                        <div
+                                            class="fi-dropdown-panel z-10 w-full rounded-lg bg-white ring-1 ring-gray-950/5 transition md:absolute md:top-0 md:right-full md:max-w-[14rem] md:shadow-lg dark:divide-white/5 dark:bg-gray-900 dark:ring-white/10"
+                                            x-show="! isCollapsed"
                                         >
-                                            <x-slot name="trigger">
-                                                <x-filament::dropdown.list.item
-                                                    :color="$addAction->getColor()"
-                                                    :icon="$addAction->getIcon()"
-                                                    size="sm"
-                                                    outlined
-                                                    wire:loading.attr="disabled"
-                                                >
-                                                    {{ $getAddActionLabel() }}
-                                                </x-filament::dropdown.list.item>
-                                            </x-slot>
                                             <x-filament::dropdown.list>
-                                                {{ $isAllAction ? $addAllAction : null }}
-
-                                                @foreach ($createItems as $createItem)
-                                                    {{ $addAction->arguments(['language_id' => $createItem['id']])->grouped()->label($createItem['label'])->icon($getCreateItemIcon($createItem)) }}
+                                                @foreach ($createItems as $item)
+                                                    {{ $getAction('cloneItem')->arguments(['key' => $key, 'language_id' => $item['id']])->label($item['label'])->icon($getCreateItemIcon($item)) }}
                                                 @endforeach
                                             </x-filament::dropdown.list>
-                                        </x-filament::dropdown>
-                                    @endif
-                                </x-filament::dropdown.list>
-                            </x-filament::dropdown>
-                        </div>
-                    @endif
-                </x-filament::tabs>
-            @endif
+                                        </div>
+                                    </div>
+                                @endif
+
+                                @if ($isDeletable)
+                                    {{ $getAction('deleteItem')->arguments(['key' => $key]) }}
+                                @endif
+
+                                @if ($isAddable && $createItems)
+                                    <x-filament::dropdown placement="bottom">
+                                        <x-slot name="trigger">
+                                            <x-filament::dropdown.list.item
+                                                :color="$addAction->getColor()"
+                                                :icon="$addAction->getIcon()"
+                                                size="sm"
+                                                outlined
+                                                wire:loading.attr="disabled"
+                                            >
+                                                {{ $getAddActionLabel() }}
+                                            </x-filament::dropdown.list.item>
+                                        </x-slot>
+                                        <x-filament::dropdown.list>
+                                            {{ $isAllAction ? $addAllAction : null }}
+
+                                            @foreach ($createItems as $createItem)
+                                                {{ $addAction->arguments(['language_id' => $createItem['id']])->grouped()->label($createItem['label'])->icon($getCreateItemIcon($createItem)) }}
+                                            @endforeach
+                                        </x-filament::dropdown.list>
+                                    </x-filament::dropdown>
+                                @endif
+                            </x-filament::dropdown.list>
+                        </x-filament::dropdown>
+                    </div>
+                @endif
+            </x-filament::tabs>
 
             {{-- The status sentence is also a tooltip on the tab; touch and keyboard users need it as text. --}}
-            @if (! $isVertical && $showsTabStrip)
+            @if (! $isVertical)
                 <div
                     aria-live="polite"
                     class="text-sm text-gray-600 dark:text-gray-400"
@@ -245,14 +237,11 @@
                         {{
                         $attributes
                             ->merge([
+                                'aria-labelledby' => $item->getLivewireKey() . '.tab',
                                 'id' => $id,
+                                'role' => 'tabpanel',
+                                'tabindex' => '0',
                                 'wire:key' => $item->getLivewireKey() . '.item',
-                                // Without a tab strip there is no tab to label the panel.
-                                ...($showsTabStrip ? [
-                                    'aria-labelledby' => $item->getLivewireKey() . '.tab',
-                                    'role' => 'tabpanel',
-                                    'tabindex' => '0',
-                                ] : []),
                             ], escape: false)
                             ->merge($getExtraAttributes(), escape: false)
                             ->class([
