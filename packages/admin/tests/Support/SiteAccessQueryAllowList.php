@@ -56,6 +56,11 @@ final class SiteAccessQueryAllowList
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],
+            // The Rights credit needed tile and filter narrow a media query the caller has already scoped with
+            // SiteAccess; the translations relation only reads that file's own credit.
+            'packages/admin/src/Filament/Resources/Media/Tables/MediaTable.php' => [
+                'whereMissingCredit|$query->whereDoesntHave(\'translations\', fn(Illuminate\\Database\\Eloquent\\Builder $translations): Illuminate\\Database\\Eloquent\\Builder => $translations->whereNotNull(\'meta->credit\')->where(\'meta->credit\', \'!=\', \'\'))',
+            ],
             'packages/admin/src/Actions/Media/RepairMediaHealthAction.php' => ['deleteUnused|$media->assetRelations()->exists()'],
             // Compensation checks the captured primary key for any surviving owner,
             // including a trashed row or an owner outside the actor's current grants.
@@ -127,6 +132,12 @@ final class SiteAccessQueryAllowList
             // Invitation tokens belong to an account, not to a site.
             'packages/admin/src/Support/Users/InvitationPasswordBroker.php' => ['hasPendingInvitation|' . DB::class . '::table(self::table())->where(\'email\', $user->getEmailForPasswordReset())->exists()', 'revoke|' . DB::class . '::table($table)->where(\'email\', $user->getEmailForPasswordReset())->delete()', 'pendingEmailsQuery|' . DB::class . '::table($table)->selectRaw(\'lower(email) as email\')'],
             'packages/admin/src/Actions/Users/ResolveAdminLocaleForUserAction.php' => ['handle|$user->newQuery()->whereKey($user->getKey())->value(\'preferred_admin_language_id\')'],
+            // The Person filter names only accounts that caused activity the actor can already see:
+            // the ids come from SiteAccess::current()->query(Activity::class).
+            'packages/admin/src/Filament/Resources/Activities/Tables/ActivitiesTable.php' => ['personOptions|$userModel::query()->whereKey($ids)->orderBy(\'name\')->pluck(\'name\', (new $userModel())->getKeyName())->all()'],
+            // Narrows a page query the Pages list has already scoped to the actor's sites; the
+            // translation check only reads those pages' own translations.
+            'packages/admin/src/Actions/Pages/ScopePagesNeedingAttentionAction.php' => ['handle|$query->orWhereHas(\'translations\', static fn(Illuminate\Contracts\Database\Eloquent\Builder $translation): Illuminate\Contracts\Database\Eloquent\Builder => $translation->where(static fn(Illuminate\Contracts\Database\Eloquent\Builder $meta): Illuminate\Contracts\Database\Eloquent\Builder => $meta->whereNull(\'meta->description\')->orWhere(\'meta->description\', \'\')))'],
             'packages/admin/src/Actions/Users/ResolvePreferredAdminLanguageIdAction.php' => ['handle|$user->newQuery()->whereKey($user->getKey())->value(\'preferred_admin_language_id\')'],
             'packages/marketplace/src/Actions/ResolveMarketplaceInstallAttemptUserAction.php' => ['handle|$user->newQuery()->whereKey($attempt->user_id)->first()'],
             // Language definitions are global metadata, including a host override.

@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Users\Tables;
 
 use Capell\Admin\Actions\Users\ResendUserInvitationAction;
+use Capell\Admin\Actions\Users\SendTwoFactorRemindersAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\UserAccountStatus;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Settings\AdminSettings;
@@ -18,6 +20,7 @@ use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
 use Capell\Admin\Support\Users\UserListState;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
@@ -58,7 +61,7 @@ class UsersTable implements TableConfigurator
         $pendingEmails = null;
         $adminAccessIds = false;
 
-        return $table
+        return ListKit::collapsibleFilters($table)
             ->columns([
                 ImageColumn::make('avatar')
                     ->label(__('capell-admin::users_list.columns.avatar'))
@@ -70,6 +73,7 @@ class UsersTable implements TableConfigurator
                 TextColumn::make('roles.name')
                     ->label(__('capell-admin::table.role'))
                     ->formatStateUsing(fn (string $state): string => str($state)->replace('_', ' ')->title()->toString())
+                    ->badge()
                     ->sortable()
                     ->toggleable(),
                 TextColumn::make('email')
@@ -226,11 +230,39 @@ class UsersTable implements TableConfigurator
             ])
             ->toolbarActions([
                 ...self::extenderToolbarActions(),
+                ...($tracksTwoFactor ? [self::twoFactorReminderBulkAction()] : []),
                 DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
             ->emptyStateDescription(__('capell-admin::generic.no_users_description'))
             ->emptyStateIcon('heroicon-o-users');
+    }
+
+    private static function twoFactorReminderBulkAction(): BulkAction
+    {
+        return BulkAction::make('remind-two-factor')
+            ->label(__('capell-admin::users_list.two_factor_reminder.label'))
+            ->icon('heroicon-o-shield-exclamation')
+            ->requiresConfirmation()
+            ->modalHeading(__('capell-admin::users_list.two_factor_reminder.heading'))
+            ->modalDescription(__('capell-admin::users_list.two_factor_reminder.description'))
+            ->modalSubmitActionLabel(__('capell-admin::users_list.two_factor_reminder.submit'))
+            ->authorizeIndividualRecords('update')
+            ->deselectRecordsAfterCompletion()
+            ->action(function (Collection $records): void {
+                $actor = auth()->user();
+
+                abort_unless($actor instanceof Authenticatable, 403);
+
+                $sent = SendTwoFactorRemindersAction::run($records, $actor);
+                $skipped = $records->count() - $sent;
+
+                Notification::make()
+                    ->title(trans_choice('capell-admin::users_list.two_factor_reminder.sent', $sent, ['count' => $sent]))
+                    ->body($skipped > 0 ? trans_choice('capell-admin::users_list.two_factor_reminder.skipped', $skipped, ['count' => $skipped]) : null)
+                    ->success()
+                    ->send();
+            });
     }
 
     private static function usersTableHasColumn(Table $table, string $column): bool

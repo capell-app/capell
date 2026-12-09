@@ -7,11 +7,13 @@ namespace Capell\Admin\Filament\Resources\Pages\Tables;
 use Capell\Admin\Actions\Blueprints\UpdateBlueprintAction;
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
+use Capell\Admin\Actions\Pages\ScopePagesNeedingAttentionAction;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\FilamentColorEnum;
+use Capell\Admin\Enums\PageAttentionEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
 use Capell\Admin\Filament\Actions\RestorePageBulkAction;
@@ -30,6 +32,7 @@ use Capell\Admin\Filament\Components\Tables\Filters\DateFilter;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Filament\Resources\Pages\Actions\BulkMovePagesBulkAction;
@@ -96,12 +99,11 @@ class PagesTable implements TableConfigurator
     #[Override]
     public static function configure(Table $table): Table
     {
-        return $table
+        return ListKit::collapsibleFilters($table)
             ->modifyQueryUsing(self::getTableQuery(...))
             ->defaultSort('updated_at', 'desc')
             ->columns(static::getTableColumns())
             ->filters(static::getTableFilters())
-            ->filtersFormWidth('4xl')
             ->filtersFormColumns([
                 'sm' => 2,
                 'lg' => 3,
@@ -246,6 +248,12 @@ class PagesTable implements TableConfigurator
                 ->native(false)
                 ->options(self::getPublishStatusFilterOptions())
                 ->query(self::applyPublishStatusFilterQuery(...)),
+
+            SelectFilter::make('needs_attention')
+                ->label(__('capell-admin::table.page_needs_attention'))
+                ->multiple()
+                ->options(PageAttentionEnum::options())
+                ->query(self::applyNeedsAttentionFilterQuery(...)),
 
             SelectFilter::make('availability')
                 ->label(__('capell-admin::table.page_availability'))
@@ -500,6 +508,18 @@ class PagesTable implements TableConfigurator
             PublishVisibilityStateEnum::published => $query->published(),
             default => $query,
         };
+    }
+
+    /**
+     * @param  Builder<PageModel>  $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<PageModel>
+     */
+    protected static function applyNeedsAttentionFilterQuery(Builder $query, array $data): Builder
+    {
+        $values = is_array($data['values'] ?? null) ? $data['values'] : [];
+
+        return ScopePagesNeedingAttentionAction::run($query, ScopePagesNeedingAttentionAction::reasons($values));
     }
 
     /**
@@ -1010,6 +1030,8 @@ class PagesTable implements TableConfigurator
         $orderedFilterNames = [
             'site_id',
             'blueprint_id',
+            'publish_status',
+            'needs_attention',
             'filter',
             'missing_translation',
             'layout_id',

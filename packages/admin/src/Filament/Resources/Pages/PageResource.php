@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Admin\Actions\Pages\BuildPageLayoutOptionsQueryAction;
 use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
+use Capell\Admin\Actions\Pages\ScopePagesNeedingAttentionAction;
 use Capell\Admin\Actions\ScopePageRestoreVisibilityAction;
 use Capell\Admin\Contracts\Extenders\PageResourcePageExtender;
 use Capell\Admin\Contracts\Extenders\PageResourceWidgetExtender;
@@ -16,20 +17,23 @@ use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Data\RecordStateData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\PageAttentionEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredForm;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
+use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
+use Capell\Admin\Filament\ListKit\ListKit;
+use Capell\Admin\Filament\ListKit\ListKitChart;
+use Capell\Admin\Filament\ListKit\ListKitTile;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Schemas\PageForm;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Pages\Widgets\ListPageAlertsWidget;
 use Capell\Admin\Filament\Resources\SiteScopedResource;
-use Capell\Admin\Filament\Widgets\PageStatusStatsWidget;
 use Capell\Admin\Policies\PagePolicy;
 use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\Search\AppliesNameSearchRelevance;
@@ -57,7 +61,7 @@ use Illuminate\Support\Str;
 use Override;
 use UnitEnum;
 
-class PageResource extends SiteScopedResource implements ValidatesDelete
+class PageResource extends SiteScopedResource implements DeclaresListKit, ValidatesDelete
 {
     use AppliesNameSearchRelevance;
     use HasConfiguredForm;
@@ -86,7 +90,7 @@ class PageResource extends SiteScopedResource implements ValidatesDelete
     #[Override]
     public static function table(Table $table): Table
     {
-        return static::configuredTable($table, ConfiguratorTypeEnum::Page)
+        return ListKit::collapsibleFilters(static::configuredTable($table, ConfiguratorTypeEnum::Page))
             ->extraAttributes(['data-tour-id' => 'welcome-tour-pages']);
     }
 
@@ -106,6 +110,50 @@ class PageResource extends SiteScopedResource implements ValidatesDelete
         }
 
         return ScopePageRestoreVisibilityAction::run($query);
+    }
+
+    /**
+     * The pages the list shows by default: not deleted, and without system pages on the
+     * main Pages list.
+     *
+     * @return Builder<Page>
+     */
+    #[Override]
+    public static function listKitQuery(): Builder
+    {
+        /** @var Builder<Page> $query */
+        $query = static::getEloquentQuery()
+            ->withoutGlobalScope(ScopePageRestoreVisibilityAction::class)
+            ->setEagerLoads([]);
+
+        return $query
+            ->whereNull($query->qualifyColumn('deleted_at'))
+            ->whereHas('site', static fn (BuilderContract $site): BuilderContract => $site->withTrashed())
+            ->whereHas('blueprint', static function (BuilderContract $blueprint): void {
+                static::applyTypeAdminResourceConstraint($blueprint);
+            });
+    }
+
+    #[Override]
+    public static function listKitTiles(): array
+    {
+        return [
+            self::publishStatusTile(PublishVisibilityStateEnum::published, (string) __('capell-admin::table.page_status_published'), 'heroicon-o-globe-alt', 'success'),
+            self::publishStatusTile(PublishVisibilityStateEnum::draft, (string) __('capell-admin::table.page_status_draft'), 'heroicon-o-pencil-square', 'warning'),
+            self::publishStatusTile(PublishVisibilityStateEnum::scheduled, (string) __('capell-admin::table.page_status_scheduled'), 'heroicon-o-calendar', 'info'),
+            ListKitTile::make('needs_attention')
+                ->label(__('capell-admin::table.page_needs_attention'))
+                ->icon('heroicon-o-exclamation-triangle')
+                ->color('danger')
+                ->query(static fn (Builder $query): Builder => ScopePagesNeedingAttentionAction::run($query, PageAttentionEnum::cases()))
+                ->filters(['needs_attention' => ['values' => PageAttentionEnum::values()]]),
+        ];
+    }
+
+    #[Override]
+    public static function listKitChart(): ?ListKitChart
+    {
+        return null;
     }
 
     public static function hasPageHierarchy(): bool
@@ -229,12 +277,11 @@ class PageResource extends SiteScopedResource implements ValidatesDelete
     #[Override]
     public static function getRelations(): array
     {
-        return [
-            // Version history opens in a drawer from the publish panel, web
-            // addresses live in the SEO settings tab and the activity log has
-            // its own admin screen, so only sub-pages remain a tab.
-            ChildrenRelationManager::class,
-        ];
+        // Version history opens in a drawer from the publish panel, web
+        // addresses live in the SEO settings tab, the activity log has its own
+        // admin screen, and Sub-pages and Siblings are tabs below the page's
+        // content, so the editor lists only managers extensions add.
+        return [];
     }
 
     public static function getResourceName(): string
@@ -246,7 +293,7 @@ class PageResource extends SiteScopedResource implements ValidatesDelete
     public static function getWidgets(): array
     {
         /** @var list<class-string<Widget>> $widgets */
-        $widgets = [ListPageAlertsWidget::class, PageStatusStatsWidget::class];
+        $widgets = [ListPageAlertsWidget::class];
 
         foreach (app()->tagged(PageResourceWidgetExtender::TAG) as $extender) {
             if (! $extender instanceof PageResourceWidgetExtender) {
@@ -399,6 +446,28 @@ class PageResource extends SiteScopedResource implements ValidatesDelete
             ->applyWhere($query->getQuery());
 
         return $query;
+    }
+
+    private static function publishStatusTile(PublishVisibilityStateEnum $state, string $label, string $icon, string $color): ListKitTile
+    {
+        return ListKitTile::make($state->value)
+            ->label($label)
+            ->icon($icon)
+            ->color($color)
+            ->query(static function (Builder $query) use ($state): Builder {
+                /** @var Builder<Page> $pages */
+                $pages = $query;
+
+                /** @var Builder<Model> $narrowed */
+                $narrowed = match ($state) {
+                    PublishVisibilityStateEnum::draft => $pages->draft(),
+                    PublishVisibilityStateEnum::scheduled => $pages->scheduled(),
+                    default => $pages->published(),
+                };
+
+                return $narrowed;
+            })
+            ->filters(['publish_status' => ['value' => $state->value]]);
     }
 
     /**

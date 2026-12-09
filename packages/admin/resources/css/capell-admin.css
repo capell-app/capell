@@ -42,3 +42,31 @@
         overflow-wrap: break-word;
     }
 }
+
+/* Page editor on a phone: Save, Save draft, Preview and More sit in a bar fixed to the bottom of
+   the screen, so saving never means scrolling back to the top. */
+@media (max-width: 39.99rem) {
+    .capell-page-editor .fi-header .fi-header-actions-ctn {
+        position: fixed;
+        inset-inline: 0;
+        bottom: 0;
+        z-index: 30;
+        overflow-x: auto;
+        padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--color-gray-200);
+        background-color: var(--color-white);
+    }
+
+    .dark .capell-page-editor .fi-header .fi-header-actions-ctn {
+        border-top-color: rgb(255 255 255 / 0.1);
+        background-color: var(--color-gray-900);
+    }
+
+    .capell-page-editor .fi-header .fi-header-actions-ctn .fi-ac {
+        flex-wrap: nowrap;
+    }
+
+    .capell-page-editor {
+        padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+    }
+}

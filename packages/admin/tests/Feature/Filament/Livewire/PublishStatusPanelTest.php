@@ -182,6 +182,9 @@ it('hides every management action from a user who cannot update the page', funct
 it('refreshes the existing panel when its parent saves and then publishes from the panel without a reload', function (): void {
     test()->actingAsAdmin();
     $site = Site::factory()->hasSiteDomains()->create();
+    // A site whose default language has a domain, so the publishing readiness report finds no blocker.
+    $site->update(['language_id' => $site->siteDomains->first()->language_id]);
+
     $page = Page::factory()->site($site)->home()->create([
         'visible_from' => PagePublishSentinel::draftValue(),
         'visible_until' => null,
@@ -437,6 +440,9 @@ it('names each publishing blocker and explains the next step', function (): void
 it('reports basic checks separately from the publication lifecycle', function (bool $scheduled): void {
     test()->actingAsAdmin();
     $site = Site::factory()->hasSiteDomains()->create();
+    // A site whose default language has a domain, so the publishing readiness report finds no blocker.
+    $site->update(['language_id' => $site->siteDomains->first()->language_id]);
+
     $page = Page::factory()->site($site)->home()->create([
         'visible_from' => $scheduled ? now()->addDay() : PagePublishSentinel::draftValue(),
         'visible_until' => null,
@@ -461,7 +467,19 @@ it('links to the page Version history drawer from the panel', function (): void 
         ->assertSee(__('capell-admin::event-sourcing.version_history'))
         ->assertSeeHtml('data-version-history-link')
         ->assertSeeHtml('data-capell-content-lock-exempt')
-        ->assertSeeHtml("\$dispatch('open-version-history')");
+        ->assertSeeHtml("\$wire.dispatch('open-version-history')");
+});
+
+it('shows the Version history link is working until the drawer opens, and refuses a second click meanwhile', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    panelFor($page)
+        ->assertSeeHtml('data-version-history-opening')
+        ->assertSee(__('capell-admin::event-sourcing.version_history_opening'))
+        ->assertSeeHtml('x-on:x-modal-opened.document="opening = false; clearTimeout(timer)"')
+        ->assertSeeHtml('x-bind:disabled="opening"')
+        ->assertSeeHtml('if (opening) return; opening = true;');
 });
 
 it('shows Unpublishes on only when a real unpublish date is set', function (bool $scheduledPublish): void {

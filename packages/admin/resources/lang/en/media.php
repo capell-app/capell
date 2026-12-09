@@ -176,4 +176,10 @@ return [
     'size_filter_small' => 'Under 1 MB',
     'size_filter_medium' => '1 MB to 10 MB',
     'size_filter_large' => 'Over 10 MB',
+    'close' => 'Close',
+    'health_ok' => 'No issues',
+    'stats_total' => 'All media',
+    'stats_unused' => 'Unused',
+    'stats_needs_credit' => 'Rights credit needed',
+    'stats_large' => 'Large files',
 ];

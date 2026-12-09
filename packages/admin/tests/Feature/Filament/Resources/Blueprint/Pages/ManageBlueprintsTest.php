@@ -7,6 +7,8 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\Blueprint\CreateBlueprintAction;
+use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
+use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Database\Factories\BlueprintFactory;
@@ -14,6 +16,7 @@ use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Factories\Sequence;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -47,7 +50,7 @@ it('can filter type', function (): void {
         ->assertSuccessful()
         ->assertCountTableRecords(6)
         ->assertCanSeeTableRecords($types)
-        ->set('activeTab', BlueprintSubjectEnum::Page->value)
+        ->filterTable('type', BlueprintSubjectEnum::Page->value)
         ->assertCountTableRecords(1);
 });
 
@@ -619,4 +622,18 @@ it('can group delete types', function (): void {
     foreach ($types as $type) {
         assertSoftDeleted($type, ['id' => $type->id]);
     }
+});
+
+it('shows a tile for each kind of blueprint and pins the default one first', function (): void {
+    $site = Blueprint::factory()->site()->create(['default' => false, 'name' => 'Zeta site']);
+    $default = Blueprint::factory()->site()->create(['default' => true, 'name' => 'Alpha site']);
+    Blueprint::factory()->page()->create();
+
+    Cache::flush();
+    $tiles = Livewire::test(ListKitStatsWidget::class, ['resource' => BlueprintResource::class])->html();
+
+    expect($tiles)->toContain('filters%5Btype%5D%5Bvalue%5D=' . BlueprintSubjectEnum::Site->value);
+
+    Livewire::test(ManageBlueprints::class)
+        ->assertCanSeeTableRecords([$default, $site], inOrder: true);
 });

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Support\Blueprints\BlueprintSubjectOptions;
 use Capell\Core\Data\BlueprintSubjectDescriptorData;
@@ -11,7 +12,6 @@ use Capell\Core\Models\Page;
 use Capell\Core\Support\Blueprints\CoreBlueprintSubjects;
 use Capell\Core\Support\BlueprintSubjectRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)
@@ -67,14 +67,14 @@ it('creates and filters blueprints for a package-registered subject', function (
 
     expect($collectionBlueprint->getRawOriginal('type'))->toBe(CUSTOM_SUBJECT_KEY);
 
-    $component = Livewire::test(ManageBlueprints::class)
+    Livewire::test(ManageBlueprints::class)
         ->assertSuccessful()
         ->assertCountTableRecords(2)
-        ->set('activeTab', CUSTOM_SUBJECT_KEY)
+        ->filterTable('type', CUSTOM_SUBJECT_KEY)
         ->assertCountTableRecords(1)
         ->assertCanSeeTableRecords([$collectionBlueprint]);
 
-    expect(blueprintTabLabel($component->instance(), CUSTOM_SUBJECT_KEY))->toBe(CUSTOM_SUBJECT_LABEL);
+    expect(blueprintTabLabel(CUSTOM_SUBJECT_KEY))->toBe(CUSTOM_SUBJECT_LABEL);
 });
 
 it('lists blueprints whose subject package is gone under an unavailable subject tab', function (): void {
@@ -90,14 +90,14 @@ it('lists blueprints whose subject package is gone under an unavailable subject 
     // The package is uninstalled: its descriptor disappears, its rows do not.
     registerBlueprintSubjectsForTest(withCustomSubject: false);
 
-    $component = Livewire::test(ManageBlueprints::class)
+    Livewire::test(ManageBlueprints::class)
         ->assertSuccessful()
         ->assertCanSeeTableRecords([$orphanedBlueprint])
-        ->set('activeTab', CUSTOM_SUBJECT_KEY)
+        ->filterTable('type', CUSTOM_SUBJECT_KEY)
         ->assertSuccessful()
         ->assertCountTableRecords(1);
 
-    expect(blueprintTabLabel($component->instance(), CUSTOM_SUBJECT_KEY))
+    expect(blueprintTabLabel(CUSTOM_SUBJECT_KEY))
         ->toBe(__('capell-admin::generic.unavailable_subject', ['key' => CUSTOM_SUBJECT_KEY]))
         ->and(BlueprintSubjectOptions::isAvailable(CUSTOM_SUBJECT_KEY))->toBeFalse()
         ->and(BlueprintSubjectOptions::ownerPackage(CUSTOM_SUBJECT_KEY))->toBeNull()
@@ -129,14 +129,13 @@ function registerBlueprintSubjectsForTest(bool $withCustomSubject): void
     app()->instance(BlueprintSubjectRegistry::class, $registry);
 }
 
-function blueprintTabLabel(ManageBlueprints $page, string $subjectKey): ?string
+function blueprintTabLabel(string $subjectKey): ?string
 {
-    $tab = $page->getTabs()[$subjectKey] ?? null;
-    $label = $tab?->getLabel();
-
-    if ($label instanceof Htmlable) {
-        return $label->toHtml();
+    foreach (BlueprintResource::listKitTiles() as $tile) {
+        if ($tile->key === 'type-' . $subjectKey) {
+            return $tile->getLabel();
+        }
     }
 
-    return $label;
+    return null;
 }

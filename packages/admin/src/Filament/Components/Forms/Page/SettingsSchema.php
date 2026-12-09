@@ -25,10 +25,10 @@ class SettingsSchema
         bool $withParent = true,
         bool $withSite = true,
         bool $withType = true,
+        bool $withOrder = true,
     ): array {
         return [
-            NameInput::make('name')
-                ->withTitleUpdater(),
+            self::nameField(),
 
             ...($withSite ? [
                 SiteSelect::make(),
@@ -47,10 +47,16 @@ class SettingsSchema
                     ->reactive(),
             ] : []),
 
-            self::orderField(),
+            ...($withOrder ? [self::orderField()] : []),
 
             ...$components,
         ];
+    }
+
+    public static function nameField(): NameInput
+    {
+        return NameInput::make('name')
+            ->withTitleUpdater();
     }
 
     /**
@@ -110,6 +116,15 @@ class SettingsSchema
             ->label(__('capell-admin::form.page_template'));
     }
 
+    public static function orderField(): TextInput
+    {
+        return TextInput::make('order')
+            ->label(__('capell-admin::form.order'))
+            ->numeric()
+            ->minValue(0)
+            ->step(1);
+    }
+
     private static function parentField(
         Schema $schema,
         string|Closure $pageGroup = 'page',
@@ -141,14 +156,5 @@ class SettingsSchema
                 fn (BlueprintSelect $component): BlueprintSelect => $component->withCreateForm(),
                 fn (BlueprintSelect $component): BlueprintSelect => $component->withEditForm(),
             );
-    }
-
-    private static function orderField(): TextInput
-    {
-        return TextInput::make('order')
-            ->label(__('capell-admin::form.order'))
-            ->numeric()
-            ->minValue(0)
-            ->step(1);
     }
 }

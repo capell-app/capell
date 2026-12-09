@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Media\Actions\RepairMediaHealthBulkAction;
+use Capell\Admin\Filament\Resources\Media\Actions\SetMediaDetailsBulkAction;
 use Capell\Admin\Filament\Resources\PageUrls\PageUrlResource;
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
@@ -62,6 +63,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -154,6 +156,7 @@ class MediaTable implements TableConfigurator
             ->emptyStateDescription(__('capell-admin::media.empty_description'))
             ->emptyStateIcon(Heroicon::OutlinedPhoto)
             ->recordActions([
+                self::previewAction(),
                 EditAction::make()
                     ->label(__('capell-admin::media.edit')),
                 ActionGroup::make([
@@ -208,6 +211,7 @@ class MediaTable implements TableConfigurator
                             $livewire->switchTableLayout();
                         }
                     }),
+                SetMediaDetailsBulkAction::make(),
                 RepairMediaHealthBulkAction::markDecorative(),
                 RepairMediaHealthBulkAction::deleteUnused(),
             ])
@@ -263,6 +267,79 @@ class MediaTable implements TableConfigurator
         }
     }
 
+    /** @param Builder<Model> $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<Model>
+     */
+    public static function applySizeFilterQuery(Builder $query, array $data): Builder
+    {
+        $megabyte = 1024 * 1024;
+
+        return match ($data['value'] ?? null) {
+            'small' => $query->where('size', '>', 0)->where('size', '<', $megabyte),
+            'medium' => $query->whereBetween('size', [$megabyte, 10 * $megabyte]),
+            'large' => $query->where('size', '>', 10 * $megabyte),
+            default => $query,
+        };
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<Model>
+     */
+    public static function applyTrackedUseFilterQuery(Builder $query, array $data): Builder
+    {
+        $value = is_string($data['value'] ?? null) ? $data['value'] : null;
+
+        // The list kit passes a model-agnostic builder; it is always the media query.
+        return match ($value) { // @phpstan-ignore return.type (the list kit builder is always the media query)
+            'used' => self::whereTrackedUsageExists($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
+            'unused' => self::whereTrackedUsageDoesNotExist($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
+            default => $query,
+        };
+    }
+
+    /**
+     * Files with no rights credit in any language, found in SQL so the Rights credit needed tile and filter never
+     * load the whole library. The health badge on a card judges the default language only, so a file credited
+     * in a non-default language only is not counted here.
+     *
+     * @param  Builder<Model>  $query
+     * @return Builder<Model>
+     */
+    public static function whereMissingCredit(Builder $query): Builder
+    {
+        return $query->whereDoesntHave('translations', fn (Builder $translations): Builder => $translations
+            ->whereNotNull('meta->credit')
+            ->where('meta->credit', '!=', ''));
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     * @param  array<string, mixed>  $data
+     * @return Builder<Model>
+     */
+    public static function applyHealthFilterQuery(Builder $query, array $data): Builder
+    {
+        $value = is_string($data['value'] ?? null) ? $data['value'] : null;
+
+        if ($value === null || $value === '') {
+            return $query;
+        }
+
+        if ($value === MediaHealthIssueEnum::MissingRights->value) {
+            return self::whereMissingCredit($query);
+        }
+
+        /** @var array<int, string> $healthIndex */
+        $healthIndex = BuildMediaHealthIndexAction::run($value);
+
+        $matchingIds = array_keys($healthIndex);
+
+        return $query->whereKey($matchingIds === [] ? [0] : $matchingIds);
+    }
+
     /**
      * Cards use Filament's own table layout: a Stack per record in a content grid.
      * Each card reads the file's health once, which is the one extra query per card.
@@ -316,22 +393,6 @@ class MediaTable implements TableConfigurator
                     ->color('gray'),
             ])->space(2),
         ];
-    }
-
-    /** @param Builder<Media> $query
-     * @param  array<string, mixed>  $data
-     * @return Builder<Media>
-     */
-    protected static function applySizeFilterQuery(Builder $query, array $data): Builder
-    {
-        $megabyte = 1024 * 1024;
-
-        return match ($data['value'] ?? null) {
-            'small' => $query->where('size', '>', 0)->where('size', '<', $megabyte),
-            'medium' => $query->whereBetween('size', [$megabyte, 10 * $megabyte]),
-            'large' => $query->where('size', '>', 10 * $megabyte),
-            default => $query,
-        };
     }
 
     /** @return array<int, mixed> */
@@ -405,13 +466,15 @@ class MediaTable implements TableConfigurator
                     : trans_choice('capell-admin::table.asset_usage_count_tooltip', $state, ['count' => $state]))
                 ->url(fn (Media $record, int $state): ?string => $state > 0 ? self::getUsageUrl($record) : null)
                 ->toggleable(),
+            // A badge only when there is something to fix, as on the cards: a healthy file shows none,
+            // and Unused is already said by the usage column.
             TextColumn::make('health_state')
                 ->label(__('capell-admin::table.health_state'))
                 ->badge()
-                ->getStateUsing(fn (Media $record): string => BuildMediaHealthStateAction::run($record)->primaryIssue())
+                ->getStateUsing(fn (Media $record): ?string => self::healthIssue($record)?->value)
                 ->formatStateUsing(fn (string $state): string => MediaHealthIssueEnum::tryFrom($state)?->label() ?? $state)
-                ->color(fn (string $state): string => $state === MediaHealthIssueEnum::Healthy->value ? 'success' : 'warning')
-                ->tooltip(fn (Media $record): string => self::healthTooltip($record))
+                ->color('warning')
+                ->tooltip(fn (Media $record): ?string => self::healthIssue($record) instanceof MediaHealthIssueEnum ? self::healthTooltip($record) : null)
                 ->toggleable(),
             DateColumn::make('created_at'),
         ];
@@ -434,22 +497,6 @@ class MediaTable implements TableConfigurator
         return (string) __('capell-admin::media.used_in_label', ['type' => Str::headline($type), 'name' => $name]);
     }
 
-    /**
-     * @param  Builder<Media>  $query
-     * @param  array<string, mixed>  $data
-     * @return Builder<Media>
-     */
-    protected static function applyTrackedUseFilterQuery(Builder $query, array $data): Builder
-    {
-        $value = is_string($data['value'] ?? null) ? $data['value'] : null;
-
-        return match ($value) {
-            'used' => self::whereTrackedUsageExists($query),
-            'unused' => self::whereTrackedUsageDoesNotExist($query),
-            default => $query,
-        };
-    }
-
     /** @param array<string, mixed> $data */
     protected static function indicateTrackedUseFilter(array $data): ?string
     {
@@ -458,27 +505,6 @@ class MediaTable implements TableConfigurator
             'unused' => self::noTrackedUsageLabel(),
             default => null,
         };
-    }
-
-    /**
-     * @param  Builder<Media>  $query
-     * @param  array<string, mixed>  $data
-     * @return Builder<Media>
-     */
-    protected static function applyHealthFilterQuery(Builder $query, array $data): Builder
-    {
-        $value = is_string($data['value'] ?? null) ? $data['value'] : null;
-
-        if ($value === null || $value === '') {
-            return $query;
-        }
-
-        /** @var array<int, string> $healthIndex */
-        $healthIndex = BuildMediaHealthIndexAction::run($value);
-
-        $matchingIds = array_keys($healthIndex);
-
-        return $query->whereKey($matchingIds === [] ? [0] : $matchingIds);
     }
 
     /** @param array<string, mixed> $data */
@@ -640,6 +666,30 @@ class MediaTable implements TableConfigurator
         }
 
         return AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $media]);
+    }
+
+    /** A side panel with the large preview and the details people check before they use a file. */
+    private static function previewAction(): Action
+    {
+        return Action::make('preview')
+            ->label(__('capell-admin::media.preview'))
+            ->icon(Heroicon::OutlinedEye)
+            ->color('gray')
+            ->slideOver()
+            ->modalHeading(fn (Media $record): string => (string) $record->name)
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel(__('capell-admin::media.close'))
+            ->modalContent(fn (Media $record): View => view('capell-admin::filament.resources.media.preview', [
+                'previewUrl' => $record->isImage() ? self::previewUrl($record) : null,
+                'name' => (string) $record->name,
+                'details' => [
+                    (string) __('capell-admin::table.file_type') => (string) $record->mime_type,
+                    (string) __('capell-admin::media.size_filter') => Number::fileSize((int) $record->size),
+                    (string) __('capell-admin::table.usage') => self::usageLabel($record),
+                    (string) __('capell-admin::media.attached_to') => self::getOwnerLabel($record) ?? (string) __('capell-admin::media.not_attached'),
+                    (string) __('capell-admin::table.health_state') => self::healthIssue($record)?->label() ?? (string) __('capell-admin::media.health_ok'),
+                ],
+            ]));
     }
 
     private static function usageLabel(Media $media): string
