@@ -7,6 +7,7 @@ use Capell\Core\Enums\Upgrade\UpgradeReadinessResult;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Upgrade\DatabaseUpgradeLock;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -97,7 +98,7 @@ it('passes the database queue table check when jobs table exists', function (): 
     expect(implode("\n", $report->errors))->not->toContain('jobs');
 });
 
-it('warns when a legacy manifest upgrade command is missing', function (): void {
+it('says nothing about a legacy manifest upgrade command that is not registered', function (): void {
     config(['queue.default' => 'background', 'queue.connections.background' => ['driver' => 'array']]);
 
     CapellCore::registerPackage(
@@ -109,7 +110,21 @@ it('warns when a legacy manifest upgrade command is missing', function (): void 
 
     expect($report->result)->toBe(UpgradeReadinessResult::Ready)
         ->and($report->errors)->toBe([])
-        ->and(implode("\n", $report->warnings))->toContain('Legacy upgrade command "test:upgrade"');
+        ->and(implode("\n", $report->warnings))->not->toContain('test:upgrade');
+});
+
+it('warns when a package still runs a registered legacy manifest upgrade command', function (): void {
+    config(['queue.default' => 'background', 'queue.connections.background' => ['driver' => 'array']]);
+    Artisan::command('test:upgrade', fn (): int => 0);
+
+    CapellCore::registerPackage(
+        name: 'test',
+        path: realpath(__DIR__ . '/../../../../../../tests/fixtures/upgrade-package'),
+    );
+
+    $report = BuildUpgradeReadinessReportAction::run();
+
+    expect(implode("\n", $report->warnings))->toContain('still uses legacy manifest upgrade command "test:upgrade"');
 });
 
 it('blocks queued upgrades when operation tables are missing', function (): void {
