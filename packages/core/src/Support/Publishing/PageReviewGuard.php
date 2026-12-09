@@ -103,6 +103,50 @@ final class PageReviewGuard
     }
 
     /**
+     * Whether restoring an earlier version of the page would put it live again, or give it a slug or
+     * parent that would carry the live pages beneath it with it, for someone whose changes need review.
+     * A version restore writes the snapshot with model events off, so it never meets the checks on
+     * those events and has to ask here instead.
+     *
+     * @param  array<string, mixed>  $state  the serialised page state being restored
+     */
+    public static function restoreNeedsReview(?Authenticatable $actor, Model $page, array $state): bool
+    {
+        if (! $actor instanceof Authenticatable || ! $page instanceof Publishable || self::handler() === null) {
+            return false;
+        }
+
+        $attributes = (array) ($state['attributes'] ?? []);
+
+        // The version's own dates decide whether the page is visible once it is restored.
+        $restored = clone $page;
+        $restored->forceFill([
+            'visible_from' => $attributes['visible_from'] ?? null,
+            'visible_until' => $attributes['visible_until'] ?? null,
+        ]);
+
+        if (self::requiresReview($actor, $restored)) {
+            return true;
+        }
+
+        return self::restoreChangesAddress($page, $state) && self::requiresReviewIncludingDescendants($actor, $page);
+    }
+
+    /**
+     * Refuses a version restore that {@see self::restoreNeedsReview()} says needs review.
+     *
+     * @param  array<string, mixed>  $state
+     *
+     * @throws AuthorizationException
+     */
+    public static function refuseUnreviewedRestore(Model $page, array $state): void
+    {
+        if (self::restoreNeedsReview(auth()->user(), $page, $state)) {
+            throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
+        }
+    }
+
+    /**
      * Refuses a change that would rewrite the address of, or delete, a page visitors see when
      * the signed-in person's changes need review. It is the one check the page policy, the
      * editor and the models all share, so a route that reaches the write by another way is
@@ -192,6 +236,28 @@ final class PageReviewGuard
         }
 
         return $handler->runForRecordKey($modelClass, $key, $callback);
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private static function restoreChangesAddress(Model $page, array $state): bool
+    {
+        $attributes = (array) ($state['attributes'] ?? []);
+
+        if ((int) ($attributes['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+            return true;
+        }
+
+        if (! method_exists($page, 'translations')) {
+            return false;
+        }
+
+        $current = $page->translations()->get()->mapWithKeys(
+            fn (Model $translation): array => [(int) $translation->getAttribute('language_id') => $translation->getAttribute('slug')],
+        );
+
+        return array_any((array) ($state['translations'] ?? []), fn ($data): bool => data_get($data, 'meta.slug') !== $current->get((int) data_get($data, 'language_id')));
     }
 
     /**

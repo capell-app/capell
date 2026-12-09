@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Pages\BulkCancelScheduleAction;
 use Capell\Admin\Actions\Pages\BulkMovePagesAction;
 use Capell\Admin\Actions\Publishing\CancelScheduledRecordUnpublishAction;
 use Capell\Admin\Actions\Publishing\RevertRecordToDraftAction;
+use Capell\Admin\Data\Activity\ActivityRevertResultData;
 use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
 use Capell\Admin\Data\Agent\AgentAdminToolResultData;
 use Capell\Admin\Enums\CapellPermission;
@@ -40,6 +41,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -721,4 +723,96 @@ it("checks a page's subtree with one existence query however many pages sit bene
     assert($publisher instanceof Authenticatable);
 
     expect($subtreeQueries($publisher))->toBe([]);
+});
+
+function recordPageActivity(Page $page, string $description): int
+{
+    $activity = activity()->performedOn($page)->event('updated')->log($description);
+    assert($activity instanceof Model);
+
+    return (int) $activity->getKey();
+}
+
+function restorePageVersion(Page $page, int $activityId): ActivityRevertResultData
+{
+    return resolve(EventSourcedActivityRevertHandler::class)->revert(new ActivityRevertSelectionData(
+        activityId: $activityId,
+        selectedPaths: [],
+        beforeValues: [],
+        actorId: null,
+        subjectMorphType: $page->getMorphClass(),
+        subjectClass: Page::class,
+        subjectId: $page->getKey(),
+        stableIdentifier: null,
+        workspaceId: null,
+    ));
+}
+
+// Catches: restoring an earlier version putting a page back on the web, because the restore writes the saved dates
+// with model events off and only asked about the page as it is now (a draft), not the version being restored.
+it('refuses restoring a live version of a page a publisher returned to draft, for an editor who cannot publish', function (): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard();
+    $page->load(['translations', 'pageUrls']);
+    $page->save();
+    $this->travel(1)->minutes();
+    $activityId = recordPageActivity($page, 'live version');
+    $this->travel(1)->minutes();
+    test()->actingAsAdmin();
+    $page->refresh()->forceFill(['visible_from' => PublishSentinel::draftValue()])->save();
+    $this->travel(1)->minutes();
+    signInPageContributor($page);
+
+    expect($activityId)->toBeGreaterThan(0)
+        ->and($page->refresh()->publishVisibilityState()->name)->toBe('draft');
+
+    $result = restorePageVersion($page, $activityId);
+
+    expect($result->successful)->toBeFalse()
+        ->and($page->refresh()->publishVisibilityState()->name)->toBe('draft');
+
+    // A publisher may put it back.
+    test()->actingAsAdmin();
+
+    expect(restorePageVersion($page->refresh(), $activityId)->successful)->toBeTrue()
+        ->and($page->refresh()->publishVisibilityState()->name)->toBe('published');
+});
+
+// Catches: restoring an earlier version bringing back an old slug on a never-published parent, which then moves its
+// live child the next time anything rewrites addresses, because the restore wrote it without asking the guard.
+it('refuses restoring an earlier slug of a never-published page while a live page sits beneath it', function (): void {
+    bindReviewStagingHandler();
+    [$parent, $child] = draftParentWithLiveChild();
+    $parent->load(['translations', 'pageUrls']);
+    $parent->save();
+    $this->travel(1)->minutes();
+    $activityId = recordPageActivity($parent, 'original slug');
+    $this->travel(1)->minutes();
+    test()->actingAsAdmin();
+    $translation = $parent->translations()->firstOrFail();
+    $original = $translation->slug;
+    $translation->forceFill(['meta' => [...($translation->meta ?? []), 'slug' => 'renamed-parent']])->save();
+    $parent->refresh()->save();
+    $this->travel(1)->minutes();
+    $childUrls = $child->pageUrls()->whereNull('type')->pluck('url')->all();
+    signInPageContributor($parent);
+
+    expect($activityId)->toBeGreaterThan(0)
+        ->and($childUrls)->each->toContain('/renamed-parent/');
+
+    $result = restorePageVersion($parent->refresh(), $activityId);
+
+    expect($result->successful)->toBeFalse()
+        ->and($parent->translations()->firstOrFail()->slug)->toBe('renamed-parent');
+
+    auth()->logout();
+    SetupPageUrlsAction::run($child->refresh());
+
+    expect($child->pageUrls()->whereNull('type')->pluck('url')->all())->toBe($childUrls);
+
+    // A publisher may restore it, and the live child follows.
+    test()->actingAsAdmin();
+
+    expect(restorePageVersion($parent->refresh(), $activityId)->successful)->toBeTrue()
+        ->and($parent->translations()->firstOrFail()->slug)->toBe($original);
 });

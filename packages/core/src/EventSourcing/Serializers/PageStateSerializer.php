@@ -19,6 +19,7 @@ use Capell\Core\Models\Term;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Properties\PropertyValueEquality;
 use Capell\Core\Support\Properties\PropertyValueValidator;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
@@ -161,6 +162,9 @@ final class PageStateSerializer implements EventSourcedStateSerializer
     public function restore(Model $model, array $state): void
     {
         $page = $this->asPage($model);
+
+        // Written with model events off, so the guards on those events never see it.
+        PageReviewGuard::refuseUnreviewedRestore($page, $state);
 
         try {
             $this->restoreInTransaction($page, $state);
