@@ -24,10 +24,12 @@ use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use Override;
 use Pboivin\FilamentPeek\FilamentPeekPlugin;
 use Pboivin\FilamentPeek\FilamentPeekServiceProvider as BaseFilamentPeekServiceProvider;
+use Throwable;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -59,6 +61,10 @@ class AdminPanelProvider extends PanelProvider
             ->path(AdminPanelEntrypoint::path())
             ->login()
             ->unsavedChangesAlerts()
+            // The notification bell, for package alerts (a new mail source, Notes mentions and reminders). It reads the
+            // notifications table, so an app without one keeps a working panel with no bell.
+            ->databaseNotifications(static fn (): bool => self::hasNotificationsTable())
+            ->databaseNotificationsPolling('60s')
             ->strictAuthorization()
             ->colors(FilamentColorEnum::colors())
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\\Filament\\Resources')
@@ -98,5 +104,16 @@ class AdminPanelProvider extends PanelProvider
             ->plugin(CapellAdminPlugin::make()
                 ->discoverConfigurators(in: app_path('Filament/Configurators'), for: 'App\\Filament\\Configurators'))
             ->plugin(FilamentPeekPlugin::make());
+    }
+
+    private static function hasNotificationsTable(): bool
+    {
+        return once(static function (): bool {
+            try {
+                return Schema::hasTable('notifications');
+            } catch (Throwable) {
+                return false;
+            }
+        });
     }
 }
