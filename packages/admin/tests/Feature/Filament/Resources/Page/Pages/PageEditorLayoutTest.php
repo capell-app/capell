@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
@@ -130,7 +131,7 @@ it('keeps the layout select but hides an extension layout editor while no layout
         ->assertDontSeeText('Extension layout editor');
 });
 
-it('shows an extension tab below the content after SEO settings, and still saves its fields', function (): void {
+it('shows an extension tab as a section of the Advanced tab, before Sub-pages, and still saves its fields', function (): void {
     $extender = new class implements PageSchemaExtender
     {
         public function extendRelationManagers(Model $record, array $relationManagers): array
@@ -172,7 +173,13 @@ it('shows an extension tab below the content after SEO settings, and still saves
     assert($sectionTabs instanceof Tabs);
 
     expect(collect($sectionTabs->getChildComponents())->map(static fn (mixed $tab): mixed => $tab instanceof Tab ? $tab->getLabel() : null)->all())
-        ->toBe([__('capell-admin::tab.layout'), __('capell-admin::tab.seo_settings'), 'Extension extras', __('capell-admin::tab.children')]);
+        ->toBe([__('capell-admin::tab.layout'), __('capell-admin::tab.seo_settings'), __('capell-admin::tab.advanced')]);
+
+    $advanced = collect($sectionTabs->getChildComponents())->last();
+    assert($advanced instanceof Tab);
+
+    expect(collect($advanced->getChildComponents())->map(static fn (mixed $section): mixed => $section instanceof Section ? $section->getHeading() : null)->all())
+        ->toBe(['Extension extras', __('capell-admin::tab.children')]);
 
     $editor->fillForm(['meta' => ['extension_extras' => ['note' => 'Kept']]])
         ->call('save')

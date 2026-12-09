@@ -68,6 +68,15 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     /** Shared with extensions that add their own SEO settings tab. */
     public const string SEO_SETTINGS_TAB_KEY = 'seo-settings';
 
+    /**
+     * An extension tab whose key starts with this shows as a section of the Layout tab, for
+     * settings about how the page looks (the hero, for example).
+     */
+    public const string LAYOUT_SECTION_KEY_PREFIX = 'layout-section-';
+
+    /** Other extension tabs, Sub-pages and Siblings show as sections of this tab. */
+    public const string ADVANCED_TAB_KEY = 'page-advanced';
+
     protected static ConfiguratorTypeEnumInterface $configuratorType = ConfiguratorTypeEnum::Page;
 
     protected bool $hasCreatePageSchema = true;
@@ -77,7 +86,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     public static function relationManagers(Model $record): array
     {
         // Sub-pages and Siblings render as tabs below the page's content (see
-        // relationTabs()), so only managers extensions add are listed here.
+        // relationSections()), so only managers extensions add are listed here.
         return resolve(AdminSchemaExtensionPipeline::class)
             ->pageRelationManagers($record, []);
     }
@@ -267,10 +276,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                         // Not inherited, so field keys and hint action paths stay the same.
                         ->key(self::SECTIONS_TABS_KEY, isInheritable: false)
                         ->columnSpanFull()
-                        ->tabs([
-                            ...$this->sectionTabs($schema, $tabs, $searchAndSharing),
-                            ...$this->relationTabs($schema),
-                        ]),
+                        ->tabs($this->sectionTabs($schema, $tabs, $searchAndSharing)),
                 ])
                 ->sidebarSchema([
                     $this->publishPanel($schema),
@@ -290,9 +296,11 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     }
 
     /**
-     * The tabs below the page's content: Layout, SEO settings, then any other
-     * tab an extension adds. An extension's own Layout tab keeps its content
-     * and gains the layout select.
+     * The tabs below the page's content: Layout, SEO settings and Advanced. An
+     * extension's own Layout tab keeps its content and gains the layout select;
+     * an extension tab keyed with LAYOUT_SECTION_KEY_PREFIX becomes a section of
+     * Layout. Every other extension tab, then Sub-pages and Siblings, becomes a
+     * section of Advanced, so the row never grows past these three.
      *
      * Each language's search and sharing fields open the SEO settings tab, and
      * follow the language chosen in the content above.
@@ -333,36 +341,72 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             break;
         }
 
-        $layoutTabs = [];
+        $layoutTab = null;
         $seoTabs = [];
-        $otherTabs = [];
+        $layoutSections = [];
+        $advancedSections = [];
 
         foreach ($this->withWebAddressTab($schema, $extensionTabs) as $tab) {
+            if (! $tab instanceof Tab) {
+                continue;
+            }
+
             match (true) {
-                $tab instanceof Tab && $tab->getLabel() === $layoutLabel => $layoutTabs[] = $tab,
-                $tab instanceof Tab && $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY) => $seoTabs[] = $this->withSearchAndSharing($tab, $searchAndSharing),
-                default => $otherTabs[] = $tab,
+                $hasLayoutTab && ! $layoutTab instanceof Tab && $tab->getLabel() === $layoutLabel => $layoutTab = $tab,
+                $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY) => $seoTabs[] = $this->withSearchAndSharing($tab, $searchAndSharing),
+                str_starts_with($this->ownKey($tab) ?? '', self::LAYOUT_SECTION_KEY_PREFIX) => $layoutSections[] = $this->tabAsSection($tab),
+                default => $advancedSections[] = $this->tabAsSection($tab),
             };
         }
 
+        $layoutTab ??= Tab::make($layoutLabel)->schema([$layoutSelect]);
+
+        if ($layoutSections !== []) {
+            $children = $layoutTab->getDefaultChildComponents();
+            $layoutTab->schema([...(is_array($children) ? $children : []), ...$layoutSections]);
+        }
+
+        $advancedSections = [...$advancedSections, ...$this->relationSections($schema)];
+
         return [
-            ...($hasLayoutTab ? $layoutTabs : [
-                Tab::make($layoutLabel)
-                    ->schema([$layoutSelect]),
-            ]),
+            $layoutTab,
             ...$seoTabs,
-            ...$otherTabs,
+            ...($advancedSections === [] ? [] : [
+                Tab::make(__('capell-admin::tab.advanced'))
+                    ->key(self::ADVANCED_TAB_KEY)
+                    ->schema($advancedSections),
+            ]),
         ];
     }
 
     /**
-     * Sub-pages and Siblings, as the last tabs below the content. Sub-pages
+     * Shows an extension's tab as a section with the same heading, key, state path,
+     * columns and visibility, so its fields keep their paths and conditions.
+     */
+    protected function tabAsSection(Tab $tab): Section
+    {
+        $children = $tab->getDefaultChildComponents();
+
+        $section = Section::make($tab->getLabel())
+            ->compact()
+            ->columnSpanFull()
+            ->schema(is_array($children) ? $children : []);
+
+        foreach (['key', 'statePath', 'columns', 'isHidden', 'isVisible'] as $property) {
+            new ReflectionProperty($section, $property)->setValue($section, new ReflectionProperty($tab, $property)->getValue($tab));
+        }
+
+        return $section;
+    }
+
+    /**
+     * Sub-pages and Siblings, as the last sections of the Advanced tab. Sub-pages
      * shows on every page, with Add sub-page when it has none; Siblings shows
      * when the page has a parent.
      *
-     * @return array<int, Tab>
+     * @return array<int, Section>
      */
-    protected function relationTabs(Schema $schema): array
+    protected function relationSections(Schema $schema): array
     {
         $record = $schema->getRecord();
         $livewire = $schema->getLivewire();
@@ -386,8 +430,10 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 continue;
             }
 
-            $tabs[] = Tab::make($relationManager::getTitle($record, $livewire::class))
+            $tabs[] = Section::make($relationManager::getTitle($record, $livewire::class))
                 ->key('page-relation-' . $relationManager::getRelationshipName())
+                ->compact()
+                ->columnSpanFull()
                 ->schema([
                     Livewire::make($relationManager, [
                         'ownerRecord' => $record,
@@ -757,6 +803,13 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     private function hasOwnKey(Tab $tab, string $key): bool
     {
-        return new ReflectionProperty($tab, 'key')->getValue($tab) === $key;
+        return $this->ownKey($tab) === $key;
+    }
+
+    private function ownKey(Tab $tab): ?string
+    {
+        $key = new ReflectionProperty($tab, 'key')->getValue($tab);
+
+        return is_string($key) ? $key : null;
     }
 }
