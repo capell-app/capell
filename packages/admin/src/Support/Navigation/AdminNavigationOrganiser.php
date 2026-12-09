@@ -29,9 +29,11 @@ use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\PlainLabel;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Builds the sidebar from the fixed NavigationGroupEnum set: the dashboard
@@ -81,10 +83,20 @@ final class AdminNavigationOrganiser
         $grouped = [];
         $entries = [];
         $parentCases = [];
+        $hidden = [];
+        $showDeveloperTools = $this->actorIsDeveloper();
 
         foreach ($groups as $group) {
             foreach (collect($group->getItems()) as $item) {
                 $case = $this->resolver->resolve($item->getGroup() ?? $group->getLabel());
+
+                if ($case instanceof NavigationGroupEnum && $case->isDeveloperOnly() && ! $showDeveloperTools) {
+                    $hidden[$item->getKey()] = true;
+
+                    continue;
+                }
+
+                $case = $case?->sidebarGroup();
                 $entries[] = [$item, $case];
                 if ($item->getParentItem() === null) {
                     $parentCases[$item->getKey()] = $case;
@@ -97,6 +109,10 @@ final class AdminNavigationOrganiser
             // A child with no group of its own follows its parent, so Filament
             // dropping it from a different group cannot hide it.
             $parentKey = $item->getParentItem();
+            if ($parentKey !== null && isset($hidden[$parentKey])) {
+                continue;
+            }
+
             if ($parentKey !== null && $item->getGroup() === null && array_key_exists($parentKey, $parentCases)) {
                 $case = $parentCases[$parentKey];
             }
@@ -123,7 +139,7 @@ final class AdminNavigationOrganiser
         // are only valid alongside item icons when the rail is in use.
         $railIcons = Filament::getCurrentOrDefaultPanel()?->isSidebarCollapsibleOnDesktop() ?? false;
 
-        foreach (NavigationGroupEnum::cases() as $case) {
+        foreach (NavigationGroupEnum::sidebar() as $case) {
             $items = $this->prepare($grouped[$case->value] ?? [], $replaced);
             if ($items === []) {
                 continue;
@@ -136,6 +152,18 @@ final class AdminNavigationOrganiser
         }
 
         return $result;
+    }
+
+    /** Developer tools are for the people who fix the site; nobody else needs them in the sidebar. */
+    private function actorIsDeveloper(): bool
+    {
+        $actor = auth()->user();
+        $role = config('capell.roles.developer', 'developer');
+
+        return $actor instanceof Model
+            && is_string($role)
+            && $role !== ''
+            && resolve(UserAccess::class)->holdsAnyRole($actor, $role);
     }
 
     /**

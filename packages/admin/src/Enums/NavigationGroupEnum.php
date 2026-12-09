@@ -9,9 +9,10 @@ use Filament\Support\Icons\Heroicon;
 use Override;
 
 /**
- * The fixed sidebar groups, in display order. Core and packages choose one of
- * these cases; neither can add a group of its own. A package that needs a new
- * area asks for a case to be added here in a reviewed change.
+ * The fixed set of groups Core and packages choose from; neither can add a
+ * group of its own. The sidebar shows only four of them (Website, Design,
+ * Grow and Settings): {@see self::sidebarGroup()} folds the rest into those,
+ * so a package keeps choosing the area that describes it.
  */
 enum NavigationGroupEnum: string implements HasLabel
 {
@@ -23,6 +24,16 @@ enum NavigationGroupEnum: string implements HasLabel
     case Users = 'users';
     case Settings = 'settings';
     case Developer = 'developer';
+
+    /**
+     * The four sidebar groups, in display order.
+     *
+     * @return list<self>
+     */
+    public static function sidebar(): array
+    {
+        return [self::Website, self::Design, self::Marketing, self::Settings];
+    }
 
     #[Override]
     public function getLabel(): string
@@ -56,6 +67,27 @@ enum NavigationGroupEnum: string implements HasLabel
             self::Settings => Heroicon::OutlinedCog6Tooth,
             self::Developer => Heroicon::OutlinedCommandLine,
         };
+    }
+
+    /**
+     * Where an item chosen for this case appears in the sidebar: Marketing and
+     * Business share Grow (the Marketing case), reports sit with Grow, and
+     * users and developer tools sit under Settings.
+     */
+    public function sidebarGroup(): self
+    {
+        return match ($this) {
+            self::Website => self::Website,
+            self::Design => self::Design,
+            self::Marketing, self::Business, self::Reports => self::Marketing,
+            self::Users, self::Settings, self::Developer => self::Settings,
+        };
+    }
+
+    /** Developer tools show only to someone holding the developer role. */
+    public function isDeveloperOnly(): bool
+    {
+        return $this === self::Developer;
     }
 
     public function translationKey(): string

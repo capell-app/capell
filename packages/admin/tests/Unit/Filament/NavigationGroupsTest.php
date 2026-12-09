@@ -73,7 +73,7 @@ it('builds the administrator sidebar with the dashboard first and the fixed grou
     $groups = bootAdminNavigation();
 
     $labels = $groups->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all();
-    $expectedOrder = array_map(fn (NavigationGroupEnum $case): string => $case->getLabel(), NavigationGroupEnum::cases());
+    $expectedOrder = array_map(fn (NavigationGroupEnum $case): string => $case->getLabel(), NavigationGroupEnum::sidebar());
 
     expect($labels[0])->toBeNull()
         // Installer pages only appear before Capell is installed, which the test app reports.
@@ -85,9 +85,9 @@ it('builds the administrator sidebar with the dashboard first and the fixed grou
         ->toBe([PageResource::class, RedirectResource::class]);
 });
 
-it('nests roles under users in the users group', function (): void {
+it('nests roles under users in the settings group', function (): void {
     test()->actingAsAdmin();
-    $users = bootAdminNavigation()->firstWhere(fn (NavigationGroup $group): bool => $group->getLabel() === 'Users');
+    $users = bootAdminNavigation()->firstWhere(fn (NavigationGroup $group): bool => $group->getLabel() === 'Settings');
 
     expect($users)->toBeInstanceOf(NavigationGroup::class);
     assert($users instanceof NavigationGroup);
@@ -149,18 +149,25 @@ function sidebarItemKeysByGroup(Collection $groups): array
         ->all();
 }
 
-it('shows an administrator the System group for running the site and Developer last for logs', function (): void {
+it('shows an administrator the Settings group for running the site, without developer tools', function (): void {
     test()->actingAsAdmin();
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
-    expect($groups)->not->toHaveKey('Settings')->not->toHaveKey('Tools')
-        ->and(array_key_last($groups))->toBe('Developer')
-        ->and($groups['System'])->toContain(SettingsPage::class, SiteResource::class, LanguageResource::class, SiteHealthPage::class, ExtensionsPage::class)
-        ->not->toContain(InboundWebhookEventResource::class)
-        ->and($groups['Developer'])->toContain(InboundWebhookEventResource::class);
+    expect($groups)->not->toHaveKey('Tools')->not->toHaveKey('Developer')->not->toHaveKey('System')
+        ->and(array_key_last($groups))->toBe('Settings')
+        ->and($groups['Settings'])->toContain(SettingsPage::class, SiteResource::class, LanguageResource::class, SiteHealthPage::class, ExtensionsPage::class)
+        ->not->toContain(InboundWebhookEventResource::class);
 });
 
-it('lets a site owner without developer permissions run the site from System and shows no Developer group', function (): void {
+it('shows a developer the developer tools under Settings', function (): void {
+    $this->actingAsDeveloper();
+    $groups = sidebarItemKeysByGroup(bootAdminNavigation());
+
+    expect($groups)->not->toHaveKey('Developer')
+        ->and($groups['Settings'])->toContain(InboundWebhookEventResource::class);
+});
+
+it('lets a site owner without developer permissions run the site from Settings and shows no Developer group', function (): void {
     $permissions = ['ViewAny:Site', 'ViewAny:Language', 'View:SiteHealthPage'];
     foreach ($permissions as $permission) {
         Permission::findOrCreate($permission, 'web');
@@ -169,8 +176,8 @@ it('lets a site owner without developer permissions run the site from System and
     test()->actingAs(test()->createUserWithPermission($permissions));
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
-    expect($groups)->toHaveKey('System')->not->toHaveKey('Developer')
-        ->and($groups['System'])->toContain(SiteResource::class, LanguageResource::class, SiteHealthPage::class);
+    expect($groups)->toHaveKey('Settings')->not->toHaveKey('Developer')
+        ->and($groups['Settings'])->toContain(SiteResource::class, LanguageResource::class, SiteHealthPage::class);
 });
 
 it('shows cluster and resource sub-navigation as tabs above the content so tables keep the full width', function (): void {

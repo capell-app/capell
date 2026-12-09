@@ -12,6 +12,7 @@ use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
+use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
     CapellAdmin::clearResolvedInstance(CapellAdminManager::class);
@@ -45,8 +46,8 @@ it('puts the dashboard first and every other item in its fixed group, in group o
     expect(organisedLabels($groups))->toBe([
         '' => ['Dashboard'],
         'Website' => ['Pages', 'Menus'],
-        'Marketing' => ['Forms'],
-        'System' => ['Bookings', 'Settings tool'],
+        'Grow' => ['Forms'],
+        'Settings' => ['Bookings', 'Settings tool'],
     ])->and($groups[1]->isCollapsed())->toBeFalse()
         ->and($groups[2]->isCollapsed())->toBeTrue();
 });
@@ -103,6 +104,44 @@ it('keeps a child with no group of its own under its parent', function (): void 
 
     expect(organisedLabels($groups))->toBe(['Website' => ['Articles']])
         ->and(collect(collect($groups[0]->getItems())->first()?->getChildItems())->map(fn (NavigationItem $item): string => $item->getKey())->all())->toBe(['test.tags']);
+});
+
+it('folds the other groups into the four sidebar groups', function (): void {
+    $groups = resolve(AdminNavigationOrganiser::class)->organise([
+        NavigationGroup::make()->items([
+            NavigationItem::make('Invoices')->group(NavigationGroupEnum::Business)->url('/admin/invoices'),
+            NavigationItem::make('Forms')->group(NavigationGroupEnum::Marketing)->url('/admin/forms'),
+            NavigationItem::make('Traffic')->group(NavigationGroupEnum::Reports)->url('/admin/traffic'),
+            NavigationItem::make('Staff')->group(NavigationGroupEnum::Users)->url('/admin/staff'),
+            NavigationItem::make('Menus')->group(NavigationGroupEnum::Website)->url('/admin/menus'),
+        ]),
+    ]);
+
+    expect(organisedLabels($groups))->toBe([
+        'Website' => ['Menus'],
+        'Grow' => ['Forms', 'Invoices', 'Traffic'],
+        'Settings' => ['Staff'],
+    ]);
+});
+
+it('shows developer tools only to someone holding the developer role', function (): void {
+    Role::findOrCreate(config('capell.roles.developer', 'developer'));
+    $items = fn (): array => [
+        NavigationGroup::make()->items([
+            NavigationItem::make('Mail log')->group(NavigationGroupEnum::Developer)->url('/admin/mail-log'),
+            NavigationItem::make('Mail log held')->parentItem('Mail log')->url('/admin/mail-log/held'),
+            NavigationItem::make('Settings tool')->group(NavigationGroupEnum::Settings)->url('/admin/tool'),
+        ]),
+    ];
+
+    test()->actingAsAdmin();
+    $editor = organisedLabels(resolve(AdminNavigationOrganiser::class)->organise($items()));
+
+    $this->actingAsDeveloper();
+    $developer = organisedLabels(resolve(AdminNavigationOrganiser::class)->organise($items()));
+
+    expect($editor)->toBe(['Settings' => ['Settings tool']])
+        ->and($developer['Settings'])->toContain('Mail log', 'Settings tool');
 });
 
 it('produces no headings when nothing is visible', function (): void {
