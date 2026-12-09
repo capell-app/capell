@@ -168,6 +168,10 @@ body {
     stroke: var(--accent);
 }
 
+.brand-logo svg text {
+    fill: var(--text);
+}
+
 .panel-body {
     display: grid;
     grid-template-columns: 240px minmax(0, 1fr);
@@ -597,7 +601,6 @@ body {
     font-weight: 750;
     line-height: 1.2;
     overflow-wrap: anywhere;
-    text-transform: uppercase;
 }
 
 .preflight-copy p {
