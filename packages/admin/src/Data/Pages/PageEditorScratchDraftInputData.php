@@ -12,7 +12,7 @@ use Spatie\LaravelData\Data;
 final class PageEditorScratchDraftInputData extends Data
 {
     /**
-     * @param  Model&Pageable<Model>  $page  A page, or another pageable record such as a blog article
+     * @param  Model&Pageable<covariant Model>  $page  A page, or another pageable record such as a blog article
      * @param  array<string, mixed>  $payload
      */
     public function __construct(

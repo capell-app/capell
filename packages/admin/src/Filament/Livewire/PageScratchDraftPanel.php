@@ -30,8 +30,7 @@ final class PageScratchDraftPanel extends Component
     #[Locked]
     public int $pageId;
 
-    /** The model class being edited: a page, or another pageable such as a blog article. */
-    /** @var class-string<Model> */
+    /** @var class-string<Model> The model class being edited: a page, or another pageable such as a blog article. */
     #[Locked]
     public string $recordClass = Page::class;
 
