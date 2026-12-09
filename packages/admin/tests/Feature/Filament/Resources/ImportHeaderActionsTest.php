@@ -33,7 +33,6 @@ it('keeps the import menu, hidden until an importer is installed, before create 
         ->and($importAction->getFlatActions())->toBe([])
         ->and(resourceHeaderActionNamesForImportHeaderActionTest($actions)[1] ?? null)->toBe($nextAction);
 })->with([
-    'pages' => [ListPages::class, 'getActions', 'create'],
     'layouts' => [ListLayouts::class, 'getActions', 'create'],
     'themes' => [ManageThemes::class, 'getActions', 'installMarketplaceTheme'],
     'page urls' => [ManagePageUrls::class, 'getActions', 'create'],
@@ -57,6 +56,7 @@ it('keeps import and export translations behind one More actions menu on Sites, 
         expect($menu->getFlatActions())->toHaveKey($name);
     }
 })->with([
+    'pages' => [ListPages::class, []],
     'sites' => [ListSites::class, []],
     'blueprints' => [ManageBlueprints::class, []],
     'languages' => [ManageLanguages::class, ['export-translations']],
@@ -100,7 +100,7 @@ it('moves redirect csv import under the shared import group', function (): void 
 it('hides the shared import action when import export is disabled', function (): void {
     bindAdminSettingsForResourceImportHeaderActionTest(enableImportExport: false);
 
-    $actions = resourceHeaderActionsForImportHeaderActionTest(ListPages::class, 'getActions');
+    $actions = resourceHeaderActionsForImportHeaderActionTest(ListLayouts::class, 'getActions');
     $importAction = importActionGroupForImportHeaderActionTest($actions);
 
     expect($importAction->isVisible())->toBeFalse();
