@@ -86,6 +86,20 @@ it("leaves out a report switched off for the person's role", function (): void {
         ->assertDontSee(PublicRenderSafetyReport::getUrl(), false);
 });
 
+it('leaves out a report the person lacks permission to open', function (): void {
+    Role::findOrCreate('editor', 'web');
+    Permission::findOrCreate('View:PublicRenderSafetyReport', 'web');
+    Permission::findOrCreate('View:AccessibilityReadinessReport', 'web');
+
+    test()->actingAsRole('editor');
+    test()->authenticatedUser()->givePermissionTo('View:AccessibilityReadinessReport');
+
+    Livewire::test(ReportsPage::class)
+        ->assertSuccessful()
+        ->assertSee(AccessibilityReadinessReport::getUrl(), false)
+        ->assertDontSee(PublicRenderSafetyReport::getUrl(), false);
+});
+
 it('refuses the Reports page to someone who may open no report', function (): void {
     test()->actingAsUser();
 
