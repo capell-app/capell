@@ -9,6 +9,7 @@ use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Dashboard\SiteStatsData;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -21,6 +22,7 @@ final class SiteStatsOverviewFilamentWidget extends StatsOverviewWidget implemen
 {
     use GatedByRoleAndSettings;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     /**
      * @var list<string>

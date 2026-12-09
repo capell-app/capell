@@ -21,6 +21,7 @@ enum AdminZone: string
     case ExtensionsDashboardTableFilters = 'admin.extensions.dashboard.table.filters';
     case ExtensionsDashboardTableColumns = 'admin.extensions.dashboard.table.columns';
     case ExtensionsDashboardTableRecordActions = 'admin.extensions.dashboard.table.record-actions';
+    case DashboardMoreActions = 'admin.dashboard.more.actions';
 
     public function stability(): ExtensionSurfaceStability
     {
@@ -42,6 +43,7 @@ enum AdminZone: string
             self::ExtensionsDashboardTableFilters => 'Filters contributed to the Extensions dashboard table.',
             self::ExtensionsDashboardTableColumns => 'Columns contributed to the Extensions dashboard table.',
             self::ExtensionsDashboardTableRecordActions => 'Actions contributed to Extensions dashboard table records.',
+            self::DashboardMoreActions => "Actions contributed to the dashboard's More actions menu.",
         };
     }
 }

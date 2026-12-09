@@ -5,9 +5,10 @@ Packages extend the admin through `CapellAdmin`, admin bridges, tagged contracts
 ## Stable Admin zones
 
 Capell exposes deliberately small, typed Admin composition zones. Stable zones
-cover Page edit content/actions/header widgets, Page list table columns, and
-the Extensions dashboard's content before/after the table, header
-actions/widgets, table columns/filters, and record actions:
+cover Page edit content/actions/header widgets, Page list table columns, the
+Extensions dashboard's content before/after the table, header
+actions/widgets, table columns/filters, and record actions, and the dashboard's
+More actions menu:
 
 ```php
 use Capell\Admin\Data\AdminZoneContributionData;
@@ -32,6 +33,38 @@ permission and visibility before their typed values are rendered. Existing
 `PageTableExtender` implementations remain compatible, but their columns are
 appended after this stable pipeline and cannot participate in stable-key
 ordering.
+
+### Dashboard More actions menu
+
+`AdminZone::DashboardMoreActions` (`admin.dashboard.more.actions`) adds actions to
+the **More actions** menu in the dashboard header, below Edit dashboard and the
+reports. Return `Action` or `ActionGroup` values; everything contributed shows
+as one divided section of the menu. Review upgrades stays a header button and
+is not part of the zone. The zone resolves on the installed dashboard and the
+dashboard pages that extend it (the analytics and specialist tools views); the
+context's `surface` is the page class and `subject` is the page, so keep an
+action to the main dashboard with a visibility check:
+
+```php
+use Capell\Admin\Data\AdminZoneContextData;
+use Capell\Admin\Data\AdminZoneContributionData;
+use Capell\Admin\Enums\AdminZone;
+use Capell\Admin\Filament\Pages\CapellDashboard;
+use Filament\Actions\Action;
+
+$registrar->zone(new AdminZoneContributionData(
+    zone: AdminZone::DashboardMoreActions,
+    key: 'acme.dashboard.replay-tour',
+    resolver: static fn (): array => [
+        Action::make('acmeReplayTour')
+            ->label('Replay the tour')
+            ->alpineClickHandler("Livewire.dispatch('acme::replay-tour')"),
+    ],
+    visibility: static fn (AdminZoneContextData $context): bool => $context->surface === CapellDashboard::class,
+    owner: 'acme/example',
+    source: AcmeAdminBridge::class,
+));
+```
 
 The legacy `PageEditExtender` and `ExtensionsPageExtender` contracts remain
 compatible as explicit post-zone fallback paths. New package code should

@@ -27,11 +27,9 @@ use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
-use Capell\Core\Support\Slug\SlugGenerator;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Schemas\Components\Component;
@@ -184,8 +182,7 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
         return Action::make('create')
             ->label(__('capell-admin::button.new_page'))
             ->icon('heroicon-o-document-plus')
-            ->slideOver()
-            ->modalWidth(Width::Large)
+            ->modalWidth(Width::Medium)
             ->modalHeading(__('capell-admin::button.new_page'))
             ->modalDescription(__('capell-admin::generic.quick_create_page_description'))
             ->modalSubmitActionLabel(__('capell-admin::button.create'))
@@ -209,14 +206,9 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
                 Notification::make()
                     ->success()
                     ->title(__('capell-admin::message.page_created', ['title' => $page->name]))
-                    ->actions([
-                        Action::make('edit')
-                            ->label(__('capell-admin::button.edit_page'))
-                            ->url(GetEditPageResourceUrlAction::run($page)),
-                    ])
                     ->send();
 
-                $this->resetTable();
+                $this->redirect(GetEditPageResourceUrlAction::run($page));
             });
     }
 
@@ -225,14 +217,16 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
      */
     private function quickCreatePage(array $data): Page
     {
+        // The name doubles as the first title and the address; both can be changed in the editor,
+        // which opens straight after, and the page stays a draft until it is published there.
         return QuickCreatePageAction::run(new QuickCreatePageData(
-            title: (string) $data['title'],
-            slug: filled($data['slug'] ?? null) ? (string) $data['slug'] : null,
+            title: (string) $data['name'],
+            slug: null,
             siteId: (int) $data['site_id'],
             languageId: (int) $data['language_id'],
             blueprintId: filled($data['blueprint_id'] ?? null) ? (int) $data['blueprint_id'] : null,
             parentId: filled($data['parent_id'] ?? null) ? (int) $data['parent_id'] : null,
-            publish: (bool) ($data['publish'] ?? false),
+            publish: false,
         ), static::getResource());
     }
 
@@ -250,7 +244,6 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
             'site_id' => $site?->id,
             'language_id' => $language->id ?? $site?->language_id,
             'blueprint_id' => Page::getDefaultType(static::getResource()::getResourceName())?->getKey(),
-            'publish' => true,
         ];
     }
 
@@ -262,34 +255,13 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
         $sites = SiteAccess::current()->query(Site::class)->with('languages')->get();
 
         return [
-            TextInput::make('title')
-                ->label(__('capell-admin::form.title'))
+            TextInput::make('name')
+                ->label(__('capell-admin::form.name'))
                 ->required()
                 ->maxLength(255)
-                ->autofocus()
-                ->live(onBlur: true)
-                ->afterStateUpdated(function (Get $get, Set $set, ?string $state, ?string $old): void {
-                    $slug = (string) $get('slug');
-                    if ($slug === '' || $slug === SlugGenerator::slug((string) $old)) {
-                        $set('slug', SlugGenerator::slug((string) $state));
-                    }
-                }),
-            TextInput::make('slug')
-                ->label(__('capell-admin::form.slug'))
-                ->helperText(__('capell-admin::hints.quick_create_page_slug'))
-                ->maxLength(255),
-            Select::make('blueprint_id')
-                ->label(__('capell-admin::form.page_type'))
-                ->options(fn (): array => $this->editorialPageTypeOptions())
-                ->required()
-                ->native(false),
-            Select::make('parent_id')
-                ->label(__('capell-admin::form.parent_page'))
-                ->placeholder(__('capell-admin::form.no_parent_page'))
-                ->searchable()
-                ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->parentPageOptions($get('site_id'), $search))
-                ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->parentPageOptions($get('site_id'), parentId: $value)[$value] ?? null)
-                ->options(fn (Get $get): array => $this->parentPageOptions($get('site_id'))),
+                ->autofocus(),
+            // Shown only on a multi-site or multi-language install, before Parent page, whose options
+            // depend on the site.
             Select::make('site_id')
                 ->label(__('capell-admin::form.site'))
                 ->options($sites->pluck('name', 'id')->all())
@@ -307,9 +279,18 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
                 ->required()
                 ->visible(fn (Get $get): bool => ($sites->firstWhere('id', $get('site_id'))?->languages->count() ?? 0) > 1)
                 ->dehydratedWhenHidden(),
-            Toggle::make('publish')
-                ->label(__('capell-admin::form.publish_now'))
-                ->helperText(__('capell-admin::hints.quick_create_page_publish')),
+            Select::make('parent_id')
+                ->label(__('capell-admin::form.parent_page'))
+                ->placeholder(__('capell-admin::form.no_parent_page'))
+                ->searchable()
+                ->getSearchResultsUsing(fn (Get $get, string $search): array => $this->parentPageOptions($get('site_id'), $search))
+                ->getOptionLabelUsing(fn (Get $get, mixed $value): ?string => $this->parentPageOptions($get('site_id'), parentId: $value)[$value] ?? null)
+                ->options(fn (Get $get): array => $this->parentPageOptions($get('site_id'))),
+            Select::make('blueprint_id')
+                ->label(__('capell-admin::form.page_template'))
+                ->options(fn (): array => $this->editorialPageTypeOptions())
+                ->required()
+                ->native(false),
         ];
     }
 

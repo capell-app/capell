@@ -9,6 +9,7 @@ use Capell\Admin\Data\Dashboard\DashboardAnalyticsSnapshotData;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Filament\Concerns\HasAnalyticsDashboardPeriod;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Filament\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -18,6 +19,7 @@ final class AnalyticsInsightsFilamentWidget extends Widget implements CapellFila
     use GatedByRoleAndSettings;
     use HasAnalyticsDashboardPeriod;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     /** @var list<string> */
     protected static array $rolesConfigKeys = ['admin', 'super_admin'];

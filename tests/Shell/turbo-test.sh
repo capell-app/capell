@@ -190,6 +190,17 @@ class TurboTest(unittest.TestCase):
         self.assertEqual(len((self.root / 'calls').read_text().splitlines()), 1)
 
 
+    def test_named_filament_test_runs_without_group_exclusion(self):
+        env = self.spies()
+        output = self.select('tests/Feature/WidgetPanelTest.php')
+        self.assertIn('TEST: tests/Feature/WidgetPanelTest.php -- changed test', output)
+        self.assertNotIn('EXCLUDE: tests/Feature/WidgetPanelTest.php', output)
+        self.select('tests/Feature/WidgetPanelTest.php', dry=False, env=env)
+        pest = (self.root / 'calls').read_text().splitlines()[0]
+        self.assertIn('tests/Feature/WidgetPanelTest.php', pest)
+        self.assertIn('--exclude-group=browser', pest)
+        self.assertNotIn('filament', pest.split('WidgetPanelTest.php', 1)[1])
+
     def test_mysql_dispatch_is_weight_one_and_drops_owned_database_after_failure(self):
         env = self.spies()
         self.write('tests/Unit/Actions/WidgetTest.php', "<?php\nit('mysql', fn () => true)->group('mysql');\n")

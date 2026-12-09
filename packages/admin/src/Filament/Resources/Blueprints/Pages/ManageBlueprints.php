@@ -12,11 +12,14 @@ use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\Validate\BlueprintValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\ListKit\ListKit;
+use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Blueprints\Widgets\BlueprintsAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Models\Blueprint;
+use Filament\Actions\Action;
 use Filament\Resources\Pages\ManageRecords;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Override;
@@ -76,6 +79,14 @@ class ManageBlueprints extends ManageRecords implements ValidatesDelete
         return $this->primaryWithImportInOverflow(
             CreateBlueprintAction::make('create')
                 ->model(Blueprint::class),
+            [
+                Action::make('blockTemplates')
+                    ->label(BlockTemplateResource::getNavigationLabel())
+                    ->icon(Heroicon::OutlinedSquaresPlus)
+                    ->color('gray')
+                    ->url(BlockTemplateResource::getUrl())
+                    ->visible(BlockTemplateResource::canViewAny()),
+            ],
         );
     }
 }

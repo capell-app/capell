@@ -182,14 +182,15 @@ it('saves a report unticked for one role from the matrix using stable report key
     expect($reopened['roles'][$editorIndex])->toBeFalse();
 });
 
-it('shows reports in navigation by default for eligible users', function (): void {
+it('lists reports on the Reports page by default for eligible users', function (): void {
     test()->actingAsRole('editor');
     test()->authenticatedUser()->givePermissionTo('View:PublicRenderSafetyReport');
 
-    expect(PublicRenderSafetyReport::shouldRegisterNavigation())->toBeTrue();
+    expect(PublicRenderSafetyReport::isListedForCurrentUser())->toBeTrue()
+        ->and(PublicRenderSafetyReport::shouldRegisterNavigation())->toBeFalse();
 });
 
-it('hides a disabled role report from navigation without blocking direct access', function (): void {
+it('leaves a disabled role report off the Reports page without blocking direct access', function (): void {
     $settings = AdminSettings::instance();
     $settings->enabled_reports_by_role = [
         'editor' => [
@@ -201,7 +202,7 @@ it('hides a disabled role report from navigation without blocking direct access'
     test()->actingAsRole('editor');
     test()->authenticatedUser()->givePermissionTo('View:PublicRenderSafetyReport');
 
-    expect(PublicRenderSafetyReport::shouldRegisterNavigation())->toBeFalse()
+    expect(PublicRenderSafetyReport::isListedForCurrentUser())->toBeFalse()
         ->and(PublicRenderSafetyReport::canAccess())->toBeTrue();
 });
 
