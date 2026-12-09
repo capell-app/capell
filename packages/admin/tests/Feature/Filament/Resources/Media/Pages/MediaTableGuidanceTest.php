@@ -28,6 +28,8 @@ beforeEach(function (): void {
     Storage::fake('public');
     config()->set('capell.media.model', CapellMedia::class);
     config()->set('media-library.media_model', CapellMedia::class);
+    // These cases exercise the row columns; the card layout has its own tests.
+    config()->set('capell-admin.media_library.default_layout', 'list');
 });
 
 it('matches every concurrent media health issue in the table query', function (): void {
