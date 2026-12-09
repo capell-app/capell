@@ -66,3 +66,31 @@ it('shows a short toolbar and keeps every other tool under More', function (): v
         ->and([...array_merge(...$toolbar), ...$group->getButtons()])
         ->toEqualCanonicalizing(array_merge(...$filament->getToolbarButtons()));
 });
+
+it('keeps the More button as itself whichever tool is active', function (): void {
+    $schema = Schema::make(Livewire::make())
+        ->statePath('data')
+        ->components([RichEditor::make('content')]);
+    $editor = $schema->getComponents()[0] ?? null;
+
+    throw_unless($editor instanceof RichEditor, RuntimeException::class, 'The editor was not registered.');
+
+    $toolbar = $editor->getToolbarButtons();
+    $group = array_pop($toolbar)[0] ?? null;
+
+    throw_unless($group instanceof ToolbarButtonGroup, RuntimeException::class, 'The toolbar has no More group.');
+
+    $html = $group->resolve($editor->getTools())->toEmbeddedHtml();
+
+    throw_if($html === '', RuntimeException::class, 'The More group rendered nothing.');
+
+    $document = new DOMDocument;
+    @$document->loadHTML($html);
+    $xpath = new DOMXPath($document);
+    $effect = (string) $xpath->evaluate('string(//div/@x-effect)');
+    $highlight = (string) $xpath->evaluate('string(//button[contains(@class, "dropdown-tool-trigger")]/@*[name() = "x-bind:class"])');
+
+    // "Align start" is active on ordinary text: it must not replace the icon or light the button.
+    expect($effect)->toStartWith('triggerContent = ')->not->toContain('$getEditor')
+        ->and($highlight)->toContain('underline')->not->toContain('start');
+});

@@ -33,7 +33,7 @@ class RichEditor extends Forms\Components\RichEditor
             ['h2', 'h3'],
             ['bulletList', 'orderedList'],
             [
-                ToolbarButtonGroup::make((string) __('capell-admin::button.more'), [
+                MoreToolbarButtonGroup::make((string) __('capell-admin::button.more'), [
                     'underline',
                     'strike',
                     'subscript',
