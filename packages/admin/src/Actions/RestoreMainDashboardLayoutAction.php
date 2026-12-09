@@ -33,7 +33,7 @@ final class RestoreMainDashboardLayoutAction
 
         foreach (DashboardWidgetSectionEnum::cases() as $section) {
             $layout[$section->value] = array_values($widgets
-                ->filter(fn (array $widget): bool => $widget['section'] === $section->value)
+                ->filter(fn (array $widget): bool => $widget['section'] === $section)
                 ->map(fn (array $widget): array => [
                     'key' => $widget['key'],
                     'enabled' => in_array($widget['key'], $enabled, true),

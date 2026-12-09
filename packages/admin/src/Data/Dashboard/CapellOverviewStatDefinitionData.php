@@ -41,7 +41,7 @@ final class CapellOverviewStatDefinitionData extends Data
     }
 
     /**
-     * @return array{key: string, label: string, group: string, description?: string|null, section?: string}
+     * @return array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}
      */
     public function settingsEntry(): array
     {
@@ -53,7 +53,7 @@ final class CapellOverviewStatDefinitionData extends Data
         ];
 
         if ($this->section instanceof DashboardWidgetSectionEnum) {
-            $entry['section'] = $this->section->value;
+            $entry['section'] = $this->section;
         }
 
         return $entry;

@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 
 class DashboardFilamentWidgetSettings extends Repeater
 {
-    /** @var array<array{key: string, label: string, group: string, description?: string|null, section?: string}>|Closure */
+    /** @var array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}>|Closure */
     private array|Closure $widgets = [];
 
     private ?DashboardWidgetSectionEnum $section = null;
@@ -100,7 +100,7 @@ class DashboardFilamentWidgetSettings extends Repeater
      * One drag list per section (Content, Health, Marketing), in tabs, saved
      * under widget_layout keyed by section. A section with no widgets is hidden.
      *
-     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: string}>|Closure  $widgets
+     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}>|Closure  $widgets
      */
     public static function sections(array|Closure $widgets): Group
     {
@@ -133,7 +133,7 @@ class DashboardFilamentWidgetSettings extends Repeater
     }
 
     /**
-     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: string}>|Closure  $widgets
+     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}>|Closure  $widgets
      */
     public function widgets(array|Closure $widgets): static
     {

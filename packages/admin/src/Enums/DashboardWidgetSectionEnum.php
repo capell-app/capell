@@ -18,16 +18,13 @@ enum DashboardWidgetSectionEnum: string implements HasLabel
 
     /**
      * A contributor's declared section, else the widget class's static dashboardSection(),
-     * else the section of a Core widget, else Content.
+     * else the section of a Core widget, else Content. Anything that is not a case of
+     * this enum counts as undeclared.
      */
     public static function resolve(mixed $declared, ?string $widgetClass = null): self
     {
         if ($declared instanceof self) {
             return $declared;
-        }
-
-        if (is_string($declared) && ($section = self::tryFrom($declared)) instanceof self) {
-            return $section;
         }
 
         if (is_string($widgetClass) && method_exists($widgetClass, 'dashboardSection')) {

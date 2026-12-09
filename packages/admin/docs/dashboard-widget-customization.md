@@ -355,6 +355,7 @@ declare(strict_types=1);
 namespace Vendor\Package\Admin;
 
 use Capell\Admin\Contracts\DashboardSettingsContributor;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 
 final class PackageDashboardSettingsContributor implements DashboardSettingsContributor
 {
@@ -366,7 +367,7 @@ final class PackageDashboardSettingsContributor implements DashboardSettingsCont
                 'label' => (string) __('vendor-package::dashboard.status_widget'),
                 'group' => (string) __('vendor-package::dashboard.group'),
                 'description' => (string) __('vendor-package::dashboard.status_widget_description'),
-                'section' => 'health',
+                'section' => DashboardWidgetSectionEnum::Health,
             ],
         ];
     }
@@ -381,7 +382,7 @@ $this->app->tag([PackageDashboardSettingsContributor::class], DashboardSettingsC
 
 Use package-prefixed keys, for example `vendor_package.status`. If two contributors provide the same key, the later-loaded contributor wins.
 
-`section` places the widget under one of the three tabs in dashboard settings: `content`, `health` or `marketing` (`DashboardWidgetSectionEnum`). A widget without a contributor entry can declare a static `dashboardSection(): DashboardWidgetSectionEnum` method instead. Anything else lands under Content.
+`section` places the widget under one of the three tabs in dashboard settings: a `Capell\Admin\Enums\DashboardWidgetSectionEnum` case (`Content`, `Health` or `Marketing`). A widget without a contributor entry can declare a static `dashboardSection(): DashboardWidgetSectionEnum` method instead. Anything else lands under Content.
 
 ## Defaults And Sync
 

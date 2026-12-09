@@ -333,7 +333,7 @@ class CapellAdminManager
     }
 
     /**
-     * @return list<array{key: string, label: string, group: string, description?: string|null, section?: string}>
+     * @return list<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}>
      */
     public function getOverviewStatSettings(): array
     {

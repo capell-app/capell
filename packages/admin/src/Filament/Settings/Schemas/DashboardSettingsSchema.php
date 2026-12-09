@@ -123,7 +123,7 @@ final class DashboardSettingsSchema implements HasSchema
     /**
      * Aggregate widget metadata declared by every contributor tagged on the container.
      *
-     * @return list<array{key: string, label: string, group: string, description: string|null, section: string}>
+     * @return list<array{key: string, label: string, group: string, description: string|null, section: DashboardWidgetSectionEnum}>
      */
     public static function allContributedKeys(?DashboardEnum $dashboard = null): array
     {
@@ -176,7 +176,7 @@ final class DashboardSettingsSchema implements HasSchema
                     'group' => $entry['group'],
                     'description' => $entry['description'] ?? null,
                 ], $widgetClassesByKey[$entry['key']] ?? null),
-                'section' => DashboardWidgetSectionEnum::resolve($entry['section'] ?? null, $widgetClassesByKey[$entry['key']] ?? null)->value,
+                'section' => DashboardWidgetSectionEnum::resolve($entry['section'] ?? null, $widgetClassesByKey[$entry['key']] ?? null),
             ])
             ->values()
             ->all());

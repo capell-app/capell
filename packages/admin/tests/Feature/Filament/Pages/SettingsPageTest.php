@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
 use Capell\Admin\Data\Settings\LanguageSetupData;
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
+use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\EditorEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\SettingsPage;
@@ -428,4 +429,39 @@ it('saves the dashboard order as Content, then Health, then Marketing', function
         ...array_fill(0, count($layout['health']), 'health'),
         ...array_fill(0, count($layout['marketing']), 'marketing'),
     ]);
+});
+
+it('shows dashboard widgets in section order, keeping the order dragged within each section', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $page = Livewire::test(SettingsPage::class)->assertSuccessful();
+    $dragged = array_reverse(array_values($page->get('data.admin.widget_layout.content')));
+    $page->set('data.admin.widget_layout.content', $dragged)->call('save')->assertHasNoFormErrors();
+
+    $layout = array_map(array_values(...), Livewire::test(SettingsPage::class)->get('data.admin.widget_layout'));
+    $sectionOf = [];
+
+    foreach ($layout as $section => $items) {
+        foreach ($items as $item) {
+            $sectionOf[$item['key']] = $section;
+        }
+    }
+
+    // Widgets with a negative Filament sort pin themselves to the top of the dashboard whatever the saved order.
+    $shown = collect(CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main))
+        ->filter(fn (string $widgetClass): bool => method_exists($widgetClass, 'settingsKey') && ($widgetClass::getSort() ?? 0) >= 0)
+        ->map(fn (string $widgetClass): string => $widgetClass::settingsKey())
+        ->filter(fn (string $key): bool => isset($sectionOf[$key]))
+        ->values();
+    $rank = ['content' => 0, 'health' => 1, 'marketing' => 2];
+    $shownSections = $shown->map(fn (string $key): string => $sectionOf[$key])->all();
+    $shownContent = $shown->filter(fn (string $key): bool => $sectionOf[$key] === 'content')->values()->all();
+
+    expect($shownContent)->toHaveCount(2)
+        ->and($shownSections)->toContain('marketing')
+        ->and(array_column($layout['content'], 'key'))->toBe(array_column($dragged, 'key'))
+        ->and($shownSections)->toBe(collect($shownSections)->sortBy(fn (string $section): int => $rank[$section])->values()->all())
+        ->and($shownContent)->toBe(array_values(array_intersect(array_column($dragged, 'key'), $shownContent)));
 });

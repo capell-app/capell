@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Feature\Filament\Settings\Schemas;
 
 use Capell\Admin\Contracts\DashboardSettingsContributor;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Filament\Components\Forms\DashboardFilamentWidgetSettings;
 use Capell\Admin\Filament\Contracts\HasSchema;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
@@ -68,15 +69,14 @@ it('discovers contributor-declared widget toggles via allContributedKeys()', fun
     expect(collect($keys)->pluck('key')->all())->toContain('fixture_a');
 });
 
-it('places a contributed widget in the section it declares, and in Content when it declares none or an unknown one', function (): void {
+it('places a contributed widget in the section it declares, and in Content when it declares none or anything but a section case', function (): void {
     $contributor = new class implements DashboardSettingsContributor
     {
         public function settingsKeys(): array
         {
             return [
-                ['key' => 'fixture_marketing', 'label' => 'Campaigns', 'group' => 'Fixture', 'section' => 'marketing'],
+                ['key' => 'fixture_marketing', 'label' => 'Campaigns', 'group' => 'Fixture', 'section' => DashboardWidgetSectionEnum::Marketing],
                 ['key' => 'fixture_plain', 'label' => 'Notes', 'group' => 'Fixture'],
-                ['key' => 'fixture_unknown', 'label' => 'Other', 'group' => 'Fixture', 'section' => 'sales'],
             ];
         }
     };
@@ -85,11 +85,13 @@ it('places a contributed widget in the section it declares, and in Content when 
 
     $sections = collect(DashboardSettingsSchema::allContributedKeys())->pluck('section', 'key');
 
-    expect($sections['fixture_marketing'])->toBe('marketing')
-        ->and($sections['fixture_plain'])->toBe('content')
-        ->and($sections['fixture_unknown'])->toBe('content')
-        ->and($sections['update_advisories'])->toBe('health')
-        ->and($sections['capell_overview_visitors'])->toBe('marketing');
+    expect($sections['fixture_marketing'])->toBe(DashboardWidgetSectionEnum::Marketing)
+        ->and($sections['fixture_plain'])->toBe(DashboardWidgetSectionEnum::Content)
+        ->and($sections['update_advisories'])->toBe(DashboardWidgetSectionEnum::Health)
+        ->and($sections['capell_overview_visitors'])->toBe(DashboardWidgetSectionEnum::Marketing)
+        // A string is not a section, even one that names a case.
+        ->and(DashboardWidgetSectionEnum::resolve('marketing'))->toBe(DashboardWidgetSectionEnum::Content)
+        ->and(DashboardWidgetSectionEnum::resolve('sales'))->toBe(DashboardWidgetSectionEnum::Content);
 });
 
 it('includes widget descriptions for the dashboard layout editor', function (): void {

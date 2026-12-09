@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Dashboard;
 
 use Capell\Admin\Data\Dashboard\CapellOverviewStatData;
 use Capell\Admin\Data\Dashboard\CapellOverviewStatDefinitionData;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Throwable;
@@ -30,7 +31,7 @@ class OverviewStatRegistry extends AbstractKeyedRegistry
             ->values()->all());
     }
 
-    /** @return list<array{key: string, label: string, group: string, description?: string|null, section?: string}> */
+    /** @return list<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}> */
     public function settings(): array
     {
         return array_values(collect($this->allItems())->map(
