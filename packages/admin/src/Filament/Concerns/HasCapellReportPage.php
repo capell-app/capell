@@ -63,6 +63,12 @@ trait HasCapellReportPage
         return array_all($roleNames, fn (string $roleName): bool => ! $settings->isReportEnabledForRole($roleName, $report));
     }
 
+    /** Whether the Reports page lists this report for the signed-in person. */
+    public static function isListedForCurrentUser(): bool
+    {
+        return static::shouldRegisterCapellReportNavigation() && static::canAccess();
+    }
+
     protected static function shouldRegisterCapellReportNavigation(): bool
     {
         $report = static::getReportDefinition();

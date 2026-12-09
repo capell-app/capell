@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Activities\Pages;
 
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Filament\Resources\Pages\ListRecords;
@@ -26,8 +27,20 @@ final class ListActivities extends ListRecords
     }
 
     #[Override]
+    public function getHeaderWidgetsColumns(): int
+    {
+        return 1;
+    }
+
+    #[Override]
     public function getSubheading(): string
     {
         return __('capell-admin::activity.list_subheading');
+    }
+
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return ListKit::headerWidgets(self::getResource());
     }
 }

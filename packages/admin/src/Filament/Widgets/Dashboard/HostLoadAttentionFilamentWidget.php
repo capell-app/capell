@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Widgets\Dashboard;
 
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\HostMonitor\AssessHostLoadAction;
@@ -20,6 +21,8 @@ use Override;
  */
 final class HostLoadAttentionFilamentWidget extends Widget implements CapellFilamentWidgetContract
 {
+    use HasDashboardSkeleton;
+
     protected string $view = 'capell-admin::widgets.host-load-attention';
 
     protected int|string|array $columnSpan = ['default' => 'full'];

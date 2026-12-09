@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard\WorkFirst;
 use Capell\Admin\Actions\Dashboard\BuildContentStatusAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
 use Filament\Widgets\Widget;
@@ -17,6 +18,7 @@ final class ContentStatusWidget extends Widget implements CapellFilamentWidgetCo
 {
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
     use HasPersonalDashboardSize;
 
     protected static string $workFirstSettingsKey = 'content_status';

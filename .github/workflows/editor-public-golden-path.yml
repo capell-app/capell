@@ -17,7 +17,8 @@ jobs:
   editor-public-golden-path:
     if: github.actor != 'dependabot[bot]'
     name: Fresh install, author, cache, and restore
-    runs-on: ubuntu-latest
+    # Playwright has no Chromium for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
       run:

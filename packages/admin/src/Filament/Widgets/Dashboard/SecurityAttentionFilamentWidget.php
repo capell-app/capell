@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Widgets\Dashboard;
 
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Enums\Security\SecurityFindingStatus;
@@ -15,6 +16,8 @@ use Override;
 
 final class SecurityAttentionFilamentWidget extends Widget implements CapellFilamentWidgetContract
 {
+    use HasDashboardSkeleton;
+
     protected string $view = 'capell-admin::widgets.security-attention';
 
     protected int|string|array $columnSpan = ['default' => 'full'];
