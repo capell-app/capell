@@ -113,11 +113,48 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
     }
 
     /**
+     * The Critical findings of the given pages, keyed by page id. Pages without one are left out.
+     * The Pages list and the page editor show these as a red Blocked badge, so both read the same
+     * blockers as this report.
+     *
+     * @param  list<int|string>  $pageIds
+     * @return array<int|string, list<ReportFindingData>>
+     */
+    public function criticalFindings(array $pageIds): array
+    {
+        if ($pageIds === []) {
+            return [];
+        }
+
+        $blockers = [];
+
+        foreach ($this->pages($pageIds) as $page) {
+            $critical = array_values(array_filter(
+                $this->findingsForPage($page),
+                static fn (ReportFindingData $finding): bool => $finding->severity === ReportFindingSeverity::Critical,
+            ));
+
+            if ($critical !== []) {
+                $blockers[$page->getKey()] = $critical;
+            }
+        }
+
+        return $blockers;
+    }
+
+    /**
+     * @param  list<int|string>|null  $pageIds
      * @return LazyCollection<int, Page>
      */
-    private function pages(): LazyCollection
+    private function pages(?array $pageIds = null): LazyCollection
     {
-        return SiteAccess::current()->query(Page::class)
+        $query = SiteAccess::current()->query(Page::class);
+
+        if ($pageIds !== null) {
+            $query->whereKey($pageIds);
+        }
+
+        return $query
             ->with([
                 'layout:id,name',
                 'pageUrls:id,pageable_type,pageable_id,site_id,language_id,status,url,type',
