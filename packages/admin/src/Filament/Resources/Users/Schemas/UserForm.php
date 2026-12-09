@@ -78,11 +78,11 @@ class UserForm implements FormConfigurator
 
             TextInput::make('password')
                 ->label(__('capell-admin::form.password'))
-                ->helperText(fn (string $operation): string => $operation === 'create' ? (string) __('capell-admin::generic.user_password_info_create') : (string) __('capell-admin::generic.user_password_info'))
+                ->helperText(fn (string $operation): string => self::isCreating($operation) ? (string) __('capell-admin::generic.user_password_info_create') : (string) __('capell-admin::generic.user_password_info'))
                 ->password()
                 ->maxLength(250)
                 ->dehydrated(fn (?string $state): bool => filled($state))
-                ->required(fn (string $operation): bool => $operation === 'create'),
+                ->required(fn (string $operation): bool => self::isCreating($operation)),
 
             TextInput::make('password_confirmation')
                 ->label(__('capell-admin::form.password_confirmation'))
@@ -90,7 +90,7 @@ class UserForm implements FormConfigurator
                 ->password()
                 ->maxLength(250)
                 ->dehydrated(false)
-                ->required(fn (string $operation): bool => $operation === 'create')
+                ->required(fn (string $operation): bool => self::isCreating($operation))
                 ->requiredWith('password')
                 ->same('password'),
 
@@ -298,5 +298,11 @@ class UserForm implements FormConfigurator
         }
 
         return SiteAccess::forActor($actor)->isGlobal();
+    }
+
+    /** The list page's create modal runs the form as `createOption`. */
+    private static function isCreating(string $operation): bool
+    {
+        return in_array($operation, ['create', 'createOption'], true);
     }
 }

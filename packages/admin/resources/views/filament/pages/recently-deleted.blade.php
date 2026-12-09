@@ -1,12 +1,15 @@
 <x-filament-panels::page>
     <div class="space-y-8">
-        <label>
-            {{ __('capell-admin::generic.recently_deleted_search') }}
-            <input
-                type="search"
-                wire:model.live.debounce.300ms="search"
-                class="rounded-lg border-gray-300"
-            />
+        <label class="block max-w-md space-y-2">
+            <span class="text-sm font-medium text-gray-950 dark:text-white">
+                {{ __('capell-admin::generic.recently_deleted_search') }}
+            </span>
+            <x-filament::input.wrapper>
+                <x-filament::input
+                    type="search"
+                    wire:model.live.debounce.300ms="search"
+                />
+            </x-filament::input.wrapper>
         </label>
         @foreach ($groups as $group)
             <div>
@@ -24,10 +27,12 @@
                 </h2>
 
                 @if ($group['url'])
-                    <a
-                        href="{{ $group['url'] }}"
-                        >{{ __('capell-admin::generic.recently_deleted_open_resource', ['resource' => $group['label']]) }}</a
+                    <x-filament::link
+                        :href="$group['url']"
+                        class="mt-2"
                     >
+                        {{ __('capell-admin::generic.recently_deleted_open_resource', ['resource' => $group['label']]) }}
+                    </x-filament::link>
                 @endif
 
                 @if ($group['resource'] === 'page')

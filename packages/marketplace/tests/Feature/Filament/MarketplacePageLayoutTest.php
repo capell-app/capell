@@ -50,6 +50,8 @@ it('shows only the not connected banner, with one set up button, until an accoun
     $html = Livewire::test(MarketplacePage::class)
         ->assertSuccessful()
         ->assertSee(__('capell-marketplace::marketplace.marketplace.status.not_connected.title'))
+        ->assertSee('Set up your Capell account to browse and install extensions here.')
+        ->assertDontSee('Marketplace browsing is available.')
         ->assertDontSee(__('capell-marketplace::marketplace.filters.loading_heading'))
         ->assertDontSeeLivewire('capell-marketplace.marketplace-extensions-browser')
         ->html();

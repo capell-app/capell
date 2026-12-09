@@ -7,6 +7,7 @@ use Capell\Admin\Actions\Users\GrantUserSiteAccessAction;
 use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Resources\Users\Pages\CreateUser;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
@@ -59,6 +60,20 @@ it('names each role in plain words and says what it allows, on the create form',
         ->assertDontSee('workspace_reviewer')
         ->assertSee(__('capell-admin::generic.user_password_info_create'))
         ->assertDontSee('Leave blank');
+});
+
+it('requires a password when creating a user from the users list', function (): void {
+    test()->actingAsAdmin();
+
+    Livewire::test(ListUsers::class)
+        ->mountAction(CreateAction::class)
+        ->assertMountedActionModalSee(__('capell-admin::generic.user_password_info_create'))
+        ->assertMountedActionModalDontSee('Leave blank')
+        ->setActionData(['name' => 'No Password', 'email' => 'no-password@example.com'])
+        ->callMountedAction()
+        ->assertHasActionErrors(['password' => 'required']);
+
+    expect(User::query()->where('email', 'no-password@example.com')->exists())->toBeFalse();
 });
 
 it('gives site access while creating the user', function (): void {

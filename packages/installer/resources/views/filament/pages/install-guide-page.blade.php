@@ -14,7 +14,7 @@
             @foreach ($data['patches'] as $groupName => $patches)
                 <x-filament::section>
                     <x-slot name="heading">
-                        {{ $groupName }}
+                        {{ \Illuminate\Support\Str::ucfirst($groupName) }}
                     </x-slot>
 
                     @foreach ($patches as $patch)

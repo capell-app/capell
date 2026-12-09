@@ -6,5 +6,5 @@ return [
     'status_already_applied' => 'Already applied',
     'status_applicable' => 'Applicable',
     'status_customised' => 'Customised',
-    'status_unsupported' => 'Unsupported',
+    'status_unsupported' => 'Change by hand',
 ];

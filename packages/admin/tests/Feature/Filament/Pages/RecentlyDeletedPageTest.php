@@ -42,6 +42,12 @@ beforeEach(function (): void {
     config()->set('media-library.media_model', CapellMedia::class);
 });
 
+it('is reachable at its own admin address', function (): void {
+    test()->get(RecentlyDeletedPage::getUrl())
+        ->assertOk()
+        ->assertSee(__('capell-admin::generic.recently_deleted_search'));
+});
+
 it('lists and restores recently deleted pages and media', function (): void {
     $page = Page::factory()->createOne(['name' => 'Archived page']);
     $media = CapellMedia::factory()
