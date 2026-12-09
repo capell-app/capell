@@ -9,6 +9,7 @@ use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Foundation\Auth\User;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 
@@ -185,6 +186,11 @@ class PagePolicy
             return false;
         }
 
+        // Taking down a page visitors see needs review; see PageReviewGuard.
+        if (PageReviewGuard::requiresReview($user, $page)) {
+            return false;
+        }
+
         return $page->isAccessibleByUser($user);
     }
 
@@ -208,6 +214,7 @@ class PagePolicy
         }
 
         return resolve(UserAccess::class)->hasPermission($user, self::permission('restore', $this->subject()))
+            && ! PageReviewGuard::requiresReview($user, $page)
             && $page->isAccessibleByUser($user);
     }
 
@@ -231,6 +238,7 @@ class PagePolicy
         }
 
         return resolve(UserAccess::class)->hasPermission($user, self::permission('force_delete', $this->subject()))
+            && ! PageReviewGuard::requiresReview($user, $page)
             && $page->isAccessibleByUser($user);
     }
 

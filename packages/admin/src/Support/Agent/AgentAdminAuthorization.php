@@ -12,6 +12,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -39,6 +40,25 @@ final class AgentAdminAuthorization
             ->firstOrFail();
 
         Gate::forUser($invocation->user)->authorize($ability, $page);
+
+        return $page;
+    }
+
+    /**
+     * The page a tool is about to change in place. Someone who may update it but
+     * not publish it cannot change a page visitors see when an installed package
+     * can stage edits for review (see PageReviewGuard): the change would reach
+     * visitors with no review.
+     */
+    public function pageForWrite(AgentAdminToolInvocationData $invocation): Page
+    {
+        $page = $this->page($invocation, 'update');
+
+        throw_if(
+            PageReviewGuard::requiresReview($invocation->user, $page),
+            AuthorizationException::class,
+            (string) __('capell-admin::agent.page_needs_review'),
+        );
 
         return $page;
     }

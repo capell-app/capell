@@ -5,27 +5,40 @@ declare(strict_types=1);
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Pages\BulkCancelScheduleAction;
+use Capell\Admin\Actions\Pages\BulkMovePagesAction;
 use Capell\Admin\Actions\Publishing\CancelScheduledRecordUnpublishAction;
 use Capell\Admin\Actions\Publishing\RevertRecordToDraftAction;
 use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
+use Capell\Admin\Data\Agent\AgentAdminToolResultData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\Activity\EventSourcedActivityRevertHandler;
+use Capell\Admin\Support\Agent\AgentAdminConfirmationStore;
+use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
+use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
+use Capell\Core\Enums\PropertyType;
 use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Enums\Publishing\PublicationTransitionOutcome;
 use Capell\Core\EventSourcing\Events\PageRolledBack;
+use Capell\Core\Models\BlueprintPropertySet;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PropertyDefinition;
+use Capell\Core\Models\PropertySet;
 use Capell\Core\Support\Publishing\GatePublicationTransitionAuthorizer;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -400,3 +413,116 @@ it('guards nothing when the installed handler cannot stage edits for review', fu
     expect(PageReviewGuard::handler())->toBeNull()
         ->and(PageReviewGuard::requiresReview($editor, $page))->toBeFalse();
 });
+
+/**
+ * The Pages list, and the agent tools, reach a page without the editor: each must ask the same
+ * question as the editor does. Without that, an editor who cannot publish takes a live page down
+ * from the list (delete, restore, force delete, move) or rewrites it through an agent, with no
+ * review (CAP-5005).
+ *
+ * @return list<string>
+ */
+function listWriteAffixes(): array
+{
+    return ['delete', 'delete_any', 'restore', 'restore_any', 'force_delete', 'force_delete_any'];
+}
+
+it('hides row delete and refuses bulk delete of a live page from an editor whose changes need review', function (): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard();
+    signInPageContributor($page, listWriteAffixes());
+
+    Livewire::test(ListPages::class)
+        ->assertTableActionHidden('delete', $page)
+        ->callTableBulkAction('delete', [$page]);
+
+    expect($page->fresh()?->trashed())->toBeFalse()
+        ->and(Gate::allows('delete', $page))->toBeFalse();
+});
+
+it('still lets that editor delete a page nobody has published', function (): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
+    signInPageContributor($page, listWriteAffixes());
+
+    expect($page->publishVisibilityState()->name)->toBe('draft');
+
+    Livewire::test(ListPages::class)->callTableBulkAction('delete', [$page]);
+
+    expect($page->fresh()?->trashed())->toBeTrue();
+});
+
+it('lets an editor delete a live page from the list when nothing can stage their edits', function (): void {
+    $page = livePageForReviewGuard();
+    signInPageContributor($page, listWriteAffixes());
+
+    Livewire::test(ListPages::class)->callTableBulkAction('delete', [$page]);
+
+    expect($page->fresh()?->trashed())->toBeTrue();
+});
+
+it('refuses bulk restore and force delete of a page that was live from an editor whose changes need review', function (string $action): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard();
+    signInPageContributor($page, listWriteAffixes());
+    $page->delete();
+
+    Livewire::test(ListPages::class)
+        ->filterTable('trashed', true)
+        ->callTableBulkAction($action, [$page]);
+
+    expect(Page::withTrashed()->find($page->id)?->trashed())->toBeTrue();
+})->with(['restore', 'forceDelete']);
+
+it('skips a live page when an editor whose changes need review moves it, and moves it for a publisher', function (): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard();
+    $parent = livePageForReviewGuard(['site_id' => $page->site_id]);
+    $editor = signInPageContributor($page);
+
+    $result = BulkMovePagesAction::run(new Collection([$page]), $parent, $editor);
+
+    expect($result['moved'])->toBe(0)
+        ->and($result['skipped_pages'][0]['reason'])->toBe('needs_review')
+        ->and($page->fresh()?->parent_id)->toBe($page->parent_id);
+
+    $publisher = test()->createUserWithPermission([
+        reviewGuardPermission('view_any'),
+        reviewGuardPermission('view'),
+        reviewGuardPermission('update'),
+        CapellPermission::PublishPage->name(),
+    ]);
+    $publisher->assignedSiteIds = collect([(int) $page->site_id]);
+
+    expect(BulkMovePagesAction::run(new Collection([$page]), $parent, $publisher)['moved'])->toBe(1);
+});
+
+it('refuses an agent write onto a live page from an editor whose changes need review, and allows it for a publisher', function (string $tool, array $payload): void {
+    bindReviewStagingHandler();
+    $page = livePageForReviewGuard();
+    if (str_contains($tool, 'properties')) {
+        $set = PropertySet::factory()->create(['key' => 'test.review.guard', 'name' => 'Catalogue', 'owner_package' => null]);
+        PropertyDefinition::factory()->create(['property_set_id' => $set->id, 'key' => 'sku', 'type' => PropertyType::Text]);
+        BlueprintPropertySet::factory()->create(['blueprint_id' => $page->blueprint_id, 'property_set_id' => $set->id]);
+    }
+
+    $service = new AgentAdminToolInvocationService(new AgentAdminToolRegistry, new AgentAdminConfirmationStore);
+    $invoke = fn (User $user): AgentAdminToolResultData => $service->invoke($tool, ['page_id' => $page->id, ...$payload], $user, $page->site_id, null, 'agent-session');
+
+    $editor = signInPageContributor($page);
+
+    expect(fn (): AgentAdminToolResultData => $invoke($editor))->toThrow(AuthorizationException::class);
+
+    $publisher = test()->createUserWithPermission([
+        reviewGuardPermission('view_any'),
+        reviewGuardPermission('view'),
+        reviewGuardPermission('update'),
+        CapellPermission::PublishPage->name(),
+    ]);
+    $publisher->assignedSiteIds = collect([(int) $page->site_id]);
+
+    expect($invoke($publisher)->mode)->toBe('confirmation_required');
+})->with([
+    'term write' => ['admin.page.terms.write', ['term_ids' => []]],
+    'property write' => ['admin.page.properties.write', ['property_key' => 'sku', 'value' => 'ABC-1234']],
+]);

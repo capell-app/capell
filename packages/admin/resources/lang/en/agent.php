@@ -14,6 +14,7 @@ return [
     'confirmation_required' => 'Explicit confirmation is required before this admin write.',
     'active_site_required' => 'An active site is required for admin agent tools.',
     'site_must_follow_session' => 'The active site must come from the authenticated admin session.',
+    'page_needs_review' => 'Visitors see this page and changes to it need review. Save the change as a draft for review instead.',
     'publication_actor_invalid' => 'The authenticated admin cannot perform this publication transition.',
     'publish_at_invalid' => 'Choose a valid publication date and time.',
     'publish_at_future' => 'Scheduled publication must be in the future.',

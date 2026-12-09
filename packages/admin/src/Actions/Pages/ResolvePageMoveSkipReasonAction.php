@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Pages;
 
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -32,6 +33,11 @@ final class ResolvePageMoveSkipReasonAction
 
         if (Gate::forUser($actor)->inspect('update', $page)->denied()) {
             return 'unauthorized';
+        }
+
+        // Moving a page visitors see changes its web addresses, which needs review.
+        if (PageReviewGuard::requiresReview($actor, $page)) {
+            return 'needs_review';
         }
 
         return null;

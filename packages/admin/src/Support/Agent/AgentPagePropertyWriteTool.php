@@ -78,7 +78,7 @@ final readonly class AgentPagePropertyWriteTool implements AgentAdminTool
             'translation_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
         ])->validate();
 
-        $page = $this->authorization->page($invocation, 'update');
+        $page = $this->authorization->pageForWrite($invocation);
         $definition = $this->resolveDefinition($invocation);
 
         // Reject a value that breaks the property's rules at preview time, with
@@ -103,7 +103,7 @@ final readonly class AgentPagePropertyWriteTool implements AgentAdminTool
 
     public function preview(AgentAdminToolInvocationData $invocation): AgentAdminToolResultData
     {
-        $page = $this->authorization->page($invocation, 'update');
+        $page = $this->authorization->pageForWrite($invocation);
         $definition = $this->resolveDefinition($invocation);
 
         return new AgentAdminToolResultData(
@@ -128,7 +128,7 @@ final readonly class AgentPagePropertyWriteTool implements AgentAdminTool
 
     public function execute(AgentAdminToolInvocationData $invocation): AgentAdminToolResultData
     {
-        $page = $this->authorization->page($invocation, 'update');
+        $page = $this->authorization->pageForWrite($invocation);
         $definition = $this->resolveDefinition($invocation);
 
         SetPagePropertyValuesAction::run($page, [$this->valueData($definition, $invocation)]);
@@ -159,7 +159,7 @@ final readonly class AgentPagePropertyWriteTool implements AgentAdminTool
 
     private function resolveDefinition(AgentAdminToolInvocationData $invocation): EffectivePropertyDefinitionData
     {
-        $page = $this->authorization->page($invocation, 'update');
+        $page = $this->authorization->pageForWrite($invocation);
         $key = (string) $invocation->payload['property_key'];
         $definition = ResolveEffectiveDefinitionsAction::run($page)->first(
             static fn (EffectivePropertyDefinitionData $candidate): bool => $candidate->key === $key || $candidate->qualifiedKey() === $key,
