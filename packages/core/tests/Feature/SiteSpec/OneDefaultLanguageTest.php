@@ -134,3 +134,24 @@ it('keeps the default Capell reads when an install already has two, and is rever
 
     $migration->up();
 });
+
+it('leaves an install with no default language without one, and lets a default be saved afterwards', function (): void {
+    // Bug caught: a backfill that picked a default where there was none would change which language sites use.
+    $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_12_09_000010_enforce_one_default_language.php';
+    $migration->down();
+
+    $table = TableName::resolve('languages');
+    DB::table($table)->insert([
+        ['code' => 'en', 'name' => 'English', 'locale' => 'en', 'flag' => 'en', 'default' => false, 'status' => true, 'order' => 0],
+        ['code' => 'fr', 'name' => 'French', 'locale' => 'fr', 'flag' => 'fr', 'default' => false, 'status' => true, 'order' => 0],
+    ]);
+
+    $migration->up();
+
+    expect(DB::table($table)->where('default', true)->exists())->toBeFalse()
+        ->and(DB::table($table)->whereNotNull('default_marker')->exists())->toBeFalse();
+
+    Language::query()->where('code', 'fr')->firstOrFail()->forceFill(['default' => true])->save();
+
+    expect(Language::query()->default()->pluck('code')->all())->toBe(['fr']);
+});
