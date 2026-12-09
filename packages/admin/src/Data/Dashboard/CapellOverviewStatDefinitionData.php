@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Data\Dashboard;
 
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Closure;
 use Spatie\LaravelData\Data;
 
@@ -22,6 +23,7 @@ final class CapellOverviewStatDefinitionData extends Data
         public readonly ?string $settingsKey = null,
         public readonly null|string|Closure $settingsLabel = null,
         public readonly null|string|Closure $settingsDescription = null,
+        public readonly ?DashboardWidgetSectionEnum $section = null,
     ) {}
 
     public function resolve(): CapellOverviewStatData
@@ -39,16 +41,22 @@ final class CapellOverviewStatDefinitionData extends Data
     }
 
     /**
-     * @return array{key: string, label: string, group: string, description?: string|null}
+     * @return array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}
      */
     public function settingsEntry(): array
     {
-        return [
+        $entry = [
             'key' => $this->settingsKey(),
             'label' => $this->resolveString($this->settingsLabel ?? $this->label),
             'group' => $this->resolveString($this->group),
             'description' => $this->resolveNullableString($this->settingsDescription ?? $this->description),
         ];
+
+        if ($this->section instanceof DashboardWidgetSectionEnum) {
+            $entry['section'] = $this->section;
+        }
+
+        return $entry;
     }
 
     public function settingsKey(): string

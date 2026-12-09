@@ -16,6 +16,29 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  cancel-orphans:
+    name: Cancel orphaned merge-queue runs
+    # A discarded merge group's runs share no concurrency group with the group that replaces it, so
+    # they kept holding runner slots. Each new group cancels them; a failure here never fails the group.
+    if: ${{ github.event_name == 'merge_group' }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/cancel-orphan-merge-queue-runs.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Cancel runs whose merge group left the queue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/cancel-orphan-merge-queue-runs.sh
+
   scope:
     name: Merge queue test scope
     runs-on: ubuntu-latest

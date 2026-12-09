@@ -66,7 +66,7 @@
 @endphp
 
 <article
-    class="flex min-w-0 items-start gap-3 px-1 py-1 sm:items-center"
+    class="flex h-full min-w-0 items-start gap-3 px-1 py-1"
     aria-labelledby="{{ $rowTitleId }}"
     data-extension-row="{{ $packageName }}"
     data-extension-status="{{ $statusKey }}"
@@ -152,7 +152,7 @@
         </p>
 
         @if ($description !== null && $description !== '')
-            <p class="mt-1 line-clamp-1 text-sm text-gray-600 dark:text-gray-300">{{ $description }}</p>
+            <p class="mt-1 line-clamp-2 text-sm text-gray-600 dark:text-gray-300">{{ $description }}</p>
         @endif
 
         @if ($attentionReasons !== [])

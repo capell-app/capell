@@ -41,4 +41,13 @@ enum FilamentWidgetEnum: string implements HasLabel
             self::UpdateAdvisoryFilamentWidget => __('capell-admin::dashboard.widget_update_advisories'),
         };
     }
+
+    public function section(): DashboardWidgetSectionEnum
+    {
+        return match ($this) {
+            self::InfoFilamentWidget, self::SecurityAttentionFilamentWidget, self::UpdateAdvisoryFilamentWidget => DashboardWidgetSectionEnum::Health,
+            self::SiteStatsOverviewFilamentWidget => DashboardWidgetSectionEnum::Marketing,
+            default => DashboardWidgetSectionEnum::Content,
+        };
+    }
 }

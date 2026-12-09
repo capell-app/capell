@@ -194,21 +194,21 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         AnalyticsRecentActivityFilamentWidget::class,
         CapellAccountFilamentWidget::class,
         CapellInfoFilamentWidget::class,
-        DashboardAlertsFilamentWidget::class,
-        DashboardApprovalsTable::class,
-        DashboardKpisFilamentWidget::class,
-        DashboardRecentChangesTable::class,
-        DashboardScheduledPublishingTable::class,
-        DashboardTopPagesTable::class,
-        DashboardTrafficChart::class,
-        FirstRunChecklistFilamentWidget::class,
         HostLoadAttentionFilamentWidget::class,
-        NeedsAttentionFilamentWidget::class,
         SecurityAttentionFilamentWidget::class,
+        NeedsAttentionFilamentWidget::class,
         ApprovalsWidget::class,
         PersonalDraftsWidget::class,
+        DashboardAlertsFilamentWidget::class,
+        DashboardKpisFilamentWidget::class,
+        DashboardScheduledPublishingTable::class,
+        DashboardApprovalsTable::class,
+        DashboardRecentChangesTable::class,
+        DashboardTopPagesTable::class,
+        DashboardTrafficChart::class,
         ListPagesFilamentWidget::class,
         RecentActivityFilamentWidget::class,
+        FirstRunChecklistFilamentWidget::class,
         SiteStatsOverviewFilamentWidget::class,
     ])->and($adminWidgets(DashboardEnum::MarketingStudio))->toBe([
         MarketingStudioQuickActionsFilamentWidget::class,
@@ -218,7 +218,6 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         MarketingStudioAdvancedFilamentWidget::class,
     ])->and($adminWidgets(DashboardEnum::Extensions))->toBe([
         ExtensionStatsOverviewFilamentWidget::class,
-        ExtensionHealthFilamentWidget::class,
         ExtensionActionsFilamentWidget::class,
         InstalledExtensionsFilamentWidget::class,
         ExtensionDiagnosticsFilamentWidget::class,
@@ -226,6 +225,8 @@ it('registers the built-in dashboard widgets for each dashboard', function (): v
         ExtensionDependencyGraphFilamentWidget::class,
         ExtensionRuntimeCompatibilityFilamentWidget::class,
         RecentlyChangedExtensionsFilamentWidget::class,
+        // Health widgets follow the content ones, as dashboard settings group them.
+        ExtensionHealthFilamentWidget::class,
     ]);
 });
 

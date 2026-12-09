@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Extensions\BuildExtensionOperationsSummaryAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Extensions\ExtensionHealthAlertData;
 use Capell\Admin\Data\Extensions\ExtensionOperationPackageData;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Collection;
@@ -29,6 +30,11 @@ class ExtensionHealthFilamentWidget extends Widget implements CapellFilamentWidg
     protected int|string|array $columnSpan = ['default' => null, 'md' => 12, 'lg' => 6, 'xl' => 6];
 
     protected static ?int $sort = 20;
+
+    public static function dashboardSection(): DashboardWidgetSectionEnum
+    {
+        return DashboardWidgetSectionEnum::Health;
+    }
 
     #[Override]
     public static function canView(): bool

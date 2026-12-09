@@ -10,6 +10,7 @@ use Capell\Admin\Data\MarketingStudioActionData;
 use Capell\Admin\Data\UserMenu\UserMenuItemData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Support\CapellAdminManager;
 use Closure;
 use Filament\Actions\Action;
@@ -39,7 +40,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static array<string, string> getNavigationReplacements()
  * @method static void clearReports()
  * @method static list<CapellOverviewStatData> getOverviewStats(bool $onlyEnabled = true)
- * @method static list<array{key: string, label: string, group: string, description?: string|null}> getOverviewStatSettings()
+ * @method static list<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}> getOverviewStatSettings()
  * @method static list<string> getDefaultEnabledOverviewStatKeys()
  * @method static list<string> getOverviewStatKeys()
  */
