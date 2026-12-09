@@ -23,7 +23,7 @@
         "capell-marketplace::marketplace.marketplace.verify_button",
         "capell-marketplace::marketplace.selection.impact_reason_"
     ],
-    "dynamicSiteCount": 95,
+    "dynamicSiteCount": 98,
     "externalOnlyCount": 289,
     "externalOnly": [
         "capell-admin::bulk_actions.discard_drafts",
@@ -316,7 +316,7 @@
         "capell-frontend::workspace.preview.previewing",
         "capell-marketplace::marketplace.theme_extension.management_entry_label"
     ],
-    "dynamicFamilyCount": 40,
+    "dynamicFamilyCount": 43,
     "dynamicSites": [
         "packages/admin/resources/views/activity/details.blade.php::family:capell-admin::activity.skip_reasons.*",
         "packages/admin/resources/views/activity/details.blade.php::family:capell-admin::activity.statuses.*",
@@ -380,6 +380,9 @@
         "packages/admin/tests/Feature/Settings/AdminSettingsSchemaTest.php::family:capell-admin::form.*",
         "packages/core/src/Enums/ExtensionAutoUpdatePolicyEnum.php::family:capell-core::extensions.auto_update_policies.*",
         "packages/core/src/Enums/ExtensionReleaseKindEnum.php::family:capell-core::extensions.release_kinds.*",
+        "packages/core/src/Support/Creator/LayoutCreator.php::family:capell-core::layout.*",
+        "packages/core/src/Support/Creator/PageCreator.php::family:capell-core::generic.error_*_description",
+        "packages/core/src/Support/Creator/PageCreator.php::family:capell-core::generic.error_*_headline",
         "packages/frontend/src/Console/Commands/DiagnoseErrorPagesCommand.php::family:capell-frontend::diagnostics.error_pages.*",
         "packages/marketplace/resources/views/filament/livewire/marketplace-extensions-browser/install-review.blade.php::family:capell-marketplace::marketplace.readiness.banner.*",
         "packages/marketplace/resources/views/filament/livewire/marketplace-extensions-browser/install-review.blade.php::family:capell-marketplace::marketplace.selection.impact_values.entitlement.*",
@@ -429,6 +432,9 @@
         "capell-admin::theme-editor.options.*",
         "capell-core::extensions.auto_update_policies.*",
         "capell-core::extensions.release_kinds.*",
+        "capell-core::generic.error_*_description",
+        "capell-core::generic.error_*_headline",
+        "capell-core::layout.*",
         "capell-frontend::diagnostics.error_pages.*",
         "capell-marketplace::marketplace.capabilities.*",
         "capell-marketplace::marketplace.categories.*",

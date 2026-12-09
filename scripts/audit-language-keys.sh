@@ -122,6 +122,14 @@ function auditFiles(string $rootPath): array
     return $files;
 }
 
+/**
+ * The Core translations are registered under both `capell-core` and the bare `capell` namespace.
+ */
+function canonicalKey(string $key): string
+{
+    return str_starts_with($key, 'capell::') ? 'capell-core::' . substr($key, 8) : $key;
+}
+
 function relativePath(string $basePath, string $path): string
 {
     $realPath = realpath($path) ?: $path;
@@ -292,7 +300,7 @@ function usedTranslations(string $basePath, array $rootPaths, array $definitions
   | Lang::(?:get|choice|has)\s*\(
   | @lang\s*\(
   | @choice\s*\(
-)\s*(?<quote>['"])(?<key>capell-[a-z0-9-]+::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)\k<quote>~x
+)\s*(?<quote>['"])(?<key>capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)\k<quote>~x
 REGEX;
     // The lookahead must reject only a complete quoted key (closing quote directly
     // after the key), so prefix-concatenation calls like __('capell-x::group.a.' . $value)
@@ -305,7 +313,7 @@ REGEX;
   | Lang::(?:get|choice|has)\s*\(
   | @lang\s*\(
   | @choice\s*\(
-)\s*(?!(['"])capell-[a-z0-9-]+::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\1)~x
+)\s*(?!(['"])capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\1)~x
 REGEX;
 
     $scans = [];
@@ -326,7 +334,7 @@ REGEX;
 
             $contents = file_get_contents($file);
 
-            if ($contents === false || ! str_contains($contents, 'capell-')) {
+            if ($contents === false || ! str_contains($contents, 'capell')) {
                 continue;
             }
 
@@ -334,21 +342,21 @@ REGEX;
 
             // A key counts as used when it appears anywhere as a plain quoted string
             // (enum returns, config arrays, helpers), not only inside __() or trans().
-            if (preg_match_all('~[\'"](capell-[a-z0-9-]+::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)[\'"]~', $contents, $plainMatches) > 0) {
+            if (preg_match_all('~[\'"](capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)[\'"]~', $contents, $plainMatches) > 0) {
                 foreach ($plainMatches[1] as $plainKey) {
                     if ($external) {
-                        $plainExternal[$plainKey] = true;
+                        $plainExternal[canonicalKey($plainKey)] = true;
                     } else {
-                        $plainCore[$plainKey] = true;
+                        $plainCore[canonicalKey($plainKey)] = true;
                     }
                 }
             }
 
             // Keys built at runtime: a quoted prefix ending in a dot ('pkg::group.' . $x),
             // an interpolated key ("pkg::group.{$x}") or an sprintf template ('pkg::group.%s').
-            if (preg_match_all('~[\'"](capell-[a-z0-9-]+::[A-Za-z0-9_.-]*?)(\.[\'"]|%s|\{\$|\$)([A-Za-z0-9_.-]*)~', $contents, $familyMatches, PREG_SET_ORDER) > 0) {
+            if (preg_match_all('~[\'"](capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_.-]*?)(\.[\'"]|%s|\{\$|\$)([A-Za-z0-9_.-]*)~', $contents, $familyMatches, PREG_SET_ORDER) > 0) {
                 foreach ($familyMatches as $familyMatch) {
-                    $prefix = $familyMatch[1] . (str_starts_with($familyMatch[2], '.') ? '.' : '');
+                    $prefix = canonicalKey($familyMatch[1]) . (str_starts_with($familyMatch[2], '.') ? '.' : '');
                     $suffix = $familyMatch[2] === '%s' ? $familyMatch[3] : '';
                     $plainFamilies[] = [$prefix, $suffix, $external];
                 }
@@ -360,22 +368,23 @@ REGEX;
 
             if (preg_match_all($callPattern, $contents, $matches, PREG_SET_ORDER)) {
                 foreach ($matches as $match) {
-                    $static[$match['key']][] = $relativePath;
+                    $static[canonicalKey($match['key'])][] = $relativePath;
                 }
             }
 
             foreach (dynamicTranslationCallSpans($contents, $dynamicPattern) as $callSpan) {
                 $expression = $callSpan['text'];
 
-                if (str_contains($expression, 'capell-')) {
+                if (str_contains($expression, 'capell')) {
                     $family = null;
                     $validated = false;
 
-                    if (preg_match('/[\'"](?<template>capell-[a-z0-9-]+::[A-Za-z0-9_.-]*%s[A-Za-z0-9_.-]*)[\'"]/', $expression, $familyMatch) === 1) {
+                    if (preg_match('/[\'"](?<template>capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_.-]*%s[A-Za-z0-9_.-]*)[\'"]/', $expression, $familyMatch) === 1) {
                         [$prefix, $suffix] = explode('%s', $familyMatch['template'], 2);
+                        $prefix = canonicalKey($prefix);
                         $family = $prefix . '*' . $suffix;
-                    } elseif (preg_match('/[\'"](?<prefix>capell-[a-z0-9-]+::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.)[\'"]\s*\./', $expression, $familyMatch) === 1) {
-                        $prefix = $familyMatch['prefix'];
+                    } elseif (preg_match('/[\'"](?<prefix>capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.)[\'"]\s*\./', $expression, $familyMatch) === 1) {
+                        $prefix = canonicalKey($familyMatch['prefix']);
                         $suffix = '';
                         $family = $prefix . '*';
                     }
@@ -397,11 +406,11 @@ REGEX;
                     }
 
                     $literalKeys = [];
-                    if (preg_match_all('/[\'"](?<key>capell-[a-z0-9-]+::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)[\'"]/', $expression, $literalMatches) > 0) {
+                    if (preg_match_all('/[\'"](?<key>capell(?:-[a-z0-9-]+)?::[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)[\'"]/', $expression, $literalMatches) > 0) {
                         $literalKeys = array_values(array_unique($literalMatches['key']));
 
                         foreach ($literalKeys as $literalKey) {
-                            $static[$literalKey][] = $relativePath;
+                            $static[canonicalKey($literalKey)][] = $relativePath;
                         }
                     }
 

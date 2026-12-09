@@ -13,6 +13,7 @@ function runLanguageKeyAudit(): array
     $base = sys_get_temp_dir() . '/capell-lang-audit-' . bin2hex(random_bytes(4));
     File::ensureDirectoryExists($base . '/packages/demo/resources/lang/en');
     File::ensureDirectoryExists($base . '/packages/demo/src');
+    File::ensureDirectoryExists($base . '/packages/core/resources/lang/en');
     File::ensureDirectoryExists($base . '/external/src');
 
     File::put($base . '/packages/demo/resources/lang/en/g.php', <<<'PHP'
@@ -29,6 +30,15 @@ function runLanguageKeyAudit(): array
         ];
         PHP);
 
+    File::put($base . '/packages/core/resources/lang/en/h.php', <<<'PHP'
+        <?php
+
+        return [
+            'bare' => 'Used as capell::h.bare',
+            'bare_dead' => 'Nothing uses this',
+        ];
+        PHP);
+
     File::put($base . '/packages/demo/src/Uses.php', <<<'PHP'
         <?php
 
@@ -37,6 +47,7 @@ function runLanguageKeyAudit(): array
         $c = __('capell-demo::g.fam.' . $key);
         $d = __("capell-demo::g.interp.{$key}");
         $e = sprintf('capell-demo::g.tpl.%s.label', $key);
+        $f = __('capell::h.bare');
         PHP);
 
     File::put($base . '/external/src/Uses.php', <<<'PHP'
@@ -65,6 +76,6 @@ function runLanguageKeyAudit(): array
 it('counts plain strings, runtime-built prefixes and other checkouts as using a key, so only dead keys are reported unused', function (): void {
     $report = runLanguageKeyAudit();
 
-    expect($report['unused'])->toBe(['capell-demo::g.dead'])
+    expect($report['unused'])->toBe(['capell-core::h.bare_dead', 'capell-demo::g.dead'])
         ->and($report['external_only'])->toBe(['capell-demo::g.ext']);
 });

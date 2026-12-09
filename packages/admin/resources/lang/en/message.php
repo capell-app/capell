@@ -83,6 +83,8 @@ return [
     'extension_installed' => ':extension installed',
     'extension_installed_body' => 'The extension is installed in Capell and ready to configure.',
     'extension_install_failed' => 'Installation for :extension needs attention.',
+    'extension_permissions_sync_failed' => 'The admin permissions for :extension could not be created',
+    'extension_permissions_sync_failed_body' => 'Its screens stay refused until someone runs :command on the server.',
     'extension_deleted' => ':extension is being removed',
     'extension_deleted_body' => 'Capell has removed the local extension record and Composer package. Reinstall it from Marketplace or Composer if you need it again.',
     'extension_uninstalled' => ':extension uninstalled',

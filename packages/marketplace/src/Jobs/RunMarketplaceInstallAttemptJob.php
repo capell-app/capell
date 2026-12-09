@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Jobs;
 
 use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Theme;
 use Capell\Marketplace\Actions\ApplyRequestedThemeActivationAction;
@@ -133,6 +134,21 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
             report($throwable);
             $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_theme_activation_failed', MarketplaceInstallFailureStage::Notification, [
                 'reason' => $throwable->getMessage(),
+            ]);
+        }
+
+        try {
+            $permissionsSynced = SyncAdminPermissionsAfterExtensionInstallAction::run();
+        } catch (Throwable $throwable) {
+            report($throwable);
+            $permissionsSynced = false;
+        }
+
+        if ($permissionsSynced) {
+            $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_permissions_synced', MarketplaceInstallFailureStage::Notification);
+        } else {
+            $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_permissions_sync_failed', MarketplaceInstallFailureStage::Notification, [
+                'command' => SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND,
             ]);
         }
 
