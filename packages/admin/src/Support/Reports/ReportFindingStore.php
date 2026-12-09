@@ -9,6 +9,7 @@ use Capell\Admin\Enums\Reports\ReportFindingCategory;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\TableName;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use JsonException;
@@ -26,6 +27,11 @@ final class ReportFindingStore
     public static function table(): string
     {
         return TableName::resolve('capell_admin_report_findings');
+    }
+
+    public static function slicesTable(): string
+    {
+        return TableName::resolve('capell_admin_report_finding_slices');
     }
 
     /**
@@ -56,7 +62,7 @@ final class ReportFindingStore
             'updated_at' => $now,
         ], $findings, array_keys($findings));
 
-        DB::transaction(function () use ($category, $siteId, $rows): void {
+        DB::transaction(function () use ($category, $siteId, $rows, $now): void {
             DB::table(self::table())
                 ->where('category', $category->value)
                 ->when($siteId === null, fn ($query) => $query->whereNull('site_id'), fn ($query) => $query->where('site_id', $siteId))
@@ -65,7 +71,53 @@ final class ReportFindingStore
             foreach (array_chunk($rows, 200) as $chunk) {
                 DB::table(self::table())->insert($chunk);
             }
+
+            DB::table(self::slicesTable())
+                ->where('category', $category->value)
+                ->when($siteId === null, fn ($query) => $query->whereNull('site_id'), fn ($query) => $query->where('site_id', $siteId))
+                ->delete();
+            DB::table(self::slicesTable())->insert([
+                'site_id' => $siteId,
+                'category' => $category->value,
+                'refreshed_at' => $now,
+            ]);
         });
+    }
+
+    /**
+     * When a slice was last replaced, or null if its report has never filled it. An empty slice still has a time.
+     */
+    public function refreshedAt(ReportFindingCategory $category, ?int $siteId = null): ?CarbonImmutable
+    {
+        if (! $this->usable()) {
+            return null;
+        }
+
+        $raw = DB::table(self::slicesTable())
+            ->where('category', $category->value)
+            ->when($siteId === null, fn ($query) => $query->whereNull('site_id'), fn ($query) => $query->where('site_id', $siteId))
+            ->max('refreshed_at');
+
+        return is_string($raw) ? CarbonImmutable::parse($raw) : null;
+    }
+
+    /**
+     * The oldest refresh among the slices of these sites (null means every site), so a tile can say how stale
+     * the least fresh data it shows is. Null when no slice has been filled.
+     *
+     * @param  list<int>|null  $siteIds
+     */
+    public function oldestRefresh(?array $siteIds = null): ?CarbonImmutable
+    {
+        if (! $this->usable()) {
+            return null;
+        }
+
+        $raw = DB::table(self::slicesTable())
+            ->when($siteIds !== null, fn ($query) => $query->where(fn ($inner) => $inner->whereIn('site_id', $siteIds)->orWhereNull('site_id')))
+            ->min('refreshed_at');
+
+        return is_string($raw) ? CarbonImmutable::parse($raw) : null;
     }
 
     /**
@@ -151,7 +203,7 @@ final class ReportFindingStore
     private function usable(): bool
     {
         try {
-            return $this->schema->hasTable(self::table());
+            return $this->schema->hasTable(self::table()) && $this->schema->hasTable(self::slicesTable());
         } catch (Throwable) {
             return false;
         }

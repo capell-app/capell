@@ -52,14 +52,6 @@
             "6a7fbf1e8902dbc5aa363cd28820df9290357b5a5100c1bb672458fff9766cfd"
         ]
     },
-    "create_capell_admin_report_findings_table": {
-        "names": [
-            "2026_12_09_000001_create_capell_admin_report_findings_table"
-        ],
-        "sha256": [
-            "ea442b7f9bc3b53537a83ceaea5f2f7b4174a3553d6ceaf470ae62460d9055b0"
-        ]
-    },
     "create_capell_admin_user_preferences_table": {
         "names": [
             "2026_12_08_000001_create_capell_admin_user_preferences_table"

@@ -12,13 +12,36 @@ return new class extends Migration
     public function up(): void
     {
         $table = TableName::resolve('capell_admin_report_findings');
-
-        if (Schema::hasTable($table)) {
-            return;
-        }
+        $slices = TableName::resolve('capell_admin_report_finding_slices');
 
         // One shared store for what the admin reports find. Each report owns a category (a slice) and
         // replaces it whenever it is built, so the Needs attention tile can read every slice in one query.
+        if (! Schema::hasTable($table)) {
+            $this->createFindings($table);
+        }
+
+        // One row per category and site recording when that slice was last replaced, so an empty slice
+        // (nothing found) still says how fresh it is.
+        if (! Schema::hasTable($slices)) {
+            Schema::create($slices, function (Blueprint $table): void {
+                $table->id();
+                $table->unsignedBigInteger('site_id')->nullable();
+                $table->string('category', 60);
+                $table->timestamp('refreshed_at');
+
+                $table->index(['category', 'site_id']);
+            });
+        }
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists(TableName::resolve('capell_admin_report_finding_slices'));
+        Schema::dropIfExists(TableName::resolve('capell_admin_report_findings'));
+    }
+
+    private function createFindings(string $table): void
+    {
         Schema::create($table, function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('site_id')->nullable()->index();
@@ -34,13 +57,8 @@ return new class extends Migration
             $table->json('evidence')->nullable();
             $table->timestamps();
 
-            $table->index(['category', 'site_id']);
+            $table->index(['category', 'site_id', 'severity']);
             $table->index(['severity', 'id']);
         });
-    }
-
-    public function down(): void
-    {
-        Schema::dropIfExists(TableName::resolve('capell_admin_report_findings'));
     }
 };
