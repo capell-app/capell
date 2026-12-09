@@ -139,6 +139,7 @@ use Capell\Core\Listeners\FailHealthRouteWhenPackageCacheIsStale;
 use Capell\Core\Listeners\PageTranslationCreatingListener;
 use Capell\Core\Listeners\PageTranslationDeletedListener;
 use Capell\Core\Listeners\PageTranslationSavedListener;
+use Capell\Core\Listeners\PageTranslationSavingListener;
 use Capell\Core\Listeners\RebuildContentGraphOnPageRollbackSubscriber;
 use Capell\Core\Listeners\RebuildPackageCacheAfterPackageDiscovery;
 use Capell\Core\Listeners\RecordFirstSignIn;
@@ -1567,6 +1568,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
     private function registerTranslationEvents(): self
     {
         Event::listen('eloquent.creating: ' . Translation::class, PageTranslationCreatingListener::class);
+        Event::listen('eloquent.saving: ' . Translation::class, PageTranslationSavingListener::class);
         Event::listen('eloquent.saved: ' . Translation::class, PageTranslationSavedListener::class);
         Event::listen('eloquent.deleted: ' . Translation::class, PageTranslationDeletedListener::class);
         Event::listen('eloquent.deleted: ' . Translation::class, [ReindexPropertyReferencesOnCascadeListener::class, 'translationDeleted']);

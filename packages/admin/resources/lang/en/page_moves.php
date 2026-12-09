@@ -14,5 +14,6 @@ return [
         'cycle' => 'the parent is this page or one of its descendants',
         'unauthorized' => 'you cannot update this page',
         'target_parent_denied' => 'you cannot update the chosen parent',
+        'needs_review' => 'visitors see this page and moving it changes its web addresses, which needs review',
     ],
 ];

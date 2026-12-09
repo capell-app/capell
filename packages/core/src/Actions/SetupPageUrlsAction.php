@@ -10,7 +10,10 @@ use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -34,34 +37,42 @@ class SetupPageUrlsAction
     {
         $updateDescendants = $updateDescendants && $page::hasPageHierarchy();
 
-        $page->load($this->getRelations());
+        // The rewrite is the one place every address change passes through, so it is also where a change
+        // someone may not make without review is refused and rolled back (see PageReviewGuard).
+        [$urlChanges, $descendantUrlChanges] = $page->getConnection()->transaction(function () use ($page, $updateDescendants): array {
+            $page->load($this->getRelations());
 
-        $previousUrls = $this->captureUrls($page, $updateDescendants);
+            $previousUrls = $this->captureUrls($page, $updateDescendants);
 
-        $this->updateTranslations($page, $page->site);
+            $this->updateTranslations($page, $page->site);
 
-        if ($updateDescendants) {
-            $this->updateDescendantsUrls($page, $page->site);
-        }
+            if ($updateDescendants) {
+                $this->updateDescendantsUrls($page, $page->site);
+            }
 
-        $currentUrls = $this->captureUrls($page, $updateDescendants);
-        $pageId = (int) $page->getKey();
-        $urlChanges = $this->diffUrls($previousUrls[$pageId] ?? [], $currentUrls[$pageId] ?? []);
-        $descendantUrlChanges = [];
+            $currentUrls = $this->captureUrls($page, $updateDescendants);
+            $pageId = (int) $page->getKey();
+            $urlChanges = $this->diffUrls($previousUrls[$pageId] ?? [], $currentUrls[$pageId] ?? []);
+            $descendantUrlChanges = [];
 
-        if ($updateDescendants) {
-            foreach ($previousUrls as $descendantId => $urls) {
-                if ($descendantId === $pageId) {
-                    continue;
-                }
+            if ($updateDescendants) {
+                foreach ($previousUrls as $descendantId => $urls) {
+                    if ($descendantId === $pageId) {
+                        continue;
+                    }
 
-                $changes = $this->diffUrls($urls, $currentUrls[$descendantId] ?? []);
+                    $changes = $this->diffUrls($urls, $currentUrls[$descendantId] ?? []);
 
-                if ($changes !== []) {
-                    $descendantUrlChanges[$descendantId] = $changes;
+                    if ($changes !== []) {
+                        $descendantUrlChanges[$descendantId] = $changes;
+                    }
                 }
             }
-        }
+
+            $this->refuseUnreviewedRewrites($page, $urlChanges, $descendantUrlChanges);
+
+            return [$urlChanges, $descendantUrlChanges];
+        });
 
         if ($urlChanges !== [] || $descendantUrlChanges !== []) {
             event(new PageUrlsRewritten(
@@ -70,6 +81,36 @@ class SetupPageUrlsAction
                 descendantUrlChanges: $descendantUrlChanges,
                 automaticRedirectsAllowed: $automaticRedirectsAllowed ?? $this->rewriteContext->automaticRedirectsAllowed(),
             ));
+        }
+    }
+
+    /**
+     * Throws, so the rewrite rolls back, when the signed-in person's changes need review for any page whose
+     * address this rewrite changed.
+     *
+     * @param  array<int, array{old: string, new: string}>  $urlChanges
+     * @param  array<int, array<int, array{old: string, new: string}>>  $descendantUrlChanges
+     */
+    private function refuseUnreviewedRewrites(Model $page, array $urlChanges, array $descendantUrlChanges): void
+    {
+        $actor = auth()->user();
+
+        if (! $actor instanceof Authenticatable || PageReviewGuard::handler() === null) {
+            return;
+        }
+
+        $needsReview = $urlChanges !== [] && PageReviewGuard::requiresReview($actor, $page);
+
+        if (! $needsReview && $descendantUrlChanges !== []) {
+            $needsReview = $page->newQuery()
+                ->with(['blueprint', 'site'])
+                ->whereKey(array_keys($descendantUrlChanges))
+                ->get()
+                ->contains(fn (Model $descendant): bool => PageReviewGuard::requiresReview($actor, $descendant));
+        }
+
+        if ($needsReview) {
+            throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
         }
     }
 

@@ -13,6 +13,7 @@ use Capell\Core\EventSourcing\Exceptions\RollbackBlocked;
 use Capell\Core\EventSourcing\Rollback\Support\StateDiffer;
 use Capell\Core\Exceptions\PageUrlCollisionException;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
@@ -63,6 +64,12 @@ final class RollbackService
         $aggregateClass = $model->eventSourcedAggregate();
         $uuid = $model->aggregateUuid();
         $targetState = $preview->targetState;
+
+        if ($model instanceof Page && PageReviewGuard::restoreNeedsReview(auth()->user(), $model, $targetState)) {
+            throw new RollbackBlocked([
+                RollbackIssueData::blocking('needs_review', (string) __('capell::message.page_change_needs_review'), 'attributes'),
+            ]);
+        }
 
         try {
             DB::transaction(function () use ($model, $aggregateClass, $uuid, $toVersion, $targetState): void {

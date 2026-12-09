@@ -92,4 +92,5 @@ return [
     'site_spec_plan_summary' => 'Plan: :created to create, :updated to update, :skipped unchanged. Nothing was written.',
     'site_spec_site_not_found' => 'No site with the ID :id was found.',
     'page_review_not_allowed' => 'You cannot do this to the page. Ask someone who can publish it.',
+    'page_change_needs_review' => 'Visitors see this page, or a page beneath it, so this change needs review. Ask someone who can publish it.',
 ];

@@ -67,12 +67,12 @@ final readonly class AgentPageTermsWriteTool implements AgentAdminTool
             'term_ids.*' => ['integer', 'min:1'],
         ])->validate();
 
-        $this->authorization->page($invocation, 'update');
+        $this->authorization->pageForWrite($invocation);
     }
 
     public function preview(AgentAdminToolInvocationData $invocation): AgentAdminToolResultData
     {
-        $page = $this->authorization->page($invocation, 'update');
+        $page = $this->authorization->pageForWrite($invocation);
         $current = $this->termIds($invocation, $page);
         $proposed = $this->proposedTermIds($invocation);
 
@@ -90,7 +90,7 @@ final readonly class AgentPageTermsWriteTool implements AgentAdminTool
 
     public function execute(AgentAdminToolInvocationData $invocation): AgentAdminToolResultData
     {
-        $page = $this->authorization->page($invocation, 'update');
+        $page = $this->authorization->pageForWrite($invocation);
         $termIds = $this->proposedTermIds($invocation);
 
         AssignPageTermsAction::run($page, $termIds);
