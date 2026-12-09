@@ -65,6 +65,13 @@ class SyncCapellPermissionsAction
 
         EnsureCapellPermissionsAction::run();
 
+        // An extension install creates records and the super admin grant above, and leaves every other role as it is.
+        if ($mode === PermissionSyncMode::Extension) {
+            resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+            return;
+        }
+
         if ($mode === PermissionSyncMode::Install) {
             SeedDefaultRolesAction::run();
         }

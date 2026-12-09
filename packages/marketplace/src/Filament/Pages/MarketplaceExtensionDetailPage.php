@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\Marketplace\ExtensionLicenceDecisionData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\ExtensionLicenceStatus;
@@ -651,6 +652,7 @@ final class MarketplaceExtensionDetailPage extends Page
 
         try {
             InstallPackageAction::run($package);
+            SyncAdminPermissionsAfterExtensionInstallAction::run();
             PrepareInstalledExtensionReloadAction::run();
         } catch (Throwable $throwable) {
             report($throwable);

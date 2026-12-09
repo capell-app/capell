@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Marketplace\Jobs;
 
 use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Theme;
 use Capell\Marketplace\Actions\ApplyRequestedThemeActivationAction;
@@ -100,6 +101,7 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
 
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Info, 'timeline_lifecycle_started', MarketplaceInstallFailureStage::Lifecycle);
         InstallPackageAction::run($package, [], null, false);
+        SyncAdminPermissionsAfterExtensionInstallAction::run();
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_lifecycle_completed', MarketplaceInstallFailureStage::Lifecycle);
         PersistMarketplaceActivationAction::run($attempt);
     }

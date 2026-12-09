@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionRecord;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\PackageData;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -42,6 +43,7 @@ final class InstallExtensionAction
 
                 try {
                     InstallPackageAction::run($package);
+                    SyncAdminPermissionsAfterExtensionInstallAction::run();
                     PrepareInstalledExtensionReloadAction::run();
                 } catch (Throwable $throwable) {
                     Notification::make('extension-install-failed')

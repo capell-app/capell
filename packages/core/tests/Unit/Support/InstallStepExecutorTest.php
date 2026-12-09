@@ -631,6 +631,11 @@ it('reloads package runtime providers before final install permission sync', fun
             );
             SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
         }
+
+        public function syncForExtension(): void
+        {
+            SyncCapellPermissionsAction::run(PermissionSyncMode::Extension);
+        }
     });
 
     $lines = [];
