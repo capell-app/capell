@@ -6,7 +6,8 @@ namespace Capell\Admin\Actions\Pages;
 
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use Lorisleiva\Actions\Concerns\AsAction;
+use Lorisleiva\Actions\Concerns\AsFake;
+use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
  * The name editors see for whoever holds a content lock: their name, else their email, else
@@ -14,7 +15,8 @@ use Lorisleiva\Actions\Concerns\AsAction;
  */
 final class ResolveContentLockHolderNameAction
 {
-    use AsAction;
+    use AsFake;
+    use AsObject;
 
     public function handle(?Authenticatable $user): string
     {
