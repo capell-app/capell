@@ -28,6 +28,10 @@ final class ReportsPage extends Page
 
     protected static ?string $slug = 'reports';
 
+    // Declared here, not inherited, so registering a plain extension page (which silences Filament's
+    // shared flag to hide itself) cannot take this page out of the sidebar.
+    protected static bool $shouldRegisterNavigation = true;
+
     protected static ?int $navigationSort = 20;
 
     #[Override]

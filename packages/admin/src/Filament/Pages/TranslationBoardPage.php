@@ -40,6 +40,10 @@ final class TranslationBoardPage extends Page
 
     protected static ?string $slug = 'translations';
 
+    // Declared here, not inherited, so registering a plain extension page (which silences Filament's
+    // shared flag to hide itself) cannot take this page out of the sidebar.
+    protected static bool $shouldRegisterNavigation = true;
+
     protected static ?int $navigationSort = -70;
 
     protected string $view = 'capell-admin::filament.pages.translation-board';

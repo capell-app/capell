@@ -18,7 +18,11 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\Extensions\Tables\Actions\FixMissingTablesAction;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\Reports\ReportsPage;
+use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
+use Capell\Admin\Filament\Pages\SiteAdminMetricsPage;
+use Capell\Admin\Filament\Pages\TranslationBoardPage;
 use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionActionsFilamentWidget;
@@ -2050,17 +2054,18 @@ it('keeps the extensions hub free of sub navigation and moves sibling extension 
 });
 
 it('does not suppress core page navigation when registering extension pages', function (): void {
-    try {
-        CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
+    test()->actingAsAdmin();
 
-        expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse()
-            ->and(CapellDashboard::shouldRegisterNavigation())->toBeTrue()
-            ->and(ExtensionsPage::shouldRegisterNavigation())->toBeTrue();
-    } finally {
-        // The plain page inherits Filament's flag, so silencing it silenced that shared flag for the rest of the
-        // process; put it back so later tests in this worker still see pages such as Reports in the sidebar.
-        new ReflectionProperty(PlainRegisteredExtensionPage::class, 'shouldRegisterNavigation')->setValue(null, true);
-    }
+    CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
+
+    // The plain page inherits Filament's flag, so hiding it silences that shared flag; core pages declare their own.
+    expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse()
+        ->and(CapellDashboard::shouldRegisterNavigation())->toBeTrue()
+        ->and(ExtensionsPage::shouldRegisterNavigation())->toBeTrue()
+        ->and(ReportsPage::shouldRegisterNavigation())->toBeTrue()
+        ->and(SecurityPage::shouldRegisterNavigation())->toBeTrue()
+        ->and(SiteAdminMetricsPage::shouldRegisterNavigation())->toBeTrue()
+        ->and(TranslationBoardPage::shouldRegisterNavigation())->toBeTrue();
 });
 
 it('keeps every registered extension page for a package', function (): void {

@@ -27,7 +27,6 @@ use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
-use Capell\Admin\Filament\Pages\AbstractExtensionPage;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Providers\AdminServiceProvider;
@@ -660,12 +659,8 @@ class CapellAdminManager
     private function suppressExtensionPageNativeNavigation(string $page): void
     {
         // A cluster is the parent of its resources' navigation. Silencing it, when it does not
-        // redeclare the flag, would also silence the shared flag of every other page. An
-        // AbstractExtensionPage already hides itself through shouldRegisterNavigation() and
-        // inherits Filament's flag, so writing it would take Reports and every other page that
-        // shares the flag out of the sidebar.
+        // redeclare the flag, would also silence the shared flag of every other page.
         if ($page === ExtensionsPage::class
-            || is_subclass_of($page, AbstractExtensionPage::class)
             || is_subclass_of($page, Cluster::class)
             || is_subclass_of($page, SiteHealthSubpage::class)
             || isset($this->suppressedExtensionPageNavigation[$page])) {
