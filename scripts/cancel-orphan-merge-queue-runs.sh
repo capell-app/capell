@@ -19,16 +19,8 @@ queue_branch="${MERGE_QUEUE_BRANCH:-main}"
 settle="${CANCEL_SETTLE_SECONDS:-15}"
 remote="${REMOTE_URL:-https://github.com/${repo}.git}"
 
-# Without the live queue we cannot tell a live group from a dead one, so cancel nothing.
-# shellcheck disable=SC2016 # $owner, $name and $branch are GraphQL variables, not shell ones.
-if ! live_prs="$(gh api graphql \
-    -f query='query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: 100) { nodes { pullRequest { number } } } } } }' \
-    -F owner="${repo%%/*}" -F name="${repo#*/}" -F branch="$queue_branch" \
-    --jq '.data.repository.mergeQueue.entries.nodes[].pullRequest.number')"; then
-    echo "::warning::Could not read the merge queue; no run was cancelled."
-    exit 0
-fi
-
+# List the runs before reading the queue: a group created after the queue was read would otherwise be
+# listed but not known to be live, and cancelled.
 runs=""
 for status in queued in_progress waiting pending requested; do
     if ! found="$(gh api "repos/${repo}/actions/runs?event=merge_group&status=${status}&per_page=100" --paginate \
@@ -38,6 +30,23 @@ for status in queued in_progress waiting pending requested; do
     fi
     runs+="${found}"$'\n'
 done
+
+# Without the live queue we cannot tell a live group from a dead one, so cancel nothing.
+# shellcheck disable=SC2016 # $owner, $name and $branch are GraphQL variables, not shell ones.
+if ! live_prs="$(gh api graphql \
+    -f query='query($owner: String!, $name: String!, $branch: String!) { repository(owner: $owner, name: $name) { mergeQueue(branch: $branch) { entries(first: 100) { totalCount nodes { pullRequest { number } } } } } }' \
+    -F owner="${repo%%/*}" -F name="${repo#*/}" -F branch="$queue_branch" \
+    --jq '.data.repository.mergeQueue.entries | .totalCount, .nodes[].pullRequest.number')"; then
+    echo "::warning::Could not read the merge queue; no run was cancelled."
+    exit 0
+fi
+# The first line is the queue's size. A queue longer than one page would hide live pull requests.
+total="$(head -n 1 <<<"$live_prs")"
+live_prs="$(tail -n +2 <<<"$live_prs")"
+if ! [[ "$total" =~ ^[0-9]+$ ]] || [ "$total" -gt 100 ]; then
+    echo "::warning::The merge queue holds ${total} entries, more than one page of 100; no run was cancelled."
+    exit 0
+fi
 
 cancelled=0
 kept=0

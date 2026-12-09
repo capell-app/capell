@@ -18,7 +18,8 @@ it('cancels merge-queue runs whose group left the queue and keeps the live group
 
     expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
         ->and($process->getOutput())->toContain('PASS: dead and stale groups are cancelled')
-        ->and($process->getOutput())->toContain('PASS: nothing is cancelled when the merge queue cannot be read');
+        ->and($process->getOutput())->toContain('PASS: nothing is cancelled when the merge queue cannot be read')
+        ->and($process->getOutput())->toContain('PASS: nothing is cancelled when the merge queue is longer than one page');
 });
 
 it('runs the orphan cleanup as its own merge-group job that can cancel runs', function (): void {

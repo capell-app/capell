@@ -17,7 +17,13 @@ cat > "$scratch/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 log="$STUB_DIR/calls"
 case "$*" in
-    *graphql*) [ -e "$STUB_DIR/graphql-fails" ] && exit 1; printf '1748\n1744\n' ;;
+    *graphql*)
+        [ -e "$STUB_DIR/graphql-fails" ] && exit 1
+        touch "$STUB_DIR/queue-read"
+        if [ -e "$STUB_DIR/queue-big" ]; then printf '101\n1748\n'; else printf '2\n1748\n1744\n'; fi ;;
+    *"status=waiting"*)
+        # #1760 joins the queue (and starts run 905) only after the queue was read.
+        if [ -e "$STUB_DIR/queue-read" ]; then printf '905 gh-readonly-queue/main/pr-1760-new\n'; fi ;;
     *"status=queued"*) printf '900 gh-readonly-queue/main/pr-1750-aaa\n901 gh-readonly-queue/main/pr-1311-bbb\n' ;;
     *"status=in_progress"*) printf '902 gh-readonly-queue/main/pr-1748-ccc\n903 gh-readonly-queue/main/pr-1750-ddd\n904 gh-readonly-queue/main/pr-1744-old\n901 gh-readonly-queue/main/pr-1311-bbb\n' ;;
     *"status="*) ;;
@@ -58,3 +64,10 @@ output="$(run)"
 [ ! -e "$scratch/calls" ] || { echo "FAIL: cancelled runs without reading the queue: $(cat "$scratch/calls")" >&2; exit 1; }
 grep -q 'Could not read the merge queue' <<<"$output" || { echo "FAIL: no warning: $output" >&2; exit 1; }
 echo 'PASS: nothing is cancelled when the merge queue cannot be read'
+
+rm -f "$scratch/calls" "$scratch/graphql-fails" "$scratch/queue-read"
+touch "$scratch/queue-big"
+output="$(run)"
+[ ! -e "$scratch/calls" ] || { echo "FAIL: cancelled runs although the queue is longer than one page: $(cat "$scratch/calls")" >&2; exit 1; }
+grep -q 'more than one page' <<<"$output" || { echo "FAIL: no warning: $output" >&2; exit 1; }
+echo 'PASS: nothing is cancelled when the merge queue is longer than one page'
