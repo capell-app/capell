@@ -75,6 +75,16 @@ repos:
         pass_filenames: false
         require_serial: true
         stages: [pre-commit]
+      # CI's Content guards and PHP Quality run this check: a new custom Filament action without a screenshot
+      # manifest cover otherwise first fails after the push (2026-12-09: #1722). Under a second.
+      - id: filament-action-screenshots
+        name: Custom Filament actions have screenshot manifest cover
+        entry: node scripts/check-filament-action-screenshots.js
+        language: system
+        files: ^packages/[^/]+/src/.+\.php$|(^|/)docs/screenshots\.json$
+        pass_filenames: false
+        require_serial: true
+        stages: [pre-commit]
       - id: pre-push-phpstan
         name: PHPStan over changed files before push
         entry: scripts/guards/pre-push-analysis.sh

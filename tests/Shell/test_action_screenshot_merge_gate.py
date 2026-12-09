@@ -107,5 +107,21 @@ class ActionScreenshotMergeGateTest(unittest.TestCase):
             self.assertIn(f'current:{UNCOVERED_PAGE} (ConnectMarketplaceAccountAction', uncovered.stderr)
 
 
+    def test_the_commit_hook_runs_the_action_screenshot_check_on_admin_sources_and_manifests(self):
+        # Core #1722 added an Open report action to ReportsPage; no local hook ran this check, so the gap
+        # first failed Content guards and PHP Quality after the push (2026-12-09).
+        config = (ROOT / '.pre-commit-config.yaml').read_text()
+        hook = re.search(r'- id: filament-action-screenshots\n((?:\s+\w[^\n]*\n)+)', config)
+        self.assertIsNotNone(hook, 'no commit hook runs the action screenshot check')
+        body = hook.group(1)
+        self.assertIn('scripts/check-filament-action-screenshots.js', body)
+        self.assertIn('pass_filenames: false', body)
+        self.assertIn('stages: [pre-commit]', body)
+        pattern = re.compile(re.search(r'files: ([^\n]+)', body).group(1).strip())
+        for path in ('packages/admin/src/Filament/Pages/Reports/ReportsPage.php', UNCOVERED_PAGE,
+                     'packages/admin/docs/screenshots.json', 'docs/screenshots.json'):
+            self.assertTrue(pattern.search(path), path)
+        self.assertFalse(pattern.search('packages/admin/tests/Feature/Reports/ReportsPageTest.php'))
+
 if __name__ == '__main__':
     unittest.main()
