@@ -108,7 +108,7 @@ it('registers built-in marketing studio widgets by default', function (): void {
         ->not->toContain(ListPagesFilamentWidget::class);
 });
 
-it('orders dashboard Filament widgets by their filament sort value', function (): void {
+it('pins only widgets that set a negative sort, then orders the rest by section and default order', function (): void {
     $widgets = CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main);
 
     expect($widgets)->toBe([
@@ -118,21 +118,21 @@ it('orders dashboard Filament widgets by their filament sort value', function ()
         AnalyticsRecentActivityFilamentWidget::class,
         CapellAccountFilamentWidget::class,
         CapellInfoFilamentWidget::class,
+        HostLoadAttentionFilamentWidget::class,
+        SecurityAttentionFilamentWidget::class,
         DashboardAlertsFilamentWidget::class,
-        DashboardApprovalsTable::class,
         DashboardKpisFilamentWidget::class,
-        DashboardRecentChangesTable::class,
         DashboardScheduledPublishingTable::class,
+        DashboardApprovalsTable::class,
+        DashboardRecentChangesTable::class,
         DashboardTopPagesTable::class,
         DashboardTrafficChart::class,
-        FirstRunChecklistFilamentWidget::class,
-        HostLoadAttentionFilamentWidget::class,
-        NeedsAttentionFilamentWidget::class,
-        SecurityAttentionFilamentWidget::class,
-        ApprovalsWidget::class,
-        PersonalDraftsWidget::class,
         ListPagesFilamentWidget::class,
         RecentActivityFilamentWidget::class,
+        FirstRunChecklistFilamentWidget::class,
+        NeedsAttentionFilamentWidget::class,
+        ApprovalsWidget::class,
+        PersonalDraftsWidget::class,
         SiteStatsOverviewFilamentWidget::class,
         MarketplaceCommercialWarningFilamentWidget::class,
         MarketplacePackageOperationsAlertFilamentWidget::class,
@@ -209,7 +209,7 @@ it('filters globally registered widgets through admin settings and callbacks', f
     ]);
 });
 
-it('falls back to filament sort values after pinned dashboard Filament widgets without admin order', function (): void {
+it('falls back to the default widget order after pinned dashboard Filament widgets without admin order', function (): void {
     $widgets = CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main);
 
     expect(array_slice($widgets, 0, 3))->toBe([
@@ -226,21 +226,21 @@ it('falls back to filament sort values after pinned dashboard Filament widgets w
             AnalyticsTrendFilamentWidget::class,
             AnalyticsInsightsFilamentWidget::class,
             AnalyticsRecentActivityFilamentWidget::class,
+            HostLoadAttentionFilamentWidget::class,
+            SecurityAttentionFilamentWidget::class,
             DashboardAlertsFilamentWidget::class,
-            DashboardApprovalsTable::class,
             DashboardKpisFilamentWidget::class,
-            DashboardRecentChangesTable::class,
             DashboardScheduledPublishingTable::class,
+            DashboardApprovalsTable::class,
+            DashboardRecentChangesTable::class,
             DashboardTopPagesTable::class,
             DashboardTrafficChart::class,
-            FirstRunChecklistFilamentWidget::class,
-            HostLoadAttentionFilamentWidget::class,
-            NeedsAttentionFilamentWidget::class,
-            SecurityAttentionFilamentWidget::class,
-            ApprovalsWidget::class,
-            PersonalDraftsWidget::class,
             ListPagesFilamentWidget::class,
             RecentActivityFilamentWidget::class,
+            FirstRunChecklistFilamentWidget::class,
+            NeedsAttentionFilamentWidget::class,
+            ApprovalsWidget::class,
+            PersonalDraftsWidget::class,
             SiteStatsOverviewFilamentWidget::class,
             MarketplaceCommercialWarningFilamentWidget::class,
             MarketplacePackageOperationsAlertFilamentWidget::class,

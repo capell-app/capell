@@ -8,6 +8,7 @@ use Capell\Admin\Enums\AdminFormActionPositionEnum;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\EditorEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Components\Forms\DashboardFilamentWidgetSettings;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Enums\ImageSourceType;
@@ -416,8 +417,9 @@ it('saves the dashboard order as Content, then Health, then Marketing', function
     $order = AdminSettings::instance()->refresh()->widget_order;
     $sectionOf = [];
 
-    foreach ($layout as $section => $items) {
-        foreach ($items as $item) {
+    // Pinned widgets keep their own place, so only the three section lists are ordered.
+    foreach (['content', 'health', 'marketing'] as $section) {
+        foreach ($layout[$section] as $item) {
             $sectionOf[$item['key']] = $section;
         }
     }
@@ -443,8 +445,8 @@ it('shows dashboard widgets in section order, keeping the order dragged within e
     $layout = array_map(array_values(...), Livewire::test(SettingsPage::class)->get('data.admin.widget_layout'));
     $sectionOf = [];
 
-    foreach ($layout as $section => $items) {
-        foreach ($items as $item) {
+    foreach (['content', 'health', 'marketing'] as $section) {
+        foreach ($layout[$section] as $item) {
             $sectionOf[$item['key']] = $section;
         }
     }
@@ -490,4 +492,31 @@ it('keeps the relative order of a saved order that interleaves sections, within 
     expect($order['recent_activity'])->toBeLessThan($order['list_pages'])
         ->and($order['list_pages'])->toBeLessThan($order['update_advisories'])
         ->and($order['update_advisories'])->toBeLessThan($order['site_stats_overview']);
+});
+
+it('lists pinned dashboard widgets as fixed at the top, not draggable, and keeps their place when saved', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+    $orderBefore = AdminSettings::instance()->widget_order['account'] ?? null;
+
+    $page = Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::form.dashboard_widgets_pinned'));
+    $layout = array_map(array_values(...), $page->get('data.admin.widget_layout'));
+    $pinnedList = collect($page->instance()->form->getFlatComponents(withHidden: true))
+        ->first(fn (mixed $component): bool => $component instanceof DashboardFilamentWidgetSettings && $component->getName() === 'pinned');
+
+    expect(array_column($layout['pinned'], 'key'))->toContain('account', 'analytics_overview')
+        ->and(array_column([...$layout['content'], ...$layout['health'], ...$layout['marketing']], 'key'))->not->toContain('account')
+        ->and($pinnedList)->toBeInstanceOf(DashboardFilamentWidgetSettings::class)
+        ->and($pinnedList?->isReorderable())->toBeFalse();
+
+    $layout['pinned'] = array_map(fn (array $item): array => [...$item, 'enabled' => $item['key'] !== 'account'], $layout['pinned']);
+    $page->fillForm(['admin' => ['widget_layout' => $layout]])->call('save')->assertHasNoFormErrors();
+
+    $saved = AdminSettings::instance()->refresh();
+
+    expect($saved->enabled_widgets['account'])->toBeFalse()
+        ->and($saved->widget_order['account'] ?? null)->toBe($orderBefore);
 });

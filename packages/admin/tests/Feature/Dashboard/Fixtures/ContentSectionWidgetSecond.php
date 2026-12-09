@@ -8,7 +8,7 @@ use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Filament\Widgets\Widget;
 
-/** A dashboard widget with a positive sort, so its saved order applies (a widget without one is pinned first). */
+/** A dashboard widget on Filament's default sort, which follows its saved order and section. */
 final class ContentSectionWidgetSecond extends Widget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
@@ -17,8 +17,6 @@ final class ContentSectionWidgetSecond extends Widget implements CapellFilamentW
     protected static array $rolesConfigKeys = ['super_admin'];
 
     protected static string $settingsKey = 'widget_content_second';
-
-    protected static ?int $sort = 10;
 
     /** @var view-string */
     protected string $view = 'capell-admin::widgets.stub';

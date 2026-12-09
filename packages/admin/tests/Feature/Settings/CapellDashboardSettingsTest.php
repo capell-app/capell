@@ -270,7 +270,7 @@ it('restores only recommended main dashboard choices in a reviewable layout', fu
     $before = $settings->enabled_widgets;
     $layout = RestoreMainDashboardLayoutAction::run();
     $widgets = collect($layout)->flatten(1);
-    expect(array_keys($layout))->toBe(['content', 'health', 'marketing'])
+    expect(array_keys($layout))->toBe(['pinned', 'content', 'health', 'marketing'])
         ->and(collect($layout['health'])->pluck('key')->all())->toContain('update_advisories')
         ->and($widgets->firstWhere('key', 'list_pages')['enabled'])->toBeTrue()
         ->and($widgets->pluck('key')->all())->not->toContain('extensions.stats')

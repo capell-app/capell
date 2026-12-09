@@ -420,10 +420,11 @@ Avoid using `setEnabledWidgets()` for new package dashboards. It stores legacy e
 
 Dashboard Filament widget order is resolved in this order:
 
-1. Widgets with negative Filament sort values stay pinned first.
-2. `AdminSettings::widget_order[$settingsKey]` wins when present.
-3. The widget's Filament sort value is used as the default.
-4. Class name order breaks ties.
+1. A widget pins itself first only by setting a negative `protected static ?int $sort` in its own class. Filament's default (`$sort` left null, read as -1) does not pin. Dashboard settings lists pinned widgets under "Fixed at the top", where they can be turned off but not moved.
+2. Unpinned widgets with a settings key group by section (Content, Health, Marketing).
+3. `AdminSettings::widget_order[$settingsKey]` wins when present, then `AdminSettings::defaultWidgetOrder()`.
+4. The widget's Filament sort value is used as the default.
+5. Class name order breaks ties.
 
 Dashboard settings shows one drag list per section, and the dashboard orders every unpinned widget that has a settings key by section first (Content, then Health, then Marketing), then by its saved order. A widget can move within its section but not ahead of an earlier section; an order saved before sections existed keeps its relative order inside each section.
 

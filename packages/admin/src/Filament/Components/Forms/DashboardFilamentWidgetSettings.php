@@ -18,10 +18,12 @@ use Illuminate\Support\Str;
 
 class DashboardFilamentWidgetSettings extends Repeater
 {
-    /** @var array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}>|Closure */
+    /** @var array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum, pinned?: bool}>|Closure */
     private array|Closure $widgets = [];
 
     private ?DashboardWidgetSectionEnum $section = null;
+
+    private bool $pinnedOnly = false;
 
     protected function setUp(): void
     {
@@ -100,11 +102,17 @@ class DashboardFilamentWidgetSettings extends Repeater
      * One drag list per section (Content, Health, Marketing), in tabs, saved
      * under widget_layout keyed by section. A section with no widgets is hidden.
      *
-     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}>|Closure  $widgets
+     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum, pinned?: bool}>|Closure  $widgets
      */
     public static function sections(array|Closure $widgets): Group
     {
         return Group::make([
+            self::make('pinned')
+                ->label(__('capell-admin::form.dashboard_widgets_pinned'))
+                ->hint(__('capell-admin::form.dashboard_widgets_pinned_helper'))
+                ->widgets($widgets)
+                ->pinned()
+                ->hidden(fn (): bool => self::countIn($widgets, null) === 0),
             Tabs::make('dashboard_widget_sections')
                 ->contained(false)
                 ->tabs(array_map(
@@ -125,6 +133,17 @@ class DashboardFilamentWidgetSettings extends Repeater
             ->columnSpanFull();
     }
 
+    /**
+     * Widgets pinned to the top of the dashboard: listed so they can be turned
+     * off, but not draggable, because their place does not change.
+     */
+    public function pinned(): static
+    {
+        $this->pinnedOnly = true;
+
+        return $this->reorderable(false);
+    }
+
     public function section(DashboardWidgetSectionEnum $section): static
     {
         $this->section = $section;
@@ -133,7 +152,7 @@ class DashboardFilamentWidgetSettings extends Repeater
     }
 
     /**
-     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum}>|Closure  $widgets
+     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: DashboardWidgetSectionEnum, pinned?: bool}>|Closure  $widgets
      */
     public function widgets(array|Closure $widgets): static
     {
@@ -143,7 +162,7 @@ class DashboardFilamentWidgetSettings extends Repeater
     }
 
     /**
-     * @return list<array{key: string, label: string, group: string, description: string|null, section: DashboardWidgetSectionEnum}>
+     * @return list<array{key: string, label: string, group: string, description: string|null, section: DashboardWidgetSectionEnum, pinned: bool}>
      */
     public function getWidgets(): array
     {
@@ -165,8 +184,13 @@ class DashboardFilamentWidgetSettings extends Repeater
                 'group' => $widget['group'],
                 'description' => is_string($widget['description'] ?? null) ? $widget['description'] : null,
                 'section' => DashboardWidgetSectionEnum::resolve($widget['section'] ?? null),
+                'pinned' => ($widget['pinned'] ?? false) === true,
             ])
-            ->filter(fn (array $widget): bool => ! $this->section instanceof DashboardWidgetSectionEnum || $widget['section'] === $this->section)
+            ->filter(fn (array $widget): bool => match (true) {
+                $this->pinnedOnly => $widget['pinned'],
+                $this->section instanceof DashboardWidgetSectionEnum => ! $widget['pinned'] && $widget['section'] === $this->section,
+                default => true,
+            })
             ->values()
             ->all());
     }
@@ -199,14 +223,18 @@ class DashboardFilamentWidgetSettings extends Repeater
     }
 
     /**
+     * How many widgets a list shows: the pinned ones for a null section, else the unpinned ones in that section.
+     *
      * @param  array<mixed>|Closure  $widgets
      */
-    private static function countIn(array|Closure $widgets, DashboardWidgetSectionEnum $section): int
+    private static function countIn(array|Closure $widgets, ?DashboardWidgetSectionEnum $section): int
     {
         $widgets = $widgets instanceof Closure ? $widgets() : $widgets;
 
         return collect(is_array($widgets) ? $widgets : [])
-            ->filter(fn (mixed $widget): bool => is_array($widget) && DashboardWidgetSectionEnum::resolve($widget['section'] ?? null) === $section)
+            ->filter(fn (mixed $widget): bool => is_array($widget) && (($widget['pinned'] ?? false) === true
+                ? ! $section instanceof DashboardWidgetSectionEnum
+                : DashboardWidgetSectionEnum::resolve($widget['section'] ?? null) === $section))
             ->count();
     }
 

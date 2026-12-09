@@ -68,7 +68,11 @@ final class NormalizeDashboardFilamentWidgetSettingsAction
 
             $settingsKey = $layoutItem['key'];
             $enabledWidgets[$settingsKey] = ($layoutItem['enabled'] ?? true) === true;
-            $widgetOrder[$settingsKey] = $this->normaliseWidgetOrder($layoutItem['order'] ?? $layoutIndex + 1);
+
+            // A pinned widget's place comes from the widget itself, so settings stores only whether it shows.
+            if (($layoutItem['pinned'] ?? false) !== true) {
+                $widgetOrder[$settingsKey] = $this->normaliseWidgetOrder($layoutItem['order'] ?? $layoutIndex + 1);
+            }
         }
 
         $settings['enabled_widgets'] = $enabledWidgets;
@@ -79,8 +83,8 @@ final class NormalizeDashboardFilamentWidgetSettingsAction
     }
 
     /**
-     * Settings saves one list per section; the dashboard order runs through them
-     * in section order (Content, Health, Marketing). A flat list is kept as it is.
+     * Settings saves one list per section, plus the pinned widgets; the dashboard order
+     * runs through the sections in order (Content, Health, Marketing). A flat list is kept as it is.
      *
      * @param  array<mixed>  $layout
      * @return array<mixed>
@@ -89,18 +93,24 @@ final class NormalizeDashboardFilamentWidgetSettingsAction
     {
         $sectionKeys = array_map(fn (DashboardWidgetSectionEnum $section): string => $section->value, DashboardWidgetSectionEnum::cases());
 
-        if (array_is_list($layout) || array_diff(array_keys($layout), $sectionKeys) !== []) {
+        if (array_is_list($layout) || array_diff(array_keys($layout), [...$sectionKeys, 'pinned']) !== []) {
             return $layout;
         }
 
         $flattened = [];
+
+        foreach (is_array($layout['pinned'] ?? null) ? array_values($layout['pinned']) : [] as $item) {
+            $flattened[] = is_array($item) ? [...$item, 'pinned' => true] : $item;
+        }
+
+        $pinnedCount = count($flattened);
 
         foreach ($sectionKeys as $sectionKey) {
             $items = $layout[$sectionKey] ?? [];
 
             foreach (is_array($items) ? array_values($items) : [] as $item) {
                 if (is_array($item)) {
-                    $item['order'] = count($flattened) + 1;
+                    $item['order'] = count($flattened) - $pinnedCount + 1;
                 }
 
                 $flattened[] = $item;

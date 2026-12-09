@@ -18,7 +18,7 @@ final class RestoreMainDashboardLayoutAction
     use AsObject;
 
     /**
-     * The default layout, one list per section as dashboard settings shows it.
+     * The default layout as dashboard settings shows it: the pinned widgets, then one list per section.
      *
      * @return array<string, list<array{key: string, enabled: bool, order: int}>>
      */
@@ -29,11 +29,16 @@ final class RestoreMainDashboardLayoutAction
         $widgets = collect(DashboardSettingsSchema::allContributedKeys(DashboardEnum::Main))
             ->sortBy(fn (array $widget, int $index): string => sprintf('%020d-%020d', $order[$widget['key']] ?? 999, $index));
 
-        $layout = [];
+        $item = fn (array $widget): array => [
+            'key' => $widget['key'],
+            'enabled' => in_array($widget['key'], $enabled, true),
+            'order' => $order[$widget['key']] ?? 999,
+        ];
+        $layout = ['pinned' => array_values($widgets->filter(fn (array $widget): bool => $widget['pinned'])->map($item)->all())];
 
         foreach (DashboardWidgetSectionEnum::cases() as $section) {
             $layout[$section->value] = array_values($widgets
-                ->filter(fn (array $widget): bool => $widget['section'] === $section)
+                ->filter(fn (array $widget): bool => ! $widget['pinned'] && $widget['section'] === $section)
                 ->map(fn (array $widget): array => [
                     'key' => $widget['key'],
                     'enabled' => in_array($widget['key'], $enabled, true),
