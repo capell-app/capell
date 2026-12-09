@@ -449,6 +449,16 @@ it('registers an extension settings page', function (): void {
 });
 ```
 
+A resource whose model table has a `site_id` column must narrow its list and global search queries to the sites the signed-in person may use. Extend `SiteScopedResource`, or call `SiteAccess::current()->scope()` in both queries. `SiteScopedResourceAudit` reports any resource that does neither, comparing each query for someone restricted to one site with the same query for a super admin:
+
+```php
+it('narrows its site-owned resources', function (): void {
+    expect(SiteScopedResourceAudit::unscoped([ExampleResource::class], $restricted, $superAdmin))->toBe([]);
+});
+```
+
+Core runs this check on every registered resource in `packages/admin/tests/Arch/SiteScopedResourcesTest.php`. A resource whose records are deliberately the same on every site goes in `packages/admin/tests/Arch/global-resources.php` with its reason.
+
 ## Frontend Output Tests
 
 Any package that renders public HTML needs presence and absence assertions.
