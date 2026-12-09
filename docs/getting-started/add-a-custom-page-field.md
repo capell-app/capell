@@ -99,7 +99,7 @@ The blueprint check limits the contribution to case studies. If the blueprint is
 
 `...$tabs` preserves existing contributions. `meta.case_study.client_name` targets the Page's existing JSON column because the tab is at the top level of the page form. No migration is needed. A bare `client_name` input would not create a column or make that attribute persist.
 
-This example adds an **edit** tab. Create the page first, then enter the client name. It does not make Client name a required input in the create wizard or a publication gate. For requirements that apply to imports, API writes or publication, enforce them through the relevant write Action or a typed property requirement as well as the form.
+The editor shows the tab as a section of the Advanced tab, headed with the tab's label, below the page's content; see [page schema hooks](../../packages/admin/docs/schemas/hooks.md) for showing it in Layout instead. This example adds an **edit** section. Create the page first, then enter the client name. It does not make Client name a required input in the create wizard or a publication gate. For requirements that apply to imports, API writes or publication, enforce them through the relevant write Action or a typed property requirement as well as the form.
 
 ## 2. Register the contribution
 

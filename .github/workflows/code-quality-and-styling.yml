@@ -64,11 +64,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # The default ref (the pull request merge ref) so the scripts below come from main plus the PR;
+          # pinning the head ran them from a branch that predated a script main had added.
           fetch-depth: 0
           persist-credentials: false
       - name: Install pre-commit
         run: pipx install pre-commit==4.7.0
+      - name: Test that no workflow runs a tests/Shell script from a head-pinned checkout
+        run: python3 -B tests/Shell/test_workflow_shell_checkout.py
       - name: Test content guards
         run: python3 -B tests/Shell/test_content_guards.py
       - name: Test that the Prettier commit hook covers what CI checks
@@ -87,29 +90,34 @@ jobs:
         run: python3 -B tests/Shell/test_action_screenshot_merge_gate.py
       # Commit-time guards can be skipped (--no-verify, or an amend that staged
       # other files); this re-runs them over every file the change touches.
-      - name: Check changed files for debugging calls and do-not-commit markers
+      # A pull request run checks out the merge commit, so the range is main's tip (its first parent) to
+      # that commit: exactly the pull request's own changes, whatever main has gained since the base was set.
+      - name: Pick the base of the range the guards check
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: scripts/guards/check-commit-range.sh "$BASE_SHA" "$HEAD_SHA"
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "RANGE_BASE=$(git rev-parse HEAD^1)" >> "$GITHUB_ENV"
+          else
+            echo "RANGE_BASE=$EVENT_BASE_SHA" >> "$GITHUB_ENV"
+          fi
+      - name: Check changed files for debugging calls and do-not-commit markers
+        run: scripts/guards/check-commit-range.sh "$RANGE_BASE" HEAD
       - name: Test the migration edit guard
         run: python3 -B tests/Shell/test_migration_edit_guard.py
       # The commit hook can be skipped too; a migration a release has shipped must never change in place.
       - name: Refuse edits to migrations a release has shipped
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: python3 -B scripts/guards/migration-edit-guard.py --base "$BASE_SHA"
+        run: python3 -B scripts/guards/migration-edit-guard.py --base "$RANGE_BASE"
       - name: Test the App migration publish guard
         run: python3 -B tests/Shell/test_app_migration_publish_guard.py
       # The App refuses every push while a Core migration has no published copy (Core #1603, App #2867).
       - name: Refuse a new migration without an App publish pull request
         if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body"
-          python3 -B scripts/guards/app-migration-publish-guard.py --base "$BASE_SHA" --body-file "$RUNNER_TEMP/pr-body"
+          python3 -B scripts/guards/app-migration-publish-guard.py --base "$RANGE_BASE" --body-file "$RUNNER_TEMP/pr-body"
 
   quality:
     # Always present as a required check: the scope job decides whether the
