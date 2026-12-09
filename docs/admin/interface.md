@@ -41,6 +41,10 @@ Content stays in the page editor unless a package registers richer fields or sec
 
 Start with [Create your first page](../getting-started/create-your-first-page.md) when you need the full authoring flow.
 
+## Suggested Redirects
+
+When a page or redirect is deleted, visitors who follow old links reach the not-found page. On the Redirects page, **More > Suggested redirects** lists the old addresses visitors reached most in the last 30 days, busiest first, with a suggested published page for each: one with the same slug, or else the nearest parent page. Create one redirect from a row, or select several and choose **Create selected**. Each becomes a permanent (301) redirect. An address is left out, with the reason, when it would make a loop or a chain or already has an entry. Only addresses the site once published are listed, and counts depend on analytics collection and visitor consent.
+
 ## Sites And Languages
 
 Sites define the public web properties managed in the installation. Languages define the locale set used for URLs, labels, and translated content.
