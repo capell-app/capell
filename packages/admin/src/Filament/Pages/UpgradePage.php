@@ -14,6 +14,7 @@ use Capell\Admin\Data\Upgrade\UpgradeNoticeData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Upgrade\BuildUpgradeReadinessReportAction;
 use Capell\Core\Data\Upgrade\UpgradeReadinessReportData;
 use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
@@ -626,7 +627,7 @@ class UpgradePage extends Page
     {
         $user = auth()->user();
 
-        return $user !== null && $user->can(CapellPermission::RunUpgrades->name());
+        return $user !== null && CapellAbility::allowsFor($user, CapellPermission::RunUpgrades->name());
     }
 
     private function severityWeight(string $severity): int

@@ -7,19 +7,25 @@ namespace Capell\Core\Support\Permissions;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
+use Illuminate\Auth\Access\Gate as AccessGate;
 use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
- * The one Gate hook an embedded install adds. It decides only the permission
- * names Capell declares, from Capell's own role assignments, and returns null
- * for every other ability so the host's gates and policies answer as before.
+ * The Gate hooks an embedded install adds. One decides only the permission names
+ * Capell declares, from Capell's own role assignments. The other runs first and
+ * lets Capell's own policies decide abilities on Capell's records, so a host hook
+ * that grants everything (Shield's super-admin intercept, say) cannot open Capell
+ * to a host account that holds no Capell role. Every other ability returns null,
+ * so the host's gates and policies answer as before.
  */
 final class EmbeddedAbilityGate
 {
     public static function register(Gate $gate): void
     {
         $gate->before(static fn (mixed $user, string $ability): ?bool => resolve(self::class)->answer($user, $ability));
+
+        self::prependPolicyHook($gate);
     }
 
     public function answer(mixed $user, string $ability): ?bool
@@ -30,5 +36,58 @@ final class EmbeddedAbilityGate
 
         return $user instanceof Authenticatable
             && resolve(UserAccess::class)->hasPermission($user, $ability);
+    }
+
+    /**
+     * Asks Capell's own policy, when the ability is about a Capell record (or record class)
+     * and that policy has a method for it, and returns its answer. Null leaves the ability
+     * to the rest of the Gate.
+     *
+     * @param  array<int, mixed>  $arguments
+     */
+    public function answerFromCapellPolicy(AccessGate $gate, mixed $user, string $ability, array $arguments): mixed
+    {
+        if (! InstallMode::isEmbedded() || ! $user instanceof Authenticatable || $arguments === []) {
+            return null;
+        }
+
+        $subject = $arguments[0];
+
+        if (! is_object($subject) && (! is_string($subject) || ! class_exists($subject))) {
+            return null;
+        }
+
+        $policy = $gate->getPolicyFor($subject);
+
+        if (! is_object($policy) || ! str_starts_with($policy::class, 'Capell\\')) {
+            return null;
+        }
+
+        // The Gate's own policy call, so the policy's before() and guest rules apply as usual.
+        $callback = (fn (): mixed => $this->resolvePolicyCallback($user, $ability, $arguments, $policy))->call($gate);
+
+        if (! is_callable($callback)) {
+            return null;
+        }
+
+        return $callback() ?? false;
+    }
+
+    /**
+     * Puts the policy hook ahead of every Gate hook registered so far. Packages that boot
+     * before Capell (Shield among them) have already added theirs; hooks added later are
+     * appended after this one anyway.
+     */
+    private static function prependPolicyHook(Gate $gate): void
+    {
+        if (! $gate instanceof AccessGate) {
+            return;
+        }
+
+        $hook = static fn (mixed $user, string $ability, array $arguments = []): mixed => resolve(self::class)->answerFromCapellPolicy($gate, $user, $ability, $arguments);
+
+        (function () use ($hook): void {
+            array_unshift($this->beforeCallbacks, $hook);
+        })->call($gate);
     }
 }
