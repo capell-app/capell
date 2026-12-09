@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Facades\CapellCore;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
@@ -38,4 +39,18 @@ it('creates admin permissions for the super admin only when an extension is inst
     $this->actingAs($superAdmin)->get(ActivityResource::getUrl('index'))->assertOk();
     $this->actingAs($editor)->get(ActivityResource::getUrl('index'))->assertForbidden();
     expect(Role::findByName('editor', 'web')->permissions()->count())->toBe(0);
+});
+
+it('keeps the extension installed and names the recovery command when its permission sync fails', function (): void {
+    // Bug caught: a failed sync either aborted a good install or passed silently, leaving the screens refused with no
+    // hint of the command that fixes them.
+    $processes = FakeProcessFactory::bind()->push(exitCode: 1);
+    CapellCore::registerPackage('vendor/fixture-admin-extension');
+
+    artisanCommand('capell:extension-install', ['extension' => 'vendor/fixture-admin-extension'])
+        ->expectsOutputToContain(SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND)
+        ->assertSuccessful();
+
+    expect($processes->commands())->toHaveCount(1)
+        ->and(CapellCore::isPackageInstalled('vendor/fixture-admin-extension'))->toBeTrue();
 });
