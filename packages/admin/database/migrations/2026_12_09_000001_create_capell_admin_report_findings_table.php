@@ -52,7 +52,7 @@ return new class extends Migration
                     ->cascadeOnDelete();
                 $table->string('category', 60);
                 $table->string('slice_key', 100);
-                $table->timestamp('refreshed_at');
+                $table->dateTime('refreshed_at');
 
                 $table->unique('slice_key', TableName::index(self::Slices, 'slice_key', 'unique'));
             });
