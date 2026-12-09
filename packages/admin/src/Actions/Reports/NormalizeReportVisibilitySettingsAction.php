@@ -14,38 +14,39 @@ final class NormalizeReportVisibilitySettingsAction
     use AsObject;
 
     /**
-     * @param  array<int, array<string, mixed>>  $reportVisibility
+     * Turns the report-by-role matrix back into the stored role => report => enabled map.
+     *
+     * @param  array<int|string, mixed>  $reportVisibility  one row per report, role boxes keyed by role position
+     * @param  list<string>  $roleNames  role names in the same order the matrix columns were built
      * @return array<string, array<string, bool>>
      */
-    public function handle(array $reportVisibility): array
+    public function handle(array $reportVisibility, array $roleNames): array
     {
         $registeredReportKeys = array_fill_keys(array_keys(CapellAdmin::getReports()), true);
         $settings = [];
 
-        foreach ($reportVisibility as $roleState) {
-            $roleName = is_string($roleState['role_name'] ?? null) ? $roleState['role_name'] : '';
-
-            if ($roleName === '') {
+        foreach ($reportVisibility as $reportState) {
+            if (! is_array($reportState)) {
                 continue;
             }
 
-            $reports = is_array($roleState['reports'] ?? null) ? $roleState['reports'] : [];
+            $reportKey = is_string($reportState['report_key'] ?? null) ? $reportState['report_key'] : '';
+            if ($reportKey === '') {
+                continue;
+            }
 
-            foreach ($reports as $reportState) {
-                if (! is_array($reportState)) {
+            if (! isset($registeredReportKeys[$reportKey])) {
+                continue;
+            }
+
+            $roles = is_array($reportState['roles'] ?? null) ? $reportState['roles'] : [];
+
+            foreach ($roleNames as $index => $roleName) {
+                if ($roleName === '') {
                     continue;
                 }
 
-                $reportKey = is_string($reportState['report_key'] ?? null) ? $reportState['report_key'] : '';
-                if ($reportKey === '') {
-                    continue;
-                }
-
-                if (! isset($registeredReportKeys[$reportKey])) {
-                    continue;
-                }
-
-                $settings[$roleName][$reportKey] = (bool) ($reportState['enabled'] ?? false);
+                $settings[$roleName][$reportKey] = (bool) ($roles[$index] ?? false);
             }
         }
 

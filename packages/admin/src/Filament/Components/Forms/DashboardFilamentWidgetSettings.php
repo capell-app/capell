@@ -8,7 +8,6 @@ use Capell\Admin\Settings\AdminSettings;
 use Closure;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Illuminate\Support\Str;
@@ -31,7 +30,9 @@ class DashboardFilamentWidgetSettings extends Repeater
             ->defaultItems(0)
             ->addable(false)
             ->deletable(false)
-            ->reorderable(false)
+            ->reorderable()
+            ->reorderableWithDragAndDrop()
+            ->reorderableWithButtons(false)
             ->itemLabel(fn (array $state): string => $this->widgetLabel($state))
             ->schema([
                 Hidden::make('key')
@@ -48,12 +49,8 @@ class DashboardFilamentWidgetSettings extends Repeater
                     ->columnSpanFull(),
                 Toggle::make('enabled')
                     ->label(__('capell-admin::form.dashboard_widget_enabled')),
-                TextInput::make('order')
-                    ->label(__('capell-admin::form.dashboard_widget_order'))
-                    ->integer()
-                    ->minValue(0),
             ])
-            ->columns(2)
+            ->mutateDehydratedStateUsing(fn (mixed $state): mixed => self::orderByPosition($state))
             ->afterStateHydrated(function (DashboardFilamentWidgetSettings $component) use ($repeaterHydrator): void {
                 $component->state($component->layoutState());
 
@@ -63,6 +60,29 @@ class DashboardFilamentWidgetSettings extends Repeater
                     ]);
                 }
             });
+    }
+
+    /**
+     * The dashboard follows the order the widgets were dragged into, so each
+     * item's saved order is its position in the list.
+     */
+    public static function orderByPosition(mixed $state): mixed
+    {
+        if (! is_array($state)) {
+            return $state;
+        }
+
+        $position = 0;
+
+        return array_map(function (mixed $item) use (&$position): mixed {
+            if (! is_array($item)) {
+                return $item;
+            }
+
+            $item['order'] = ++$position;
+
+            return $item;
+        }, array_values($state));
     }
 
     public static function getDefaultName(): ?string
