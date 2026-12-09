@@ -14,6 +14,7 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Support\Activity\ActivityChangeDetailsPresenter;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
+use Capell\Admin\Support\Activity\DefaultActivityDecorator;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -57,6 +58,7 @@ final class ActivitiesTable
                     ->searchable(),
                 TextColumn::make('event')
                     ->label(__('capell-admin::activity.event'))
+                    ->formatStateUsing(fn (?string $state): ?string => DefaultActivityDecorator::eventLabel($state) ?? $state)
                     ->badge()
                     ->toggleable(),
                 TextColumn::make('created_at')

@@ -386,6 +386,20 @@ it('saves the dashboard widget order from the dragged position, not a typed numb
         ->and($order[$keys[count($keys) - 1]])->toBe(count($keys));
 });
 
+it('does not repeat a placeholder under dashboard widgets that have no description', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $page = Livewire::test(SettingsPage::class)->assertSuccessful();
+    $withoutDescription = collect($page->get('data.admin.widget_layout.content'))
+        ->filter(fn (array $widget): bool => blank($widget['description'] ?? null));
+
+    expect($withoutDescription)->not->toBeEmpty();
+
+    $page->assertDontSee('No description provided for this widget.');
+});
+
 it('groups dashboard widgets under Content, Health and Marketing tabs', function (): void {
     Permission::findOrCreate('View:SettingsPage', 'web');
     test()->actingAsAdmin();

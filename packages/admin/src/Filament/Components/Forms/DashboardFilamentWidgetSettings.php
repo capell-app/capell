@@ -14,6 +14,7 @@ use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Utilities\Get;
 use Illuminate\Support\Str;
 
 class DashboardFilamentWidgetSettings extends Repeater
@@ -53,7 +54,7 @@ class DashboardFilamentWidgetSettings extends Repeater
                     ->dehydrated(false),
                 TextEntry::make('description')
                     ->hiddenLabel()
-                    ->placeholder(__('capell-admin::form.dashboard_widget_description_missing'))
+                    ->visible(fn (Get $get): bool => filled($get('description')))
                     ->columnSpanFull(),
                 Toggle::make('enabled')
                     ->label(__('capell-admin::form.dashboard_widget_enabled')),
