@@ -18,5 +18,5 @@ return [
     'save_shortcut' => 'Save changes',
     'create_another_shortcut' => 'Create and create another',
     'no_results' => 'No matches found.',
-    'search_placeholder' => 'Search pages, sites, and settings…',
+    'search_placeholder' => 'Search commands…',
 ];

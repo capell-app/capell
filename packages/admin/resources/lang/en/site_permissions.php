@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'assignments' => 'Site access',
+    'add_person' => 'Add person',
     'review' => 'Review access changes',
     'review_description' => 'Review who will gain or lose roles on this site before saving.',
     'additions' => 'Roles to add',

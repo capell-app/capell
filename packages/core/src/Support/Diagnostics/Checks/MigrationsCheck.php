@@ -36,7 +36,7 @@ final class MigrationsCheck extends AbstractDoctorCheck
             return new DoctorCheckResultData(
                 label: $label,
                 passed: false,
-                message: __('capell-core::health.migrations.pending', ['count' => count($pending), 'examples' => implode(', ', array_slice($pending, 0, self::EXAMPLE_LIMIT))]),
+                message: trans_choice('capell-core::health.migrations.pending', count($pending), ['examples' => implode(', ', array_slice($pending, 0, self::EXAMPLE_LIMIT))]),
                 remediation: __('capell-core::health.migrations.pending_remediation'),
                 evidence: $evidence,
             );

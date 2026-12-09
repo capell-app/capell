@@ -67,7 +67,7 @@ final class ValidateForceDeleteAction
             Notification::make('record_graph_dependencies_not_deletable')
                 ->warning()
                 ->title(__('capell-admin::message.content_graph_delete_blocked'))
-                ->body(__('capell-admin::message.content_graph_delete_blocked_info', ['count' => $impact->blockingCount]))
+                ->body(trans_choice('capell-admin::message.content_graph_delete_blocked_info', $impact->blockingCount))
                 ->send();
 
             return false;

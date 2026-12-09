@@ -60,6 +60,18 @@ class PageUrlResource extends SiteScopedResource
     }
 
     #[Override]
+    public static function getModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.page_url');
+    }
+
+    #[Override]
+    public static function getPluralModelLabel(): string
+    {
+        return (string) __('capell-admin::model_labels.page_urls');
+    }
+
+    #[Override]
     public static function getPages(): array
     {
         return [

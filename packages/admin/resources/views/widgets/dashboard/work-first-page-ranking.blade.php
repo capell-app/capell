@@ -8,7 +8,7 @@
                 <p class="text-xs">{{ __('capell-admin::dashboard.work_first_reporting_period', ['start' => $this->data->periodStart, 'end' => \Carbon\CarbonImmutable::parse($this->data->periodEnd, $this->data->timezone)->subDay()->toDateString(), 'timezone' => $this->data->timezone]) }}</p>
             @endif
             <p class="text-xs text-gray-600 dark:text-gray-400">{{ __('capell-admin::dashboard.work_first_last_updated', ['date' => $this->data->lastUpdated]) }}</p>
-            <p class="text-xs text-gray-600 dark:text-gray-400">{{ $this->data->measure }} · {{ $this->data->source }} · {{ $this->data->timezone }} · {{ __('capell-admin::dashboard.work_first_page_total', ['count' => $this->data->total]) }}</p>
+            <p class="text-xs text-gray-600 dark:text-gray-400">{{ $this->data->measure }} · {{ $this->data->source }} · {{ $this->data->timezone }} · {{ trans_choice('capell-admin::dashboard.work_first_page_total', $this->data->total) }}</p>
             @forelse ($this->data->items as $item)
                 <div class="py-2 text-sm">
                     <p class="font-medium">{{ $item->title }}</p>
