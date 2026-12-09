@@ -378,7 +378,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ...$seoTabs,
             ...($advancedSections === [] ? [] : [
                 Tab::make(__('capell-admin::tab.advanced'))
-                    ->key(self::ADVANCED_TAB_KEY)
+                    // Not inherited, as a Tab's default key is not, so the fields moved in keep their keys.
+                    ->key(self::ADVANCED_TAB_KEY, isInheritable: false)
                     ->schema($advancedSections),
             ]),
         ];
@@ -396,8 +397,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         $children = $tab->getDefaultChildComponents();
 
         return Section::make($tab->getLabel())
-            // Read directly: getKey() falls back to the state path, which needs a container.
-            ->key(new ReflectionProperty($tab, 'key')->getValue($tab), $tab->isKeyInheritable())
+            // Only a key the extension set: a tab's default key is a closure typed for Tab.
+            ->key($this->ownKey($tab), $tab->isKeyInheritable())
             ->statePath($tab->getStatePath(isAbsolute: false))
             ->columns($tab->getColumns())
             ->hidden(static fn (Section $component): bool => $tab->container($component->getContainer())->isHidden())
