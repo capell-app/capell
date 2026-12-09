@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\Page\PageNameColumn;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Loader\SiteLoader;
@@ -35,6 +36,7 @@ class ListPagesFilamentWidget extends BaseWidget implements CapellFilamentWidget
 {
     use GatedByRoleAndSettings;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     /** @var list<string> */
     protected static array $rolesConfigKeys = [];

@@ -184,33 +184,25 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
     public function setExpiryAction(): Action
     {
-        return Action::make('setExpiry')
-            ->label(fn (): string => $this->setExpiryLabel())
-            ->tooltip(fn (): string => $this->setExpiryLabel())
+        return $this->unpublishDateAction(Action::make('setExpiry'))
+            ->label(__('capell-admin::publish_panel.edit'))
+            ->tooltip(__('capell-admin::publish_panel.edit'))
             ->icon('heroicon-m-pencil')
             ->iconButton()
-            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && ($this->viewData()->isLive() || $this->viewData()->isScheduled()))
-            ->fillForm(fn (): array => [
-                'unpublish_at' => $this->viewData()->expiresAt?->toDateTimeString(),
-            ])
-            ->schema([
-                DateTimePicker::make('unpublish_at')
-                    ->label(__('capell-admin::publish_panel.expires'))
-                    ->seconds(false)
-                    ->required()
-                    ->minDate(now())
-                    ->rules(['after:now']),
-            ])
-            ->action(function (array $data): void {
-                $this->perform(
-                    fn (Model&Publishable $record, AuthenticatedUser $actor): PublicationTransitionResultData => ScheduleRecordUnpublishAction::run(
-                        $record,
-                        $actor,
-                        CarbonImmutable::parse((string) $data['unpublish_at']),
-                    ),
-                    'scheduled_unpublish_notification',
-                );
-            });
+            ->visible(fn (): bool => $this->canEditUnpublishDate() && $this->viewData()->hasScheduledUnpublish());
+    }
+
+    /**
+     * Offered in the footer menu while a live or scheduled record has no unpublish date, because
+     * the "Unpublishes on" row only appears once a real date is set.
+     */
+    public function scheduleUnpublishAction(): Action
+    {
+        return $this->unpublishDateAction(Action::make('scheduleUnpublish'))
+            ->label(__('capell-admin::publish_panel.schedule_unpublish'))
+            ->icon('heroicon-m-calendar-days')
+            ->color('gray')
+            ->visible(fn (): bool => $this->canEditUnpublishDate() && ! $this->viewData()->hasScheduledUnpublish());
     }
 
     public function revertToDraftAction(): Action
@@ -381,11 +373,35 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         return $record;
     }
 
-    private function setExpiryLabel(): string
+    private function unpublishDateAction(Action $action): Action
     {
-        return $this->viewData()->hasScheduledUnpublish()
-            ? __('capell-admin::publish_panel.edit')
-            : __('capell-admin::publish_panel.set');
+        return $action
+            ->fillForm(fn (): array => [
+                'unpublish_at' => $this->viewData()->expiresAt?->toDateTimeString(),
+            ])
+            ->schema([
+                DateTimePicker::make('unpublish_at')
+                    ->label(__('capell-admin::publish_panel.expires'))
+                    ->seconds(false)
+                    ->required()
+                    ->minDate(now())
+                    ->rules(['after:now']),
+            ])
+            ->action(function (array $data): void {
+                $this->perform(
+                    fn (Model&Publishable $record, AuthenticatedUser $actor): PublicationTransitionResultData => ScheduleRecordUnpublishAction::run(
+                        $record,
+                        $actor,
+                        CarbonImmutable::parse((string) $data['unpublish_at']),
+                    ),
+                    'scheduled_unpublish_notification',
+                );
+            });
+    }
+
+    private function canEditUnpublishDate(): bool
+    {
+        return $this->canEdit() && $this->viewData()->isPublishable() && ($this->viewData()->isLive() || $this->viewData()->isScheduled());
     }
 
     private function actor(): ?AuthenticatedUser

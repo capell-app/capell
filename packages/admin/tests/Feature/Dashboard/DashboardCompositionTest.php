@@ -9,8 +9,12 @@ use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellAccountFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellInfoFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\ActivityCompositionWidget;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\AudienceCompositionWidget;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\CompositionDashboard;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\HiddenCompositionWidget;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\OverviewCompositionWidget;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\SetupCompositionWidget;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\VisibleCompositionWidget;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -150,6 +154,34 @@ it('respects role report visibility in the dashboard reports menu', function ():
         ->and(array_keys($groups[0]->getFlatActions()))->toContain('siteHealth')
         ->not->toContain('report_core.public_render_safety');
 });
+
+it('leads with what needs someone, then the audience chart and recent activity, before the page counts', function (): void {
+    $dashboard = new CompositionDashboard;
+    $dashboard->widgets = [OverviewCompositionWidget::class, SetupCompositionWidget::class, AudienceCompositionWidget::class, ActivityCompositionWidget::class];
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Overview, OverviewCompositionWidget::class, DashboardEnum::NotInstalled);
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, SetupCompositionWidget::class, DashboardEnum::NotInstalled);
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Trends, AudienceCompositionWidget::class, DashboardEnum::NotInstalled);
+    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Activity, ActivityCompositionWidget::class, DashboardEnum::NotInstalled);
+
+    $order = array_map(compositionWidgetsIn(...), compositionChildren($dashboard->getWidgetsContentComponent()));
+
+    expect($order)->toBe([
+        [SetupCompositionWidget::class],
+        [AudienceCompositionWidget::class],
+        [ActivityCompositionWidget::class],
+        [OverviewCompositionWidget::class],
+    ]);
+});
+
+/** @return list<string> */
+function compositionWidgetsIn(Component $component): array
+{
+    if ($component instanceof Livewire) {
+        return [$component->getComponent()];
+    }
+
+    return array_merge(...array_map(compositionWidgetsIn(...), compositionChildren($component)));
+}
 
 /**
  * @template T of Component

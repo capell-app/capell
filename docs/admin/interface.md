@@ -45,6 +45,10 @@ Start with [Create your first page](../getting-started/create-your-first-page.md
 
 The admin works on a phone for quick edits and checks: correcting text, swapping an image, publishing or unpublishing, and reviewing what is live. In the page editor, Save, Save draft, Preview and More stay in a bar at the bottom of the screen. Tabs that do not fit collapse into a menu. Building or rearranging a layout is a desktop task.
 
+## Suggested Redirects
+
+When a page or redirect is deleted, visitors who follow old links reach the not-found page. On the Redirects page, **More > Suggested redirects** lists the old addresses visitors reached most in the last 30 days, busiest first, with a suggested published page for each: one with the same slug, or else the nearest parent page. Create one redirect from a row, or select several and choose **Create selected**. Each becomes a permanent (301) redirect. An address is left out, with the reason, when it would make a loop or a chain or already has an entry. Only addresses the site once published are listed, and counts depend on analytics collection and visitor consent.
+
 ## Sites And Languages
 
 Sites define the public web properties managed in the installation. Languages define the locale set used for URLs, labels, and translated content.
