@@ -19,6 +19,7 @@ use Capell\Admin\Console\Commands\ClearWidgetsCacheCommand;
 use Capell\Admin\Console\Commands\InstallCommand;
 use Capell\Admin\Console\Commands\PruneAdminUploadGrantsCommand;
 use Capell\Admin\Console\Commands\PublishResourcesCommand;
+use Capell\Admin\Console\Commands\RefreshReportFindingsCommand;
 use Capell\Admin\Console\Commands\RepairComposerDriftCommand;
 use Capell\Admin\Console\Commands\SendUpgradeSummaryNotificationCommand;
 use Capell\Admin\Console\Commands\SetupCommand;
@@ -415,6 +416,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 InstallCommand::class,
                 PublishResourcesCommand::class,
                 PruneAdminUploadGrantsCommand::class,
+                RefreshReportFindingsCommand::class,
                 AdminLoginLinkCommand::class,
                 RepairComposerDriftCommand::class,
                 SendUpgradeSummaryNotificationCommand::class,
@@ -1743,6 +1745,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     {
         $this->registerSchedule(function (Schedule $schedule): void {
             $schedule->command('capell:admin-prune-upload-grants')
+                ->hourly()
+                ->withoutOverlapping()
+                ->onOneServer();
+
+            $schedule->command('capell:refresh-report-findings')
                 ->hourly()
                 ->withoutOverlapping()
                 ->onOneServer();

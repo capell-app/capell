@@ -41,6 +41,15 @@ final class SiteAccessQueryAllowList
             // Workspace preferences belong to an authenticatable actor, not site content.
             // Keep the host model's connection and global scopes, and restrict every
             // read/update to that actor's primary key; available() rejects other models.
+            // The shared findings store is keyed by the site ids the calling report or tile already scoped through SiteAccess.
+            'packages/admin/src/Support/Reports/ReportFindingStore.php' => [
+                'replace|' . DB::class . '::table(self::slicesTable())->upsert([[\'slice_key\' => $this->sliceKey($category, $siteId), \'site_id\' => $siteId, \'category\' => $category->value, \'refreshed_at\' => $now]], [\'slice_key\'], [\'refreshed_at\'])',
+                'replace|' . DB::class . '::table(self::table())->where(\'category\', $category->value)->when($siteId === null, fn($query) => $query->whereNull(\'site_id\'), fn($query) => $query->where(\'site_id\', $siteId))->delete()',
+                'replace|' . DB::class . '::table(self::table())->insert($chunk)',
+                'refreshedAt|' . DB::class . '::table(self::slicesTable())->where(\'slice_key\', $this->sliceKey($category, $siteId))->value(\'refreshed_at\')',
+                'oldestRefresh|' . DB::class . '::table(self::slicesTable())->when($siteIds !== null, fn($query) => $query->where(fn($inner) => $inner->whereIn(\'site_id\', $siteIds)->orWhereNull(\'site_id\')))->min(\'refreshed_at\')',
+                'read|' . DB::class . '::table(self::table())',
+            ],
             'packages/admin/src/Support/Workspace/AdminWorkspacePreferenceStore.php' => [
                 'dashboardScope|$actor->newQuery()->whereKey($actor->getKey())->value(self::COLUMN)',
                 'dashboardAdvisoryDecision|$actor->newQuery()->whereKey($actor->getKey())->value(self::COLUMN)',

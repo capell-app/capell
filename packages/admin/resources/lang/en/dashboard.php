@@ -99,6 +99,7 @@ return [
     'attention_clear' => 'No publishing setup issues found. Open the specialist views below for full readiness and health checks.',
     'attention_blocked_description' => 'Publishing requirements to review: :count.',
     'attention_page_setup' => 'Page setup needs attention',
+    'attention_refreshed' => 'Checked :time.',
     'review_content' => 'Review content',
     'review_publishing' => 'Publishing readiness',
     'review_extensions' => 'Extensions',

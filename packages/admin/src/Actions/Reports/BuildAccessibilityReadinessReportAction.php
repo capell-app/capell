@@ -9,8 +9,10 @@ use Capell\Admin\Data\Reports\AccessibilityReadinessFindingData;
 use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Admin\Data\Reports\ReportMetricData;
 use Capell\Admin\Data\Reports\ReportSnapshotData;
+use Capell\Admin\Enums\Reports\ReportFindingCategory;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
+use Capell\Admin\Support\Reports\ReportFindingStore;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Language;
@@ -46,6 +48,7 @@ final class BuildAccessibilityReadinessReportAction implements BuildsReportSnaps
             ->with(['blueprint', 'site', 'translations.language', 'pageUrls'])
             ->get();
         $findings = [];
+        $mediaFindingSites = [];
 
         foreach ($pages as $page) {
             $languages = $languagesBySite->get($page->site_id, collect());
@@ -87,7 +90,10 @@ final class BuildAccessibilityReadinessReportAction implements BuildsReportSnaps
             $languages = $languagesBySite->get($ownerPage->site_id, collect());
 
             foreach ($languages as $language) {
-                array_push($findings, ...$this->mediaFindings($media, $language));
+                foreach ($this->mediaFindings($media, $language) as $mediaFinding) {
+                    $mediaFindingSites[array_key_last($findings) === null ? 0 : array_key_last($findings) + 1] = (int) $ownerPage->site_id;
+                    $findings[] = $mediaFinding;
+                }
             }
         }
 
@@ -95,6 +101,18 @@ final class BuildAccessibilityReadinessReportAction implements BuildsReportSnaps
             static fn (AccessibilityReadinessFindingData $finding): ReportFindingData => $finding->toReportFinding(),
             $findings,
         );
+
+        $bySite = [];
+
+        foreach ($reportFindings as $index => $finding) {
+            $findingSiteId = $mediaFindingSites[$index] ?? $finding->evidence['site_id'] ?? null;
+
+            if (is_int($findingSiteId) || is_string($findingSiteId)) {
+                $bySite[(int) $findingSiteId][] = $finding;
+            }
+        }
+
+        resolve(ReportFindingStore::class)->replaceMany(ReportFindingCategory::AccessibilityReadiness, array_values(array_map(intval(...), $siteIds)), $bySite);
 
         return new ReportSnapshotData(
             key: 'core.accessibility_readiness',
