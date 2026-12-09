@@ -17,6 +17,7 @@ use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Placeholder;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
@@ -249,25 +250,29 @@ it('opens on the general settings, with each package group, the dashboard and re
         ]);
 });
 
-it("shows a second schema in a group below the group's own settings, not as a tab named after its class", function (): void {
-    resolve(SettingsSchemaRegistry::class)->register('admin', ExtraAdminProbeSettingsSchema::class, 'extra-probe');
+it("shows a second schema in a group below the group's own settings, not as a nested tab", function (): void {
+    $extraSchema = new class implements HasSchema
+    {
+        public static function make(Schema $schema): array
+        {
+            return [
+                Section::make('Extra admin probe section')
+                    ->schema([
+                        Placeholder::make('extra_admin_probe')->content('Probe'),
+                    ]),
+            ];
+        }
+    };
 
-    Livewire::test(SettingsPage::class)
+    resolve(SettingsSchemaRegistry::class)->register('admin', $extraSchema::class, 'extra-probe');
+
+    $page = Livewire::test(SettingsPage::class)
         ->assertSuccessful()
         ->assertSee('Extra admin probe section')
-        ->assertFormFieldExists('admin.html_editor')
-        ->assertDontSee('Extra Admin Probe Settings Schema');
-});
+        ->assertFormFieldExists('admin.html_editor');
 
-final class ExtraAdminProbeSettingsSchema implements HasSchema
-{
-    public static function make(Schema $schema): array
-    {
-        return [
-            Section::make('Extra admin probe section')
-                ->schema([
-                    Placeholder::make('extra_admin_probe')->content('Probe'),
-                ]),
-        ];
-    }
-}
+    $tabsContainers = collect($page->instance()->getSchema('form')?->getFlatComponents(withHidden: true) ?? [])
+        ->filter(fn (mixed $component): bool => $component instanceof Tabs);
+
+    expect($tabsContainers)->toHaveCount(1);
+});
