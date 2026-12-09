@@ -11,6 +11,8 @@ final class HtmlMinifier implements HtmlMinifierContract
 {
     private const string PROTECTED_ATTRIBUTE_TOKEN_PREFIX = 'CAPELL_HTML_MINIFIER_ATTRIBUTE_';
 
+    private const string PROTECTED_SCRIPT_TOKEN_PREFIX = 'CAPELL_HTML_MINIFIER_SCRIPT_';
+
     private ?HtmlMin $htmlMin = null;
 
     public function minify(string $html): string
@@ -19,9 +21,10 @@ final class HtmlMinifier implements HtmlMinifierContract
             return '';
         }
 
+        [$html, $protectedScripts] = $this->protectScriptBodies($html);
         [$html, $protectedAttributes] = $this->protectAlpineAttributes($html);
 
-        return strtr($this->htmlMin()->minify($html), $protectedAttributes);
+        return strtr(strtr($this->htmlMin()->minify($html), $protectedAttributes), $protectedScripts);
     }
 
     private function htmlMin(): HtmlMin
@@ -41,6 +44,34 @@ final class HtmlMinifier implements HtmlMinifierContract
         $htmlMin->doRemoveHttpsPrefixFromAttributes(false);
 
         return $this->htmlMin = $htmlMin;
+    }
+
+    /**
+     * A hash-based CSP authorises an inline script by the hash of its exact bytes, so the
+     * minifier must not trim or rewrite them: each script body is set aside and put back as it was.
+     *
+     * @return array{string, array<string, string>}
+     */
+    private function protectScriptBodies(string $html): array
+    {
+        $protectedScripts = [];
+
+        $html = (string) preg_replace_callback(
+            '/(?<open><script\b[^>]*>)(?<body>.*?)(?<close><\/script\s*>)/is',
+            static function (array $matches) use (&$protectedScripts): string {
+                if ($matches['body'] === '') {
+                    return $matches[0];
+                }
+
+                $token = self::PROTECTED_SCRIPT_TOKEN_PREFIX . count($protectedScripts);
+                $protectedScripts[$token] = $matches['body'];
+
+                return $matches['open'] . $token . $matches['close'];
+            },
+            $html,
+        );
+
+        return [$html, $protectedScripts];
     }
 
     /**

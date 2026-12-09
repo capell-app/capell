@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\Security\CspHashSource;
 use Capell\Frontend\Support\Html\HtmlMinifier;
 
 it('minifies html while preserving explicit attributes and tags', function (): void {
@@ -80,4 +81,17 @@ it('preserves alpine expression line breaks inside attributes', function (): voi
         ->toMatch("/active = 'Package'\\s*\\R\\s*scheduleSearchLog\(\)/")
         ->not->toContain('const term = this.query.trim().toLowerCase() return')
         ->not->toContain("active = 'Package' scheduleSearchLog()");
+});
+
+it('keeps every inline script byte for byte, so a CSP hash of its content still matches', function (): void {
+    // The activity beacon source ends with a newline; trimming it broke its hash on capell.app.
+    $script = "// counter\n(() => {\n    const endpoint = '/_capell/activity'\n})()\n";
+    $html = '<html><body><p> Hi </p><script>' . $script . '</script><script type="module">  import("/a.js")  </script></body></html>';
+
+    $minified = (new HtmlMinifier)->minify($html);
+
+    preg_match_all('/<script\\b[^>]*>(.*?)<\/script>/s', $minified, $matches);
+
+    expect($matches[1])->toBe([$script, '  import("/a.js")  '])
+        ->and(CspHashSource::forContent($matches[1][0]))->toBe(CspHashSource::forContent($script));
 });
