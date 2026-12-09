@@ -85,6 +85,16 @@ repos:
         pass_filenames: false
         require_serial: true
         stages: [pre-commit]
+      # A commit that adds a file can need new export-ignore lines (2026-12-08: #1690 failed hosted PHP Quality for three
+      # new docs pages). About two seconds, and only when the commit adds a file.
+      - id: split-repository-health
+        name: Split repository health files cover added files
+        entry: bash scripts/hooks/split-health-on-added-files.sh
+        language: system
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+        stages: [pre-commit]
       - id: pre-push-phpstan
         name: PHPStan over changed files before push
         entry: scripts/guards/pre-push-analysis.sh
