@@ -652,7 +652,7 @@ final class MarketplaceExtensionDetailPage extends Page
 
         try {
             InstallPackageAction::run($package);
-            SyncAdminPermissionsAfterExtensionInstallAction::run();
+            $permissionsSynced = SyncAdminPermissionsAfterExtensionInstallAction::run();
             PrepareInstalledExtensionReloadAction::run();
         } catch (Throwable $throwable) {
             report($throwable);
@@ -670,6 +670,15 @@ final class MarketplaceExtensionDetailPage extends Page
             ->success()
             ->title((string) __('capell-marketplace::marketplace.detail.finish_install_done', ['name' => $name]))
             ->send();
+
+        if (! $permissionsSynced) {
+            Notification::make('marketplace-finish-install-permissions-failed')
+                ->title(__('capell-admin::message.extension_permissions_sync_failed', ['extension' => $name]))
+                ->body(__('capell-admin::message.extension_permissions_sync_failed_body', ['command' => SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND]))
+                ->warning()
+                ->persistent()
+                ->send();
+        }
 
         $this->redirect(self::getUrl(['slug' => $this->extensionSlug]), navigate: false);
     }

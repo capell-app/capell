@@ -101,7 +101,6 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
 
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Info, 'timeline_lifecycle_started', MarketplaceInstallFailureStage::Lifecycle);
         InstallPackageAction::run($package, [], null, false);
-        SyncAdminPermissionsAfterExtensionInstallAction::run();
         $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_lifecycle_completed', MarketplaceInstallFailureStage::Lifecycle);
         PersistMarketplaceActivationAction::run($attempt);
     }
@@ -135,6 +134,21 @@ final class RunMarketplaceInstallAttemptJob extends AbstractMarketplaceOperation
             report($throwable);
             $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_theme_activation_failed', MarketplaceInstallFailureStage::Notification, [
                 'reason' => $throwable->getMessage(),
+            ]);
+        }
+
+        try {
+            $permissionsSynced = SyncAdminPermissionsAfterExtensionInstallAction::run();
+        } catch (Throwable $throwable) {
+            report($throwable);
+            $permissionsSynced = false;
+        }
+
+        if ($permissionsSynced) {
+            $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_permissions_synced', MarketplaceInstallFailureStage::Notification);
+        } else {
+            $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_permissions_sync_failed', MarketplaceInstallFailureStage::Notification, [
+                'command' => SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND,
             ]);
         }
 

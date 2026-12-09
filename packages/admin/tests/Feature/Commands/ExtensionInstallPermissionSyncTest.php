@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Core\Facades\CapellCore;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\Fakes\FakeProcessFactory;
+use Illuminate\Support\Facades\Artisan;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -23,9 +25,16 @@ it('creates admin permissions for the super admin only when an extension is inst
     $superAdmin = $this->createUserWithRole('super_admin');
     $editor = $this->createUserWithRole(Role::findOrCreate('editor', 'web'));
 
+    // The sync runs in a fresh process; here that process's work runs in this one, against the same database.
+    $processes = FakeProcessFactory::bind()->push(onRun: static function (): void {
+        Artisan::call('capell:admin-sync-permissions', ['--mode' => 'extension', '--no-interaction' => true]);
+    });
+
     CapellCore::registerPackage('vendor/fixture-admin-extension');
     artisanCommand('capell:extension-install', ['extension' => 'vendor/fixture-admin-extension'])->assertSuccessful();
 
+    expect(array_map(static fn (array $command): array => array_slice($command, 1), $processes->commands()))
+        ->toBe([['artisan', 'capell:admin-sync-permissions', '--mode=extension', '--no-interaction']]);
     $this->actingAs($superAdmin)->get(ActivityResource::getUrl('index'))->assertOk();
     $this->actingAs($editor)->get(ActivityResource::getUrl('index'))->assertForbidden();
     expect(Role::findByName('editor', 'web')->permissions()->count())->toBe(0);

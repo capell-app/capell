@@ -43,7 +43,7 @@ final class InstallExtensionAction
 
                 try {
                     InstallPackageAction::run($package);
-                    SyncAdminPermissionsAfterExtensionInstallAction::run();
+                    $permissionsSynced = SyncAdminPermissionsAfterExtensionInstallAction::run();
                     PrepareInstalledExtensionReloadAction::run();
                 } catch (Throwable $throwable) {
                     Notification::make('extension-install-failed')
@@ -64,6 +64,15 @@ final class InstallExtensionAction
                     ->body(__('capell-admin::message.extension_installed_body'))
                     ->success()
                     ->send();
+
+                if (! $permissionsSynced) {
+                    Notification::make('extension-permissions-sync-failed')
+                        ->title(__('capell-admin::message.extension_permissions_sync_failed', ['extension' => ExtensionRecord::label($record)]))
+                        ->body(__('capell-admin::message.extension_permissions_sync_failed_body', ['command' => SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND]))
+                        ->warning()
+                        ->persistent()
+                        ->send();
+                }
 
                 $livewire->redirect(ExtensionsPage::getUrl(), navigate: false);
             });

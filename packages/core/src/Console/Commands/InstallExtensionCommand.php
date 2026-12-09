@@ -87,9 +87,13 @@ class InstallExtensionCommand extends Command
         });
 
         if (! $this->option('dry-run')) {
-            SyncAdminPermissionsAfterExtensionInstallAction::run(function (string $line): void {
+            $synced = SyncAdminPermissionsAfterExtensionInstallAction::run(function (string $line): void {
                 $this->line($line);
             });
+
+            if (! $synced) {
+                $this->warn('The extension is installed, but its admin permissions could not be created, so its screens are refused until you run: ' . SyncAdminPermissionsAfterExtensionInstallAction::RECOVERY_COMMAND);
+            }
         }
 
         return CommandAlias::SUCCESS;

@@ -10,41 +10,55 @@ use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
+use Throwable;
 
 /**
  * After an extension is installed, creates the permission records for its admin resources, pages and widgets and
  * grants them to the super admin only. Without it, a super admin without a Gate bypass is refused every screen the
  * extension adds until someone runs capell:admin-sync-permissions. No other role gains anything.
  *
- * The extension's providers may not have registered their resources on a panel this process already booted, so the
- * sync reloads providers in-process when a panel is booted and otherwise runs in a fresh process, as install does.
+ * It always runs in a fresh process: a panel this process already booted does not pick up the resources of a provider
+ * enabled after it, so an in-process sync would miss exactly the screens the extension adds.
  *
- * @method static void run(?callable $onLine = null)
+ * A sync that fails is reported and answered with false rather than thrown: the extension itself installed, and a
+ * missing permission is worth telling the operator about but never worth undoing a good install for.
+ *
+ * @method static bool run(?callable $onLine = null)
  */
-final class SyncAdminPermissionsAfterExtensionInstallAction
+class SyncAdminPermissionsAfterExtensionInstallAction
 {
     use AsFake;
     use AsObject;
 
-    /** @param  (callable(string): void)|null  $onLine */
-    public function handle(?callable $onLine = null): void
+    public const string RECOVERY_COMMAND = 'php artisan capell:admin-sync-permissions --mode=extension';
+
+    /**
+     * @param  (callable(string): void)|null  $onLine
+     * @return bool false when the sync failed; the failure has been reported
+     */
+    public function handle(?callable $onLine = null): bool
     {
         if (! app()->bound(AdminPermissionSynchronizer::class) || InstallMode::isEmbedded()) {
-            return;
+            return true;
         }
 
-        $synchronizer = resolve(AdminPermissionSynchronizer::class);
-        if ($synchronizer->hasBootedPanel()) {
-            $synchronizer->syncForExtension();
+        try {
+            $exitCode = resolve(ArtisanSubprocessRunner::class)->run(
+                ['capell:admin-sync-permissions', '--mode=extension', '--no-interaction'],
+                $onLine ?? static function (string $line): void {},
+            );
+        } catch (Throwable $throwable) {
+            report($throwable);
 
-            return;
+            return false;
         }
 
-        $exitCode = resolve(ArtisanSubprocessRunner::class)->run(
-            ['capell:admin-sync-permissions', '--mode=extension', '--no-interaction'],
-            $onLine ?? static function (string $line): void {},
-        );
+        if ($exitCode !== 0) {
+            report(new RuntimeException(sprintf('Admin permission sync after an extension install exited with %d.', $exitCode)));
 
-        throw_if($exitCode !== 0, RuntimeException::class, 'The extension is installed, but its admin permissions could not be created. Run php artisan capell:admin-sync-permissions --mode=extension.');
+            return false;
+        }
+
+        return true;
     }
 }

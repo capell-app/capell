@@ -36,12 +36,4 @@ final class AdminPermissionSynchronizer implements AdminPermissionSynchronizerCo
 
         SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
     }
-
-    public function syncForExtension(): void
-    {
-        CapellCore::clearExtensionCache();
-        $this->packageLoader->loadProviders();
-
-        SyncCapellPermissionsAction::run(PermissionSyncMode::Extension);
-    }
 }
