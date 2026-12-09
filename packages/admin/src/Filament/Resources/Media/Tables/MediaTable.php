@@ -230,6 +230,10 @@ class MediaTable implements TableConfigurator
 
     public static function getOwnerUrl(Media $media): ?string
     {
+        if (! is_string($media->model_type) || $media->model_type === '') {
+            return null;
+        }
+
         $modelClass = Relation::getMorphedModel($media->model_type) ?? $media->model_type;
 
         if (! class_exists($modelClass)) {
