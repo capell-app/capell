@@ -88,6 +88,7 @@ Optional-package commands such as `capell:static-site` and `capell:xml-sitemap` 
 | Install or repair admin setup           | [Admin install setup](admin-install-setup.md)                   |
 | Seed content safely                     | [Seeding content](seeding-content.md)                           |
 | Understand page revisions and rollback  | [Page event history](page-event-history.md)                     |
+| Check access without User model traits  | [Embedded install design](../architecture/embedded-install.md)  |
 | Add tiles and a chart to admin lists    | [Admin list kit](admin-list-kit.md)                             |
 | Add settings migrations                 | [Settings migrations](settings-migrations.md)                   |
 | Work with public page API output        | [Public page API](public-page-api.md)                           |

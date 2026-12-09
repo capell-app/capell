@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Settings;
 
+use Capell\Admin\Contracts\AdminTools\HeaderMenuItem;
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
+use Capell\Admin\Enums\AdminHeaderItemEnum;
 use Capell\Admin\Enums\SidebarCollapseEnum;
 use Capell\Admin\Filament\Components\Forms\HtmlEditorSelect;
 use Capell\Admin\Filament\Contracts\HasSchema;
 use Capell\Admin\Filament\Support\HelperText;
+use Capell\Admin\Settings\AdminSettings;
+use Capell\Core\Support\Registries\TaggedProviderRegistry;
 use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Grid;
@@ -55,6 +59,13 @@ class AdminSettingsSchema implements HasSchema
                                 'capell-admin::form.show_configurator_path_hints_helper',
                             ),
                         ]),
+                ]),
+            Section::make(__('capell-admin::form.header_items'))
+                ->columnSpanFull()
+                ->description(__('capell-admin::form.header_items_description'))
+                ->schema([
+                    Grid::make(2)
+                        ->schema(self::headerItemToggles()),
                 ]),
             Section::make(__('capell-admin::generic.interface'))
                 ->columnSpanFull()
@@ -133,5 +144,53 @@ class AdminSettingsSchema implements HasSchema
                         ]),
                 ]),
         ];
+    }
+
+    /**
+     * The settings page state for the header switches: every known item, on unless the site switched it off.
+     *
+     * @return array<string, bool>
+     */
+    public static function headerItemFormState(AdminSettings $settings): array
+    {
+        $state = [];
+
+        foreach (array_keys(self::headerItemLabels()) as $key) {
+            $state[$key] = $settings->showsHeaderItem($key);
+        }
+
+        return $state;
+    }
+
+    /**
+     * Capell's own header items, then each package's Tools menu entry, keyed as stored in AdminSettings::$header_items.
+     *
+     * @return array<string, string>
+     */
+    private static function headerItemLabels(): array
+    {
+        $labels = [];
+
+        foreach (AdminHeaderItemEnum::cases() as $item) {
+            $labels[$item->value] = $item->getLabel();
+        }
+
+        foreach (TaggedProviderRegistry::resolveTagged(app(), HeaderMenuItem::TAG, HeaderMenuItem::class) as $item) {
+            $labels[$item->key()] ??= $item->label();
+        }
+
+        return $labels;
+    }
+
+    /** @return list<Toggle> */
+    private static function headerItemToggles(): array
+    {
+        $toggles = [];
+
+        foreach (self::headerItemLabels() as $key => $label) {
+            $toggles[] = Toggle::make('header_items.' . $key)->label($label);
+        }
+
+        return $toggles;
     }
 }
