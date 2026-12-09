@@ -69,6 +69,13 @@ final class ReportFindingStore
         ], $findings, array_keys($findings));
 
         DB::transaction(function () use ($category, $siteId, $rows, $now): void {
+            // Claiming the slice row first makes a second report replacing the same slice wait for this one.
+            DB::table(self::slicesTable())->upsert(
+                [['slice_key' => $this->sliceKey($category, $siteId), 'site_id' => $siteId, 'category' => $category->value, 'refreshed_at' => $now]],
+                ['slice_key'],
+                ['refreshed_at'],
+            );
+
             DB::table(self::table())
                 ->where('category', $category->value)
                 ->when($siteId === null, fn ($query) => $query->whereNull('site_id'), fn ($query) => $query->where('site_id', $siteId))
@@ -77,16 +84,6 @@ final class ReportFindingStore
             foreach (array_chunk($rows, 200) as $chunk) {
                 DB::table(self::table())->insert($chunk);
             }
-
-            DB::table(self::slicesTable())
-                ->where('category', $category->value)
-                ->when($siteId === null, fn ($query) => $query->whereNull('site_id'), fn ($query) => $query->where('site_id', $siteId))
-                ->delete();
-            DB::table(self::slicesTable())->insert([
-                'site_id' => $siteId,
-                'category' => $category->value,
-                'refreshed_at' => $now,
-            ]);
         });
     }
 
@@ -114,9 +111,8 @@ final class ReportFindingStore
         }
 
         $raw = DB::table(self::slicesTable())
-            ->where('category', $category->value)
-            ->when($siteId === null, fn ($query) => $query->whereNull('site_id'), fn ($query) => $query->where('site_id', $siteId))
-            ->max('refreshed_at');
+            ->where('slice_key', $this->sliceKey($category, $siteId))
+            ->value('refreshed_at');
 
         return is_string($raw) ? CarbonImmutable::parse($raw) : null;
     }
@@ -141,7 +137,7 @@ final class ReportFindingStore
     }
 
     /**
-     * One category's slice, most severe first.
+     * One category's slice for one site, most severe first. With no site it is the global findings only.
      *
      * @return list<ReportFindingData>
      */
@@ -149,7 +145,7 @@ final class ReportFindingStore
     {
         return $this->read(
             fn ($query) => $query->where('category', $category->value)
-                ->when($siteId !== null, fn ($q) => $q->where('site_id', $siteId)),
+                ->when($siteId === null, fn ($q) => $q->whereNull('site_id'), fn ($q) => $q->where('site_id', $siteId)),
             $limit,
         );
     }
@@ -218,6 +214,11 @@ final class ReportFindingStore
         }
 
         return is_array($decoded) ? $decoded : [];
+    }
+
+    private function sliceKey(ReportFindingCategory $category, ?int $siteId): string
+    {
+        return $category->value . ':' . ($siteId ?? 'global');
     }
 
     private function rank(ReportFindingSeverity $severity): int

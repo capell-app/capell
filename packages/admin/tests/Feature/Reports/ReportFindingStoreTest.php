@@ -6,6 +6,7 @@ use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Admin\Enums\Reports\ReportFindingCategory;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Admin\Support\Reports\ReportFindingStore;
+use Capell\Core\Models\Site;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -25,47 +26,73 @@ function reportFinding(ReportFindingSeverity $severity, string $title, ?string $
     );
 }
 
+/**
+ * @param  list<ReportFindingData>  $findings
+ * @return list<string>
+ */
+function reportTitles(array $findings): array
+{
+    return array_map(fn (ReportFindingData $f): string => $f->title, $findings);
+}
+
 it('replaces only the slice a report owns', function (): void {
+    $site = Site::factory()->createOne()->id;
     $store = resolve(ReportFindingStore::class);
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, [reportFinding(ReportFindingSeverity::Critical, 'Old publishing', 'p-1')]);
-    $store->replace(ReportFindingCategory::AccessibilityReadiness, 1, [reportFinding(ReportFindingSeverity::Warning, 'Alt text', 'a-1')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $site, [reportFinding(ReportFindingSeverity::Critical, 'Old publishing', 'p-1')]);
+    $store->replace(ReportFindingCategory::AccessibilityReadiness, $site, [reportFinding(ReportFindingSeverity::Warning, 'Alt text', 'a-1')]);
 
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, [reportFinding(ReportFindingSeverity::Critical, 'New publishing', 'p-2')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $site, [reportFinding(ReportFindingSeverity::Critical, 'New publishing', 'p-2')]);
 
-    expect(array_map(fn (ReportFindingData $f): string => $f->title, $store->slice(ReportFindingCategory::PublishingReadiness, 1)))->toBe(['New publishing'])
-        ->and(array_map(fn (ReportFindingData $f): string => $f->title, $store->slice(ReportFindingCategory::AccessibilityReadiness, 1)))->toBe(['Alt text']);
+    expect(reportTitles($store->slice(ReportFindingCategory::PublishingReadiness, $site)))->toBe(['New publishing'])
+        ->and(reportTitles($store->slice(ReportFindingCategory::AccessibilityReadiness, $site)))->toBe(['Alt text'])
+        ->and(DB::table(ReportFindingStore::slicesTable())->count())->toBe(2);
 });
 
 it('keeps another site’s slice when one site is replaced', function (): void {
+    [$one, $two] = [Site::factory()->createOne()->id, Site::factory()->createOne()->id];
     $store = resolve(ReportFindingStore::class);
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, [reportFinding(ReportFindingSeverity::Critical, 'Site one')]);
-    $store->replace(ReportFindingCategory::PublishingReadiness, 2, [reportFinding(ReportFindingSeverity::Critical, 'Site two')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $one, [reportFinding(ReportFindingSeverity::Critical, 'Site one')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $two, [reportFinding(ReportFindingSeverity::Critical, 'Site two')]);
 
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, []);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $one, []);
 
-    expect($store->slice(ReportFindingCategory::PublishingReadiness, 1))->toBe([])
-        ->and($store->slice(ReportFindingCategory::PublishingReadiness, 2))->toHaveCount(1);
+    expect($store->slice(ReportFindingCategory::PublishingReadiness, $one))->toBe([])
+        ->and($store->slice(ReportFindingCategory::PublishingReadiness, $two))->toHaveCount(1);
+});
+
+it('returns only global findings for a null site, never another site’s', function (): void {
+    $site = Site::factory()->createOne()->id;
+    $store = resolve(ReportFindingStore::class);
+    $store->replace(ReportFindingCategory::PageSetup, $site, [reportFinding(ReportFindingSeverity::Critical, 'Site finding')]);
+    $store->replace(ReportFindingCategory::PageSetup, null, [reportFinding(ReportFindingSeverity::Warning, 'Global finding')]);
+
+    expect(reportTitles($store->slice(ReportFindingCategory::PageSetup)))->toBe(['Global finding'])
+        ->and(reportTitles($store->slice(ReportFindingCategory::PageSetup, $site)))->toBe(['Site finding']);
+
+    $store->replace(ReportFindingCategory::PageSetup, null, []);
+    expect($store->slice(ReportFindingCategory::PageSetup))->toBe([])
+        ->and(DB::table(ReportFindingStore::slicesTable())->where('slice_key', 'page_setup:global')->count())->toBe(1);
 });
 
 it('feeds the attention list from every slice, most severe first, without info findings', function (): void {
+    $site = Site::factory()->createOne()->id;
     $store = resolve(ReportFindingStore::class);
-    $store->replace(ReportFindingCategory::AccessibilityReadiness, 1, [
+    $store->replace(ReportFindingCategory::AccessibilityReadiness, $site, [
         reportFinding(ReportFindingSeverity::Info, 'Just so you know'),
         reportFinding(ReportFindingSeverity::Warning, 'Missing alt text'),
     ]);
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, [reportFinding(ReportFindingSeverity::Critical, 'Page cannot publish')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $site, [reportFinding(ReportFindingSeverity::Critical, 'Page cannot publish')]);
 
-    $titles = array_map(fn (ReportFindingData $f): string => $f->title, $store->needingAttention(null, 10));
-
-    expect($titles)->toBe(['Page cannot publish', 'Missing alt text']);
+    expect(reportTitles($store->needingAttention(null, 10)))->toBe(['Page cannot publish', 'Missing alt text']);
 });
 
 it('limits the attention list to the sites a person may see', function (): void {
+    [$visible, $hidden] = [Site::factory()->createOne()->id, Site::factory()->createOne()->id];
     $store = resolve(ReportFindingStore::class);
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, [reportFinding(ReportFindingSeverity::Critical, 'Visible')]);
-    $store->replace(ReportFindingCategory::PublishingReadiness, 2, [reportFinding(ReportFindingSeverity::Critical, 'Hidden')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $visible, [reportFinding(ReportFindingSeverity::Critical, 'Visible')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $hidden, [reportFinding(ReportFindingSeverity::Critical, 'Hidden')]);
 
-    expect(array_map(fn (ReportFindingData $f): string => $f->title, $store->needingAttention([1], 10)))->toBe(['Visible']);
+    expect(reportTitles($store->needingAttention([$visible], 10)))->toBe(['Visible']);
 });
 
 it('round-trips every field and the evidence', function (): void {
@@ -82,31 +109,48 @@ it('round-trips every field and the evidence', function (): void {
 });
 
 it('says when each slice was refreshed, including a slice that found nothing', function (): void {
+    [$one, $two] = [Site::factory()->createOne()->id, Site::factory()->createOne()->id];
     $store = resolve(ReportFindingStore::class);
-    expect($store->refreshedAt(ReportFindingCategory::PublishingReadiness, 1))->toBeNull()
+    expect($store->refreshedAt(ReportFindingCategory::PublishingReadiness, $one))->toBeNull()
         ->and($store->oldestRefresh())->toBeNull();
 
     Date::setTestNow('2026-12-09 08:00:00');
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, []);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $one, []);
     Date::setTestNow('2026-12-09 09:30:00');
-    $store->replace(ReportFindingCategory::AccessibilityReadiness, 1, [reportFinding(ReportFindingSeverity::Warning, 'Alt text')]);
-    $store->replace(ReportFindingCategory::PublishingReadiness, 2, []);
+    $store->replace(ReportFindingCategory::AccessibilityReadiness, $one, [reportFinding(ReportFindingSeverity::Warning, 'Alt text')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $two, []);
 
-    expect($store->refreshedAt(ReportFindingCategory::PublishingReadiness, 1)?->toDateTimeString())->toBe('2026-12-09 08:00:00')
-        ->and($store->refreshedAt(ReportFindingCategory::AccessibilityReadiness, 1)?->toDateTimeString())->toBe('2026-12-09 09:30:00')
-        ->and($store->oldestRefresh([1])?->toDateTimeString())->toBe('2026-12-09 08:00:00')
-        ->and($store->oldestRefresh([2])?->toDateTimeString())->toBe('2026-12-09 09:30:00');
+    expect($store->refreshedAt(ReportFindingCategory::PublishingReadiness, $one)?->toDateTimeString())->toBe('2026-12-09 08:00:00')
+        ->and($store->refreshedAt(ReportFindingCategory::AccessibilityReadiness, $one)?->toDateTimeString())->toBe('2026-12-09 09:30:00')
+        ->and($store->oldestRefresh([$one])?->toDateTimeString())->toBe('2026-12-09 08:00:00')
+        ->and($store->oldestRefresh([$two])?->toDateTimeString())->toBe('2026-12-09 09:30:00');
 
     Date::setTestNow('2026-12-09 10:00:00');
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, []);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $one, []);
 
-    expect($store->refreshedAt(ReportFindingCategory::PublishingReadiness, 1)?->toDateTimeString())->toBe('2026-12-09 10:00:00')
-        ->and(DB::table(ReportFindingStore::slicesTable())->where('category', 'publishing_readiness')->where('site_id', 1)->count())->toBe(1);
+    expect($store->refreshedAt(ReportFindingCategory::PublishingReadiness, $one)?->toDateTimeString())->toBe('2026-12-09 10:00:00')
+        ->and(DB::table(ReportFindingStore::slicesTable())->where('slice_key', 'publishing_readiness:' . $one)->count())->toBe(1);
 
     Date::setTestNow();
 });
 
-it('creates both tables with their indexes, drops them, and can run again', function (): void {
+it('removes a site’s findings and slices when the site is deleted', function (): void {
+    [$gone, $kept] = [Site::factory()->createOne(), Site::factory()->createOne()];
+    $store = resolve(ReportFindingStore::class);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $gone->id, [reportFinding(ReportFindingSeverity::Critical, 'Doomed')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $kept->id, [reportFinding(ReportFindingSeverity::Critical, 'Survivor')]);
+    $store->replace(ReportFindingCategory::PageSetup, null, [reportFinding(ReportFindingSeverity::Warning, 'Global')]);
+
+    DB::statement('PRAGMA foreign_keys = ON');
+    $gone->forceDelete();
+
+    expect(DB::table(ReportFindingStore::table())->where('site_id', $gone->id)->count())->toBe(0)
+        ->and(DB::table(ReportFindingStore::slicesTable())->where('site_id', $gone->id)->count())->toBe(0)
+        ->and(reportTitles($store->slice(ReportFindingCategory::PublishingReadiness, $kept->id)))->toBe(['Survivor'])
+        ->and(reportTitles($store->slice(ReportFindingCategory::PageSetup)))->toBe(['Global']);
+});
+
+it('creates both tables with their keys and indexes, drops them, and can run again', function (): void {
     $migration = require dirname(__DIR__, 3) . '/database/migrations/2026_12_09_000001_create_capell_admin_report_findings_table.php';
     $findings = ReportFindingStore::table();
     $slices = ReportFindingStore::slicesTable();
@@ -118,26 +162,31 @@ it('creates both tables with their indexes, drops them, and can run again', func
     $migration->up();
     $migration->up();
 
-    expect(Schema::hasTable($findings))->toBeTrue()
-        ->and(Schema::hasTable($slices))->toBeTrue()
-        ->and(Schema::hasColumns($findings, ['site_id', 'category', 'finding_key', 'severity', 'title', 'description', 'evidence']))->toBeTrue()
-        ->and(Schema::hasColumns($slices, ['site_id', 'category', 'refreshed_at']))->toBeTrue();
+    expect(Schema::hasColumns($findings, ['site_id', 'category', 'finding_key', 'severity', 'title', 'description', 'evidence']))->toBeTrue()
+        ->and(Schema::hasColumns($slices, ['site_id', 'category', 'slice_key', 'refreshed_at']))->toBeTrue();
 
     $indexes = collect(Schema::getIndexes($findings))->map(fn (array $index): array => $index['columns'])->all();
+    $sliceIndexes = collect(Schema::getIndexes($slices))->filter(fn (array $index): bool => $index['unique'])->map(fn (array $index): array => $index['columns'])->all();
+    $foreign = collect(Schema::getForeignKeys($findings))->map(fn (array $key): array => [$key['columns'], $key['on_delete']])->all();
+
     expect($indexes)->toContain(['category', 'site_id', 'severity'])
-        ->and($indexes)->toContain(['site_id']);
+        ->and($sliceIndexes)->toContain(['slice_key'])
+        ->and($foreign)->toContain([['site_id'], 'cascade']);
 
     $migration->down();
     expect(Schema::hasTable($findings))->toBeFalse()
         ->and(Schema::hasTable($slices))->toBeFalse();
 });
 
-it('reads nothing and writes nothing while the table is not migrated', function (): void {
-    DB::statement('DROP TABLE ' . ReportFindingStore::table());
+it('reads nothing and writes nothing while either table is not migrated', function (string $missing): void {
     $store = resolve(ReportFindingStore::class);
+    $site = Site::factory()->createOne()->id;
+    Schema::drop($missing === 'findings' ? ReportFindingStore::table() : ReportFindingStore::slicesTable());
 
-    $store->replace(ReportFindingCategory::PublishingReadiness, 1, [reportFinding(ReportFindingSeverity::Critical, 'Ignored')]);
+    $store->replace(ReportFindingCategory::PublishingReadiness, $site, [reportFinding(ReportFindingSeverity::Critical, 'Ignored')]);
 
-    expect($store->slice(ReportFindingCategory::PublishingReadiness, 1))->toBe([])
-        ->and($store->needingAttention())->toBe([]);
-});
+    expect($store->slice(ReportFindingCategory::PublishingReadiness, $site))->toBe([])
+        ->and($store->needingAttention())->toBe([])
+        ->and($store->refreshedAt(ReportFindingCategory::PublishingReadiness, $site))->toBeNull()
+        ->and($store->oldestRefresh())->toBeNull();
+})->with(['findings', 'slices']);
