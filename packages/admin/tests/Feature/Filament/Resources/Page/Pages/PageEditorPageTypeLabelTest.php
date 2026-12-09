@@ -11,11 +11,11 @@ use Livewire\Livewire;
 uses(CreatesAdminUser::class)
     ->group('page');
 
-it('labels the page blueprint field as Blueprint in the page editor', function (): void {
+it('labels the page blueprint field as Page type in the page editor, the glossary word', function (): void {
     test()->actingAsAdmin();
 
     $page = Page::factory()->withTranslations()->createOne();
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertFormFieldExists('blueprint_id', fn (Field $field): bool => $field->getLabel() === 'Blueprint');
+        ->assertFormFieldExists('blueprint_id', fn (Field $field): bool => $field->getLabel() === 'Page type');
 });

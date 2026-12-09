@@ -23,7 +23,7 @@ return [
     'add_layout_element_asset' => "Add :Asset to ':Element' layout element",
     'admin' => 'Admin',
     'admin_configurator_type_info' => 'Choose which configurator builds the admin form for this :type. Configurators are PHP classes discovered from packages or app/Filament/Configurators.',
-    'admin_form_configurator_info' => 'Controls the fields, tabs, validation, and editor workflow shown when someone creates or edits content that uses this blueprint.',
+    'admin_form_configurator_info' => 'Controls the fields, tabs, validation and editor workflow for content that uses this blueprint.',
     'admin_icon_info' => 'Used beside this blueprint in admin tables and menus.',
     'admin_settings' => 'Admin settings',
     'admin_settings_description' => 'Choose the default editor, save button placement, and helper visibility for the admin panel.',
