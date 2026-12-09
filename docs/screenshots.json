@@ -185,7 +185,7 @@
             "output": "docs/images/generated/admin/admin-page-edit-form.png",
             "colorSchemes": ["light"],
             "required": false,
-            "notes": "Shows a real page edit form with tabs, content fields, page actions, and publishing controls. The sidebar's featured image actions and the Sub-pages tab's actions live on this form; the capture shows the form they live on without claiming either is open.",
+            "notes": "Shows a real page edit form with tabs, content fields, page actions, and publishing controls. The sidebar's featured image actions and the Sub-pages section's actions live on this form; the capture shows the form they live on without claiming either is open.",
             "covers": [
                 "packages/admin/src/Filament/Components/Forms/ContentEditor.php",
                 "packages/admin/src/Filament/Components/Forms/ImageSourcePicker.php",

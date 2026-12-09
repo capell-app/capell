@@ -424,7 +424,7 @@ it('saves the visible alt text per language and clears the missing metadata flag
     ]);
 
     Livewire::test(ListMedia::class)
-        ->assertTableColumnStateSet('health_state', 'unused', $media)
+        ->assertTableColumnStateSet('health_state', null, $media)
         ->filterTable('health', 'missing_alt')
         ->assertCanNotSeeTableRecords([$media])
         ->resetTableFilters()

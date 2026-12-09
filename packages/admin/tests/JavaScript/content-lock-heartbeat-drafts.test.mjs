@@ -43,7 +43,7 @@ class MemoryStorage {
 async function mount(
     heartbeatFactory,
     respond = () => ({ ok: true, status: 200 }),
-    { secureContext = true } = {},
+    { secureContext = true, config = {} } = {},
 ) {
     const storage = new MemoryStorage()
     storage.setItem(PAGE_KEY, draft('current'))
@@ -97,6 +97,7 @@ async function mount(
             logoutUrl: 'https://admin.test/logout',
             storageKey: PAGE_KEY,
             localDraftSession: 'page-editor:ctx-1',
+            ...config,
         }),
         {
             $nextTick: (cb) => cb(),
@@ -207,6 +208,42 @@ for (const [label, factory] of sources) {
             }
         })
     }
+
+    test(`${label}: a 409 names the editor who now holds the lock`, async () => {
+        const config = {
+            contentLockReadOnlyMessage: 'Another editor is editing this page.',
+            contentLockHeldByMessage: ':name is editing this page.',
+        }
+        const named = await mount(
+            factory,
+            () => ({
+                ok: false,
+                status: 409,
+                json: async () => ({ holder: 'Sam Jones' }),
+            }),
+            { config },
+        )
+        const unnamed = await mount(
+            factory,
+            () => ({ ok: false, status: 409 }),
+            { config },
+        )
+        try {
+            assert.equal(named.component.conflict, true)
+            assert.equal(
+                named.component.contentLockReadOnlyMessage,
+                'Sam Jones is editing this page.',
+            )
+            assert.equal(unnamed.component.conflict, true)
+            assert.equal(
+                unnamed.component.contentLockReadOnlyMessage,
+                'Another editor is editing this page.',
+            )
+        } finally {
+            named.restore()
+            unnamed.restore()
+        }
+    })
 
     test(`${label}: a rejected save with 419 clears the drafts and one with 500 keeps them`, async () => {
         for (const [status, expected] of [

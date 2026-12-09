@@ -25,5 +25,9 @@
         :metrics="$snapshot->metrics"
         :findings="$snapshot->findings"
         :empty-state="$snapshot->emptyState"
+        :empty-description="$snapshot->emptyDescription"
+        :empty-icon="$snapshot->emptyIcon"
+        :empty-icon-color="$snapshot->emptyIconColor"
+        :generated-at="$snapshot->generatedAt"
     />
 </x-filament-panels::page>

@@ -19,9 +19,11 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
@@ -71,6 +73,27 @@ function pageEditorTabRows(Testable $editor): array
 }
 
 /** @return list<string> */
+function pageEditorSectionKeysInTab(Testable $editor, string $tabLabel): array
+{
+    $tab = collect(pageEditorComponents($editor))
+        ->first(static fn (mixed $component): bool => $component instanceof Tab && $component->getLabel() === $tabLabel);
+
+    if (! $tab instanceof Tab) {
+        return [];
+    }
+
+    $keys = [];
+
+    foreach ($tab->getChildComponents() as $component) {
+        if ($component instanceof Section) {
+            $keys[] = (string) $component->getKey(isAbsolute: false);
+        }
+    }
+
+    return $keys;
+}
+
+/** @return list<string> */
 function pageEditorFieldNames(Testable $editor): array
 {
     $names = [];
@@ -84,7 +107,7 @@ function pageEditorFieldNames(Testable $editor): array
     return $names;
 }
 
-it('puts the content first and Layout, SEO settings and Sub-pages in tabs below it, with no Advanced tab', function (): void {
+it('puts the content first and only Layout, SEO settings and Advanced in tabs below it, with Sub-pages in Advanced', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
@@ -92,11 +115,12 @@ it('puts the content first and Layout, SEO settings and Sub-pages in tabs below 
     expect(pageEditorTabRows($editor))->toContain([
         __('capell-admin::tab.layout'),
         __('capell-admin::tab.seo_settings'),
-        __('capell-admin::tab.children'),
+        __('capell-admin::tab.advanced'),
     ])
         ->and(collect(pageEditorTabRows($editor))->flatten()->all())
-        ->not->toContain(__('capell-admin::tab.advanced'))
-        ->not->toContain(__('capell-admin::tab.content'));
+        ->not->toContain(__('capell-admin::tab.children'))
+        ->not->toContain(__('capell-admin::tab.content'))
+        ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.advanced')))->toBe(['page-relation-children']);
 
     // The tabs come after the page's content in the form.
     $titleIndex = -1;
@@ -116,7 +140,7 @@ it('puts the content first and Layout, SEO settings and Sub-pages in tabs below 
         ->and($tabsIndex)->toBeGreaterThan($titleIndex);
 });
 
-it('adds a Siblings tab below the content when the page has a parent', function (): void {
+it('adds Siblings to the Advanced tab, after Sub-pages, when the page has a parent', function (): void {
     $parent = Page::factory()->withTranslations()->createOne();
     $page = Page::factory()->withTranslations()->parent($parent)->createOne();
 
@@ -125,31 +149,81 @@ it('adds a Siblings tab below the content when the page has a parent', function 
     expect(pageEditorTabRows($editor))->toContain([
         __('capell-admin::tab.layout'),
         __('capell-admin::tab.seo_settings'),
-        __('capell-admin::tab.children'),
-        __('capell-admin::tab.siblings'),
-    ]);
+        __('capell-admin::tab.advanced'),
+    ])
+        ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.advanced')))->toBe(['page-relation-children', 'page-relation-siblings']);
 });
 
-it('shows Name above Parent page and Template in the sidebar, and no page order field', function (): void {
+it('shows an extension tab keyed for Layout as a section of the Layout tab, and saves its fields', function (): void {
+    $extender = new class implements PageSchemaExtender
+    {
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            $tabs[] = Tab::make('Hero probe')
+                ->key(DefaultPageConfigurator::LAYOUT_SECTION_KEY_PREFIX . 'hero-probe', isInheritable: false)
+                ->schema([TextInput::make('meta.hero_probe')]);
+
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->instance($extender::class, $extender);
+    app()->tag([$extender::class], PageSchemaExtender::TAG);
+
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    expect(pageEditorTabRows($editor))->toContain([
+        __('capell-admin::tab.layout'),
+        __('capell-admin::tab.seo_settings'),
+        __('capell-admin::tab.advanced'),
+    ])
+        ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.layout')))->toContain('layout-section-hero-probe')
+        ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.advanced')))->toBe(['page-relation-children']);
+
+    $editor->assertFormFieldExists('meta.hero_probe')
+        ->fillForm(['meta.hero_probe' => 'Tall'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($page->refresh()->getMeta('hero_probe'))->toBe('Tall');
+});
+
+it('shows Name, Parent page, Template and Order in that order in the sidebar, and saves the order', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['order' => 7]);
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $names = pageEditorFieldNames($editor);
     $positions = array_flip($names);
 
-    expect($names)->not->toContain('order')
-        ->and($positions)->toHaveKeys(['name', 'parent_id', 'blueprint_id'])
+    expect($positions)->toHaveKeys(['name', 'parent_id', 'blueprint_id', 'order'])
         ->and($positions['name'])->toBeLessThan($positions['parent_id'])
-        ->and($positions['parent_id'])->toBeLessThan($positions['blueprint_id']);
+        ->and($positions['parent_id'])->toBeLessThan($positions['blueprint_id'])
+        ->and($positions['blueprint_id'])->toBeLessThan($positions['order'])
+        ->and($editor->get('data.order'))->toEqual(7);
 
-    $editor->fillForm(['name' => 'Renamed page'])
+    $editor->fillForm(['name' => 'Renamed page', 'order' => 3])
         ->call('save')
         ->assertHasNoFormErrors();
 
-    // Ordering stays where pages are listed; saving the editor keeps it.
     expect($page->refresh())
         ->name->toBe('Renamed page')
-        ->order->toBe(7);
+        ->order->toBe(3);
 });
 
 it('shows Add image until the page has an image, and the source choice only once it is clicked', function (): void {
@@ -290,9 +364,9 @@ it('gives landing and results pages the same editor, with the content first and 
     expect(pageEditorTabRows($editor))->toContain([
         __('capell-admin::tab.layout'),
         __('capell-admin::tab.seo_settings'),
-        __('capell-admin::tab.children'),
+        __('capell-admin::tab.advanced'),
     ])
-        ->and(pageEditorFieldNames($editor))->not->toContain('order');
+        ->and(pageEditorFieldNames($editor))->toContain('order');
 })->with([
     'landing' => [LandingPageConfigurator::getKey()],
     'results' => [ResultsPageConfigurator::getKey()],
@@ -420,4 +494,44 @@ it('renders page sidebar components from extensions in the sidebar, below the pa
     $walk($sidebar->getSidebarSchema());
 
     expect($inSidebar)->toBeTrue();
+});
+
+it('keeps a hidden extension tab hidden as an Advanced section, and shows a component that is not a tab in Advanced', function (): void {
+    $extender = new class implements PageSchemaExtender
+    {
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            $tabs[] = Tab::make('Hidden probe')
+                ->key('hidden-probe')
+                ->visible(static fn (?Model $record): bool => ! $record instanceof Page)
+                ->schema([TextInput::make('meta.hidden_probe')]);
+            $tabs[] = Text::make('Loose probe')->key('loose-probe');
+
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->instance($extender::class, $extender);
+    app()->tag([$extender::class], PageSchemaExtender::TAG);
+
+    $page = Page::factory()->withTranslations()->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSeeText('Loose probe')
+        ->assertDontSeeText('Hidden probe')
+        ->assertFormFieldDoesNotExist('meta.hidden_probe');
 });

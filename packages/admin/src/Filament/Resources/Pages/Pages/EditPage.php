@@ -11,6 +11,7 @@ use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\DiscardPageEditorScratchDraftAction;
 use Capell\Admin\Actions\Pages\RecordDescendantUrlRedirectsAction;
 use Capell\Admin\Actions\Pages\RecordPageUrlRedirectsAction;
+use Capell\Admin\Actions\Pages\ResolveContentLockHolderNameAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Actions\Pages\ResolvePageEditorLockAction;
 use Capell\Admin\Actions\Pages\SavePageAuthoringAction;
@@ -24,6 +25,7 @@ use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Data\Pages\DescendantUrlRedirectRequestData;
 use Capell\Admin\Data\Pages\PageAuthoringInputData;
 use Capell\Admin\Data\Pages\PageEditorLockRequestData;
+use Capell\Admin\Data\Pages\PageEditorLockResultData;
 use Capell\Admin\Data\Pages\PageEditorScratchDraftInputData;
 use Capell\Admin\Data\Pages\PageUrlRedirectRequestData;
 use Capell\Admin\Data\RecordStateData;
@@ -1757,19 +1759,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function acquirePageLock(): void
     {
-        $lock = ResolvePageEditorLockAction::run(new PageEditorLockRequestData(
+        // A blocked editor sees the holder's name in the read-only banner, so opening the page
+        // sends no extra notification.
+        ResolvePageEditorLockAction::run(new PageEditorLockRequestData(
             record: $this->record,
             user: $this->currentUser(),
             operation: PageEditorLockOperation::Open,
         ));
-
-        if ($lock->isBlocked()) {
-            $this->notifyContentLockConflict($lock->owner());
-        }
     }
 
     private function contentLockHeartbeatComponent(): View
     {
+        $conflict = $this->conflictingContentLock();
         $session = BuildPageEditorSessionAction::run(
             page: $this->record,
             user: $this->currentUser(),
@@ -1782,7 +1783,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 : '',
             logoutUrl: Filament::getLogoutUrl(),
             csrfToken: csrf_token(),
-            initialConflict: $this->hasConflictingContentLock(),
+            initialConflict: $conflict->isBlocked(),
         );
 
         return View::make('capell-admin::components.content-lock-heartbeat')
@@ -1797,10 +1798,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     'localDraftAvailableMessage' => (string) __('capell-admin::scratch_drafts.local_available'),
                     'localDraftRestoreLabel' => (string) __('capell-admin::scratch_drafts.local_restore'),
                     'localDraftDiscardLabel' => (string) __('capell-admin::scratch_drafts.local_discard'),
-                    'contentLockReadOnlyMessage' => (string) __('capell-admin::message.content_lock_read_only'),
+                    'contentLockReadOnlyMessage' => $conflict->isBlocked()
+                        ? (string) __('capell-admin::message.content_lock_held_by', ['name' => ResolveContentLockHolderNameAction::run($conflict->owner())])
+                        : (string) __('capell-admin::message.content_lock_read_only'),
+                    'contentLockHeldByMessage' => (string) __('capell-admin::message.content_lock_held_by'),
                     'contentLockPermissionMessage' => (string) __('capell-admin::message.content_lock_permission'),
                     'contentLockUnavailableMessage' => (string) __('capell-admin::message.content_lock_unavailable'),
-                    'contentLockTakeoverLabel' => (string) __('capell-admin::button.request_content_lock_takeover'),
+                    'contentLockTakeoverLabel' => (string) __('capell-admin::button.take_over_content_lock'),
                 ],
             ]);
     }
@@ -1814,7 +1818,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::button.take_over_content_lock'))
             ->modalDescription(__('capell-admin::message.content_lock_takeover_confirmation'))
-            ->visible(fn (): bool => $this->hasConflictingContentLock())
+            ->visible(fn (): bool => $this->conflictingContentLock()->isBlocked())
             ->action(function (): void {
                 $user = $this->currentUser();
 
@@ -1839,13 +1843,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             });
     }
 
-    private function hasConflictingContentLock(): bool
+    private function conflictingContentLock(): PageEditorLockResultData
     {
         return ResolvePageEditorLockAction::run(new PageEditorLockRequestData(
             record: $this->record,
             user: $this->currentUser(),
             operation: PageEditorLockOperation::Inspect,
-        ))->isBlocked();
+        ));
     }
 
     private function currentUser(): ?Authenticatable
@@ -1887,32 +1891,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         Notification::make($saveBlocked ? 'content-lock-save-blocked' : 'content-lock-active')
             ->warning()
             ->title(__('capell-admin::message.content_lock_active', [
-                'name' => $this->contentLockUserName($user),
+                'name' => ResolveContentLockHolderNameAction::run($user),
             ]))
             ->body($saveBlocked ? (string) __('capell-admin::message.content_lock_save_blocked') : null)
             ->persistent()
             ->send();
-    }
-
-    private function contentLockUserName(?Authenticatable $user): string
-    {
-        if ($user instanceof Model) {
-            $name = $user->getAttribute('name');
-
-            if (is_string($name) && $name !== '') {
-                return $name;
-            }
-
-            $email = $user->getAttribute('email');
-
-            if (is_string($email) && $email !== '') {
-                return $email;
-            }
-        }
-
-        $identifier = $user?->getAuthIdentifier();
-
-        return is_scalar($identifier) ? (string) $identifier : (string) __('capell-admin::generic.another_user');
     }
 
     private function draftHandler(): ?object

@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Tests\Fixtures\Activity\GlobalAuditUser;
 use Capell\Admin\Tests\Fixtures\Autoload\PackageActivityChangeSetBuilderForListTest;
+use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
@@ -340,17 +341,11 @@ function activityListKitTiles(): array
 {
     Cache::flush();
 
-    $parts = explode('class="fi-wi-stats-overview-stat"', Livewire::test(ListKitStatsWidget::class, ['resource' => ActivityResource::class])->html());
+    $html = Livewire::test(ListKitStatsWidget::class, ['resource' => ActivityResource::class])->html();
     $tiles = [];
 
-    foreach (array_slice($parts, 1, null, true) as $index => $part) {
-        preg_match_all('/href="([^"]*)"/', $parts[$index - 1], $hrefs);
-        if (preg_match('/stat-label">\s*([^<]*?)\s*<.*?stat-value">\s*([^<]*?)\s*</s', $part, $match) !== 1) {
-            continue;
-        }
-
-        parse_str((string) parse_url(html_entity_decode((string) end($hrefs[1])), PHP_URL_QUERY), $query);
-        $tiles[html_entity_decode($match[1])] = ['count' => html_entity_decode($match[2]), 'query' => $query];
+    foreach (RenderedListKitTiles::counts($html) as $label => $count) {
+        $tiles[$label] = ['count' => $count, 'query' => RenderedListKitTiles::linkQuery($html, $label)];
     }
 
     return $tiles;

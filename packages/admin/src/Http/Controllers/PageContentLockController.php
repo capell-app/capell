@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Http\Controllers;
 
+use Capell\Admin\Actions\Pages\ResolveContentLockHolderNameAction;
 use Capell\Admin\Actions\Pages\ResolveContentLockRecordAction;
 use Capell\Core\Actions\ContentLocks\AcquireContentLockAction;
 use Capell\Core\Actions\ContentLocks\ReleaseContentLockAction;
@@ -27,8 +28,11 @@ class PageContentLockController extends Controller
         $lock = AcquireContentLockAction::run($record, $user);
 
         if (! $lock->isOwnedBy($user)) {
+            $holder = $lock->user;
+
             return response()->json([
                 'message' => __('capell-admin::message.content_lock_conflict'),
+                'holder' => ResolveContentLockHolderNameAction::run($holder instanceof Authenticatable ? $holder : null),
             ], 409);
         }
 

@@ -281,6 +281,28 @@ def provide_vendor(root, snapshot, env):
     print(f'Turbo deferred checks: vendor/ for composer.lock {key[:12]} cloned from {source}.')
 
 
+class ChecksFailed(safe.HookFailure):
+    """The pre-push hooks failed; checks names the hook ids pre-commit reported as failed."""
+
+    def __init__(self, checks):
+        super().__init__('Pre-push checks failed in the isolated snapshot' + (f": {' '.join(checks)}" if checks else '.'))
+        self.checks = checks
+
+
+def run_hooks(args, cwd, env):
+    """Runs pre-commit, passing its output through, and returns the exit code and the ids of the hooks that failed."""
+    process = subprocess.Popen(args, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    failed = []
+    for raw in process.stdout:
+        sys.stdout.buffer.write(raw)
+        sys.stdout.flush()
+        # pre-commit prints '- hook id: <id>' under each hook that failed.
+        found = re.match(rb'- hook id: (\S+)', raw)
+        if found and found.group(1).decode() not in failed:
+            failed.append(found.group(1).decode())
+    return process.wait(), failed
+
+
 class Superseded(BaseException):
     """The branch moved on while this deferred job waited or ran: its result would describe a dead head."""
 
@@ -411,6 +433,7 @@ def main():
             raise Superseded()
 
         signal.signal(signal.SIGTERM, stop)
+        failed_checks = []
         try:
             cancel_older_jobs(Path(sys.argv[2]))
             head = remote_head(root, url, branch)
@@ -429,6 +452,10 @@ def main():
                 shutil.rmtree(sys.argv[2], ignore_errors=True)
                 print('EXIT=75')
                 return 75
+            except ChecksFailed as error:
+                print(f'Deferred checks failed: {error}')
+                status = 1
+                failed_checks = error.checks
             except safe.HookFailure as error:
                 print(f'Deferred checks failed: {error}')
                 status = 1
@@ -440,6 +467,9 @@ def main():
             return 75
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
         body = f'Turbo deferred checks for {git(root, "rev-parse", f"{updates[0][1]}^{{commit}}").decode().strip()}: exit {status}.'
+        if status and failed_checks:
+            # Named in the words merge-pr.sh reads, so it can say which check to rerun by hand.
+            body += f" Failed: {' '.join(failed_checks)}."
         print(body)
         status = report(root, updates, body) or status
         print(f'EXIT={status}')
@@ -562,8 +592,9 @@ def run_checks(root, remote, url, incoming, updates, legacy, *, deferred, turbo=
                     run_env = dict(env, SKIP=','.join(skipped)) if skipped else env
                     if deferred and not any(is_slow(i) for i in ids):
                         continue
-                if subprocess.run(args, cwd=snapshot, env=run_env, check=False).returncode:
-                    raise safe.HookFailure('Pre-push checks failed in the isolated snapshot.')
+                code, failed = run_hooks(args, snapshot, run_env)
+                if code:
+                    raise ChecksFailed(failed)
     return 0
 
 
