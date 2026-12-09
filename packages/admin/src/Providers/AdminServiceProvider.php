@@ -285,6 +285,7 @@ use Capell\Admin\Support\Upgrade\InvalidateCachedLivewireSnapshotsStep;
 use Capell\Admin\Support\Upgrade\RequireRecordedRouteCacheStep;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemResolver;
+use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Support\Workspace\AdminWorkspaceNavigator;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
@@ -865,6 +866,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             ->registerModelInterceptors()
             ->registerPageUrlRewritePrompt()
             ->registerInvitationRevocation()
+            ->registerSuperAdminProtection()
             ->registerInstallUserPanelAccess()
             ->registerActAsOwnerAuditing()
             ->registerEventSourcingBridges()
@@ -1590,6 +1592,17 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         if (is_string($userModel) && $userModel !== '') {
             Event::listen('eloquent.updated: ' . $userModel, [RevokePendingInvitation::class, 'handleUpdated']);
+        }
+
+        return $this;
+    }
+
+    private function registerSuperAdminProtection(): self
+    {
+        $userModel = config('auth.providers.users.model');
+
+        if (is_string($userModel) && $userModel !== '') {
+            Event::listen('eloquent.deleting: ' . $userModel, SuperAdminProtection::guardDeleting(...));
         }
 
         return $this;

@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
+use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -238,7 +239,17 @@ class UsersTable implements TableConfigurator
             ->toolbarActions([
                 ...self::extenderToolbarActions(),
                 ...($tracksTwoFactor ? [self::twoFactorReminderBulkAction()] : []),
-                DeleteBulkAction::make()->authorizeIndividualRecords('delete'),
+                DeleteBulkAction::make()
+                    ->authorizeIndividualRecords('delete')
+                    ->before(function (DeleteBulkAction $action, Collection $records): void {
+                        $refusal = SuperAdminProtection::deletionRefusal(auth()->user(), $records);
+
+                        if ($refusal !== null) {
+                            Notification::make()->title($refusal)->danger()->send();
+
+                            $action->cancel();
+                        }
+                    }),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
             ->emptyStateDescription(__('capell-admin::generic.no_users_description'))

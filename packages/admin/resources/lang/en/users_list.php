@@ -44,4 +44,9 @@ return [
             'how_sign_in' => 'After signing in, open your profile and set up two-factor sign-in.',
         ],
     ],
+    'protection' => [
+        'own_account' => 'You cannot delete your own account. Ask another super admin to do it.',
+        'last_super_admin' => 'This would remove the last super admin, and nobody could manage the site. Give someone else the Super admin role first.',
+        'last_super_admin_role' => 'This is the only super admin. Give someone else the Super admin role before taking it away here.',
+    ],
 ];
