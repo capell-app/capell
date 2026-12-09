@@ -368,11 +368,11 @@ class MediaTable implements TableConfigurator
                     ->state(fn (Media $record): string => MediaDisplay::typeLabel($record))
                     ->badge()
                     ->color('gray'),
+                // Usage is plain text: the health badge is the one badge, shown only when there is something to fix.
                 TextColumn::make('card_usage')
                     ->label(__('capell-admin::table.usage'))
                     ->state(fn (Media $record): string => self::usageLabel($record))
-                    ->badge()
-                    ->color(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0 ? 'warning' : 'success')
+                    ->color('gray')
                     ->tooltip(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0
                         ? self::noTrackedUsageTooltip()
                         : trans_choice('capell-admin::table.asset_usage_count_tooltip', (int) $record->getAttribute('tracked_usage_count'), ['count' => (int) $record->getAttribute('tracked_usage_count')])),
@@ -453,10 +453,10 @@ class MediaTable implements TableConfigurator
                 ->color(fn (Media $record): ?string => self::getOwnerLabel($record) === null ? 'gray' : null)
                 ->url(fn (Media $record): ?string => self::getOwnerUrl($record))
                 ->toggleable(),
+            // Usage is plain text: the health badge is the one badge, shown only when there is something to fix.
             TextColumn::make('usage_count')
                 ->label(__('capell-admin::table.usage'))
-                ->badge()
-                ->color(fn (int $state): string => $state === 0 ? 'warning' : ($state > 5 ? 'warning' : 'success'))
+                ->color(fn (int $state): ?string => $state === 0 ? 'gray' : null)
                 ->getStateUsing(fn (Media $record): int => (int) $record->getAttribute('tracked_usage_count'))
                 ->formatStateUsing(fn (Media $record, int $state): string => $state === 0
                     ? self::zeroUsageLabel($record)
@@ -469,9 +469,10 @@ class MediaTable implements TableConfigurator
             TextColumn::make('health_state')
                 ->label(__('capell-admin::table.health_state'))
                 ->badge()
-                ->getStateUsing(fn (Media $record): string => BuildMediaHealthStateAction::run($record)->primaryIssue())
+                // A healthy file shows no badge, so a badge always means something to fix.
+                ->getStateUsing(fn (Media $record): ?string => ($issue = BuildMediaHealthStateAction::run($record)->primaryIssue()) === MediaHealthIssueEnum::Healthy->value ? null : $issue)
                 ->formatStateUsing(fn (string $state): string => MediaHealthIssueEnum::tryFrom($state)?->label() ?? $state)
-                ->color(fn (string $state): string => $state === MediaHealthIssueEnum::Healthy->value ? 'success' : 'warning')
+                ->color('warning')
                 ->tooltip(fn (Media $record): string => self::healthTooltip($record))
                 ->toggleable(),
             DateColumn::make('created_at'),
