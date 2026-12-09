@@ -34,6 +34,9 @@ final class BlockTemplateResource extends Resource
 
     protected static ?int $navigationSort = 45;
 
+    // Reached from the Blueprints list header, so it does not take its own sidebar item.
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $recordTitleAttribute = 'name';
 
     /**

@@ -828,4 +828,6 @@ return [
     'marketplace_setup_require' => '1. Add the Marketplace package',
     'marketplace_setup_server_tooling' => '3. Let this server install extensions itself: add this line to the .env file',
     'marketplace_setup_worker' => '5. Keep a queue worker running for installs, for example under Supervisor. Restart any worker that is already running.',
+    'no_reports' => 'No reports are available to you.',
+    'open_report' => 'Open report',
 ];
