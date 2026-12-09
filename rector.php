@@ -95,9 +95,10 @@ return $configuration
     )
     ->withPaths($analysedPaths)
     ->withAutoloadPaths($analysedPaths)
+    // Four workers by default, the most a lane's heavy reservation covers; CAPELL_RECTOR_WORKERS overrides it.
     ->withParallel(
         timeoutSeconds: 600,
-        maxNumberOfProcess: 8,
+        maxNumberOfProcess: max(1, (int) (getenv('CAPELL_RECTOR_WORKERS') ?: 4)),
         jobSize: 8,
     )
     ->withPreparedSets(
