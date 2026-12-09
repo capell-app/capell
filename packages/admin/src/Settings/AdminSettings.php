@@ -108,13 +108,18 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
     public static function defaultWidgetOrder(): array
     {
         return [
-            'status_strip' => 0,
-            'kpi_row' => 1,
-            'scheduled_publishing' => 2,
-            'approval_queue' => 3,
-            'top_pages' => 4,
-            'recent_changes' => 3,
-            'traffic_comparison' => 4,
+            // The work a person came to do leads the dashboard: what needs attention, approvals and
+            // their own drafts. They are not pinned, so they can still be moved.
+            'needs_attention' => 0,
+            'approvals' => 1,
+            'your_work' => 2,
+            'status_strip' => 3,
+            'kpi_row' => 4,
+            'scheduled_publishing' => 5,
+            'approval_queue' => 6,
+            'top_pages' => 7,
+            'recent_changes' => 6,
+            'traffic_comparison' => 7,
             'account' => 0,
             'filament_info' => 10,
             'list_pages' => 20,
