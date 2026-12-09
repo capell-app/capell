@@ -224,12 +224,10 @@ final class BuildUpgradeReadinessReportAction
 
         $commandName = str($command)->before(' ')->trim()->toString();
 
+        // A declared command that is not registered is skipped by the upgrade run, so there is nothing
+        // for the person upgrading to act on.
         if (! array_key_exists($commandName, $commands)) {
-            return new UpgradeReadinessCheckData(
-                key: 'legacy_upgrade_command:' . $package->name,
-                passed: false,
-                message: sprintf('Legacy upgrade command "%s" for %s is not registered; it will be skipped if unavailable at runtime.', $commandName, $package->name),
-            );
+            return null;
         }
 
         return new UpgradeReadinessCheckData(

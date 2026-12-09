@@ -27,7 +27,12 @@ const keys = {
 // form is the one whose action equals config.logoutUrl, found in document.forms.
 const editorHtml = `<!doctype html>
 <html><body>
-    <form id="form"><input name="title" aria-label="Title" value="Original"></form>
+    <form id="form">
+        <div><input name="title" aria-label="Title" value="Original"></div>
+        <div data-capell-content-lock-exempt>
+            <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-version-history'))">Version history</button>
+        </div>
+    </form>
     <form id="logout" method="post" action="${origin}/admin/logout">
         <input type="hidden" name="_token" value="token">
         <button type="submit">Sign out</button>
@@ -205,3 +210,41 @@ for (const answer of [500, 'abort']) {
         expect(await stored(page)).toEqual(Object.values(keys).sort())
     })
 }
+
+test('read-only mode keeps the version history button usable and locks the title field', async ({
+    page,
+}) => {
+    // Another editor holds the lock, so the heartbeat answers 409 and the form goes read-only.
+    await open(page, 409)
+    await page.evaluate(() => {
+        window.versionHistoryOpened = false
+        window.addEventListener('open-version-history', () => {
+            window.versionHistoryOpened = true
+        })
+    })
+    await mount(page)
+    await expect(page.locator('#form')).toHaveAttribute(
+        'data-capell-content-lock-read-only',
+        '',
+    )
+
+    const state = (selector) =>
+        page.locator(selector).evaluate((element) => ({
+            inert: element.closest('[inert]') !== null,
+            disabled: element.disabled,
+        }))
+
+    expect(await state('#form input[name="title"]')).toEqual({
+        inert: true,
+        disabled: true,
+    })
+    expect(await state('#form button')).toEqual({
+        inert: false,
+        disabled: false,
+    })
+
+    await page.getByRole('button', { name: 'Version history' }).click()
+    await expect
+        .poll(() => page.evaluate(() => window.versionHistoryOpened))
+        .toBe(true)
+})

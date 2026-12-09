@@ -82,6 +82,8 @@
 /docs/github-repo-surface.md export-ignore
 /docs/images export-ignore
 /docs/operations/backups.md export-ignore
+/docs/operations/compatibility.json export-ignore
+/docs/operations/compatibility.md export-ignore
 /docs/operations/debugging-marketplace.md export-ignore
 /docs/operations/deploy-and-cache-refresh.md export-ignore
 /docs/operations/deploy-on-laravel-cloud.md export-ignore
@@ -93,6 +95,7 @@
 /docs/operations/making-capell-fast.md export-ignore
 /docs/operations/octane.md export-ignore
 /docs/operations/php-fpm-sizing.md export-ignore
+/docs/operations/production-checklist.md export-ignore
 /docs/operations/reporting.md export-ignore
 /docs/operations/runtime-roles.md export-ignore
 /docs/operations/security-weaknesses.md export-ignore

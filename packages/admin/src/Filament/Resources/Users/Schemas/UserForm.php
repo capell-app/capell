@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Users\Schemas;
 
 use Capell\Admin\Actions\Users\ListAdminLanguageOptionsAction;
+use Capell\Admin\Actions\Users\ShouldOfferAdminLanguageChoiceAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\UserSchemaHookEnum;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
@@ -255,6 +256,8 @@ class UserForm implements FormConfigurator
                 ->label(__('capell-admin::form.preferred_admin_language'))
                 ->helperText(__('capell-admin::form.preferred_admin_language_helper'))
                 ->options(fn (): array => ListAdminLanguageOptionsAction::run()->all())
+                // Like the user menu: with one admin language there is nothing to choose.
+                ->visible(fn (): bool => ShouldOfferAdminLanguageChoiceAction::run())
                 ->rules([
                     'nullable',
                     Rule::exists(TableName::resolve('languages'), 'id')->where('status', true),

@@ -21,7 +21,7 @@ Adding a website-specific page field? Start with the [Client name walkthrough](.
 | Add package settings migrations        | `database/settings/*` plus package install/setup registration                 | Core                  |
 | Add developer-tooling makers           | `MakerRegistryInterface::register(...)`                                       | Core                  |
 | Load vendor build assets conditionally | `VendorAssetConditionRegistry::register(...)`                                 | Core/Frontend         |
-| Add static export files                | `StaticSiteExtensionRegistry::register(...)` (HTML Cache package)                                  | Static export package |
+| Add static export files                | `StaticSiteExtensionRegistry::register(...)` (HTML Cache package)             | Static export package |
 | Extend ownership/export mapping        | `OwnershipMap::register(...)`                                                 | Migration Assistant   |
 
 ## Admin Runtime
@@ -35,7 +35,8 @@ Adding a website-specific page field? Start with the [Client name walkthrough](.
 | Add small dashboard metrics                                                                                  | `CapellAdmin::registerOverviewStat(...)`                                                                            | Admin |
 | Replace the dashboard page                                                                                   | `AdminBridgeRegistrar::dashboardPage(...)` or `CapellAdmin::useDashboardPage(...)`                                  | Admin |
 | Add user menu actions                                                                                        | `CapellAdmin::registerUserMenuItem(...)`                                                                            | Admin |
-| Add admin header tools                                                                                       | Tag an `AdminToolItem` with `AdminToolItem::TAG`                                                                    | Admin |
+| Add admin header tools (administrators)                                                                      | Tag an `AdminToolItem` with `AdminToolItem::TAG`                                                                    | Admin |
+| Add a Tools menu entry for every admin user                                                                  | Tag a `HeaderMenuItem` with `HeaderMenuItem::TAG`                                                                   | Admin |
 | Add welcome tour steps                                                                                       | `CapellAdmin::registerWelcomeTourStep(...)`                                                                         | Admin |
 | Place a screen in the sidebar                                                                                | Return a `NavigationGroupEnum` case from `getNavigationGroup()`                                                     | Admin |
 | Replace a core sidebar item                                                                                  | `CapellAdmin::replaceNavigationItem(...)`                                                                           | Admin |

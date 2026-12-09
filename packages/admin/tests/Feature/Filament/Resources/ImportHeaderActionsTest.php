@@ -15,6 +15,7 @@ use Capell\Admin\Settings\AdminSettings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
 
@@ -23,13 +24,13 @@ beforeEach(function (): void {
     bindAdminSettingsForResourceImportHeaderActionTest();
 });
 
-it('prepends the shared import action before create and add actions on content resource pages', function (string $pageClass, string $method, string $nextAction): void {
+it('keeps the import menu, hidden until an importer is installed, before create and add actions on content resource pages', function (string $pageClass, string $method, string $nextAction): void {
     $actions = resourceHeaderActionsForImportHeaderActionTest($pageClass, $method);
     $importAction = importActionGroupForImportHeaderActionTest($actions);
 
     expect($importAction->getLabel())->toBe(__('capell-admin::exchanger.import.action_label'))
-        ->and($importAction->isVisible())->toBeTrue()
-        ->and(array_key_exists('migrationAssistantRequired', $importAction->getFlatActions()))->toBeTrue()
+        ->and($importAction->isVisible())->toBeFalse()
+        ->and($importAction->getFlatActions())->toBe([])
         ->and(resourceHeaderActionNamesForImportHeaderActionTest($actions)[1] ?? null)->toBe($nextAction);
 })->with([
     'pages' => [ListPages::class, 'getActions', 'create'],
@@ -57,9 +58,28 @@ it('keeps import and export translations behind one More actions menu on Sites a
         expect($menu->getFlatActions())->toHaveKey($name);
     }
 })->with([
-    'sites' => [ListSites::class, ['migrationAssistantRequired']],
-    'languages' => [ManageLanguages::class, ['migrationAssistantRequired', 'export-translations']],
+    'sites' => [ListSites::class, []],
+    'languages' => [ManageLanguages::class, ['export-translations']],
 ]);
+
+it('shows no Migration Assistant item on the lists that offer import when it is not installed', function (string $pageClass): void {
+    Livewire::test($pageClass)
+        ->assertSuccessful()
+        ->assertDontSeeText('Migration Assistant required')
+        ->assertDontSeeText('Install capell-app/migration-assistant');
+})->with([
+    'pages' => [ListPages::class],
+    'sites' => [ListSites::class],
+    'themes' => [ManageThemes::class],
+    'languages' => [ManageLanguages::class],
+    'layouts' => [ListLayouts::class],
+]);
+
+it('shows no empty More actions menu on Sites when nothing can be imported', function (): void {
+    Livewire::test(ListSites::class)
+        ->assertSuccessful()
+        ->assertDontSeeText(__('capell-admin::list_kit.more_actions'));
+});
 
 it('offers no import on the media library, which has no importer', function (): void {
     $actions = resourceHeaderActionsForImportHeaderActionTest(ListMedia::class, 'getHeaderActions');

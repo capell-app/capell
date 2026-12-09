@@ -9,6 +9,7 @@ use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\Media\StoreAdminUploadedFilesAction;
 use Capell\Admin\Actions\Media\ValidateAdminUploadStateAction;
 use Capell\Admin\Actions\Notifications\ResolveDefaultPackageOperationRecipientsAction;
+use Capell\Admin\Actions\Users\ListAdminTranslationLocalesAction;
 use Capell\Admin\Console\Commands\AdminLoginLinkCommand;
 use Capell\Admin\Console\Commands\CacheConfiguratorsCommand;
 use Capell\Admin\Console\Commands\CacheWidgetsCommand;
@@ -66,6 +67,7 @@ use Capell\Admin\Enums\AdminAssetEnum;
 use Capell\Admin\Enums\AdminNotificationGroupEnum;
 use Capell\Admin\Enums\AdminSurfaceContributionType;
 use Capell\Admin\Enums\AdminZone;
+use Capell\Admin\Enums\CacheEnum;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
@@ -362,6 +364,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -485,6 +488,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->registerShortCircuitingPersistentMiddleware();
 
         $this->app->scoped(PaletteRequestState::class);
+        $this->app->scoped(ListAdminTranslationLocalesAction::class);
         $this->app->scoped(ImpersonationCeiling::class);
         $this->app->scoped(AdminUploadGrantRepository::class);
         $this->app->scoped(AdminUploadDeletion::class);
@@ -530,6 +534,12 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 resolve(TransferOrigins::class)->forget($payload[0]);
             }
         });
+        // Translated forms drop their language tabs while the install has one language, so a new or removed language shows at once.
+        $forgetLanguageTotal = static function (): void {
+            Cache::forget(CacheEnum::LanguageTotal->value);
+        };
+        $events->listen('eloquent.created: ' . Language::class, $forgetLanguageTotal);
+        $events->listen('eloquent.deleted: ' . Language::class, $forgetLanguageTotal);
         $this->app->make(Dispatcher::class)->listen(RouteMatched::class, static function (RouteMatched $event): void {
             // Each route is served as its recorded ownership says, before its middleware runs.
             resolve(InstalledPanelRuntime::class)->reconcileMatchedRoute($event->route);

@@ -226,7 +226,11 @@
     @endif
 
     @if ($this->showsVersionHistoryLink())
-        <div class="border-t border-gray-100 px-4 py-2.5 dark:border-white/10">
+        {{-- Opening history only reads, so it stays usable while another editor holds the page's lock. --}}
+        <div
+            class="border-t border-gray-100 px-4 py-2.5 dark:border-white/10"
+            data-capell-content-lock-exempt
+        >
             <x-filament::link
                 tag="button"
                 type="button"

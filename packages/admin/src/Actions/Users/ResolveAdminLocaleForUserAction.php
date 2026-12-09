@@ -46,15 +46,8 @@ final class ResolveAdminLocaleForUserAction
             return $fallbackLocale;
         }
 
-        $locale = filled($language->locale) ? $language->locale : $language->code;
-
-        return $this->isSafeLocale($locale) ? $locale : $fallbackLocale;
-    }
-
-    private function isSafeLocale(string $locale): bool
-    {
-        return $locale !== ''
-            && ! str_contains($locale, '/')
-            && ! str_contains($locale, '\\');
+        // A regional locale such as de_DE is served by the admin's de translations; Laravel would not fall back to them.
+        // Only locales the admin ships translations for are returned, so a stored value never reaches the loader.
+        return ResolveAdminTranslationLocaleAction::run($language->locale, $language->code) ?? $fallbackLocale;
     }
 }
