@@ -113,7 +113,7 @@ Extensions is the admin surface for installed package state, package settings/co
 
 [![Capell extensions page](../images/generated/admin/admin-extensions-page.png)](../images/generated/admin/admin-extensions-page.png)
 
-The list shows each extension as a card. Tiles above it count the **Installed**, **Available** and **Update available** extensions, and a **Needs attention** tile appears when something does. Select a tile to filter the list (the address keeps the filter, so it can be bookmarked) and select it again to show every extension. When the Extensions statistics widget is switched off in the dashboard settings, tabs with the same counts replace the tiles.
+The list shows each extension as a card. Tiles above it count the **Installed**, **Available** and **Update available** extensions, and a **Needs attention** tile appears when something does. Select a tile to filter the list (the address keeps the filter, so it can be bookmarked); the selected tile says the list below shows it, and selecting it again shows every extension. An empty **Update available** list says everything is up to date. When the Extensions statistics widget is switched off in the dashboard settings, tabs with the same counts replace the tiles.
 
 [Marketplace](../../packages/marketplace/docs/overview.md) browsing, account connection, licence activation, diagnostics, heartbeat checks, and install authorisation are available only when `capell-app/marketplace` is installed and enabled.
 

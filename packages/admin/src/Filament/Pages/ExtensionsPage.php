@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
+use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Extenders\ExtensionsPageExtender;
@@ -270,10 +271,13 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     {
         SyncDashboardFilamentWidgetSettingsAction::run(persist: false);
 
-        return $this->configuredDashboardFilamentWidgets(resolve(AdminZoneRegistry::class)->resolve(
-            AdminZone::ExtensionsDashboardHeaderWidgets,
-            AdminZoneContextData::extensionsDashboard($this, AdminZone::ExtensionsDashboardHeaderWidgets),
-        ));
+        return array_map(
+            $this->withExtensionTileState(...),
+            $this->configuredDashboardFilamentWidgets(resolve(AdminZoneRegistry::class)->resolve(
+                AdminZone::ExtensionsDashboardHeaderWidgets,
+                AdminZoneContextData::extensionsDashboard($this, AdminZone::ExtensionsDashboardHeaderWidgets),
+            )),
+        );
     }
 
     /**
@@ -296,6 +300,28 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                 ->tooltip(__('capell-admin::generic.actions'))
                 ->color('gray'),
         ];
+    }
+
+    /**
+     * The tiles get the selected filter and their counts from the page, which already holds
+     * the entries it lists, so the widget does not build them a second time.
+     *
+     * @param  class-string<Widget>|WidgetConfiguration  $widget
+     * @return class-string<Widget>|WidgetConfiguration
+     */
+    private function withExtensionTileState(string|WidgetConfiguration $widget): string|WidgetConfiguration
+    {
+        if ($this->normalizeDashboardWidgetClass($widget) !== ExtensionStatsOverviewFilamentWidget::class) {
+            return $widget;
+        }
+
+        $activeTab = $this->activeExtensionTab();
+
+        return ExtensionStatsOverviewFilamentWidget::make([
+            ...($widget instanceof WidgetConfiguration ? $widget->getProperties() : []),
+            'activeTab' => $activeTab === 'all' ? null : $activeTab,
+            'tileCounts' => ExtensionStatsOverviewFilamentWidget::countTiles(ListExtensionManagementEntriesAction::run()),
+        ]);
     }
 
     /**

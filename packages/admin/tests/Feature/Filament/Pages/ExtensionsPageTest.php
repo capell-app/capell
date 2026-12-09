@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Extensions\PrepareInstalledExtensionReloadAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionAdminLinksAction;
 use Capell\Admin\Actions\Extensions\RunPendingMigrationsAction;
+use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
 use Capell\Admin\Contracts\Extenders\ExtensionsPageExtender;
 use Capell\Admin\Contracts\Extensions\ExtensionCatalogueMetadataProvider;
 use Capell\Admin\Contracts\Extensions\ExtensionRemovalCoordinator;
@@ -447,6 +448,36 @@ it('preserves a disabled extension statistics widget when rendering the dashboar
         ->and(AdminSettings::instance()->refresh()->enabled_widgets)->toHaveKey('extensions.stats', false);
 });
 
+it('says everything is up to date when the Update available list is empty', function (): void {
+    grantExtensionsPageAccess();
+    bindFakeAction(ListExtensionManagementEntriesAction::class, []);
+
+    $emptyHeading = fn (string $tab): string => trim(domElement(
+        domXPath(Livewire::withQueryParams(['tab' => $tab])->test(ExtensionsPage::class)->assertSuccessful()->html()),
+        '//*[contains(concat(" ", normalize-space(@class), " "), " fi-ta-empty-state-heading ")]',
+    )->textContent);
+
+    expect($emptyHeading('updates'))->toBe(__('capell-admin::generic.extensions_up_to_date_heading'))
+        ->and($emptyHeading('installed'))->toBe(__('capell-admin::generic.no_extensions_available_heading'));
+});
+
+it('shows the tile counts the Extensions page passes in without listing the extensions again', function (): void {
+    grantExtensionsPageAccess();
+    $listing = bindFakeAction(ListExtensionManagementEntriesAction::class, []);
+
+    $tiles = domXPath(Livewire::test(ExtensionStatsOverviewFilamentWidget::class, [
+        'activeTab' => 'installed',
+        'tileCounts' => ['installed' => 7, 'uninstalled' => 5, 'updates' => 3],
+    ])->assertSuccessful()->html());
+
+    foreach (['installed' => '7', 'uninstalled' => '5', 'updates' => '3'] as $tab => $count) {
+        expect(trim(domElement($tiles, '//*[@data-extension-tile="' . $tab . '"]')->textContent))->toContain($count);
+    }
+
+    expect(domAttribute(domElement($tiles, '//*[@data-extension-tile="installed"]'), 'aria-current'))->toBe('true')
+        ->and($listing->called)->toBeFalse();
+});
+
 it('shows only the filter tiles, none selected, when nothing needs the owner to act', function (): void {
     grantExtensionsPageAccess();
     $page = domXPath(Livewire::test(ExtensionStatsOverviewFilamentWidget::class)
@@ -782,6 +813,7 @@ it('filters extensions from the Installed, Available and Update available tiles,
         ->and(domAttribute($tile('uninstalled'), 'href'))->toBe(ExtensionsPage::getUrl(['tab' => 'uninstalled']))
         ->and(domAttribute($tile('uninstalled'), 'aria-current'))->toBe('')
         ->and(domAttribute($tile('updates'), 'aria-current'))->toBe('true')
+        ->and(trim($tile('updates')->textContent))->toContain(__('capell-admin::generic.extension_tiles.selected'))
         ->and(domAttribute($tile('updates'), 'href'))->toBe(ExtensionsPage::getUrl());
 
     Livewire::withQueryParams(['tab' => 'updates'])
