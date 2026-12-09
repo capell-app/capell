@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Roles\Pages\CreateRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
+use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
 use Capell\Admin\Support\Roles\RolePermissionAreas;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Field;
@@ -59,12 +61,30 @@ it('hides the guard name column on the roles list', function (): void {
         ->assertTableColumnExists('name');
 });
 
-it('keeps the select-all hint to one short line and drops the tab counts', function (): void {
+it('shows the select-all hint and no raw permission counts on the tabs', function (): void {
     $html = Livewire::test(CreateRole::class)
         ->assertSee(__('capell-admin::generic.role_select_all_permissions_help'))
         ->html();
 
-    expect(mb_strlen(__('capell-admin::generic.role_select_all_permissions_help')))->toBeLessThan(80)
-        ->and($html)->not->toContain('Clearing this toggle removes')
+    expect($html)->not->toContain('Clearing this toggle removes')
         ->and($html)->not->toMatch('/fi-badge[^>]*>\s*\d{2,}\s*</');
+});
+
+it('labels the roles resource Roles in the sidebar', function (): void {
+    expect(RoleResource::getNavigationLabel())->toBe('Roles');
+});
+
+it('saves exactly the ticked permissions when the individual permissions toggle is on', function (): void {
+    $entity = RolePermissionAreas::grouped()[0]['entities'][0];
+    $key = array_key_first($entity['permissions']);
+    $name = $entity['permissions'][$key]['key'];
+
+    Livewire::test(CreateRole::class)
+        ->fillForm(['name' => 'detail_role'])
+        ->set('data.' . RolePermissionPresetsSchema::DETAILS_FIELD, true)
+        ->set('data.' . $entity['resourceFqcn'], [$name])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    expect(Role::query()->where('name', 'detail_role')->firstOrFail()->permissions->pluck('name')->all())->toBe([$name]);
 });

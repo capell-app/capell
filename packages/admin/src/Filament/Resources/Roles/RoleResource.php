@@ -21,7 +21,6 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -105,7 +104,10 @@ class RoleResource extends ShieldRoleResource
         return (string) __('capell-admin::navigation.users');
     }
 
-    /** Name and the select-all toggle only: the guard is always the panel's, so it is saved but never shown. */
+    /**
+     * Name and the select-all toggle only: the guard is always the panel's, so it is saved but never shown.
+     * Shield's team picker is left out: Capell scopes roles by site through the permission team, not Filament tenancy.
+     */
     #[Override]
     public static function form(Schema $schema): Schema
     {
@@ -122,14 +124,6 @@ class RoleResource extends ShieldRoleResource
                         ->maxLength(255)
                         ->columnSpanFull(),
                     Hidden::make('guard_name')->default(Utils::getFilamentAuthGuard()),
-                    Select::make(config('permission.column_names.team_foreign_key'))
-                        ->label(__('filament-shield::filament-shield.field.team'))
-                        ->placeholder(__('filament-shield::filament-shield.field.team.placeholder'))
-                        ->default(Filament::getTenant()?->getKey())
-                        ->options(fn (): array => in_array(Utils::getTenantModel(), [null, '', '0'], true) ? [] : Utils::getTenantModel()::pluck('name', 'id')->toArray())
-                        ->visible(fn (): bool => static::shield()->isCentralApp() && Utils::isTenancyEnabled())
-                        ->dehydrated(fn (): bool => static::shield()->isCentralApp() && Utils::isTenancyEnabled())
-                        ->columnSpanFull(),
                     static::getSelectAllFormComponent()->columnSpanFull(),
                 ])
                 ->columns(1)
