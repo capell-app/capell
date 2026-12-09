@@ -185,13 +185,6 @@
                     novalidate
                 >
                     @csrf
-                    <input
-                        id="bootstrap-secret"
-                        type="password"
-                        name="bootstrap_secret"
-                        autocomplete="off"
-                    />
-                    <p>{{ __('capell-installer::installer.bootstrap_secret_help') }}</p>
 
                     <input
                         type="hidden"

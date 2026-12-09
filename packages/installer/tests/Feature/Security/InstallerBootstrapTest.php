@@ -144,6 +144,18 @@ it('explains how to obtain an installer access code without exposing it', functi
         ->and($xpath->evaluate('count(//a[@href="https://docs.capell.app/core/getting-started/install/#browser-installer"])'))->toBe(1.0);
 });
 
+it('renders one labelled access code field on the unlocked setup form', function (): void {
+    $this->post(route('capell-installer.unlock'), ['bootstrap_secret' => str_repeat('a', 64)])
+        ->assertRedirect(route('capell-installer.show'));
+
+    $document = new DOMDocument;
+    @$document->loadHTML($this->get(route('capell-installer.show'))->assertOk()->content());
+    $xpath = new DOMXPath($document);
+
+    expect($xpath->evaluate('count(//input[@name="bootstrap_secret"])'))->toBe(1.0)
+        ->and($xpath->evaluate('count(//input[@id="bootstrap-secret" and @aria-describedby="bootstrap-help"])'))->toBe(1.0);
+});
+
 it('keeps the access-code guidance available after an invalid code', function (): void {
     $this->post(route('capell-installer.unlock'), ['bootstrap_secret' => str_repeat('b', 64)])
         ->assertForbidden()

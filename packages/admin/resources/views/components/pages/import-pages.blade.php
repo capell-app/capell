@@ -525,9 +525,7 @@
                 <x-filament::button
                     wire:click="dispatchImport"
                     :disabled="$hasBlockingErrors || ! $confirmationMatchesExpected"
-                    @if($hasBlockingErrors)
-                        aria-describedby="import-dispatch-blocked-helper"
-                    @endif
+                    :aria-describedby="$hasBlockingErrors ? 'import-dispatch-blocked-helper' : null"
                 >
                     {{ __('capell-admin::exchanger.dispatch_button') }}
                 </x-filament::button>
