@@ -149,7 +149,7 @@
                         ->all();
                     $selectedPackageCount = count(old('packages', $defaultPackageNames))
                         + count(old('extra_packages', $installableExtraPackageNames));
-                    $defaultAdminUserMode = $existingUsers ? 'existing' : 'create';
+                    $defaultAdminUserMode = ($preselectedExistingUserId ?? null) !== null ? 'existing' : 'create';
                     $adminUserMode = old('admin_user_mode', $defaultAdminUserMode);
                     $environment = $preflightReport['environment'] ?? [];
                     $environmentStats = [
@@ -529,7 +529,7 @@
                                         </p>
 
                                         @php
-                                            $selectedExistingUserId = old('existing_user_id', $existingUsers[0]['id'] ?? null);
+                                            $selectedExistingUserId = old('existing_user_id', $preselectedExistingUserId ?? null);
                                         @endphp
 
                                         @if ($existingUsers)
