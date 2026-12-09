@@ -9,6 +9,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Keeps the admin from locking itself out: nobody removes their own account
@@ -93,6 +94,45 @@ final class SuperAdminProtection
         throw_if($refusal !== null, ProtectedAccountException::class, $refusal);
     }
 
+    /**
+     * Why renaming the account-wide Super admin role, or moving it to another
+     * guard, is refused: either would take super admin away from everyone at once.
+     */
+    public static function roleRenameRefusal(Model $role, mixed $name, mixed $guardName): ?string
+    {
+        if (! self::isSuperAdminRole($role)) {
+            return null;
+        }
+
+        $renamed = $name !== null && (string) $name !== (string) $role->getOriginal('name');
+        $moved = $guardName !== null && (string) $guardName !== (string) $role->getOriginal('guard_name');
+
+        return $renamed || $moved
+            ? (string) __('capell-admin::users_list.protection.super_admin_role_rename')
+            : null;
+    }
+
+    /** Model-level backstop for a signed-in rename of the Super admin role. */
+    public static function guardRoleUpdating(Model $role): void
+    {
+        if (! auth()->user() instanceof Authenticatable) {
+            return;
+        }
+
+        $refusal = self::roleRenameRefusal($role, $role->getAttribute('name'), $role->getAttribute('guard_name'));
+
+        throw_if($refusal !== null, ProtectedAccountException::class, $refusal);
+    }
+
+    private static function isSuperAdminRole(Model $role): bool
+    {
+        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+
+        return $role->exists
+            && $role->getOriginal('name') === UserListState::superAdminRoleName()
+            && $role->getOriginal($team) === null;
+    }
+
     /** @return Collection<int, string> */
     private static function superAdminKeys(Model $model): Collection
     {
@@ -101,6 +141,12 @@ final class SuperAdminProtection
         if (! $holders instanceof Builder) {
             return new Collection;
         }
+
+        // Count the role the way core's hasGlobalRole() reads it: web guard, no site.
+        $roles = (string) config('permission.table_names.roles', 'roles');
+        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+        $holders->where($roles . '.guard_name', 'web')
+            ->when(Schema::connection($model->getConnectionName())->hasColumn($roles, $team), fn (Builder $query): Builder => $query->whereNull($roles . '.' . $team));
 
         // The model query drops soft-deleted accounts: they cannot sign in.
         return $model->newQuery()

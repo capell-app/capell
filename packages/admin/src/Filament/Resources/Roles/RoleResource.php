@@ -13,8 +13,10 @@ use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
 use Capell\Admin\Support\Users\SiteUserVisibility;
+use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
@@ -122,6 +124,13 @@ class RoleResource extends ShieldRoleResource
                         )
                         ->required()
                         ->maxLength(255)
+                        ->rule(fn (?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                            $refusal = $record instanceof Model ? SuperAdminProtection::roleRenameRefusal($record, $value, null) : null;
+
+                            if ($refusal !== null) {
+                                $fail($refusal);
+                            }
+                        })
                         ->columnSpanFull(),
                     Hidden::make('guard_name')->default(Utils::getFilamentAuthGuard()),
                     static::getSelectAllFormComponent()->columnSpanFull(),

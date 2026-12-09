@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Exceptions\ProtectedAccountException;
+use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
@@ -111,4 +112,40 @@ it('stops any signed-in delete of the last super admin at the model', function (
         ->toThrow(ProtectedAccountException::class, __('capell-admin::users_list.protection.last_super_admin'));
 
     assertModelExists($onlySuperAdmin);
+});
+
+it('refuses to rename the Super admin role, which would strip every super admin at once', function (): void {
+    test()->actingAsAdmin();
+    $self = test()->authenticatedUser();
+    $role = Role::findByName('super_admin', 'web');
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->fillForm(['name' => 'former_super_admin'])
+        ->call('save')
+        ->assertHasFormErrors(['name']);
+
+    expect($role->fresh()?->name)->toBe('super_admin')
+        ->and(expectPresent($self->fresh())->hasRole('super_admin'))->toBeTrue();
+});
+
+it('stops any signed-in rename or guard move of the Super admin role at the model', function (): void {
+    test()->actingAsAdmin();
+    $role = Role::findByName('super_admin', 'web');
+
+    expect(fn (): bool => $role->forceFill(['guard_name' => 'api'])->save())
+        ->toThrow(ProtectedAccountException::class, __('capell-admin::users_list.protection.super_admin_role_rename'));
+
+    expect($role->fresh()?->guard_name)->toBe('web');
+});
+
+it('still renames an ordinary role', function (): void {
+    test()->actingAsAdmin();
+    $role = Role::findOrCreate('content_team', 'web');
+
+    Livewire::test(EditRole::class, ['record' => $role->getKey()])
+        ->fillForm(['name' => 'content_editors'])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($role->fresh()?->name)->toBe('content_editors');
 });

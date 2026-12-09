@@ -393,6 +393,7 @@ use ReflectionClass;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\LaravelPackageTools\Package;
+use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
 class AdminServiceProvider extends AbstractPackageServiceProvider
@@ -1604,6 +1605,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         if (is_string($userModel) && $userModel !== '') {
             Event::listen('eloquent.deleting: ' . $userModel, SuperAdminProtection::guardDeleting(...));
         }
+
+        $roleModel = resolve(PermissionRegistrar::class)->getRoleClass();
+        Event::listen('eloquent.updating: ' . $roleModel, SuperAdminProtection::guardRoleUpdating(...));
 
         return $this;
     }

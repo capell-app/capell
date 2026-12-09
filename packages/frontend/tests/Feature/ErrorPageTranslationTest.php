@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Lang;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -142,4 +143,20 @@ it('publishes the fallback error logo with the frontend assets', function (): vo
     } finally {
         $workspace->restore();
     }
+});
+
+it('keeps the framework unauthorised wording off the 403 page but shows a deliberate message', function (): void {
+    app()->setLocale('en');
+    $request = Request::create('http://site.test/admin/users/create');
+    app()->instance('request', $request);
+
+    $stock = (string) resolve(ExceptionHandler::class)
+        ->render($request, new AccessDeniedHttpException('This action is unauthorized.'))
+        ->getContent();
+    $custom = (string) resolve(ExceptionHandler::class)
+        ->render($request, new AccessDeniedHttpException('Ask your owner for access.'))
+        ->getContent();
+
+    expect($stock)->not->toContain('This action is unauthorized.')->toContain('Forbidden')
+        ->and($custom)->toContain('Ask your owner for access.');
 });

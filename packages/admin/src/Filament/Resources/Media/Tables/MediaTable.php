@@ -99,6 +99,8 @@ class MediaTable implements TableConfigurator
                             ->distinct()
                             ->orderBy('collection_name')
                             ->pluck('collection_name', 'collection_name')
+                            // The stored name is a key such as "default"; editors see it in words.
+                            ->map(fn (string $name): string => Str::headline($name))
                             ->all(),
                     ),
                 SelectFilter::make('mime_group')
@@ -230,6 +232,10 @@ class MediaTable implements TableConfigurator
 
     public static function getOwnerUrl(Media $media): ?string
     {
+        if (! is_string($media->model_type) || $media->model_type === '') {
+            return null;
+        }
+
         $modelClass = Relation::getMorphedModel($media->model_type) ?? $media->model_type;
 
         if (! class_exists($modelClass)) {

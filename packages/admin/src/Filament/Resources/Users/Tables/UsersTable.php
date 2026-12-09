@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
+use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
 use Filament\Actions\Action;
@@ -74,7 +75,7 @@ class UsersTable implements TableConfigurator
                 NameColumn::make('name'),
                 TextColumn::make('roles.name')
                     ->label(__('capell-admin::table.role'))
-                    ->formatStateUsing(fn (string $state): string => str($state)->replace('_', ' ')->title()->toString())
+                    ->formatStateUsing(fn (string $state): string => RoleLabel::label($state))
                     ->badge()
                     ->sortable()
                     ->toggleable(),
@@ -143,7 +144,8 @@ class UsersTable implements TableConfigurator
             ])
             ->filters([
                 SelectFilter::make('roles')
-                    ->relationship('roles', 'name')
+                    ->relationship('roles', 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->orderBy('name'))
+                    ->getOptionLabelFromRecordUsing(fn (Role $record): string => RoleLabel::label($record->name))
                     ->label(__('capell-admin::table.role')),
                 SelectFilter::make('status')
                     ->label(__('capell-admin::users_list.columns.status'))
@@ -377,7 +379,7 @@ class UsersTable implements TableConfigurator
     private static function editableRoleOptions(Model $record): array
     {
         return collect(self::editableRoles($record))
-            ->mapWithKeys(fn (Role $role): array => [$role->getKey() => $role->name . ' — ' . (
+            ->mapWithKeys(fn (Role $role): array => [$role->getKey() => RoleLabel::label($role->name) . ' — ' . (
                 $role->getAttribute((string) config('permission.column_names.team_foreign_key', 'team_id')) === null
                     ? __('capell-admin::generic.role_scope_global')
                     : __('capell-admin::generic.role_scope_site', ['site' => $role->getAttribute((string) config('permission.column_names.team_foreign_key', 'team_id'))])

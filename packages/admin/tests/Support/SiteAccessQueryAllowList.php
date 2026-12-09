@@ -50,6 +50,11 @@ final class SiteAccessQueryAllowList
                 'oldestRefresh|' . DB::class . '::table(self::slicesTable())->when($siteIds !== null, fn($query) => $query->where(fn($inner) => $inner->whereIn(\'site_id\', $siteIds)->orWhereNull(\'site_id\')))->min(\'refreshed_at\')',
                 'read|' . DB::class . '::table(self::table())',
             ],
+            // The last-super-admin guard must count super admins across the whole installation:
+            // scoping it to the actor's sites would miss super admins out of their reach.
+            'packages/admin/src/Support/Users/SuperAdminProtection.php' => [
+                'superAdminKeys|$model->newQuery()->whereIn($model->getQualifiedKeyName(), $holders)->pluck($model->getKeyName())->map(fn(mixed $key): string => (string) $key)->values()',
+            ],
             'packages/admin/src/Support/Workspace/AdminWorkspacePreferenceStore.php' => [
                 'dashboardScope|$actor->newQuery()->whereKey($actor->getKey())->value(self::COLUMN)',
                 'dashboardAdvisoryDecision|$actor->newQuery()->whereKey($actor->getKey())->value(self::COLUMN)',
