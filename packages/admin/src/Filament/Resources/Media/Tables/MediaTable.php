@@ -295,7 +295,10 @@ class MediaTable implements TableConfigurator
                     ->label(__('capell-admin::table.usage'))
                     ->state(fn (Media $record): string => self::usageLabel($record))
                     ->badge()
-                    ->color(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0 ? 'warning' : 'success'),
+                    ->color(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0 ? 'warning' : 'success')
+                    ->tooltip(fn (Media $record): string => (int) $record->getAttribute('tracked_usage_count') === 0
+                        ? self::noTrackedUsageTooltip()
+                        : trans_choice('capell-admin::table.asset_usage_count_tooltip', (int) $record->getAttribute('tracked_usage_count'), ['count' => (int) $record->getAttribute('tracked_usage_count')])),
                 TextColumn::make('card_health')
                     ->label(__('capell-admin::table.health_state'))
                     ->state(fn (Media $record): ?string => self::healthIssue($record)?->label())
