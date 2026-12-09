@@ -41,32 +41,22 @@ it('layout select does not preload every layout option into page edit payloads',
     expect($component->isPreloaded())->toBeFalse();
 });
 
-it('layout select falls back to generated preview image metadata', function (): void {
+it('shows a layout option as its name and page count, without a preview image', function (): void {
     Storage::fake('public');
 
     $component = LayoutSelect::make('layout_id');
     $layout = Layout::factory()->createOne([
+        'name' => 'Landing layout',
         'admin' => [
             'generated_preview_image' => 'generated-layout-previews/layout-preview.png',
         ],
     ]);
+    $layout->setAttribute('pages_count', 3);
 
     expect($component->getOptionLabelFromRecord($layout))
-        ->toContain('generated-layout-previews/layout-preview.png');
-});
-
-it('layout select keeps thumbnail in selected option without rendering preview below field', function (): void {
-    Storage::fake('public');
-
-    $component = LayoutSelect::make('layout_id');
-    $layout = Layout::factory()->createOne([
-        'admin' => [
-            'generated_preview_image' => 'generated-layout-previews/layout-preview.png',
-        ],
-    ]);
-
-    expect($component->getOptionLabelFromRecord($layout))
-        ->toContain('generated-layout-previews/layout-preview.png')
+        ->toContain('Landing layout')
+        ->not->toContain('layout-preview.png')
+        ->not->toContain('<img')
         ->and(layoutSelectChildComponents($component))
         ->toBe([]);
 });
