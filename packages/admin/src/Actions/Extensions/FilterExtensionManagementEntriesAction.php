@@ -48,7 +48,7 @@ final class FilterExtensionManagementEntriesAction
             return 'installed';
         }
 
-        return in_array($installedStatus, ['installed', 'uninstalled'], true)
+        return in_array($installedStatus, ['installed', 'uninstalled', 'updates'], true)
             ? $installedStatus
             : 'all';
     }
@@ -58,6 +58,7 @@ final class FilterExtensionManagementEntriesAction
         return match ($installedStatus) {
             'installed' => $entry->installed,
             'uninstalled' => ! $entry->installed,
+            'updates' => $entry->installed && $entry->updateAvailable,
             default => true,
         };
     }

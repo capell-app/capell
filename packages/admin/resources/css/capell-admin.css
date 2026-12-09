@@ -15,7 +15,12 @@
     display: none;
 }
 
-/* Three Extensions stat tiles share a row on a phone: tighter tiles, and labels wrap instead of clipping. */
+/* The Extensions tile whose filter the list shows. */
+.capell-extension-stat--active {
+    box-shadow: 0 0 0 2px var(--primary-600);
+}
+
+/* Two Extensions stat tiles share a row on a phone: tighter tiles, and labels wrap instead of clipping. */
 @media (max-width: 47.99rem) {
     .capell-extension-stat {
         padding: 0.75rem;

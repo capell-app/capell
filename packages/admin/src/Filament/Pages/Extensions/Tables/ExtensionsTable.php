@@ -62,6 +62,10 @@ class ExtensionsTable implements TableConfigurator
             ))
             ->defaultSortOptionLabel(__('capell-admin::filter.sort_latest_activity'))
             ->recordClasses('capell-extension-row-record')
+            ->contentGrid([
+                'md' => 2,
+                'xl' => 3,
+            ])
             ->columns(resolve(AdminZoneRegistry::class)->resolve(
                 AdminZone::ExtensionsDashboardTableColumns,
                 AdminZoneContextData::extensionsTable($livewire, AdminZone::ExtensionsDashboardTableColumns),
@@ -82,8 +86,8 @@ class ExtensionsTable implements TableConfigurator
             ->emptyStateActions(resolve(ExtensionsPageActionRegistry::class)->tableActions(resolve(ExtensionsPage::class)))
             ->selectable(false)
             ->columnManager(false)
-            ->defaultPaginationPageOption(25)
-            ->paginationPageOptions([25, 50, 100, 'all'])
+            ->defaultPaginationPageOption(24)
+            ->paginationPageOptions([24, 48, 96, 'all'])
             ->recordActions(resolve(AdminZoneRegistry::class)->resolve(
                 AdminZone::ExtensionsDashboardTableRecordActions,
                 AdminZoneContextData::extensionsTable($livewire, AdminZone::ExtensionsDashboardTableRecordActions),

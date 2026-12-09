@@ -19,6 +19,7 @@ use Capell\Admin\Filament\Concerns\InteractsWithExtensionTableData;
 use Capell\Admin\Filament\Pages\Extensions\Actions\MarketplaceSetupGuideAction;
 use Capell\Admin\Filament\Pages\Extensions\Concerns\PreservesExtensionTablePosition;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
+use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
@@ -158,7 +159,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                     AdminZone::ExtensionsDashboardContentBefore,
                     AdminZoneContextData::extensionsDashboard($this, AdminZone::ExtensionsDashboardContentBefore),
                 ),
-                $this->getTabsContentComponent(),
+                ...($this->showsExtensionTiles() ? [] : [$this->getTabsContentComponent()]),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
                 EmbeddedTable::make(),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
@@ -208,8 +209,9 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     }
 
     /**
-     * All, Installed and Not installed, with counts, using Filament's own
-     * table tabs. The table reads the active tab when it lists records.
+     * All, Installed, Not installed and Update available, with counts. The tiles above the
+     * list select them through the `tab` query value; the tab bar shows only when someone
+     * has switched the tiles off. The table reads the active tab when it lists records.
      *
      * @return array<string, Tab>
      */
@@ -217,6 +219,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     {
         $records = collect($this->getExtensionsData());
         $installedCount = $records->where('installed', true)->count();
+        $updatesCount = $records->where('installed', true)->where('updateAvailable', true)->count();
 
         return [
             'all' => Tab::make(__('capell-admin::generic.extensions_tab_all'))
@@ -225,12 +228,20 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                 ->badge((string) $installedCount),
             'uninstalled' => Tab::make(__('capell-admin::generic.extensions_tab_uninstalled'))
                 ->badge((string) ($records->count() - $installedCount)),
+            'updates' => Tab::make(__('capell-admin::generic.extensions_tab_updates'))
+                ->badge((string) $updatesCount),
         ];
     }
 
     public function activeExtensionTab(): string
     {
-        return in_array($this->activeTab, ['installed', 'uninstalled'], true) ? $this->activeTab : 'all';
+        return in_array($this->activeTab, ExtensionStatsOverviewFilamentWidget::FILTER_TILES, true) ? $this->activeTab : 'all';
+    }
+
+    /** The tiles replace the tab bar unless someone has switched them off in the dashboard settings. */
+    public function showsExtensionTiles(): bool
+    {
+        return ExtensionStatsOverviewFilamentWidget::canView();
     }
 
     public function manageExtensionAction(): Action
