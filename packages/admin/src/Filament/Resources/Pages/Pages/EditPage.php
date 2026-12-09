@@ -1348,24 +1348,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function saveChangesAddresses(): bool
     {
-        $data = is_array($this->data) ? $this->data : [];
-
-        if ($this->hasPageHierarchy() && (int) ($data['parent_id'] ?? 0) !== (int) ($this->record->parent_id ?? 0)) {
-            return true;
-        }
-
-        $stored = $this->record->translations()->get()->keyBy(fn (Model $translation): int => (int) $translation->getKey());
-
-        foreach ((array) ($data['translations'] ?? []) as $translation) {
-            $slug = data_get($translation, 'meta.slug');
-            $existing = $stored->get((int) data_get($translation, 'id'));
-
-            if ($existing instanceof Translation && $slug !== $existing->slug) {
-                return true;
-            }
-        }
-
-        return false;
+        return PageReviewGuard::formChangesAddress($this->record, is_array($this->data) ? $this->data : []);
     }
 
     /**

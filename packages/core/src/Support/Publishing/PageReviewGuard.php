@@ -133,6 +133,31 @@ final class PageReviewGuard
     }
 
     /**
+     * Whether a page form's data gives the page a new parent or a new slug, either of which rewrites the
+     * address of every page beneath it.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function formChangesAddress(Model $page, array $data): bool
+    {
+        if ((int) ($data['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+            return true;
+        }
+
+        if (! method_exists($page, 'translations')) {
+            return false;
+        }
+
+        $stored = $page->translations()->get()->keyBy(fn (Model $translation): int => (int) $translation->getKey());
+
+        return array_any((array) ($data['translations'] ?? []), function (mixed $translation) use ($stored): bool {
+            $existing = $stored->get((int) data_get($translation, 'id'));
+
+            return $existing instanceof Model && data_get($translation, 'meta.slug') !== $existing->getAttribute('slug');
+        });
+    }
+
+    /**
      * Refuses a version restore that {@see self::restoreNeedsReview()} says needs review.
      *
      * @param  array<string, mixed>  $state
