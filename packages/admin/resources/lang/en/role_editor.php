@@ -10,7 +10,7 @@ return [
         'full' => 'Full',
         'custom' => 'Custom',
     ],
-    'customise' => 'Customise',
+    'details_toggle' => 'Choose individual permissions',
     'search_placeholder' => 'Search resources',
     'other_area' => 'Other',
     'template_label' => 'Start from',
