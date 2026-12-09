@@ -10,12 +10,14 @@ use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Enums\FilamentWidgetEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Enums\PageEnum;
+use Capell\Admin\Enums\ReportHomeEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\Reports\PackageReadinessReport;
 use Capell\Admin\Filament\Pages\Reports\PublicRenderSafetyReport;
 use Capell\Admin\Filament\Pages\Reports\PublishingReadinessReport;
 use Capell\Admin\Filament\Pages\SettingsPage;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Bridges\AdminBridgeRegistrar;
 use Capell\Admin\Tests\Fixtures\Autoload\CustomReportPageForRegistry;
@@ -502,4 +504,23 @@ it('finds a package required table under its configured alias in the readiness r
     } finally {
         Schema::dropIfExists('site_aliased_readiness');
     }
+});
+
+it('gives every core report one home, so none needs a separate reports destination', function (): void {
+    test()->actingAsAdmin();
+    $keys = fn (ReportHomeEnum $home): array => array_map(fn (ReportDefinitionData $report): string => $report->key, CapellAdmin::getReportsForHome($home));
+
+    expect($keys(ReportHomeEnum::Pages))->toEqualCanonicalizing(['core.accessibility_readiness', 'core.publishing_readiness'])
+        ->and($keys(ReportHomeEnum::Health))->toContain('core.package_readiness', 'core.public_render_safety')
+        ->and($keys(ReportHomeEnum::Health))->not->toContain('core.publishing_readiness')
+        ->and($keys(ReportHomeEnum::Grow))->toBe([]);
+});
+
+it('opens the page reports from the Pages list', function (): void {
+    test()->actingAsAdmin();
+
+    Livewire::test(ListPages::class)
+        ->assertActionExists('report_core_publishing_readiness')
+        ->assertActionExists('report_core_accessibility_readiness')
+        ->assertActionDoesNotExist('report_core_package_readiness');
 });

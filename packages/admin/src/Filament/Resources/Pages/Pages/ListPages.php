@@ -9,7 +9,10 @@ use Capell\Admin\Actions\Pages\QuickCreatePageAction;
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Data\Pages\QuickCreatePageData;
+use Capell\Admin\Data\Reports\ReportDefinitionData;
+use Capell\Admin\Enums\ReportHomeEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Concerns\ApplySearchRelationsTable;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
@@ -18,6 +21,7 @@ use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\ListKit\ListKit;
+use Capell\Admin\Filament\Pages\Reports\AbstractReportPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Widgets\ListPageAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -155,7 +159,7 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
         // Create with AI) sit behind the More actions menu.
         return $this->primaryWithImportInOverflow(
             $this->quickCreatePageAction()->visible($canCreate),
-            resolve(AdminSchemaExtensionPipeline::class)->resourceHeaderActions(static::class),
+            [...resolve(AdminSchemaExtensionPipeline::class)->resourceHeaderActions(static::class), ...$this->pageReportActions()],
         );
     }
 
@@ -177,6 +181,28 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
     protected function hasNoSitesFilterTab(): bool
     {
         return false;
+    }
+
+    /**
+     * Reports about pages (readiness, accessibility) are opened from here, since
+     * the sidebar has no separate reports destination.
+     *
+     * @return list<Action>
+     */
+    private function pageReportActions(): array
+    {
+        return array_map(
+            static function (ReportDefinitionData $report): Action {
+                /** @var class-string<AbstractReportPage> $page */
+                $page = $report->pageClass;
+
+                return Action::make('report_' . str_replace('.', '_', $report->key))
+                    ->label($report->resolvedLabel())
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->url($page::getUrl());
+            },
+            CapellAdmin::getReportsForHome(ReportHomeEnum::Pages),
+        );
     }
 
     private function quickCreatePageAction(): Action
