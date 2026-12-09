@@ -5,11 +5,15 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Dashboard\BuildDashboardAttentionAction;
 use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
+use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
 
 uses(CreatesAdminUser::class);
 
@@ -30,6 +34,32 @@ it('bounds attention findings to three affected pages in the selected accessible
 
     expect($findings)->toHaveCount(3)
         ->and(array_column($findings, 'recordLabel'))->not->toContain($foreign->name);
+});
+
+it('shows dashboard attention findings in the shared report layout, with severity, a fix link and no card inside a card', function (): void {
+    $actor = test()->createUserWithRole('super_admin');
+    test()->actingAs($actor);
+    $site = Site::factory()->createOne();
+
+    Livewire::test(NeedsAttentionFilamentWidget::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::dashboard.attention_heading'))
+        ->assertSee(__('capell-admin::dashboard.attention_clear'));
+
+    $page = Page::factory()->createOne(['site_id' => $site->id]);
+    $page->pageUrls()->update(['status' => false]);
+
+    $dom = domXPath(Livewire::test(NeedsAttentionFilamentWidget::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::dashboard.attention_heading'))
+        ->assertDontSee(__('capell-admin::reports.findings_heading'))
+        ->assertSee(__('capell-admin::reports.finding_severity_critical'))
+        ->assertSee($page->name)
+        ->html());
+    $section = 'contains(concat(" ", normalize-space(@class), " "), " fi-section ")';
+
+    expect(domCount($dom, '//*[' . $section . ']//*[' . $section . ']'))->toBe(0)
+        ->and(domCount($dom, '//a[normalize-space(.)="' . __('capell-admin::dashboard.review_content') . '"]'))->toBe(1);
 });
 
 it('does not disclose setup issues in an unassigned site through a dashboard filter', function (): void {
