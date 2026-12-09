@@ -295,7 +295,8 @@ class PagesTable implements TableConfigurator
                 ->sortable()
                 ->searchable(query: self::applyNameSearch(...))
                 ->toggleable(),
-            PageAvailabilityColumn::make('availability'),
+            PageAvailabilityColumn::make('availability')
+                ->toggleable(isToggledHiddenByDefault: true),
             PagePublishStatusColumn::make('publish_status'),
             DateColumn::make('updated_at'),
             TextColumn::make('translation.title')
@@ -330,7 +331,8 @@ class PagesTable implements TableConfigurator
                 ->url(self::getLayoutRecordUrl(...))
                 ->width(0),
             BlueprintColumn::make('blueprint.name')
-                ->label(__('capell-admin::table.page_type')),
+                ->label(__('capell-admin::table.page_type'))
+                ->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('children_count')
                 ->label(__('capell-admin::table.total_children'))
                 ->alignCenter()

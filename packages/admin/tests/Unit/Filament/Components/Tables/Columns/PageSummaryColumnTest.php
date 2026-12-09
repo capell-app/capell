@@ -80,18 +80,51 @@ it('renders missing-url health when a page has no canonical page url', function 
         ->not->toContain('<a href=');
 });
 
-it('does not append a duplicate layout suffix when the layout name already ends with layout', function (): void {
+it('shows no layout under the title of a healthy page', function (): void {
     $layout = Layout::factory()->createOne(['name' => 'Start your site Layout']);
-    $page = Page::factory()->layout($layout)->createOne();
+    $page = Page::factory()->layout($layout)->withTranslations()->createOne();
 
     $html = PageSummaryColumn::make('name')
         ->record($page)
         ->formatState($page->name);
 
-    expect($html)->toBeInstanceOf(HtmlString::class);
     assert($html instanceof HtmlString);
 
     expect($html->toHtml())
-        ->toContain('Start your site Layout')
-        ->not->toContain('Start your site Layout layout');
+        ->not->toContain('Start your site Layout')
+        ->not->toContain('data-page-summary-health');
+});
+
+it('warns under the title when a page has no active url', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $page->pageUrls()->update(['status' => false]);
+
+    $html = PageSummaryColumn::make('name')
+        ->record($page->unsetRelations())
+        ->formatState($page->name);
+
+    assert($html instanceof HtmlString);
+
+    expect($html->toHtml())
+        ->toContain('data-page-summary-health')
+        ->toContain(__('capell-admin::table.page_availability_no_active_url'));
+});
+
+it('warns under the title when some urls of a page are disabled', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    PageUrl::factory()
+        ->page($page)
+        ->site($page->site)
+        ->language($page->site->language)
+        ->createOne(['url' => '/old-address', 'status' => false]);
+
+    $html = PageSummaryColumn::make('name')
+        ->record($page->unsetRelations())
+        ->formatState($page->name);
+
+    assert($html instanceof HtmlString);
+
+    expect($html->toHtml())
+        ->toContain('data-page-summary-health')
+        ->toContain(e(trans_choice('capell-admin::table.page_availability_some_urls_disabled', 1, ['count' => 1])));
 });

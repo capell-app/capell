@@ -376,15 +376,11 @@ it('renders page summary and publish status in the pages table', function (): vo
 
     $component = Livewire::test(ListPages::class)
         ->assertSuccessful()
-        ->assertTableColumnVisible('blueprint.name')
-        ->assertSee(__('capell-admin::table.page_type'))
         ->assertSee('Scheduled page')
         ->assertSee('Parent page')
         ->assertSee('/company/scheduled-page')
         ->assertSee('1 child')
-        ->assertSee('Start your site Layout')
-        ->assertDontSee('Start your site Layout layout')
-        ->assertSee($page->blueprint->name)
+        ->assertDontSee('Start your site Layout')
         ->assertSee('4d')
         ->assertSee('1 day ago')
         ->assertDontSeeHtml('data-page-summary-thumbnail')
@@ -392,7 +388,17 @@ it('renders page summary and publish status in the pages table', function (): vo
         ->assertDontSee(__('capell-admin::table.image'))
         ->assertTableActionVisible(VisitUrlAction::getDefaultName(), record: $page);
 
-    expect($component->instance()->isTableColumnToggledHidden('blueprint.name'))->toBeFalse();
+    $table = $component->instance();
+
+    // Title and path, status and date are the whole row until a column is switched on.
+    expect($table->isTableColumnToggledHidden('name'))->toBeFalse()
+        ->and($table->isTableColumnToggledHidden('publish_status'))->toBeFalse()
+        ->and($table->isTableColumnToggledHidden('updated_at'))->toBeFalse()
+        ->and($table->isTableColumnToggledHidden('availability'))->toBeTrue()
+        ->and($table->isTableColumnToggledHidden('blueprint.name'))->toBeTrue()
+        ->and($table->isTableColumnToggledHidden('translations.language'))->toBeTrue()
+        ->and($table->getTable()->getColumn('availability')?->isToggleable())->toBeTrue()
+        ->and($table->getTable()->getColumn('blueprint.name')?->isToggleable())->toBeTrue();
 });
 
 it('links the page summary to its edit page without nesting links inside the row link', function (): void {
