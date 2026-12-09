@@ -80,6 +80,8 @@ public function getHeaderWidgetsColumns(): int|array
 }
 ```
 
+On a phone the tiles become one row of compact tiles that scrolls sideways, so the list stays near the top of the screen.
+
 The admin service provider registers both widgets once, so the resource does not list them in `getWidgets()`. The widgets load lazily, check the actor can view the resource, and keep the resource class locked, so a request cannot point them at another list.
 
 ## Collapse the filters

@@ -43,6 +43,40 @@
     }
 }
 
+/* List kit tiles on a phone: one row of compact tiles that scrolls sideways, each snapping into
+   place, instead of a stack that pushes the list below the fold. */
+@media (max-width: 39.99rem) {
+    .capell-list-kit-tiles .fi-section-content {
+        display: flex;
+        gap: 0.5rem;
+        overflow-x: auto;
+        overscroll-behavior-x: contain;
+        scroll-snap-type: x mandatory;
+        scrollbar-width: none;
+    }
+
+    .capell-list-kit-tiles .fi-section-content > * {
+        flex: 0 0 auto;
+        width: 9.5rem;
+        scroll-snap-align: start;
+    }
+
+    .capell-list-kit-tile {
+        padding: 0.75rem;
+    }
+
+    .capell-list-kit-tile .fi-wi-stats-overview-stat-label {
+        font-size: 0.75rem;
+        line-height: 1rem;
+        white-space: normal;
+    }
+
+    .capell-list-kit-tile .fi-wi-stats-overview-stat-value {
+        font-size: 1.25rem;
+        line-height: 1.75rem;
+    }
+}
+
 /* Page editor on a phone: Save, Save draft, Preview and More sit in a bar fixed to the bottom of
    the screen, so saving never means scrolling back to the top. */
 @media (max-width: 39.99rem) {
