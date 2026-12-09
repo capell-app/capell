@@ -45,7 +45,7 @@ it('retains the full quality commands and Rector change detection', function ():
     $rectorIndex = array_search('Apply Rector transformations', $names, true);
     $pintIndex = array_search('Run Pint check', $names, true);
 
-    expect($steps[$rectorIndex]['run'])->toBe('composer rector')
+    expect($steps[$rectorIndex]['run'])->toBe('composer rector:all')
         ->and($steps[$rectorIndex + 1])->toBe([
             'name' => 'Verify Rector left no uncommitted changes',
             'run' => 'git diff --exit-code',

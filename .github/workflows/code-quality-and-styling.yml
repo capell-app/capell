@@ -296,7 +296,7 @@ jobs:
 
       - name: Apply Rector transformations
         if: github.event_name != 'pull_request'
-        run: composer rector
+        run: composer rector:all
 
       - name: Verify Rector left no uncommitted changes
         run: git diff --exit-code

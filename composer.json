@@ -71,7 +71,7 @@
             "rm -rf vendor/orchestra/testbench-core/laravel/vendor",
             "rm -rf vendor/orchestra/testbench-core/laravel/database/migrations"
         ],
-        "rector": "@rector:all",
+        "rector": "bash ./scripts/rector-guard.sh",
         "rector:changed": "bash ./scripts/rector-changed.sh",
         "rector:all": "XDEBUG_MODE=off \"$PHP_BINARY\" vendor/bin/rector --no-progress-bar",
         "rector:all:check": "XDEBUG_MODE=off \"$PHP_BINARY\" vendor/bin/rector --no-progress-bar --dry-run",

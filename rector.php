@@ -95,9 +95,10 @@ return $configuration
     )
     ->withPaths($analysedPaths)
     ->withAutoloadPaths($analysedPaths)
+    // Lanes share one host: four workers at most, fewer through CAPELL_RECTOR_WORKERS.
     ->withParallel(
         timeoutSeconds: 600,
-        maxNumberOfProcess: 8,
+        maxNumberOfProcess: min(4, max(1, (int) (getenv('CAPELL_RECTOR_WORKERS') ?: 4))),
         jobSize: 8,
     )
     ->withPreparedSets(
