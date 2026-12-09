@@ -13,14 +13,14 @@ declare(strict_types=1);
  * the baseline, so new drift is caught while existing debt stays visible.
  *
  * Usage:
- *   php scripts/check-language-key-drift.php [--update] [--strict] [--format=text|json] [--root=packages]
+ *   php scripts/check-language-key-drift.php [--update] [--strict] [--no-external] [--format=text|json] [--root=packages]
  */
 
 /**
  * Parse the supported command-line flags.
  *
  * @param  list<string>  $arguments
- * @return array{update: bool, strict: bool, format: string, root: string}
+ * @return array{update: bool, strict: bool, format: string, root: string, external: bool}
  */
 function languageKeyDriftOptions(array $arguments): array
 {
@@ -29,6 +29,7 @@ function languageKeyDriftOptions(array $arguments): array
         'strict' => false,
         'format' => 'text',
         'root' => 'packages',
+        'external' => true,
     ];
 
     foreach (array_slice($arguments, 1) as $argument) {
@@ -40,6 +41,12 @@ function languageKeyDriftOptions(array $arguments): array
 
         if ($argument === '--strict') {
             $options['strict'] = true;
+
+            continue;
+        }
+
+        if ($argument === '--no-external') {
+            $options['external'] = false; // Do not scan the Packages, App and Demo checkouts (fixtures and hermetic tests).
 
             continue;
         }
@@ -85,7 +92,7 @@ function languageKeyDriftOptions(array $arguments): array
  *
  * @return array<string, mixed>
  */
-function languageKeyAuditReport(string $repositoryRoot, string $root): array
+function languageKeyAuditReport(string $repositoryRoot, string $root, bool $external = true): array
 {
     $auditScript = $repositoryRoot . '/scripts/audit-language-keys.sh';
 
@@ -100,7 +107,7 @@ function languageKeyAuditReport(string $repositoryRoot, string $root): array
         2 => ['pipe', 'w'],
     ];
     $process = proc_open(
-        ['bash', $auditScript, '--format=json', sprintf('--root=%s', $root)],
+        ['bash', $auditScript, '--format=json', sprintf('--root=%s', $root), ...($external ? [] : ['--no-external'])],
         $descriptors,
         $pipes,
         $repositoryRoot,
@@ -247,11 +254,11 @@ function languageKeyReportSection(string $heading, array $keys, string $guidance
 $options = languageKeyDriftOptions($_SERVER['argv'] ?? []);
 $repositoryRoot = dirname(__DIR__);
 $baselinePath = $repositoryRoot . '/scripts/language-keys-baseline.json';
-$report = languageKeyAuditReport($repositoryRoot, $options['root']);
+$report = languageKeyAuditReport($repositoryRoot, $options['root'], $options['external']);
 $findings = languageKeyFindings($report);
 
 if ($options['update']) {
-    if (($report['external_roots'] ?? []) === []) {
+    if ($options['external'] && ($report['external_roots'] ?? []) === []) {
         fwrite(STDERR, "Refusing to record a baseline without the Packages, App and Demo checkouts: keys they use would be recorded as unused. Check they are cloned under ~/Sites or pass --external-root to scripts/audit-language-keys.sh.\n");
 
         exit(1);
