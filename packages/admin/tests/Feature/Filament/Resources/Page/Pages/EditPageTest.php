@@ -477,7 +477,7 @@ it('acquires a content lock when an editor opens a page', function (): void {
         ->assertSee('data-capell-content-lock-heartbeat', false)
         ->assertSee(__('capell-admin::scratch_drafts.local_available'))
         ->assertSee(__('capell-admin::message.content_lock_read_only'))
-        ->assertSee(__('capell-admin::button.request_content_lock_takeover'));
+        ->assertSee(__('capell-admin::button.take_over_content_lock'));
 
     Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
@@ -528,7 +528,8 @@ it('does not take over another editor page content lock from the heartbeat endpo
 
     post(route('capell-admin.api.pages.content-lock.heartbeat', ['page' => $page]))
         ->assertConflict()
-        ->assertJsonPath('message', __('capell-admin::message.content_lock_conflict'));
+        ->assertJsonPath('message', __('capell-admin::message.content_lock_conflict'))
+        ->assertJsonPath('holder', $owner->name);
 
     expect(ContentLock::query()->sole()->user_id)->toBe($owner->getKey());
 
@@ -591,9 +592,10 @@ it('warns and blocks saves while another editor has an active page lock', functi
         'record' => $page->getRouteKey(),
     ])
         ->assertSuccessful()
-        ->assertNotified(__('capell-admin::message.content_lock_active', ['name' => 'Ben']))
-        ->assertSee(__('capell-admin::message.content_lock_read_only'))
-        ->assertSee(__('capell-admin::button.request_content_lock_takeover'));
+        ->assertNotNotified(__('capell-admin::message.content_lock_active', ['name' => 'Ben']))
+        ->assertSee(__('capell-admin::message.content_lock_held_by', ['name' => 'Ben']))
+        ->assertDontSee(__('capell-admin::message.content_lock_read_only'))
+        ->assertSee(__('capell-admin::button.take_over_content_lock'));
 
     FilamentNotificationSnapshots::pull();
 
