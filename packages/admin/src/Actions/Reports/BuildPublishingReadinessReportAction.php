@@ -9,7 +9,9 @@ use Capell\Admin\Contracts\Reports\BuildsReportSnapshot;
 use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Admin\Data\Reports\ReportMetricData;
 use Capell\Admin\Data\Reports\ReportSnapshotData;
+use Capell\Admin\Enums\Reports\ReportFindingCategory;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
+use Capell\Admin\Support\Reports\ReportFindingStore;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Enums\UrlTypeEnum;
@@ -44,10 +46,16 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
         $scheduledPageIds = [];
         $pageCount = 0;
         $totalFindingCount = 0;
+        $bySite = [];
 
         foreach ($this->pages() as $page) {
             $pageCount++;
-            $pageFindings = $this->findingsForPage($page);
+            $rawFindings = $this->findingsForPage($page);
+            $pageFindings = array_map(
+                fn (ReportFindingData $finding, int $index): ReportFindingData => $finding->withId('publishing-' . $page->getKey() . '-' . $index),
+                $rawFindings,
+                array_keys($rawFindings),
+            );
 
             if ($page->publishVisibilityState() === PublishVisibilityStateEnum::scheduled) {
                 $scheduledPageIds[$page->getKey()] = true;
@@ -55,6 +63,7 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
 
             foreach ($pageFindings as $finding) {
                 $totalFindingCount++;
+                $bySite[(int) $page->site_id][] = $finding;
 
                 if ($finding->severity === ReportFindingSeverity::Critical) {
                     $blockedPageIds[$page->getKey()] = true;
@@ -69,6 +78,9 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
                 }
             }
         }
+
+        $siteIds = array_values(SiteAccess::current()->query(Site::class)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
+        resolve(ReportFindingStore::class)->replaceMany(ReportFindingCategory::PublishingReadiness, $siteIds, $bySite);
 
         $visibleWarningPageIds = array_diff_key($warningPageIds, $blockedPageIds);
         $readyPages = max(0, $pageCount - count($blockedPageIds) - count($visibleWarningPageIds));

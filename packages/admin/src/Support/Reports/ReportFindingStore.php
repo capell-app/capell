@@ -22,6 +22,9 @@ use Throwable;
  */
 final class ReportFindingStore
 {
+    /** The most findings kept for one category and site; the most severe are kept first. */
+    public const int SliceLimit = 500;
+
     public function __construct(private readonly RuntimeSchemaState $schema) {}
 
     public static function table(): string
@@ -44,6 +47,9 @@ final class ReportFindingStore
         if (! $this->usable()) {
             return;
         }
+
+        usort($findings, fn (ReportFindingData $a, ReportFindingData $b): int => $this->rank($a->severity) <=> $this->rank($b->severity));
+        $findings = array_slice($findings, 0, self::SliceLimit);
 
         $now = now();
         $rows = array_map(fn (ReportFindingData $finding, int $index): array => [
@@ -82,6 +88,20 @@ final class ReportFindingStore
                 'refreshed_at' => $now,
             ]);
         });
+    }
+
+    /**
+     * Replace the slice for every one of these sites in one go: a site with no findings in $bySite is cleared, so a
+     * fixed problem leaves the store.
+     *
+     * @param  list<int>  $siteIds  Every site the report covered
+     * @param  array<int, list<ReportFindingData>>  $bySite
+     */
+    public function replaceMany(ReportFindingCategory $category, array $siteIds, array $bySite): void
+    {
+        foreach ($siteIds as $siteId) {
+            $this->replace($category, $siteId, $bySite[$siteId] ?? []);
+        }
     }
 
     /**
@@ -198,6 +218,15 @@ final class ReportFindingStore
         }
 
         return is_array($decoded) ? $decoded : [];
+    }
+
+    private function rank(ReportFindingSeverity $severity): int
+    {
+        return match ($severity) {
+            ReportFindingSeverity::Critical => 0,
+            ReportFindingSeverity::Warning => 1,
+            ReportFindingSeverity::Info => 2,
+        };
     }
 
     private function usable(): bool

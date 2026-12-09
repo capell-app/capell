@@ -21,4 +21,20 @@ final class ReportFindingData extends Data
         /** @var array<string, mixed> */
         public readonly array $evidence = [],
     ) {}
+
+    /** The same finding under a stable id, so it can be told apart in the shared findings store. */
+    public function withId(string $id): self
+    {
+        return new self(
+            severity: $this->severity,
+            title: $this->title,
+            description: $this->description,
+            recordLabel: $this->recordLabel,
+            actionLabel: $this->actionLabel,
+            url: $this->url,
+            id: $id,
+            remediation: $this->remediation,
+            evidence: $this->evidence,
+        );
+    }
 }

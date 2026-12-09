@@ -1,5 +1,6 @@
 @php
     $findings = $this->findings();
+    $refreshedAt = $this->refreshedAt();
 @endphp
 <x-filament-widgets::widget>
     <x-filament::section
@@ -28,6 +29,11 @@
                     </li>
                 @endforeach
             </ul>
+        @endif
+        @if ($refreshedAt !== null)
+            <p class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+                {{ __('capell-admin::dashboard.attention_refreshed', ['time' => $refreshedAt->diffForHumans()]) }}
+            </p>
         @endif
         <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
             @if (\Capell\Admin\Filament\Pages\Reports\PublishingReadinessReport::canAccess() && \Capell\Admin\Filament\Pages\Reports\PublishingReadinessReport::shouldRegisterNavigation())
