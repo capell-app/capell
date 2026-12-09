@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Resources\PageUrls\Pages\ManagePageUrls;
 use Capell\Admin\Policies\RedirectPolicy;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
@@ -10,6 +11,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ForceDeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
@@ -195,4 +197,65 @@ it('still lets a role with page and redirect permissions bulk delete canonical u
         ->callAction(TestAction::make(DeleteBulkAction::class)->table()->bulk());
 
     expect(PageUrl::withTrashed()->whereKey($canonical->getKey())->firstOrFail()->trashed())->toBeTrue();
+});
+
+/**
+ * The URLs manager is a second route to a live page's web address. A page editor who cannot publish
+ * (the shipped client_editor) must not edit, delete or re-point it there either, or the review guard
+ * on the page editor and the Pages list is bypassed (CAP-5005).
+ */
+function pageUrlOwnershipMakeLive(PageUrl $url): Page
+{
+    $page = $url->pageable;
+    assert($page instanceof Page);
+    $page->forceFill(['visible_from' => now()->subDay(), 'visible_until' => null])->saveQuietly();
+
+    return $page->refresh();
+}
+
+function pageUrlOwnershipBindStagingHandler(): void
+{
+    app()->instance(PageReviewGuard::HANDLER, new class
+    {
+        public function stageForReview(): bool
+        {
+            return true;
+        }
+    });
+}
+
+it('stops a page editor who cannot publish changing, deleting or pointing a url at a live page, but not reading it', function (): void {
+    pageUrlOwnershipBindStagingHandler();
+    ['site' => $site, 'canonical' => $canonical, 'redirect' => $redirect] = pageUrlOwnershipRecords();
+    $page = pageUrlOwnershipMakeLive($canonical);
+    $user = pageUrlOwnershipActor($site, 'client-editor', [...pageUrlOwnershipRedirectPermissions(), 'ViewAny:Page', 'View:Page', 'Update:Page']);
+    $policy = new RedirectPolicy;
+
+    expect($policy->view($user, $canonical))->toBeTrue()
+        ->and($policy->update($user, $canonical))->toBeFalse()
+        ->and($policy->delete($user, $canonical))->toBeFalse()
+        ->and($policy->restore($user, $canonical))->toBeFalse()
+        ->and($policy->forceDelete($user, $canonical))->toBeFalse()
+        ->and($policy->replicate($user, $canonical))->toBeFalse()
+        ->and($policy->create($user, $page))->toBeFalse()
+        ->and($policy->update($user, $redirect, $page))->toBeFalse();
+});
+
+it('still lets a page editor who can publish, or any editor when nothing can stage edits, manage a live page url', function (): void {
+    ['site' => $site, 'canonical' => $canonical, 'redirect' => $redirect] = pageUrlOwnershipRecords();
+    $page = pageUrlOwnershipMakeLive($canonical);
+    $policy = new RedirectPolicy;
+    $permissions = [...pageUrlOwnershipRedirectPermissions(), 'ViewAny:Page', 'View:Page', 'Update:Page'];
+
+    $contributor = pageUrlOwnershipActor($site, 'client-editor', $permissions);
+    expect($policy->update($contributor, $canonical))->toBeTrue()
+        ->and($policy->create($contributor, $page))->toBeTrue();
+
+    pageUrlOwnershipBindStagingHandler();
+    $publisher = pageUrlOwnershipActor($site, 'page-publisher', [...$permissions, CapellPermission::PublishPage->name()]);
+
+    expect($policy->update($publisher, $canonical))->toBeTrue()
+        ->and($policy->delete($publisher, $canonical))->toBeTrue()
+        ->and($policy->create($publisher, $page))->toBeTrue()
+        ->and($policy->update($publisher, $redirect, $page))->toBeTrue();
 });

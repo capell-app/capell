@@ -8,6 +8,7 @@ use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
@@ -177,6 +178,12 @@ class RedirectPolicy
             return false;
         }
 
+        // Changing a live page's own web address changes what visitors reach, which needs review for
+        // someone who cannot publish it (see PageReviewGuard). Reading it stays open.
+        if ($ability !== 'view' && PageReviewGuard::requiresReview($user, $owner)) {
+            return false;
+        }
+
         return Gate::forUser($user)->check($ability, $owner);
     }
 
@@ -187,6 +194,7 @@ class RedirectPolicy
     private function canPointAt(User $user, Model $target): bool
     {
         return SiteAccess::forActor($user)->canUseRecord($target)
+            && ! PageReviewGuard::requiresReview($user, $target)
             && Gate::forUser($user)->check('update', $target);
     }
 
