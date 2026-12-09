@@ -23,7 +23,8 @@ concurrency:
 jobs:
   capture-core-screenshots:
     if: github.actor != 'dependabot[bot]'
-    runs-on: ubuntu-latest
+    # Playwright has no Chromium for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
       CAPELL_CORE_REPO_PATH: ${{ github.workspace }}/repositories/capell
