@@ -62,6 +62,15 @@ class PageBlueprintConfigurator extends DefaultBlueprintConfigurator
     }
 
     /**
+     * The Admin tab always offers the admin icon and description.
+     */
+    #[Override]
+    protected function showsAdminDetailsInBasicSection(Get $get): bool
+    {
+        return false;
+    }
+
+    /**
      * CAP-0460: attach Property Sets to this Page blueprint, with a raw
      * per-property override editor. Overrides are clamped against each
      * property's `locked` floor by {@see ResolveEffectiveDefinitionsAction}

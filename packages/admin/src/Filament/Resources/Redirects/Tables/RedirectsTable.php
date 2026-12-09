@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Redirects\Tables;
 
+use Capell\Admin\Actions\Redirects\TestRedirectAction;
 use Capell\Admin\Enums\RedirectHitCountBucketEnum;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
@@ -12,10 +13,13 @@ use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\LanguageColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\StatusIconColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
+use Capell\Admin\Filament\Resources\Redirects\Support\RedirectTestNotification;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
 use Capell\Admin\Support\Redirects\RedirectHealthRequestCache;
+use Capell\Admin\Support\Redirects\RedirectSourceUrl;
 use Capell\Core\Enums\RedirectStatusCodeEnum;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
@@ -28,27 +32,27 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 class RedirectsTable implements TableConfigurator
 {
     public static function configure(Table $table): Table
     {
-        return $table
+        return ListKit::collapsibleFilters($table)
             ->modifyQueryUsing(
-                fn (Builder $query): Builder => $query->with(['language', 'site', 'pageable', 'redirectHealthSnapshot']),
+                fn (Builder $query): Builder => $query->with(['language', 'site.defaultDomain', 'siteDomain', 'pageable', 'redirectHealthSnapshot']),
             )
             ->defaultSort('created_at', 'desc')
             ->columns(static::getTableColumns())
             ->filters(static::getTableFilters())
-            ->filtersFormColumns(4)
-            ->filtersLayout(FiltersLayout::AboveContent)
             ->recordActions([
+                self::openAction(),
+                self::testAction(),
                 EditAction::make()
                     ->modalHeading(__('capell-admin::generic.edit_redirect'))
                     ->visible(fn (PageUrl $record): bool => $record->is_manual),
@@ -185,6 +189,33 @@ class RedirectsTable implements TableConfigurator
             DateColumn::make('created_at')
                 ->toggleable(isToggledHiddenByDefault: true),
         ];
+    }
+
+    private static function openAction(): Action
+    {
+        return Action::make('open-source')
+            ->label(__('capell-admin::redirects.open'))
+            ->tooltip(__('capell-admin::redirects.open_tooltip'))
+            ->icon('heroicon-o-arrow-top-right-on-square')
+            ->iconButton()
+            ->color('gray')
+            ->url(fn (PageUrl $record): ?string => RedirectSourceUrl::for($record), shouldOpenInNewTab: true)
+            ->hidden(fn (PageUrl $record): bool => $record->trashed() || RedirectSourceUrl::for($record) === null);
+    }
+
+    private static function testAction(): Action
+    {
+        return Action::make('test-redirect')
+            ->label(__('capell-admin::redirects.test'))
+            ->tooltip(__('capell-admin::redirects.test_tooltip'))
+            ->icon('heroicon-o-signal')
+            ->iconButton()
+            ->color('gray')
+            ->authorize(fn (PageUrl $record): bool => Gate::allows('update', $record))
+            ->hidden(fn (PageUrl $record): bool => $record->trashed())
+            ->action(function (PageUrl $record): void {
+                RedirectTestNotification::forResult(TestRedirectAction::run($record))->send();
+            });
     }
 
     private static function redirectHealthState(PageUrl $record): string

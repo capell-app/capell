@@ -19,6 +19,6 @@ return [
     'bug_notifications' => 'Bug and reliability notifications',
     'bug_notifications_helper' => 'Opt in to messages about known bugs, fixes, and reliability issues that may affect this installation.',
     'marketing_notifications' => 'Marketing and product updates',
-    'marketing_notifications_helper' => 'Optional product news and feature emails. Unsubscribe here or from any email.',
+    'marketing_notifications_helper' => 'Product news and feature updates by email. Separate from service emails; turn off here or unsubscribe at any time.',
     'settings_saved' => 'Marketplace owner contact settings saved.',
 ];

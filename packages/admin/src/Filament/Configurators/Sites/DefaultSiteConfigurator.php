@@ -11,7 +11,6 @@ use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Enums\SchemaExtenderEnum;
 use Capell\Admin\Enums\SiteCreateWizardHookEnum;
-use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ImageIconUpload;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Components\Forms\PageSelect;
@@ -104,24 +103,12 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
         $components = $this->makeEditFormComponents($schema);
 
         return [
-            FixedWidthSidebar::make()
-                ->mainSchema([
-                    $this->makeSiteContentSection($schema, $components),
-                    $this->makeSiteRelationshipsSection(),
-                    $this->makeSiteContactSection($schema),
-                    $this->makeSiteBrandSection(),
-                    $this->makeSiteMediaSection(),
-                ])
-                ->sidebarSchema(
-                    SettingsSchema::make(
-                        $schema,
-                        components: [
-                            LanguageSelect::make('language_id'),
-                            $this->makeRequiredTranslations(),
-                        ],
-                    ),
-                    contained: true,
-                ),
+            $this->makeSiteSettingsSection($schema),
+            $this->makeSiteContentSection($schema, $components),
+            $this->makeSiteRelationshipsSection(),
+            $this->makeSiteContactSection($schema),
+            $this->makeSiteBrandSection(),
+            $this->makeSiteMediaSection(),
         ];
     }
 
@@ -142,6 +129,20 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
         return resolve(PackageRoleResolver::class)->hasInstalledPackageWithRole(PackageRole::SiteSocialFields);
     }
 
+    private function makeSiteSettingsSection(Schema $schema): Section
+    {
+        return Section::make(__('capell-admin::generic.settings'))
+            ->columnSpanFull()
+            ->columns(2)
+            ->schema(SettingsSchema::make(
+                $schema,
+                components: [
+                    LanguageSelect::make('language_id'),
+                    $this->makeRequiredTranslations(),
+                ],
+            ));
+    }
+
     private function makeDetailsStep(Schema $schema): Step
     {
         return DetailsStep::make('details')
@@ -150,6 +151,7 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                 SettingsSchema::make(
                     $schema,
                     LanguagesSchema::make(),
+                    withOrderAndStatus: false,
                 ),
             );
     }
@@ -196,6 +198,8 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                                     ->placeholder(__('capell-admin::form.page_name_placeholder')),
                             ),
                     ]),
+                SettingsSchema::orderInput(),
+                SettingsSchema::statusToggle(),
                 ...resolve(AdminSchemaExtensionPipeline::class)
                     ->siteCreateWizardComponentsForHook(Schema::make(), SiteCreateWizardHookEnum::PagesStepEnd),
             ]);

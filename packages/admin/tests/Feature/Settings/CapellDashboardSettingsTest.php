@@ -92,6 +92,7 @@ it('publishes admin settings migrations', function (): void {
             '2026_06_05_000001_01_add_report_visibility_admin_setting',
             '2026_08_06_000001_01_add_activity_dashboard_admin_settings',
             '2026_11_30_000001_01_add_page_list_url_admin_setting',
+            '2026_12_08_000001_01_add_header_items_admin_setting',
         ]);
 });
 

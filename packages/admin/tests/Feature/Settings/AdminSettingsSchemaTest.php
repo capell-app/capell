@@ -44,7 +44,7 @@ it('admin settings fields are grouped inside contained sections', function (): v
     $components = AdminSettingsSchema::make($schema);
 
     expect($components)
-        ->toHaveCount(3)
+        ->toHaveCount(4)
         ->each->toBeInstanceOf(Section::class);
 
     foreach ($components as $component) {
@@ -58,6 +58,7 @@ it('admin settings fields are grouped inside contained sections', function (): v
     }, $components))
         ->toBe([
             __('capell-admin::generic.admin_settings_description'),
+            __('capell-admin::form.header_items_description'),
             __('capell-admin::generic.admin_interface_description'),
             __('capell-admin::generic.user_resource_bridges_description'),
         ]);

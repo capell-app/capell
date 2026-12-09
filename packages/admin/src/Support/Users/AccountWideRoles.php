@@ -6,7 +6,9 @@ namespace Capell\Admin\Support\Users;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -36,6 +38,34 @@ final class AccountWideRoles
             ->all();
 
         return self::contentRoles($names);
+    }
+
+    /**
+     * Keys of the accounts of this model's type holding any of these roles
+     * account-wide (no site), as a subquery selecting `model_id`. Read from the
+     * pivot directly: Spatie's roles relation shows only the selected site's
+     * roles when site roles are on.
+     *
+     * @param  list<string>  $roleNames
+     */
+    public static function holdersQuery(Model $model, array $roleNames): ?Builder
+    {
+        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
+        $roles = (string) config('permission.table_names.roles', 'roles');
+        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+        $schema = Schema::connection($model->getConnectionName());
+
+        if (! $schema->hasTable($pivot)) {
+            return null;
+        }
+
+        $query = DB::connection($model->getConnectionName())->table($pivot)
+            ->join($roles, $roles . '.id', '=', $pivot . '.role_id')
+            ->whereIn($pivot . '.model_type', array_values(array_unique([$model::class, $model->getMorphClass()])))
+            ->whereIn($roles . '.name', $roleNames)
+            ->select($pivot . '.model_id');
+
+        return $schema->hasColumn($pivot, $team) ? $query->whereNull($pivot . '.' . $team) : $query;
     }
 
     /**

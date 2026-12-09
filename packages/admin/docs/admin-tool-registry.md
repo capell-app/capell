@@ -26,7 +26,7 @@ tree-style tools as `AdminToolItem` entries.
 
 1. **Container tagging:** Tools are tagged into Laravel's service container with the key `AdminToolItem::TAG` (`'capell-admin:admin-tool-items'`)
 2. **Registry lookup:** The `AdminToolRegistry` resolves tagged tools from the container in registration order
-3. **Render hook:** `CapellAdminPlugin` injects the workspaces modal and the tools Livewire component into Filament's topbar via `PanelsRenderHook::GLOBAL_SEARCH_BEFORE`, ahead of the site switcher and the search box
+3. **Render hook:** `CapellAdminPlugin` injects the Tools Livewire component into Filament's topbar via `PanelsRenderHook::GLOBAL_SEARCH_AFTER`, after the site preview or switcher and the search box. The apps grid (workspaces) is a row inside Tools
 4. **Livewire component:** The `AdminTools` Livewire component calls `AdminToolRegistry::all()` to fetch tools
 5. **Blade rendering:** The template iterates tools and calls `$tool->render()` to output each one
 
@@ -37,6 +37,35 @@ tree-style tools as `AdminToolItem` entries.
 - Topbar hook: `packages/admin/src/Filament/Plugin/CapellAdminPlugin.php`
 - Livewire component: `packages/admin/src/Livewire/Header/AdminTools.php`
 - View: `packages/admin/resources/views/livewire/header/admin-tools.blade.php` (lines 97–99 loop over tools)
+
+## Entries for every admin user: `HeaderMenuItem`
+
+`AdminToolItem` entries sit in the administrators' part of the menu. For an entry every admin user should see, such as an assistant or a workspace picker, implement `Capell\Admin\Contracts\AdminTools\HeaderMenuItem` and tag it with `HeaderMenuItem::TAG`:
+
+```php
+final class AskAiHeaderMenuItem implements HeaderMenuItem
+{
+    public function key(): string
+    {
+        return 'ask_ai'; // stored in the admin settings; keep it stable
+    }
+
+    public function label(): string
+    {
+        return __('my-package::admin.ask_ai');
+    }
+
+    public function render(): string
+    {
+        // Return '' when the current user may not use it.
+        return Blade::render('@livewire($component)', ['component' => 'my-package.ask-ai-row']);
+    }
+}
+
+$this->app->tag([AskAiHeaderMenuItem::class], HeaderMenuItem::TAG);
+```
+
+These entries render above the administrator tools, after the apps grid. **Admin settings → Admin header** lists every entry by its label with a switch, alongside Preview site, Search and Apps; a switched-off entry is not rendered. An entry the site has never switched reads as on.
 
 ## The AdminToolItem contract
 

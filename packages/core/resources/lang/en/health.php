@@ -112,4 +112,15 @@ return [
         'scheduler_remediation' => 'Run php artisan schedule:run every minute. On Laravel Cloud, turn on the Scheduler option for the App cluster and redeploy.',
         'recipe' => 'See :url for the Laravel Cloud recipe.',
     ],
+    'queue_worker' => [
+        'label' => 'Queue worker',
+        'not_checked' => 'The queue worker is checked in production only.',
+        'sync' => 'Every monitored queue uses the sync driver, which runs jobs inside the request, so there is no worker to check.',
+        'healthy' => 'A queue worker took a heartbeat job from :queues in the last 15 minutes.',
+        'scheduler_stopped' => 'The queue worker cannot be checked while the scheduler is stopped, because the scheduler sends the heartbeat jobs. The hosting platform check reports the scheduler.',
+        'stale' => 'No queue worker has taken a heartbeat job from :queues in the last 15 minutes: the worker is stopped or more than 15 minutes behind. Publishing, cache refreshes and installs on these queues wait until a worker runs.',
+        'waiting' => 'Jobs have waited more than 15 minutes for a worker on :queues.',
+        'unknown_connection' => 'CAPELL_HEALTH_QUEUES names :queues on a queue connection that config/queue.php does not define, so no heartbeat is sent there. Correct the connection name.',
+        'remediation' => 'Start or restart the queue worker for these queues (php artisan queue:work --queue=<name>), keep it running under systemd or Supervisor, and run php artisan queue:restart after every deploy.',
+    ],
 ];

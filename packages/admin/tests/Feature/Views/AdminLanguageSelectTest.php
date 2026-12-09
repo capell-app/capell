@@ -14,10 +14,11 @@ use function Pest\Laravel\get;
 
 use Spatie\Permission\Models\Role;
 
-it('renders the admin language select in the user menu', function (): void {
+it('renders the admin language select in the user menu when two admin locales are available', function (): void {
     /** @var view-string $view */
     $view = 'capell-admin::components.user-menu.admin-language-select';
     $language = Language::factory()->english()->create(['status' => true]);
+    Language::factory()->forCountry('Deutsch', 'de_DE', 'de', 'de', order: 2)->create(['status' => true]);
     $user = UserFactory::new()->createOne(['preferred_admin_language_id' => $language->getKey()]);
 
     actingAs($user);
@@ -31,7 +32,24 @@ it('renders the admin language select in the user menu', function (): void {
         ->toContain('dark:bg-gray-950')
         ->toContain(route('capell-admin.profile.language.update'))
         ->toContain('English')
+        ->toContain('Deutsch')
         ->toContain('selected');
+});
+
+it('hides the admin language select when only one admin locale is available', function (): void {
+    /** @var view-string $view */
+    $view = 'capell-admin::components.user-menu.admin-language-select';
+    config()->set('app.locale', 'en');
+    Language::factory()->english()->create(['status' => true]);
+    // Enabled for the site, but the admin has no Welsh translations to switch to.
+    Language::factory()->forCountry('Cymraeg', 'cy_GB', 'cy', 'gb-wls', order: 2)->create(['status' => true]);
+    actingAs(UserFactory::new()->createOne());
+
+    $html = view($view)->render();
+
+    expect($html)
+        ->not->toContain('capell-admin-user-menu-language')
+        ->not->toContain('data-capell-admin-language-select-panel');
 });
 
 it('does not render the admin language select when there are no enabled languages', function (): void {

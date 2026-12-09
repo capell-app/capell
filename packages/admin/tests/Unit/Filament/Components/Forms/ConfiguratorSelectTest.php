@@ -49,7 +49,7 @@ it('suggests create configurator names from the current record name', function (
     expect($component->defaultCreationName('Configurator'))->toBe('HeroSliderConfigurator');
 });
 
-it('builds html configurator options with fallback state and helper hint metadata', function (): void {
+it('shows readable configurator names without PHP class names, with fallback state and helper hint metadata', function (): void {
     $component = mountedConfiguratorSelect(
         ConfiguratorSelect::make('configurator')->setupOptions(ConfiguratorTypeEnum::Page),
         ['configurator' => 'legacy'],
@@ -58,7 +58,8 @@ it('builds html configurator options with fallback state and helper hint metadat
     $options = $component->getOptions();
 
     expect($options)->toHaveKeys(['legacy', 'Default', 'Landing', 'Results'])
-        ->and($options['Default'])->toContain('DefaultPageConfigurator')
+        ->and($options['Default'])->toBe('Default')
+        ->and(json_encode($options))->not->toContain('Configurator')
         ->and($component->getHintIcon())->toBe('heroicon-m-information-circle');
 });
 

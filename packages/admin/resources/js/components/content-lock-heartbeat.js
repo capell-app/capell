@@ -1,3 +1,6 @@
+// Only for read-only actions (opening history, say): never mark a control that changes the page.
+const CONTENT_LOCK_EXEMPT_SELECTOR = '[data-capell-content-lock-exempt]'
+
 export default function capellContentLockHeartbeat(config) {
     return {
         heartbeatUrl: config.heartbeatUrl ?? '',
@@ -394,15 +397,26 @@ export default function capellContentLockHeartbeat(config) {
                 'data-capell-content-lock-read-only',
                 this.readOnly,
             )
-            this.form.toggleAttribute('inert', this.readOnly)
+            this.applyInert()
             this.form.setAttribute('aria-readonly', String(this.readOnly))
-            this.form.setAttribute('aria-disabled', String(this.readOnly))
+            // aria-disabled on the form would also disable its exempt controls for assistive technology.
+            this.form.setAttribute(
+                'aria-disabled',
+                String(
+                    this.readOnly &&
+                        !this.form.querySelector(CONTENT_LOCK_EXEMPT_SELECTOR),
+                ),
+            )
 
             this.form
                 .querySelectorAll(
                     'input, textarea, select, button, [contenteditable="true"], [contenteditable=""]',
                 )
                 .forEach((control) => {
+                    if (control.closest(CONTENT_LOCK_EXEMPT_SELECTOR)) {
+                        return
+                    }
+
                     if (this.readOnly) {
                         if (
                             control.dataset
@@ -456,6 +470,49 @@ export default function capellContentLockHeartbeat(config) {
                             .capellContentLockOriginalContenteditable
                     }
                 })
+        },
+
+        // Read-only mode makes the form inert, except for controls marked
+        // data-capell-content-lock-exempt (read-only actions such as Version
+        // history). Inert is set on every subtree that holds no exempt control,
+        // so an exempt control and its ancestors stay usable.
+        applyInert() {
+            this.form
+                .querySelectorAll('[data-capell-content-lock-inert]')
+                .forEach((element) => {
+                    element.removeAttribute('inert')
+                    delete element.dataset.capellContentLockInert
+                })
+            this.form.removeAttribute('inert')
+
+            if (!this.readOnly) {
+                return
+            }
+
+            if (!this.form.querySelector(CONTENT_LOCK_EXEMPT_SELECTOR)) {
+                this.form.setAttribute('inert', '')
+
+                return
+            }
+
+            const markInert = (parent) => {
+                Array.from(parent.children).forEach((child) => {
+                    if (child.matches(CONTENT_LOCK_EXEMPT_SELECTOR)) {
+                        return
+                    }
+
+                    if (child.querySelector(CONTENT_LOCK_EXEMPT_SELECTOR)) {
+                        markInert(child)
+
+                        return
+                    }
+
+                    child.setAttribute('inert', '')
+                    child.dataset.capellContentLockInert = ''
+                })
+            }
+
+            markInert(this.form)
         },
 
         requestTakeover() {

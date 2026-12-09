@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'stats_total' => 'All redirects',
+    'stats_active' => 'Active',
+    'stats_inactive' => 'Inactive',
+    'stats_unused' => 'Never used',
+
+    'hits_chart_heading' => 'Redirect hits, last 30 days',
+    'hits_chart_dataset' => 'Hits',
+
+    'open' => 'Open',
+    'open_tooltip' => 'Open the old address in a new tab to see where it goes',
+    'test' => 'Test',
+    'test_tooltip' => 'Request the old address and follow where it redirects',
+
+    'test_result_works' => 'Redirect works',
+    'test_result_error_page' => 'Redirect ends on an error page',
+    'test_result_not_redirecting' => 'The old address does not redirect',
+    'test_result_loop' => 'Redirect loop detected',
+    'test_result_too_many_hops' => 'Too many redirects',
+    'test_result_blocked' => 'Test refused for this address',
+    'test_result_unreachable' => 'The site could not be reached',
+    'test_result_no_domain' => "This redirect's site has no domain to test against",
+
+    'test_line_tested' => 'Tested: :url',
+    'test_line_status' => 'First response: :status',
+    'test_line_location' => 'Redirects to: :location',
+    'test_line_final' => 'Ends at: :url (:status)',
+    'test_line_final_unknown' => 'Ends at: :url',
+    'test_line_hops' => 'Redirects followed: :count',
+    'test_line_loop' => 'The redirects lead back to :url, so visitors would never arrive. Change the target of one redirect in the loop.',
+    'test_line_too_many_hops' => 'Stopped after :count redirects. Point this redirect straight at the final page.',
+    'test_line_blocked' => 'The test may not request :host: it resolves to a private or internal address, or uses a port or scheme that is not allowed. Nothing was sent to it.',
+    'test_line_unreachable' => 'No response within :seconds seconds. Check that the site is online and its domain is correct.',
+    'test_line_no_domain' => 'Add a domain to the site, then test again.',
+    'test_line_not_redirecting' => 'Check that the redirect is active and that no page uses the same address.',
+
+];

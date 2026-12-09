@@ -695,6 +695,15 @@
             "9060c24ae18639871865e60a450d91b88b6389f7a536f0bd0d3816edf8c6adb5"
         ]
     },
+    "create_redirect_hit_days_table": {
+        "names": [
+            "2026_12_08_000040_create_redirect_hit_days_table"
+        ],
+        "sha256": [
+            "5384889eb0566111823f9a826ce62bdc33fa627beedcb40f25adbfa354cd168e",
+            "e0002d11a0fd00409a15cff54218a46324c38ddce4deaf16edaf72d958618e1f"
+        ]
+    },
     "create_reporting_incidents_table": {
         "names": [
             "2026_09_26_000001_create_reporting_incidents_table"
