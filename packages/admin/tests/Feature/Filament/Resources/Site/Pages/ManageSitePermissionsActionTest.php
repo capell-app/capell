@@ -404,3 +404,17 @@ it('still lets a site manager change the roles of an existing member of their si
     expect(DB::table('model_has_roles')->where('team_id', $site->getKey())->where('model_id', $member->getKey())->pluck('role_id')->all())
         ->toBe([$reviewer->getKey()]);
 });
+
+it('labels the repeater button with what it adds', function (): void {
+    $site = Site::factory()->createOne();
+    $actor = makeManageSitePermissionsActionTestUser();
+    $actor->givePermissionTo([CapellPermission::ManageSitePermissions->name(), 'Update:Site']);
+    $actor->assignRole('super_admin');
+
+    test()->actingAs($actor);
+
+    Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+        ->mountAction('manage_site_permissions')
+        ->assertMountedActionModalSee('Add person')
+        ->assertMountedActionModalDontSee('Add to assignments');
+});

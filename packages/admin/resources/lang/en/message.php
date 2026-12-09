@@ -295,7 +295,7 @@ return [
     'recently_deleted_restore_cascade_denied' => 'This restore could not be completed safely. Access may have changed, or a listener may have cancelled restoration. Ask an administrator to review it. Nothing was restored.',
     'restore_cascade_failed_selection' => 'The failed selections could not be restored safely because access changed or a listener cancelled restoration. Ask an administrator to review them.',
     'page_restore_excluded_descendants' => 'These descendants were not restored: :pages. They were deleted separately, or their original deletion could not be linked to this page. Restore them separately from Recently Deleted.',
-    'page_restore_historical_notice' => 'For older deletions, only the selected page and its deleted parents can be recovered together. Descendants whose deletion cannot be linked to this page stay in trash; restore them separately. The restore message names the descendants left in trash that you can access.',
+    'page_restore_historical_notice' => 'For pages deleted some time ago, restoring brings back only that page and its deleted parent pages. Any sub-pages that cannot be matched to it stay deleted, so restore them one at a time. The restore message names the ones you have access to.',
     'recently_deleted_restored' => 'Item restored.',
     'recently_deleted_force_deleted' => 'Item permanently deleted.',
     'page_created' => '“:title” created',

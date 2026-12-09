@@ -222,7 +222,7 @@ final class SecurityPage extends Page implements HasTable
                         ->status($result->failures === [] ? 'success' : 'warning')->send();
                 }),
             Action::make('fixApproved')->label(__('capell-admin::security.fix_approved'))->disabled(! self::canManage())
-                ->requiresConfirmation()->action(fn () => $this->applyFix()),
+                ->requiresConfirmation()->modalDescription(__('capell-admin::security.fix_approved_description'))->action(fn () => $this->applyFix()),
         ];
     }
 

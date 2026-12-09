@@ -35,6 +35,8 @@ return [
     'inbound_webhook_events' => 'webhook events',
     'block_template' => 'block template',
     'block_templates' => 'block templates',
+    'page_url' => 'page URL',
+    'page_urls' => 'page URLs',
     'blueprint' => 'blueprint',
     'blueprints' => 'blueprints',
     'layouts' => 'layouts',

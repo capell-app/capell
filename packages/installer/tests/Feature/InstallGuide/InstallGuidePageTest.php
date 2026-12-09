@@ -51,6 +51,22 @@ it('mounts grouped install guide patches and preselects applicable defaults', fu
         ->assertSet('data.patches.filament.1.id', 'manual-only');
 });
 
+it('shows group headings and statuses in plain words', function (): void {
+    test()->actingAsAdmin();
+
+    registerInstallGuidePagePatch(
+        id: 'by-hand',
+        group: 'providers',
+        status: PatchStatus::Unsupported,
+        defaultEnabled: false,
+    );
+
+    Livewire::test(InstallGuidePage::class)
+        ->assertSeeText('Providers')
+        ->assertSeeText('Change by hand')
+        ->assertDontSeeText('Unsupported');
+});
+
 it('warns when the install guide apply action is submitted without selected patches', function (): void {
     test()->actingAsAdmin();
     registerInstallGuidePagePatch(

@@ -57,6 +57,7 @@ final class ManageSitePermissionsAction extends Action
                         Hidden::make('review_token'),
                         Repeater::make('assignments')
                             ->hiddenLabel()
+                            ->addActionLabel(__('capell-admin::site_permissions.add_person'))
                             ->columns()
                             ->schema([
                                 Select::make('user_id')

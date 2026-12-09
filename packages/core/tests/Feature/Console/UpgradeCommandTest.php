@@ -9,7 +9,9 @@ use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Actions\Upgrade\ReadLatestInstalledVersionsAction;
 use Capell\Core\Actions\Upgrade\ResolveAdminViewDirectoryAction;
 use Capell\Core\Actions\Upgrade\ResolveInstalledComposerVersionsAction;
+use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Models\UpgradeRunEvent;
@@ -146,6 +148,24 @@ it('preserves applied settings while running a pending host migration exactly on
             ->and(DB::table('migrations')->where('migration', $applied)->count())->toBe(1)
             ->and(DB::table('migrations')->where('migration', $pending)->count())->toBe(1);
     }
+});
+
+it('records the Composer version of an upgraded extension so it is not reported as drifted', function (): void {
+    $installed = InstalledVersions::getPrettyVersion('spatie/laravel-data');
+    CapellExtension::query()->create([
+        'composer_name' => 'spatie/laravel-data',
+        'name' => 'laravel-data',
+        'version' => '0.0.1',
+        'status' => ExtensionStatusEnum::Enabled,
+    ]);
+
+    artisanCommand('capell:upgrade', ['--dry-run' => true])->assertSuccessful();
+
+    expect(CapellExtension::query()->sole()->version)->toBe('0.0.1');
+
+    artisanCommand('capell:upgrade', ['--force' => true])->assertSuccessful();
+
+    expect(CapellExtension::query()->sole()->version)->toBe($installed);
 });
 
 it('skips already-applied steps on re-run', function (): void {

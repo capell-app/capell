@@ -755,8 +755,8 @@ return [
             'not_connected' => [
                 'label' => 'Not connected',
                 'title' => 'Connect Marketplace',
-                'body' => 'Marketplace browsing is available.',
-                'view_only_body' => 'Marketplace browsing is available.',
+                'body' => 'Set up your Capell account to browse and install extensions here.',
+                'view_only_body' => 'Ask an administrator to connect this site before you can browse extensions here.',
             ],
             'connected' => [
                 'label' => 'Connected',

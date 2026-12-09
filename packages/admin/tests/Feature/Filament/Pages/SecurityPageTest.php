@@ -419,3 +419,10 @@ it('shows every Security page time in the panel timezone and date format, never 
         ->assertSee($shown . ' — test.removed')
         ->assertDontSee('2026-07-14');
 });
+
+it('says what applying approved fixes will do before asking for confirmation', function (): void {
+    securityUser(true);
+
+    Livewire::test(SecurityPage::class)->mountAction('fixApproved')
+        ->assertMountedActionModalSee('Capell scans again, then applies only the fixes you have approved');
+});
