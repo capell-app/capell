@@ -36,6 +36,16 @@ function addTwoFactorColumn(): void
     }
 }
 
+/** Filament's emailed-code two-factor stores a true/false flag per person. */
+function addEmailCodeColumn(): void
+{
+    if (! Schema::hasColumn('users', 'has_email_authentication')) {
+        Schema::table('users', function (Blueprint $table): void {
+            $table->boolean('has_email_authentication')->default(false);
+        });
+    }
+}
+
 function inviteUser(Model $user): void
 {
     DB::table(InvitationPasswordBroker::table())->insert([
@@ -218,14 +228,16 @@ it('records the last sign-in without touching the account', function (): void {
 
 it('emails a two-factor reminder only to selected people who sign in without it, at most once a day', function (): void {
     addTwoFactorColumn();
+    addEmailCodeColumn();
     Notification::fake();
     $unsecured = test()->createUser();
     $secured = test()->createUser(['app_authentication_secret' => 'secret']);
+    $emailCodes = test()->createUser(['has_email_authentication' => true]);
     $invited = test()->createUser();
     inviteUser($invited);
 
     Livewire::test(ListUsers::class)
-        ->callTableBulkAction('remind-two-factor', [$unsecured, $secured, $invited])
+        ->callTableBulkAction('remind-two-factor', [$unsecured, $secured, $emailCodes, $invited])
         ->assertNotified('Reminder sent to 1 person');
 
     Notification::assertSentTo($unsecured, TwoFactorReminderNotification::class, function (TwoFactorReminderNotification $reminder) use ($unsecured): bool {
@@ -234,7 +246,7 @@ it('emails a two-factor reminder only to selected people who sign in without it,
         return $mail->subject === 'Turn on two-factor sign-in for ' . config('app.name')
             && str_starts_with((string) $mail->actionUrl, 'http');
     });
-    Notification::assertNotSentTo([$secured, $invited], TwoFactorReminderNotification::class);
+    Notification::assertNotSentTo([$secured, $emailCodes, $invited], TwoFactorReminderNotification::class);
 
     Livewire::test(ListUsers::class)
         ->callTableBulkAction('remind-two-factor', [$unsecured])
@@ -302,4 +314,24 @@ it('writes the reminder in the admin language the person chose', function (): vo
     SendTwoFactorRemindersAction::run([$target], auth()->user());
 
     Notification::assertSentTo($target, TwoFactorReminderNotification::class, fn (TwoFactorReminderNotification $reminder): bool => $reminder->locale === 'de');
+});
+
+it('counts emailed-code two-factor as on in the column, the filter and the tile', function (): void {
+    addEmailCodeColumn();
+    $emailCodes = test()->createUser(['has_email_authentication' => true]);
+    $without = test()->createUser(['has_email_authentication' => false]);
+    $withoutCount = User::query()->where('has_email_authentication', false)->count();
+
+    expect(userTiles())->toMatchArray(['Two-factor off' => (string) $withoutCount]);
+
+    Livewire::test(ListUsers::class)
+        ->assertTableColumnStateSet('two_factor', true, $emailCodes)
+        ->assertTableColumnStateSet('two_factor', false, $without)
+        ->filterTable('two_factor', false)
+        ->assertCanSeeTableRecords([$without])
+        ->assertCanNotSeeTableRecords([$emailCodes])
+        ->removeTableFilters()
+        ->filterTable('two_factor', true)
+        ->assertCanSeeTableRecords([$emailCodes])
+        ->assertCanNotSeeTableRecords([$without]);
 });

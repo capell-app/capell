@@ -31,6 +31,9 @@ final class UserListState
      */
     public const array TWO_FACTOR_COLUMNS = ['app_authentication_secret', 'two_factor_confirmed_at'];
 
+    /** Filament's emailed-code two-factor: a true/false flag, not a filled-in secret. */
+    public const string EMAIL_TWO_FACTOR_COLUMN = 'has_email_authentication';
+
     public static function superAdminRoleName(): string
     {
         return (string) config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
@@ -187,7 +190,7 @@ final class UserListState
      */
     public static function twoFactorColumns(Model $user): array
     {
-        return array_values(array_filter(self::TWO_FACTOR_COLUMNS, static fn (string $column): bool => self::hasColumn($user, $column)));
+        return array_values(array_filter([...self::TWO_FACTOR_COLUMNS, self::EMAIL_TWO_FACTOR_COLUMN], static fn (string $column): bool => self::hasColumn($user, $column)));
     }
 
     public static function tracksTwoFactor(Model $user): bool
@@ -195,12 +198,14 @@ final class UserListState
         return self::twoFactorColumns($user) !== [];
     }
 
-    /** On when any of the recorded two-factor columns is filled. */
+    /** On when a two-factor secret is filled or emailed codes are switched on. */
     public static function hasTwoFactor(Model $user): bool
     {
         $attributes = $user->getAttributes();
 
-        return array_any(self::twoFactorColumns($user), fn (string $column): bool => ($attributes[$column] ?? null) !== null);
+        return array_any(self::twoFactorColumns($user), fn (string $column): bool => $column === self::EMAIL_TWO_FACTOR_COLUMN
+            ? (bool) ($attributes[$column] ?? false)
+            : ($attributes[$column] ?? null) !== null);
     }
 
     /**
@@ -212,19 +217,32 @@ final class UserListState
     public static function whereTwoFactor(Builder $query, bool $enabled): Builder
     {
         $model = $query->getModel();
-        $columns = array_map($model->qualifyColumn(...), self::twoFactorColumns($model));
+        $tracked = self::twoFactorColumns($model);
 
-        if ($columns === []) {
+        if ($tracked === []) {
             return $enabled ? $query->whereRaw('1 = 0') : $query;
         }
 
+        $secrets = array_map($model->qualifyColumn(...), array_values(array_diff($tracked, [self::EMAIL_TWO_FACTOR_COLUMN])));
+        $emailFlag = in_array(self::EMAIL_TWO_FACTOR_COLUMN, $tracked, true) ? $model->qualifyColumn(self::EMAIL_TWO_FACTOR_COLUMN) : null;
+
         if (! $enabled) {
-            return $query->whereNull($columns);
+            if ($secrets !== []) {
+                $query->whereNull($secrets);
+            }
+
+            return $emailFlag === null
+                ? $query
+                : $query->where(fn (Builder $users): Builder => $users->whereNull($emailFlag)->orWhere($emailFlag, false));
         }
 
-        return $query->where(function (Builder $users) use ($columns): void {
-            foreach ($columns as $column) {
+        return $query->where(function (Builder $users) use ($secrets, $emailFlag): void {
+            foreach ($secrets as $column) {
                 $users->orWhereNotNull($column);
+            }
+
+            if ($emailFlag !== null) {
+                $users->orWhere($emailFlag, true);
             }
         });
     }
