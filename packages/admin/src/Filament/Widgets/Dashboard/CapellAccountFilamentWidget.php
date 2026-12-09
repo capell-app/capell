@@ -6,11 +6,13 @@ namespace Capell\Admin\Filament\Widgets\Dashboard;
 
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Filament\Widgets\AccountWidget;
 
 final class CapellAccountFilamentWidget extends AccountWidget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
+    use HasDashboardSkeleton;
 
     /** @var list<string> */
     protected static array $rolesConfigKeys = [];

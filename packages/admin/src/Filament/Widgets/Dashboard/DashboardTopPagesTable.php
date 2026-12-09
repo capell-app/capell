@@ -9,6 +9,7 @@ use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Contracts\Dashboard\DashboardAudienceWidget;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Filament\Tables\Columns\TextColumn;
@@ -21,6 +22,7 @@ class DashboardTopPagesTable extends TableWidget implements CapellFilamentWidget
 {
     use GatedByRoleAndSettings;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     protected static string $settingsKey = 'top_pages';
 

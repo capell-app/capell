@@ -91,26 +91,21 @@
         </div>
     @endif
 
-    {{-- Expires (only meaningful while live or scheduled) --}}
-    @if ($view->isLive() || $view->isScheduled())
+    {{-- Unpublishes on: only when a real date is set. Without one, managers schedule it from the
+         footer menu, so the panel never shows a "Never" placeholder row. --}}
+    @if (($view->isLive() || $view->isScheduled()) && $view->hasScheduledUnpublish() && $view->expiresAt !== null)
         <div class="flex items-center gap-2">
             @svg(Heroicon::OutlinedCalendarDays->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
             <span class="{{ $labelClass }}">
                 {{ __('capell-admin::publish_panel.expires') }}
             </span>
             <span class="ml-auto inline-flex items-center gap-2">
-                @if ($view->hasScheduledUnpublish() && $view->expiresAt !== null)
-                    <span
-                        class="font-medium text-gray-800 dark:text-gray-200"
-                        title="{{ $view->expiresAt->translatedFormat($titleFormat) }}"
-                    >
-                        {{ $view->expiresAt->translatedFormat($displayFormat) }}
-                    </span>
-                @else
-                    <span class="text-gray-400 dark:text-gray-500">
-                        {{ __('capell-admin::publish_panel.never') }}
-                    </span>
-                @endif
+                <span
+                    class="font-medium text-gray-800 dark:text-gray-200"
+                    title="{{ $view->expiresAt->translatedFormat($titleFormat) }}"
+                >
+                    {{ $view->expiresAt->translatedFormat($displayFormat) }}
+                </span>
                 @if ($this->canManage())
                     <span class="-my-1">{{ $this->setExpiryAction }}</span>
                 @endif

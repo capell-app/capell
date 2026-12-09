@@ -164,6 +164,7 @@
             @if ($this->publishNowAction->isVisible()
                  || $this->unpublishAction->isVisible()
                  || $this->revertToDraftAction->isVisible()
+                 || $this->scheduleUnpublishAction->isVisible()
                  || $this->cancelScheduledUnpublishAction->isVisible())
                 <div
                     class="w-full [&_.fi-btn]:w-full [&_.fi-btn]:justify-center"
@@ -174,6 +175,7 @@
                                 $this->publishNowAction,
                                 $this->unpublishAction,
                                 $this->revertToDraftAction,
+                                $this->scheduleUnpublishAction,
                                 $this->cancelScheduledUnpublishAction,
                             ]
                         "

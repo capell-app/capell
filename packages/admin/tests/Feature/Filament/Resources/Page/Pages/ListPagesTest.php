@@ -32,6 +32,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Field;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\Sequence;
@@ -145,7 +146,7 @@ it('shows normal pages by default and keeps system pages behind the advanced fil
         ->assertCanNotSeeTableRecords([$systemPage]);
 });
 
-it('creates a default page from the list without leaving it', function (): void {
+it('creates a draft page from a short Name, Parent page and Template form and opens the editor', function (): void {
     $defaultType = Blueprint::factory()->page()->default()->createOne(['name' => 'Default']);
     $site = Site::factory()->withTranslations()->createOne(['default' => true]);
     Layout::factory()->default()->createOne();
@@ -153,41 +154,45 @@ it('creates a default page from the list without leaving it', function (): void 
     $component = Livewire::test(ListPages::class)
         ->assertActionVisible('create')
         ->mountAction('create')
-        ->assertSchemaStateSet(['blueprint_id' => $defaultType->id, 'site_id' => $site->id, 'publish' => true])
-        ->fillForm(['title' => 'About our team'])
-        ->assertSchemaStateSet(['slug' => 'about-our-team'])
+        ->assertSchemaStateSet(['blueprint_id' => $defaultType->id, 'site_id' => $site->id]);
+
+    $fields = collect($component->instance()->getSchema('mountedActionSchema0')?->getFlatFields() ?? [])
+        ->filter(static fn (Field $field): bool => $field->isVisible())
+        ->keys()
+        ->values()
+        ->all();
+
+    expect($fields)->toBe(['name', 'parent_id', 'blueprint_id']);
+
+    $component->fillForm(['name' => 'About our team'])
         ->callMountedAction()
         ->assertHasNoFormErrors()
-        ->assertNoRedirect()
         ->assertNotified(__('capell-admin::message.page_created', ['title' => 'About our team']));
 
     $page = Page::query()->where('name', 'About our team')->sole();
+    $translation = $page->translations()->sole();
+
+    $component->assertRedirect(GetEditPageResourceUrlAction::run($page));
 
     expect($page->blueprint_id)->toBe($defaultType->id)
         ->and($page->site_id)->toBe($site->id)
         ->and($page->layout_id)->not->toBeNull()
-        ->and($page->translations()->sole()->meta['slug'] ?? null)->toBe('about-our-team')
-        ->and(PagePublishSentinel::isDraftValue($page->visible_from))->toBeFalse();
-
-    $component->assertCanSeeTableRecords([$page]);
+        ->and($translation->title)->toBe('About our team')
+        ->and($translation->meta['slug'] ?? null)->toBe('about-our-team')
+        ->and(PagePublishSentinel::isDraftValue($page->visible_from))->toBeTrue();
 });
 
-it('saves a draft under the chosen parent when publish now is turned off', function (): void {
+it('creates the page under the chosen parent', function (): void {
     Blueprint::factory()->page()->default()->createOne();
     $site = Site::factory()->withTranslations()->createOne(['default' => true]);
+    Layout::factory()->default()->createOne();
     $parent = Page::factory()->site($site)->createOne(['name' => 'Services']);
 
     Livewire::test(ListPages::class)
-        ->mountAction('create')
-        ->fillForm(['title' => 'Consulting', 'slug' => 'Our Consulting', 'parent_id' => $parent->id, 'publish' => false])
-        ->callMountedAction()
+        ->callAction('create', ['name' => 'Consulting', 'parent_id' => $parent->id])
         ->assertHasNoFormErrors();
 
-    $page = Page::query()->where('name', 'Consulting')->sole();
-
-    expect($page->parent_id)->toBe($parent->id)
-        ->and($page->translations()->sole()->meta['slug'] ?? null)->toBe('our-consulting')
-        ->and(PagePublishSentinel::isDraftValue($page->visible_from))->toBeTrue();
+    expect(Page::query()->where('name', 'Consulting')->sole()->parent_id)->toBe($parent->id);
 });
 
 it('creates editorial page types but refuses fixed system types', function (): void {
@@ -200,12 +205,12 @@ it('creates editorial page types but refuses fixed system types', function (): v
 
     foreach ([$notFoundType, $disabledType] as $refusedType) {
         Livewire::test(ListPages::class)
-            ->callAction('create', ['title' => 'Refused ' . $refusedType->name, 'blueprint_id' => $refusedType->id])
+            ->callAction('create', ['name' => 'Refused ' . $refusedType->name, 'blueprint_id' => $refusedType->id])
             ->assertHasFormErrors(['blueprint_id']);
     }
 
     Livewire::test(ListPages::class)
-        ->callAction('create', ['title' => 'Spring campaign', 'blueprint_id' => $landingType->id])
+        ->callAction('create', ['name' => 'Spring campaign', 'blueprint_id' => $landingType->id])
         ->assertHasNoFormErrors();
 
     expect(Page::query()->pluck('blueprint_id', 'name')->all())->toBe(['Spring campaign' => $landingType->id]);
@@ -216,7 +221,7 @@ it('explains why a page cannot be created when the site has no layout', function
     Site::factory()->withTranslations()->createOne(['default' => true]);
 
     Livewire::test(ListPages::class)
-        ->callAction('create', ['title' => 'No layout yet'])
+        ->callAction('create', ['name' => 'No layout yet'])
         ->assertNotified(__('capell-admin::message.quick_create_page_failed'));
 
     expect(Page::query()->where('name', 'No layout yet')->exists())->toBeFalse();
@@ -228,23 +233,23 @@ it('does not create a second page at an address that is already taken', function
     Layout::factory()->default()->createOne();
 
     Livewire::test(ListPages::class)
-        ->callAction('create', ['title' => 'About'])
+        ->callAction('create', ['name' => 'About'])
         ->assertHasNoFormErrors();
 
     Livewire::test(ListPages::class)
-        ->callAction('create', ['title' => 'About'])
+        ->callAction('create', ['name' => 'About'])
         ->assertNotified(__('capell-admin::message.quick_create_page_failed'));
 
     expect(Page::query()->where('site_id', $site->id)->where('name', 'About')->count())->toBe(1);
 });
 
-it('requires a title before creating a page', function (): void {
+it('requires a name before creating a page', function (): void {
     Blueprint::factory()->page()->default()->createOne();
     Site::factory()->withTranslations()->createOne(['default' => true]);
 
     Livewire::test(ListPages::class)
-        ->callAction('create', ['title' => ''])
-        ->assertHasFormErrors(['title' => 'required']);
+        ->callAction('create', ['name' => ''])
+        ->assertHasFormErrors(['name' => 'required']);
 
     expect(Page::query()->count())->toBe(0);
 });

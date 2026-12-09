@@ -267,7 +267,7 @@ it('quick creates from the list with the layout default of the context site', fu
 
     $list->mountAction('create')
         ->assertSchemaStateSet(['site_id' => $siteB->id])
-        ->fillForm(['title' => 'Context page'])
+        ->fillForm(['name' => 'Context page'])
         ->callMountedAction()
         ->assertHasNoFormErrors();
 

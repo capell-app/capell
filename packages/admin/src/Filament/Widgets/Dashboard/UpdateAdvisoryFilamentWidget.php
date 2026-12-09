@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard;
 
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\TableName;
@@ -18,6 +19,7 @@ use Throwable;
 final class UpdateAdvisoryFilamentWidget extends Widget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
+    use HasDashboardSkeleton;
 
     private const string UPDATE_ADVISORY_SNAPSHOTS_TABLE = 'marketplace_update_advisory_snapshots';
 
