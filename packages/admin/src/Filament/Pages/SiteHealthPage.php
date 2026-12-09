@@ -8,8 +8,13 @@ use BackedEnum;
 use Capell\Admin\Actions\Diagnostics\BuildSiteHealthReportAction;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidget;
 use Capell\Admin\Contracts\Diagnostics\SiteHealthWidgetWithParameters;
+use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
+use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
 use Capell\Admin\Data\Diagnostics\SiteHealthReportData;
+use Capell\Admin\Data\Reports\ReportFindingData;
+use Capell\Admin\Data\Reports\ReportMetricData;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -39,6 +44,8 @@ final class SiteHealthPage extends Page
     /** @var array<int, string>|null */
     private ?array $siteOptionsCache = null;
 
+    private ?SiteHealthReportData $reportCache = null;
+
     #[Override]
     public static function getNavigationLabel(): string
     {
@@ -58,6 +65,7 @@ final class SiteHealthPage extends Page
 
     public function updatedSelectedSiteId(): void
     {
+        $this->reportCache = null;
         $this->selectedSiteId = $this->normalisedSelectedSiteId();
     }
 
@@ -75,7 +83,54 @@ final class SiteHealthPage extends Page
 
     public function getReport(): SiteHealthReportData
     {
-        return BuildSiteHealthReportAction::run($this->normalisedSelectedSiteId());
+        return $this->reportCache ??= BuildSiteHealthReportAction::run($this->normalisedSelectedSiteId());
+    }
+
+    /**
+     * The checks as report findings, one per check; the shared report puts failures first.
+     *
+     * @return list<ReportFindingData>
+     */
+    public function findings(): array
+    {
+        $findings = [];
+
+        foreach ($this->getReport()->sections() as $section) {
+            foreach ($section->checks as $check) {
+                if ($this->passes($check)) {
+                    continue;
+                }
+
+                $findings[] = new ReportFindingData(
+                    severity: $this->fails($check) ? ReportFindingSeverity::Critical : ReportFindingSeverity::Warning,
+                    title: $check->label,
+                    description: $check->detail,
+                    recordLabel: $section->label,
+                    actionLabel: $check->fixUrl !== null ? (string) __('capell-admin::list_kit.fix_it') : null,
+                    url: $check->fixUrl,
+                    remediation: $check->remediation,
+                    evidence: $check->path !== null ? ['path' => $check->path] : [],
+                );
+            }
+        }
+
+        return $findings;
+    }
+
+    /**
+     * Counts across every check, passing ones included.
+     *
+     * @return list<ReportMetricData>
+     */
+    public function summary(): array
+    {
+        $checks = collect($this->getReport()->sections())->flatMap(fn (DiagnosticSectionData $section): array => $section->checks);
+
+        return [
+            new ReportMetricData((string) __('capell-admin::list_kit.health.failing'), $checks->filter(fn (DiagnosticCheckData $check): bool => $this->fails($check))->count()),
+            new ReportMetricData((string) __('capell-admin::list_kit.health.warnings'), $checks->reject(fn (DiagnosticCheckData $check): bool => $this->fails($check) || $this->passes($check))->count()),
+            new ReportMetricData((string) __('capell-admin::list_kit.health.passing'), $checks->filter(fn (DiagnosticCheckData $check): bool => $this->passes($check))->count()),
+        ];
     }
 
     /**
@@ -133,6 +188,21 @@ final class SiteHealthPage extends Page
         return $widget instanceof SiteHealthWidgetWithParameters
             ? $widget->parameters($this->normalisedSelectedSiteId())
             : [];
+    }
+
+    public function checkPasses(DiagnosticCheckData $check): bool
+    {
+        return $this->passes($check);
+    }
+
+    private function passes(DiagnosticCheckData $check): bool
+    {
+        return in_array($check->status, ['green', 'HIT'], true);
+    }
+
+    private function fails(DiagnosticCheckData $check): bool
+    {
+        return in_array($check->status, ['red', 'BYPASS'], true);
     }
 
     private function siteOptionLabel(Site $site): string

@@ -12,6 +12,7 @@ use Capell\Admin\Data\Pages\QuickCreatePageData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\ApplySearchRelationsTable;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\HasSiteTableFilterTabs;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
@@ -46,6 +47,7 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
 {
     use ApplySearchRelationsTable;
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
     use HasSiteTableFilterTabs;
     use PageValidation;
 

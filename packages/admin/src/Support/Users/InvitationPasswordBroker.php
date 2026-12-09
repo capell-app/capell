@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Users;
 use Capell\Core\Support\TableName;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\Auth\PasswordBroker;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
@@ -69,6 +70,21 @@ final class InvitationPasswordBroker
         return DB::table(self::table())
             ->where('email', $user->getEmailForPasswordReset())
             ->exists();
+    }
+
+    /**
+     * Lowercased addresses holding an unaccepted invitation, as a subquery for
+     * narrowing a users query. Null when the invitation table does not exist.
+     */
+    public static function pendingEmailsQuery(): ?Builder
+    {
+        $table = self::table();
+
+        if (! Schema::hasTable($table)) {
+            return null;
+        }
+
+        return DB::table($table)->selectRaw('lower(email) as email');
     }
 
     /** Ends any pending invitation for this user so its link stops working. */

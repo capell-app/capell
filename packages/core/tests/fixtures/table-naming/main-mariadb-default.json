@@ -942,6 +942,17 @@
             }
         ]
     },
+    "redirect_hit_days": {
+        "indexes": ["primary", "redirect_hit_days_day_index"],
+        "foreign_keys": [
+            {
+                "name": "redirect_hit_days_page_url_id_foreign",
+                "columns": ["page_url_id"],
+                "foreign_table": "page_urls",
+                "foreign_columns": ["id"]
+            }
+        ]
+    },
     "role_has_permissions": {
         "indexes": ["primary", "role_has_permissions_role_id_foreign"],
         "foreign_keys": [

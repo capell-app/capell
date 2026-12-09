@@ -14,7 +14,6 @@ use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\HtmlString;
 use Override;
 
 class ThemeSelect extends CapellSelect
@@ -30,31 +29,27 @@ class ThemeSelect extends CapellSelect
                 titleAttribute: 'name',
                 modifyQueryUsing: fn (Builder $query) => $query->enabled()->ordered(),
             )
-            ->helperText(function (?string $state, Select $component): ?HtmlString {
-                if (in_array($state, [null, '', '0'], true)) {
-                    return null;
-                }
-
-                $theme = $component->getSelectedRecord();
-
-                if (! $theme instanceof Theme) {
-                    return null;
-                }
-
-                $admin = is_array($theme->admin) ? $theme->admin : [];
-                $image = is_string($admin['image'] ?? null) && $admin['image'] !== ''
-                    ? $admin['image']
-                    : $theme->readyGeneratedImage();
-
-                if ($image === null) {
-                    return null;
-                }
-
-                return new HtmlString(
-                    '<img src="' . e(Storage::disk('public')->url($image)) . '" alt="' . e($theme->name) . '" class="w-full h-auto max-h-32 aspect-square object-cover rounded-lg shadow-md" />',
-                );
-            })
+            ->getOptionLabelFromRecordUsing(fn (Theme $record): string => self::optionLabel($record))
+            ->allowHtml()
             ->autoDefault();
+    }
+
+    /**
+     * The theme's name, with its preview as a small icon in front when it has one.
+     */
+    public static function optionLabel(Theme $theme): string
+    {
+        $admin = is_array($theme->admin) ? $theme->admin : [];
+        $image = is_string($admin['image'] ?? null) && $admin['image'] !== ''
+            ? $admin['image']
+            : $theme->readyGeneratedImage();
+
+        if ($image === null) {
+            return e($theme->name);
+        }
+
+        return '<img src="' . e(Storage::disk('public')->url($image)) . '" alt="" width="20" height="20" /> '
+            . e($theme->name);
     }
 
     public function withCreateForm(): self
