@@ -35,12 +35,11 @@ it('keeps the import menu, hidden until an importer is installed, before create 
 })->with([
     'pages' => [ListPages::class, 'getActions', 'create'],
     'layouts' => [ListLayouts::class, 'getActions', 'create'],
-    'blueprints' => [ManageBlueprints::class, 'getActions', 'create'],
     'themes' => [ManageThemes::class, 'getActions', 'installMarketplaceTheme'],
     'page urls' => [ManagePageUrls::class, 'getActions', 'create'],
 ]);
 
-it('keeps import and export translations behind one More actions menu on Sites and Languages', function (string $pageClass, array $expectedInMenu): void {
+it('keeps import and export translations behind one More actions menu on Sites, Blueprints and Languages', function (string $pageClass, array $expectedInMenu): void {
     $actions = resourceHeaderActionsForImportHeaderActionTest($pageClass, 'getActions');
     $primary = $actions[0] ?? null;
     $menu = $actions[1] ?? null;
@@ -59,6 +58,7 @@ it('keeps import and export translations behind one More actions menu on Sites a
     }
 })->with([
     'sites' => [ListSites::class, []],
+    'blueprints' => [ManageBlueprints::class, []],
     'languages' => [ManageLanguages::class, ['export-translations']],
 ]);
 

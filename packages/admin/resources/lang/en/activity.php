@@ -69,5 +69,14 @@ return [
     'translation_subject' => 'Translation for :title',
     'translation_updated' => 'Updated translation',
     'workspace' => 'Workspace',
+    'person' => 'Person',
+    'source' => 'Show',
+    'source_all' => 'People and system',
+    'source_people' => 'People',
+    'tiles' => [
+        'today' => 'Today',
+        'mine' => 'Mine',
+        'system' => 'System',
+    ],
     'workspace_revert_not_available' => 'Workspace activity must be reverted through Publishing Studio',
 ];
