@@ -151,10 +151,12 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
     {
         $canCreate = static::getResource()::canCreate();
 
-        return $this->prependImportHeaderAction([
+        // New page is the one primary action; Import and whatever packages contribute (Sitemap,
+        // Create with AI) sit behind the More actions menu.
+        return $this->primaryWithImportInOverflow(
             $this->quickCreatePageAction()->visible($canCreate),
-            ...resolve(AdminSchemaExtensionPipeline::class)->resourceHeaderActions(static::class),
-        ]);
+            resolve(AdminSchemaExtensionPipeline::class)->resourceHeaderActions(static::class),
+        );
     }
 
     protected function getSearchRelationColumns(): array

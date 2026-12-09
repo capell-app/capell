@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
@@ -10,6 +11,8 @@ use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
@@ -82,4 +85,29 @@ it('counts pages needing attention and lists exactly those when the tile is foll
         ->test(ListPages::class)
         ->assertCanSeeTableRecords([$noDescription, $noLayout, $orphan])
         ->assertCanNotSeeTableRecords([$healthy]);
+});
+
+it('keeps New page as the one primary action and puts contributed actions in the More actions menu', function (): void {
+    app()->bind('test-pages-header-extender', fn (): ResourceHeaderActionExtender => new class implements ResourceHeaderActionExtender
+    {
+        public function supports(string $pageClass): bool
+        {
+            return $pageClass === ListPages::class;
+        }
+
+        /** @return array<int, Action> */
+        public function actions(): array
+        {
+            return [Action::make('sitemap')->label('Sitemap')];
+        }
+    });
+    app()->tag(['test-pages-header-extender'], ResourceHeaderActionExtender::TAG);
+
+    $headerActions = collect(Livewire::test(ListPages::class)->assertSuccessful()->instance()->getCachedHeaderActions());
+
+    $topLevel = $headerActions->reject(fn (object $action): bool => $action instanceof ActionGroup)->map(fn (Action $action): ?string => $action->getName())->values()->all();
+    $menu = $headerActions->filter(fn (object $action): bool => $action instanceof ActionGroup)->flatMap(fn (ActionGroup $group): array => array_keys($group->getFlatActions()))->all();
+
+    expect($topLevel)->toBe(['create'])
+        ->and($menu)->toContain('sitemap');
 });
