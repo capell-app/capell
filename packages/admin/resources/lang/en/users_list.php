@@ -23,4 +23,22 @@ return [
     'two_factor_on' => 'Two-factor sign-in is on',
     'two_factor_off' => 'Two-factor sign-in is off',
     'never_signed_in' => 'Never',
+    'two_factor_reminder' => [
+        'label' => 'Remind to turn on two-factor',
+        'heading' => 'Remind them to turn on two-factor sign-in?',
+        'description' => 'We email each selected person who signs in without two-factor. People who already use it, people still to accept their invitation and anyone reminded in the last day are skipped.',
+        'submit' => 'Send reminders',
+        'sent' => '{0} No reminders sent|{1} Reminder sent to 1 person|[2,*] Reminders sent to :count people',
+        'skipped' => '{1} 1 person skipped: they already use two-factor, have not accepted their invitation, or were reminded today.|[2,*] :count people skipped: they already use two-factor, have not accepted their invitation, or were reminded today.',
+        'mail' => [
+            'subject' => 'Turn on two-factor sign-in for :site',
+            'greeting' => 'Hello,',
+            'intro' => ':requester asked you to turn on two-factor sign-in for your :site account.',
+            'why' => 'With it on, signing in also needs a code from your phone, so a stolen password alone cannot open your account.',
+            'action_profile' => 'Open your profile',
+            'action_sign_in' => 'Sign in',
+            'how_profile' => 'On your profile, set up two-factor sign-in and follow the steps.',
+            'how_sign_in' => 'After signing in, open your profile and set up two-factor sign-in.',
+        ],
+    ],
 ];

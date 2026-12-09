@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Actions\Users\SendTwoFactorRemindersAction;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Filament\Resources\Users\Widgets\UserStatsWidget;
+use Capell\Admin\Notifications\TwoFactorReminderNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Models\Site;
@@ -15,6 +17,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -131,6 +134,7 @@ it('leaves out the two-factor tile, column and filter when the users table store
 
     $list = Livewire::test(ListUsers::class)
         ->assertTableColumnDoesNotExist('two_factor')
+        ->assertTableBulkActionDoesNotExist('remind-two-factor')
         ->instance();
     assert($list instanceof ListUsers);
 
@@ -209,4 +213,41 @@ it('records the last sign-in without touching the account', function (): void {
 
     expect($user->getAttribute('last_signed_in_at'))->not->toBeNull()
         ->and($user->updated_at?->toDateTimeString())->toBe($updatedAt);
+});
+
+it('emails a two-factor reminder only to selected people who sign in without it, at most once a day', function (): void {
+    addTwoFactorColumn();
+    Notification::fake();
+    $unsecured = test()->createUser();
+    $secured = test()->createUser(['app_authentication_secret' => 'secret']);
+    $invited = test()->createUser();
+    inviteUser($invited);
+
+    Livewire::test(ListUsers::class)
+        ->callTableBulkAction('remind-two-factor', [$unsecured, $secured, $invited])
+        ->assertNotified('Reminder sent to 1 person');
+
+    Notification::assertSentTo($unsecured, TwoFactorReminderNotification::class, function (TwoFactorReminderNotification $reminder) use ($unsecured): bool {
+        $mail = $reminder->toMail($unsecured);
+
+        return $mail->subject === 'Turn on two-factor sign-in for ' . config('app.name')
+            && str_starts_with((string) $mail->actionUrl, 'http');
+    });
+    Notification::assertNotSentTo([$secured, $invited], TwoFactorReminderNotification::class);
+
+    Livewire::test(ListUsers::class)
+        ->callTableBulkAction('remind-two-factor', [$unsecured])
+        ->assertNotified('No reminders sent');
+
+    Notification::assertSentTimes(TwoFactorReminderNotification::class, 1);
+});
+
+it('sends no two-factor reminder for someone the actor may not edit', function (): void {
+    addTwoFactorColumn();
+    Notification::fake();
+    $target = test()->createUser();
+
+    expect(SendTwoFactorRemindersAction::run([$target], test()->createUser()))->toBe(0);
+
+    Notification::assertNothingSent();
 });
