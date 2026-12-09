@@ -252,3 +252,24 @@ it('keeps Edit dashboard, the reports and package actions in one More actions me
         ->and($header[0])->toBeInstanceOf(ActionGroup::class)
         ->and(array_keys($header[0]->getFlatActions()))->toContain('editWorkFirstLayout', 'siteHealth', 'contributedTour');
 });
+
+it('keeps a personal dashboard order saved before the More actions menu moved Edit dashboard', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
+    $user = test()->authenticatedUser();
+    // The default order puts Personal drafts before Page views; the saved order reverses them.
+    $saved = [PageViewsWidget::class, PersonalDraftsWidget::class];
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($user, true, $saved, [], []);
+
+    $component = Livewire::test(CapellDashboard::class);
+    $dashboard = $component->instance();
+    $classes = array_map(
+        static fn (mixed $widget): string => is_string($widget) ? $widget : $widget->widget,
+        new ReflectionMethod(CapellDashboard::class, 'workFirstOrderedWidgets')->invoke($dashboard, $dashboard->getWidgets()),
+    );
+    $editor = array_column($component->mountAction('editWorkFirstLayout')->get('mountedActions.0.data')['widgets'], 'key');
+
+    expect(array_values(array_intersect($classes, $saved)))->toBe($saved)
+        ->and(array_values(array_intersect($editor, $saved)))->toBe($saved);
+});
