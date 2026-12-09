@@ -41,6 +41,7 @@ use Override;
  * @property int|null $fallback_language_id
  * @property int $order
  * @property bool $default
+ * @property int|null $default_marker 1 on the live default language, so a unique index refuses a second one
  * @property bool $status
  * @property int|null $created_by
  * @property int|null $updated_by

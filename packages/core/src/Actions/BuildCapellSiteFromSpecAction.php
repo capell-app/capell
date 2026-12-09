@@ -287,13 +287,16 @@ final class BuildCapellSiteFromSpecAction
         // defaults for its code wherever the spec only holds its own English defaults.
         $language->forceFill($this->keepingADefault($existing instanceof Language
             ? $spec->language->statedAttributes()
-            : $spec->language->newRowAttributes(), $language->code))->save();
+            : $spec->language->newRowAttributes(), $language->code));
 
+        // The previous default gives way first: the database refuses a second live default.
         if ($language->isDefault()) {
             foreach ($this->otherDefaultLanguages($language->code) as $other) {
                 $other->forceFill(['default' => false])->save();
             }
         }
+
+        $language->save();
 
         return $language->refresh();
     }

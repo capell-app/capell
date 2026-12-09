@@ -328,7 +328,7 @@ it('create site with variations', function (string $operation): void {
 it('auto creates pages', function (): void {
     $languages = Language::factory()
         ->count(3)
-        ->sequence(['default' => true])
+        ->sequence(['default' => true], ['default' => false], ['default' => false])
         ->create();
 
     $language = Language::factory()->createOne();

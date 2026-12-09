@@ -6,6 +6,8 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Models\Language;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Locale;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -39,21 +41,40 @@ class CreateDefaultLanguagesAction
         }
 
         foreach ($codes as $code) {
-            if ($code === 'en') {
-                $language = CreateDefaultLanguageAction::run($defaultCode === 'en');
-            } else {
-                $language = $model::query()->firstOrCreate(['code' => $code], [
-                    'flag' => $code,
-                    'locale' => $this->localeFor($code),
-                    'name' => $this->nameFor($code),
-                    'default' => $code === $defaultCode,
-                ]);
-            }
-
-            $languages->push($language);
+            $languages->push($this->create($code, $code === $defaultCode));
         }
 
         return $languages;
+    }
+
+    /**
+     * Two processes can both find no default and both create theirs as the default. The database refuses the
+     * second default (see the languages default_marker index), so the later one becomes an ordinary language.
+     */
+    private function create(string $code, bool $default): Language
+    {
+        try {
+            return DB::transaction(fn (): Language => $this->firstOrCreate($code, $default));
+        } catch (UniqueConstraintViolationException $uniqueConstraintViolationException) {
+            // A locking read sees the other process's committed default even inside an older snapshot.
+            throw_unless($default && Language::query()->default()->lockForUpdate()->value('id') !== null, $uniqueConstraintViolationException);
+
+            return $this->firstOrCreate($code, false);
+        }
+    }
+
+    private function firstOrCreate(string $code, bool $default): Language
+    {
+        if ($code === 'en') {
+            return CreateDefaultLanguageAction::run($default);
+        }
+
+        return Language::query()->firstOrCreate(['code' => $code], [
+            'flag' => $code,
+            'locale' => $this->localeFor($code),
+            'name' => $this->nameFor($code),
+            'default' => $default,
+        ]);
     }
 
     private function localeFor(string $code): string
