@@ -11,6 +11,7 @@ use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\Actions\CompareWithPreviousVersionAction;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
+use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageRevision;
@@ -20,6 +21,7 @@ use Filament\Actions\Testing\TestAction;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -89,6 +91,41 @@ it('rolls a page back to an earlier revision from the timeline', function (): vo
         ->assertDispatched('page-version-restored', pageId: (int) $page->getKey());
 
     expect($translation->fresh()->title)->toBe('First');
+});
+
+it('refuses to restore while another editor holds the page lock and leaves the page unchanged', function (): void {
+    $page = Page::factory()->createOne();
+    $language = Language::factory()->createOne();
+
+    $translation = Translation::factory()->translatable($page)->language($language)
+        ->create(['title' => 'First', 'content' => '<p>first</p>']);
+    recordPageRevisionForRm($page);
+
+    $targetRevision = PageRevision::query()
+        ->where('page_uuid', $page->uuid)
+        ->where('version', resolve(RollbackService::class)->currentVersion($page->uuid))
+        ->firstOrFail();
+
+    $translation->forceFill(['title' => 'Second', 'content' => '<p>second</p>'])->save();
+    recordPageRevisionForRm($page);
+
+    ContentLock::query()->create([
+        'user_id' => test()->createUser(['name' => 'Ada'])->getKey(),
+        'model_type' => $page->getMorphClass(),
+        'model_id' => $page->getKey(),
+        'expires_at' => Date::now()->addMinutes(15),
+    ]);
+
+    Livewire::test(EventSourcedHistoryRelationManager::class, [
+        'ownerRecord' => $page,
+        'pageClass' => EditPage::class,
+    ])
+        ->callAction(TestAction::make('rollback')->table($targetRevision))
+        ->assertNotified(__('capell-admin::message.content_lock_active', ['name' => 'Ada']))
+        ->assertNotDispatched('page-version-restored');
+
+    expect($translation->fresh()->title)->toBe('Second')
+        ->and(PageRevision::query()->where('page_uuid', $page->uuid)->where('is_rollback', true)->exists())->toBeFalse();
 });
 
 it('does not record a rollback event when rolling back to the current version', function (): void {
