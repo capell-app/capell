@@ -319,9 +319,9 @@ it('composes performance summaries and additional dashboard panels', function ()
     app()->singleton(DashboardAnalyticsDataProvider::class, RecordedVisitsAnalyticsDataProvider::class);
     $components = (new CapellDashboard)->getWidgetsContentComponent()->getDefaultChildComponents();
     $components = $components instanceof Schema ? $components->getComponents() : $components;
-    // At a glance, then the work row (getting started, needs attention), then the collapsible panels.
+    // The work row (getting started, needs attention), the audience panels, recent activity, the page counts, then the collapsed extras.
     expect($components)->toHaveCount(5);
-    $performance = $components[2];
+    $performance = $components[1];
     throw_unless($performance instanceof Section, LogicException::class);
     expect($performance->getHeading())->toBe(__('capell-admin::dashboard.performance_heading'))
         ->and(defaultDashboardRegionWidgets($performance))->toBe([
@@ -351,14 +351,14 @@ it('shows one sentence that matches the analytics source instead of empty visit 
     $components = $dashboard->getWidgetsContentComponent()->getDefaultChildComponents();
     $components = $components instanceof Schema ? $components->getComponents() : $components;
 
-    $performance = $components[2];
+    $performance = $components[1];
     throw_unless($performance instanceof Section, LogicException::class);
     $children = $performance->getDefaultChildComponents();
     $children = $children instanceof Schema ? $children->getComponents() : $children;
 
     $sentence = $children[0] ?? null;
     throw_unless($sentence instanceof Text, LogicException::class);
-    $activity = $components[3] ?? null;
+    $activity = $components[2] ?? null;
     $additional = $components[4] ?? null;
     throw_unless(($activity instanceof Grid || $activity instanceof Section) && ($additional instanceof Grid || $additional instanceof Section), LogicException::class);
 
@@ -538,17 +538,19 @@ it('stops mounted analytics reads when their class switch is disabled', function
     RisingPagesWidget::class,
 ]);
 
-it('puts the page counts first and loads visible widgets on page load rather than on scroll', function (): void {
+it('puts what needs attention first, the page counts after recent activity, and loads visible widgets on page load', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
     $dashboard = new CapellDashboard;
     $components = $dashboard->getWidgetsContentComponent()->getDefaultChildComponents();
     $components = $components instanceof Schema ? $components->getComponents() : $components;
 
-    $overview = $components[0];
-    throw_unless($overview instanceof Grid, LogicException::class);
+    $work = $components[0];
+    $overview = $components[3];
+    throw_unless($work instanceof Grid && $overview instanceof Grid, LogicException::class);
 
-    expect(defaultDashboardRegionWidgets($overview))->toContain(SiteStatsOverviewFilamentWidget::class);
+    expect(defaultDashboardRegionWidgets($work))->toContain(NeedsAttentionFilamentWidget::class)
+        ->and(defaultDashboardRegionWidgets($overview))->toContain(SiteStatsOverviewFilamentWidget::class);
 
     // A viewport-intersect widget that is never scrolled to leaves a blank bordered box, so
     // everything the visitor can see loads immediately; only the collapsed panel waits.

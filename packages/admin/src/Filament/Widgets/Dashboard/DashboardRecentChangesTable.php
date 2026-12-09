@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard;
 use Capell\Admin\Actions\Dashboard\BuildRecentlyUpdatedAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Filament\Support\Components\Attributes\Unexposed;
 use Filament\Tables\Columns\TextColumn;
@@ -19,6 +20,7 @@ final class DashboardRecentChangesTable extends TableWidget implements CapellFil
 {
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     /** Set by the work-first dashboard, where this table shares a row with Needs approval. */
     #[Locked]

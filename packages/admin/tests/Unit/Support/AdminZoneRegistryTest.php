@@ -45,11 +45,13 @@ function adminZoneContribution(
 }
 
 it('catalogues the supported Page edit and Extensions dashboard zones', function (): void {
-    expect(AdminZone::cases())->toHaveCount(12)
+    expect(AdminZone::cases())->toHaveCount(13)
         ->and(AdminZone::PageEditFormActions->stability()->value)->toBe('stable')
         ->and(AdminZone::PageEditFormActions->summary())->toContain('Page edit')
         ->and(AdminZone::ExtensionsDashboardTableRecordActions->value)
-        ->toBe('admin.extensions.dashboard.table.record-actions');
+        ->toBe('admin.extensions.dashboard.table.record-actions')
+        ->and(AdminZone::DashboardMoreActions->value)->toBe('admin.dashboard.more.actions')
+        ->and(AdminZone::DashboardMoreActions->stability()->value)->toBe('stable');
 
     $registry = new AdminZoneRegistry;
     $registry->register(new AdminZoneContributionData(
