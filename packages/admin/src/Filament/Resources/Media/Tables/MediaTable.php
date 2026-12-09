@@ -99,6 +99,8 @@ class MediaTable implements TableConfigurator
                             ->distinct()
                             ->orderBy('collection_name')
                             ->pluck('collection_name', 'collection_name')
+                            // The stored name is a key such as "default"; editors see it in words.
+                            ->map(fn (string $name): string => Str::headline($name))
                             ->all(),
                     ),
                 SelectFilter::make('mime_group')

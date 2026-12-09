@@ -351,3 +351,18 @@ it('rechecks role scope and policy at submission after row visibility was cached
         Role::setAllGlobalScopes($originalScopes);
     }
 })->with(['scope', 'policy']);
+
+it('names roles in plain words in the role filter and column, never by their stored key', function (): void {
+    // Nobody holds this role, so only the filter can be showing its name.
+    Role::findOrCreate('page_reviewer', 'web');
+    Role::findOrCreate('page_contributor', 'web');
+    /** @var User $user */
+    $user = UserFactory::new()->create();
+    $user->assignRole('page_contributor');
+
+    Livewire::test(ListUsers::class)
+        ->assertSee(__('capell-admin::roles.page_reviewer.label'))
+        ->assertDontSee('page_reviewer')
+        ->assertSee(__('capell-admin::roles.page_contributor.label'))
+        ->assertDontSee('page_contributor');
+});
