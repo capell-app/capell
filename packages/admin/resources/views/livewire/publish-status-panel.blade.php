@@ -231,20 +231,34 @@
 
     @if ($this->showsVersionHistoryLink())
         {{-- Opening history only reads, so it stays usable while another editor holds the page's lock. --}}
+        {{-- The drawer opens on the page editor, a round trip away: the link shows it is working until the drawer opens. --}}
         <div
-            class="border-t border-gray-100 px-4 py-2.5 dark:border-white/10"
+            class="flex items-center gap-2 border-t border-gray-100 px-4 py-2.5 dark:border-white/10"
             data-capell-content-lock-exempt
+            x-data="{ opening: false, timer: null }"
+            x-on:x-modal-opened.document="opening = false; clearTimeout(timer)"
         >
             <x-filament::link
                 tag="button"
                 type="button"
                 size="sm"
                 icon="heroicon-m-clock"
-                wire:click="$dispatch('open-version-history')"
+                x-on:click="if (opening) return; opening = true; timer = setTimeout(() => opening = false, 15000); $wire.dispatch('open-version-history')"
+                x-bind:disabled="opening"
+                x-bind:aria-busy="opening"
                 data-version-history-link
             >
                 {{ __('capell-admin::event-sourcing.version_history') }}
             </x-filament::link>
+            <span
+                x-cloak
+                x-show="opening"
+                class="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400"
+                data-version-history-opening
+            >
+                <x-filament::loading-indicator class="h-4 w-4" />
+                {{ __('capell-admin::event-sourcing.version_history_opening') }}
+            </span>
         </div>
     @endif
 
