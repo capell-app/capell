@@ -8,6 +8,7 @@ use Capell\Admin\Enums\PageAttentionEnum;
 use Capell\Core\Models\Page;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Builder;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
@@ -17,6 +18,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  */
 final class ScopePagesNeedingAttentionAction
 {
+    use AsFake;
     use AsObject;
 
     /**
