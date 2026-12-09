@@ -384,6 +384,8 @@ Use package-prefixed keys, for example `vendor_package.status`. If two contribut
 
 `section` places the widget under one of the three tabs in dashboard settings: a `Capell\Admin\Enums\DashboardWidgetSectionEnum` case (`Content`, `Health` or `Marketing`). A widget without a contributor entry can declare a static `dashboardSection(): DashboardWidgetSectionEnum` method instead. Anything else lands under Content.
 
+The enum is a stable contract: cases are only ever added, never renamed or removed. A value that is not a case, a plain string included, falls back to Content, so a widget from a package built against a later release still appears.
+
 ## Defaults And Sync
 
 Dashboard settings store two arrays on `Capell\Admin\Settings\AdminSettings`:
@@ -423,7 +425,7 @@ Dashboard Filament widget order is resolved in this order:
 3. The widget's Filament sort value is used as the default.
 4. Class name order breaks ties.
 
-Dashboard settings shows one drag list per section, so a saved layout runs through Content, then Health, then Marketing: a widget can move within its section but not ahead of an earlier section.
+Dashboard settings shows one drag list per section, and the dashboard orders every unpinned widget that has a settings key by section first (Content, then Health, then Marketing), then by its saved order. A widget can move within its section but not ahead of an earlier section; an order saved before sections existed keeps its relative order inside each section.
 
 Use a stable, package-prefixed `settingsKey()` before relying on configured order. Widgets without a settings key can render, but users cannot reliably enable, disable, or reorder them through the dashboard settings UI.
 

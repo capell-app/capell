@@ -465,3 +465,29 @@ it('shows dashboard widgets in section order, keeping the order dragged within e
         ->and($shownSections)->toBe(collect($shownSections)->sortBy(fn (string $section): int => $rank[$section])->values()->all())
         ->and($shownContent)->toBe(array_values(array_intersect(array_column($dragged, 'key'), $shownContent)));
 });
+
+it('keeps the relative order of a saved order that interleaves sections, within each section', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+    $settings = AdminSettings::instance();
+    $settings->widget_order = array_replace($settings->widget_order, [
+        'recent_activity' => 1,
+        'site_stats_overview' => 2,
+        'update_advisories' => 3,
+        'list_pages' => 4,
+    ]);
+    $settings->save();
+
+    $page = Livewire::test(SettingsPage::class)->assertSuccessful();
+    $content = array_column(array_values($page->get('data.admin.widget_layout.content')), 'key');
+
+    expect(array_values(array_intersect($content, ['recent_activity', 'list_pages'])))->toBe(['recent_activity', 'list_pages']);
+
+    $page->call('save')->assertHasNoFormErrors();
+    $order = AdminSettings::instance()->refresh()->widget_order;
+
+    expect($order['recent_activity'])->toBeLessThan($order['list_pages'])
+        ->and($order['list_pages'])->toBeLessThan($order['update_advisories'])
+        ->and($order['update_advisories'])->toBeLessThan($order['site_stats_overview']);
+});

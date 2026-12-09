@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Dashboard;
 
+use Capell\Admin\Contracts\DashboardSettingsContributor;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Support\Registries\AbstractKeyedRegistry;
 use Filament\Widgets\Widget;
@@ -16,6 +18,9 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
 {
     /** @var array<string, DashboardRegionEnum> */
     private array $regions = [];
+
+    /** @var array<string, DashboardWidgetSectionEnum>|null */
+    private ?array $contributedSections = null;
 
     /** @param class-string<Widget> $widgetClass */
     public function register(string $widgetClass, DashboardEnum ...$dashboards): void
@@ -52,6 +57,7 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
             ARRAY_FILTER_USE_KEY,
         ));
 
+        $this->contributedSections = null;
         usort($widgets, $this->compare(...));
 
         return $widgets;
@@ -87,6 +93,16 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
             return ($firstDefault <=> $secondDefault) ?: ($first <=> $second);
         }
 
+        // Settings groups widgets into Content, Health and Marketing; the dashboard follows that grouping.
+        if ($this->settingsKey($first) !== '' && $this->settingsKey($second) !== '') {
+            $sections = array_flip(array_map(fn (DashboardWidgetSectionEnum $section): string => $section->value, DashboardWidgetSectionEnum::cases()));
+            $bySection = $sections[$this->sectionFor($first)->value] <=> $sections[$this->sectionFor($second)->value];
+
+            if ($bySection !== 0) {
+                return $bySection;
+            }
+        }
+
         $firstConfigured = $this->configuredSort($first);
         $secondConfigured = $this->configuredSort($second);
 
@@ -99,6 +115,26 @@ class DashboardFilamentWidgetRegistry extends AbstractKeyedRegistry
         }
 
         return $this->compareDefaults($first, $second);
+    }
+
+    private function sectionFor(string $widgetClass): DashboardWidgetSectionEnum
+    {
+        if ($this->contributedSections === null) {
+            $this->contributedSections = [];
+
+            /** @var iterable<DashboardSettingsContributor> $contributors */
+            $contributors = app()->tagged(DashboardSettingsContributor::TAG);
+
+            foreach ($contributors as $contributor) {
+                foreach ($contributor->settingsKeys() as $entry) {
+                    if (($entry['section'] ?? null) instanceof DashboardWidgetSectionEnum) {
+                        $this->contributedSections[$entry['key']] = $entry['section'];
+                    }
+                }
+            }
+        }
+
+        return DashboardWidgetSectionEnum::resolve($this->contributedSections[$this->settingsKey($widgetClass)] ?? null, $widgetClass);
     }
 
     private function compareDefaults(string $first, string $second): int

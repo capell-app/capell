@@ -9,6 +9,9 @@ use Filament\Support\Contracts\HasLabel;
 /**
  * The three groups dashboard settings sorts widgets into. The dashboard shows
  * them in case order: Content first, then Health, then Marketing.
+ *
+ * Stable contract for packages: cases are only ever added, never renamed or
+ * removed, and a value that is not a case falls back to Content.
  */
 enum DashboardWidgetSectionEnum: string implements HasLabel
 {

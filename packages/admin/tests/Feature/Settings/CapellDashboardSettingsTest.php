@@ -325,3 +325,14 @@ it('renders the extensions page and the dashboard settings without writing to th
     'extensions' => ExtensionsPage::class,
     'settings' => SettingsPage::class,
 ]);
+
+it('saves a flat widget layout exactly as given, without regrouping it', function (): void {
+    $normalised = NormalizeDashboardFilamentWidgetSettingsAction::run(['widget_layout' => [
+        ['key' => 'site_stats_overview', 'enabled' => true, 'order' => 1],
+        ['key' => 'update_advisories', 'enabled' => false, 'order' => 2],
+        ['key' => 'list_pages', 'enabled' => true, 'order' => 3],
+    ]], DashboardEnum::Main);
+
+    expect($normalised['widget_order'])->toMatchArray(['site_stats_overview' => 1, 'update_advisories' => 2, 'list_pages' => 3])
+        ->and($normalised['enabled_widgets'])->toMatchArray(['site_stats_overview' => true, 'update_advisories' => false, 'list_pages' => true]);
+});
