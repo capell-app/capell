@@ -86,6 +86,7 @@ final class BuildPublishingReadinessReportAction implements BuildsReportSnapshot
         return new ReportSnapshotData(
             key: 'core.publishing_readiness',
             emptyState: __('capell-admin::reports.empty_state_publishing_readiness'),
+            emptyDescription: __('capell-admin::reports.empty_checked_publishing_readiness'),
             metrics: [
                 new ReportMetricData(
                     label: __('capell-admin::reports.publishing_readiness_metric_pages_checked'),
