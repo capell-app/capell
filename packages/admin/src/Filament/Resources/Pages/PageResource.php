@@ -279,8 +279,8 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     {
         // Version history opens in a drawer from the publish panel, web
         // addresses live in the SEO settings tab, the activity log has its own
-        // admin screen, and Sub-pages and Siblings are tabs below the page's
-        // content, so the editor lists only managers extensions add.
+        // admin screen, and Sub-pages is a section below the page's content, so
+        // the editor lists only managers extensions add.
         return [];
     }
 
