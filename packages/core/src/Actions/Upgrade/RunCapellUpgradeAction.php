@@ -109,6 +109,10 @@ final class RunCapellUpgradeAction
 
         if ($versionLedgerSkipReason === null) {
             $this->recordVersions($plan, $options->dryRun, $io);
+
+            if (! $options->dryRun) {
+                RefreshRecordedExtensionVersionsAction::run();
+            }
         } else {
             $this->skipVersionLedger($versionLedgerSkipReason, $io);
         }
