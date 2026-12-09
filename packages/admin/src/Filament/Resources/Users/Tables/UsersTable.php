@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
 use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Settings\AdminSettings;
@@ -60,7 +61,7 @@ class UsersTable implements TableConfigurator
         $pendingEmails = null;
         $adminAccessIds = false;
 
-        return $table
+        return ListKit::collapsibleFilters($table)
             ->columns([
                 ImageColumn::make('avatar')
                     ->label(__('capell-admin::users_list.columns.avatar'))
@@ -72,6 +73,7 @@ class UsersTable implements TableConfigurator
                 TextColumn::make('roles.name')
                     ->label(__('capell-admin::table.role'))
                     ->formatStateUsing(fn (string $state): string => str($state)->replace('_', ' ')->title()->toString())
+                    ->badge()
                     ->sortable()
                     ->toggleable(),
                 TextColumn::make('email')

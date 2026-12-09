@@ -18,6 +18,7 @@ return [
         'super_admins' => 'Super admins',
         'editors' => 'Editors',
         'pending_invites' => 'Pending invites',
+        'no_admin_access' => 'No admin access',
         'two_factor_off' => 'Two-factor off',
     ],
     'two_factor_on' => 'Two-factor sign-in is on',

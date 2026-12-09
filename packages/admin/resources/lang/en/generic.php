@@ -411,6 +411,7 @@ return [
     'no_redirects_description' => 'Redirects fire before page lookup. Add one to preserve an old URL after moving or renaming a page.',
     'no_results_info' => 'Text to show when there are no results.',
     'no_roles' => 'No roles found',
+    'role_system_not_deletable' => 'Built-in roles cannot be deleted.',
     'no_roles_description' => 'Run Capell setup to seed the default editor and admin roles, or create a role when a team needs a custom permission set.',
     'no_site_domains' => 'No site domains yet',
     'no_site_domains_description' => 'Add the public domain or language path this site should serve before publishing URLs.',
@@ -828,4 +829,6 @@ return [
     'marketplace_setup_require' => '1. Add the Marketplace package',
     'marketplace_setup_server_tooling' => '3. Let this server install extensions itself: add this line to the .env file',
     'marketplace_setup_worker' => '5. Keep a queue worker running for installs, for example under Supervisor. Restart any worker that is already running.',
+    'no_reports' => 'No reports are available to you.',
+    'open_report' => 'Open report',
 ];

@@ -40,6 +40,7 @@ function pageActivity(Page $page, string $field, string $old, string $new): Acti
 {
     $activity = activity()
         ->performedOn($page)
+        ->causedBy(User::factory()->createOne())
         ->event('updated')
         ->withProperties(['old' => [$field => $old], 'attributes' => [$field => $new]])
         ->log('updated page');

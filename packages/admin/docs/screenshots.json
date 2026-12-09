@@ -190,7 +190,8 @@
             "required": true,
             "notes": "Uses the deterministic record-state-image.svg seed at the real Media resource URL to show an asset with zero tracked usage.",
             "covers": [
-                "packages/admin/src/Filament/Resources/Media/Actions/RepairMediaHealthBulkAction.php"
+                "packages/admin/src/Filament/Resources/Media/Actions/RepairMediaHealthBulkAction.php",
+                "packages/admin/src/Filament/Resources/Media/Actions/SetMediaDetailsBulkAction.php"
             ]
         },
         {
@@ -430,6 +431,21 @@
             "covers": [
                 "packages/admin/src/Filament/Resources/Users/Actions/GiveSiteAccessAction.php",
                 "packages/admin/src/Filament/Resources/Users/Pages/EditUser.php"
+            ]
+        },
+        {
+            "id": "admin-reports-page",
+            "title": "Reports page listing the reports the person may open.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "ReportsPage",
+            "docsPage": "packages/admin/docs/reports.md",
+            "output": "packages/admin/docs/images/screenshots/admin-reports-page.png",
+            "required": false,
+            "notes": "Shows the single Reports sidebar entry and its Open report header actions.",
+            "covers": [
+                "packages/admin/src/Filament/Pages/Reports/ReportsPage.php"
             ]
         },
         {

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Capell\Admin\Contracts\Activity\ActivityChangeSetBuilder;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Admin\Filament\Resources\Activities\Pages\ListActivities;
+use Capell\Admin\Filament\Resources\Activities\Tables\ActivitiesTable;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Tests\Fixtures\Activity\GlobalAuditUser;
@@ -14,6 +16,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
@@ -56,7 +59,7 @@ it('lists decorated activity rows', function (): void {
 
     Livewire::test(ListActivities::class)
         ->assertSuccessful()
-        ->assertCanSeeTableRecords(Activity::query()->get())
+        ->assertCanSeeTableRecords(Activity::query()->whereNotNull('causer_id')->get())
         ->assertSee(__('capell-admin::activity.list_subheading'))
         ->assertSee('updated language')
         ->assertSee('Language #French')
@@ -326,4 +329,92 @@ it('badges workspace activity in navigation', function (): void {
 
     expect(ActivityResource::getNavigationBadge())->toBe('1')
         ->and(ActivityResource::getNavigationBadgeColor())->toBe('warning');
+});
+
+/**
+ * The activity tiles as a person sees them: label => [count, link query].
+ *
+ * @return array<string, array{count: string, query: array<int|string, mixed>}>
+ */
+function activityListKitTiles(): array
+{
+    Cache::flush();
+
+    $parts = explode('class="fi-wi-stats-overview-stat"', Livewire::test(ListKitStatsWidget::class, ['resource' => ActivityResource::class])->html());
+    $tiles = [];
+
+    foreach (array_slice($parts, 1, null, true) as $index => $part) {
+        preg_match_all('/href="([^"]*)"/', $parts[$index - 1], $hrefs);
+        if (preg_match('/stat-label">\s*([^<]*?)\s*<.*?stat-value">\s*([^<]*?)\s*</s', $part, $match) !== 1) {
+            continue;
+        }
+
+        parse_str((string) parse_url(html_entity_decode((string) end($hrefs[1])), PHP_URL_QUERY), $query);
+        $tiles[html_entity_decode($match[1])] = ['count' => html_entity_decode($match[2]), 'query' => $query];
+    }
+
+    return $tiles;
+}
+
+it('keeps the system entries out of the list until they are asked for', function (): void {
+    $mine = activity()->causedBy(auth()->user())->log('edited by a person');
+    $system = activity()->causedByAnonymous()->log('scheduled task ran');
+
+    Livewire::test(ListActivities::class)
+        ->assertCanSeeTableRecords([$mine])
+        ->assertCanNotSeeTableRecords([$system])
+        ->filterTable('source', ActivitiesTable::SOURCE_SYSTEM)
+        ->assertCanSeeTableRecords([$system])
+        ->assertCanNotSeeTableRecords([$mine]);
+});
+
+it('counts today, mine and system activity on the tiles and opens the list they counted', function (): void {
+    $other = test()->createUser();
+    Activity::query()->delete();
+
+    $mine = activity()->causedBy(auth()->user())->log('edited by me');
+    $otherEdit = activity()->causedBy($other)->log('edited by someone else');
+    $system = activity()->causedByAnonymous()->log('scheduled task ran');
+    $old = activity()->causedBy(auth()->user())->log('edited last month');
+    assert($old instanceof Activity);
+    $old->forceFill(['created_at' => now()->subMonth()])->save();
+
+    $tiles = activityListKitTiles();
+
+    expect(array_map(static fn (array $tile): string => $tile['count'], $tiles))->toBe([
+        __('capell-admin::activity.tiles.today') => '3',
+        __('capell-admin::activity.tiles.mine') => '2',
+        __('capell-admin::activity.tiles.system') => '1',
+    ]);
+
+    Livewire::withQueryParams($tiles[__('capell-admin::activity.tiles.mine')]['query'])
+        ->test(ListActivities::class)
+        ->assertCanSeeTableRecords([$mine, $old])
+        ->assertCanNotSeeTableRecords([$otherEdit, $system]);
+
+    Livewire::withQueryParams($tiles[__('capell-admin::activity.tiles.system')]['query'])
+        ->test(ListActivities::class)
+        ->assertCanSeeTableRecords([$system])
+        ->assertCanNotSeeTableRecords([$mine, $otherEdit]);
+
+    Livewire::withQueryParams($tiles[__('capell-admin::activity.tiles.today')]['query'])
+        ->test(ListActivities::class)
+        ->assertCanSeeTableRecords([$mine, $otherEdit, $system])
+        ->assertCanNotSeeTableRecords([$old]);
+});
+
+it('filters the list by person and by area', function (): void {
+    $language = Language::factory()->createOne(['name' => 'French']);
+    $someone = test()->createUser();
+    $byMe = activity()->causedBy(auth()->user())->performedOn($language)->log('edited a language');
+    $byOther = activity()->causedBy($someone)->log('edited something else');
+
+    Livewire::test(ListActivities::class)
+        ->filterTable('person', (string) $someone->getKey())
+        ->assertCanSeeTableRecords([$byOther])
+        ->assertCanNotSeeTableRecords([$byMe])
+        ->removeTableFilters()
+        ->filterTable('area', $language->getMorphClass())
+        ->assertCanSeeTableRecords([$byMe])
+        ->assertCanNotSeeTableRecords([$byOther]);
 });

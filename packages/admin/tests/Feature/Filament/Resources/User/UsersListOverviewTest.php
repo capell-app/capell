@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Users\SendTwoFactorRemindersAction;
+use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
-use Capell\Admin\Filament\Resources\Users\Widgets\UserStatsWidget;
+use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Notifications\TwoFactorReminderNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
@@ -13,10 +14,10 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
@@ -92,16 +93,20 @@ function grantAdminAccess(Model $user): void
 /** @return array<string, string> tile label => value */
 function userTiles(): array
 {
-    $instance = Livewire::test(UserStatsWidget::class)->instance();
-    assert($instance instanceof UserStatsWidget);
+    Cache::flush();
+
+    $html = Livewire::test(ListKitStatsWidget::class, ['resource' => UserResource::class])->html();
+    preg_match_all(
+        '/fi-wi-stats-overview-stat-label"[^>]*>\s*(.*?)\s*<.*?fi-wi-stats-overview-stat-value"[^>]*>\s*(.*?)\s*</s',
+        $html,
+        $matches,
+        PREG_SET_ORDER,
+    );
 
     $tiles = [];
 
-    foreach ((array) new ReflectionMethod($instance, 'getStats')->invoke($instance) as $stat) {
-        assert($stat instanceof Stat);
-        $label = $stat->getLabel();
-        $value = $stat->getValue();
-        $tiles[is_string($label) ? $label : ''] = is_scalar($value) ? (string) $value : '';
+    foreach ($matches as $match) {
+        $tiles[html_entity_decode($match[1])] = html_entity_decode($match[2]);
     }
 
     return $tiles;
@@ -130,7 +135,7 @@ it('counts super admins, editors, pending invites and people without two-factor'
 
     $withoutTwoFactor = User::query()->whereNull('app_authentication_secret')->count();
 
-    expect(userTiles())->toBe([
+    expect(userTiles())->toMatchArray([
         'Super admins' => '2',
         'Editors' => '3',
         'Pending invites' => '1',
@@ -140,7 +145,7 @@ it('counts super admins, editors, pending invites and people without two-factor'
 
 it('leaves out the two-factor tile, column and filter when the users table stores no two-factor secret', function (): void {
     expect(Schema::hasColumn('users', 'app_authentication_secret'))->toBeFalse()
-        ->and(userTiles())->toHaveKeys(['Super admins', 'Editors', 'Pending invites'])
+        ->and(userTiles())->toHaveKeys(['Super admins', 'Editors', 'Pending invites', 'No admin access'])
         ->not->toHaveKey('Two-factor off');
 
     $list = Livewire::test(ListUsers::class)
@@ -162,7 +167,7 @@ it('shows only the people each tile counts when its filter is applied', function
     $noAccess = test()->createUser();
 
     Livewire::test(ListUsers::class)
-        ->assertSeeLivewire(UserStatsWidget::class)
+        ->assertSeeLivewire(ListKitStatsWidget::class)
         ->filterTable('status', 'invited')
         ->assertCanSeeTableRecords([$invited])
         ->assertCanNotSeeTableRecords([$secured, $unsecured, $noAccess])

@@ -147,6 +147,8 @@ def main():
     tracked = git_paths('ls-files', '--cached', '--others', '--exclude-standard')
     dirty = git_paths('diff', '--name-only', 'HEAD') | git_paths('ls-files', '--others', '--exclude-standard')
     base = capture('git', 'merge-base', 'origin/main', 'HEAD')
+    # Test files named on the command line always run, whatever their group.
+    explicit = set()
     if args.paths:
         changed = set()
         for raw in args.paths:
@@ -158,6 +160,8 @@ def main():
             if not matches:
                 parser.error('No tracked or untracked files match: ' + raw)
             changed |= matches
+            if relative in tracked:
+                explicit.add(relative)
     else:
         changed = git_paths('diff', '--name-only', 'origin/main...HEAD') | dirty
     if not changed:
@@ -213,7 +217,9 @@ def main():
     group_map = {p: test_groups(p) for p in selected}
     excluded = set()
     for test in list(selected):
-        if is_ui(test) or group_map[test] & {'filament', 'browser'}:
+        # A named Filament test runs on SQLite; a browser test still needs a real browser, so it stays excluded.
+        browser = bool(re.search(r'(?:^|/)Browser/', test)) or 'browser' in group_map[test]
+        if (is_ui(test) or group_map[test] & {'filament', 'browser'}) and (test not in explicit or browser):
             if not ui_changes or not (ui_keys & resource_keys(test)):
                 excluded.add(test)
                 del selected[test]
@@ -267,7 +273,8 @@ def main():
         print('ANALYSE: ' + path + (' -- changed PHP' if path in php_paths else ' -- direct reference'))
     print('PINT: ' + (' '.join(php_paths) if php_paths else '--dirty --test'))
     # --dirty intersects Pest's path list. Keep mapped tests in their own invocation.
-    dirty_tests = sorted(p for p in set(selected) & dirty if p.startswith('tests/')) if not safe else []
+    named_tests = sorted(set(selected) & explicit) if not safe else []
+    dirty_tests = sorted(p for p in set(selected) & dirty if p.startswith('tests/') and p not in named_tests) if not safe else []
     if dirty_tests:
         print('PEST DIRTY: ' + ' '.join(dirty_tests))
     if args.dry_run:
@@ -280,10 +287,14 @@ def main():
         options += ['--filter=renders blade-only public pages']
     if mysql and selected:
         run(['heavy', 'status'])
-    for paths, extra in [(sorted(set(selected) - set(dirty_tests)), []), (dirty_tests, ['--dirty'])]:
+    # A named test runs its filament cases too: they are what was asked for.
+    named_options = [o for o in options if not o.startswith('--exclude-group=')] + ['--exclude-group=browser']
+    batches = [(sorted(set(selected) - set(dirty_tests) - set(named_tests)), options),
+               (dirty_tests, [*options, '--dirty']), (named_tests, named_options)]
+    for paths, batch_options in batches:
         if not paths:
             continue
-        pest_args = [*paths, *options, *extra]
+        pest_args = [*paths, *batch_options]
         if mysql:
             run(['heavy', 'run', '-w', '1', 'turbo-test-mysql', '--', sys.executable,
                  str(Path(__file__).resolve()), '--mysql-worker', *pest_args])
