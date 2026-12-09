@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Dashboard\BuildDashboardKpisAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Dashboard\DashboardKpiData;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Settings\AdminSettings;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -18,6 +19,7 @@ use Override;
 final class DashboardKpisFilamentWidget extends StatsOverviewWidget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
+    use HasDashboardSkeleton;
 
     protected static string $settingsKey = 'kpi_row';
 

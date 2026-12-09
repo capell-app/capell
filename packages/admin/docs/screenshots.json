@@ -431,6 +431,22 @@
                 "packages/admin/src/Filament/Resources/Users/Actions/GiveSiteAccessAction.php",
                 "packages/admin/src/Filament/Resources/Users/Pages/EditUser.php"
             ]
+        },
+        {
+            "id": "admin-redirects-suggested",
+            "title": "Suggested redirects for deleted addresses on the Redirects page.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "RedirectResource/ManageRedirects/suggestedRedirects",
+            "docsPage": "docs/admin/interface.md",
+            "output": "packages/admin/docs/images/screenshots/admin-redirects-suggested.png",
+            "required": false,
+            "notes": "Shows the busiest missing addresses with their suggested target and the Create redirect and Create selected actions.",
+            "covers": [
+                "packages/admin/src/Filament/Livewire/SuggestedRedirectsTable.php",
+                "packages/admin/src/Filament/Resources/Redirects/Actions/SuggestedRedirectsAction.php"
+            ]
         }
     ]
 }

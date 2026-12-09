@@ -63,6 +63,8 @@ class TranslationsRepeater extends RepeaterTabs
             ->mutateRelationshipDataBeforeFillUsing(fn (array $data): array => $this->mutateTranslationRowBeforeFill($data))
             ->columnSpanFull()
             ->collapsible()
+            // A site with one language has nothing to switch between, so it shows the fields without language tabs.
+            ->minimal(fn (?array $state): bool => $languages_total <= 1 && count($state ?? []) <= 1)
             ->afterStateHydrated(function (self $component, mixed $state): void {
                 if (! is_array($state)) {
                     $component->state([]);

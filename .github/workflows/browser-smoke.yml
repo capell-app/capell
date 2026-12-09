@@ -52,7 +52,8 @@ concurrency:
 
 jobs:
   browser-smoke:
-    runs-on: ubuntu-latest
+    # Playwright has no Chromium for ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     env:
       CAPELL_INSTALLER_URL: ${{ inputs.installer_url }}
       CAPELL_INSTALLER_SMOKE_REQUIRED: ${{ inputs.required && 'true' || 'false' }}

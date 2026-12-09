@@ -109,6 +109,8 @@ The preview reconstructs the target state, compares it with current content, and
 
 Apply performs the validation again inside the recovery path, restores the page and owned relationships, and appends `PageRolledBack`. Existing events remain unchanged. `activeContentVersion()` reports the restored origin while `currentVersion()` continues to report the newer stream head, which allows a later roll-forward.
 
+The admin Version history refuses a restore while another editor holds the page's content lock, the same rule that blocks their Save, so the restore cannot replace work they have not saved yet. The editor holding the lock, or anyone who takes it over, can restore.
+
 Rollback restores content state, not unrelated operational data. For example, page URL visit counts remain live rather than returning to their historical value.
 
 ## Contributing Package-Owned Page State

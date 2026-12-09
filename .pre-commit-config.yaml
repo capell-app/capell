@@ -75,6 +75,26 @@ repos:
         pass_filenames: false
         require_serial: true
         stages: [pre-commit]
+      # CI's Content guards and PHP Quality run this check: a new custom Filament action without a screenshot
+      # manifest cover otherwise first fails after the push (2026-12-09: #1722). Under a second.
+      - id: filament-action-screenshots
+        name: Custom Filament actions have screenshot manifest cover
+        entry: node scripts/check-filament-action-screenshots.js
+        language: system
+        files: ^packages/[^/]+/src/.+\.php$|(^|/)docs/screenshots\.json$
+        pass_filenames: false
+        require_serial: true
+        stages: [pre-commit]
+      # A commit that adds a file can need new export-ignore lines (2026-12-08: #1690 failed hosted PHP Quality for three
+      # new docs pages). About two seconds, and only when the commit adds a file.
+      - id: split-repository-health
+        name: Split repository health files cover added files
+        entry: bash scripts/hooks/split-health-on-added-files.sh
+        language: system
+        always_run: true
+        pass_filenames: false
+        require_serial: true
+        stages: [pre-commit]
       - id: pre-push-phpstan
         name: PHPStan over changed files before push
         entry: scripts/guards/pre-push-analysis.sh
