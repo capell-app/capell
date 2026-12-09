@@ -216,7 +216,7 @@ return [
     'header_component_helper' => 'Choose a public header component registered by the active theme package.',
     'header_item_apps' => 'Apps (in Tools)',
     'header_item_search' => 'Search',
-    'header_item_site_preview' => 'Preview site and site switcher',
+    'header_item_site_preview' => 'View site and site switcher',
     'header_items' => 'Admin header',
     'header_items_description' => 'Choose what the admin header shows for everyone on this site. The user menu is always shown, and Tools appears whenever it has something to offer.',
     'header_menu_alignment' => 'Header menu alignment',

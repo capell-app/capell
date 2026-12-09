@@ -155,7 +155,7 @@ return [
     'created' => 'Created',
     'created_by_at' => 'Created by :name :date',
     'current_site' => 'Current site',
-    'preview_site' => 'Preview site',
+    'preview_site' => 'View site',
     'current_version' => 'Current version',
     'custom' => 'Custom',
     'custom_css' => 'Custom CSS',
