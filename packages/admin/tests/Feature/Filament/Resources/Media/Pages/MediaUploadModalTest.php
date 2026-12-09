@@ -37,8 +37,10 @@ it('offers one upload action and no separate video or import action', function (
 });
 
 it('uploads several files at once and gives every item the batch title, alt text and credit', function (): void {
-    $site = Site::factory()->createOne();
+    // The site's own language must be the English one: a second, factory-made default language would
+    // win the batch's language choice whenever it drew order 1 and a name sorting before "English".
     $language = Language::factory()->english()->createOne();
+    $site = Site::factory()->createOne(['language_id' => $language->getKey()]);
 
     Livewire::test(ListMedia::class)
         ->callAction('upload-files', [
