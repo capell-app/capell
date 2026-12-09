@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\BlockTemplates;
 use BackedEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Actions\EditAction;
+use Capell\Admin\Filament\Components\Forms\Editor\ContentBuilder;
 use Capell\Admin\Filament\Resources\BlockTemplates\Pages\ManageBlockTemplates;
 use Capell\Core\Models\BlockTemplate;
 use Capell\Core\Support\Json\JsonCodec;
@@ -148,13 +149,15 @@ final class BlockTemplateResource extends Resource
      */
     public static function uniqueKeyFor(string $name): string
     {
-        $base = Str::slug($name, '_');
+        // Cut short of the 255 character column so a suffix still fits.
+        $base = mb_substr(Str::slug($name, '_'), 0, 240);
         $base = $base === '' ? 'block_template' : $base;
 
         $key = $base;
         $suffix = 2;
 
-        while (BlockTemplate::query()->where('key', $key)->exists()) {
+        // A stored template with a built-in key would replace that built-in in the Insert list.
+        while (in_array($key, ContentBuilder::DEFAULT_TEMPLATE_KEYS, true) || BlockTemplate::query()->where('key', $key)->exists()) {
             $key = $base . '_' . $suffix++;
         }
 

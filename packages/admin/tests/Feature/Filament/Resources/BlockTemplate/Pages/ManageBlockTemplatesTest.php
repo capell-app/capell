@@ -105,3 +105,19 @@ it('gives a new block template a unique key from its name so editors never type 
 
     expect(BlockTemplate::query()->pluck('key')->all())->toEqualCanonicalizing(['hero_story', 'hero_story_2']);
 });
+
+it('never gives a new block template the key of a built-in one or one too long to store', function (string $name, string $expected): void {
+    Livewire::test(ManageBlockTemplates::class)
+        ->callAction(CreateAction::class, data: [
+            'name' => $name,
+            'enabled' => true,
+            'blocks' => json_encode([['type' => 'content', 'data' => ['content' => '']]], JSON_THROW_ON_ERROR),
+        ])
+        ->assertHasNoActionErrors();
+
+    expect(BlockTemplate::query()->sole()->key)->toBe($expected);
+})->with([
+    'built-in section' => ['Content section', 'content_section_2'],
+    'built-in stack' => ['Content stack', 'content_stack_2'],
+    'long name' => [str_repeat('a', 255), str_repeat('a', 240)],
+]);
