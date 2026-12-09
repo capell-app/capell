@@ -20,6 +20,7 @@ use Capell\Admin\Support\Agent\AgentAdminConfirmationStore;
 use Capell\Admin\Support\Agent\AgentAdminToolInvocationService;
 use Capell\Admin\Support\Agent\AgentAdminToolRegistry;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
+use Capell\Core\Actions\SetupPageUrlsAction;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
 use Capell\Core\Enums\PropertyType;
 use Capell\Core\Enums\Publishing\PublicationTransition;
@@ -29,6 +30,7 @@ use Capell\Core\Models\BlueprintPropertySet;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\PropertySet;
+use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\GatePublicationTransitionAuthorizer;
 use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishSentinel;
@@ -36,9 +38,12 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -332,9 +337,9 @@ it('lets an editor who cannot publish restore a deleted page that was never publ
     bindReviewStagingHandler();
     $draft = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
     $live = livePageForReviewGuard();
-    $editor = signInPageContributor($draft);
     $draft->delete();
     $live->delete();
+    $editor = signInPageContributor($draft);
 
     // The editor's Restore button is hidden exactly when this is true.
     expect(PageReviewGuard::requiresReview($editor, $draft->refresh()))->toBeFalse()
@@ -464,8 +469,8 @@ it('lets an editor delete a live page from the list when nothing can stage their
 it('refuses bulk restore and force delete of a page that was live from an editor whose changes need review', function (string $action): void {
     bindReviewStagingHandler();
     $page = livePageForReviewGuard();
-    signInPageContributor($page, listWriteAffixes());
     $page->delete();
+    signInPageContributor($page, listWriteAffixes());
 
     Livewire::test(ListPages::class)
         ->filterTable('trashed', true)
@@ -493,6 +498,8 @@ it('skips a live page when an editor whose changes need review moves it, and mov
         CapellPermission::PublishPage->name(),
     ]);
     $publisher->assignedSiteIds = collect([(int) $page->site_id]);
+
+    test()->actingAs($publisher);
 
     expect(BulkMovePagesAction::run(new Collection([$page]), $parent, $publisher)['moved'])->toBe(1);
 });
@@ -563,4 +570,155 @@ it('still lets that editor delete or move a draft parent whose pages beneath it 
     Livewire::test(ListPages::class)->callTableBulkAction('delete', [$parent]);
 
     expect($parent->fresh()?->trashed())->toBeTrue();
+});
+
+/**
+ * @return array{0: Page, 1: Page, 2: Page}
+ */
+function draftParentWithLiveChild(): array
+{
+    $parent = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
+    $child = livePageForReviewGuard(['site_id' => $parent->site_id]);
+    $child->appendToNode($parent)->save();
+    $newParent = livePageForReviewGuard(['site_id' => $parent->site_id, 'visible_from' => PublishSentinel::draftValue()]);
+
+    return [$parent->refresh(), $child->refresh(), $newParent];
+}
+
+function editPageTranslationKey(Testable $component): string
+{
+    return (string) array_key_first((array) $component->get('data.translations'));
+}
+
+// Catches: a never-published parent being edited through the page editor (new slug or new parent) rewriting the
+// addresses of the live pages beneath it, because the save only asked about the page being edited (CAP-5005).
+it('refuses a new slug or parent for a never-published page while a live page sits beneath it', function (string $change): void {
+    bindReviewStagingHandler();
+    [$parent, $child, $newParent] = draftParentWithLiveChild();
+    $childUrls = $child->pageUrls()->pluck('url', 'id')->all();
+    $parentUrls = $parent->pageUrls()->pluck('url', 'id')->all();
+    expect($childUrls)->not->toBeEmpty();
+    signInPageContributor($parent);
+
+    $component = Livewire::test(EditPage::class, ['record' => $parent->getRouteKey()]);
+
+    if ($change === 'slug') {
+        $component->set('data.translations.' . editPageTranslationKey($component) . '.meta.slug', 'renamed-parent');
+    } else {
+        $component->set('data.parent_id', $newParent->getKey());
+    }
+
+    $component->call('save');
+
+    expect($child->pageUrls()->pluck('url', 'id')->all())->toBe($childUrls)
+        ->and($parent->pageUrls()->pluck('url', 'id')->all())->toBe($parentUrls)
+        ->and($parent->fresh()?->parent_id)->toBe($parent->parent_id);
+})->with(['slug', 'parent']);
+
+it('still lets that editor give a never-published page a new slug when only drafts sit beneath it', function (): void {
+    bindReviewStagingHandler();
+    $parent = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
+    $draftChild = livePageForReviewGuard(['site_id' => $parent->site_id, 'visible_from' => PublishSentinel::draftValue()]);
+    $draftChild->appendToNode($parent)->save();
+    signInPageContributor($parent);
+
+    $component = Livewire::test(EditPage::class, ['record' => $parent->getRouteKey()]);
+    $component->set('data.translations.' . editPageTranslationKey($component) . '.meta.slug', 'renamed-parent')->call('save');
+
+    expect($parent->pageUrls()->pluck('url')->all())->toContain('/renamed-parent');
+});
+
+it('lets a publisher give a never-published page a new slug and carries the live page beneath it with it', function (): void {
+    bindReviewStagingHandler();
+    [$parent, $child] = draftParentWithLiveChild();
+    test()->actingAsAdmin();
+
+    $component = Livewire::test(EditPage::class, ['record' => $parent->getRouteKey()]);
+    $component->set('data.translations.' . editPageTranslationKey($component) . '.meta.slug', 'renamed-parent')->call('save');
+
+    expect($child->pageUrls()->pluck('url')->implode(','))->toContain('/renamed-parent/');
+});
+
+// Catches: an address rewrite reached some way other than the editor save or the move check (an agent tool, an
+// action, a future form) still changing a live page's address, because only those entry points asked the guard.
+it('refuses, and rolls back, an address rewrite that would change a live page for an editor whose changes need review', function (): void {
+    bindReviewStagingHandler();
+    [$parent, $child] = draftParentWithLiveChild();
+    $childUrls = $child->pageUrls()->pluck('url', 'id')->all();
+    $parentUrls = $parent->pageUrls()->pluck('url', 'id')->all();
+    $translation = $parent->translations()->firstOrFail();
+    signInPageContributor($parent);
+
+    // The slug is written without the entry-point checks, as a route that does not know about the guard would.
+    Translation::withoutEvents(fn (): bool => $translation->forceFill(['meta' => [...($translation->meta ?? []), 'slug' => 'renamed-parent']])->save());
+
+    expect(fn (): mixed => SetupPageUrlsAction::run($parent->refresh()))->toThrow(AuthorizationException::class)
+        ->and($child->pageUrls()->pluck('url', 'id')->all())->toBe($childUrls)
+        ->and($parent->pageUrls()->pluck('url', 'id')->all())->toBe($parentUrls);
+
+    auth()->logout();
+    SetupPageUrlsAction::run($parent->refresh());
+
+    expect($child->pageUrls()->pluck('url')->implode(','))->toContain('/renamed-parent/');
+});
+
+// Catches: deleting a never-published parent through the model (not the Pages list) taking its live child down.
+it('refuses deleting a never-published page through the model while a live page sits beneath it', function (): void {
+    bindReviewStagingHandler();
+    [$parent, $child] = draftParentWithLiveChild();
+    signInPageContributor($parent);
+
+    expect(fn (): ?bool => $parent->delete())->toThrow(AuthorizationException::class)
+        ->and(fn (): ?bool => $child->delete())->toThrow(AuthorizationException::class)
+        ->and($parent->fresh()?->trashed())->toBeFalse()
+        ->and($child->fresh()?->trashed())->toBeFalse();
+
+    auth()->logout();
+    $parent->delete();
+
+    expect($parent->fresh()?->trashed())->toBeTrue();
+});
+
+// Catches: the descendant check walking the whole subtree with a permission check per page on every Pages list row.
+it("checks a page's subtree with one existence query however many pages sit beneath it", function (): void {
+    bindReviewStagingHandler();
+    $parent = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
+    $editor = signInPageContributor($parent);
+    $subtreeQueries = function (Authenticatable $actor) use ($parent): array {
+        $sql = [];
+        $listener = static function (QueryExecuted $query) use (&$sql): void {
+            if (str_contains($query->sql, 'visible_from')) {
+                $sql[] = $query->sql;
+            }
+        };
+        DB::listen($listener);
+        PageReviewGuard::requiresReviewIncludingDescendants($actor, $parent->refresh());
+
+        return $sql;
+    };
+    $addLiveChildren = function (int $count) use ($parent, $editor): void {
+        auth()->logout();
+
+        for ($created = 0; $created < $count; $created++) {
+            livePageForReviewGuard(['site_id' => $parent->site_id])->appendToNode($parent)->save();
+        }
+
+        test()->actingAs($editor);
+    };
+
+    $addLiveChildren(2);
+    $few = $subtreeQueries($editor);
+    $addLiveChildren(8);
+    $many = $subtreeQueries($editor);
+
+    expect($few)->toHaveCount(1)
+        ->and($many)->toHaveCount(1)
+        ->and($many[0])->toStartWith('select exists');
+
+    // Someone who may publish the page itself is not asked about its subtree at all.
+    test()->actingAsAdmin();
+    $publisher = auth()->user();
+    assert($publisher instanceof Authenticatable);
+
+    expect($subtreeQueries($publisher))->toBe([]);
 });

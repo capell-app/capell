@@ -8,6 +8,7 @@ use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -65,9 +66,13 @@ final class PageReviewGuard
     /**
      * Whether the record, or any page beneath it that visitors see, needs review for this person.
      *
-     * Deleting a page deletes everything beneath it and moving it rewrites the web addresses of
-     * everything beneath it, so a never-published parent does not make that safe while a live child
-     * sits under it.
+     * Deleting a page deletes everything beneath it, and moving or renaming it rewrites the web
+     * addresses of everything beneath it, so a never-published parent does not make that safe while
+     * a live child sits under it.
+     *
+     * Cheap on purpose, because the Pages list asks it for every row: someone who may publish the
+     * page itself is taken to be able to publish what sits beneath it, and anyone else costs one
+     * existence query for a page that is, or will be, visible.
      */
     public static function requiresReviewIncludingDescendants(?Authenticatable $actor, Model $record): bool
     {
@@ -79,21 +84,48 @@ final class PageReviewGuard
             return false;
         }
 
-        // A draft is a far-future placeholder (see PublishSentinel); everything else is, or will be, visible.
-        $draftBoundary = CarbonImmutable::now()->addYears(PublishSentinel::DRAFT_BOUNDARY_YEARS);
+        if ($actor instanceof Authenticatable && PublishAbility::allows($actor, $record)) {
+            return false;
+        }
+
         $descendants = $record->descendants();
 
         if (! $descendants instanceof Builder && ! $descendants instanceof Relation) {
             return false;
         }
 
-        foreach ($descendants->with(['blueprint', 'site'])->where(fn (Builder $query): Builder => $query->whereNull('visible_from')->orWhere('visible_from', '<=', $draftBoundary))->lazy() as $descendant) {
-            if ($descendant instanceof Model && self::requiresReview($actor, $descendant)) {
-                return true;
-            }
+        // A draft is a far-future placeholder (see PublishSentinel); everything else is, or will be, visible.
+        $draftBoundary = CarbonImmutable::now()->addYears(PublishSentinel::DRAFT_BOUNDARY_YEARS);
+
+        return $descendants
+            ->where(fn (Builder $query): Builder => $query->whereNull('visible_from')->orWhere('visible_from', '<=', $draftBoundary))
+            ->exists();
+    }
+
+    /**
+     * Refuses a change that would rewrite the address of, or delete, a page visitors see when
+     * the signed-in person's changes need review. It is the one check the page policy, the
+     * editor and the models all share, so a route that reaches the write by another way is
+     * still refused. Writes with nobody signed in (the console, queued jobs, imports) are not
+     * a person's changes and carry on.
+     *
+     * @throws AuthorizationException
+     */
+    public static function refuseUnreviewedChange(Model $page, bool $includingDescendants = true): void
+    {
+        $actor = auth()->user();
+
+        if (! $actor instanceof Authenticatable) {
+            return;
         }
 
-        return false;
+        $needsReview = $includingDescendants
+            ? self::requiresReviewIncludingDescendants($actor, $page)
+            : self::requiresReview($actor, $page);
+
+        if ($needsReview) {
+            throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
+        }
     }
 
     /**
