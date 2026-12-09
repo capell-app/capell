@@ -347,15 +347,20 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         $advancedSections = [];
 
         foreach ($this->withWebAddressTab($schema, $extensionTabs) as $tab) {
+            // A component an extension adds that is not a tab still shows, in Advanced.
             if (! $tab instanceof Tab) {
+                if ($tab instanceof Component) {
+                    $advancedSections[] = $tab;
+                }
+
                 continue;
             }
 
             match (true) {
                 $hasLayoutTab && ! $layoutTab instanceof Tab && $tab->getLabel() === $layoutLabel => $layoutTab = $tab,
                 $this->hasOwnKey($tab, self::SEO_SETTINGS_TAB_KEY) => $seoTabs[] = $this->withSearchAndSharing($tab, $searchAndSharing),
-                str_starts_with($this->ownKey($tab) ?? '', self::LAYOUT_SECTION_KEY_PREFIX) => $layoutSections[] = $this->tabAsSection($tab),
-                default => $advancedSections[] = $this->tabAsSection($tab),
+                str_starts_with($this->ownKey($tab) ?? '', self::LAYOUT_SECTION_KEY_PREFIX) => $layoutSections[] = $this->tabAsSection($schema, $tab),
+                default => $advancedSections[] = $this->tabAsSection($schema, $tab),
             };
         }
 
@@ -380,23 +385,25 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     }
 
     /**
-     * Shows an extension's tab as a section with the same heading, key, state path,
-     * columns and visibility, so its fields keep their paths and conditions.
+     * Shows an extension's tab as a section with the same heading, key, state path, columns and
+     * visibility, so its fields keep their paths and conditions. The tab decides its own
+     * visibility, evaluated in the section's place in the form.
      */
-    protected function tabAsSection(Tab $tab): Section
+    protected function tabAsSection(Schema $schema, Tab $tab): Section
     {
+        // Its columns are read through the form, until the section's own place takes over below.
+        $tab->container($schema);
         $children = $tab->getDefaultChildComponents();
 
-        $section = Section::make($tab->getLabel())
+        return Section::make($tab->getLabel())
+            // Read directly: getKey() falls back to the state path, which needs a container.
+            ->key(new ReflectionProperty($tab, 'key')->getValue($tab), $tab->isKeyInheritable())
+            ->statePath($tab->getStatePath(isAbsolute: false))
+            ->columns($tab->getColumns())
+            ->hidden(static fn (Section $component): bool => $tab->container($component->getContainer())->isHidden())
             ->compact()
             ->columnSpanFull()
             ->schema(is_array($children) ? $children : []);
-
-        foreach (['key', 'isKeyInheritable', 'statePath', 'columns', 'isHidden', 'isVisible'] as $property) {
-            new ReflectionProperty($section, $property)->setValue($section, new ReflectionProperty($tab, $property)->getValue($tab));
-        }
-
-        return $section;
     }
 
     /**

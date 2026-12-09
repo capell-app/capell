@@ -495,3 +495,43 @@ it('renders page sidebar components from extensions in the sidebar, below the pa
 
     expect($inSidebar)->toBeTrue();
 });
+
+it('keeps a hidden extension tab hidden as an Advanced section, and shows a component that is not a tab in Advanced', function (): void {
+    $extender = new class implements PageSchemaExtender
+    {
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            $tabs[] = Tab::make('Hidden probe')
+                ->key('hidden-probe')
+                ->visible(static fn (?Model $record): bool => ! $record instanceof Page)
+                ->schema([TextInput::make('meta.hidden_probe')]);
+            $tabs[] = Text::make('Loose probe')->key('loose-probe');
+
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->instance($extender::class, $extender);
+    app()->tag([$extender::class], PageSchemaExtender::TAG);
+
+    $page = Page::factory()->withTranslations()->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSeeText('Loose probe')
+        ->assertDontSeeText('Hidden probe')
+        ->assertFormFieldDoesNotExist('meta.hidden_probe');
+});
