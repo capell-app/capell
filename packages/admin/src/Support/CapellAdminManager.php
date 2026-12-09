@@ -25,6 +25,7 @@ use Capell\Admin\Data\UserMenu\UserMenuItemData;
 use Capell\Admin\Enums\AdminSurfaceContributionType;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
@@ -299,6 +300,7 @@ class CapellAdminManager
         ?string $settingsKey = null,
         null|string|Closure $settingsLabel = null,
         null|string|Closure $settingsDescription = null,
+        ?DashboardWidgetSectionEnum $section = null,
     ): void {
         $this->overviewStatRegistry->register(new CapellOverviewStatDefinitionData(
             key: $key,
@@ -313,6 +315,7 @@ class CapellAdminManager
             settingsKey: $settingsKey,
             settingsLabel: $settingsLabel,
             settingsDescription: $settingsDescription,
+            section: $section,
         ));
         $this->adminReceipt(
             ExtensionContributionType::OverviewStat,
@@ -330,7 +333,7 @@ class CapellAdminManager
     }
 
     /**
-     * @return list<array{key: string, label: string, group: string, description?: string|null}>
+     * @return list<array{key: string, label: string, group: string, description?: string|null, section?: string}>
      */
     public function getOverviewStatSettings(): array
     {

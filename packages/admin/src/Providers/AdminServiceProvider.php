@@ -70,6 +70,7 @@ use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\CacheEnum;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
@@ -1455,6 +1456,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                     'capell-admin::dashboard.%s',
                     $stat['settingsDescription'] ?? 'overview_group_audience_description',
                 )),
+                section: DashboardWidgetSectionEnum::Marketing,
             );
         }
 

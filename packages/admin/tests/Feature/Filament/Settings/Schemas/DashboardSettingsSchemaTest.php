@@ -13,7 +13,10 @@ use Capell\Admin\Tests\Feature\Filament\Settings\Schemas\Fixtures\FixtureDashboa
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Filament\Forms\Components\Hidden;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Mockery;
 use ReflectionClass;
@@ -63,6 +66,30 @@ it('discovers contributor-declared widget toggles via allContributedKeys()', fun
     $keys = DashboardSettingsSchema::allContributedKeys();
 
     expect(collect($keys)->pluck('key')->all())->toContain('fixture_a');
+});
+
+it('places a contributed widget in the section it declares, and in Content when it declares none or an unknown one', function (): void {
+    $contributor = new class implements DashboardSettingsContributor
+    {
+        public function settingsKeys(): array
+        {
+            return [
+                ['key' => 'fixture_marketing', 'label' => 'Campaigns', 'group' => 'Fixture', 'section' => 'marketing'],
+                ['key' => 'fixture_plain', 'label' => 'Notes', 'group' => 'Fixture'],
+                ['key' => 'fixture_unknown', 'label' => 'Other', 'group' => 'Fixture', 'section' => 'sales'],
+            ];
+        }
+    };
+    app()->instance('fixture.section_contributor', $contributor);
+    app()->tag(['fixture.section_contributor'], DashboardSettingsContributor::TAG);
+
+    $sections = collect(DashboardSettingsSchema::allContributedKeys())->pluck('section', 'key');
+
+    expect($sections['fixture_marketing'])->toBe('marketing')
+        ->and($sections['fixture_plain'])->toBe('content')
+        ->and($sections['fixture_unknown'])->toBe('content')
+        ->and($sections['update_advisories'])->toBe('health')
+        ->and($sections['capell_overview_visitors'])->toBe('marketing');
 });
 
 it('includes widget descriptions for the dashboard layout editor', function (): void {
@@ -152,10 +179,26 @@ it('shows widget descriptions inside the dashboard layout editor', function (): 
  */
 function sectionChildComponents(Section $section): array
 {
-    $reflection = new ReflectionClass($section);
-    $property = $reflection->getProperty('childComponents');
+    return nestedChildComponents($section);
+}
 
-    return $property->getValue($section)['default'] ?? [];
+/**
+ * The section's children, looking through the groups and tabs that hold the widget lists.
+ *
+ * @return list<mixed>
+ */
+function nestedChildComponents(object $component): array
+{
+    $property = new ReflectionClass($component)->getProperty('childComponents');
+    $children = $property->getValue($component)['default'] ?? [];
+    $children = is_array($children) ? array_values($children) : [];
+
+    return array_merge(...array_map(
+        fn (mixed $child): array => $child instanceof Group || $child instanceof Tabs || $child instanceof Tab
+            ? [$child, ...nestedChildComponents($child)]
+            : [$child],
+        $children,
+    ), ...[[]]);
 }
 
 /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions;
 
 use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
@@ -16,16 +17,31 @@ final class RestoreMainDashboardLayoutAction
     use AsFake;
     use AsObject;
 
-    /** @return list<array{key: string, enabled: bool, order: int}> */
+    /**
+     * The default layout, one list per section as dashboard settings shows it.
+     *
+     * @return array<string, list<array{key: string, enabled: bool, order: int}>>
+     */
     public function handle(): array
     {
         $order = AdminSettings::defaultWidgetOrder();
         $enabled = [...array_keys($order), ...CapellAdmin::getDefaultEnabledOverviewStatKeys()];
+        $widgets = collect(DashboardSettingsSchema::allContributedKeys(DashboardEnum::Main))
+            ->sortBy(fn (array $widget, int $index): string => sprintf('%020d-%020d', $order[$widget['key']] ?? 999, $index));
 
-        return array_map(fn (array $widget): array => [
-            'key' => $widget['key'],
-            'enabled' => in_array($widget['key'], $enabled, true),
-            'order' => $order[$widget['key']] ?? 999,
-        ], DashboardSettingsSchema::allContributedKeys(DashboardEnum::Main));
+        $layout = [];
+
+        foreach (DashboardWidgetSectionEnum::cases() as $section) {
+            $layout[$section->value] = array_values($widgets
+                ->filter(fn (array $widget): bool => $widget['section'] === $section->value)
+                ->map(fn (array $widget): array => [
+                    'key' => $widget['key'],
+                    'enabled' => in_array($widget['key'], $enabled, true),
+                    'order' => $order[$widget['key']] ?? 999,
+                ])
+                ->all());
+        }
+
+        return $layout;
     }
 }

@@ -366,6 +366,7 @@ final class PackageDashboardSettingsContributor implements DashboardSettingsCont
                 'label' => (string) __('vendor-package::dashboard.status_widget'),
                 'group' => (string) __('vendor-package::dashboard.group'),
                 'description' => (string) __('vendor-package::dashboard.status_widget_description'),
+                'section' => 'health',
             ],
         ];
     }
@@ -379,6 +380,8 @@ $this->app->tag([PackageDashboardSettingsContributor::class], DashboardSettingsC
 ```
 
 Use package-prefixed keys, for example `vendor_package.status`. If two contributors provide the same key, the later-loaded contributor wins.
+
+`section` places the widget under one of the three tabs in dashboard settings: `content`, `health` or `marketing` (`DashboardWidgetSectionEnum`). A widget without a contributor entry can declare a static `dashboardSection(): DashboardWidgetSectionEnum` method instead. Anything else lands under Content.
 
 ## Defaults And Sync
 
@@ -418,6 +421,8 @@ Dashboard Filament widget order is resolved in this order:
 2. `AdminSettings::widget_order[$settingsKey]` wins when present.
 3. The widget's Filament sort value is used as the default.
 4. Class name order breaks ties.
+
+Dashboard settings shows one drag list per section, so a saved layout runs through Content, then Health, then Marketing: a widget can move within its section but not ahead of an earlier section.
 
 Use a stable, package-prefixed `settingsKey()` before relying on configured order. Widgets without a settings key can render, but users cannot reliably enable, disable, or reorder them through the dashboard settings UI.
 

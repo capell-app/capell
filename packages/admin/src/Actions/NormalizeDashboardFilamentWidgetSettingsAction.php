@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions;
 
 use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -31,6 +32,8 @@ final class NormalizeDashboardFilamentWidgetSettingsAction
         if (! is_array($layout)) {
             return $settings;
         }
+
+        $layout = $this->flattenSections($layout);
 
         $adminSettings = AdminSettings::instance();
         $enabledWidgets = $dashboard instanceof DashboardEnum ? $adminSettings->enabled_widgets : [];
@@ -73,6 +76,38 @@ final class NormalizeDashboardFilamentWidgetSettingsAction
         unset($settings['widget_layout']);
 
         return $settings;
+    }
+
+    /**
+     * Settings saves one list per section; the dashboard order runs through them
+     * in section order (Content, Health, Marketing). A flat list is kept as it is.
+     *
+     * @param  array<mixed>  $layout
+     * @return array<mixed>
+     */
+    private function flattenSections(array $layout): array
+    {
+        $sectionKeys = array_map(fn (DashboardWidgetSectionEnum $section): string => $section->value, DashboardWidgetSectionEnum::cases());
+
+        if (array_is_list($layout) || array_diff(array_keys($layout), $sectionKeys) !== []) {
+            return $layout;
+        }
+
+        $flattened = [];
+
+        foreach ($sectionKeys as $sectionKey) {
+            $items = $layout[$sectionKey] ?? [];
+
+            foreach (is_array($items) ? array_values($items) : [] as $item) {
+                if (is_array($item)) {
+                    $item['order'] = count($flattened) + 1;
+                }
+
+                $flattened[] = $item;
+            }
+        }
+
+        return $flattened;
     }
 
     private function normaliseWidgetOrder(mixed $order): int

@@ -30,24 +30,9 @@ trait CustomisesExtensionsDashboard
             ->modalSubmitActionLabel(__('capell-admin::button.save'))
             ->slideOver()
             ->schema([
-                DashboardFilamentWidgetSettings::make()
-                    ->hiddenLabel()
-                    ->widgets(fn (): array => DashboardSettingsSchema::allContributedKeys(DashboardEnum::Extensions)),
-            ])
-            ->fillForm(fn (): array => [
-                'widget_layout' => $this->filamentDashboardWidgetLayoutState(),
+                DashboardFilamentWidgetSettings::sections(fn (): array => DashboardSettingsSchema::allContributedKeys(DashboardEnum::Extensions)),
             ])
             ->action(fn (array $data): null => $this->saveExtensionsDashboardLayout($data));
-    }
-
-    /**
-     * @return list<array{key: string, label: string, group: string, description: string|null, enabled: bool, order: int}>
-     */
-    private function filamentDashboardWidgetLayoutState(): array
-    {
-        return DashboardFilamentWidgetSettings::make()
-            ->widgets(DashboardSettingsSchema::allContributedKeys(DashboardEnum::Extensions))
-            ->layoutState();
     }
 
     /**

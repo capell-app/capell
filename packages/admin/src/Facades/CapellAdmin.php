@@ -39,7 +39,7 @@ use Illuminate\Support\Facades\Facade;
  * @method static array<string, string> getNavigationReplacements()
  * @method static void clearReports()
  * @method static list<CapellOverviewStatData> getOverviewStats(bool $onlyEnabled = true)
- * @method static list<array{key: string, label: string, group: string, description?: string|null}> getOverviewStatSettings()
+ * @method static list<array{key: string, label: string, group: string, description?: string|null, section?: string}> getOverviewStatSettings()
  * @method static list<string> getDefaultEnabledOverviewStatKeys()
  * @method static list<string> getOverviewStatKeys()
  */

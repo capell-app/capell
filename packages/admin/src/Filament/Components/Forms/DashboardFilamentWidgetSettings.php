@@ -4,18 +4,24 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Settings\AdminSettings;
 use Closure;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Support\Str;
 
 class DashboardFilamentWidgetSettings extends Repeater
 {
-    /** @var array<array{key: string, label: string, group: string, description?: string|null}>|Closure */
+    /** @var array<array{key: string, label: string, group: string, description?: string|null, section?: string}>|Closure */
     private array|Closure $widgets = [];
+
+    private ?DashboardWidgetSectionEnum $section = null;
 
     protected function setUp(): void
     {
@@ -91,7 +97,43 @@ class DashboardFilamentWidgetSettings extends Repeater
     }
 
     /**
-     * @param  array<array{key: string, label: string, group: string, description?: string|null}>|Closure  $widgets
+     * One drag list per section (Content, Health, Marketing), in tabs, saved
+     * under widget_layout keyed by section. A section with no widgets is hidden.
+     *
+     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: string}>|Closure  $widgets
+     */
+    public static function sections(array|Closure $widgets): Group
+    {
+        return Group::make([
+            Tabs::make('dashboard_widget_sections')
+                ->contained(false)
+                ->tabs(array_map(
+                    fn (DashboardWidgetSectionEnum $section): Tab => Tab::make($section->getLabel())
+                        ->key('dashboard-widgets-' . $section->value)
+                        ->badge(fn (): int => self::countIn($widgets, $section))
+                        ->hidden(fn (): bool => self::countIn($widgets, $section) === 0)
+                        ->schema([
+                            self::make($section->value)
+                                ->hiddenLabel()
+                                ->widgets($widgets)
+                                ->section($section),
+                        ]),
+                    DashboardWidgetSectionEnum::cases(),
+                )),
+        ])
+            ->statePath('widget_layout')
+            ->columnSpanFull();
+    }
+
+    public function section(DashboardWidgetSectionEnum $section): static
+    {
+        $this->section = $section;
+
+        return $this;
+    }
+
+    /**
+     * @param  array<array{key: string, label: string, group: string, description?: string|null, section?: string}>|Closure  $widgets
      */
     public function widgets(array|Closure $widgets): static
     {
@@ -101,7 +143,7 @@ class DashboardFilamentWidgetSettings extends Repeater
     }
 
     /**
-     * @return list<array{key: string, label: string, group: string, description: string|null}>
+     * @return list<array{key: string, label: string, group: string, description: string|null, section: DashboardWidgetSectionEnum}>
      */
     public function getWidgets(): array
     {
@@ -122,7 +164,9 @@ class DashboardFilamentWidgetSettings extends Repeater
                 'label' => $widget['label'],
                 'group' => $widget['group'],
                 'description' => is_string($widget['description'] ?? null) ? $widget['description'] : null,
+                'section' => DashboardWidgetSectionEnum::resolve($widget['section'] ?? null),
             ])
+            ->filter(fn (array $widget): bool => ! $this->section instanceof DashboardWidgetSectionEnum || $widget['section'] === $this->section)
             ->values()
             ->all());
     }
@@ -152,6 +196,18 @@ class DashboardFilamentWidgetSettings extends Repeater
             ])
             ->values()
             ->all());
+    }
+
+    /**
+     * @param  array<mixed>|Closure  $widgets
+     */
+    private static function countIn(array|Closure $widgets, DashboardWidgetSectionEnum $section): int
+    {
+        $widgets = $widgets instanceof Closure ? $widgets() : $widgets;
+
+        return collect(is_array($widgets) ? $widgets : [])
+            ->filter(fn (mixed $widget): bool => is_array($widget) && DashboardWidgetSectionEnum::resolve($widget['section'] ?? null) === $section)
+            ->count();
     }
 
     private function sortOrderFor(AdminSettings $settings, string $settingsKey): int

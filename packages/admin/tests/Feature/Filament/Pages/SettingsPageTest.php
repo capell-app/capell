@@ -216,14 +216,15 @@ it('persists dashboard Filament widget layout across settings page admin tab sav
 
     $component = Livewire::test(SettingsPage::class)->assertSuccessful();
 
-    // The form lists every dashboard widget; drag My work queue to the top and turn Site stats off.
-    $layout = array_values($component->get('data.admin.widget_layout'));
-    $keys = array_column($layout, 'key');
-    expect($keys)->toContain('my_work_queue', 'site_stats_overview', 'recently_published');
+    // The form lists every dashboard widget by section; drag My work queue to the top of Content and turn Site stats off.
+    $layout = array_map(array_values(...), $component->get('data.admin.widget_layout'));
+    expect(array_column($layout['content'], 'key'))->toContain('my_work_queue', 'recently_published')
+        ->and(array_column($layout['marketing'], 'key'))->toContain('site_stats_overview');
 
-    $moved = array_values(array_filter($layout, fn (array $item): bool => $item['key'] === 'my_work_queue'));
-    $layout = [...$moved, ...array_values(array_filter($layout, fn (array $item): bool => $item['key'] !== 'my_work_queue'))];
-    $layout = array_map(fn (array $item): array => $item['key'] === 'site_stats_overview' ? [...$item, 'enabled' => false] : [...$item, 'enabled' => true], $layout);
+    $content = $layout['content'];
+    $moved = array_values(array_filter($content, fn (array $item): bool => $item['key'] === 'my_work_queue'));
+    $layout['content'] = [...$moved, ...array_values(array_filter($content, fn (array $item): bool => $item['key'] !== 'my_work_queue'))];
+    $layout = array_map(fn (array $items): array => array_map(fn (array $item): array => [...$item, 'enabled' => $item['key'] !== 'site_stats_overview'], $items), $layout);
 
     $component
         ->fillForm(['admin' => ['widget_layout' => $layout]])
@@ -233,7 +234,7 @@ it('persists dashboard Filament widget layout across settings page admin tab sav
     $freshSettings = AdminSettings::instance()->refresh();
     $expectedOrder = [];
 
-    foreach (array_column($layout, 'key') as $index => $key) {
+    foreach (array_column([...$layout['content'], ...$layout['health'], ...$layout['marketing']], 'key') as $index => $key) {
         $expectedOrder[$key] = $index + 1;
     }
 
@@ -301,17 +302,15 @@ it('persists deliberate dashboard layouts through save and revisit', function (b
     $settings->save();
 
     $page = Livewire::test(SettingsPage::class);
-    $layout = $page->get('data.admin.widget_layout');
-    foreach ($layout as &$widget) {
-        $widget['enabled'] = $enabled;
-    }
-
-    unset($widget);
+    $layout = array_map(
+        fn (array $items): array => array_map(fn (array $widget): array => [...$widget, 'enabled' => $enabled], $items),
+        $page->get('data.admin.widget_layout'),
+    );
 
     $page->fillForm(['admin' => ['widget_layout' => $layout]])->call('save')->assertHasNoFormErrors();
     Livewire::test(SettingsPage::class)->assertSuccessful();
     $saved = AdminSettings::instance()->refresh()->enabled_widgets;
-    foreach ($layout as $widget) {
+    foreach (array_merge(...array_values(array_map(array_values(...), $layout))) as $widget) {
         expect($saved[$widget['key']])->toBe($enabled);
     }
 
@@ -339,7 +338,7 @@ it('reviews the explicit main dashboard reset before saving only that scope', fu
     throw_unless(is_string($key), RuntimeException::class);
     $page->callAction(TestAction::make('restoreMainDashboardLayout')->schemaComponent(str($key)->after('form.')->toString(), schema: 'form'));
     expect(AdminSettings::instance()->refresh()->enabled_widgets['list_pages'])->toBeFalse();
-    $layout = collect($page->get('data.admin.widget_layout'));
+    $layout = collect($page->get('data.admin.widget_layout'))->flatten(1);
     expect($layout->firstWhere('key', 'list_pages')['enabled'])->toBeTrue();
     $page->call('save')->assertHasNoFormErrors();
     expect(AdminSettings::instance()->refresh()->enabled_widgets['list_pages'])->toBeTrue()
@@ -371,10 +370,10 @@ it('saves the dashboard widget order from the dragged position, not a typed numb
         ->assertSuccessful()
         ->assertSee(__('capell-admin::form.dashboard_widget_grid_helper'));
 
-    $dragged = array_reverse($page->get('data.admin.widget_layout'), true);
+    $dragged = array_reverse($page->get('data.admin.widget_layout.content'), true);
     $keys = array_column(array_values($dragged), 'key');
 
-    $page->set('data.admin.widget_layout', $dragged)
+    $page->set('data.admin.widget_layout.content', $dragged)
         ->call('save')
         ->assertHasNoFormErrors();
 
@@ -383,4 +382,50 @@ it('saves the dashboard widget order from the dragged position, not a typed numb
     expect($order[$keys[0]])->toBe(1)
         ->and($order[$keys[1]])->toBe(2)
         ->and($order[$keys[count($keys) - 1]])->toBe(count($keys));
+});
+
+it('groups dashboard widgets under Content, Health and Marketing tabs', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $page = Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSeeInOrder([
+            __('capell-admin::dashboard.section_content'),
+            __('capell-admin::dashboard.section_health'),
+            __('capell-admin::dashboard.section_marketing'),
+        ]);
+
+    expect(array_column($page->get('data.admin.widget_layout.content'), 'key'))->toContain('my_work_queue', 'list_pages')
+        ->and(array_column($page->get('data.admin.widget_layout.health'), 'key'))->toContain('update_advisories')
+        ->and(array_column($page->get('data.admin.widget_layout.marketing'), 'key'))->toContain('site_stats_overview');
+});
+
+it('saves the dashboard order as Content, then Health, then Marketing', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $page = Livewire::test(SettingsPage::class)->assertSuccessful();
+    $layout = array_map(array_values(...), $page->get('data.admin.widget_layout'));
+
+    $page->call('save')->assertHasNoFormErrors();
+
+    $order = AdminSettings::instance()->refresh()->widget_order;
+    $sectionOf = [];
+
+    foreach ($layout as $section => $items) {
+        foreach ($items as $item) {
+            $sectionOf[$item['key']] = $section;
+        }
+    }
+
+    $savedSequence = collect($order)->only(array_keys($sectionOf))->sort()->keys()->map(fn (string $key): string => $sectionOf[$key])->values()->all();
+
+    expect($savedSequence)->toBe([
+        ...array_fill(0, count($layout['content']), 'content'),
+        ...array_fill(0, count($layout['health']), 'health'),
+        ...array_fill(0, count($layout['marketing']), 'marketing'),
+    ]);
 });

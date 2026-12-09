@@ -30,7 +30,7 @@ class OverviewStatRegistry extends AbstractKeyedRegistry
             ->values()->all());
     }
 
-    /** @return list<array{key: string, label: string, group: string, description?: string|null}> */
+    /** @return list<array{key: string, label: string, group: string, description?: string|null, section?: string}> */
     public function settings(): array
     {
         return array_values(collect($this->allItems())->map(

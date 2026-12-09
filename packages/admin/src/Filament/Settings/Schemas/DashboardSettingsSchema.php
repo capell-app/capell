@@ -8,6 +8,7 @@ use Capell\Admin\Actions\RestoreMainDashboardLayoutAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\DashboardSettingsContributor;
 use Capell\Admin\Enums\DashboardEnum;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Components\Forms\DashboardFilamentWidgetSettings;
@@ -49,9 +50,7 @@ final class DashboardSettingsSchema implements HasSchema
                         ->action(fn (Set $set) => $set('widget_layout', RestoreMainDashboardLayoutAction::run())),
                 ])
                 ->schema([
-                    DashboardFilamentWidgetSettings::make()
-                        ->hiddenLabel()
-                        ->widgets($contributed),
+                    DashboardFilamentWidgetSettings::sections($contributed),
                 ]),
             Section::make(__('capell-admin::form.dashboard_widget_settings'))
                 ->columnSpanFull()
@@ -124,7 +123,7 @@ final class DashboardSettingsSchema implements HasSchema
     /**
      * Aggregate widget metadata declared by every contributor tagged on the container.
      *
-     * @return list<array{key: string, label: string, group: string, description: string|null}>
+     * @return list<array{key: string, label: string, group: string, description: string|null, section: string}>
      */
     public static function allContributedKeys(?DashboardEnum $dashboard = null): array
     {
@@ -177,6 +176,7 @@ final class DashboardSettingsSchema implements HasSchema
                     'group' => $entry['group'],
                     'description' => $entry['description'] ?? null,
                 ], $widgetClassesByKey[$entry['key']] ?? null),
+                'section' => DashboardWidgetSectionEnum::resolve($entry['section'] ?? null, $widgetClassesByKey[$entry['key']] ?? null)->value,
             ])
             ->values()
             ->all());
