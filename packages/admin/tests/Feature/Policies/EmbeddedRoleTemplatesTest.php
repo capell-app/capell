@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Policies\UserPolicy;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
@@ -364,4 +365,18 @@ it('asks the agent tools about Capell permissions from the role store', function
     config(['capell.install.mode' => 'standalone']);
 
     expect(CapellAbility::allowsFor($host, ResourceEnum::Blueprint->permission('view_any')))->toBeTrue();
+});
+
+it('leaves the host deciding its own users when a host hook lets its super admin through everything', function (): void {
+    $gate = resolve(Gate::class);
+    $gate->before(static fn (User $user): ?bool => $user->email === 'root@host.test' ? true : null);
+    EmbeddedAbilityGate::register($gate);
+
+    $root = User::factory()->createOne(['email' => 'root@host.test']);
+    $hostUser = User::factory()->createOne();
+
+    // Capell lends the host's user model its UserPolicy, which reads only Capell roles.
+    expect($gate->getPolicyFor($hostUser))->toBeInstanceOf(UserPolicy::class)
+        ->and($root->can('update', $hostUser))->toBeTrue()
+        ->and($root->can('viewAny', User::class))->toBeTrue();
 });

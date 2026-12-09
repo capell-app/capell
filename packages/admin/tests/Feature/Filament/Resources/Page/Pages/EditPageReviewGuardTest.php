@@ -63,12 +63,19 @@ uses(CreatesAdminUser::class)->group('page');
  * Stands in for an installed handler that stages edits for review, such as
  * Publishing Studio's, and records what the editor asked it to do.
  */
-function bindReviewStagingHandler(): object
+function bindReviewStagingHandler(bool $workspaceOpen = false): object
 {
-    $handler = new class
+    $handler = new class($workspaceOpen)
     {
         /** @var list<bool> */
         public array $staged = [];
+
+        public function __construct(private readonly bool $workspaceOpen) {}
+
+        public function stagesNewRecords(): bool
+        {
+            return $this->workspaceOpen;
+        }
 
         public function stageForReview(EditPage $editPage, bool $submit = false): bool
         {
@@ -937,4 +944,24 @@ it('refuses creating a live page through the model for a creator whose changes n
 
     expect(Page::query()->where('name', 'Straight to live')->exists())->toBeFalse()
         ->and($draft->exists)->toBeTrue();
+});
+
+it('keeps the dates of a page a creator makes inside an open workspace, which goes live only with the workspace', function (): void {
+    bindReviewStagingHandler(workspaceOpen: true);
+    $page = livePageForReviewGuard();
+    $site = $page->site;
+    $blueprint = Blueprint::factory()->page()->createOne();
+    signInPageCreator($site);
+
+    Livewire::test(CreatePage::class)->assertSee(__('capell-admin::button.save_and_publish'));
+    createPageFromCreateForm($site, $blueprint, 'Workspace page');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction(HeaderReplicatePageAction::class, ['name' => 'Workspace copy']);
+
+    $created = Page::factory()->site($site)->createOne(['name' => 'Workspace model page', 'visible_from' => now()->subMinute()]);
+
+    expect(Page::query()->where('name', 'Workspace page')->firstOrFail()->publishVisibilityState())->not->toBe(PublishVisibilityStateEnum::draft)
+        ->and(Page::query()->where('name', 'Workspace copy')->firstOrFail()->publishVisibilityState())->not->toBe(PublishVisibilityStateEnum::draft)
+        ->and($created->exists)->toBeTrue();
 });

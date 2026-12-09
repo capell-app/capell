@@ -47,10 +47,11 @@ class ReplicatePageAction
 
             // A copy of a live page is live too, and duplicating saves it at once; when publishing
             // needs review for this person, the copy starts as a draft instead (see PageReviewGuard).
-            // $model is an unsaved working copy, so the page itself is unchanged.
+            // $model is an unsaved working copy, so the page itself is unchanged. A copy made inside an
+            // open workspace is staged there and goes live with the workspace, so its dates are kept.
             $actor = auth()->user();
 
-            if ($actor instanceof Authenticatable && PageReviewGuard::requiresReview($actor, $model)) {
+            if ($actor instanceof Authenticatable && ! PageReviewGuard::stagesNewRecords() && PageReviewGuard::requiresReview($actor, $model)) {
                 $model->visible_from = PagePublishSentinel::draftValue();
                 $model->visible_until = null;
             }

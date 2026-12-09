@@ -21,7 +21,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * {@see self::HANDLER} with a `stageForReview` method, as Publishing Studio does),
  * the record is the page itself rather than a staged copy, visitors see it or will
  * see it (anything but a page that has never been published), and the person may
- * not publish it. Without such a package there is no review to protect, so nothing
+ * not publish it. A new record is never held back while the handler stages new records
+ * (see {@see self::stagesNewRecords()}). Without such a package there is no review to protect, so nothing
  * changes.
  */
 final class PageReviewGuard
@@ -53,6 +54,11 @@ final class PageReviewGuard
 
         // A staged copy is the review itself; saving it never reaches visitors.
         if (! $includingStagedCopies && self::isStagedCopy($record)) {
+            return false;
+        }
+
+        // A page created inside an open workspace is staged there and goes live only when the workspace is published.
+        if (! $record->exists && self::stagesNewRecords()) {
             return false;
         }
 
@@ -228,6 +234,20 @@ final class PageReviewGuard
         return $handler !== null
             && is_callable([$handler, 'canSaveRecord'])
             && ! $handler->canSaveRecord($record);
+    }
+
+    /**
+     * Whether a record created now is staged for review rather than saved where visitors see it:
+     * the installed handler answers `stagesNewRecords()` with true, as Publishing Studio does while
+     * a workspace is open.
+     */
+    public static function stagesNewRecords(): bool
+    {
+        $handler = self::handler();
+
+        return $handler !== null
+            && is_callable([$handler, 'stagesNewRecords'])
+            && $handler->stagesNewRecords() === true;
     }
 
     /**

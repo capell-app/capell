@@ -14,7 +14,8 @@ use Illuminate\Contracts\Auth\Authenticatable;
 /**
  * The Gate hooks an embedded install adds. One decides only the permission names
  * Capell declares, from Capell's own role assignments. The other runs first and
- * lets Capell's own policies decide abilities on Capell's records, so a host hook
+ * lets Capell's own policies decide abilities on Capell's records (not the host's
+ * users or roles, which Capell may lend a policy to), so a host hook
  * that grants everything (Shield's super-admin intercept, say) cannot open Capell
  * to a host account that holds no Capell role. Every other ability returns null,
  * so the host's gates and policies answer as before.
@@ -57,6 +58,10 @@ final class EmbeddedAbilityGate
             return null;
         }
 
+        if (! $this->isCapellRecord(is_object($subject) ? $subject::class : $subject)) {
+            return null;
+        }
+
         $policy = $gate->getPolicyFor($subject);
 
         if (! is_object($policy) || ! str_starts_with($policy::class, 'Capell\\')) {
@@ -89,5 +94,20 @@ final class EmbeddedAbilityGate
         (function () use ($hook): void {
             array_unshift($this->beforeCallbacks, $hook);
         })->call($gate);
+    }
+
+    /**
+     * Whether the class is one of Capell's own records. The host's user model and the role model
+     * are the host's, even when Capell lends them a policy, so the host keeps deciding them.
+     *
+     * @param  class-string  $class
+     */
+    private function isCapellRecord(string $class): bool
+    {
+        if (! str_starts_with($class, 'Capell\\')) {
+            return false;
+        }
+
+        return array_all([config('auth.providers.users.model'), config('permission.models.role')], fn ($hostModel): bool => ! is_string($hostModel) || ! is_a($class, $hostModel, true));
     }
 }
