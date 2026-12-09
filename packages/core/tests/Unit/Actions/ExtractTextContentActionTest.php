@@ -74,3 +74,16 @@ it('handles multibyte characters safely', function (): void {
     expect(mb_strlen((string) $output))->toBeLessThanOrEqual(12);
     expect($output)->not()->toEndWith(' ');
 });
+
+it('leaves block types and editor state out of the text of any builder block', function (): void {
+    $input = [[
+        'type' => 'capell-app.before-after',
+        'data' => [
+            'beforeLabel' => 'Before',
+            'afterLabel' => 'After',
+            '__capell' => ['instance_id' => '0f8fad5b-d9cb-469f-a165-70867728950e', 'field_path' => 'content.0.data'],
+        ],
+    ]];
+
+    expect(ExtractTextContentAction::run($input))->toBe('Before After');
+});
