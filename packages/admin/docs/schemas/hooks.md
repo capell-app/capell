@@ -44,8 +44,10 @@ php artisan capell:admin-cache-configurators
 | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | `extendTranslationComponentsForHook(Schema $schema, PageTranslationSchemaHookEnum $hook)` | Add fields around translated page title/content/meta fields. |
 | `extendSidebarComponents(Schema $schema)`                                                 | Add lightweight sidebar context to the page editor.          |
-| `extendTabs(Schema $schema, array $tabs)`                                                 | Add or modify top-level edit tabs for larger page settings.  |
+| `extendTabs(Schema $schema, array $tabs)`                                                 | Add settings below the page's content (see below).           |
 | `extendRelationManagers(Model $record, array $relationManagers)`                          | Add relation managers for package-owned page relationships.  |
+
+The page editor shows three tabs below the content: Layout, SEO settings and Advanced. A tab you add through `extendTabs()` becomes a section of Advanced, with the tab's label as its heading and the same key, state path, columns and visibility. Give the tab a key starting with `DefaultPageConfigurator::LAYOUT_SECTION_KEY_PREFIX` (`layout-section-`), set with `isInheritable: false` so its fields keep their keys, to show it as a section of Layout instead, for settings about how the page looks. A tab keyed `DefaultPageConfigurator::SEO_SETTINGS_TAB_KEY` replaces the SEO settings tab and gains the web addresses. Sub-pages and Siblings are the last sections of Advanced.
 
 Translation hook values:
 

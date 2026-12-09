@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Core\Actions\InstallPackageAction;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Marketplace\Contracts\MarketplaceInstalledPackageVersionResolver;
@@ -517,6 +518,8 @@ it('finishes in the browser the install of an extension whose code Composer alre
 
     InstallPackageAction::mock()->shouldReceive('handle')->once()
         ->withArgs(fn (PackageData $package): bool => $package->name === 'capell-app/seo-suite');
+    // The installed extension's admin screens get their permission records straight away.
+    SyncAdminPermissionsAfterExtensionInstallAction::mock()->shouldReceive('handle')->once()->andReturnTrue();
 
     Livewire::test(MarketplaceExtensionDetailPage::class, ['slug' => 'seo-suite'])
         ->assertSuccessful()

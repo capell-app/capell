@@ -406,3 +406,22 @@ it('acknowledges the draft only when a mounted confirmation action executes', fu
         ->call('callMountedAction')
         ->assertDispatched('page-editor-save-acknowledged', fn (string $event, array $params): bool => ($params['data']['name'] ?? null) === 'Confirmed draft');
 });
+
+it('refuses a record class that is not a pageable model', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+
+    Livewire::test(PageScratchDraftPanel::class, [
+        'pageId' => $page->getKey(),
+        'recordClass' => EditorScratchDraft::class,
+    ])->assertNotFound();
+});
+
+it('offers a page draft when the editor names the page class', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    saveEditorScratchDraft($page, test()->authenticatedUser(), app()->getLocale(), ['name' => 'Unsaved name']);
+
+    Livewire::test(PageScratchDraftPanel::class, [
+        'pageId' => $page->getKey(),
+        'recordClass' => Page::class,
+    ])->assertSee('Restore changes');
+});

@@ -8,6 +8,7 @@ use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\ListKit\ListKitTile;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Component;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
@@ -21,6 +22,11 @@ use Override;
  */
 final class ListKitStatsWidget extends StatsOverviewWidget
 {
+    /** On a phone the tiles become one compact row that scrolls sideways (capell-admin.css). */
+    public const string TILES_CLASS = 'capell-list-kit-tiles';
+
+    public const string TILE_CLASS = 'capell-list-kit-tile';
+
     /** @var class-string<resource&DeclaresListKit>|null */
     #[Locked]
     public ?string $resource = null;
@@ -33,6 +39,12 @@ final class ListKitStatsWidget extends StatsOverviewWidget
     public static function canView(): bool
     {
         return ListKit::showsStatistics();
+    }
+
+    #[Override]
+    public function getSectionContentComponent(): Component
+    {
+        return parent::getSectionContentComponent()->extraAttributes(['class' => self::TILES_CLASS]);
     }
 
     /** @return array<int, Stat> */
@@ -55,7 +67,8 @@ final class ListKitStatsWidget extends StatsOverviewWidget
             $stats[] = Stat::make($tile->getLabel(), number_format($value))
                 ->icon($tile->getIcon())
                 ->color($value > 0 ? $tile->getColor() : 'gray')
-                ->url(ListKit::listUrl($resource, $tile->getFilters()));
+                ->url(ListKit::listUrl($resource, $tile->getFilters()))
+                ->extraAttributes(['class' => self::TILE_CLASS]);
         }
 
         return $stats;

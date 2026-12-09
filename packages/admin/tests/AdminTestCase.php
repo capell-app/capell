@@ -136,8 +136,9 @@ class AdminTestCase extends AbstractTestCase
         // Shield's super_admin Gate::before bypass is normally registered by FilamentShieldPlugin.
         // Since AdminPanelProvider does not include that plugin, we register the bypass here so
         // permission checks in policies never throw PermissionDoesNotExist for super_admin users.
+        // A test of real permission records sets testing.super_admin_gate_bypass to false, as an app without the plugin runs.
         Gate::before(
-            fn (mixed $user, string $ability): ?bool => $user?->hasRole('super_admin') ? true : null,
+            fn (mixed $user, string $ability): ?bool => config('testing.super_admin_gate_bypass', true) !== false && $user?->hasRole('super_admin') ? true : null,
         );
     }
 

@@ -117,6 +117,7 @@ final class BuildAccessibilityReadinessReportAction implements BuildsReportSnaps
         return new ReportSnapshotData(
             key: 'core.accessibility_readiness',
             emptyState: __('capell-admin::reports.empty_state_accessibility_readiness'),
+            emptyDescription: __('capell-admin::reports.empty_checked_accessibility_readiness'),
             metrics: [
                 new ReportMetricData(__('capell-admin::reports.accessibility_metric_pages'), $pages->count()),
                 new ReportMetricData(__('capell-admin::reports.accessibility_metric_images'), $images->count()),

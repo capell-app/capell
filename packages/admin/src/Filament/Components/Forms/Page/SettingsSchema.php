@@ -116,6 +116,15 @@ class SettingsSchema
             ->label(__('capell-admin::form.page_template'));
     }
 
+    public static function orderField(): TextInput
+    {
+        return TextInput::make('order')
+            ->label(__('capell-admin::form.order'))
+            ->numeric()
+            ->minValue(0)
+            ->step(1);
+    }
+
     private static function parentField(
         Schema $schema,
         string|Closure $pageGroup = 'page',
@@ -147,14 +156,5 @@ class SettingsSchema
                 fn (BlueprintSelect $component): BlueprintSelect => $component->withCreateForm(),
                 fn (BlueprintSelect $component): BlueprintSelect => $component->withEditForm(),
             );
-    }
-
-    private static function orderField(): TextInput
-    {
-        return TextInput::make('order')
-            ->label(__('capell-admin::form.order'))
-            ->numeric()
-            ->minValue(0)
-            ->step(1);
     }
 }
