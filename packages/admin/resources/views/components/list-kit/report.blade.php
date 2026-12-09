@@ -5,6 +5,8 @@
     'findings' => [],
     'emptyState' => '',
     'emptyDescription' => '',
+    'emptyIcon' => 'heroicon-o-check-circle',
+    'emptyIconColor' => 'success',
     'generatedAt' => null,
 ])
 
@@ -133,8 +135,8 @@
     @endif
     @if ($findings === [])
         <x-filament::empty-state
-            icon="heroicon-o-check-circle"
-            icon-color="success"
+            :icon="$emptyIcon"
+            :icon-color="$emptyIconColor"
             :heading="$emptyState"
             :description="trim($emptyDescription . ' ' . ($generatedAt === null ? '' : __('capell-admin::reports.generated_at', ['time' => $generatedAt->diffForHumans()])))"
         />

@@ -52,6 +52,8 @@ final class BuildDemoInstallHealthReportAction implements BuildsReportSnapshot
                 key: self::REPORT_KEY,
                 emptyState: __('capell-admin::reports.empty_state_demo_install_not_installed'),
                 emptyDescription: __('capell-admin::reports.empty_checked_demo_install_not_installed'),
+                emptyIcon: 'heroicon-o-information-circle',
+                emptyIconColor: 'gray',
             );
         }
 

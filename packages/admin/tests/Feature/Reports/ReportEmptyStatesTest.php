@@ -2,8 +2,12 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Reports\BuildPackageReadinessReportAction;
+use Capell\Admin\Contracts\Reports\BuildsReportSnapshot;
 use Capell\Admin\Data\Reports\ReportMetricData;
+use Capell\Admin\Data\Reports\ReportSnapshotData;
 use Capell\Admin\Filament\Pages\Reports\AccessibilityReadinessReport;
+use Capell\Admin\Filament\Pages\Reports\PackageReadinessReport;
 use Capell\Admin\Filament\Pages\Reports\PublicRenderSafetyReport;
 use Capell\Admin\Filament\Pages\Reports\PublishingReadinessReport;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -36,4 +40,31 @@ it('shows the good news under the metric tiles when a report has metrics but no 
     expect($html)->toContain('Pages checked')
         ->and($html)->toContain('Nothing to fix')
         ->and($html)->toContain('Checked every page.');
+});
+
+it('says a package readiness report with nothing to fix is good news', function (): void {
+    // The action is final, so it cannot be mocked; the page resolves whatever the container holds for it.
+    app()->instance(BuildPackageReadinessReportAction::class, new class implements BuildsReportSnapshot
+    {
+        public function handle(): ReportSnapshotData
+        {
+            return new ReportSnapshotData(
+                key: 'core.package_readiness',
+                emptyState: __('capell-admin::reports.empty_state_package_readiness'),
+                emptyDescription: __('capell-admin::reports.empty_checked_package_readiness'),
+            );
+        }
+    });
+
+    Livewire::test(PackageReadinessReport::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::reports.empty_state_package_readiness'))
+        ->assertSee(__('capell-admin::reports.empty_checked_package_readiness'));
+});
+
+it('uses a neutral grey icon, not the green tick, when Capell is not installed', function (): void {
+    $html = Blade::render('<x-capell-admin::list-kit.report :findings="[]" empty-state="Not installed" empty-icon="heroicon-o-information-circle" empty-icon-color="gray" />');
+
+    expect($html)->toContain('Not installed')
+        ->and($html)->not->toContain('fi-color-success');
 });

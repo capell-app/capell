@@ -19,6 +19,8 @@ final class ReportSnapshotData extends Data
         public readonly string $key,
         public readonly string $emptyState,
         public readonly string $emptyDescription = '',
+        public readonly string $emptyIcon = 'heroicon-o-check-circle',
+        public readonly string $emptyIconColor = 'success',
         public readonly array $metrics = [],
         public readonly array $findings = [],
         ?CarbonImmutable $generatedAt = null,
