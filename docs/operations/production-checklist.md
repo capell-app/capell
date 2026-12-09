@@ -20,8 +20,8 @@ The full worker, Supervisor and crontab configuration is in [Going live](going-l
 | What          | How to check                                                                                                                                                                                | How to alert                                                                                                                                                                     |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Capell Doctor | `php artisan capell:doctor --json`. It exits non-zero when a check fails. Warnings leave it passing; list them with `php artisan capell:doctor --warnings`.                                 | Run it on a schedule or from your monitoring agent and alert on a non-zero exit. Also alert on any warning you treat as urgent, such as the scheduler one below.                 |
-| Scheduler     | Core records a scheduler heartbeat every five minutes. Doctor's `core.hosting.platform` check warns in production when the heartbeat is missing or older than 15 minutes.                   | Alert on that warning in the Doctor JSON. A stopped scheduler cannot report itself, so run the check from outside the scheduler (cron on another host or your monitoring agent). |
-| Queue worker  | `php artisan queue:monitor` for the queues you run, and the age of the oldest waiting job.                                                                                                  | Alert when a queue grows or its oldest job is older than a few minutes.                                                                                                          |
+| Scheduler     | Core records a scheduler heartbeat every five minutes. The Scheduler row in Site Health reads it: green with the last run when it is fresh, red in production when it is older than 15 minutes or missing after the first 15 minutes. Doctor's `core.hosting.platform` check warns on the same condition. | Alert on that warning in the Doctor JSON. A stopped scheduler cannot report itself, so run the check from outside the scheduler (cron on another host or your monitoring agent). |
+| Queue worker  | Doctor's `core.queue.worker` check (a warning, production only) and the Queue worker row in Site Health. Core's schedule sends a heartbeat job to each queue in `CAPELL_HEALTH_QUEUES` every five minutes, and a queue whose heartbeat has not been taken for 15 minutes is reported while the scheduler is running. On the database driver, jobs waiting more than 15 minutes are reported too. `php artisan queue:monitor` still shows queue length. | Alert on the `core.queue.worker` warning in the Doctor JSON. It cannot fire when the scheduler is stopped, so keep the Scheduler alert as well. |
 | Failed jobs   | `php artisan queue:failed`, or the `failed_jobs` row count grouped by job class.                                                                                                            | Alert on new rows. Clear a row only after fixing its cause; see [Failed jobs](deploy-and-cache-refresh.md#failed-jobs).                                                          |
 | Package cache | Doctor's `core.packages.cache-fresh` check (critical) and the Package cache row in Site Health. Laravel's `/up` answers 500 while the cache does not match the installed Composer packages. | Point an uptime monitor at `/up`; a 500 after a deploy means the package cache is stale.                                                                                         |
 | Backups       | `php artisan capell:backup:health --json`. It exits non-zero when storage is unavailable, there is no completed snapshot, the newest is stale, retention is short, or a checksum is wrong.  | Alert on a non-zero exit.                                                                                                                                                        |
@@ -35,13 +35,6 @@ The Frontend Optimizer status command registers only when the package is install
 ```bash
 php artisan capell:frontend-optimizer:status --json
 ```
-
-## Checks on the way
-
-Two checks are being added to Core, and this page will list them when they ship:
-
-- Site Health's scheduler row will read the same heartbeat as Doctor, instead of always showing amber.
-- A queue worker check will notice a worker that has stopped while the scheduler is still running.
 
 ## Related guides
 
