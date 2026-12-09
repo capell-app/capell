@@ -15,13 +15,10 @@ use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
-use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\ChildrenRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\SiblingsRelationManager;
-use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Filament\FilamentPanels;
@@ -224,36 +221,14 @@ it('enables Filament unsaved changes alerts for admin editing', function (): voi
     expect(FilamentPanels::get('admin')->hasUnsavedChangesAlerts())->toBeTrue();
 });
 
-it('keeps only the Sub-pages tab on the page editor, and only when the page has sub-pages', function (): void {
+it('offers Add sub-page in the empty Sub-pages table, opening the editor create action under this page', function (): void {
     $page = Page::factory()->createOne();
 
-    $component = Livewire::test(EditPage::class, [
-        'record' => $page->getRouteKey(),
-    ])->instance();
-
-    assert($component instanceof EditPage);
-
-    expect($component->getRelationManagers())
-        ->not->toContain(ActivityHistoryRelationManager::class)
-        ->not->toContain(EventSourcedHistoryRelationManager::class)
-        ->not->toContain(UrlsRelationManager::class)
-        ->not->toContain(SiblingsRelationManager::class)
-        ->not->toContain(ChildrenRelationManager::class);
-
-    Page::factory()->parent($page)->createOne();
-
-    $component = Livewire::test(EditPage::class, [
-        'record' => $page->getRouteKey(),
-    ])->instance();
-
-    assert($component instanceof EditPage);
-
-    expect(array_values(array_filter(
-        $component->getRelationManagers(),
-        static fn (mixed $relationManager): bool => $relationManager === ChildrenRelationManager::class,
-    )))->toHaveCount(1)
-        ->and(ChildrenRelationManager::getTitle($page, EditPage::class))->toBe(__('capell-admin::tab.children'))
-        ->and(__('capell-admin::tab.children'))->toBe('Sub-pages');
+    Livewire::test(ChildrenRelationManager::class, ['ownerRecord' => $page, 'pageClass' => EditPage::class])
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::generic.no_child_pages'))
+        ->assertSee(__('capell-admin::button.add_sub_page'))
+        ->assertSeeHtml("mountAction('create', { parent_id: " . $page->getKey() . ' })');
 });
 
 it('renders the typed Blocks page-body editor for a page-level content structure override', function (): void {
@@ -937,8 +912,7 @@ it('can edit database-backed page fields from the admin form', function (): void
                 ->and((int) $state['site_id'])->toBe($site->getKey())
                 ->and((int) $state['parent_id'])->toBe($parent->getKey())
                 ->and((int) $state['blueprint_id'])->toBe($type->getKey())
-                ->and((int) $state['layout_id'])->toBe($layout->getKey())
-                ->and($state['order'])->toBe(4.0);
+                ->and((int) $state['layout_id'])->toBe($layout->getKey());
 
             return [];
         })
@@ -947,7 +921,6 @@ it('can edit database-backed page fields from the admin form', function (): void
             'parent_id' => null,
             'blueprint_id' => $newType->getKey(),
             'layout_id' => $newLayout->getKey(),
-            'order' => 9,
         ])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -959,7 +932,8 @@ it('can edit database-backed page fields from the admin form', function (): void
         ->parent_id->toBeNull()
         ->blueprint_id->toBe($newType->getKey())
         ->layout_id->toBe($newLayout->getKey())
-        ->order->toBe(9)
+        // Page order is set where pages are listed; the editor keeps it.
+        ->order->toBe(4)
         // Hero settings saved earlier (by the hero package or an import) survive a save without it.
         ->meta->toMatchArray([
             'show_hero' => true,
@@ -2116,4 +2090,14 @@ it('shows the accessible page address and groups secondary actions under More', 
             ->and($action->getTooltip())->toBe(__($description))
             ->and($action->getModalDescription())->toBe(__($description));
     }
+});
+
+it('marks the page editor so its phone layout pins Save and the other header actions to the bottom', function (): void {
+    $page = Page::factory()->createOne();
+
+    $html = get(PageResource::getUrl('edit', ['record' => $page]))
+        ->assertSuccessful()
+        ->getContent();
+
+    expect(preg_match('/<div[^>]*class="[^"]*\bfi-page\b[^"]*\bcapell-page-editor\b/', (string) $html))->toBe(1);
 });

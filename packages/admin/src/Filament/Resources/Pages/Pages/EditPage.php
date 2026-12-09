@@ -90,6 +90,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\TextSize;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Contracts\Support\Htmlable;
@@ -139,10 +140,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private const string SLOT_PRIMARY = 'primary';
 
-    /** Left to right in the header: Save draft first, the primary button last. */
-    private const array SAVE_SLOT_ORDER = ['saveDraft', 'submitPageForReview', 'publish', 'save', 'restore'];
-
-    /** The first visible of these is the header's only coloured button. */
+    /**
+     * The first visible of these is the header's only coloured button, and the
+     * save buttons read left to right in this order, so it always comes first.
+     */
     private const array PRIMARY_PRIORITY = ['restore', 'save', 'publish', 'submitPageForReview', 'saveDraft'];
 
     public static bool $formActionsAreSticky = false;
@@ -224,22 +225,24 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Override]
     public function content(Schema $schema): Schema
     {
-        $components = [
-            $this->contentLockHeartbeatComponent(),
-        ];
-
-        $components = [
-            ...resolve(AdminZoneRegistry::class)->resolve(
-                AdminZone::PageEditContentBefore,
-                AdminZoneContextData::pageEdit($this, AdminZone::PageEditContentBefore),
-            ),
-            ...$components,
-        ];
+        // The lock and browser-draft notices usually render nothing, so they share
+        // a gapless group with what follows instead of taking a row of their own;
+        // a notice that shows keeps its own space below it.
+        $components = resolve(AdminZoneRegistry::class)->resolve(
+            AdminZone::PageEditContentBefore,
+            AdminZoneContextData::pageEdit($this, AdminZone::PageEditContentBefore),
+        );
 
         if ($this->hasCombinedRelationManagerTabsWithContent()) {
-            $components[] = $this->getRelationManagersContentComponent();
+            $components[] = Group::make([
+                $this->contentLockHeartbeatComponent(),
+                $this->getRelationManagersContentComponent(),
+            ])->key('page-editor-content')->gap(false);
         } else {
-            $components[] = $this->getFormContentComponent();
+            $components[] = Group::make([
+                $this->contentLockHeartbeatComponent(),
+                $this->getFormContentComponent(),
+            ])->key('page-editor-content')->gap(false);
             $components[] = $this->getRelationManagersContentComponent();
         }
 
@@ -274,6 +277,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             },
         );
     }
+
+    /**
+     * An alert raised elsewhere on the page, such as deleting the last web
+     * address, re-renders the editor so a header alerts widget that was left
+     * out for having nothing to show appears.
+     */
+    #[On('refresh-alerts')]
+    public function refreshHeaderAlerts(): void {}
 
     /**
      * @param  array<int, string>  $urls
@@ -585,6 +596,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return PageReviewGuard::requiresReview($this->currentUser(), $this->record);
     }
 
+    /**
+     * Hooks the page editor's phone layout in capell-admin.css, which pins the header actions to
+     * the bottom of the screen.
+     *
+     * @return array<string>
+     */
+    #[Override]
+    public function getPageClasses(): array
+    {
+        return [...parent::getPageClasses(), 'capell-page-editor'];
+    }
+
     #[Override]
     public function getFormActionsContentComponent(): Component
     {
@@ -599,8 +622,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     /**
      * The page editor header is fixed, whatever packages contribute or a
-     * subclass appends: Preview, AI Assistant, More, then Save draft and the
-     * single primary button. Anything Core does not place goes under More, so
+     * subclass appends: the single primary button and Save draft, then Preview,
+     * AI Assistant and More. Anything Core does not place goes under More, so
      * a new package cannot add another top-level or coloured button.
      */
     #[Override]
@@ -936,9 +959,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * The one header layout: Preview, AI Assistant, More, then the save slot
-     * (Save draft beside the primary button). Within the save slot, the first
-     * visible action in {@see PRIMARY_PRIORITY} order is the only coloured one.
+     * The one header layout: the save slot first (the primary button, then
+     * Save draft), then Preview, AI Assistant and More last. Within the save
+     * slot, the first visible action in {@see PRIMARY_PRIORITY} order is the
+     * only coloured one.
      *
      * @param  array<Action|ActionGroup>  $actions
      * @return list<Action|ActionGroup>
@@ -972,9 +996,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $saveSlot = collect($slots[self::SLOT_PRIMARY] ?? [])
             ->filter(fn (Action|ActionGroup $action): bool => $action instanceof Action)
-            ->sortBy(fn (Action $action): int => in_array($action->getName(), self::SAVE_SLOT_ORDER, true)
-                ? (int) array_search($action->getName(), self::SAVE_SLOT_ORDER, true)
-                : count(self::SAVE_SLOT_ORDER))
+            ->sortBy(fn (Action $action): int => in_array($action->getName(), self::PRIMARY_PRIORITY, true)
+                ? (int) array_search($action->getName(), self::PRIMARY_PRIORITY, true)
+                : count(self::PRIMARY_PRIORITY))
             ->values();
 
         foreach ($saveSlot as $action) {
@@ -989,6 +1013,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         ]));
 
         return [
+            ...$saveSlot->all(),
             ...$slots[self::SLOT_PREVIEW],
             ...$slots[self::SLOT_ASSISTANT] ?? [],
             ActionGroup::make(array_map(
@@ -1000,7 +1025,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 ->button()
                 ->color('gray')
                 ->dropdownPlacement('bottom-end'),
-            ...$saveSlot->all(),
         ];
     }
 
@@ -1146,12 +1170,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             AdminZoneContextData::pageEdit($this, AdminZone::PageEditHeaderWidgets),
         );
 
-        return [
+        $widgets = [
             ...$stableWidgets,
             ...collect(app()->tagged(PageEditExtender::TAG))
                 ->flatMap(fn (PageEditExtender $extender): array => $extender->getHeaderWidgets())
                 ->all(),
         ];
+
+        // Each header widget takes a row of the grid even when it renders
+        // nothing, so a widget that can tell it has nothing for this page is
+        // left out, and with none left the page has no gap above the form.
+        return array_values(array_filter(
+            $widgets,
+            $this->headerWidgetShowsForRecord(...),
+        ));
     }
 
     #[Override]
@@ -1182,6 +1214,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return new HtmlString($label . e($model->name));
+    }
+
+    private function headerWidgetShowsForRecord(mixed $widget): bool
+    {
+        $class = $widget instanceof WidgetConfiguration ? $widget->widget : $widget;
+
+        if (! is_string($class) || ! method_exists($class, 'showsForRecord')) {
+            return true;
+        }
+
+        return (bool) $class::showsForRecord($this->getRecord());
     }
 
     private function saveScratchDraft(): void

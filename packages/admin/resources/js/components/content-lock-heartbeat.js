@@ -553,9 +553,17 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         async withDraftLock(callback) {
+            // Browsers offer Web Locks only on HTTPS and localhost. On a plain
+            // HTTP admin, such as a local .test host, the draft is still kept:
+            // the write runs straight away, as one tab's storage calls never
+            // interleave, and only the cross-tab ordering is lost.
             if (!window.navigator?.locks?.request) {
-                this.localDraftUnavailable = true
-                return false
+                try {
+                    return await callback()
+                } catch {
+                    this.localDraftUnavailable = true
+                    return false
+                }
             }
             try {
                 return await window.navigator.locks.request(
@@ -590,13 +598,22 @@ export default function capellContentLockHeartbeat(config) {
                             version: this.localDraftVersion,
                             data,
                             savedAt: Date.now(),
-                            revision: window.crypto.randomUUID(),
+                            revision: this.draftRevision(),
                         }),
                     )
                 }
                 this.lastDurableDataHash = this.dataHash(data)
                 return true
             })
+        },
+
+        // crypto.randomUUID needs HTTPS or localhost; a plain HTTP admin gets
+        // a revision from the clock and Math.random, which only has to differ
+        // between this tab's own saves.
+        draftRevision() {
+            if (typeof window.crypto?.randomUUID === 'function')
+                return window.crypto.randomUUID()
+            return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
         },
 
         currentDraftKey() {
@@ -880,7 +897,7 @@ export default function capellContentLockHeartbeat(config) {
                 return
 
             try {
-                const revision = window.crypto.randomUUID()
+                const revision = this.draftRevision()
                 const key = `${this.localDraftStorageKey}:emergency:${revision}`
                 if (storage.getItem(key) !== null) {
                     this.localDraftUnavailable = true

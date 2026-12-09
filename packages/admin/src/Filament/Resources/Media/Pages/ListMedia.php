@@ -15,6 +15,7 @@ use Capell\Admin\Filament\Components\Forms\FileUpload;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\RemembersTableLayout;
 use Capell\Admin\Filament\Contracts\HasTableLayoutPreference;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
@@ -33,6 +34,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
+use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -58,6 +60,12 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
         $resource = AdminSurfaceLookup::resource(ResourceEnum::Media);
 
         return $resource;
+    }
+
+    #[Override]
+    public function getHeaderWidgetsColumns(): int|array
+    {
+        return 1;
     }
 
     /** @return array<int, mixed> */
@@ -183,6 +191,13 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                 })
                 ->action(fn (): null => $this->retryUploadFiles()),
         ];
+    }
+
+    /** @return list<WidgetConfiguration> */
+    #[Override]
+    protected function getHeaderWidgets(): array
+    {
+        return ListKit::headerWidgets(static::getResource());
     }
 
     protected function tableLayoutPreferenceKey(): string

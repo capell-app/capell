@@ -15,9 +15,11 @@ use Capell\Admin\Filament\Components\Tables\Columns\IdentifierColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\StatusIconColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
+use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Blueprints\Actions\EditPropertyRulesAction;
 use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Blueprints\BlueprintSubjectOptions;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\PageTypeData;
 use Capell\Core\Facades\CapellCore;
@@ -31,6 +33,7 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,7 +47,7 @@ class BlueprintsTable implements TableConfigurator
 {
     public static function configure(Table $table): Table
     {
-        return $table
+        return ListKit::collapsibleFilters($table)
             ->modifyQueryUsing(function (Builder $query): Builder {
                 $grammar = $query->getQuery()->getGrammar();
                 $sql = '(CASE';
@@ -83,7 +86,10 @@ class BlueprintsTable implements TableConfigurator
 
                 return $query;
             })
-            ->defaultSort('type')
+            // The default blueprint of each kind comes first, then the list is in type order.
+            ->defaultSort(fn (Builder $query): Builder => $query
+                ->orderByDesc(TableName::resolve('blueprints') . '.default')
+                ->orderBy(TableName::resolve('blueprints') . '.type'))
             ->columns(static::getTableColumns())
             ->recordActions([
                 EditAction::make()
@@ -128,6 +134,14 @@ class BlueprintsTable implements TableConfigurator
                     ->color('gray'),
             ])
             ->filters([
+                SelectFilter::make('type')
+                    ->label(__('capell-admin::table.type'))
+                    ->options(fn (): array => collect(array_keys(Blueprint::getTypes()))
+                        ->mapWithKeys(static fn (string|int $type): array => [(string) $type => BlueprintSubjectOptions::label((string) $type)])
+                        ->all())
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                        ? $query->where(TableName::resolve('blueprints') . '.type', $data['value'])
+                        : $query),
                 TrashedFilter::make(),
             ])
             ->toolbarActions([
@@ -187,7 +201,6 @@ class BlueprintsTable implements TableConfigurator
             TextColumn::make('type')
                 ->label(__('capell-admin::table.type'))
                 ->state(fn (Blueprint $record): string => self::recordTypeName($record))
-                ->hidden(fn (ManageBlueprints $livewire): bool => $livewire->activeTab !== 'all')
                 ->weight(FontWeight::SemiBold)
                 ->searchable()
                 ->sortable()

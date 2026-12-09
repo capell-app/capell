@@ -9,20 +9,25 @@ use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredForm;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\Concerns\HasNavigationBadge;
+use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
+use Capell\Admin\Filament\ListKit\ListKitChart;
+use Capell\Admin\Filament\ListKit\ListKitTile;
 use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Filament\Resources\Blueprints\Schemas\BlueprintForm;
 use Capell\Admin\Filament\Resources\Blueprints\Tables\BlueprintsTable;
+use Capell\Admin\Support\Blueprints\BlueprintSubjectOptions;
 use Capell\Admin\Support\Search\AppliesNameSearchRelevance;
 use Capell\Core\Models\Blueprint;
 use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Override;
 use UnitEnum;
 
-class BlueprintResource extends Resource
+class BlueprintResource extends Resource implements DeclaresListKit
 {
     use AppliesNameSearchRelevance;
     use HasConfiguredForm;
@@ -52,6 +57,45 @@ class BlueprintResource extends Resource
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ]);
+    }
+
+    /**
+     * The blueprints the list shows by default: the ones that have not been deleted.
+     *
+     * @return Builder<Model>
+     */
+    #[Override]
+    public static function listKitQuery(): Builder
+    {
+        return static::getEloquentQuery()
+            ->setEagerLoads([])
+            ->whereNull((new Blueprint)->qualifyColumn('deleted_at'));
+    }
+
+    /**
+     * One tile per kind of record a blueprint describes, with the number of blueprints for it.
+     * A kind whose owning package has been removed keeps its tile, named as unavailable.
+     */
+    #[Override]
+    public static function listKitTiles(): array
+    {
+        $tiles = [];
+
+        foreach (array_keys(Blueprint::getTypes()) as $type) {
+            $tiles[] = ListKitTile::make('type-' . $type)
+                ->label(BlueprintSubjectOptions::label((string) $type))
+                ->icon('heroicon-o-squares-2x2')
+                ->query(static fn (Builder $query): Builder => $query->where((new Blueprint)->qualifyColumn('type'), (string) $type))
+                ->filters(['type' => ['value' => (string) $type]]);
+        }
+
+        return $tiles;
+    }
+
+    #[Override]
+    public static function listKitChart(): ?ListKitChart
+    {
+        return null;
     }
 
     #[Override]

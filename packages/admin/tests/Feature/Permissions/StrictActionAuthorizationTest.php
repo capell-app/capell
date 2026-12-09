@@ -88,11 +88,13 @@ it('renders record edit actions using the existing update policy under strict mo
     $viewPermission = $subject === 'Role' ? 'view_any_role' : 'ViewAny:' . $subject;
     $actor->givePermissionTo(Permission::findOrCreate($viewPermission, 'web'));
     test()->actingAs($actor);
+    // A Role row opens its edit page through the Update permissions action; the row click is the other way in.
+    $editAction = $subject === 'Role' ? 'updatePermissions' : 'edit';
 
     Livewire::test($list)
         ->assertSuccessful()
         ->assertCanSeeTableRecords([$record])
-        ->assertTableActionHidden('edit', $record);
+        ->assertTableActionHidden($editAction, $record);
 
     $updatePermission = $subject === 'Role' ? 'update_role' : 'Update:' . $subject;
     $actor->givePermissionTo(Permission::findOrCreate($updatePermission, 'web'));
@@ -100,7 +102,7 @@ it('renders record edit actions using the existing update policy under strict mo
     Livewire::test($list)
         ->assertSuccessful()
         ->assertCanSeeTableRecords([$record])
-        ->assertTableActionVisible('edit', $record);
+        ->assertTableActionVisible($editAction, $record);
 })->with([
     ['User', ListUsers::class],
     ['Role', ListRoles::class],

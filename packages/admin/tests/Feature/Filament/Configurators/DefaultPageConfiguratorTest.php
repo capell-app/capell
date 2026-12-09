@@ -9,7 +9,10 @@ use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
 use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\ImageSourcePicker;
 use Capell\Admin\Filament\Components\Forms\Page\BlueprintSelect;
+use Capell\Admin\Filament\Components\Forms\Page\NameInput;
 use Capell\Admin\Filament\Components\Forms\Page\ParentSelect;
+use Capell\Admin\Filament\Components\Forms\Page\SiteSelect;
+use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
@@ -41,7 +44,7 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $this->assertCount(0, $tabs, 'DefaultPageConfigurator should not add tabs without tagged extenders');
     }
 
-    public function test_results_page_configurator_adds_only_the_seo_settings_tab_without_extenders(): void
+    public function test_results_page_configurator_adds_no_tabs_of_its_own_without_extenders(): void
     {
         $schema = Schema::make();
         $schema = $schema->model(Page::class);
@@ -49,9 +52,9 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $configuratorClass = new ResultsPageConfigurator;
         $tabs = $this->callGetTabs($configuratorClass, $schema);
 
-        // Every page type keeps its web addresses, which live in the SEO settings tab.
-        $this->assertCount(1, $tabs);
-        $this->assertSame(__('capell-admin::tab.seo_settings'), $tabs[0]->getLabel());
+        // The SEO settings tab, with the web addresses, is added below the content
+        // for every page type, as on the default editor.
+        $this->assertCount(0, $tabs);
     }
 
     public function test_page_configurator_extender_can_contribute_navigation_tab(): void
@@ -112,10 +115,11 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
         $sidebar = $layout->getSidebarSchema();
         $sidebarHeadings = $this->schemaComponentHeadings($sidebar);
 
-        // Hero and page settings now live in the main column tabs, not in collapsibles.
+        // The page's content comes first, and the tabs sit below it.
         $this->assertNotContains('Hero settings', [...$mainHeadings, ...$sidebarHeadings]);
         $this->assertNotContains('Page configuration', [...$mainHeadings, ...$sidebarHeadings]);
-        $this->assertInstanceOf(Tabs::class, $layout->getMainSchema()[0] ?? null);
+        $this->assertInstanceOf(TranslationsRepeater::class, $layout->getMainSchema()[0] ?? null);
+        $this->assertInstanceOf(Tabs::class, $layout->getMainSchema()[1] ?? null);
 
         // The WordPress-style publish panel is pinned to the very top of the sidebar.
         $this->assertInstanceOf(Livewire::class, $sidebar[0] ?? null);
@@ -126,10 +130,12 @@ final class DefaultPageConfiguratorTest extends AdminTestCase
 
         $contextComponents = ReadsRawSchemaComponents::childComponents($contextSection);
 
-        $this->assertCount(3, $contextComponents);
-        $this->assertInstanceOf(ParentSelect::class, $contextComponents[0]);
-        $this->assertInstanceOf(BlueprintSelect::class, $contextComponents[1]);
-        $this->assertInstanceOf(ImageSourcePicker::class, $contextComponents[2]);
+        $this->assertCount(5, $contextComponents);
+        $this->assertInstanceOf(NameInput::class, $contextComponents[0]);
+        $this->assertInstanceOf(ParentSelect::class, $contextComponents[1]);
+        $this->assertInstanceOf(BlueprintSelect::class, $contextComponents[2]);
+        $this->assertInstanceOf(SiteSelect::class, $contextComponents[3]);
+        $this->assertInstanceOf(ImageSourcePicker::class, $contextComponents[4]);
         $this->assertCount(3, $sidebar, 'Only the publish panel, essentials and draft panel belong in the sidebar.');
     }
 

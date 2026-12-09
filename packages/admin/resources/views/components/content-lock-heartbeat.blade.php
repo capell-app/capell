@@ -35,6 +35,7 @@
     x-on:page-editor-save-acknowledged.window="if (Number($event.detail.pageId) === {{ $config['pageId'] }}) markEditorSaved($event.detail.data)"
     x-on:page-scratch-context-changed.window="if (Number($event.detail.pageId) === {{ $config['pageId'] }}) changeDraftSession($event.detail.context)"
     data-capell-content-lock-heartbeat
+    x-bind:class="{ 'mb-8': localDraftChanged || localDraftUnavailable || localDraftAvailable || readOnly }"
     class="flex flex-col gap-3"
 >
     <p x-cloak x-show="localDraftChanged" role="status" class="text-sm text-warning-600" x-text="localDraftChangedMessage"></p>

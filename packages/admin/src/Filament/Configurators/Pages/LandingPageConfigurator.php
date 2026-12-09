@@ -5,17 +5,13 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Configurators\Pages;
 
 use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
-use Capell\Admin\Filament\Components\Forms\CollapsibleTabs;
-use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
 use Capell\Admin\Filament\Components\Forms\Page\SettingsSchema;
 use Capell\Admin\Filament\Components\Forms\Page\TitleWithSlugInput;
-use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Components\Forms\PublishDatesGrid;
 use Capell\Admin\Filament\Components\Forms\PublishSchema;
-use Capell\Admin\Filament\Components\Forms\RepeaterTabs;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -54,28 +50,6 @@ class LandingPageConfigurator extends DefaultPageConfigurator
     }
 
     #[Override]
-    protected function getEditFormSchema(Schema $schema): array
-    {
-        return [
-            FixedWidthSidebar::make()
-                ->mainSchema([
-                    $this->getTranslationFormSchema($schema),
-                ])
-                ->sidebarSchema([
-                    $this->publishPanel($schema),
-                    Section::make()
-                        ->gridContainer()
-                        ->columns(['@md' => 2])
-                        ->schema(SettingsSchema::make($schema)),
-                    $this->featuredImageField(),
-                ]),
-            CollapsibleTabs::make()
-                ->columnSpanFull()
-                ->tabs($this->getTabs($schema)),
-        ];
-    }
-
-    #[Override]
     protected function getEditOptionFormSchema(Schema $schema): array
     {
         return [
@@ -98,29 +72,25 @@ class LandingPageConfigurator extends DefaultPageConfigurator
         ];
     }
 
+    /**
+     * A landing page has no summary, label or link text; its search fields
+     * open the SEO settings tab, as on any page.
+     */
     #[Override]
-    protected function getTranslationFormSchema(Schema $schema): RepeaterTabs
+    protected function translationComponentGroups(Schema $schema): array
     {
-        $components = [
+        $content = [
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::BeforeTitle),
             TitleWithSlugInput::makeForContext($schema, $this->context),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterTitle),
             $this->getContentEditor($schema),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterContentEditor),
+        ];
+
+        return $this->splitTranslationComponents($schema, $content, [
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::BeforeSearchMeta),
             ...$this->getSearchMetaComponents(),
             ...$this->resolveTranslationHookComponents($schema, PageTranslationSchemaHookEnum::AfterSearchMeta),
-        ];
-
-        return TranslationsRepeater::make('translations')
-            ->columnSpanFull()
-            ->schema($components)
-            ->contained(fn (string $operation): bool => in_array($operation, ['create', 'edit'], true));
-    }
-
-    #[Override]
-    protected function getTabs(Schema $schema): array
-    {
-        return $this->withWebAddressTab($schema, $this->resolvePageTabs($schema, []));
+        ]);
     }
 }
