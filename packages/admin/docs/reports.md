@@ -2,7 +2,7 @@
 
 ![Capell Admin Reports screenshot](./images/screenshots/site-health-page.png)
 
-Capell Admin exposes reports as individual Filament pages registered through a report registry. Reports are navigation items under the existing `Reports` group; they are not a permissions system.
+Capell Admin exposes reports as individual Filament pages registered through a report registry. The sidebar has one `Reports` item, under Settings, which opens a page listing each report the signed-in person may open; individual reports do not take sidebar items. Reports are not a permissions system.
 
 Core reports ship incrementally. Some reports still return empty-state snapshots, while Publishing Readiness now returns page-level metrics and findings. Report Actions are the right place for query work. Keep the Filament page thin: it should render filters, tables, summary metrics, and explicit remediation actions, not perform the database work itself.
 
@@ -207,4 +207,4 @@ Keep report data work in an Action or query object. The Filament page should com
 ]
 ```
 
-Missing report keys default to the report definition's `defaultEnabled` value. This setting only hides navigation items for a role. Direct URL access remains controlled by Filament Shield permissions, policies, and the report page's own access rules.
+Missing report keys default to the report definition's `defaultEnabled` value. This setting only takes a report off the Reports page for a role. Direct URL access remains controlled by Filament Shield permissions, policies, and the report page's own access rules.

@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Dashboard\CanViewWorkFirstAnalyticsAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Contracts\Dashboard\DashboardAudienceWidget;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Carbon\CarbonImmutable;
 use Filament\Support\RawJs;
@@ -23,6 +24,7 @@ use Override;
 class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetContract, DashboardAudienceWidget
 {
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     /** Set by the work-first dashboard, where the chart can take a full row and is kept to a readable height. */
     #[Locked]

@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Data\AdminZoneContributionData;
 use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
+use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -14,10 +16,13 @@ use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PublishingHealthWidget;
+use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Livewire\Livewire;
 use Sinnbeck\DomAssertions\Support\DomParser;
 
@@ -224,4 +229,47 @@ it('leaves publishing health out of a new dashboard but keeps it on offer in Edi
 
     expect($ordered)->not->toContain(PublishingHealthWidget::class)
         ->and($offered)->toContain(PublishingHealthWidget::class);
+});
+
+it('keeps Edit dashboard, the reports and package actions in one More actions menu instead of header buttons', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
+    resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
+        zone: AdminZone::DashboardMoreActions,
+        key: 'tests.dashboard.more-action',
+        resolver: static fn (): array => [Action::make('contributedTour')->label('Contributed tour')],
+    ));
+
+    $component = Livewire::test(CapellDashboard::class)
+        ->assertActionVisible('editWorkFirstLayout')
+        ->assertActionVisible('siteHealth')
+        ->assertActionVisible('contributedTour')
+        ->assertSee(__('capell-admin::list_kit.more_actions'));
+    $header = array_values($component->instance()->getCachedHeaderActions());
+
+    expect($header)->toHaveCount(1)
+        ->and($header[0])->toBeInstanceOf(ActionGroup::class)
+        ->and(array_keys($header[0]->getFlatActions()))->toContain('editWorkFirstLayout', 'siteHealth', 'contributedTour');
+});
+
+it('keeps a personal dashboard order saved before the More actions menu moved Edit dashboard', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.enabled', true);
+    $user = test()->authenticatedUser();
+    // The default order puts Personal drafts before Page views; the saved order reverses them.
+    $saved = [PageViewsWidget::class, PersonalDraftsWidget::class];
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($user, true, $saved, [], []);
+
+    $component = Livewire::test(CapellDashboard::class);
+    $dashboard = $component->instance();
+    $classes = array_map(
+        static fn (mixed $widget): string => is_string($widget) ? $widget : $widget->widget,
+        new ReflectionMethod(CapellDashboard::class, 'workFirstOrderedWidgets')->invoke($dashboard, $dashboard->getWidgets()),
+    );
+    $editor = array_column($component->mountAction('editWorkFirstLayout')->get('mountedActions.0.data')['widgets'], 'key');
+
+    expect(array_values(array_intersect($classes, $saved)))->toBe($saved)
+        ->and(array_values(array_intersect($editor, $saved)))->toBe($saved);
 });

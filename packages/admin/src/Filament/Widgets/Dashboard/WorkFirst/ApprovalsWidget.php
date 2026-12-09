@@ -9,6 +9,7 @@ use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Data\Dashboard\DashboardApprovalItemData;
 use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
 use Filament\Widgets\Widget;
@@ -21,6 +22,7 @@ final class ApprovalsWidget extends Widget implements CapellFilamentWidgetContra
 {
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
     use HasPersonalDashboardSize;
 
     /** @var list<string> */

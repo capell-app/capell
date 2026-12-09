@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard\WorkFirst;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Data\Dashboard\DashboardAttentionItemData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Filament\Widgets\Widget;
@@ -17,6 +18,7 @@ final class UrgentSummaryWidget extends Widget implements CapellFilamentWidgetCo
 {
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     protected static string $workFirstSettingsKey = 'urgent_summary';
 

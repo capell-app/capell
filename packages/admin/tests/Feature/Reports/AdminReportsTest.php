@@ -67,23 +67,26 @@ it('registers installed core report metadata and page classes', function (): voi
         ->and(array_values(array_intersect($adminSurfaces->widgets(), $coreWidgets)))->toBe($coreWidgets);
 });
 
-it('loads report visibility controls grouped by role in admin settings', function (): void {
+it('shows report visibility as one report-by-role matrix in admin settings', function (): void {
     test()->actingAsAdmin();
     test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
 
-    $state = Livewire::test(SettingsPage::class)
-        ->assertSuccessful()
-        ->assertSee(__('capell-admin::reports.roles_helper'))
-        ->assertSee(__('capell-admin::reports.reports_helper'))
-        ->get('data.admin.report_visibility');
+    $roleNames = array_column(BuildReportVisibilityFormStateAction::roles(), 'name');
 
-    expect($state)->toBeArray()
-        ->and(collect($state)->pluck('role_name')->all())->toContain('editor')
-        ->and(collect($state)->flatMap(fn (array $role): array => $role['reports'])->pluck('report_key')->all())
-        ->toContain('core.public_render_safety');
+    $component = Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSee('Public render safety')
+        ->assertSee('Editor');
+
+    $state = $component->get('data.admin.report_visibility');
+    $publicRenderSafety = collect($state)->firstWhere('report_key', 'core.public_render_safety');
+
+    expect($roleNames)->toContain('editor')
+        ->and($publicRenderSafety)->not->toBeNull()
+        ->and($publicRenderSafety['roles'])->toHaveCount(count($roleNames));
 });
 
-it('builds report visibility form state with role labels and persisted defaults', function (): void {
+it('builds one matrix row per report with a box per role from persisted settings', function (): void {
     Role::findOrCreate('content_admin', 'web');
 
     $settings = AdminSettings::instance();
@@ -93,69 +96,52 @@ it('builds report visibility form state with role labels and persisted defaults'
         ],
     ];
 
-    $state = BuildReportVisibilityFormStateAction::run($settings);
-    $contentAdminState = collect($state)->firstWhere('role_name', 'content_admin');
-    $publicRenderSafetyReport = collect($contentAdminState['reports'] ?? [])
-        ->firstWhere('report_key', 'core.public_render_safety');
+    $roles = BuildReportVisibilityFormStateAction::roles();
+    $contentAdminIndex = array_search('content_admin', array_column($roles, 'name'), true);
+    $editorIndex = array_search('editor', array_column($roles, 'name'), true);
+    throw_if($contentAdminIndex === false || $editorIndex === false, RuntimeException::class, 'Expected both roles to exist.');
 
-    expect($contentAdminState)->not->toBeNull()
-        ->and($contentAdminState['role_label'])->toBe('Content Admin')
-        ->and($publicRenderSafetyReport)->not->toBeNull()
-        ->and($publicRenderSafetyReport['report_label'])->toBe('Public render safety')
-        ->and($publicRenderSafetyReport['report_description'])->toBe(__('capell-admin::reports.public_render_safety_description'))
-        ->and($publicRenderSafetyReport['enabled'])->toBeFalse();
+    $state = BuildReportVisibilityFormStateAction::run($settings);
+    $publicRenderSafety = collect($state)->firstWhere('report_key', 'core.public_render_safety');
+
+    expect($roles[$contentAdminIndex]['label'])->toBe('Content Admin')
+        ->and($publicRenderSafety)->not->toBeNull()
+        ->and($publicRenderSafety['report_label'])->toBe('Public render safety')
+        ->and($publicRenderSafety['report_description'])->toBe(__('capell-admin::reports.public_render_safety_description'))
+        ->and($publicRenderSafety['roles'][$contentAdminIndex])->toBeFalse()
+        ->and($publicRenderSafety['roles'][$editorIndex])->toBeTrue();
 });
 
-it('normalizes report visibility settings defensively', function (): void {
+it('normalizes the report-by-role matrix defensively', function (): void {
     $settings = NormalizeReportVisibilitySettingsAction::run([
-        [
-            'role_name' => 'editor',
-            'reports' => [
-                ['report_key' => 'core.public_render_safety', 'enabled' => false],
-                ['report_key' => 'core.package_readiness'],
-                ['report_key' => 'missing.report', 'enabled' => true],
-                ['report_key' => '', 'enabled' => true],
-                'not-a-report-row',
-            ],
-        ],
-        [
-            'role_name' => '',
-            'reports' => [
-                ['report_key' => 'core.publishing_readiness', 'enabled' => true],
-            ],
-        ],
-        [
-            'role_name' => 123,
-            'reports' => [
-                ['report_key' => 'core.demo_install_health', 'enabled' => true],
-            ],
-        ],
-        [
-            'role_name' => 'super_admin',
-            'reports' => [
-                ['report_key' => 'core.publishing_readiness', 'enabled' => true],
-            ],
-        ],
-        [
-            'role_name' => 'viewer',
-            'reports' => 'not-a-report-list',
-        ],
-    ]);
+        ['report_key' => 'core.public_render_safety', 'roles' => [0 => false, 1 => true]],
+        ['report_key' => 'core.package_readiness', 'roles' => [1 => true]],
+        ['report_key' => 'missing.report', 'roles' => [0 => true, 1 => true]],
+        ['report_key' => '', 'roles' => [0 => true]],
+        ['report_key' => 'core.publishing_readiness', 'roles' => 'not-a-role-list'],
+        'not-a-report-row',
+    ], ['editor', 'super_admin']);
 
     expect($settings)->toBe([
         'editor' => [
             'core.public_render_safety' => false,
             'core.package_readiness' => false,
+            'core.publishing_readiness' => false,
         ],
         'super_admin' => [
-            'core.publishing_readiness' => true,
+            'core.public_render_safety' => true,
+            'core.package_readiness' => true,
+            'core.publishing_readiness' => false,
         ],
     ]);
 });
 
-it('saves role scoped report visibility settings using stable report keys', function (): void {
+it('saves a report unticked for one role from the matrix using stable report keys', function (): void {
     test()->actingAsAdmin();
     test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $roleNames = array_column(BuildReportVisibilityFormStateAction::roles(), 'name');
+    $editorIndex = array_search('editor', $roleNames, true);
 
     $component = Livewire::test(SettingsPage::class)
         ->assertSuccessful();
@@ -163,17 +149,9 @@ it('saves role scoped report visibility settings using stable report keys', func
     $state = $component->get('data.admin.report_visibility');
     expect($state)->toBeArray();
 
-    foreach ($state as $roleIndex => $roleState) {
-        if (($roleState['role_name'] ?? null) !== 'editor') {
-            continue;
-        }
-
-        foreach ($roleState['reports'] as $reportIndex => $reportState) {
-            if (($reportState['report_key'] ?? null) !== 'core.public_render_safety') {
-                continue;
-            }
-
-            $state[$roleIndex]['reports'][$reportIndex]['enabled'] = false;
+    foreach ($state as $rowIndex => $row) {
+        if (($row['report_key'] ?? null) === 'core.public_render_safety') {
+            $state[$rowIndex]['roles'][$editorIndex] = false;
         }
     }
 
@@ -186,32 +164,33 @@ it('saves role scoped report visibility settings using stable report keys', func
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect(decodedSettingPayload('admin', 'enabled_reports_by_role'))->toEqual([
-        'editor' => [
-            'core.accessibility_readiness' => true,
-            'core.publishing_readiness' => true,
-            'core.demo_install_health' => true,
-            'core.package_readiness' => true,
-            'core.public_render_safety' => false,
-        ],
-        'super_admin' => [
-            'core.accessibility_readiness' => true,
-            'core.publishing_readiness' => true,
-            'core.demo_install_health' => true,
-            'core.package_readiness' => true,
-            'core.public_render_safety' => true,
-        ],
-    ]);
+    $saved = decodedSettingPayload('admin', 'enabled_reports_by_role');
+
+    expect($saved['editor'])->toEqual([
+        'core.accessibility_readiness' => true,
+        'core.publishing_readiness' => true,
+        'core.demo_install_health' => true,
+        'core.package_readiness' => true,
+        'core.public_render_safety' => false,
+    ])
+        ->and($saved['super_admin']['core.public_render_safety'])->toBeTrue();
+
+    // Reopening the page shows the saved matrix: the editor's box for that report stays unticked.
+    $reopened = collect(Livewire::test(SettingsPage::class)->get('data.admin.report_visibility'))
+        ->firstWhere('report_key', 'core.public_render_safety');
+
+    expect($reopened['roles'][$editorIndex])->toBeFalse();
 });
 
-it('shows reports in navigation by default for eligible users', function (): void {
+it('lists reports on the Reports page by default for eligible users', function (): void {
     test()->actingAsRole('editor');
     test()->authenticatedUser()->givePermissionTo('View:PublicRenderSafetyReport');
 
-    expect(PublicRenderSafetyReport::shouldRegisterNavigation())->toBeTrue();
+    expect(PublicRenderSafetyReport::isListedForCurrentUser())->toBeTrue()
+        ->and(PublicRenderSafetyReport::shouldRegisterNavigation())->toBeFalse();
 });
 
-it('hides a disabled role report from navigation without blocking direct access', function (): void {
+it('leaves a disabled role report off the Reports page without blocking direct access', function (): void {
     $settings = AdminSettings::instance();
     $settings->enabled_reports_by_role = [
         'editor' => [
@@ -223,7 +202,7 @@ it('hides a disabled role report from navigation without blocking direct access'
     test()->actingAsRole('editor');
     test()->authenticatedUser()->givePermissionTo('View:PublicRenderSafetyReport');
 
-    expect(PublicRenderSafetyReport::shouldRegisterNavigation())->toBeFalse()
+    expect(PublicRenderSafetyReport::isListedForCurrentUser())->toBeFalse()
         ->and(PublicRenderSafetyReport::canAccess())->toBeTrue();
 });
 
@@ -299,7 +278,7 @@ it('lets an extension bridge register a custom report page for settings and navi
 
     expect(CapellAdmin::getReport('test.custom_report')?->pageClass)->toBe(CustomReportPageForRegistry::class)
         ->and(CapellAdmin::getAdminSurfaceRegistry()->pages())->toContain(CustomReportPageForRegistry::class)
-        ->and(collect($settingsState)->flatMap(fn (array $role): array => $role['reports'])->pluck('report_key')->all())
+        ->and(collect($settingsState)->pluck('report_key')->all())
         ->toContain('test.custom_report');
 });
 

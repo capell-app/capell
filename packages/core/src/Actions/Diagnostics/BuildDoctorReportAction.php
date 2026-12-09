@@ -29,6 +29,7 @@ use Capell\Core\Support\Diagnostics\Checks\MigrationsCheck;
 use Capell\Core\Support\Diagnostics\Checks\MorphMapCheck;
 use Capell\Core\Support\Diagnostics\Checks\PackageCacheFreshnessCheck;
 use Capell\Core\Support\Diagnostics\Checks\PageUrlSiteDomainsCheck;
+use Capell\Core\Support\Diagnostics\Checks\QueueWorkerCheck;
 use Capell\Core\Support\Diagnostics\Checks\RuntimeRoleCheck;
 use Capell\Core\Support\Diagnostics\Checks\RuntimeToolingCheck;
 use Capell\Core\Support\Diagnostics\Checks\SecurityPostureCheck;
@@ -75,6 +76,7 @@ final class BuildDoctorReportAction
         DatabaseBackupBinariesCheck::class,
         SharedCacheStoreCheck::class,
         HostingPlatformCheck::class,
+        QueueWorkerCheck::class,
         HostLoadCheck::class,
     ];
 

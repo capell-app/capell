@@ -92,6 +92,9 @@ jobs:
       - name: Check Capell support contract
         run: composer run check:support-contract
 
+      - name: Check compatibility matrix is current
+        run: composer run check:compatibility-matrix
+
       - name: Check Composer lock file
         run: composer run check:composer-lock
 

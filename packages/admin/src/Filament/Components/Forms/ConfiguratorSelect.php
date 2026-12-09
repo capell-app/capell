@@ -182,8 +182,7 @@ class ConfiguratorSelect extends SelectField
 
                 foreach ($configurators as $configuratorClass) {
                     $key = $configuratorClass::getKey();
-                    $baseClassName = class_basename($configuratorClass);
-                    $options[$key] = e($key) . '<br /><span class="block break-words font-light text-gray-500 text-xs">' . e($baseClassName) . '</span>';
+                    $options[$key] = e(Str::headline($key));
                 }
 
                 if ($state !== null && $state !== '' && ! isset($options[$state])) {

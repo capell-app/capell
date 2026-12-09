@@ -539,7 +539,7 @@ class UpgradePage extends Page
             Action::make('checkForUpdates')
                 ->label(__('capell-admin::button.check_now'))
                 ->icon('heroicon-o-arrow-path')
-                ->color('info')
+                ->color('gray')
                 ->action(fn (): null => $this->checkForUpdates()),
             Action::make('dryRunUpgrade')
                 ->label(__('capell-admin::button.preview_changes'))
@@ -551,6 +551,7 @@ class UpgradePage extends Page
             Action::make('runUpgrade')
                 ->label(__('capell-admin::button.run_safe_update'))
                 ->icon('heroicon-o-cloud-arrow-up')
+                ->color('primary')
                 ->authorize(fn (): bool => $this->canRunUpgrades())
                 ->visible(fn (): bool => $this->canRunUpgrades())
                 ->requiresConfirmation()

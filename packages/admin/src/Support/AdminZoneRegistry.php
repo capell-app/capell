@@ -428,7 +428,8 @@ final class AdminZoneRegistry
         $valid = match ($zone) {
             AdminZone::PageEditFormActions,
             AdminZone::ExtensionsDashboardHeaderActions,
-            AdminZone::ExtensionsDashboardTableRecordActions => $value instanceof Action || $value instanceof ActionGroup,
+            AdminZone::ExtensionsDashboardTableRecordActions,
+            AdminZone::DashboardMoreActions => $value instanceof Action || $value instanceof ActionGroup,
             AdminZone::PageEditHeaderWidgets,
             AdminZone::ExtensionsDashboardHeaderWidgets => $value instanceof WidgetConfiguration
                 || (is_string($value) && is_a($value, Widget::class, true)),

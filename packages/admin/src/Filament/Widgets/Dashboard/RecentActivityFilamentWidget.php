@@ -10,6 +10,7 @@ use Capell\Admin\Contracts\DashboardReports\ActivityTrailQueryProvider;
 use Capell\Admin\Data\Activity\ActivityChangeSetData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Resources\Activities\Tables\ActivitiesTable;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -34,6 +35,7 @@ use Spatie\Activitylog\Models\Activity;
 final class RecentActivityFilamentWidget extends BaseWidget implements CapellFilamentWidgetContract
 {
     use GatedByRoleAndSettings;
+    use HasDashboardSkeleton;
 
     /** @var list<string> */
     protected static array $rolesConfigKeys = ['editor', 'admin', 'super_admin'];

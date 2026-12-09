@@ -7,10 +7,15 @@ namespace Capell\Admin\Actions\Diagnostics;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Core\Enums\PackageCacheState;
 use Capell\Core\Enums\SchemaProbeResult;
+use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Diagnostics\Checks\QueueWorkerCheck;
+use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
+use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
 final class BuildProductionEnvironmentDiagnosticsAction
 {
@@ -32,6 +37,7 @@ final class BuildProductionEnvironmentDiagnosticsAction
             $this->queueConnectionCheck(),
             $this->queueJobsTableCheck(),
             $this->schedulerCheck(),
+            $this->queueWorkerCheck(),
             $this->failedJobsTableCheck(),
             $this->sessionDriverCheck(),
             $this->trustedProxiesCheck(),
@@ -238,14 +244,76 @@ final class BuildProductionEnvironmentDiagnosticsAction
         );
     }
 
+    /**
+     * Reads the heartbeat Core's schedule records every five minutes. A missing beat is only red in
+     * production once the install is older than the staleness window, so a new site is not alarmed
+     * before its scheduler has had a chance to run.
+     */
     private function schedulerCheck(): DiagnosticCheckData
     {
+        $heartbeat = resolve(SchedulerHeartbeat::class);
+        $beatAt = $heartbeat->lastBeatAt();
+        $production = app()->environment('production');
+        $label = (string) __('capell-admin::diagnostics.scheduler');
+
+        if ($beatAt instanceof CarbonImmutable && ! $heartbeat->isStale($beatAt)) {
+            return new DiagnosticCheckData(
+                status: 'green',
+                label: $label,
+                detail: (string) __('capell-admin::diagnostics.scheduler_last_run', ['time' => $beatAt->diffForHumans()]),
+            );
+        }
+
+        if ($beatAt instanceof CarbonImmutable) {
+            return new DiagnosticCheckData(
+                status: $production ? 'red' : 'amber',
+                label: $label,
+                detail: (string) __('capell-admin::diagnostics.scheduler_stale', ['time' => $beatAt->diffForHumans()]),
+                remediation: (string) __('capell-admin::diagnostics.scheduler_remediation'),
+            );
+        }
+
         return new DiagnosticCheckData(
-            status: 'amber',
-            label: (string) __('capell-admin::diagnostics.scheduler'),
-            detail: (string) __('capell-admin::diagnostics.scheduler_detail'),
+            status: $production && ! $this->installedWithin(SchedulerHeartbeat::STALE_AFTER_SECONDS) ? 'red' : 'amber',
+            label: $label,
+            detail: (string) __('capell-admin::diagnostics.scheduler_missing'),
             remediation: (string) __('capell-admin::diagnostics.scheduler_remediation'),
         );
+    }
+
+    /**
+     * The same result as the doctor's queue worker check: red when a monitored queue has no worker,
+     * amber while the scheduler that sends the heartbeat jobs is stopped.
+     */
+    private function queueWorkerCheck(): DiagnosticCheckData
+    {
+        $result = resolve(QueueWorkerCheck::class)->check();
+
+        return new DiagnosticCheckData(
+            status: match (true) {
+                ! $result->passed => 'red',
+                ($result->evidence['state'] ?? null) === QueueWorkerCheck::STATE_SCHEDULER_STOPPED => 'amber',
+                default => 'green',
+            },
+            label: (string) __('capell-admin::diagnostics.queue_worker'),
+            detail: $result->message,
+            remediation: $result->remediation,
+        );
+    }
+
+    private function installedWithin(int $seconds): bool
+    {
+        try {
+            $installedAt = CapellExtension::query()
+                ->where('composer_name', 'capell-app/core')
+                ->first(['installed_at'])
+                ?->installed_at;
+        } catch (Throwable) {
+            return false;
+        }
+
+        return $installedAt instanceof CarbonImmutable
+            && $installedAt->diffInSeconds(CarbonImmutable::now()) <= $seconds;
     }
 
     private function failedJobsTableCheck(): DiagnosticCheckData

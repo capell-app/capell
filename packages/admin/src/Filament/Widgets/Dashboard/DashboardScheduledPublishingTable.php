@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Widgets\Dashboard;
 use Capell\Admin\Actions\Dashboard\BuildWorkFirstPublishingAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Carbon\CarbonImmutable;
 use Filament\Tables\Columns\TextColumn;
@@ -20,6 +21,7 @@ final class DashboardScheduledPublishingTable extends TableWidget implements Cap
 {
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
 
     protected static string $workFirstSettingsKey = 'scheduled_publishing';
 

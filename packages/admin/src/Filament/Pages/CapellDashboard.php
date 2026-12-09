@@ -8,9 +8,11 @@ use BackedEnum;
 use Capell\Admin\Actions\Dashboard\BuildWorkFirstPublishingAction;
 use Capell\Admin\Actions\Dashboard\RestoreFirstRunChecklistAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAudienceWidget;
+use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Data\Dashboard\DashboardAnalyticsSnapshotData;
 use Capell\Admin\Data\Dashboard\DashboardFilterStateData;
 use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
+use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Enums\DashboardDateRangeEnum;
 use Capell\Admin\Enums\DashboardEnum;
@@ -49,6 +51,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\TeamActivityWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\UrgentSummaryWidget;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
@@ -323,14 +326,8 @@ class CapellDashboard extends Dashboard
             && (! $this->isAnalyticsWidget($widget) || (! $this->isFirstRun() && $this->analyticsReportsData()))));
         $regions = [];
 
-        // What a person checks first sits directly under the filters: page counts as one row of cards,
-        // then the getting-started list beside what needs attention, so the rest can collapse below.
-        $overviewClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Overview);
-        $overview = $this->getWidgetsSchemaComponents(array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $overviewClasses, true))));
-        if ($overview !== []) {
-            $regions[] = Grid::make($this->getColumns())->schema($overview)->columnSpanFull();
-        }
-
+        // Under the status tiles, what needs someone leads (the getting-started list beside Needs attention), then the
+        // audience chart, then recent activity.
         $setupClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Setup);
         $attention = array_values(array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === NeedsAttentionFilamentWidget::class));
         $work = $this->getWidgetsSchemaComponents([
@@ -388,6 +385,13 @@ class CapellDashboard extends Dashboard
             && $this->normalizeWidgetClass($widget) !== AnalyticsRecentActivityFilamentWidget::class));
         if ($activity !== []) {
             $regions[] = Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($activity))->columnSpanFull();
+        }
+
+        // Page counts are reference figures, so they follow the panels that ask for something.
+        $overviewClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Overview);
+        $overview = $this->getWidgetsSchemaComponents(array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $overviewClasses, true))));
+        if ($overview !== []) {
+            $regions[] = Grid::make($this->getColumns())->schema($overview)->columnSpanFull();
         }
 
         $additionalClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Additional);
@@ -601,10 +605,41 @@ class CapellDashboard extends Dashboard
     #[Override]
     protected function getHeaderActions(): array
     {
+        $overflow = $this->overflowActions();
+
         return array_values(array_filter([
-            $this->workFirstEnabled() && $this->dashboardEnum() === DashboardEnum::Main ? $this->editWorkFirstLayoutAction() : null,
-            $this->reportsAction(),
             $this->upgradeAction(),
+            $overflow === [] ? null : ActionGroup::make($overflow)
+                ->label(__('capell-admin::list_kit.more_actions'))
+                ->icon(Heroicon::OutlinedEllipsisVertical)
+                ->color('gray')
+                ->button(),
+        ]));
+    }
+
+    /**
+     * Edit dashboard, the reports and what packages add (the welcome tour, through the DashboardMoreActions zone) sit
+     * in one More actions menu, so the header holds only what needs someone now (review upgrades). Each entry is a
+     * divided section of the menu.
+     *
+     * @return list<Action|ActionGroup>
+     */
+    private function overflowActions(): array
+    {
+        $contributed = $this->dashboardEnum() === DashboardEnum::Main ? array_values(array_filter(
+            resolve(AdminZoneRegistry::class)->resolve(AdminZone::DashboardMoreActions, new AdminZoneContextData(
+                zone: AdminZone::DashboardMoreActions,
+                surface: static::class,
+                user: auth()->user(),
+                subject: $this,
+            )),
+            static fn (mixed $action): bool => $action instanceof Action || $action instanceof ActionGroup,
+        )) : [];
+
+        return array_values(array_filter([
+            $this->workFirstEnabled() && $this->dashboardEnum() === DashboardEnum::Main ? ActionGroup::make([$this->editWorkFirstLayoutAction()])->dropdown(false) : null,
+            $this->reportsAction()?->dropdown(false),
+            $contributed === [] ? null : ActionGroup::make($contributed)->dropdown(false),
         ]));
     }
 
@@ -878,6 +913,7 @@ class CapellDashboard extends Dashboard
     {
         return Action::make('editWorkFirstLayout')
             ->label(__('capell-admin::dashboard.work_first_edit_layout'))
+            ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->modalHeading(__('capell-admin::dashboard.work_first_edit_layout'))
             ->modalSubmitActionLabel(__('capell-admin::button.save'))
             ->schema([

@@ -152,14 +152,14 @@ it('cancels a scheduled unpublish via the cancelScheduledUnpublish action', func
     expect($page->fresh()->visible_until)->toBeNull();
 });
 
-it('schedules a future unpublish via the setExpiry action', function (): void {
+it('changes a scheduled unpublish date via the setExpiry action', function (): void {
     test()->actingAsAdmin();
-    $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+    $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => now()->addDay()]);
     $when = now()->addWeek()->startOfMinute();
 
     panelFor($page)->callAction('setExpiry', ['unpublish_at' => $when->toDateTimeString()]);
 
-    expect($page->fresh()->visible_until?->isFuture())->toBeTrue();
+    expect($page->fresh()->visible_until?->equalTo($when))->toBeTrue();
 });
 
 it('hides every management action from a user who cannot update the page', function (): void {
@@ -175,7 +175,8 @@ it('hides every management action from a user who cannot update the page', funct
     panelFor($page)
         ->assertActionHidden('publishNow')
         ->assertActionHidden('unpublish')
-        ->assertActionHidden('revertToDraft');
+        ->assertActionHidden('revertToDraft')
+        ->assertActionHidden('scheduleUnpublish');
 });
 
 it('refreshes the existing panel when its parent saves and then publishes from the panel without a reload', function (): void {
@@ -461,4 +462,38 @@ it('links to the page Version history drawer from the panel', function (): void 
         ->assertSeeHtml('data-version-history-link')
         ->assertSeeHtml('data-capell-content-lock-exempt')
         ->assertSeeHtml("\$dispatch('open-version-history')");
+});
+
+it('shows Unpublishes on only when a real unpublish date is set', function (bool $scheduledPublish): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->create([
+        'visible_from' => $scheduledPublish ? now()->addDay() : now()->subDay(),
+        'visible_until' => null,
+    ]);
+
+    panelFor($page)
+        ->assertDontSee(__('capell-admin::publish_panel.expires'))
+        ->assertDontSee('Never')
+        ->assertActionHidden('setExpiry')
+        ->assertActionVisible('scheduleUnpublish')
+        ->assertSee(__('capell-admin::publish_panel.schedule_unpublish'));
+
+    $unpublishAt = now()->addDays(3)->startOfMinute();
+    $page->update(['visible_until' => $unpublishAt]);
+
+    panelFor($page->refresh())
+        ->assertSee(__('capell-admin::publish_panel.expires'))
+        ->assertSee($unpublishAt->translatedFormat('j M Y, H:i'))
+        ->assertActionVisible('setExpiry')
+        ->assertActionHidden('scheduleUnpublish');
+})->with(['live' => false, 'scheduled' => true]);
+
+it('schedules an unpublish date from the footer menu when none is set', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+    $when = now()->addDays(2)->startOfMinute();
+
+    panelFor($page)->callAction('scheduleUnpublish', ['unpublish_at' => $when->toDateTimeString()]);
+
+    expect($page->refresh()->visible_until?->equalTo($when))->toBeTrue();
 });
