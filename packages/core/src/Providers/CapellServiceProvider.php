@@ -8,6 +8,7 @@ use BackedEnum;
 use Capell\Core\Actions\BladeComponentFacadeResolver;
 use Capell\Core\Actions\ConfigureMailMarkdownComponentsAction;
 use Capell\Core\Actions\ConfigureMailMarkdownLogoAction;
+use Capell\Core\Actions\Diagnostics\DispatchQueueHeartbeatsAction;
 use Capell\Core\Actions\HostMonitor\ApplyDeferrableTasksAction;
 use Capell\Core\Actions\HostMonitor\CatchUpDeferredTasksAction;
 use Capell\Core\Actions\HostMonitor\PruneHostLoadRollupsAction;
@@ -67,6 +68,7 @@ use Capell\Core\Console\Commands\PurgeSoftDeletedMediaCommand;
 use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
 use Capell\Core\Console\Commands\ReconcileSitePublicationMilestonesCommand;
 use Capell\Core\Console\Commands\ReleaseExtensionQuarantineCommand;
+use Capell\Core\Console\Commands\RepairLinkedVideoMediaCommand;
 use Capell\Core\Console\Commands\ReplayInboundWebhookEventCommand;
 use Capell\Core\Console\Commands\RestoreBackupCommand;
 use Capell\Core\Console\Commands\RollbackCommand;
@@ -140,6 +142,7 @@ use Capell\Core\Listeners\PageTranslationSavedListener;
 use Capell\Core\Listeners\RebuildContentGraphOnPageRollbackSubscriber;
 use Capell\Core\Listeners\RebuildPackageCacheAfterPackageDiscovery;
 use Capell\Core\Listeners\RecordFirstSignIn;
+use Capell\Core\Listeners\RecordLastSignIn;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePagePublication;
 use Capell\Core\Listeners\RecordSitePublishedOnHomePageSave;
 use Capell\Core\Listeners\ReindexPropertyReferencesOnCascadeListener;
@@ -209,6 +212,7 @@ use Capell\Core\Support\Database\Platforms\MySqlDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\PostgresDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\SqliteDatabasePlatform;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Diagnostics\QueueHeartbeat;
 use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Capell\Core\Support\Extensions\Deprecations;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
@@ -556,6 +560,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             RuntimeRefreshCommand::class,
             ThemeDoctorCommand::class,
             AuditStoredMediaUploadsCommand::class,
+            RepairLinkedVideoMediaCommand::class,
             PurgeSoftDeletedMediaCommand::class,
             PublishComponentsCommand::class,
             PublishMigrationsCommand::class,
@@ -627,6 +632,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(PublicationTransitioned::class, RecordSitePublishedOnHomePagePublication::class);
         Event::listen(PageSaved::class, RecordSitePublishedOnHomePageSave::class);
         Event::listen(Login::class, RecordFirstSignIn::class);
+        Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
@@ -1248,6 +1254,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
                 resolve(SchedulerHeartbeat::class)->record();
             })
                 ->name(SchedulerHeartbeat::SCHEDULE_NAME)
+                ->everyFiveMinutes();
+
+            // Proves a worker is taking jobs from each queue in capell.health.queues.
+            $schedule->call(static function (): void {
+                DispatchQueueHeartbeatsAction::run();
+            })
+                ->name(QueueHeartbeat::SCHEDULE_NAME)
                 ->everyFiveMinutes();
         });
 

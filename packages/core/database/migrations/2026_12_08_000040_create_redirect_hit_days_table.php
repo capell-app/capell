@@ -20,12 +20,12 @@ return new class extends Migration
         // One count per redirect and UTC day, so the admin can chart recent use. Nothing about
         // the visitor is stored, and rows older than the retention window are pruned daily.
         Schema::create($table, function (Blueprint $table): void {
-            $table->id();
             $table->foreignId('page_url_id')->constrained(TableName::resolve('page_urls'), indexName: TableName::namedIndex('redirect_hit_days', 'redirect_hit_days_page_url_id_foreign'))->cascadeOnDelete();
             $table->date('day');
             $table->unsignedInteger('hits')->default(0);
 
-            $table->unique(['page_url_id', 'day'], TableName::namedIndex('redirect_hit_days', 'redirect_hit_days_identity_unique'));
+            // One row per redirect and day: the pair is the key the recorder upserts on.
+            $table->primary(['page_url_id', 'day']);
             $table->index('day', TableName::namedIndex('redirect_hit_days', 'redirect_hit_days_day_index'));
         });
     }

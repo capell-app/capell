@@ -20,17 +20,12 @@ final class ListKitTile
 {
     private string $label = '';
 
-    private ?string $description = null;
-
     private string $icon = 'heroicon-o-queue-list';
 
     private string $color = 'primary';
 
     /** @var (Closure(Builder<Model>): Builder<Model>)|null */
     private ?Closure $query = null;
-
-    /** @var (Closure(Builder<Model>): bool)|null */
-    private ?Closure $visible = null;
 
     /** @var array<string, array<string, mixed>> */
     private array $filters = [];
@@ -45,13 +40,6 @@ final class ListKitTile
     public function label(string $label): self
     {
         $this->label = $label;
-
-        return $this;
-    }
-
-    public function description(?string $description): self
-    {
-        $this->description = $description;
 
         return $this;
     }
@@ -80,20 +68,6 @@ final class ListKitTile
     }
 
     /**
-     * Show the tile only when the closure, given a clone of the list query, returns true,
-     * such as a health tile that only means something once a check has run. The answer is
-     * cached with the counts.
-     *
-     * @param  Closure(Builder<Model>): bool  $visible
-     */
-    public function visibleWhen(Closure $visible): self
-    {
-        $this->visible = $visible;
-
-        return $this;
-    }
-
-    /**
      * The table filter state the tile applies, keyed by filter name, for example
      * `['status' => ['value' => '1']]`. Empty for a tile that shows the whole list.
      *
@@ -109,11 +83,6 @@ final class ListKitTile
     public function getLabel(): string
     {
         return $this->label;
-    }
-
-    public function getDescription(): ?string
-    {
-        return $this->description;
     }
 
     public function getIcon(): string
@@ -138,11 +107,5 @@ final class ListKitTile
         $query = clone $base;
 
         return ($this->query instanceof Closure ? ($this->query)($query) : $query)->count();
-    }
-
-    /** @param Builder<Model> $base */
-    public function isVisible(Builder $base): bool
-    {
-        return ! $this->visible instanceof Closure || ($this->visible)(clone $base);
     }
 }

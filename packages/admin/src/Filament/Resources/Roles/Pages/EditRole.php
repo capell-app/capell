@@ -10,6 +10,7 @@ use Capell\Admin\Actions\Shield\BuildRolePermissionChangeSetAction;
 use Capell\Admin\Actions\Shield\LogRolePermissionChangesAction;
 use Capell\Admin\Actions\Shield\ResetRoleToDefaultPermissionsAction;
 use Capell\Admin\Data\Shield\RolePermissionChangeSetData;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\HasTopFormActions;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\RefusesPermissionsBeyondTheEditors;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
@@ -28,6 +29,7 @@ use Spatie\Permission\Models\Role;
 
 class EditRole extends ShieldEditRole
 {
+    use HasPrimaryHeaderAction;
     use HasTopFormActions;
     use RefusesPermissionsBeyondTheEditors;
 

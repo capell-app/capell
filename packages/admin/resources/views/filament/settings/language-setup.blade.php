@@ -1,20 +1,20 @@
-<div
-    class="space-y-2 text-sm"
-    data-capell-language-setup
->
-    <p>{{ __('capell-admin::form.language_application_fallback', ['locale' => $setup->applicationLocale]) }}</p>
-    <p>{{ __('capell-admin::form.language_admin_effective', ['locale' => $setup->adminLocale]) }}</p>
-    <p>{{ __('capell-admin::form.language_public_control') }}</p>
+<div data-capell-language-setup>
     @if ($setup->userUrl)
-        <a
-            href="{{ $setup->userUrl }}"
-            >{{ __('capell-admin::form.language_edit_preference') }}</a
-        >
+        <x-filament::link :href="$setup->userUrl">
+            {{ __('capell-admin::form.language_edit_preference') }}
+        </x-filament::link>
     @endif
     @if ($setup->sitesUrl)
-        <a
-            href="{{ $setup->sitesUrl }}"
-            >{{ __('capell-admin::form.language_edit_sites') }}</a
-        >
+        <x-filament::link :href="$setup->sitesUrl">
+            {{ __('capell-admin::form.language_edit_sites') }}
+        </x-filament::link>
     @endif
+    <x-filament::link
+        :href="$setup->docsUrl"
+        target="_blank"
+        rel="noopener"
+        data-capell-language-learn-more
+    >
+        {{ __('capell-admin::form.language_learn_more') }}
+    </x-filament::link>
 </div>

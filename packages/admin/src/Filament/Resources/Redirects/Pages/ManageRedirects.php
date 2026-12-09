@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Redirects\Pages;
 
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Exports\RedirectExporter;
 use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Redirects\Actions\SuggestedRedirectsAction;
@@ -23,6 +24,7 @@ use Override;
 class ManageRedirects extends ManageRecords
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
 
     /** @return class-string<RedirectResource> */
     #[Override]
@@ -112,17 +114,15 @@ class ManageRedirects extends ManageRecords
     #[Override]
     protected function getActions(): array
     {
-        $actions = ListKit::primaryWithOverflow($this->createAction(), $this->prependImportHeaderAction([
+        // Create stays the one visible button; HasPrimaryHeaderAction puts the rest in the Actions menu.
+        return $this->prependImportHeaderAction([
+            $this->createAction(),
+            SuggestedRedirectsAction::make(),
             ExportAction::make()
                 ->authorize(fn (): bool => Gate::allows('export', RedirectResource::getModel()))
                 ->visible(fn (): bool => resolve(AdminSettings::class)->enable_import_export)
                 ->exporter(RedirectExporter::class),
-        ]));
-
-        // Suggested redirects is a secondary button beside the primary action, not under More actions.
-        array_splice($actions, 1, 0, [SuggestedRedirectsAction::make()]);
-
-        return $actions;
+        ]);
     }
 
     /**

@@ -14,14 +14,14 @@ use Illuminate\Http\Response;
 it('sets the app and translator locale from the authenticated user preference', function (): void {
     config()->set('app.locale', 'en');
 
-    $language = Language::factory()->forCountry('Welsh', 'cy', 'cy', 'gb-wls')->create(['status' => true]);
+    $language = Language::factory()->forCountry('Deutsch', 'de_DE', 'de', 'de')->create(['status' => true]);
     $user = UserFactory::new()->createOne(['preferred_admin_language_id' => $language->getKey()]);
 
     $middleware = new SetAdminLocale;
     $middleware->handle(adminLocaleRequestFor($user), fn (): ResponseFactory|Response => response('ok'));
 
-    expect(app()->getLocale())->toBe('cy')
-        ->and(resolve(Translator::class)->getLocale())->toBe('cy');
+    expect(app()->getLocale())->toBe('de')
+        ->and(resolve(Translator::class)->getLocale())->toBe('de');
 });
 
 it('keeps the app locale when no valid preference exists', function (): void {
@@ -44,7 +44,7 @@ function adminLocaleRequestFor(mixed $user): Request
 
 it('keeps the configured application fallback visible after applying an admin preference', function (): void {
     config()->set('app.locale', 'en_GB');
-    $language = Language::factory()->forCountry('Welsh', 'cy', 'cy', 'gb-wls')->create(['status' => true]);
+    $language = Language::factory()->forCountry('Deutsch', 'de_DE', 'de', 'de')->create(['status' => true]);
     $user = UserFactory::new()->createOne(['preferred_admin_language_id' => $language->id]);
     test()->actingAs($user);
     $request = adminLocaleRequestFor($user);
@@ -52,7 +52,7 @@ it('keeps the configured application fallback visible after applying an admin pr
 
     (new SetAdminLocale)->handle($request, function (): ResponseFactory|Response {
         $setup = BuildLanguageSetupDataAction::run();
-        expect($setup->applicationLocale)->toBe('en_GB')->and($setup->adminLocale)->toBe('cy');
+        expect($setup->applicationLocale)->toBe('en_GB')->and($setup->adminLocale)->toBe('de');
 
         return response('ok');
     });

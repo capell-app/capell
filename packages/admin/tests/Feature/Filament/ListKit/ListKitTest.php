@@ -2,115 +2,105 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
-use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixturePage;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixtureResource;
+use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Models\PageUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
-use Filament\Tables\Enums\FiltersLayout;
-use Filament\Tables\Table;
-use Filament\Widgets\StatsOverviewWidget\Stat;
 use Illuminate\Support\Facades\Cache;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
 
-/** @return list<string> */
-function listKitStatValues(ListKitStatsWidget $widget): array
+function renderListKitTiles(): Testable
 {
-    return array_values(array_map(
-        static fn (Stat $stat): string => is_scalar($value = $stat->getValue()) ? (string) $value : '',
-        (array) new ReflectionMethod($widget, 'getStats')->invoke($widget),
-    ));
+    return Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class]);
 }
 
 beforeEach(function (): void {
     Cache::flush();
+    Livewire::withoutLazyLoading();
     test()->actingAsAdmin();
     ListKitFixtureResource::$chartCalls = 0;
 });
 
-it('counts each declared tile from the list query and links it to its filter', function (): void {
+it('renders the tiles, chart, collapsed filters and one header menu on a list that adopts the kit', function (): void {
+    Livewire::test(ListKitFixturePage::class)
+        ->assertSuccessful()
+        ->assertSeeLivewire(ListKitStatsWidget::class)
+        ->assertSeeLivewire(ListKitChartWidget::class)
+        ->assertSeeHtml('x-show="areFiltersOpen"')
+        ->assertSeeText('Fixture primary')
+        ->assertSeeText(__('capell-admin::list_kit.more_actions'));
+});
+
+it('renders no tiles or chart on the list while resource statistics are switched off', function (): void {
+    $settings = AdminSettings::instance();
+    $settings->show_resource_statistics = false;
+    $settings->save();
+
+    Livewire::test(ListKitFixturePage::class)
+        ->assertSuccessful()
+        ->assertDontSeeLivewire(ListKitStatsWidget::class)
+        ->assertDontSeeLivewire(ListKitChartWidget::class);
+});
+
+it('renders each declared tile with its count and a link carrying its filter', function (): void {
     PageUrl::factory()->redirect()->count(2)->create(['status' => true]);
-
-    $widget = Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class])
-        ->assertSeeText('Everything')
-        ->assertDontSeeText('Switched off');
-
-    expect(listKitStatValues($widget->instance()))->toBe(['2']);
-
-    Cache::flush();
     PageUrl::factory()->redirect()->createOne(['status' => false]);
 
-    Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class])
-        ->assertSeeText('Switched off')
-        ->assertSeeHtml(e(ListKit::listUrl(ListKitFixtureResource::class, ['status' => ['value' => '0']])));
+    $widget = renderListKitTiles()->assertSeeHtml('filters%5Bstatus%5D%5Bvalue%5D=0');
+
+    expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
+});
+
+it('opens the list showing only the rows a tile counted when its link is followed', function (): void {
+    $on = PageUrl::factory()->redirect()->count(2)->create(['status' => true]);
+    $off = PageUrl::factory()->redirect()->createOne(['status' => false]);
+
+    $query = RenderedListKitTiles::linkQuery(renderListKitTiles()->html(), 'Switched off');
+
+    expect($query)->toBe(['filters' => ['status' => ['value' => '0']]]);
+
+    Livewire::withQueryParams($query)
+        ->test(ListKitFixturePage::class)
+        ->assertCanSeeTableRecords([$off])
+        ->assertCanNotSeeTableRecords($on);
 });
 
 it('serves tile counts from the cache for 60 seconds', function (): void {
     PageUrl::factory()->redirect()->createOne(['status' => true]);
-    $widget = Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class]);
-    expect(listKitStatValues($widget->instance()))->toBe(['1']);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '1', 'Switched off' => '0']);
 
-    PageUrl::factory()->redirect()->createOne(['status' => true]);
-    expect(listKitStatValues(Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class])->instance()))->toBe(['1']);
+    PageUrl::factory()->redirect()->count(6)->create(['status' => true]);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '1', 'Switched off' => '0']);
 
     $this->travel(61)->seconds();
-    expect(listKitStatValues(Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class])->instance()))->toBe(['2']);
+    expect(RenderedListKitTiles::counts(renderListKitTiles()->html()))->toBe(['Everything' => '7', 'Switched off' => '0']);
 });
 
-it('renders nothing for a resource that does not declare the kit or that the actor cannot list', function (): void {
+it('renders no tiles for a class that does not declare the kit or for an actor who cannot list it', function (): void {
     PageUrl::factory()->redirect()->createOne();
 
-    expect(listKitStatValues(Livewire::test(ListKitStatsWidget::class, ['resource' => PageUrl::class])->instance()))->toBe([]);
+    Livewire::test(ListKitStatsWidget::class, ['resource' => PageUrl::class])
+        ->assertDontSeeText('Everything');
 
     test()->actingAs(test()->createUser());
 
-    expect(listKitStatValues(Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class])->instance()))->toBe([]);
+    Livewire::test(ListKitStatsWidget::class, ['resource' => ListKitFixtureResource::class])
+        ->assertDontSeeText('Everything');
 });
 
 it('draws the declared chart once per cache window', function (): void {
     PageUrl::factory()->redirect()->count(3)->create();
 
     Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])
-        ->assertSeeText('Fixture chart')
-        ->assertSeeText('Total 4');
+        ->assertSeeText('Fixture chart');
     Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class]);
 
     expect(ListKitFixtureResource::$chartCalls)->toBe(1);
-});
-
-it('hides the tiles and chart while resource statistics are switched off', function (): void {
-    expect(ListKitStatsWidget::canView())->toBeTrue()->and(ListKitChartWidget::canView())->toBeTrue();
-
-    $settings = AdminSettings::instance();
-    $settings->show_resource_statistics = false;
-    $settings->save();
-
-    expect(ListKitStatsWidget::canView())->toBeFalse()->and(ListKitChartWidget::canView())->toBeFalse()
-        ->and(ListKit::headerWidgets(ListKitFixtureResource::class))->toHaveCount(2);
-});
-
-it('collapses filters above the list with the given form columns', function (): void {
-    $table = ListKit::collapsibleFilters(Table::make(Livewire::test(ManageRedirects::class)->instance()), 3);
-
-    expect($table->getFiltersLayout())->toBe(FiltersLayout::AboveContentCollapsible)
-        ->and($table->getFiltersFormColumns())->toBe(3);
-});
-
-it('keeps one primary header action and puts the rest in one menu', function (): void {
-    $primary = Action::make('create');
-    $actions = ListKit::primaryWithOverflow($primary, [Action::make('export'), ActionGroup::make([Action::make('import')])]);
-    $menu = $actions[1] ?? null;
-    assert($menu instanceof ActionGroup);
-
-    expect($actions)->toHaveCount(2)
-        ->and($actions[0])->toBe($primary)
-        ->and(array_map(fn (Action|ActionGroup $action): string => $action instanceof Action ? (string) $action->getName() : 'group', $menu->getActions()))->toBe(['export', 'group'])
-        ->and(ListKit::primaryWithOverflow($primary, []))->toBe([$primary]);
 });

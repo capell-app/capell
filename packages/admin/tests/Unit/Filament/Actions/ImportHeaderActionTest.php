@@ -10,21 +10,17 @@ use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\ImportEntryRegistry;
 use Filament\Actions\Action;
 
-it('shows a migration assistant fallback when no import handler is registered', function (): void {
+it('offers no import menu when no importer is registered for the list', function (): void {
     app()->instance(ImportEntryRegistry::class, new ImportEntryRegistry);
     bindAdminSettingsForImportHeaderActionTest();
 
     $actionGroup = ImportHeaderAction::make(ListPages::class);
-    $actions = $actionGroup->getFlatActions();
 
-    expect($actionGroup->getLabel())->toBe(__('capell-admin::exchanger.import.action_label'))
-        ->and($actionGroup->getIcon())->toBe('heroicon-o-arrow-up-tray')
-        ->and($actionGroup->isVisible())->toBeTrue()
-        ->and(array_keys($actions))->toBe(['migrationAssistantRequired'])
-        ->and($actions['migrationAssistantRequired']->getLabel())->toBe(__('capell-admin::exchanger.import.migration_assistant_required'));
+    expect($actionGroup->isVisible())->toBeFalse()
+        ->and($actionGroup->getFlatActions())->toBe([]);
 });
 
-it('uses registered visible import entries instead of the fallback', function (): void {
+it('lists the registered import entries', function (): void {
     $registry = new ImportEntryRegistry;
     $registry->register(new ImportEntryData(
         key: 'pages',

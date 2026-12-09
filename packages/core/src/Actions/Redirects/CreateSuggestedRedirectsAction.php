@@ -71,7 +71,7 @@ final readonly class CreateSuggestedRedirectsAction
             ->exists();
 
         if ($existing) {
-            return (string) __('capell::redirect_suggestions.skipped_address_in_use');
+            return (string) __('capell-core::redirect_suggestions.skipped_address_in_use');
         }
 
         $result = ValidateRedirectAction::run(
@@ -94,7 +94,7 @@ final readonly class CreateSuggestedRedirectsAction
             ->exists();
 
         if ($targetIsRedirect) {
-            return (string) __('capell::redirect_suggestions.skipped_target_is_redirect');
+            return (string) __('capell-core::redirect_suggestions.skipped_target_is_redirect');
         }
 
         $pointedAt = PageUrl::query()
@@ -104,6 +104,6 @@ final readonly class CreateSuggestedRedirectsAction
             ->activeRedirects()
             ->exists();
 
-        return $pointedAt ? (string) __('capell::redirect_suggestions.skipped_would_chain') : null;
+        return $pointedAt ? (string) __('capell-core::redirect_suggestions.skipped_would_chain') : null;
     }
 }

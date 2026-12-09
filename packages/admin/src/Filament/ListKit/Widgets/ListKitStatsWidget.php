@@ -50,14 +50,9 @@ final class ListKitStatsWidget extends StatsOverviewWidget
         $stats = [];
 
         foreach ($tiles as $tile) {
-            $value = $values[$tile->key] ?? null;
-
-            if ($value === null) {
-                continue;
-            }
+            $value = $values[$tile->key] ?? 0;
 
             $stats[] = Stat::make($tile->getLabel(), number_format($value))
-                ->description($tile->getDescription())
                 ->icon($tile->getIcon())
                 ->color($value > 0 ? $tile->getColor() : 'gray')
                 ->url(ListKit::listUrl($resource, $tile->getFilters()));
@@ -80,23 +75,23 @@ final class ListKitStatsWidget extends StatsOverviewWidget
     }
 
     /**
-     * Each visible tile's count, keyed by tile; a hidden tile is null.
+     * Each tile's count, keyed by tile.
      *
      * @param  class-string<resource&DeclaresListKit>  $resource
      * @param  list<ListKitTile>  $tiles
-     * @return array<string, int|null>
+     * @return array<string, int>
      */
     private function values(string $resource, array $tiles): array
     {
         $query = $resource::listKitQuery();
         $key = ListKit::cacheKey('stats', $resource, $query, array_map(static fn (ListKitTile $tile): string => $tile->key, $tiles));
 
-        /** @var array<string, int|null> */
+        /** @var array<string, int> */
         return Cache::remember($key, ListKit::CACHE_SECONDS, static function () use ($tiles, $query): array {
             $values = [];
 
             foreach ($tiles as $tile) {
-                $values[$tile->key] = $tile->isVisible($query) ? $tile->count($query) : null;
+                $values[$tile->key] = $tile->count($query);
             }
 
             return $values;

@@ -14,8 +14,8 @@ use Livewire\Attributes\Locked;
 use Override;
 
 /**
- * The chart a resource declares through {@see DeclaresListKit}, above its list. The data is
- * cached for 60 seconds per site scope.
+ * The chart a resource declares through {@see DeclaresListKit}, above its list, as a bar
+ * chart. The data is cached for 60 seconds per site scope and locale.
  *
  * @phpstan-import-type ListKitChartData from ListKitChart
  */
@@ -50,21 +50,15 @@ final class ListKitChartWidget extends ChartWidget
     }
 
     #[Override]
-    public function getDescription(): ?string
+    protected function getMaxHeight(): string
     {
-        return $this->chart()?->resolveDescription($this->resolved());
-    }
-
-    #[Override]
-    protected function getMaxHeight(): ?string
-    {
-        return $this->chart()?->getMaxHeight();
+        return '180px';
     }
 
     #[Override]
     protected function getType(): string
     {
-        return $this->chart()?->getType() ?? 'bar';
+        return 'bar';
     }
 
     /** @return array<string, mixed> */
@@ -104,7 +98,8 @@ final class ListKitChartWidget extends ChartWidget
         }
 
         $query = $resource::listKitQuery();
-        $key = ListKit::cacheKey('chart', $resource, $query, $chart->getCacheKeyParts());
+        // Labels are translated, so each locale keeps its own copy.
+        $key = ListKit::cacheKey('chart', $resource, $query, [app()->getLocale()]);
 
         /** @var ListKitChartData $data */
         $data = Cache::remember($key, ListKit::CACHE_SECONDS, static fn (): array => $chart->resolveData($query));

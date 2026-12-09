@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Users\ResolveAdminLocaleForUserAction;
+use Capell\Admin\Data\Settings\LanguageSetupData;
 use Capell\Admin\Enums\AdminFormActionPositionEnum;
 use Capell\Admin\Enums\EditorEnum;
 use Capell\Admin\Facades\CapellAdmin;
@@ -52,6 +53,13 @@ function settingsPageHeaderActionNames(SettingsPage $page): array
 
     return array_values($names);
 }
+
+it('refuses the settings page to a user without View:SettingsPage', function (): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsUser();
+
+    $this->get(SettingsPage::getUrl())->assertForbidden();
+});
 
 it('saves core settings via the settings page', function (): void {
     Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
@@ -206,33 +214,47 @@ it('persists dashboard Filament widget layout across settings page admin tab sav
     ];
     $settings->save();
 
-    Livewire::test(SettingsPage::class)
-        ->assertSuccessful()
-        ->fillForm([
-            'admin' => ['widget_layout' => [
-                [
-                    'key' => 'my_work_queue',
-                    'label' => 'My work queue',
-                    'group' => 'Editor',
-                    'enabled' => true,
-                    'order' => 5,
-                ],
-            ]],
-        ])
+    $component = Livewire::test(SettingsPage::class)->assertSuccessful();
+
+    // The form lists every dashboard widget; drag My work queue to the top and turn Site stats off.
+    $layout = array_values($component->get('data.admin.widget_layout'));
+    $keys = array_column($layout, 'key');
+    expect($keys)->toContain('my_work_queue', 'site_stats_overview', 'recently_published');
+
+    $moved = array_values(array_filter($layout, fn (array $item): bool => $item['key'] === 'my_work_queue'));
+    $layout = [...$moved, ...array_values(array_filter($layout, fn (array $item): bool => $item['key'] !== 'my_work_queue'))];
+    $layout = array_map(fn (array $item): array => $item['key'] === 'site_stats_overview' ? [...$item, 'enabled' => false] : [...$item, 'enabled' => true], $layout);
+
+    $component
+        ->fillForm(['admin' => ['widget_layout' => $layout]])
         ->call('save')
         ->assertHasNoFormErrors();
 
     $freshSettings = AdminSettings::instance()->refresh();
+    $expectedOrder = [];
 
-    expect($freshSettings->widget_order)->toEqual(array_replace(AdminSettings::defaultWidgetOrder(), [
-        'site_stats_overview' => 1,
-        'my_work_queue' => 5,
-        'recently_published' => 3,
-    ]))
+    foreach (array_column($layout, 'key') as $index => $key) {
+        $expectedOrder[$key] = $index + 1;
+    }
+
+    expect($freshSettings->widget_order)->toMatchArray($expectedOrder)
+        ->and($freshSettings->widget_order['my_work_queue'])->toBe(1)
         ->and($freshSettings->enabled_widgets)->toMatchArray([
             'my_work_queue' => true,
             'site_stats_overview' => false,
         ]);
+});
+
+it('shows each report description as visible text under its name in report visibility', function (): void {
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $description = e(__('capell-admin::reports.public_render_safety_description'));
+
+    // A tooltip would carry the text only inside an attribute; a visible line is a text node.
+    expect(Livewire::test(SettingsPage::class)->assertSuccessful()->html())
+        ->toMatch('/>\s*' . preg_quote($description, '/') . '\s*</');
 });
 
 it('rejects an image default excluded by the selected policy', function (string $policy, string $source): void {
@@ -262,7 +284,9 @@ it('shows effective language controls without changing locale precedence', funct
 
     Livewire::test(SettingsPage::class)
         ->assertSee('data-capell-language-setup', false)
-        ->assertSee('en_GB')
+        ->assertSee(__('capell-admin::generic.settings_core_language_info'))
+        ->assertSee(__('capell-admin::form.language_learn_more'))
+        ->assertSee(LanguageSetupData::DOCS_URL, false)
         ->assertSchemaComponentStateSet('core.default_locale', 'fr');
 
     expect(ResolveAdminLocaleForUserAction::run(test()->authenticatedUser()))->toBe('en_GB');
@@ -320,4 +344,43 @@ it('reviews the explicit main dashboard reset before saving only that scope', fu
     $page->call('save')->assertHasNoFormErrors();
     expect(AdminSettings::instance()->refresh()->enabled_widgets['list_pages'])->toBeTrue()
         ->and(AdminSettings::instance()->refresh()->enabled_widgets['extensions.stats'])->toBe($saved['extensions.stats']);
+});
+
+it('shows every admin setting description as visible text, even with helper tooltips turned off', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+    $settings = AdminSettings::instance();
+    $settings->show_helper_tooltips = false;
+    $settings->save();
+
+    Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::form.html_editor_helper'))
+        ->assertSee(__('capell-admin::form.sidebar_collapsible_helper'))
+        ->assertSee(__('capell-admin::form.hide_info_banner_helper'))
+        ->assertSee(__('capell-admin::form.enable_support_actions_user_bridge_helper'));
+});
+
+it('saves the dashboard widget order from the dragged position, not a typed number', function (): void {
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $page = Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSee(__('capell-admin::form.dashboard_widget_grid_helper'));
+
+    $dragged = array_reverse($page->get('data.admin.widget_layout'), true);
+    $keys = array_column(array_values($dragged), 'key');
+
+    $page->set('data.admin.widget_layout', $dragged)
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $order = AdminSettings::instance()->refresh()->widget_order;
+
+    expect($order[$keys[0]])->toBe(1)
+        ->and($order[$keys[1]])->toBe(2)
+        ->and($order[$keys[count($keys) - 1]])->toBe(count($keys));
 });

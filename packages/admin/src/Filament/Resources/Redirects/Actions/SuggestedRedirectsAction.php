@@ -26,7 +26,6 @@ final class SuggestedRedirectsAction extends Action
 
         $this->label(__('capell-admin::redirect_suggestions.action'))
             ->icon(Heroicon::OutlinedLightBulb)
-            ->outlined()
             ->visible(static fn (): bool => SuggestedRedirectsTable::canUse())
             ->modalHeading(__('capell-admin::redirect_suggestions.action'))
             ->modalDescription(__('capell-admin::redirect_suggestions.description'))

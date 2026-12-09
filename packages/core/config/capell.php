@@ -76,6 +76,10 @@ return [
             'minimum_free_bytes' => (int) env('CAPELL_HEALTH_MINIMUM_FREE_BYTES', 1073741824),
             'timeout_seconds' => (int) env('CAPELL_HEALTH_DISK_TIMEOUT_SECONDS', 10),
         ],
+        // Queues the scheduler sends a heartbeat job to every five minutes, so the doctor and Site Health
+        // can tell when no worker is taking jobs from them. Each entry is a queue on the default connection
+        // (default) or a connection and queue (redis:marketplace). Empty monitors the default connection's queue.
+        'queues' => array_values(array_filter(array_map(trim(...), explode(',', (string) env('CAPELL_HEALTH_QUEUES', ''))))),
         // Samples this server once a minute and warns when load, memory, swap or the
         // scheduler's own CPU use stays high. Notifications are off until switched on.
         'host' => [

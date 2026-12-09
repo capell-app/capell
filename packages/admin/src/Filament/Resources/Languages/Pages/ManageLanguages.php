@@ -8,6 +8,7 @@ use Capell\Admin\Actions\SetupSiteLanguageAction;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Concerns\HasImportExportHeaderActions;
+use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Concerns\Validate\LanguageValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\Resources\Languages\Actions\ExportTranslationsAction;
@@ -25,6 +26,7 @@ use Override;
 class ManageLanguages extends ManageRecords implements ValidatesDelete
 {
     use HasImportExportHeaderActions;
+    use HasPrimaryHeaderAction;
     use LanguageValidation;
 
     /** @return class-string<LanguageResource> */
@@ -54,7 +56,7 @@ class ManageLanguages extends ManageRecords implements ValidatesDelete
     #[Override]
     protected function getActions(): array
     {
-        return $this->prependImportHeaderAction([
+        return $this->primaryWithImportInOverflow(
             CreateAction::make()
                 ->modalDescription(__('capell-admin::generic.create_language_info'))
                 ->after(function (self $livewire, array $data, Language $record, CreateAction $action): void {
@@ -76,7 +78,7 @@ class ManageLanguages extends ManageRecords implements ValidatesDelete
                         });
                     }
                 }),
-            ExportTranslationsAction::make(),
-        ]);
+            [ExportTranslationsAction::make()],
+        );
     }
 }

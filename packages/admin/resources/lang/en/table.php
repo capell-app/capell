@@ -77,7 +77,6 @@ return [
     'new_value' => 'New',
     'old_value' => 'Old',
     'ordering' => 'Ordering',
-    'owner' => 'Owner',
     'page' => 'Page',
     'page_cached' => 'Cached',
     'page_children_short' => ':count child|:count children',
@@ -151,8 +150,6 @@ return [
     'title' => 'Title',
     'total' => 'Total',
     'model' => 'Model',
-    'no_tracked_uses' => 'No tracked uses',
-    'no_accessible_tracked_uses' => 'No accessible tracked uses',
     'preview' => 'Preview',
     'publish_status' => 'Publish status',
     'usage' => 'Usage',
@@ -176,4 +173,6 @@ return [
     'version' => 'Version',
     'visible_from' => 'Publish on',
     'visible_until' => 'Unpublish on',
+    'layout_switch_to_grid' => 'Show as grid',
+    'layout_switch_to_list' => 'Show as list',
 ];

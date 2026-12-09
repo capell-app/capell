@@ -25,7 +25,7 @@ enum TransferDownloadEnum: string
     case ImportFailures = 'import';
 
     /** Filament's middleware on its global download routes, from v5.12.1. */
-    private const string FILAMENT_DOWNLOAD_AUTHENTICATION = 'Filament\\Actions\\Http\\Middleware\\AuthenticateDownload';
+    public const string FILAMENT_DOWNLOAD_AUTHENTICATION = 'Filament\\Actions\\Http\\Middleware\\AuthenticateDownload';
 
     public static function forModel(Model $model): ?self
     {

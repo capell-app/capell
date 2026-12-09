@@ -266,7 +266,7 @@
                                 <x-filament::button
                                     size="xs"
                                     color="gray"
-                                    x-on:click="navigator.clipboard.writeText(command); copied = true; setTimeout(() => copied = false, 2000)"
+                                    x-on:click="{{ \Capell\Core\Support\Browser\ClipboardScript::copy('command') }}.then((done) => { if (done) { copied = true; setTimeout(() => copied = false, 2000) } })"
                                 >
                                     <span
                                         x-show="! copied"

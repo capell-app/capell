@@ -11,6 +11,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Redirects\PageUrlRedirectHitRecorder;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Http\Client\Request;
@@ -108,6 +109,8 @@ it('reports a working 301 chain with its first response, final page and hop coun
         ->and($result->finalStatusCode)->toBe(200)
         ->and($result->hops)->toBe(2);
     Http::assertSent(fn (Request $request): bool => $request->url() === 'https://shop.example.test/new');
+    // Every hop is marked as a check, so the site does not count it as a visit.
+    Http::assertNotSent(fn (Request $request): bool => ! $request->hasHeader(PageUrlRedirectHitRecorder::CHECK_HEADER));
 });
 
 it('stops and warns when the redirects loop back to an address already visited', function (): void {
@@ -129,25 +132,32 @@ it('stops and warns when the redirects loop back to an address already visited',
         ->and($result->hops)->toBe(2);
 });
 
-it('refuses to request a hop that resolves to a private address', function (): void {
+it('reports an off-site destination as where the chain ends and never requests it', function (string $host, string $resolvesTo): void {
     test()->actingAsAdmin();
-    $redirect = redirectOnTestDomain('/to-intranet');
-    fakeRedirectCheckDns(['shop.example.test' => ['93.184.216.34'], 'intranet.example.test' => ['10.0.0.5']]);
+    $redirect = redirectOnTestDomain('/to-elsewhere', ['target_url' => 'https://' . $host . '/landing']);
+    fakeRedirectCheckDns(['shop.example.test' => ['93.184.216.34'], $host => [$resolvesTo]]);
     Http::fake([
-        'https://shop.example.test/to-intranet' => Http::response('', 301, ['Location' => 'https://intranet.example.test/admin']),
+        'https://shop.example.test/to-elsewhere' => Http::response('', 301, ['Location' => 'https://' . $host . '/landing']),
         '*' => Http::response('should not be requested', 200),
     ]);
 
     Livewire::test(ManageRedirects::class)
         ->callAction(TestAction::make('test-redirect')->table($redirect))
-        ->assertNotified(__('capell-admin::redirects.test_result_blocked'));
+        ->assertNotified(__('capell-admin::redirects.test_result_works'));
 
     $result = TestRedirectAction::run(freshRedirect($redirect));
 
-    expect($result->outcome)->toBe(RedirectTestOutcomeEnum::Blocked)
-        ->and($result->blockedHost)->toBe('intranet.example.test');
-    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'intranet.example.test'));
-});
+    expect($result->outcome)->toBe(RedirectTestOutcomeEnum::Works)
+        ->and($result->finalUrl)->toBe('https://' . $host . '/landing')
+        ->and($result->finalStatusCode)->toBeNull()
+        ->and($result->hops)->toBe(1);
+    // Only the site's own address is requested; the check header never reaches another host.
+    Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), $host));
+    Http::assertSentCount(2);
+})->with([
+    'a third-party host' => ['partner.example.org', '203.0.113.7'],
+    'a host that resolves to a private address' => ['intranet.example.test', '10.0.0.5'],
+]);
 
 it('refuses a loopback site domain outside the local environment', function (): void {
     test()->actingAsAdmin();
@@ -161,8 +171,12 @@ it('refuses a loopback site domain outside the local environment', function (): 
 
 it('hides the test action from people who cannot edit redirects', function (): void {
     Permission::findOrCreate('ViewAny:PageUrl');
-    test()->actingAs(test()->createUserWithPermission('ViewAny:PageUrl'));
     $redirect = redirectOnTestDomain('/old');
+    $viewer = test()->createUserWithPermission('ViewAny:PageUrl');
+    // Assigned to the redirect's site, so the row is listed and only edit permission is missing.
+    $viewer->assignedSiteIds = collect([(int) $redirect->site_id]);
+
+    test()->actingAs($viewer);
 
     Livewire::test(ManageRedirects::class)
         ->assertActionHidden(TestAction::make('test-redirect')->table($redirect));

@@ -32,6 +32,7 @@
         "check:sibling-floors": "@php scripts/check-sibling-floor-constraints.php",
         "check:package-dependencies": "@php scripts/check-package-dependencies.php",
         "check:support-contract": "@php scripts/check-support-contract.php",
+        "check:compatibility-matrix": "@php scripts/build-compatibility-matrix.php --check",
         "check:queue-contract": "@php scripts/check-queue-contract.php",
         "check:test-weak-assertions": "@php scripts/check-test-weak-assertions.php",
         "check:lang-keys": "@php scripts/check-language-key-drift.php",

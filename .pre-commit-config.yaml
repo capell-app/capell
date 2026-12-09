@@ -65,6 +65,16 @@ repos:
         types: [file]
         require_serial: true
         stages: [pre-commit]
+      # CI's check:lang-keys gate, before the commit: a key built at runtime ('...' . $value) or a new missing or unused
+      # key otherwise first fails PHP Quality after the push (2026-12-08: #1697, #1713 and #1710). About two seconds.
+      - id: language-key-drift
+        name: Translation keys against the drift baseline
+        entry: php scripts/check-language-key-drift.php
+        language: system
+        files: ^packages/[^/]+/(src/.+\.php|resources/lang/.+|resources/views/.+\.php)$
+        pass_filenames: false
+        require_serial: true
+        stages: [pre-commit]
       - id: pre-push-phpstan
         name: PHPStan over changed files before push
         entry: scripts/guards/pre-push-analysis.sh

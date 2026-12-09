@@ -694,7 +694,7 @@ class CapellDashboard extends Dashboard
                 return false;
             }
 
-            // The traffic chart is drawn whenever the source reports, so a quiet period reads as a flat line;
+            // The traffic chart follows $showsChart above, so a quiet period with collection on reads as a flat line;
             // panels that would only list nothing wait until a visit is recorded.
             return is_a($class, DashboardTrafficChart::class, true)
                 ? $showsChart

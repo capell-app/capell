@@ -19,7 +19,6 @@ use Override;
  * How many times one redirect was followed on one UTC day. Written by
  * {@see PageUrlRedirectHitRecorder}; rows older than the retention window are pruned daily.
  *
- * @property int $id
  * @property int $page_url_id
  * @property CarbonImmutable $day
  * @property int $hits
@@ -43,6 +42,14 @@ final class RedirectHitDay extends Model
 
     /** A row records no moment beyond its day. */
     public $timestamps = false;
+
+    /**
+     * The table's key is the pair (page_url_id, day), which Eloquent cannot express. Rows are
+     * only written by the recorder's upsert and read in aggregate, never found or saved by key.
+     */
+    public $incrementing = false;
+
+    protected $primaryKey = 'page_url_id';
 
     protected $table = 'redirect_hit_days';
 

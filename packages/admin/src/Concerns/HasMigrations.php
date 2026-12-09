@@ -20,6 +20,7 @@ trait HasMigrations
             '2026_11_14_000001_grant_publish_page_where_update_page_is_granted',
             '2026_11_15_000001_create_admin_permission_default_grants_table',
             '2026_11_26_000001_create_admin_login_link_tokens_table',
+            '2026_12_08_000001_create_capell_admin_user_preferences_table',
         ]);
     }
 
@@ -35,6 +36,7 @@ trait HasMigrations
             '2026_06_05_000001_01_add_report_visibility_admin_setting',
             '2026_08_06_000001_01_add_activity_dashboard_admin_settings',
             '2026_11_30_000001_01_add_page_list_url_admin_setting',
+            '2026_12_08_000001_01_add_header_items_admin_setting',
         ];
     }
 }

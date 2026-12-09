@@ -31,6 +31,7 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\SitePublicationMilestones;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
+use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Notifications\Livewire\Notifications;
@@ -879,6 +880,21 @@ it('shows the developer track screen, creates one private sample page and reache
     expect($written)->toHaveCount(1)
         ->and($written[0]->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
         ->and(data_get($site->meta, 'guided_setup.try_it_page_uuid'))->toBe((string) $written[0]->uuid);
+});
+
+it('copies a developer command on a plain-HTTP host, where the browser has no Clipboard API, and keeps focus on the button', function (): void {
+    $this->actingAsAdmin();
+    guidedSetupSite();
+
+    $html = Livewire::test(GuidedSetup::class)->set('track', 'developer')->html();
+    $button = ClipboardScriptRunner::element($html, "//li[.//*[@data-developer-command][normalize-space() = 'php artisan capell:doctor']]//button");
+
+    $outcome = ClipboardScriptRunner::run($button->getAttribute('x-on:click'), 'missing', ['command' => 'php artisan capell:doctor', 'copied' => false]);
+
+    expect($outcome['error'])->toBeNull()
+        ->and($outcome['execCommand'])->toBe([['command' => 'copy', 'value' => 'php artisan capell:doctor', 'selected' => true]])
+        ->and($outcome['scope']['copied'])->toBeTrue()
+        ->and($outcome['focusReturned'])->toBeTrue();
 });
 
 it('opens on the developer track when the install chose it', function (): void {

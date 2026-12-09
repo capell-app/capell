@@ -5,8 +5,18 @@ declare(strict_types=1);
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\RedirectHitDay;
 use Capell\Core\Support\Redirects\PageUrlRedirectHitRecorder;
+use Capell\Core\Support\Redirects\PageUrlRedirectResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Schema;
+
+beforeEach(function (): void {
+    // The daily count is written after the response; run it inline so each test sees it.
+    $this->withoutDefer();
+});
 
 it('counts each followed redirect once per UTC day on its own daily row', function (): void {
     $redirect = PageUrl::factory()->redirect()->createOne(['hit_count' => 0]);
@@ -53,4 +63,32 @@ it("removes a redirect's daily rows with the redirect", function (): void {
     $redirect->forceDelete();
 
     expect(RedirectHitDay::query()->count())->toBe(0);
+});
+
+it('still redirects when the daily count fails, and reports the failure', function (): void {
+    Exceptions::fake();
+    $redirect = PageUrl::factory()->manualRedirect()->createOne(['url' => '/old', 'target_url' => '/new', 'hit_count' => 0]);
+    resolve(PageUrlRedirectHitRecorder::class)->recordHit($redirect);
+
+    // Replace the daily table with one the upsert cannot write to.
+    $table = (new RedirectHitDay)->getTable();
+    Schema::drop($table);
+    Schema::create($table, fn (Blueprint $blueprint) => $blueprint->unsignedBigInteger('page_url_id'));
+
+    $decision = resolve(PageUrlRedirectResolver::class)->resolve($redirect->site, $redirect->language, '/old', pageUrl: $redirect);
+
+    expect($decision?->targetUrl)->toBe('/new')
+        ->and($redirect->refresh()->hit_count)->toBe(2);
+    Exceptions::assertReported(QueryException::class);
+});
+
+it('does not count a request from the admin redirect check', function (): void {
+    $redirect = PageUrl::factory()->manualRedirect()->createOne(['url' => '/old', 'target_url' => '/new', 'hit_count' => 0]);
+    request()->headers->set(PageUrlRedirectHitRecorder::CHECK_HEADER, '1');
+
+    $decision = resolve(PageUrlRedirectResolver::class)->resolve($redirect->site, $redirect->language, '/old', pageUrl: $redirect);
+
+    expect($decision?->targetUrl)->toBe('/new')
+        ->and($redirect->refresh()->hit_count)->toBe(0)
+        ->and(RedirectHitDay::query()->count())->toBe(0);
 });
