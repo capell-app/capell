@@ -141,7 +141,10 @@ it('removes a site’s findings and slices when the site is deleted', function (
     $store->replace(ReportFindingCategory::PublishingReadiness, $kept->id, [reportFinding(ReportFindingSeverity::Critical, 'Survivor')]);
     $store->replace(ReportFindingCategory::PageSetup, null, [reportFinding(ReportFindingSeverity::Warning, 'Global')]);
 
-    DB::statement('PRAGMA foreign_keys = ON');
+    if (DB::getDriverName() === 'sqlite') {
+        DB::statement('PRAGMA foreign_keys = ON');
+    }
+
     $gone->forceDelete();
 
     expect(DB::table(ReportFindingStore::table())->where('site_id', $gone->id)->count())->toBe(0)
