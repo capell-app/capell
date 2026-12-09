@@ -90,11 +90,12 @@ class SettingsPage extends AbstractAdminSettingsPage
                     ->viewData(fn (): array => ['groups' => BuildSettingsHubAction::run()])
                     ->columnSpanFull(),
                 Tabs::make()
+                    // General settings come first; each package group, the dashboard and reports follow.
                     ->tabs([
+                        $this->coreSettingsTab($schema),
                         ...$this->packageSettingsTabs($schema),
                         $this->dashboardSettingsTab($schema),
                         $this->reportsSettingsTab($schema),
-                        $this->coreSettingsTab($schema),
                     ])
                     ->columnSpanFull(),
             ]);
@@ -341,14 +342,7 @@ class SettingsPage extends AbstractAdminSettingsPage
                 ->all();
         }
 
-        if (count($schemas) > 1) {
-            return [
-                Tabs::make($group . '-settings')
-                    ->tabs($this->settingsSchemaTabs($schemas, $schema))
-                    ->columnSpanFull(),
-            ];
-        }
-
+        // A group's schemas show one after another in its tab, each with its own sections.
         $components = [];
 
         foreach ($schemas as $schemaClass) {
@@ -380,34 +374,6 @@ class SettingsPage extends AbstractAdminSettingsPage
         }
 
         return $map;
-    }
-
-    /**
-     * @param  array<string, class-string>  $schemas
-     * @return array<int, Tab>
-     */
-    private function settingsSchemaTabs(array $schemas, Schema $schema): array
-    {
-        $tabs = [];
-
-        foreach ($schemas as $schemaClass) {
-            $tabs[] = Tab::make($this->settingsSchemaLabel($schemaClass))
-                ->schema(BuildSettingsSchemaComponentsAction::run($schemaClass, $schema))
-                ->columns();
-        }
-
-        return $tabs;
-    }
-
-    private function settingsSchemaLabel(string $schemaClass): string
-    {
-        return match (class_basename($schemaClass)) {
-            'CoreSettingsSchema' => (string) __('capell-admin::form.settings_tab_language_identity'),
-            'CoreContentSettingsSchema' => (string) __('capell-admin::form.settings_tab_content_controls'),
-            'AdminSettingsSchema' => (string) __('capell-admin::form.settings_tab_admin_experience'),
-            'DashboardSettingsSchema' => (string) __('capell-admin::form.settings_tab_dashboard'),
-            default => Str::headline(class_basename($schemaClass)),
-        };
     }
 
     private function dashboardSettingsTab(Schema $schema): Tab
@@ -455,7 +421,7 @@ class SettingsPage extends AbstractAdminSettingsPage
 
     private function coreSettingsTab(Schema $schema): Tab
     {
-        return Tab::make(__('capell-admin::generic.core'))
+        return Tab::make(__('capell-admin::form.settings_tab_general'))
             ->icon(Heroicon::OutlinedCog6Tooth)
             ->statePath('core')
             ->columns()

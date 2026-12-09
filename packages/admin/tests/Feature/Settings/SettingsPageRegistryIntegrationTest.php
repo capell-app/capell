@@ -15,7 +15,11 @@ use Capell\Admin\Filament\Settings\ThemeStudioSettingsSchema;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
 use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Forms\Components\Placeholder;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
+use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -225,3 +229,45 @@ it('allows removing schema from group', function (): void {
 
     expect($registry->getSchema('admin', 'removable'))->toBeNull();
 });
+
+it('opens on the general settings, with each package group, the dashboard and reports after it', function (): void {
+    $form = Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->instance()
+        ->getSchema('form');
+
+    $tabLabels = collect($form?->getFlatComponents(withHidden: true) ?? [])
+        ->filter(fn (mixed $component): bool => $component instanceof Tab)
+        ->map(fn (Tab $tab): Htmlable|string|null => $tab->getLabel())
+        ->values()
+        ->all();
+
+    expect($tabLabels[0] ?? null)->toBe(__('capell-admin::form.settings_tab_general'))
+        ->and(array_slice($tabLabels, -2))->toBe([
+            __('capell-admin::form.settings_tab_dashboard'),
+            __('capell-admin::reports.settings_tab'),
+        ]);
+});
+
+it("shows a second schema in a group below the group's own settings, not as a tab named after its class", function (): void {
+    resolve(SettingsSchemaRegistry::class)->register('admin', ExtraAdminProbeSettingsSchema::class, 'extra-probe');
+
+    Livewire::test(SettingsPage::class)
+        ->assertSuccessful()
+        ->assertSee('Extra admin probe section')
+        ->assertFormFieldExists('admin.html_editor')
+        ->assertDontSee('Extra Admin Probe Settings Schema');
+});
+
+final class ExtraAdminProbeSettingsSchema implements HasSchema
+{
+    public static function make(Schema $schema): array
+    {
+        return [
+            Section::make('Extra admin probe section')
+                ->schema([
+                    Placeholder::make('extra_admin_probe')->content('Probe'),
+                ]),
+        ];
+    }
+}
