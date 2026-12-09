@@ -56,6 +56,11 @@ final class SiteAccessQueryAllowList
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],
+            // The Rights credit needed tile and filter narrow a media query the caller has already scoped with
+            // SiteAccess; the translations relation only reads that file's own credit.
+            'packages/admin/src/Filament/Resources/Media/Tables/MediaTable.php' => [
+                'whereMissingCredit|$query->whereDoesntHave(\'translations\', fn(Illuminate\\Database\\Eloquent\\Builder $translations): Illuminate\\Database\\Eloquent\\Builder => $translations->whereNotNull(\'meta->credit\')->where(\'meta->credit\', \'!=\', \'\'))',
+            ],
             'packages/admin/src/Actions/Media/RepairMediaHealthAction.php' => ['deleteUnused|$media->assetRelations()->exists()'],
             // Compensation checks the captured primary key for any surviving owner,
             // including a trashed row or an owner outside the actor's current grants.
