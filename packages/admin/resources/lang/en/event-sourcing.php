@@ -47,6 +47,7 @@ return [
     'compare_after' => 'After',
     'compare_first_version' => 'This is the first saved version, so everything in it is new.',
     'compare_unreadable' => 'The saved data for this version can no longer be read, so its changes cannot be shown. You can still restore other versions.',
+    'restore_locked' => 'Restoring now would replace their unsaved changes. Wait until they finish, or take over the page in the editor, then restore.',
     'restore_unreadable' => 'The saved data for this version can no longer be read, so it cannot be restored. Choose another version.',
     'compare_no_changes' => 'This version saved the same content as the one before it.',
     'compare_hidden_changes' => '{1} :count more change is not shown.|[2,*] :count more changes are not shown.',
