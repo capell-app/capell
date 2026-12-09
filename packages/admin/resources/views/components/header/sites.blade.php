@@ -13,6 +13,7 @@
     $singleSitePreviewUrl = $singleSite?->defaultDomain?->full_url ?? $singleSite?->siteDomains->first()?->full_url;
 @endphp
 
+{{-- Large screens only: below lg these move into the Tools menu (header.site-rows). --}}
 @if ($sites->count() === 1)
     @if ($singleSitePreviewUrl)
         <x-filament::button
@@ -22,7 +23,8 @@
             tag="a"
             target="_blank"
             rel="noopener"
-            :class="($inSidebar ?? false) ? 'max-w-full' : 'max-lg:hidden'"
+            :aria-label="__('capell-admin::generic.preview_site')"
+            class="max-lg:hidden"
             data-capell-site-preview
         >
             {{ __('capell-admin::generic.preview_site') }}
@@ -31,10 +33,8 @@
 @else
     <x-filament::dropdown
         placement="bottom-end"
-        :teleport="$inSidebar ?? false"
-        :shift="$inSidebar ?? false"
-        :size="$inSidebar ?? false"
-        :class="($inSidebar ?? false) ? 'min-w-0 max-w-full' : 'block max-lg:hidden'"
+        shift
+        class="block max-lg:hidden"
         data-capell-site-switcher
     >
         <x-slot name="trigger">
@@ -43,13 +43,8 @@
                 color="gray"
                 type="button"
                 :aria-label="__('capell-admin::generic.site_switcher_label', ['site' => $currentSite?->name ?? __('capell-admin::generic.all_sites')])"
-                :class="($inSidebar ?? false) ? 'max-w-full' : null"
             >
-                <span
-                    @class(['block max-w-40 truncate' => $inSidebar ?? false])
-                >
-                    {{ $currentSite?->name ?? __('capell-admin::generic.all_sites') }}
-                </span>
+                {{ $currentSite?->name ?? __('capell-admin::generic.all_sites') }}
             </x-filament::button>
         </x-slot>
         @foreach ($sites as $site)

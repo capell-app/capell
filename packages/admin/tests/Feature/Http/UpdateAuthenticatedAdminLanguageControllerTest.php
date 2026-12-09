@@ -7,6 +7,7 @@ use Capell\Core\Models\Language;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 
 use function Pest\Laravel\assertDatabaseHas;
+use function Pest\Laravel\get;
 use function Pest\Laravel\post;
 
 uses(CreatesAdminUser::class);
@@ -71,4 +72,23 @@ it('rejects authenticated users who cannot access the admin panel', function ():
     post(route('capell-admin.profile.language.update'), [
         'preferred_admin_language_id' => $language->getKey(),
     ])->assertForbidden();
+});
+
+it('shows the admin in the chosen language on the next request', function (): void {
+    config()->set('app.locale', 'en');
+    Language::factory()->english()->create(['status' => true]);
+    // Language records carry a regional locale; the admin ships its German strings under de.
+    $german = Language::factory()->forCountry('Deutsch', 'de_DE', 'de', 'de', order: 2)->create(['status' => true]);
+    test()->actingAs(test()->createUserWithRole('super_admin'));
+
+    get('/admin')->assertOk()->assertSee('lang="en"', false);
+
+    post(route('capell-admin.profile.language.update'), [
+        'preferred_admin_language_id' => $german->getKey(),
+    ])->assertRedirect();
+
+    get('/admin')
+        ->assertOk()
+        ->assertSee('lang="de"', false)
+        ->assertSee(__('filament-panels::layout.actions.logout.label', locale: 'de'));
 });
