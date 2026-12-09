@@ -9,6 +9,7 @@ use Capell\Admin\Contracts\CapellFilamentWidgetContract;
 use Capell\Admin\Contracts\DashboardReports\ActivityTrailQueryProvider;
 use Capell\Admin\Data\Dashboard\DashboardActivityItemData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
+use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasStableDashboardOrder;
@@ -32,6 +33,7 @@ final class TeamActivityWidget extends Widget implements CapellFilamentWidgetCon
 {
     use ChecksWorkFirstWidgetAccess;
     use HasDashboardDateRange;
+    use HasDashboardSkeleton;
     use HasPersonalDashboardSize;
     use HasStableDashboardOrder;
 

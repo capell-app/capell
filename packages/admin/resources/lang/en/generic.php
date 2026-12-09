@@ -797,7 +797,7 @@ return [
     'snapshot_reason_to_blocks' => 'Before convert to blocks',
     'snapshot_reason_to_html' => 'Before convert to HTML',
     'snapshot_reason_restore' => 'Before restore',
-    'quick_create_page_description' => 'Add the title now and fill in the content afterwards. The page is created without leaving this list.',
+    'quick_create_page_description' => 'Name the page, choose where it sits and its type. It is saved as a draft and the editor opens so you can add the content.',
     'settings_hub_heading' => 'Extension settings',
     'settings_hub_description' => 'Settings for installed extensions, grouped the same way as the sidebar. Open one to change it.',
     'settings_hub_configured' => 'Configured',
@@ -828,4 +828,6 @@ return [
     'marketplace_setup_require' => '1. Add the Marketplace package',
     'marketplace_setup_server_tooling' => '3. Let this server install extensions itself: add this line to the .env file',
     'marketplace_setup_worker' => '5. Keep a queue worker running for installs, for example under Supervisor. Restart any worker that is already running.',
+    'no_reports' => 'No reports are available to you.',
+    'open_report' => 'Open report',
 ];

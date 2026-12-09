@@ -86,6 +86,7 @@ use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
+use Capell\Admin\Filament\Livewire\SuggestedRedirectsTable;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\Extensions\Tables\ExtensionsTable;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
@@ -1252,6 +1253,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             // Plain alias because the namespace resolves to Capell\Admin\Livewire.
             'capell-admin-page-scratch-draft-panel' => PageScratchDraftPanel::class,
             'capell-admin-publish-status-panel' => PublishStatusPanel::class,
+            'capell-admin-suggested-redirects-table' => SuggestedRedirectsTable::class,
             // Registered once for every list that declares the kit, under the class name
             // Filament itself uses for resource widgets.
             ListKitStatsWidget::class => ListKitStatsWidget::class,

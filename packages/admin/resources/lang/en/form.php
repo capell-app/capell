@@ -560,5 +560,4 @@ return [
     'widget_type' => 'Element type',
     'snapshot_to_restore' => 'Snapshot to restore',
     'no_parent_page' => 'No parent (top level)',
-    'publish_now' => 'Publish now',
 ];

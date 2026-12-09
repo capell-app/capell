@@ -431,6 +431,37 @@
                 "packages/admin/src/Filament/Resources/Users/Actions/GiveSiteAccessAction.php",
                 "packages/admin/src/Filament/Resources/Users/Pages/EditUser.php"
             ]
+        },
+        {
+            "id": "admin-reports-page",
+            "title": "Reports page listing the reports the person may open.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-surface",
+            "target": "ReportsPage",
+            "docsPage": "packages/admin/docs/reports.md",
+            "output": "packages/admin/docs/images/screenshots/admin-reports-page.png",
+            "required": false,
+            "notes": "Shows the single Reports sidebar entry and its Open report header actions.",
+            "covers": [
+                "packages/admin/src/Filament/Pages/Reports/ReportsPage.php"
+            ]
+        },
+        {
+            "id": "admin-redirects-suggested",
+            "title": "Suggested redirects for deleted addresses on the Redirects page.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "RedirectResource/ManageRedirects/suggestedRedirects",
+            "docsPage": "docs/admin/interface.md",
+            "output": "packages/admin/docs/images/screenshots/admin-redirects-suggested.png",
+            "required": false,
+            "notes": "Shows the busiest missing addresses with their suggested target and the Create redirect and Create selected actions.",
+            "covers": [
+                "packages/admin/src/Filament/Livewire/SuggestedRedirectsTable.php",
+                "packages/admin/src/Filament/Resources/Redirects/Actions/SuggestedRedirectsAction.php"
+            ]
         }
     ]
 }

@@ -24,18 +24,13 @@ abstract class AbstractReportPage extends Page implements CapellReportPage
 
     protected static string|BackedEnum|null $activeNavigationIcon = null;
 
-    protected static bool $shouldRegisterNavigation = true;
+    // Reports are listed on the one Reports page rather than each taking a sidebar item.
+    protected static bool $shouldRegisterNavigation = false;
 
     protected string $view = 'capell-admin::filament.pages.reports.report';
 
     /** @return class-string<BuildsReportSnapshot> */
     abstract protected static function reportAction(): string;
-
-    #[Override]
-    public static function shouldRegisterNavigation(): bool
-    {
-        return static::shouldRegisterCapellReportNavigation() && static::canAccess();
-    }
 
     #[Override]
     public function getTitle(): string|Htmlable
