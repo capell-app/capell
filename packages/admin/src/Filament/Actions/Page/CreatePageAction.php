@@ -13,6 +13,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Pages\NewPageReview;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\PageSavedAction;
@@ -20,6 +21,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Slug\SlugGenerator;
+use DateTimeInterface;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Resources\Pages\EditRecord;
@@ -42,7 +44,10 @@ class CreatePageAction extends CreateAction
             ->databaseTransaction()
             ->modalWidth(Width::ScreenLarge)
             ->modalHeading(__('capell-admin::button.new_page'))
-            ->modalSubmitActionLabel(__('capell-admin::button.save_and_publish'))
+            // Someone whose new page needs review can only save it as a draft; see NewPageReview.
+            ->modalSubmitActionLabel(fn (self $action): string => $action->newPageNeedsReview()
+                ? __('capell-admin::button.save_as_draft')
+                : __('capell-admin::button.save_and_publish'))
             ->schema(function (Schema $schema, self $action): Schema {
                 /** @var class-string<PageResource> $resource */
                 $resource = $action->getResource();
@@ -56,7 +61,7 @@ class CreatePageAction extends CreateAction
                     $resource,
                 ));
             })
-            ->extraModalFooterActions(fn (self $action): array => [
+            ->extraModalFooterActions(fn (self $action): array => $action->newPageNeedsReview() ? [] : [
                 $action->makeModalSubmitAction('saveAsDraft', arguments: ['draft' => true])
                     ->label(__('capell-admin::button.save_as_draft'))
                     ->tooltip(__('capell-admin::button.save_as_draft_tooltip'))
@@ -66,7 +71,7 @@ class CreatePageAction extends CreateAction
             ->successNotification(function (Model $record, self $action): Notification {
                 $arguments = $action->getArguments();
 
-                if (($arguments['draft'] ?? false) === true) {
+                if (($arguments['draft'] ?? false) === true || $this->isDraft($record)) {
                     return Notification::make()
                         ->title(__('capell-admin::message.saved_as_draft'))
                         ->success();
@@ -155,7 +160,7 @@ class CreatePageAction extends CreateAction
 
                     $data = $action->mutateFormDataBeforeCreate($group, $data, $formData);
 
-                    if (($action->getArguments()['draft'] ?? false) === true) {
+                    if (($action->getArguments()['draft'] ?? false) === true || NewPageReview::required(auth()->user(), $data, $resource::getModel())) {
                         // Sentinel: a far-future visible_from means "draft / not yet published".
                         // pages.visible_from is DATETIME (not TIMESTAMP) so values beyond 2038 are safe.
                         // Do NOT change this back to a TIMESTAMP column or MySQL will reject the insert.
@@ -165,6 +170,14 @@ class CreatePageAction extends CreateAction
                     return self::saveActionUsing($data, $livewire);
                 },
             );
+    }
+
+    protected function newPageNeedsReview(): bool
+    {
+        /** @var class-string<PageResource> $resource */
+        $resource = $this->getResource();
+
+        return NewPageReview::required(auth()->user(), $this->getRawData(), $resource::getModel());
     }
 
     /**
@@ -232,6 +245,13 @@ class CreatePageAction extends CreateAction
         }
 
         return $this->mutateFormData($data);
+    }
+
+    private function isDraft(Model $record): bool
+    {
+        $visibleFrom = $record->getAttribute('visible_from');
+
+        return $visibleFrom instanceof DateTimeInterface && PagePublishSentinel::isDraftValue($visibleFrom);
     }
 
     private function journeyLanguageId(): mixed

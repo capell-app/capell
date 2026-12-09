@@ -21,9 +21,7 @@ class ReplicatePageAction extends ReplicateAction
         $this->slideOver()
             ->groupedIcon('heroicon-o-square-2-stack')
             ->label(__('capell-admin::button.replicate_page'))
-            ->successNotificationTitle(
-                fn (self $action): string => __('capell-admin::message.replicate_success', ['name' => $action->getRecordTitle()]),
-            )
+            ->successNotificationTitle(fn (self $action): string => $action->replicatePageSuccessTitle())
             ->modal()
             ->modalWidth(Width::ScreenLarge)
             ->closeModalByClickingAway(false)
