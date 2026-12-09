@@ -63,8 +63,20 @@ it('lists decorated activity rows', function (): void {
         ->assertCanSeeTableRecords(Activity::query()->whereNotNull('causer_id')->get())
         ->assertSee(__('capell-admin::activity.list_subheading'))
         ->assertSee('updated language')
-        ->assertSee('Language #French')
+        ->assertSee('Language: French')
         ->assertSeeHtml('href="' . e(LanguageResource::getUrl('index')) . '"');
+});
+
+it('shows a bare event word as plain English instead of the raw event name', function (): void {
+    $language = Language::factory()->createOne(['name' => 'French']);
+
+    activity()->performedOn($language)->event('updated')->log('updated');
+
+    Livewire::test(ListActivities::class)
+        ->assertSuccessful()
+        ->assertSee('Updated')
+        ->assertDontSeeHtml('>updated<')
+        ->assertDontSee('Language #French');
 });
 
 it('links translation activity to the translatable resource', function (): void {

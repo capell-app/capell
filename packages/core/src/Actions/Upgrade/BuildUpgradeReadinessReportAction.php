@@ -233,7 +233,7 @@ final class BuildUpgradeReadinessReportAction
         return new UpgradeReadinessCheckData(
             key: 'legacy_upgrade_command:' . $package->name,
             passed: false,
-            message: sprintf('Package %s still uses legacy manifest upgrade command "%s"; migrate it to a tagged UpgradeStepContract.', $package->name, $commandName),
+            message: sprintf('The %s package still uses an older update step. It still runs, so nothing needs doing now.', $package->shortName ?? str($package->name)->afterLast('/')->headline()->toString()),
         );
     }
 }

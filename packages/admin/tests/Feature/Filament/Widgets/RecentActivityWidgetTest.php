@@ -45,7 +45,7 @@ it('renders the recent activity table for an authenticated editor', function ():
         ->assertSee(__('capell-admin::dashboard.widget_activity_log'))
         ->assertTableHeaderActionsExistInOrder(['view-all'])
         ->assertTableActionExists('viewActivity', record: Activity::query()->first())
-        ->assertSee('User #' . $user->name)
+        ->assertSee('User: ' . $user->name)
         ->assertSee('Created')
         ->assertSee('created user')
         ->assertSee('0 seconds ago · ' . $user->name . ' · created user')
