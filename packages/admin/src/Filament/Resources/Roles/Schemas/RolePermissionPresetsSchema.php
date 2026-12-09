@@ -12,6 +12,7 @@ use Capell\Admin\Support\Roles\RolePermissionAreas;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\ToggleButtons;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
@@ -41,6 +42,8 @@ final class RolePermissionPresetsSchema
 
     public const string SEARCH_FIELD = 'resource_search';
 
+    public const string DETAILS_FIELD = 'show_permission_details';
+
     public static function templateAndSummary(): Section
     {
         return Section::make()
@@ -68,12 +71,15 @@ final class RolePermissionPresetsSchema
         return Tab::make('resources')
             ->label(__('filament-shield::filament-shield.resources'))
             ->visible(fn (): bool => Utils::isResourceTabEnabled())
-            ->badge(RoleResource::getResourceTabBadgeCount())
             ->schema([
                 TextInput::make(self::SEARCH_FIELD)
                     ->hiddenLabel()
                     ->placeholder(__('capell-admin::role_editor.search_placeholder'))
                     ->prefixIcon(Heroicon::MagnifyingGlass)
+                    ->dehydrated(false)
+                    ->columnSpanFull(),
+                Toggle::make(self::DETAILS_FIELD)
+                    ->label(__('capell-admin::role_editor.details_toggle'))
                     ->dehydrated(false)
                     ->columnSpanFull(),
                 ...array_map(self::areaSection(...), RolePermissionAreas::grouped()),
@@ -181,11 +187,9 @@ final class RolePermissionPresetsSchema
                     RoleResource::toggleSelectAllViaEntities($livewire, $set);
                 })
                 ->columnSpanFull(),
-            Section::make(__('capell-admin::role_editor.customise'))
-                ->compact()
-                ->collapsible()
-                ->collapsed()
-                ->schema([self::checkboxList($entity, $presetField)])
+            // Shown by the one toggle above the areas. Hidden in the browser only, so every list is still saved.
+            Group::make([self::checkboxList($entity, $presetField)])
+                ->extraAttributes(['x-show' => "\$wire.data?.['" . self::DETAILS_FIELD . "'] ?? false"])
                 ->columnSpanFull(),
         ])
             ->extraAttributes(['x-show' => self::searchMatches([mb_strtolower($entity['label'])])])
