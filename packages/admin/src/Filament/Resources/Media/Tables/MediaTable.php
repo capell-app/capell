@@ -293,9 +293,9 @@ class MediaTable implements TableConfigurator
         $value = is_string($data['value'] ?? null) ? $data['value'] : null;
 
         // The list kit passes a model-agnostic builder; it is always the media query.
-        return match ($value) { // @phpstan-ignore return.type
-            'used' => self::whereTrackedUsageExists($query), // @phpstan-ignore argument.type
-            'unused' => self::whereTrackedUsageDoesNotExist($query), // @phpstan-ignore argument.type
+        return match ($value) { // @phpstan-ignore return.type (the list kit builder is always the media query)
+            'used' => self::whereTrackedUsageExists($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
+            'unused' => self::whereTrackedUsageDoesNotExist($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
             default => $query,
         };
     }
