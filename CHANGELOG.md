@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- `capell:upgrade` now records each installed extension's new Composer version, so updated extensions are no longer listed under Extensions as "Needs attention" with files that no longer match their record. Sites already showing this clear it on their next upgrade.
 - An erasure receipt's retained records accept a lower-case canonical UUID as well as a positive integer id, so packages whose records use UUID keys can report what they kept. Any other string, including upper-case, braced or nil UUIDs, is refused.
 - Permanently deleting a site is refused while a package holds records that must be kept, such as form submissions under legal hold, which the database would otherwise delete with the site. Packages report such records by tagging a `Capell\Core\Contracts\Privacy\RetainsSiteRecords` implementation with `RetainsSiteRecords::TAG`. The site policy also denies `forceDelete` in that case.
 
