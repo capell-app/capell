@@ -35,6 +35,8 @@ for id in detect-private-key donotcommit pre-push-phpstan; do
         printf 'ran blocked %s\n' "$head" >> "$EVENTS"
     fi
     if [ "$id" = detect-private-key ] && [ "${SECRET_FAIL:-0}" = 1 ]; then exit 1; fi
+    # Fails the way pre-commit reports a failed hook.
+    if [ "$id" = pre-push-phpstan ] && [ -e "$BLOCK_DIR/fail" ]; then printf 'analysis....Failed\n- hook id: pre-push-phpstan\n- exit code: 1\n'; exit 1; fi
 done
 STUB
 cat > "$scratch/bin/gh" <<'STUB'
@@ -182,6 +184,16 @@ grep -qx "Turbo deferred checks for $waiting: superseded by $moved; no result po
 ! grep -q "$waiting" "$GH_EVENTS" || fail 'the superseded job posted a result'
 rm -f "$BLOCK_DIR/$older" "$BLOCK_DIR/$waiting"
 touch "$XDG_CONFIG_HOME/capell/turbo"
+
+# A failed deferred check is named in the comment, in the words merge-pr.sh reads, so the merger knows which to rerun.
+touch "$BLOCK_DIR/fail"
+failing=$(commit failing)
+push feature/turbo
+failing_log="$HOME/.local/state/turbo-push/feature%2Fturbo-$failing.log"
+wait_for '^EXIT=' "$failing_log" || fail 'the failing deferred job did not finish'
+rm "$BLOCK_DIR/fail"
+grep -qx 'EXIT=1' "$failing_log" || { cat "$failing_log" >&2; fail 'a failed deferred check did not exit 1'; }
+grep -q "for $failing: exit 1. Failed: pre-push-phpstan." "$GH_EVENTS" || { cat "$GH_EVENTS" >&2; fail 'the failure comment did not name the failed check'; }
 
 # A PHP checkout with no vendor/ (a light worktree) still runs the slow checks: the deferred job installs a vendor/
 # for the pushed composer.lock once, into a cache keyed by the lock's sha256, then clones it into its snapshot

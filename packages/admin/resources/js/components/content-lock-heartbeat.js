@@ -27,6 +27,7 @@ export default function capellContentLockHeartbeat(config) {
         localDraftRestoreLabel: config.localDraftRestoreLabel ?? '',
         localDraftDiscardLabel: config.localDraftDiscardLabel ?? '',
         contentLockReadOnlyMessage: config.contentLockReadOnlyMessage ?? '',
+        contentLockHeldByMessage: config.contentLockHeldByMessage ?? '',
         contentLockPermissionMessage: config.contentLockPermissionMessage ?? '',
         contentLockUnavailableMessage:
             config.contentLockUnavailableMessage ?? '',
@@ -233,6 +234,7 @@ export default function capellContentLockHeartbeat(config) {
 
                     if (response.status === 409) {
                         this.setConflict()
+                        this.showLockHolder(response, requestId)
 
                         return
                     }
@@ -350,6 +352,33 @@ export default function capellContentLockHeartbeat(config) {
             this.heartbeatUnavailable = false
             this.canRequestTakeover = true
             this.setReadOnly(true)
+        },
+
+        // Names the editor who now holds the lock, from the heartbeat's 409 reply, so the
+        // banner reads "Sam is editing this page" rather than a generic message.
+        showLockHolder(response, requestId) {
+            if (
+                this.contentLockHeldByMessage === '' ||
+                typeof response?.json !== 'function'
+            )
+                return
+            Promise.resolve()
+                .then(() => response.json())
+                .then((body) => {
+                    if (
+                        requestId !== this.heartbeatRequestId ||
+                        !this.conflict ||
+                        typeof body?.holder !== 'string' ||
+                        body.holder === ''
+                    )
+                        return
+                    this.contentLockReadOnlyMessage =
+                        this.contentLockHeldByMessage.replace(
+                            ':name',
+                            body.holder,
+                        )
+                })
+                .catch(() => {})
         },
 
         setPermissionBlocked() {

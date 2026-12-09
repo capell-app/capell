@@ -216,7 +216,7 @@ it('returns the empty snapshot for a truly uninstalled app', function (): void {
 
     expect($snapshot->key)->toBe('core.demo_install_health')
         ->and($snapshot->isEmpty())->toBeTrue()
-        ->and($snapshot->emptyState)->toBe(__('capell-admin::reports.empty_state_demo_install_health'));
+        ->and($snapshot->emptyState)->toBe(__('capell-admin::reports.empty_state_demo_install_not_installed'));
 });
 
 function demoInstallHealthSeedInstall(): void

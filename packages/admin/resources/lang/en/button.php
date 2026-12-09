@@ -113,7 +113,6 @@ return [
     'site_tools' => 'Tools',
     'sitemap' => 'Sitemap',
     'take_over_content_lock' => 'Take over editing',
-    'request_content_lock_takeover' => 'Request takeover',
     'unpublish' => 'Unpublish',
     'uninstall_confirmed_extensions' => 'Uninstall confirmed extensions',
     'uninstall_extension' => 'Uninstall',

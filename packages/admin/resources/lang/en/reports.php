@@ -15,7 +15,8 @@ return [
 
     'accessibility_readiness_label' => 'Accessibility readiness',
     'accessibility_readiness_description' => 'Find required-language content, localized media metadata, decorative intent, and localized URL gaps before publishing.',
-    'empty_state_accessibility_readiness' => 'Required translations, localized media metadata, decorative intent, and URLs are complete.',
+    'empty_state_accessibility_readiness' => 'No accessibility gaps found',
+    'empty_checked_accessibility_readiness' => 'Checked required-language page translations, localised media metadata, decorative intent and public URLs.',
     'accessibility_metric_pages' => 'Pages checked',
     'accessibility_metric_images' => 'Images checked',
     'accessibility_metric_findings' => 'Findings',
@@ -35,7 +36,8 @@ return [
 
     'publishing_readiness_label' => 'Publishing readiness',
     'publishing_readiness_description' => 'List content that is close to launch but still blocked by schedules, missing translations, disabled URLs, workflow state, or required fields.',
-    'empty_state_publishing_readiness' => 'No publishing blockers have been reported.',
+    'empty_state_publishing_readiness' => 'Nothing is blocking publishing',
+    'empty_checked_publishing_readiness' => 'Checked page types, layouts, publish windows, translations and public URLs.',
     'findings_heading' => 'Findings',
     'generated_at' => 'Generated :time',
     'demo_install_health_rerun' => 'Re-run checks',
@@ -73,7 +75,10 @@ return [
 
     'demo_install_health_label' => 'Demo / install health',
     'demo_install_health_description' => 'Check whether a fresh or demo install has the expected sites, languages, domains, pages, layouts, settings, and package surfaces.',
-    'empty_state_demo_install_health' => 'No demo or install setup issues have been reported.',
+    'empty_state_demo_install_health' => 'No setup issues found',
+    'empty_state_demo_install_not_installed' => 'Capell is not installed yet',
+    'empty_checked_demo_install_not_installed' => 'Run the installer, then re-run this report to check the setup.',
+    'empty_checked_demo_install_health' => 'Checked the install, its migrations, queue, cache, storage link, event sourcing tables and settings.',
     'demo_install_health_metric_sites' => 'Sites',
     'demo_install_health_metric_sites_description' => 'Site records available to this install.',
     'demo_install_health_metric_languages' => 'Languages',
@@ -107,7 +112,8 @@ return [
 
     'package_readiness_label' => 'Package readiness',
     'package_readiness_description' => 'Check installed package manifests, migrations, frontend asset declarations, settings schemas, Marketplace metadata, and public render safety status.',
-    'empty_state_package_readiness' => 'All package readiness checks are clear.',
+    'empty_state_package_readiness' => 'Every package is ready',
+    'empty_checked_package_readiness' => 'Checked package manifests, migrations, frontend assets, settings, Marketplace metadata and public render safety.',
     'package_readiness_metric_packages_checked' => 'Packages checked',
     'package_readiness_metric_packages_checked_description' => 'Manifest v3 packages included in this readiness scan.',
     'package_readiness_metric_ready_packages' => 'Ready packages',
@@ -146,7 +152,8 @@ return [
 
     'public_render_safety_label' => 'Public render safety',
     'public_render_safety_description' => 'Review recent public render contract failures without exposing raw HTML, signed URLs, request cookies, or user-specific payloads.',
-    'empty_state_public_render_safety' => 'No public render safety failures have been reported.',
+    'empty_state_public_render_safety' => 'No public render failures found',
+    'empty_checked_public_render_safety' => 'Checked the recorded public render contract results.',
     'public_render_safety_table_missing_title' => 'Render diagnostics table is missing',
     'public_render_safety_table_missing_description' => 'Run the Capell migrations so public render contract pass/fail events can be recorded.',
     'public_render_safety_metric_events' => 'Events recorded',

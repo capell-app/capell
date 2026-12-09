@@ -130,26 +130,26 @@ it('adds a Siblings tab below the content when the page has a parent', function 
     ]);
 });
 
-it('shows Name above Parent page and Template in the sidebar, and no page order field', function (): void {
+it('shows Name, Parent page, Template and Order in that order in the sidebar, and saves the order', function (): void {
     $page = Page::factory()->withTranslations()->createOne(['order' => 7]);
 
     $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $names = pageEditorFieldNames($editor);
     $positions = array_flip($names);
 
-    expect($names)->not->toContain('order')
-        ->and($positions)->toHaveKeys(['name', 'parent_id', 'blueprint_id'])
+    expect($positions)->toHaveKeys(['name', 'parent_id', 'blueprint_id', 'order'])
         ->and($positions['name'])->toBeLessThan($positions['parent_id'])
-        ->and($positions['parent_id'])->toBeLessThan($positions['blueprint_id']);
+        ->and($positions['parent_id'])->toBeLessThan($positions['blueprint_id'])
+        ->and($positions['blueprint_id'])->toBeLessThan($positions['order'])
+        ->and($editor->get('data.order'))->toEqual(7);
 
-    $editor->fillForm(['name' => 'Renamed page'])
+    $editor->fillForm(['name' => 'Renamed page', 'order' => 3])
         ->call('save')
         ->assertHasNoFormErrors();
 
-    // Ordering stays where pages are listed; saving the editor keeps it.
     expect($page->refresh())
         ->name->toBe('Renamed page')
-        ->order->toBe(7);
+        ->order->toBe(3);
 });
 
 it('shows Add image until the page has an image, and the source choice only once it is clicked', function (): void {
@@ -292,7 +292,7 @@ it('gives landing and results pages the same editor, with the content first and 
         __('capell-admin::tab.seo_settings'),
         __('capell-admin::tab.children'),
     ])
-        ->and(pageEditorFieldNames($editor))->not->toContain('order');
+        ->and(pageEditorFieldNames($editor))->toContain('order');
 })->with([
     'landing' => [LandingPageConfigurator::getKey()],
     'results' => [ResultsPageConfigurator::getKey()],
