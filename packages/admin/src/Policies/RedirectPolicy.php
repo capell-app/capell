@@ -167,12 +167,19 @@ class RedirectPolicy
      */
     private function ownerAllows(User $user, PageUrl $record, string $ability): ?bool
     {
-        if ($record->isRedirect() || $record->pageable_type === null || $record->pageable_id === null) {
+        if ($record->pageable_type === null || $record->pageable_id === null) {
             return null;
         }
 
         $record->loadMissing('pageable');
         $owner = $record->pageable;
+
+        if ($record->isRedirect()) {
+            // An automatic redirect of a live page can be turned into one of its addresses by changing its
+            // type or url, so it is guarded like the page's own addresses; otherwise it stays under the
+            // redirect permissions.
+            return $ability !== 'view' && $owner instanceof Model && PageReviewGuard::requiresReview($user, $owner) ? false : null;
+        }
 
         if (! $owner instanceof Model) {
             return false;

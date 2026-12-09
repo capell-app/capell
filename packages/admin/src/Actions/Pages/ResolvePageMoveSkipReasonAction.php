@@ -35,8 +35,8 @@ final class ResolvePageMoveSkipReasonAction
             return 'unauthorized';
         }
 
-        // Moving a page visitors see changes its web addresses, which needs review.
-        if (PageReviewGuard::requiresReview($actor, $page)) {
+        // Moving a page visitors see, or one with a live page beneath it, changes their web addresses, which needs review.
+        if (PageReviewGuard::requiresReviewIncludingDescendants($actor, $page)) {
             return 'needs_review';
         }
 

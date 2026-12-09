@@ -259,3 +259,36 @@ it('still lets a page editor who can publish, or any editor when nothing can sta
         ->and($policy->create($publisher, $page))->toBeTrue()
         ->and($policy->update($publisher, $redirect, $page))->toBeTrue();
 });
+
+// Catches: an automatic redirect of a live page, listed in the URLs manager, being edited (type changed to Alias,
+// url changed) by an editor who cannot publish, which gives the live page a new web address with no review.
+it('hides the edit action on a live page automatic redirect from an editor who cannot publish, and lets a publisher change it', function (): void {
+    pageUrlOwnershipBindStagingHandler();
+    ['site' => $site, 'canonical' => $canonical] = pageUrlOwnershipRecords();
+    $page = pageUrlOwnershipMakeLive($canonical);
+    $redirect = PageUrl::query()->create([
+        'site_id' => $canonical->site_id,
+        'language_id' => $canonical->language_id,
+        'pageable_type' => $page->getMorphClass(),
+        'pageable_id' => $page->getKey(),
+        'url' => '/old-' . fake()->unique()->slug(),
+        'type' => UrlTypeEnum::Redirect,
+        'status' => true,
+    ]);
+    $permissions = [...pageUrlOwnershipRedirectPermissions(), 'ViewAny:Page', 'View:Page', 'Update:Page'];
+
+    actingAs(pageUrlOwnershipActor($site, 'client-editor', $permissions));
+    Livewire::test(ManagePageUrls::class)
+        ->assertCanSeeTableRecords([$redirect])
+        ->assertTableActionHidden('edit', $redirect);
+
+    expect($redirect->fresh()?->type)->toBe(UrlTypeEnum::Redirect)
+        ->and((new RedirectPolicy)->update(pageUrlOwnershipActor($site, 'client-editor-2', $permissions), $redirect))->toBeFalse();
+
+    actingAs(pageUrlOwnershipActor($site, 'page-publisher', [...$permissions, CapellPermission::PublishPage->name()]));
+    Livewire::test(ManagePageUrls::class)
+        ->callTableAction('edit', $redirect, ['type' => UrlTypeEnum::Alias->value])
+        ->assertHasNoTableActionErrors();
+
+    expect($redirect->fresh()?->type)->toBe(UrlTypeEnum::Alias);
+});

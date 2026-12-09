@@ -526,3 +526,41 @@ it('refuses an agent write onto a live page from an editor whose changes need re
     'term write' => ['admin.page.terms.write', ['term_ids' => []]],
     'property write' => ['admin.page.properties.write', ['property_key' => 'sku', 'value' => 'ABC-1234']],
 ]);
+
+// Catches: deleting or moving a never-published parent taking its live children with it, because the delete and
+// move checks only looked at the page acted on and a draft parent has nothing to review (CAP-5005).
+it('refuses deleting or moving a draft parent that has a live page beneath it, for an editor whose changes need review', function (): void {
+    bindReviewStagingHandler();
+    $parent = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
+    $liveChild = livePageForReviewGuard(['site_id' => $parent->site_id]);
+    $liveChild->appendToNode($parent)->save();
+    $newParent = livePageForReviewGuard(['site_id' => $parent->site_id, 'visible_from' => PublishSentinel::draftValue()]);
+    $editor = signInPageContributor($parent, listWriteAffixes());
+
+    expect($parent->refresh()->publishVisibilityState()->name)->toBe('draft')
+        ->and($liveChild->refresh()->publishVisibilityState()->name)->toBe('published');
+
+    Livewire::test(ListPages::class)->callTableBulkAction('delete', [$parent]);
+    $moved = BulkMovePagesAction::run(new Collection([$parent->refresh()]), $newParent, $editor);
+
+    expect($parent->fresh()?->trashed())->toBeFalse()
+        ->and($liveChild->fresh()?->trashed())->toBeFalse()
+        ->and(Gate::allows('delete', $parent))->toBeFalse()
+        ->and($moved['moved'])->toBe(0)
+        ->and($moved['skipped_pages'][0]['reason'])->toBe('needs_review');
+});
+
+it('still lets that editor delete or move a draft parent whose pages beneath it are drafts too', function (): void {
+    bindReviewStagingHandler();
+    $parent = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
+    $draftChild = livePageForReviewGuard(['site_id' => $parent->site_id, 'visible_from' => PublishSentinel::draftValue()]);
+    $draftChild->appendToNode($parent)->save();
+    $newParent = livePageForReviewGuard(['site_id' => $parent->site_id, 'visible_from' => PublishSentinel::draftValue()]);
+    $editor = signInPageContributor($parent, listWriteAffixes());
+
+    expect(BulkMovePagesAction::run(new Collection([$parent->refresh()]), $newParent, $editor)['moved'])->toBe(1);
+
+    Livewire::test(ListPages::class)->callTableBulkAction('delete', [$parent]);
+
+    expect($parent->fresh()?->trashed())->toBeTrue();
+});

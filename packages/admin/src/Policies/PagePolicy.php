@@ -186,8 +186,8 @@ class PagePolicy
             return false;
         }
 
-        // Taking down a page visitors see needs review; see PageReviewGuard.
-        if (PageReviewGuard::requiresReview($user, $page)) {
+        // Taking down a page visitors see, or one with a live page beneath it, needs review; see PageReviewGuard.
+        if (PageReviewGuard::requiresReviewIncludingDescendants($user, $page)) {
             return false;
         }
 
