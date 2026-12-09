@@ -25,7 +25,6 @@ return [
     'layouts' => 'Layouts',
     'media' => 'Media',
     'media_health' => 'Media health',
-    'navigations' => 'Navigations',
     'not_found' => 'Missing pages',
     'pages' => 'Pages',
     'permission_audit' => 'Permission audit',
@@ -42,6 +41,4 @@ return [
     'translation_coverage' => 'Translation coverage',
     'upgrade' => 'Upgrade',
     'users' => 'Users',
-    'website' => 'Web pages',
-    'elements' => 'Elements',
 ];

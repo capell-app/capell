@@ -58,7 +58,6 @@ return [
     'field_language_custom_option' => 'Add another language...',
     'field_site_name' => 'Site name',
     'field_site_url' => 'Site URL',
-    'field_theme' => 'Active theme',
     'field_user_email' => 'Email',
     'field_user_name' => 'Name',
     'field_user_password' => 'Password',

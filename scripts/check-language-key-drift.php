@@ -13,14 +13,14 @@ declare(strict_types=1);
  * the baseline, so new drift is caught while existing debt stays visible.
  *
  * Usage:
- *   php scripts/check-language-key-drift.php [--update] [--strict] [--format=text|json] [--root=packages]
+ *   php scripts/check-language-key-drift.php [--update] [--strict] [--no-external] [--format=text|json] [--root=packages]
  */
 
 /**
  * Parse the supported command-line flags.
  *
  * @param  list<string>  $arguments
- * @return array{update: bool, strict: bool, format: string, root: string}
+ * @return array{update: bool, strict: bool, format: string, root: string, external: bool}
  */
 function languageKeyDriftOptions(array $arguments): array
 {
@@ -29,6 +29,7 @@ function languageKeyDriftOptions(array $arguments): array
         'strict' => false,
         'format' => 'text',
         'root' => 'packages',
+        'external' => true,
     ];
 
     foreach (array_slice($arguments, 1) as $argument) {
@@ -40,6 +41,12 @@ function languageKeyDriftOptions(array $arguments): array
 
         if ($argument === '--strict') {
             $options['strict'] = true;
+
+            continue;
+        }
+
+        if ($argument === '--no-external') {
+            $options['external'] = false; // Do not scan the Packages, App and Demo checkouts (fixtures and hermetic tests).
 
             continue;
         }
@@ -85,7 +92,7 @@ function languageKeyDriftOptions(array $arguments): array
  *
  * @return array<string, mixed>
  */
-function languageKeyAuditReport(string $repositoryRoot, string $root): array
+function languageKeyAuditReport(string $repositoryRoot, string $root, bool $external = true): array
 {
     $auditScript = $repositoryRoot . '/scripts/audit-language-keys.sh';
 
@@ -100,7 +107,7 @@ function languageKeyAuditReport(string $repositoryRoot, string $root): array
         2 => ['pipe', 'w'],
     ];
     $process = proc_open(
-        ['bash', $auditScript, '--format=json', sprintf('--root=%s', $root)],
+        ['bash', $auditScript, '--format=json', sprintf('--root=%s', $root), ...($external ? [] : ['--no-external'])],
         $descriptors,
         $pipes,
         $repositoryRoot,
@@ -142,7 +149,7 @@ function languageKeyAuditReport(string $repositoryRoot, string $root): array
  * Flatten the audit report into stable, comparable finding identifiers.
  *
  * @param  array<string, mixed>  $report
- * @return array{unused: list<string>, missing: list<string>, dynamicSites: list<string>, dynamicFamilies: list<string>}
+ * @return array{unused: list<string>, missing: list<string>, dynamicSites: list<string>, dynamicFamilies: list<string>, externalOnly: list<string>}
  */
 function languageKeyFindings(array $report): array
 {
@@ -169,6 +176,8 @@ function languageKeyFindings(array $report): array
     }
 
     $dynamicFamilies = array_values(array_filter($report['dynamic_families'] ?? [], is_string(...)));
+    $externalOnly = array_values(array_filter($report['external_only'] ?? [], is_string(...)));
+    sort($externalOnly);
 
     sort($unusedKeys);
     sort($missingKeys);
@@ -180,18 +189,19 @@ function languageKeyFindings(array $report): array
         'missing' => array_values(array_unique($missingKeys)),
         'dynamicSites' => array_values(array_unique($dynamicSites)),
         'dynamicFamilies' => array_values(array_unique($dynamicFamilies)),
+        'externalOnly' => array_values(array_unique($externalOnly)),
     ];
 }
 
 /**
  * Read the recorded translation-key debt baseline.
  *
- * @return array{unused: list<string>, missing: list<string>, dynamicSites: list<string>, dynamicFamilies: list<string>}
+ * @return array{unused: list<string>, missing: list<string>, dynamicSites: list<string>, dynamicFamilies: list<string>, externalOnly: list<string>}
  */
 function languageKeyBaseline(string $baselinePath): array
 {
     if (! is_file($baselinePath)) {
-        return ['unused' => [], 'missing' => [], 'dynamicSites' => [], 'dynamicFamilies' => []];
+        return ['unused' => [], 'missing' => [], 'dynamicSites' => [], 'dynamicFamilies' => [], 'externalOnly' => []];
     }
 
     $baselineContents = file_get_contents($baselinePath);
@@ -215,6 +225,7 @@ function languageKeyBaseline(string $baselinePath): array
         'missing' => array_values(array_filter($baseline['missing'], is_string(...))),
         'dynamicSites' => array_values(array_filter($baseline['dynamicSites'] ?? [], is_string(...))),
         'dynamicFamilies' => array_values(array_filter($baseline['dynamicFamilies'] ?? [], is_string(...))),
+        'externalOnly' => array_values(array_filter($baseline['externalOnly'] ?? [], is_string(...))),
     ];
 }
 
@@ -243,10 +254,16 @@ function languageKeyReportSection(string $heading, array $keys, string $guidance
 $options = languageKeyDriftOptions($_SERVER['argv'] ?? []);
 $repositoryRoot = dirname(__DIR__);
 $baselinePath = $repositoryRoot . '/scripts/language-keys-baseline.json';
-$report = languageKeyAuditReport($repositoryRoot, $options['root']);
+$report = languageKeyAuditReport($repositoryRoot, $options['root'], $options['external']);
 $findings = languageKeyFindings($report);
 
 if ($options['update']) {
+    if ($options['external'] && ($report['external_roots'] ?? []) === []) {
+        fwrite(STDERR, "Refusing to record a baseline without the Packages, App and Demo checkouts: keys they use would be recorded as unused. Check they are cloned under ~/Sites or pass --external-root to scripts/audit-language-keys.sh.\n");
+
+        exit(1);
+    }
+
     $written = file_put_contents($baselinePath, json_encode([
         'schemaVersion' => 1,
         'auditScript' => 'scripts/audit-language-keys.sh',
@@ -256,6 +273,8 @@ if ($options['update']) {
         'unused' => $findings['unused'],
         'missing' => $findings['missing'],
         'dynamicSiteCount' => count($findings['dynamicSites']),
+        'externalOnlyCount' => count($findings['externalOnly']),
+        'externalOnly' => $findings['externalOnly'],
         'dynamicFamilyCount' => count($findings['dynamicFamilies']),
         'dynamicSites' => $findings['dynamicSites'],
         'dynamicFamilies' => $findings['dynamicFamilies'],
@@ -278,7 +297,8 @@ if ($options['update']) {
 }
 
 $baseline = languageKeyBaseline($baselinePath);
-$newUnused = array_values(array_diff($findings['unused'], $baseline['unused']));
+// Keys that only the Packages, App or Demo checkouts use look unused when those are not cloned (CI), so they are not drift.
+$newUnused = array_values(array_diff($findings['unused'], $baseline['unused'], $baseline['externalOnly']));
 $newMissing = array_values(array_diff($findings['missing'], $baseline['missing']));
 $fixedUnused = array_values(array_diff($baseline['unused'], $findings['unused']));
 $fixedMissing = array_values(array_diff($baseline['missing'], $findings['missing']));

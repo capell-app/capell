@@ -41,7 +41,6 @@ return [
     'approval_history' => [
         'by' => 'By',
         'empty' => 'Empty',
-        'title' => 'Title',
     ],
     'approval_panel' => [
         'approved_title' => 'Approved and ready to publish',
@@ -87,13 +86,6 @@ return [
         'request_changes_notes_placeholder' => 'Describe what needs to be updated before this can be approved.',
         'submission_notes' => 'Notes for reviewers',
     ],
-    'kind' => [
-        'import' => 'Import workspace',
-        'manual' => 'Editorial workspace',
-        'restore' => 'Restore workspace',
-        'single_page_draft' => 'Single-page draft',
-        'wordpress' => 'WordPress import',
-    ],
     'mail' => [
         'cta' => 'Open workspace',
         'notes_prefix' => 'Notes:',
@@ -124,7 +116,6 @@ return [
         'access_count' => 'Access count',
         'actions' => [
             'extend_24h' => 'Extend 24h',
-            'extend_confirm' => 'Extend this link by 24 hours?',
             'revoke' => 'Revoke',
             'revoke_confirm' => 'Revoke this preview link? Anyone using it will immediately lose access.',
         ],
@@ -132,7 +123,6 @@ return [
         'issued_at' => 'Issued at',
         'issued_by' => 'Issued by',
         'notifications' => [
-            'extended' => 'Preview link extended by 24 hours.',
             'revoked' => 'Preview link revoked.',
         ],
         'plural' => 'Preview links',
@@ -140,7 +130,6 @@ return [
         'status_active' => 'Active',
         'status_expired' => 'Expired',
         'status_revoked' => 'Revoked',
-        'token' => 'Token',
         'workspace' => 'Workspace',
     ],
     'publish' => [
@@ -170,11 +159,9 @@ return [
     ],
     'switcher' => [
         'header' => 'Active workspace',
-        'header_description' => 'A workspace is a private draft. Edit and review changes here, then publish to go live.',
         'live' => 'Published site',
         'live_description' => 'The public, live version',
         'manage' => 'Manage workspaces',
-        'title' => 'Switch workspace',
     ],
     'switcher_tools' => [
         'all' => 'All tools',

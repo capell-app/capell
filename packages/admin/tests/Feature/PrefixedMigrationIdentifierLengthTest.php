@@ -70,14 +70,21 @@ it('keeps every core, admin and marketplace index and foreign-key name within th
             }
         }
 
+        // The schema holds only final names and SQLite reports no foreign-key names, so every name a migration chooses
+        // is read from its blueprint. A later rename that shortens a long name must not hide that the create step
+        // produced it, since MySQL refuses the long name before the rename runs.
         $foreignKeys = 0;
         foreach ($blueprints as $blueprint) {
             foreach ($blueprint->getCommands() as $command) {
-                if ($command->name === 'foreign') {
-                    $foreignKeys++;
-                    if (strlen((string) $command->index) > TableName::MAX_IDENTIFIER_LENGTH) {
-                        $tooLong[] = $blueprint->getTable() . ': ' . $command->index;
-                    }
+                $kind = $command->string('name')->toString();
+                $name = match (true) {
+                    in_array($kind, ['index', 'unique', 'fulltext', 'spatialIndex', 'foreign'], true) => $command->string('index')->toString(),
+                    $kind === 'renameIndex' => $command->string('to')->toString(),
+                    default => '',
+                };
+                $foreignKeys += $kind === 'foreign' ? 1 : 0;
+                if (strlen($name) > TableName::MAX_IDENTIFIER_LENGTH) {
+                    $tooLong[] = sprintf('%s: %s %s (%d characters)', $blueprint->getTable(), $kind, $name, strlen($name));
                 }
             }
         }

@@ -135,13 +135,24 @@ final class RolePermissionAreas
             return $group;
         }
 
-        return is_string($group) ? NavigationGroupEnum::tryFrom($group) : null;
+        if (! is_string($group)) {
+            return null;
+        }
+
+        foreach (NavigationGroupEnum::cases() as $case) {
+            if ($case->value === mb_strtolower($group) || $case->getLabel() === $group) {
+                return $case;
+            }
+        }
+
+        return null;
     }
 
     private static function resourceLabel(string $resource, string $fallback): string
     {
         try {
-            return (string) $resource::getPluralModelLabel();
+            // The sidebar label (headline case, or the resource's own), not the lowercase model label.
+            return (string) $resource::getNavigationLabel();
         } catch (Throwable) {
             return $fallback;
         }

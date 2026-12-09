@@ -11,7 +11,6 @@ return [
     'category_content' => 'Content',
     'category_operations' => 'Operations',
     'category_security' => 'Security',
-    'category_structure' => 'Structure',
     'category_workflow' => 'Workflow',
 
     'accessibility_readiness_label' => 'Accessibility readiness',
@@ -40,8 +39,6 @@ return [
 
     'publishing_readiness_label' => 'Publishing readiness',
     'publishing_readiness_description' => 'List content that is close to launch but still blocked by schedules, missing translations, disabled URLs, workflow state, or required fields.',
-    'publishing_readiness_current_state' => 'Current state',
-    'publishing_readiness_scheduled_transition' => 'Scheduled transition',
     'empty_state_publishing_readiness' => 'Nothing is blocking publishing',
     'empty_checked_publishing_readiness' => 'Checked page types, layouts, publish windows, translations and public URLs.',
     'findings_heading' => 'Findings',

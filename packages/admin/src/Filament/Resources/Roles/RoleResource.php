@@ -19,12 +19,18 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
+use Filament\Facades\Filament;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
@@ -32,6 +38,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Unique;
 use Override;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
@@ -83,10 +91,63 @@ class RoleResource extends ShieldRoleResource
         return (string) __('capell-admin::model_labels.roles');
     }
 
+    /** Shield's own label key cannot be resolved (a dotted key in a PHP lang file), so use the plural label like any resource. */
+    #[Override]
+    public static function getNavigationLabel(): string
+    {
+        return Str::headline(static::getPluralModelLabel());
+    }
+
     #[Override]
     public static function getNavigationParentItem(): ?string
     {
         return (string) __('capell-admin::navigation.users');
+    }
+
+    /**
+     * Name and the select-all toggle only: the guard is always the panel's, so it is saved but never shown.
+     * Shield's team picker is left out: Capell scopes roles by site through the permission team, not Filament tenancy.
+     */
+    #[Override]
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Section::make()
+                ->schema([
+                    TextInput::make('name')
+                        ->label(__('filament-shield::filament-shield.field.name'))
+                        ->unique(
+                            ignoreRecord: true,
+                            modifyRuleUsing: fn (Unique $rule): Unique => Utils::isTenancyEnabled() ? $rule->where(Utils::getTenantModelForeignKey(), Filament::getTenant()?->getKey()) : $rule,
+                        )
+                        ->required()
+                        ->maxLength(255)
+                        ->columnSpanFull(),
+                    Hidden::make('guard_name')->default(Utils::getFilamentAuthGuard()),
+                    static::getSelectAllFormComponent()->columnSpanFull(),
+                ])
+                ->columns(1)
+                ->columnSpanFull(),
+            static::getShieldFormComponents(),
+        ]);
+    }
+
+    #[Override]
+    public static function getTabFormComponentForPage(): Component
+    {
+        return self::withoutBadge(parent::getTabFormComponentForPage());
+    }
+
+    #[Override]
+    public static function getTabFormComponentForWidget(): Component
+    {
+        return self::withoutBadge(parent::getTabFormComponentForWidget());
+    }
+
+    #[Override]
+    public static function getTabFormComponentForCustomPermissions(): Component
+    {
+        return self::withoutBadge(parent::getTabFormComponentForCustomPermissions());
     }
 
     #[Override]
@@ -134,11 +195,7 @@ class RoleResource extends ShieldRoleResource
             // Shield's own callback ticks or clears every list first; then show the preset each list matches.
             ->afterStateUpdated(fn (Get $get, Set $set) => RolePermissionPresetsSchema::syncPresetsFromTicks($get, $set))
             ->label(__('capell-admin::generic.role_select_all_permissions'))
-            ->helperText(
-                __('capell-admin::generic.role_select_all_permissions_help') . ' ' .
-                __('capell-admin::generic.role_permissions_search_help') . ' ' .
-                __('capell-admin::generic.role_select_all_permissions_clear_warning'),
-            );
+            ->helperText(__('capell-admin::generic.role_select_all_permissions_help'));
     }
 
     /** The template picker and summary line sit above Shield's permission tabs. */
@@ -194,6 +251,11 @@ class RoleResource extends ShieldRoleResource
         $columns = [];
 
         foreach ($table->getColumns() as $column) {
+            // Every role uses the web guard, so the column only repeats "web".
+            if ($column->getName() === 'guard_name') {
+                continue;
+            }
+
             if ($column instanceof TextColumn && $column->getName() === 'updated_at') {
                 $columns[] = TextColumn::make('users_count')
                     ->label(__('capell-admin::table.users'))
@@ -207,6 +269,14 @@ class RoleResource extends ShieldRoleResource
         }
 
         return $columns;
+    }
+
+    /** The tab's raw permission count says nothing a person can act on. */
+    private static function withoutBadge(Component $tab): Component
+    {
+        throw_unless($tab instanceof Tab, RuntimeException::class);
+
+        return $tab->badge(null);
     }
 
     private static function updatePermissionsAction(): Action
