@@ -55,6 +55,8 @@
                 :metrics="$this->summary()"
                 :findings="$this->findings()"
                 :empty-state="__('capell-admin::list_kit.health.all_passing')"
+                :empty-description="__('capell-admin::list_kit.health.all_passing_checked')"
+                :generated-at="now()"
             />
 
             <x-filament::section

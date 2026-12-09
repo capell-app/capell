@@ -6,7 +6,6 @@ use Capell\Admin\Actions\Media\BuildMediaUsageItemsAction;
 use Capell\Admin\Actions\Media\CreateExternalVideoMediaAction;
 use Capell\Admin\Actions\Media\UploadSiteMediaAction;
 use Capell\Admin\Data\AdminSurfaceContributionData;
-use Capell\Admin\Enums\MediaHealthIssueEnum;
 use Capell\Admin\Enums\MediaUploadStatus;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
@@ -927,42 +926,18 @@ it('unifies media health state filters and guarded bulk actions in the media wor
         ->assertTableBulkActionExists('mark-media-decorative')
         ->assertTableBulkActionExists('delete-unused-media')
         ->assertTableColumnStateSet('health_state', 'missing_alt', $missingAlt)
+        // Only a file with something to fix carries a badge.
+        ->assertTableColumnStateSet('health_state', null, $healthy)
         ->filterTable('health', 'missing_alt')
         ->assertCanSeeTableRecords([$missingAlt])
         ->assertCanNotSeeTableRecords([$healthy]);
 });
 
-it('shows one badge only on rows with something to fix, and usage as plain text', function (): void {
-    $owner = Page::factory()->createOne();
-    $language = Language::factory()->english()->createOne();
-    $fine = CapellMedia::factory()->model($owner)->createOne(['name' => 'Credited photo']);
-    $needsAlt = CapellMedia::factory()->model($owner)->createOne(['name' => 'Photo without alt']);
+it('shows usage as plain text so the health badge is the only badge on a row', function (): void {
+    $livewire = Livewire::test(ListMedia::class)->assertSuccessful();
+    $table = $livewire->instance()->getTable();
 
-    foreach ([[$fine, 'A credited photo'], [$needsAlt, '']] as [$media, $alt]) {
-        Translation::query()->create([
-            'language_id' => $language->getKey(),
-            'translatable_type' => $media->getMorphClass(),
-            'translatable_id' => $media->getKey(),
-            'title' => $media->name,
-            'meta' => ['alt' => $alt, 'credit' => 'Capell Studio'],
-        ]);
-        AssetAttachment::query()->create([
-            'related_type' => $owner->getMorphClass(),
-            'related_id' => $owner->getKey(),
-            'asset_type' => $media->getMorphClass(),
-            'asset_id' => $media->getKey(),
-            'order' => 1,
-        ]);
-    }
-
-    $livewire = Livewire::test(ListMedia::class)
-        ->assertSuccessful()
-        ->assertCanSeeTableRecords([$fine, $needsAlt])
-        ->assertTableColumnStateSet('health_state', null, $fine)
-        ->assertTableColumnStateSet('health_state', 'missing_alt', $needsAlt)
-        ->assertSee(MediaHealthIssueEnum::MissingAlt->label());
-
-    expect($livewire->instance()->getTable()->getColumn('usage_count')?->isBadge())->toBeFalse();
+    expect($table->getColumn('usage_count')?->isBadge())->toBeFalse();
 });
 
 it('limits tracked media usage to accessible related records', function (): void {

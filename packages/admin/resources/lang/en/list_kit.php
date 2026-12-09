@@ -11,5 +11,6 @@ return [
         'passing' => 'Passing',
         'passing_heading' => 'Passing checks',
         'all_passing' => 'Every check is passing.',
+        'all_passing_checked' => 'Checked every item on the site health report for this site.',
     ],
 ];

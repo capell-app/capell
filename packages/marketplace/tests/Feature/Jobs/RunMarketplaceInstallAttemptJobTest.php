@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\BuildPackageCacheAction;
 use Capell\Core\Actions\Extensions\VerifyInstalledExtensionAction;
+use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Data\Extensions\ExtensionVerificationIssueData;
 use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Data\Extensions\ReleaseDigestMapData;
@@ -76,6 +77,9 @@ beforeEach(function (): void {
         ),
     );
     preserveTestbenchPackageManifestFilesDuringPackageRemoval();
+
+    // The admin permission sync runs in a fresh process; these tests record that it was asked for.
+    SyncAdminPermissionsAfterExtensionInstallAction::shouldRun()->byDefault()->andReturnTrue();
 
     // Worker tests reload Composer; retain the web readers from this checkout.
     class_exists(QueryMarketplaceInstallProgressAction::class);
@@ -803,7 +807,8 @@ it('keeps a succeeded install succeeded when the runtime propagation throws', fu
         ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_runtime_propagation_failed'))->exists())->toBeTrue()
         // The operator is still told the install finished, which is the whole
         // point of not letting a post-success side effect fail the attempt.
-        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_notification_sent'))->exists())->toBeTrue();
+        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_notification_sent'))->exists())->toBeTrue()
+        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_permissions_synced'))->exists())->toBeTrue();
 
     $progress = QueryMarketplaceInstallProgressAction::run(
         MarketplaceInstallProgressQueryData::forAttemptIds([(int) $attempt->getKey()]),
@@ -1816,4 +1821,60 @@ it('quarantines every package whose installed state changed when the lock cannot
         ->and($attempt->context['rollback']['rolled_back'] ?? null)->toBeFalse()
         ->and($rollbacks->expectedHashes)->toBe([['vendor/added-dependency' => null, $name => null]])
         ->and(ExtensionQuarantine::query()->orderBy('composer_name')->pluck('composer_name')->all())->toBe(['vendor/added-dependency', $name]);
+});
+
+it('keeps a succeeded install succeeded and tells the operator when its admin permissions could not be created', function (): void {
+    // Bug caught: a failed permission sync after a good install either rolled the install back or went unreported,
+    // leaving the extension's screens refused with nothing telling the operator how to recover.
+    Notification::fake();
+    LifecycleRecorderAction::reset();
+    SyncAdminPermissionsAfterExtensionInstallAction::shouldRun()->once()->andReturnFalse();
+    $admin = test()->createUserWithRole('super_admin');
+    $packagePath = sys_get_temp_dir() . '/capell-marketplace-permissions-package-' . uniqid();
+
+    File::ensureDirectoryExists($packagePath);
+    File::put($packagePath . '/composer.json', json_encode([
+        'name' => 'capell-app/marketplace-permissions-package',
+        'autoload' => ['psr-4' => []],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+
+    CapellCore::registerManifestPackage(CapellManifestData::fromArray(capellManifestV3Array(
+        name: 'capell-app/marketplace-permissions-package',
+        surfaces: ['shared'],
+        overrides: [
+            'kind' => 'plugin',
+            'displayName' => 'Marketplace Permissions Package',
+            'actions' => [
+                'install' => LifecycleRecorderAction::class,
+            ],
+        ],
+    ), $packagePath));
+
+    $attempt = marketplaceOperationAttempt([
+        'composer_name' => 'capell-app/marketplace-permissions-package',
+        'extension_slug' => 'marketplace-permissions-package',
+        'extension_name' => 'Marketplace Permissions Package',
+        'user_id' => (string) $admin->getKey(),
+    ]);
+
+    app()->instance(MarketplaceComposerRunner::class, new class implements MarketplaceComposerRunner
+    {
+        public function require(string $composerName, string $versionConstraint, int $timeoutSeconds): MarketplaceComposerResultData
+        {
+            throw new RuntimeException('Composer should not run for a downloaded package.');
+        }
+    });
+
+    try {
+        new RunMarketplaceInstallAttemptJob((int) $attempt->getKey())->handle(resolve(MarketplaceComposerRunner::class));
+    } finally {
+        File::deleteDirectory($packagePath);
+    }
+
+    $attempt->refresh();
+
+    expect($attempt->status)->toBe(MarketplaceInstallIntentStatus::Succeeded)
+        ->and($attempt->failure_reason)->toBeNull()
+        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_permissions_sync_failed'))->exists())->toBeTrue()
+        ->and($attempt->events()->where('message', __('capell-marketplace::marketplace.operations.timeline_notification_sent'))->exists())->toBeTrue();
 });

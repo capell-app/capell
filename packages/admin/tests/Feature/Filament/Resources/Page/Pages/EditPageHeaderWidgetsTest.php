@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Support\Agent\AgentPageReadinessWidget;
 use Capell\Core\Actions\Properties\EvaluatePropertyCompletenessAction;
@@ -9,6 +10,7 @@ use Capell\Core\Data\Properties\PropertyCompletenessData;
 use Capell\Core\Models\Page;
 use Livewire\Features\SupportEvents\SupportEvents;
 
+use function Pest\Laravel\get;
 use function Pest\Livewire\livewire;
 
 it('leaves an alerts widget with nothing to say off the page editor, so no empty row sits above the form', function (): void {
@@ -68,4 +70,14 @@ it('gives the alerts check a copy of the page, so working out alerts cannot chan
     $editor = livewire(EditPage::class, ['record' => $page->getRouteKey()]);
 
     expect($editor->instance()->getRecord()->getAttribute('name'))->toBe('Kept name');
+});
+
+it('renders the readiness alert with the editor instead of loading it after the page opens', function (): void {
+    test()->actingAsAdmin();
+    EvaluatePropertyCompletenessAction::shouldRun()->andReturn(new PropertyCompletenessData(['product.price'], ['product.price']));
+    $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    get(PageResource::getUrl('edit', ['record' => $page]))
+        ->assertOk()
+        ->assertSeeText(__('capell-admin::agent.readiness_incomplete_title'));
 });

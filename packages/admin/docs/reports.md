@@ -44,6 +44,8 @@ Developer query shape: start from `Blueprint::query()` with key, type, component
 
 Publishing Readiness is the pre-flight checklist for launch work. It focuses editors on pages that are close to publishable but still blocked by missing page type/layout dependencies, expired publish windows, missing required translations, missing URL records, or disabled public URLs. Future publish windows are warnings rather than blockers, so scheduled pages stay visible without being counted as broken.
 
+A page with a Critical finding also shows a red **Blocked** badge before its status on the Pages list, and beside the status in the page editor's Publish panel, whose readiness list then names each blocker. Both read `BuildPublishingReadinessReportAction::criticalFindings()`; the Pages list reads it once for all the rows on the current page.
+
 The current MVP lives in `BuildPublishingReadinessReportAction`. It scans `Page` records with selected columns and eager-loaded `layout`, `type`, `site`, `site.siteDomains`, `pageUrls`, and `translations`, then returns a `ReportSnapshotData` containing summary metrics and `ReportFindingData` rows. The shared report Blade view renders findings for admin users only; public frontend rendering and HTML cache output are not touched.
 
 Current metrics:

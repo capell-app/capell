@@ -45,6 +45,8 @@ return [
     'status' => 'Status',
     'status_active' => 'Active',
     'status_inactive' => 'Inactive',
+    'blocked' => 'Blocked',
+    'blocked_tooltip' => 'Fix before publishing: :reasons.',
     'status_draft' => 'Draft',
     'status_draft_in_workspace' => 'Draft in :workspace',
     'status_published' => 'Published',

@@ -280,6 +280,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                             SettingsSchema::nameField(),
                             ...SettingsSchema::pageContext($schema),
                             SettingsSchema::templateField($schema),
+                            SettingsSchema::orderField(),
                             SiteSelect::make(),
                             $this->featuredImageField($schema),
                             ...$this->resolvePageSidebarComponents($schema),
@@ -451,6 +452,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
 
         return Livewire::make(PageScratchDraftPanel::class, [
             'pageId' => (int) ($record instanceof Model ? $record->getKey() : 0),
+            'recordClass' => $record instanceof Model ? $record::class : Page::class,
             'currentContext' => $schema->getLivewire() instanceof EditPage
                 ? $schema->getLivewire()->scratchDraftContext
                 : null,

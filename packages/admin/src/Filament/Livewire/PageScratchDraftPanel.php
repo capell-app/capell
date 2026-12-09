@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Livewire;
 
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -12,6 +13,7 @@ use Filament\Notifications\Notification;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -28,14 +30,21 @@ final class PageScratchDraftPanel extends Component
     #[Locked]
     public int $pageId;
 
+    /** @var class-string<Model> The model class being edited: a page, or another pageable such as a blog article. */
+    #[Locked]
+    public string $recordClass = Page::class;
+
     #[Locked]
     public string $locale;
 
     #[Locked]
     public ?string $currentContext = null;
 
-    public function mount(int $pageId, ?string $locale = null, ?string $currentContext = null): void
+    public function mount(int $pageId, ?string $locale = null, ?string $currentContext = null, string $recordClass = Page::class): void
     {
+        abort_if(! is_a($recordClass, Model::class, true) || ! is_a($recordClass, Pageable::class, true), 404);
+
+        $this->recordClass = $recordClass;
         $this->currentContext = $currentContext;
         $this->pageId = $pageId;
         $this->locale = $locale ?? app()->getLocale();
@@ -47,13 +56,13 @@ final class PageScratchDraftPanel extends Component
         $user = auth()->user();
         $page = $this->page();
 
-        if (! $user instanceof Authenticatable || ! $page instanceof Page || ! Gate::forUser($user)->allows('update', $page)) {
+        if (! $user instanceof Authenticatable || ! $page instanceof Model || ! Gate::forUser($user)->allows('update', $page)) {
             return null;
         }
 
         return SiteAccess::current()->query(EditorScratchDraft::class)
             ->where('user_id', $user->getAuthIdentifier())
-            ->where('site_id', $page->site_id)
+            ->where('site_id', $page->getAttribute('site_id'))
             ->where('record_type', $page->getMorphClass())
             ->where('record_id', $page->getKey())
             ->where('locale', $this->locale)
@@ -92,7 +101,7 @@ final class PageScratchDraftPanel extends Component
         $user = auth()->user();
         $page = $this->page();
 
-        if (! $user instanceof Authenticatable || ! $page instanceof Page || ! Gate::forUser($user)->allows('update', $page)) {
+        if (! $user instanceof Authenticatable || ! $page instanceof Model || ! Gate::forUser($user)->allows('update', $page)) {
             return;
         }
 
@@ -147,9 +156,11 @@ final class PageScratchDraftPanel extends Component
         return view('capell-admin::livewire.page-scratch-draft-panel');
     }
 
-    private function page(): ?Page
+    private function page(): ?Model
     {
-        return SiteAccess::current()->query(Page::class)->find($this->pageId);
+        $record = SiteAccess::current()->query($this->recordClass)->find($this->pageId);
+
+        return $record instanceof Model && $record instanceof Pageable ? $record : null;
     }
 
     private function notifyRecoveryChanged(): void

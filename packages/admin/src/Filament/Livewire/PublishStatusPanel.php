@@ -14,10 +14,12 @@ use Capell\Admin\Actions\Publishing\ScheduleRecordPublishAction;
 use Capell\Admin\Actions\Publishing\ScheduleRecordUnpublishAction;
 use Capell\Admin\Actions\Publishing\ToggleRecordStatusAction;
 use Capell\Admin\Actions\Publishing\UnpublishRecordAction;
+use Capell\Admin\Actions\Reports\BuildPublishingReadinessReportAction;
 use Capell\Admin\Contracts\Extenders\PublishPanelExtender;
 use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
+use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Contracts\Publishable;
@@ -106,6 +108,26 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         throw_unless($record instanceof Publishable, InvalidArgumentException::class, 'Publish readiness requires a publishable record.');
 
         return BuildPublishReadinessAction::run($record);
+    }
+
+    /**
+     * The page's Critical publishing-readiness findings, the same blockers the Pages list marks
+     * as Blocked. Only pages are scanned by that report, so other records have none.
+     *
+     * @return list<string>
+     */
+    #[Computed]
+    public function blockers(): array
+    {
+        $record = $this->record();
+
+        if (! $record instanceof Page) {
+            return [];
+        }
+
+        $findings = BuildPublishingReadinessReportAction::make()->criticalFindings([$record->getKey()])[$record->getKey()] ?? [];
+
+        return array_map(static fn (ReportFindingData $finding): string => $finding->title, $findings);
     }
 
     /**
@@ -453,7 +475,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
     private function invalidateComputedState(): void
     {
-        unset($this->viewData, $this->readiness, $this->extensions);
+        unset($this->viewData, $this->readiness, $this->extensions, $this->blockers);
     }
 
     private function afterChange(
