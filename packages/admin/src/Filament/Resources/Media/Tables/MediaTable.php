@@ -466,13 +466,15 @@ class MediaTable implements TableConfigurator
                     : trans_choice('capell-admin::table.asset_usage_count_tooltip', $state, ['count' => $state]))
                 ->url(fn (Media $record, int $state): ?string => $state > 0 ? self::getUsageUrl($record) : null)
                 ->toggleable(),
+            // A badge only when there is something to fix, as on the cards: a healthy file shows none,
+            // and Unused is already said by the usage column.
             TextColumn::make('health_state')
                 ->label(__('capell-admin::table.health_state'))
                 ->badge()
-                ->getStateUsing(fn (Media $record): string => BuildMediaHealthStateAction::run($record)->primaryIssue())
+                ->getStateUsing(fn (Media $record): ?string => self::healthIssue($record)?->value)
                 ->formatStateUsing(fn (string $state): string => MediaHealthIssueEnum::tryFrom($state)?->label() ?? $state)
-                ->color(fn (string $state): string => $state === MediaHealthIssueEnum::Healthy->value ? 'success' : 'warning')
-                ->tooltip(fn (Media $record): string => self::healthTooltip($record))
+                ->color('warning')
+                ->tooltip(fn (Media $record): ?string => self::healthIssue($record) instanceof MediaHealthIssueEnum ? self::healthTooltip($record) : null)
                 ->toggleable(),
             DateColumn::make('created_at'),
         ];

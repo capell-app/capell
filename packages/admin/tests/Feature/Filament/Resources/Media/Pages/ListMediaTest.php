@@ -926,6 +926,8 @@ it('unifies media health state filters and guarded bulk actions in the media wor
         ->assertTableBulkActionExists('mark-media-decorative')
         ->assertTableBulkActionExists('delete-unused-media')
         ->assertTableColumnStateSet('health_state', 'missing_alt', $missingAlt)
+        // Only a file with something to fix carries a badge.
+        ->assertTableColumnStateSet('health_state', null, $healthy)
         ->filterTable('health', 'missing_alt')
         ->assertCanSeeTableRecords([$missingAlt])
         ->assertCanNotSeeTableRecords([$healthy]);
