@@ -46,7 +46,6 @@ return [
     'outcome_invalid-transition' => 'The requested publication change is not valid for this record.',
     'outcome_failed' => 'The publication change could not be saved.',
     'publish_pages_heading' => 'Publish selected pages?',
-    'publish_pages_reason_unauthorized' => 'you lack permission to update',
     'revert_to_draft' => 'Move back to draft',
     'revert_to_draft_heading' => 'Move the selected pages back to draft?',
     'revert_to_draft_description' => 'Every selected page will be hidden from visitors until it is republished. The current content is preserved.',

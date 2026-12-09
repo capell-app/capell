@@ -62,7 +62,7 @@ it('ratchets normalized dynamic translation sites and validated families', funct
         );
         PHP);
 
-        $update = runContractGate($root, PHP_BINARY, 'scripts/check-language-key-drift.php', '--update');
+        $update = runContractGate($root, PHP_BINARY, 'scripts/check-language-key-drift.php', '--update', '--no-external');
         expect($update->isSuccessful())->toBeTrue();
 
         $baseline = json_decode((string) file_get_contents($root . '/scripts/language-keys-baseline.json'), true, 512, JSON_THROW_ON_ERROR);
@@ -92,7 +92,7 @@ it('credits keys referenced only through a prefix-concatenation family call', fu
             "<?php\nreturn (string) __('capell-fixture::labels.status.' . \$status);\n",
         );
 
-        $update = runContractGate($root, PHP_BINARY, 'scripts/check-language-key-drift.php', '--update');
+        $update = runContractGate($root, PHP_BINARY, 'scripts/check-language-key-drift.php', '--update', '--no-external');
         expect($update->isSuccessful())->toBeTrue();
 
         $baseline = json_decode((string) file_get_contents($root . '/scripts/language-keys-baseline.json'), true, 512, JSON_THROW_ON_ERROR);

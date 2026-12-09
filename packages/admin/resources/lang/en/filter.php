@@ -5,7 +5,6 @@ declare(strict_types=1);
 return [
     'any_health' => 'Any health',
     'any_price' => 'Any price',
-    'any_status' => 'Any status',
     'canonical_page' => 'Canonical page',
     'days_threshold' => 'Days threshold',
     'extensions' => 'Extensions',
@@ -28,11 +27,6 @@ return [
     'search' => 'Search',
     'search_extensions' => 'Search extensions...',
     'site' => 'Site',
-    'sort' => 'Sort',
     'sort_latest_activity' => 'Latest',
     'sort_name' => 'Name',
-    'status' => 'Status',
-    'tag' => 'Tag',
-    'type' => 'Type',
-    'widget' => 'Widget',
 ];

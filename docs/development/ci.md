@@ -94,8 +94,10 @@ A new leaf in any `packages/*/config/*.php` must be documented in `docs/developm
 `scripts/audit-language-keys.sh` decides a translation key is used as follows:
 
 - Static: a full literal key closed by its quote, `__('capell-x::group.a.b')`.
+- Plain string: the same literal anywhere, such as an enum return or a config array, counts as used. The Packages, App and Demo checkouts are scanned too (`~/Sites/...`, or `--external-root=`); a key only they use is listed as `external_only` in the baseline and is not drift when those checkouts are absent, as in CI.
 - Family (credits every matching defined key): `sprintf('capell-x::group.a.%s', $value)` with any prefix or suffix around `%s`, or dot-terminated concatenation, `__('capell-x::group.a.' . $value)`.
-- Not matched as a family, so the keys are reported as unused: interpolation, `__("...a.{$value}")`, and underscore-suffix concatenation, `__('...outcome_' . $value)`. Convert such sites to the `sprintf` form.
+- Interpolation, `"...a.{$value}"`, and a quoted prefix ending in a dot anywhere (not only inside `__()`) also credit the whole family.
+- Not matched as a family, so the keys are reported as unused: underscore-suffix concatenation, `__('...outcome_' . $value)`. Convert such sites to the `sprintf` form.
 
 `scripts/check-language-key-drift.php` gates new drift against a baseline, so a call-site refactor that legitimately changes the dynamic sites needs a baseline `--update`.
 
