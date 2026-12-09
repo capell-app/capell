@@ -90,9 +90,15 @@ function auditFiles(string $rootPath): array
                     return true;
                 }
 
+                // bootstrap/cache holds generated manifests that would hide a key used nowhere in source.
+                if (str_ends_with($file->getPathname(), DIRECTORY_SEPARATOR . 'bootstrap' . DIRECTORY_SEPARATOR . 'cache')) {
+                    return false;
+                }
+
                 return ! in_array($file->getFilename(), [
                     '.git',
                     '.phpunit.cache',
+                    'dist',
                     'coverage',
                     'node_modules',
                     'storage',
@@ -112,7 +118,9 @@ function auditFiles(string $rootPath): array
         $extension = $file->getExtension();
         $path = $file->getPathname();
 
-        if (($extension === 'php' || str_ends_with($path, '.blade.php')) && $file->getSize() < 2_000_000) {
+        // JSON, JS and TS files (package capell.json manifests, fixtures, scripts) can name a
+        // key as a plain quoted string, for example a manifest labelKey.
+        if (in_array($extension, ['php', 'json', 'js', 'ts'], true) && ! str_ends_with($path, '.min.js') && $file->getSize() < 2_000_000) {
             $files[] = $path;
         }
     }
@@ -369,7 +377,7 @@ REGEX;
                 }
             }
 
-            if ($external) {
+            if ($external || ! str_ends_with($file, '.php')) {
                 continue;
             }
 
