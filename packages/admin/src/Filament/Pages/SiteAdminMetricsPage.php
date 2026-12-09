@@ -23,6 +23,10 @@ final class SiteAdminMetricsPage extends Page
 
     protected static ?string $slug = 'site-admin-metrics';
 
+    // Declared here, not inherited, so registering a plain extension page (which silences Filament's
+    // shared flag to hide itself) cannot take this page out of the sidebar.
+    protected static bool $shouldRegisterNavigation = true;
+
     protected static ?int $navigationSort = 20;
 
     protected string $view = 'capell-admin::filament.pages.site-admin-metrics';
