@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'page_template' => 'Template',
+    'page_template' => 'Blueprint',
     'restore_main_dashboard_layout' => 'Restore recommended main dashboard layout',
     'restore_main_dashboard_layout_help' => 'Reset only the main dashboard choices in this form. Save to apply them. Extensions and other dashboard layouts are preserved.',
     'language_application_fallback' => 'Application fallback: :locale. Clearing your admin preference uses this configured application locale.',
