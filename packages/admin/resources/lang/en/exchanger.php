@@ -82,8 +82,6 @@ return [
     'group_types' => 'Blueprints',
     'import' => [
         'action_label' => 'Import',
-        'migration_assistant_required' => 'Migration Assistant required',
-        'migration_assistant_required_description' => 'Install capell-app/migration-assistant to enable archive and package import workflows for this resource.',
         'redirects' => 'Import redirects',
         'redirects_description' => 'Upload redirect records from CSV.',
     ],

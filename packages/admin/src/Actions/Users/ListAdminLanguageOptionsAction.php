@@ -15,6 +15,8 @@ final class ListAdminLanguageOptionsAction
     use AsObject;
 
     /**
+     * Enabled languages the admin has translations for; choosing any other would change nothing.
+     *
      * @return Collection<int, string>
      */
     public function handle(): Collection
@@ -22,6 +24,9 @@ final class ListAdminLanguageOptionsAction
         return Language::query()
             ->enabled()
             ->ordered()
-            ->pluck('name', 'id');
+            ->get(['id', 'name', 'locale', 'code'])
+            ->filter(fn (Language $language): bool => ResolveAdminTranslationLocaleAction::run($language->locale, $language->code) !== null)
+            ->toBase()
+            ->mapWithKeys(fn (Language $language): array => [$language->getKey() => $language->name]);
     }
 }

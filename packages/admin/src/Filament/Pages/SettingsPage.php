@@ -14,6 +14,7 @@ use Capell\Admin\Actions\Reports\NormalizeReportVisibilitySettingsAction;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
+use Capell\Admin\Filament\Settings\AdminSettingsSchema;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Filament\Settings\Schemas\ReportsSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
@@ -204,6 +205,8 @@ class SettingsPage extends AbstractAdminSettingsPage
 
             if ($settings instanceof AdminSettings) {
                 $data[$group]['report_visibility'] = BuildReportVisibilityFormStateAction::run($settings);
+                // A header item never saved reads as on, so its switch starts on.
+                $data[$group]['header_items'] = AdminSettingsSchema::headerItemFormState($settings);
             }
         }
 
@@ -223,7 +226,10 @@ class SettingsPage extends AbstractAdminSettingsPage
             $reportVisibility = $adminSettings['report_visibility'] ?? [];
 
             if (is_array($reportVisibility)) {
-                $adminSettings['enabled_reports_by_role'] = NormalizeReportVisibilitySettingsAction::run($reportVisibility);
+                $adminSettings['enabled_reports_by_role'] = NormalizeReportVisibilitySettingsAction::run(
+                    $reportVisibility,
+                    array_column(BuildReportVisibilityFormStateAction::roles(), 'name'),
+                );
             }
 
             unset($adminSettings['report_visibility']);

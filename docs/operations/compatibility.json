@@ -1,0 +1,67 @@
+{
+    "lines": [
+        {
+            "line": "1.0",
+            "status": "current",
+            "released": "2026-07-11",
+            "security_until": null,
+            "php": {
+                "allowed": "^8.4",
+                "tested": [
+                    "8.4"
+                ],
+                "versions": [
+                    {
+                        "version": "8.4",
+                        "allowed": true,
+                        "tested": true
+                    },
+                    {
+                        "version": "8.5",
+                        "allowed": true,
+                        "tested": false
+                    },
+                    {
+                        "version": "8.6",
+                        "allowed": true,
+                        "tested": false
+                    }
+                ]
+            },
+            "laravel": {
+                "allowed": "^13.0",
+                "tested": [
+                    "13.x"
+                ]
+            },
+            "filament": {
+                "allowed": "^5.12.1",
+                "tested": [
+                    "5.x"
+                ]
+            },
+            "databases": [
+                {
+                    "name": "MariaDB",
+                    "version": "10.5"
+                },
+                {
+                    "name": "MariaDB",
+                    "version": "11.8"
+                },
+                {
+                    "name": "MySQL",
+                    "version": "8.0"
+                },
+                {
+                    "name": "PostgreSQL",
+                    "version": "16"
+                },
+                {
+                    "name": "SQLite",
+                    "version": ""
+                }
+            ]
+        }
+    ]
+}

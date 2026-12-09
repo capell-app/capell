@@ -24,8 +24,12 @@ class SettingsSchema
      * @param  array<int, mixed>  $components
      * @return array<int, mixed>
      */
-    public static function make(Schema $schema, array $components = [], ?ConfiguratorContextData $context = null): array
-    {
+    public static function make(
+        Schema $schema,
+        array $components = [],
+        ?ConfiguratorContextData $context = null,
+        bool $withOrderAndStatus = true,
+    ): array {
         return [
             NameInput::make('name')
                 ->default(fn (string $operation): string => config('app.name'))
@@ -44,18 +48,28 @@ class SettingsSchema
                     fn (ThemeSelect $component): ThemeSelect => $component->withEditForm(),
                 ),
             ...$components,
-            TextInput::make('order')
-                ->label(__('capell-admin::form.order'))
-                ->required()
-                ->numeric()
-                ->default(fn (): int => SiteAccess::current()->query(Site::class)->enabled()->max('order') + 1)
-                ->minValue(0)
-                ->step(1),
+            ...($withOrderAndStatus ? [static::orderInput()] : []),
             DefaultToggle::make('default')
                 ->label(__('capell-admin::form.default_site'))
                 ->helperText(__('capell-admin::form.default_site_helper')),
-            StatusToggle::make('status'),
+            ...($withOrderAndStatus ? [static::statusToggle()] : []),
         ];
+    }
+
+    public static function orderInput(): TextInput
+    {
+        return TextInput::make('order')
+            ->label(__('capell-admin::form.order'))
+            ->required()
+            ->numeric()
+            ->default(fn (): int => SiteAccess::current()->query(Site::class)->enabled()->max('order') + 1)
+            ->minValue(0)
+            ->step(1);
+    }
+
+    public static function statusToggle(): StatusToggle
+    {
+        return StatusToggle::make('status');
     }
 
     protected static function resolveTypeId(?ConfiguratorContextData $context = null): int|string|null

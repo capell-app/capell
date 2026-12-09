@@ -459,5 +459,6 @@ it('links to the page Version history drawer from the panel', function (): void 
     panelFor($page)
         ->assertSee(__('capell-admin::event-sourcing.version_history'))
         ->assertSeeHtml('data-version-history-link')
+        ->assertSeeHtml('data-capell-content-lock-exempt')
         ->assertSeeHtml("\$dispatch('open-version-history')");
 });

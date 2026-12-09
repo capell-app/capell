@@ -212,6 +212,7 @@ Common tags:
 | Extensions page status content                                  | `ExtensionsPageExtender::TAG`         |
 | Filament panel configuration                                    | `AdminPanelExtender::TAG`             |
 | Admin header tools                                              | `AdminToolItem::TAG`                  |
+| Admin header Tools entry                                        | `HeaderMenuItem::TAG`                 |
 | Content under the title of any edit page                        | `EditRecordHeadingExtender::TAG`      |
 
 Prefer extenders over modifying admin resources directly.

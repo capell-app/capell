@@ -11,10 +11,12 @@ use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\PanelOwnership;
 use Capell\Admin\Support\Transfers\TransferOrigin;
 use Capell\Admin\Support\Transfers\TransferOrigins;
+use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Pipeline\Pipeline;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Date;
@@ -27,7 +29,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Serve Filament's export and import downloads through the panel each record was started in. The
  * global route sends the visitor on to that panel's own copy of the route, on the host that served
  * the record, which runs the panel's whole stack and package security. A panel's copy serves only
- * the records that panel started, and a record with no provable origin is refused. A signed-out visitor on
+ * the records that panel started, and a record with no provable origin is refused. In an embedded
+ * install the host has panels and exports of its own, so a download that was not started in a Capell
+ * panel is served exactly as Filament would serve it, under Filament's own download authentication. A signed-out visitor on
  * the global route is sent to sign in without the record being looked up, so it cannot reveal which exist.
  */
 final class ServeTransferDownloadAction
@@ -44,6 +48,11 @@ final class ServeTransferDownloadAction
         $ownership = $route instanceof Route ? PanelOwnership::of($route) : null;
         $kind = $ownership?->kind;
         abort_unless($kind === RouteOwnershipEnum::Panel || $kind === RouteOwnershipEnum::Public, 404);
+
+        // Embedded, the global route is also the host's: a download not started in a Capell panel is Filament's.
+        if ($kind === RouteOwnershipEnum::Public && InstallMode::isEmbedded() && ! $this->startedInCapellPanel($download, $key)) {
+            return $this->serveAsFilament($request, $download, $key);
+        }
 
         // A signed-out visitor on the public route is sent to sign in before the record is looked up, so every
         // download, real or not, gets the same answer and the route cannot be used to find out which exist.
@@ -66,6 +75,33 @@ final class ServeTransferDownloadAction
         }
 
         return redirect()->away($this->panelUrl($request, $download, $key, $panel, $origin->host));
+    }
+
+    /**
+     * Whether the visitor can be tied to a Capell panel's download: signed in to one, with a record whose
+     * recorded origin is a panel Capell still extends. A signed-out visitor is not looked up, so the answer
+     * never depends on which records exist; Filament's own authentication then decides.
+     */
+    private function startedInCapellPanel(TransferDownloadEnum $download, string $key): bool
+    {
+        if (! $this->isSignedIn()) {
+            return false;
+        }
+
+        $origin = resolve(TransferOrigins::class)->originFor($download, $key);
+
+        return $origin instanceof TransferOrigin && resolve(InstalledPanelRuntime::class)->capellPanel($origin->panel) instanceof Panel;
+    }
+
+    /** Filament's download as it runs outside Capell: its authentication on the signed link's guard, then its controller. */
+    private function serveAsFilament(Request $request, TransferDownloadEnum $download, string $key): Response
+    {
+        $response = resolve(Pipeline::class)
+            ->send($request)
+            ->through([TransferDownloadEnum::FILAMENT_DOWNLOAD_AUTHENTICATION])
+            ->then(fn (Request $request): Response => $this->serveWithFilament($request, $download, $key));
+
+        return $response instanceof Response ? $response : response($response);
     }
 
     /** Whether the visitor is signed in to any panel Capell extends, through that panel's own guard. */

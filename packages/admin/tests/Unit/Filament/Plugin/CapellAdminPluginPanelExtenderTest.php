@@ -141,23 +141,19 @@ it('denies requests and refuses retry after an extender partially fails', functi
     expect(array_count_values($panel->getAuthMiddleware())[LateSecurityMiddleware::class])->toBe(1);
 });
 
-it('registers the workspaces, tools and site switcher before the topbar search', function (): void {
+it('registers the site switcher before the topbar search and Tools after it', function (): void {
     $panel = Panel::make();
 
     CapellAdminPlugin::make()->register($panel);
 
     $views = capell_boot_panel_render_hooks($panel);
     $before = $views->renderHook(PanelsRenderHook::GLOBAL_SEARCH_BEFORE)->toHtml();
-    $headerActionsPosition = strpos($before, 'data-capell-header-actions');
-    $siteSwitcherPosition = strpos($before, 'data-capell-site-switcher');
+    $after = $views->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER)->toHtml();
 
-    expect($headerActionsPosition)->toBeInt()
-        ->and($siteSwitcherPosition)->toBeInt();
-    assert(is_int($headerActionsPosition));
-    assert(is_int($siteSwitcherPosition));
-
-    expect($headerActionsPosition)->toBeLessThan($siteSwitcherPosition)
-        ->and(trim($views->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER)->toHtml()))->toBe('');
+    expect($before)->toContain('data-capell-site-switcher')
+        ->not->toContain('data-capell-header-actions')
+        ->and($after)->toContain('data-capell-header-actions')
+        ->not->toContain('data-capell-site-switcher');
 });
 
 it('starts a hidden-until-opened sidebar without the collapsed navigation rail', function (): void {

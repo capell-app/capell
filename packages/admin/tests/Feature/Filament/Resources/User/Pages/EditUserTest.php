@@ -100,6 +100,7 @@ it('edits a user', function (): void {
 
 it('edits a user preferred admin language', function (): void {
     $language = Language::factory()->english()->create(['status' => true]);
+    Language::factory()->forCountry('Deutsch', 'de_DE', 'de', 'de', order: 2)->create(['status' => true]);
     $user = UserFactory::new()->createOne(['name' => 'Locale User']);
 
     Livewire::test(EditUser::class, ['record' => $user->getKey()])
@@ -116,6 +117,23 @@ it('edits a user preferred admin language', function (): void {
         'id' => $user->id,
         'preferred_admin_language_id' => $language->getKey(),
     ]);
+});
+
+it('shows the admin language field only when there are two admin languages to choose from', function (): void {
+    config()->set('app.locale', 'en');
+    Language::factory()->english()->create(['status' => true]);
+    // Enabled for the site, but the admin has no Welsh translations, so English is the only admin language.
+    $welsh = Language::factory()->forCountry('Cymraeg', 'cy_GB', 'cy', 'gb-wls', order: 2)->create(['status' => true]);
+    $user = UserFactory::new()->createOne();
+
+    Livewire::test(EditUser::class, ['record' => $user->getKey()])
+        ->assertFormFieldHidden('preferred_admin_language_id');
+
+    $welsh->delete();
+    Language::factory()->forCountry('Deutsch', 'de_DE', 'de', 'de', order: 3)->create(['status' => true]);
+
+    Livewire::test(EditUser::class, ['record' => $user->getKey()])
+        ->assertFormFieldVisible('preferred_admin_language_id');
 });
 
 it('persists notification preference overrides from the user edit form', function (): void {
@@ -142,6 +160,7 @@ it('persists notification preference overrides from the user edit form', functio
 
 it('validates preferred admin language before saving the user form', function (): void {
     $disabledLanguage = Language::factory()->english()->create(['status' => false]);
+    Language::factory()->forCountry('Deutsch', 'de_DE', 'de', 'de', order: 2)->create(['status' => true]);
     $user = UserFactory::new()->createOne(['name' => 'Original Name']);
 
     Livewire::test(EditUser::class, ['record' => $user->getKey()])

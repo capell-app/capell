@@ -83,6 +83,19 @@ it('can be reached from the admin with view permission', function (): void {
         ->assertSee(__('capell-admin::generic.no_update_advisories_first_check_description'));
 });
 
+it('offers Run safe update as the only primary action', function (): void {
+    Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
+    Permission::create(['name' => CapellPermission::RunUpgrades->name(), 'guard_name' => 'web']);
+    test()->actingAsAdmin();
+    test()->authenticatedUser()->givePermissionTo('View:UpgradePage', CapellPermission::RunUpgrades->name());
+
+    Livewire::test(UpgradePage::class)
+        ->assertActionVisible('runUpgrade')
+        ->assertActionHasColor('runUpgrade', 'primary')
+        ->assertActionHasColor('checkForUpdates', 'gray')
+        ->assertActionHasColor('dryRunUpgrade', 'gray');
+});
+
 it('shows the current upgrade run timeline', function (): void {
     $run = queuedUpgradeRun();
 
