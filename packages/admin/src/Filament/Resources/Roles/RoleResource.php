@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
+use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Admin\Support\Users\UserListState;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
@@ -95,7 +96,7 @@ class RoleResource extends ShieldRoleResource
 
         return $table
             ->columns(self::columnsWithUsersAndFriendlyDates($table))
-            ->recordUrl(fn (Role $record): string => static::getUrl('edit', ['record' => $record]))
+            ->recordUrl(fn (Role $record): ?string => static::canEdit($record) ? static::getUrl('edit', ['record' => $record]) : null)
             ->recordActions([
                 ActionGroup::make([
                     self::updatePermissionsAction(),
@@ -196,7 +197,7 @@ class RoleResource extends ShieldRoleResource
             if ($column instanceof TextColumn && $column->getName() === 'updated_at') {
                 $columns[] = TextColumn::make('users_count')
                     ->label(__('capell-admin::table.users'))
-                    ->counts('users')
+                    ->counts(['users' => static fn (Builder $users): Builder => SiteUserVisibility::scope($users, auth()->user())])
                     ->badge()
                     ->color('gray');
                 $column->since()->dateTimeTooltip();

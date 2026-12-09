@@ -5,11 +5,14 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Support\Users\UserListState;
+use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
@@ -82,4 +85,52 @@ it('keeps the built-in roles out of the delete action and bulk delete', function
         ->assertNotified(__('capell-admin::generic.role_system_not_deletable'));
 
     expect(Role::query()->whereKey($system->getKey())->exists())->toBeTrue();
+});
+
+it('gives no row link to someone who cannot update roles, so a click never ends in a 403', function (): void {
+    Permission::findOrCreate('view_any_role');
+    $role = Role::findOrCreate('content_manager', 'web');
+
+    test()->actingAs(test()->createUserWithPermission('view_any_role'));
+
+    $table = Livewire::test(ListRoles::class)->assertSuccessful()->instance()->getTable();
+
+    expect($table->getRecordUrl($role))->toBeNull();
+});
+
+it('counts only the people a site operator may see on each role', function (): void {
+    config(['permission.teams' => true, 'auth.providers.users.model' => RealSiteScopedAdminResourceUser::class]);
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->teams = true;
+
+    try {
+        $site = Site::factory()->createOne();
+        $foreignSite = Site::factory()->createOne();
+        $shared = Role::query()->create(['name' => 'shared_editor', 'guard_name' => 'web', 'team_id' => $site->getKey()]);
+        $operatorRole = Role::query()->create(['name' => 'site_operator', 'guard_name' => 'web', 'team_id' => $site->getKey()]);
+        $operatorRole->givePermissionTo(Permission::findOrCreate('view_any_role', 'web'));
+
+        $make = function (Site $forSite, Role $role): RealSiteScopedAdminResourceUser {
+            $user = new RealSiteScopedAdminResourceUser;
+            $user->forceFill(['name' => 'Person', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')])->save();
+            $user->assignRoleForSite($forSite, $role);
+
+            return $user->refresh();
+        };
+
+        $operator = $make($site, $operatorRole);
+        $make($site, $shared);
+        $make($foreignSite, $shared);
+        $registrar->setPermissionsTeamId($site->getKey());
+
+        test()->actingAs($operator);
+
+        Livewire::test(ListRoles::class)
+            ->assertTableColumnStateSet('users_count', 1, record: $shared);
+    } finally {
+        auth()->logout();
+        $registrar->setPermissionsTeamId(null);
+        $registrar->teams = false;
+        $registrar->forgetCachedPermissions();
+    }
 });
