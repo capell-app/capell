@@ -461,7 +461,19 @@ it('links to the page Version history drawer from the panel', function (): void 
         ->assertSee(__('capell-admin::event-sourcing.version_history'))
         ->assertSeeHtml('data-version-history-link')
         ->assertSeeHtml('data-capell-content-lock-exempt')
-        ->assertSeeHtml("\$dispatch('open-version-history')");
+        ->assertSeeHtml("\$wire.dispatch('open-version-history')");
+});
+
+it('shows the Version history link is working until the drawer opens, and refuses a second click meanwhile', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+
+    panelFor($page)
+        ->assertSeeHtml('data-version-history-opening')
+        ->assertSee(__('capell-admin::event-sourcing.version_history_opening'))
+        ->assertSeeHtml('x-on:x-modal-opened.document="opening = false; clearTimeout(timer)"')
+        ->assertSeeHtml('x-bind:disabled="opening"')
+        ->assertSeeHtml('if (opening) return; opening = true;');
 });
 
 it('shows Unpublishes on only when a real unpublish date is set', function (bool $scheduledPublish): void {
