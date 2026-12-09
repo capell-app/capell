@@ -2,12 +2,16 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Contracts\Extenders\PageSchemaExtender;
+use Capell\Admin\Enums\PageTranslationSchemaHookEnum;
+use Capell\Admin\Filament\Components\Forms\FixedWidthSidebar;
 use Capell\Admin\Filament\Components\Forms\TranslatedFields;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Testing\Filament\ReadsRawSchemaComponents;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -20,7 +24,10 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -336,4 +343,81 @@ it('shows the web addresses in the SEO settings tab without a second card around
     $sectionTag = substr($html, $sectionAt, (int) strpos($html, '>', $sectionAt) - $sectionAt);
 
     expect($sectionTag)->toContain('fi-section-not-contained');
+});
+
+it("saves each language's search fields to its own translation from the SEO settings tab", function (): void {
+    $english = Language::factory()->english()->createOne();
+    $welsh = Language::factory()->forCountry('Cymraeg', 'cy', 'cy', 'gb-wls', 2)->createOne();
+    $page = pageEditorPageIn($english, $welsh);
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $items = $editor->get('data.translations');
+    expect($items)->toBeArray();
+    assert(is_array($items));
+
+    foreach ($items as $key => $item) {
+        $language = is_array($item) ? ($item['language_id'] ?? null) : null;
+        $isWelsh = is_numeric($language) && (int) $language === $welsh->getKey();
+        $editor->set('data.translations.' . $key . '.meta.description', $isWelsh ? 'Disgrifiad' : 'Description');
+    }
+
+    $editor->call('save')->assertHasNoFormErrors();
+
+    $descriptions = $page->refresh()->translations()->get()
+        ->mapWithKeys(static fn (Translation $translation): array => [(int) $translation->language_id => data_get($translation->meta, 'description')])
+        ->all();
+
+    expect($descriptions)->toBe([$english->getKey() => 'Description', $welsh->getKey() => 'Disgrifiad']);
+});
+
+it('renders page sidebar components from extensions in the sidebar, below the page settings', function (): void {
+    $extender = new class implements PageSchemaExtender
+    {
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [Text::make('In 2 menus')->key('sidebar-extension-note')];
+        }
+    };
+    app()->instance($extender::class, $extender);
+    app()->tag([$extender::class], PageSchemaExtender::TAG);
+
+    $page = Page::factory()->withTranslations()->createOne();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSeeText('In 2 menus');
+
+    $sidebar = collect(pageEditorComponents($editor))->first(static fn (mixed $component): bool => $component instanceof FixedWidthSidebar);
+    expect($sidebar)->toBeInstanceOf(FixedWidthSidebar::class);
+    assert($sidebar instanceof FixedWidthSidebar);
+
+    $inSidebar = false;
+    $walk = static function (array $components) use (&$walk, &$inSidebar): void {
+        foreach ($components as $component) {
+            if ($component instanceof Text && $component->getKey(isAbsolute: false) === 'sidebar-extension-note') {
+                $inSidebar = true;
+            }
+
+            if ($component instanceof Component) {
+                $walk(ReadsRawSchemaComponents::childComponents($component));
+            }
+        }
+    };
+    $walk($sidebar->getSidebarSchema());
+
+    expect($inSidebar)->toBeTrue();
 });
