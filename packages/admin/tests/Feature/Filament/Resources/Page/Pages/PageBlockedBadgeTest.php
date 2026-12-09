@@ -12,6 +12,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('page');
@@ -83,4 +84,32 @@ it('shows the Blocked badge in the page editor naming each blocker, and none on 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $ready->getKey()])
         ->assertDontSeeHtml('data-publish-blocked')
         ->assertSee(__('capell-admin::publish_panel.readiness_ready'));
+});
+
+it('reads the Blocked badges for a whole list page in the same number of queries for 10 rows as for 25', function (): void {
+    [, $blocked] = blockedBadgePages();
+
+    $queriesForListOf = function (int $rows) use ($blocked): int {
+        $missing = $rows - Page::query()->count();
+
+        for ($i = 0; $i < $missing; $i++) {
+            $page = $blocked->replicate(['uuid']);
+            $page->name = 'Blocked page ' . $i;
+            $page->save();
+        }
+
+        $component = Livewire::test(ListPages::class)->set('tableRecordsPerPage', 50);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $component->call('$refresh')->assertTableColumnStateSet('publish_status', [__('capell-admin::table.publish_status_blocked'), blockedBadgeStatus($blocked)], $blocked);
+        $count = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        return $count;
+    };
+
+    $ten = $queriesForListOf(10);
+
+    expect($queriesForListOf(25))->toBe($ten);
 });
