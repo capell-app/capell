@@ -2418,3 +2418,25 @@ it('shows an uninstalled extension without admin links and offers to install it'
         ->mountTableAction('viewExtensionDetails', 'vendor/not-yet')
         ->assertMountedActionModalSee(__('capell-admin::button.install_extension'));
 });
+
+it('groups the Extensions dashboard widgets into sections when customising it', function (): void {
+    grantExtensionsPageAccess();
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+
+    $page = Livewire::test(ExtensionsPage::class)
+        ->mountAction('customiseExtensionsDashboard')
+        ->assertSee(__('capell-admin::dashboard.section_health'));
+
+    $layout = array_map(array_values(...), $page->get('mountedActions.0.data.widget_layout'));
+
+    expect(array_column($layout['health'], 'key'))->toBe(['extensions.health'])
+        ->and(array_column($layout['content'], 'key'))->toContain('extensions.installed');
+
+    $page->callMountedAction()->assertHasNoActionErrors();
+
+    $order = AdminSettings::instance()->refresh()->widget_order;
+    foreach ($layout['content'] as $item) {
+        expect($order['extensions.health'])->toBeGreaterThan($order[$item['key']]);
+    }
+});

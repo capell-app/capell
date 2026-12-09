@@ -355,6 +355,7 @@ declare(strict_types=1);
 namespace Vendor\Package\Admin;
 
 use Capell\Admin\Contracts\DashboardSettingsContributor;
+use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 
 final class PackageDashboardSettingsContributor implements DashboardSettingsContributor
 {
@@ -366,6 +367,7 @@ final class PackageDashboardSettingsContributor implements DashboardSettingsCont
                 'label' => (string) __('vendor-package::dashboard.status_widget'),
                 'group' => (string) __('vendor-package::dashboard.group'),
                 'description' => (string) __('vendor-package::dashboard.status_widget_description'),
+                'section' => DashboardWidgetSectionEnum::Health,
             ],
         ];
     }
@@ -379,6 +381,10 @@ $this->app->tag([PackageDashboardSettingsContributor::class], DashboardSettingsC
 ```
 
 Use package-prefixed keys, for example `vendor_package.status`. If two contributors provide the same key, the later-loaded contributor wins.
+
+`section` places the widget under one of the three tabs in dashboard settings: a `Capell\Admin\Enums\DashboardWidgetSectionEnum` case (`Content`, `Health` or `Marketing`). A widget without a contributor entry can declare a static `dashboardSection(): DashboardWidgetSectionEnum` method instead. Anything else lands under Content.
+
+The enum is a stable contract: cases are only ever added, never renamed or removed. A value that is not a case, a plain string included, falls back to Content, so a widget from a package built against a later release still appears.
 
 ## Defaults And Sync
 
@@ -414,10 +420,13 @@ Avoid using `setEnabledWidgets()` for new package dashboards. It stores legacy e
 
 Dashboard Filament widget order is resolved in this order:
 
-1. Widgets with negative Filament sort values stay pinned first.
-2. `AdminSettings::widget_order[$settingsKey]` wins when present.
-3. The widget's Filament sort value is used as the default.
-4. Class name order breaks ties.
+1. A widget pins itself first only by setting a negative `protected static ?int $sort` in its own class. Filament's default (`$sort` left null, read as -1) does not pin. Dashboard settings lists pinned widgets under "Fixed at the top", where they can be turned off but not moved.
+2. Unpinned widgets with a settings key group by section (Content, Health, Marketing).
+3. `AdminSettings::widget_order[$settingsKey]` wins when present, then `AdminSettings::defaultWidgetOrder()`.
+4. The widget's Filament sort value is used as the default.
+5. Class name order breaks ties.
+
+Dashboard settings shows one drag list per section, and the dashboard orders every unpinned widget that has a settings key by section first (Content, then Health, then Marketing), then by its saved order. A widget can move within its section but not ahead of an earlier section; an order saved before sections existed keeps its relative order inside each section.
 
 Use a stable, package-prefixed `settingsKey()` before relying on configured order. Widgets without a settings key can render, but users cannot reliably enable, disable, or reorder them through the dashboard settings UI.
 

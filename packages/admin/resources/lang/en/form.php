@@ -131,6 +131,8 @@ return [
     'dashboard_widget_enabled' => 'Enabled',
     'dashboard_widget_grid' => 'Dashboard Filament widgets',
     'dashboard_widget_grid_helper' => 'Turn widgets on or off, and drag them into the order you want.',
+    'dashboard_widgets_pinned' => 'Fixed at the top',
+    'dashboard_widgets_pinned_helper' => 'These always come first on the dashboard. You can turn them off, but not move them.',
     'dashboard_widget_settings' => 'Widget settings',
     'dashboard_widget_settings_helper' => 'Set dashboard Filament widget item counts.',
     'days' => 'days',
