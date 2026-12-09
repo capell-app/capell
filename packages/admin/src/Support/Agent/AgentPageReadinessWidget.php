@@ -15,6 +15,12 @@ final class AgentPageReadinessWidget extends ResourceAlertsFilamentWidget
 {
     public ?Page $record = null;
 
+    /**
+     * Rendered with the editor rather than loaded after it, so the form does not jump down when
+     * an alert arrives a moment after the page opens.
+     */
+    protected static bool $isLazy = false;
+
     public static function isEligibleRecord(mixed $record): bool
     {
         return $record instanceof Page;
