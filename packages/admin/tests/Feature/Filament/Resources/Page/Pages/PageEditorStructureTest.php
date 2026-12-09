@@ -165,7 +165,7 @@ it('shows an extension tab keyed for Layout as a section of the Layout tab, and 
         public function extendTabs(Schema $configurator, array $tabs): array
         {
             $tabs[] = Tab::make('Hero probe')
-                ->key(DefaultPageConfigurator::LAYOUT_SECTION_KEY_PREFIX . 'hero-probe')
+                ->key(DefaultPageConfigurator::LAYOUT_SECTION_KEY_PREFIX . 'hero-probe', isInheritable: false)
                 ->schema([TextInput::make('meta.hero_probe')]);
 
             return $tabs;
@@ -196,7 +196,8 @@ it('shows an extension tab keyed for Layout as a section of the Layout tab, and 
         ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.layout')))->toContain('layout-section-hero-probe')
         ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.advanced')))->toBe(['page-relation-children']);
 
-    $editor->fillForm(['meta.hero_probe' => 'Tall'])
+    $editor->assertFormFieldExists('meta.hero_probe')
+        ->fillForm(['meta.hero_probe' => 'Tall'])
         ->call('save')
         ->assertHasNoFormErrors();
 

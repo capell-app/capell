@@ -392,7 +392,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             ->columnSpanFull()
             ->schema(is_array($children) ? $children : []);
 
-        foreach (['key', 'statePath', 'columns', 'isHidden', 'isVisible'] as $property) {
+        foreach (['key', 'isKeyInheritable', 'statePath', 'columns', 'isHidden', 'isVisible'] as $property) {
             new ReflectionProperty($section, $property)->setValue($section, new ReflectionProperty($tab, $property)->getValue($tab));
         }
 
