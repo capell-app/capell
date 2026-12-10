@@ -257,7 +257,6 @@ class CloudBootstrapCommand extends Command
 
         $arguments = [
             '--url' => $appUrl,
-            '--package-mode' => $packages !== '' ? 'custom' : 'core',
             '--theme' => $this->cloudConfigString('install_theme', 'default'),
             '--name' => (string) ($bootstrap['name'] ?? $this->cloudConfigString('admin_user.name', 'Admin')),
             '--email' => (string) ($bootstrap['email'] ?? $this->cloudConfigString('admin_user.email')),

@@ -13,8 +13,7 @@ final class InstallRecommendationData extends Data
     /**
      * `packages` are always installed with the suite. `recommended` entries are pre-ticked and
      * `optional` entries are offered unticked; both map a package name to a one-line reason.
-     * `description` must stay true for paths that install only `packages` (the browser installer
-     * and `--recommendation`); `suiteDescription` is the richer line the CLI suite flow shows
+     * `description` must stay true for paths that install only `packages` (the browser installer); `suiteDescription` is the richer line the CLI suite flow shows
      * next to its extensions. `packageLicenceStates` separates licence facts from download status.
      * `mayNeedLicence` is retained as the conservative exclusion list for older consumers.
      *

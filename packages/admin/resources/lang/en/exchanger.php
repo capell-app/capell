@@ -52,6 +52,7 @@ return [
         'source_workspace_help' => 'Leave blank to export live content, or choose a workspace to export that draft context.',
         'source_workspace_option' => ':name - :kind, :status - updated :updated_at',
     ],
+    'download' => 'Download',
     'export_page' => [
         'bulk_label' => 'Export selected pages',
         'completed' => 'Pages exported',

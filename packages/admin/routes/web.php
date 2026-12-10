@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Http\Controllers\AdminAvatarController;
+use Capell\Admin\Http\Controllers\ExportDownloadController;
 use Capell\Admin\Http\Controllers\Extensions\ExtensionAssetController;
 use Capell\Admin\Http\Controllers\FrontendResourceDebugOverlayController;
 use Capell\Admin\Http\Controllers\FrontendResourceDebugOverlayScriptController;
@@ -27,6 +28,11 @@ AdminRouteProvenance::entrypoint(static function (): void {
     Route::get('preview/page/{page}', PagePreviewController::class)
         ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class, SetSitePermissionScope::class, 'signed'])
         ->name('capell.admin.preview-page');
+
+    // An export link only proves it was issued: the person who ran the export signs in to download it.
+    Route::get('exports/download', ExportDownloadController::class)
+        ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class, 'signed'])
+        ->name('capell.admin.export-download');
 
     // Internal admin API routes - CSRF-protected, with site-scoped policy authorization.
     Route::prefix('api')
