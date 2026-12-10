@@ -6,8 +6,8 @@ namespace Capell\Admin\Listeners;
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Filament\Facades\Filament;
-use Filament\Panel;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
@@ -22,7 +22,7 @@ final class OpenHomepageEditorOnSignIn
     public function handle(Login $event): void
     {
         // Only a sign-in to the admin panel; a public or portal sign-in keeps its own destination.
-        if (! Filament::getCurrentPanel() instanceof Panel || session()->has('url.intended')) {
+        if (Filament::getCurrentPanel()?->getId() !== AdminPanelEntrypoint::PANEL || session()->has('url.intended')) {
             return;
         }
 
