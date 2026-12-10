@@ -24,6 +24,7 @@ it('discovers a generated local theme in the application theme directory', funct
     try {
         artisanCommand('capell:make:theme', [
             'theme' => 'local-example',
+            '--scaffold-only' => true,
             '--local' => true,
             '--path' => $root . '/packages',
         ])->assertExitCode(Command::SUCCESS);

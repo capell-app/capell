@@ -176,7 +176,10 @@ scheduling, retention, restore drills, and the deliberate no-in-place boundary.
 
 ### `capell:make:theme` (`capell:make-theme` is a deprecated alias)
 
-Scaffolds a Capell theme package. Use `--local` for app-owned client themes that
+Creates a Capell theme package and sets it up in the same run: it adds the package
+with Composer, installs it, makes it the live theme for every site, builds its
+assets and runs `capell:theme:doctor`. The first failed step stops the run and
+lists the commands still to do. Use `--local` for app-owned client themes that
 should register runtime views during fresh installs before package install state
 exists.
 
@@ -195,6 +198,7 @@ php artisan capell:make:theme equidynamics \
 | `--path=`    | Parent directory for the package, defaulting to `packages`         |
 | `--extends=` | Parent theme key, defaulting to `default`                          |
 | `--local`    | Generate local runtime registration without installed-state gating |
+| `--scaffold-only` | Create the files and print the setup commands without running them |
 
 ### `capell:theme:doctor`
 
