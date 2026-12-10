@@ -54,7 +54,7 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             ...$this->affixes('Page', ['view_any', 'view', 'create', 'update', 'edit_content', 'edit_layout']),
             ...$this->affixes('PageUrl', ['view_any', 'view', 'create', 'update']),
             ...$this->affixes('Media', ['view_any', 'view', 'create', 'update']),
-            ...$this->affixes('Navigation', ['view_any', 'view']),
+            // Menus are site structure, so they start at Site admin.
             self::permission('view', 'TranslationBoardPage'),
         ];
     }
@@ -78,13 +78,14 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             ...$this->publisher(),
             ...$this->affixes('Page', ['delete']),
             ...$this->affixes('Media', ['delete']),
-            ...$this->affixes('Navigation', ['create', 'update', 'delete', 'reorder']),
+            ...$this->affixes('Navigation', ['view_any', 'view', 'create', 'update', 'delete', 'reorder']),
             ...$this->affixes('Site', ['view_any', 'view', 'update']),
             ...$this->affixes('Redirect', ['view_any', 'view', 'create', 'update', 'delete']),
             CapellPermission::UpdateOwnSite->name(),
             CapellPermission::ManagePageRestrictions->name(),
             self::permission('view', 'SitemapPage'),
             self::permission('view', 'SiteAdminMetricsPage'),
+            self::permission('view', 'DashboardToolsPage'),
         ]));
     }
 
