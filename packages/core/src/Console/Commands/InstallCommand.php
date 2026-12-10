@@ -1212,9 +1212,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->input->setOption('packages', implode(',', array_unique([...$input->packages, ...$input->extraPackages])));
         $this->input->setOption('theme', $input->selectedThemeKey);
         if ($input->newUser instanceof NewUserData) {
-            $this->input->setOption('name', $input->newUser->name);
             $this->input->setOption('email', $input->newUser->email);
-            $this->input->setOption('password', $input->newUser->password);
+
+            // A generated password is never carried as if the person chose it, so the
+            // edited install still ends with a sign-in link for the account.
+            if ($this->signInLinkEmail !== $input->newUser->email) {
+                $this->input->setOption('name', $input->newUser->name);
+                $this->input->setOption('password', $input->newUser->password);
+            }
         }
 
         if ($input->userId !== null) {

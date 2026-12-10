@@ -3468,6 +3468,34 @@ it('asks for the site address only when APP_URL is not a usable address', functi
     expect($fake->capturedInput->siteUrl)->toBe('https://hartley.test');
 });
 
+it('still ends with a sign-in link after the reviewed settings are edited', function (): void {
+    setupInstallTest(['capell-app/core'], foundationThemeAvailable: true);
+    $fake = bindFakeRunInstallAction();
+    $signIn = bindInstallCommandSignInLink();
+    $reviewChoices = ['install' => 'Install with these settings', 'site' => 'Change the site address', 'packages' => 'Choose packages and theme', 'administrator' => 'Change the administrator', 'customise' => 'Customise settings', 'app-url' => 'Change whether APP_URL is updated', 'profile' => 'Save these settings as a reusable profile', 'cancel' => 'Cancel'];
+
+    artisanCommand('capell:install', [
+        '--customise' => true,
+        '--packages' => 'capell-app/core',
+        '--url' => 'https://hartley.test',
+        '--email' => 'ben.hartley@example.test',
+        '--site-name' => 'Hartley Dental',
+        '--no-seed-default-data' => true,
+        '--theme' => 'foundation',
+        '--clear-cache' => true,
+    ])
+        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
+        ->expectsChoice('Review or change your settings', 'site', $reviewChoices)
+        ->expectsQuestion("What is the site's address?", 'https://hartley.test')
+        ->expectsChoice('Review or change your settings', 'install', $reviewChoices)
+        ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
+        ->expectsOutputToContain('https://hartley.test/admin/sign-in-link?user=1&signature=one-time')
+        ->assertSuccessful();
+
+    expect($signIn->emails)->toBe(['ben.hartley@example.test'])
+        ->and($fake->capturedInput->newUser?->email)->toBe('ben.hartley@example.test');
+});
+
 it('still asks for a password when no sign-in link can be issued', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     configureInstallSuiteForTest(demo: false);
