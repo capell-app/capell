@@ -15,7 +15,8 @@
 #                       removed after a passing run and kept after a failing one).
 #   --summary FILE      Append the markdown timing table here
 #                       (default: $GITHUB_STEP_SUMMARY when set, otherwise only printed).
-#   --minimal           Run capell:install --minimal (Core, Admin, Frontend and the default theme only).
+#   --minimal           Install only Core, Admin, Frontend and the Foundation theme
+#                       (--packages=capell-app/admin,capell-app/frontend --theme=foundation).
 #   --preset NAME       Run capell:install --preset=NAME (a site type such as marketing), as a new user's first install.
 #   --publish           Run capell:install --publish, so the draft pages are live when the install ends.
 #   --released-skeleton Create the app from the newest tagged skeleton release, as `composer create-project` resolves it
@@ -239,7 +240,7 @@ step_install() {
 
 install_profile_args() {
     local args=()
-    ((MINIMAL == 1)) && args+=(--minimal)
+    ((MINIMAL == 1)) && args+=(--packages=capell-app/admin,capell-app/frontend --theme=foundation)
     [[ -z "$PRESET" ]] || args+=("--preset=$PRESET")
     ((PUBLISH == 1)) && args+=(--publish)
     printf '%s' "${args[*]-}"

@@ -150,7 +150,7 @@ For prompt-free setup, pass the options that answer required prompts:
 ```bash
 php artisan capell:install --fresh=force --demo \
   --url=http://127.0.0.1:8000 \
-  --package-mode=all \
+  --packages=all \
   --theme=default \
   --name="Capell Admin" \
   --email=admin@example.com \
@@ -166,7 +166,7 @@ Relevant installer prompt options:
 | Fresh destructive confirmation | `--fresh=force`                                                                  |
 | Install demo data?             | `--demo` preselects demo mode; interactive runs may still confirm, default `yes` |
 | Site URL                       | `--url=<url>`                                                                    |
-| Package selection              | `--package-mode=core`, `--package-mode=all`, or `--packages=vendor/package,...`  |
+| Package selection              | `--packages=all` or `--packages=vendor/package,...`                              |
 | Theme selection                | `--theme=<theme-key>`; use `default` for the built-in starter theme              |
 | First admin user               | Pass `--name`, `--email`, and `--password` together                              |
 | Example role users             | `--role-users --role-user-password=<password>`                                   |

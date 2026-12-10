@@ -6,12 +6,24 @@ use Capell\Admin\Contracts\Extenders\PageTableExtender;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+
+uses(CreatesAdminUser::class);
+
+beforeEach(function (): void {
+    test()->actingAsAdmin();
+    // The filter only applies once a site the person can see has a second language; otherwise it is hidden.
+    $site = Site::factory()->createOne();
+    Translation::factory()->translatable($site)->language(Language::factory()->createOne(['code' => 'xa']))->createOne();
+    Translation::factory()->translatable($site)->language(Language::factory()->createOne(['code' => 'xb']))->createOne();
+});
 
 /**
  * @param  array<string, mixed>  $data

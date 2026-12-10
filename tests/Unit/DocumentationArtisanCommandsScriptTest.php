@@ -84,7 +84,7 @@ it('accepts registered commands and complete non-interactive first-user options'
         php artisan capell:install \
           --no-interaction \
           --url=https://example.test \
-          --package-mode=all \
+          --packages=all \
           --theme=default \
           --name="Admin User" \
           --email=admin@example.test \
@@ -263,7 +263,7 @@ it('requires every prompt decision on a non-interactive first-user install', fun
 
         expect($exitCode)->toBe(2)
             ->and($output)->toContain('non-interactive first-user install is missing explicit prompt options')
-            ->and($output)->toContain('--package-mode or --packages or --all-packages')
+            ->and($output)->toContain('--packages')
             ->and($output)->toContain('--theme')
             ->and($output)->toContain('--clear-cache')
             ->and($output)->toContain('--install-welcome-route');
@@ -321,9 +321,7 @@ function documentationArtisanCommandsFixture(string $markdown): string
             documentationArtisanCommandDefinition('capell:install', [
                 'demo',
                 'fresh',
-                'package-mode',
                 'packages',
-                'all-packages',
                 'theme',
                 'url',
                 'user',
