@@ -150,6 +150,7 @@ use Capell\Admin\Listeners\AdminUploadGrantTransactionListener;
 use Capell\Admin\Listeners\GrantPanelAccessToInstallUser;
 use Capell\Admin\Listeners\RememberPageUrlRewriteForPrompt;
 use Capell\Admin\Listeners\RevokePendingInvitation;
+use Capell\Admin\Listeners\SendPasswordChangedNotification;
 use Capell\Admin\Livewire\Header\AdminTools;
 use Capell\Admin\Livewire\Header\AdminWorkspaceSwitcher;
 use Capell\Admin\Livewire\Header\NavigationTree;
@@ -1597,6 +1598,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         if (is_string($userModel) && $userModel !== '') {
             Event::listen('eloquent.updated: ' . $userModel, [RevokePendingInvitation::class, 'handleUpdated']);
+            Event::listen('eloquent.updated: ' . $userModel, [SendPasswordChangedNotification::class, 'handle']);
         }
 
         return $this;

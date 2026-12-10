@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The Users list shows one **More actions** menu on every row (it was missing on rows where nothing applied, and "Act as owner" moved the edit button), and the same menu is now on each person's own page. It adds **Email a sign-in link**, **Copy a sign-in link** and **Force a password reset**, and people who have signed in before are now emailed whenever their password changes.
 - `php artisan list` now shows only the everyday Capell commands. The others are hidden and still run by name.
 - Getting started is five pages: install, your first page, your theme, a widget and go live. The removed quickstart, tutorial and sales pages are folded into them or the guides.
 - Meta descriptions, JSON-LD, social descriptions and `llms.txt` text built from page content no longer include builder block type names or editor state such as widget instance ids.

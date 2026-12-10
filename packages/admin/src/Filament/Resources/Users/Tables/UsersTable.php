@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Users\Tables;
 
-use Capell\Admin\Actions\Users\ResendUserInvitationAction;
 use Capell\Admin\Actions\Users\SendTwoFactorRemindersAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\UserAccountStatus;
@@ -13,19 +12,16 @@ use Capell\Admin\Filament\Components\Tables\Columns\DateColumn;
 use Capell\Admin\Filament\Components\Tables\Columns\NameColumn;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\ListKit\ListKit;
-use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
 use Capell\Admin\Filament\Resources\Users\UserResource;
-use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Filament\Tables\Columns\Column;
@@ -44,15 +40,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Schema;
 use Override;
 use Spatie\Permission\Models\Role;
-use STS\FilamentImpersonate\Actions\Impersonate;
 
 class UsersTable implements TableConfigurator
 {
     #[Override]
     public static function configure(Table $table): Table
     {
-        // Keep the rendering snapshot on this table, never across requests.
-        $scopedRoleIds = null;
         // Hosts may keep their own users table without Laravel's email_verified_at column.
         $hasEmailVerifiedAt = self::usersTableHasColumn($table, 'email_verified_at');
         // Bio is a Capell column; a host's own users table may not have it, and searching it would fail.
@@ -180,63 +173,9 @@ class UsersTable implements TableConfigurator
                 ...self::extenderFilters(),
             ])
             ->recordActions([
-                Impersonate::make()
-                    ->label(__('capell-admin::button.act_as_owner'))
-                    ->hidden(fn (): bool => ! self::supportActionsBridgeEnabled()),
                 ...self::extenderRecordActions(),
                 EditAction::make()->label(__('capell-admin::button.edit_user')),
-                ActionGroup::make([
-                    Action::make('resend-invitation')
-                        ->label(__('capell-admin::invitations.resend.label'))
-                        ->icon('heroicon-o-envelope')
-                        ->requiresConfirmation()
-                        ->modalHeading(__('capell-admin::invitations.resend.heading'))
-                        ->modalDescription(fn (?Model $record): string => __('capell-admin::invitations.resend.description', ['email' => (string) $record?->getAttribute('email')]))
-                        ->modalSubmitActionLabel(__('capell-admin::invitations.resend.submit'))
-                        ->visible(fn (?Model $record): bool => $record instanceof Model && self::canResendInvitation($record))
-                        ->action(function (Model $record): void {
-                            $actor = auth()->user();
-
-                            abort_unless(
-                                $actor instanceof Authenticatable && $record instanceof Authenticatable,
-                                403,
-                            );
-
-                            ResendUserInvitationAction::run($record, $actor);
-
-                            Notification::make()
-                                ->title(__('capell-admin::invitations.resend.sent_title'))
-                                ->success()
-                                ->send();
-                        }),
-                    Action::make('edit-role')
-                        ->label(__('capell-admin::button.edit_role_permissions'))
-                        ->modalDescription(__('capell-admin::generic.shared_role_permissions_notice'))
-                        ->icon('heroicon-o-shield-check')
-                        ->visible(function (Model $record) use (&$scopedRoleIds): bool {
-                            $scopedRoleIds ??= array_values(RoleResource::getEloquentQuery()->pluck('id')
-                                ->filter(fn (mixed $id): bool => is_int($id) || is_string($id))
-                                ->all());
-
-                            return self::editableRoles($record, $scopedRoleIds) !== [];
-                        })
-                        ->schema([
-                            Select::make('role_id')
-                                ->label(__('capell-admin::table.role'))
-                                ->options(fn (Model $record): array => self::editableRoleOptions($record))
-                                ->required()
-                                ->native(false),
-                        ])
-                        ->action(function (array $data, Model $record, Action $action): void {
-                            $role = collect(self::editableRoles($record))
-                                ->firstWhere('id', (int) $data['role_id']);
-
-                            abort_unless($role instanceof Role, 403);
-
-                            $action->redirect(RoleResource::getUrl('edit', ['record' => $role]));
-                        }),
-                ])
-                    ->color('gray'),
+                UserAccountActions::group(),
             ])
             ->toolbarActions([
                 ...self::extenderToolbarActions(),
@@ -302,15 +241,6 @@ class UsersTable implements TableConfigurator
         return resolve($resource::getModel());
     }
 
-    private static function canResendInvitation(Model $record): bool
-    {
-        $actor = auth()->user();
-
-        return $actor instanceof Authenticatable
-            && $record instanceof Authenticatable
-            && ResendUserInvitationAction::canResend($record, $actor);
-    }
-
     /**
      * @return array<int, Column>
      */
@@ -346,44 +276,5 @@ class UsersTable implements TableConfigurator
     private static function userSchemaContext(): UserSchemaContextData
     {
         return UserSchemaContextData::forCreate(resourceName: 'users');
-    }
-
-    private static function supportActionsBridgeEnabled(): bool
-    {
-        return AdminSettings::instance()->enable_support_actions_user_bridge;
-    }
-
-    /**
-     * @param  list<int|string>|null  $scopedIds
-     * @return list<Role>
-     */
-    private static function editableRoles(Model $record, ?array $scopedIds = null): array
-    {
-        $roles = $record->getRelationValue('roles');
-
-        if (! $roles instanceof Collection) {
-            return [];
-        }
-
-        // Options and submission recheck scope; only row visibility uses the snapshot.
-        $scopedIds ??= RoleResource::getEloquentQuery()->whereKey($roles->modelKeys())->pluck('id')->all();
-
-        return array_values(
-            $roles
-                ->filter(fn (mixed $role): bool => $role instanceof Role && in_array($role->getKey(), $scopedIds, true) && RoleResource::canEdit($role))
-                ->all(),
-        );
-    }
-
-    /** @return array<int, string> */
-    private static function editableRoleOptions(Model $record): array
-    {
-        return collect(self::editableRoles($record))
-            ->mapWithKeys(fn (Role $role): array => [$role->getKey() => RoleLabel::label($role->name) . ' — ' . (
-                $role->getAttribute((string) config('permission.column_names.team_foreign_key', 'team_id')) === null
-                    ? __('capell-admin::generic.role_scope_global')
-                    : __('capell-admin::generic.role_scope_site', ['site' => $role->getAttribute((string) config('permission.column_names.team_foreign_key', 'team_id'))])
-            )])
-            ->all();
     }
 }

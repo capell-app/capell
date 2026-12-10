@@ -46,6 +46,7 @@ return [
     'mail' => [
         'subject' => 'Your sign-in link for :site',
         'intro' => 'Someone asked to sign in to the :site admin with this email address. Use the button below to sign in without your password.',
+        'sent_by' => ':name sent you a link to sign in to the :site admin without your password.',
         'action' => 'Sign in',
         'expiry' => 'This link works once and expires in :minutes minutes. Asking for another link stops this one working.',
         'ignore' => 'If you did not ask for this, you can ignore this email: nobody can sign in without the link.',
