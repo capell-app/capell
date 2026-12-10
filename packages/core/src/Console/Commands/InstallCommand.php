@@ -67,6 +67,7 @@ use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRecommendationRepository;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallSiteName;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\InstallSiteUrl;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Install\ThemePackageCandidates;
@@ -558,16 +559,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             ), $this->installReporter());
         }
 
-        if ($this->basicInstall) {
-            $this->applyInteractiveSuiteSelection();
-        }
-
+        // First run asks three things in this order: the site name, the theme, then the site type,
+        // whose default is the one built on the chosen theme.
         $this->siteName = $this->resolveSiteName();
         $siteUrl = $this->resolveSiteUrl();
         $this->resolvedSiteUrl = $siteUrl;
-        if (! $this->basicInstall) {
-            $this->applyInteractiveSuiteSelection();
-        }
+        $this->askStarterTheme();
+        $this->applyInteractiveSuiteSelection();
 
         $this->askSampleContent();
         $demo = $this->shouldInstallDemoContent();
@@ -1682,7 +1680,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         [$freshInstall] = $this->freshInstallOptions();
-        $selection = resolve(InstallSuitePrompter::class)->prompt($freshInstall, $this->resolvedSiteUrl, compact: $this->basicInstall);
+        $selection = resolve(InstallSuitePrompter::class)->prompt(
+            $freshInstall,
+            $this->resolvedSiteUrl,
+            compact: $this->basicInstall,
+            defaultKey: resolve(InstallSiteTypes::class)->keyForTheme($this->stringOption('theme')),
+        );
         if ($selection === null) {
             if ($this->basicInstall) {
                 $this->input->setOption('packages', 'capell-app/admin,capell-app/frontend');
@@ -1692,6 +1695,44 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         $this->applySuiteSelection($selection, $freshInstall);
+    }
+
+    /**
+     * The second first-run question: which of the kept starter themes to start from. Skipped when
+     * the theme or the site type was given on the command line, or only one theme is available.
+     */
+    private function askStarterTheme(): void
+    {
+        if (! $this->basicInstall
+            || ! $this->input->isInteractive()
+            || filled($this->option('theme'))
+            || filled($this->option('preset'))
+            || filled($this->option('packages'))
+        ) {
+            return;
+        }
+
+        $options = $this->packageSetComposer()->starterThemeOptions();
+        if (count($options) < 2) {
+            return;
+        }
+
+        $this->input->setOption('theme', (string) select(
+            label: __('capell-core::install.site.theme_label'),
+            options: $options,
+            default: $this->packageSetComposer()->themePromptDefault(
+                $options,
+                resolve(InstallSiteTypes::class)->siteTypes()[InstallSiteTypes::DEFAULT_KEY]['theme'] ?? null,
+            ),
+            hint: __('capell-core::install.site.theme_hint'),
+        ));
+    }
+
+    private function stringOption(string $name): ?string
+    {
+        $value = $this->option($name);
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     /**

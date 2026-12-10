@@ -16,6 +16,7 @@ use Capell\Core\Enums\InstallPackageLicenceState;
 use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallRecommendationRepository;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -34,7 +35,7 @@ use Throwable;
  */
 final class InstallSuitePrompter
 {
-    public const string DEFAULT_SUITE_KEY = 'marketing';
+    public const string DEFAULT_SUITE_KEY = InstallSiteTypes::DEFAULT_KEY;
 
     private const string CUSTOM_KEY = '__custom';
 
@@ -50,7 +51,7 @@ final class InstallSuitePrompter
      * its recommended extensions that are free or already downloaded. The extension checklists, the
      * search and the choose-your-own option stay behind `--customise`.
      */
-    public function prompt(bool $freshInstall = false, ?string $siteUrl = null, bool $compact = false): ?InstallSuiteSelectionData
+    public function prompt(bool $freshInstall = false, ?string $siteUrl = null, bool $compact = false, ?string $defaultKey = null): ?InstallSuiteSelectionData
     {
         $suites = collect($this->suites->suites())->keyBy(fn (InstallRecommendationData $suite): string => $suite->key);
 
@@ -64,7 +65,11 @@ final class InstallSuitePrompter
                 ...$suites->map(fn (InstallRecommendationData $suite): string => $suite->label . ' — ' . $this->suiteDescription($suite))->all(),
                 ...($compact ? [] : [self::CUSTOM_KEY => __('capell-core::install.suites.custom_option')]),
             ],
-            default: $compact && $suites->has(self::DEFAULT_SUITE_KEY) ? self::DEFAULT_SUITE_KEY : (string) $suites->keys()->first(),
+            default: match (true) {
+                $defaultKey !== null && $suites->has($defaultKey) => $defaultKey,
+                $compact && $suites->has(self::DEFAULT_SUITE_KEY) => self::DEFAULT_SUITE_KEY,
+                default => (string) $suites->keys()->first(),
+            },
             hint: $compact ? __('capell-core::install.suites.goal_hint_compact') : __('capell-core::install.suites.goal_hint'),
         );
 

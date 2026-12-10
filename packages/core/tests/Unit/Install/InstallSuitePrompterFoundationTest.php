@@ -37,7 +37,7 @@ it('adds no admin-side defaults to a suite that leaves the admin out', function 
 });
 
 it('asks only what you are building in the compact form, defaults to the marketing site and installs its free extensions', function (): void {
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'blog' => [
             'label' => 'Blog', 'description' => 'Articles.', 'packages' => ['capell-app/admin', 'capell-app/frontend'],
             'theme' => 'default', 'demo' => true, 'order' => 10,
@@ -48,7 +48,7 @@ it('asks only what you are building in the compact form, defaults to the marketi
             'optional' => ['vendor/extra' => 'Not wanted by default.'],
             'theme' => 'default', 'demo' => true, 'order' => 20,
         ],
-    ]]);
+    ]);
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
         'vendor/free-forms' => new PackageData(name: 'vendor/free-forms', type: PackageTypeEnum::Plugin, isPaid: false),
         'vendor/licensed' => new PackageData(name: 'vendor/licensed', type: PackageTypeEnum::Plugin, isPaid: true),
@@ -69,6 +69,28 @@ it('asks only what you are building in the compact form, defaults to the marketi
         Prompt::assertStrippedOutputContains('Marketing site');
         Prompt::assertStrippedOutputDoesntContain("I'll choose my own packages");
         Prompt::assertStrippedOutputDoesntContain('Search for more extensions?');
+    } finally {
+        $fallback->setValue(null, $previousFallback);
+        GetPluginsAction::clearFake();
+    }
+});
+
+it('defaults the site type to the one built on the theme already chosen', function (): void {
+    useInstallSiteTypes([
+        'marketing' => ['label' => 'Brochure', 'description' => 'A brochure site.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'business', 'order' => 10],
+        'docs' => ['label' => 'Help centre', 'description' => 'A help centre.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'knowledge', 'order' => 20],
+    ]);
+    GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect());
+    $fallback = new ReflectionProperty(Prompt::class, 'shouldFallback');
+    $previousFallback = $fallback->getValue();
+    // One Enter: accept the default site type.
+    Prompt::fake([Key::ENTER]);
+    $fallback->setValue(null, false);
+    try {
+        $selection = resolve(InstallSuitePrompter::class)->prompt(compact: true, defaultKey: 'docs');
+
+        expect($selection?->suiteKey)->toBe('docs')
+            ->and($selection?->theme)->toBe('knowledge');
     } finally {
         $fallback->setValue(null, $previousFallback);
         GetPluginsAction::clearFake();

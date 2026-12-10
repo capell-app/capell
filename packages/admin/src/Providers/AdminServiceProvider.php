@@ -148,6 +148,7 @@ use Capell\Admin\Http\Middleware\AuthorisePeekPreview;
 use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
 use Capell\Admin\Listeners\AdminUploadGrantTransactionListener;
 use Capell\Admin\Listeners\GrantPanelAccessToInstallUser;
+use Capell\Admin\Listeners\OpenHomepageEditorOnSignIn;
 use Capell\Admin\Listeners\RememberPageUrlRewriteForPrompt;
 use Capell\Admin\Listeners\RevokePendingInvitation;
 use Capell\Admin\Listeners\SendPasswordChangedNotification;
@@ -1584,6 +1585,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     private function registerInstallUserPanelAccess(): self
     {
         Event::listen(InstallUserCreated::class, [GrantPanelAccessToInstallUser::class, 'handle']);
+        Event::listen(Login::class, [OpenHomepageEditorOnSignIn::class, 'handle']);
 
         return $this;
     }

@@ -7,6 +7,7 @@ namespace Capell\Core\Support\Install\Cli;
 use Capell\Core\Data\Install\ThemeInstallOptionData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Packages\TrustedCorePackages;
@@ -150,6 +151,28 @@ final class InstallPackageSetComposer
         return $preferredThemeKey !== null && array_key_exists($preferredThemeKey, $themeCandidates)
             ? $preferredThemeKey
             : $this->themePackageCandidates->defaultThemeKeyForCatalogue();
+    }
+
+    /**
+     * The first-run theme question's options: the themes the install site types start from, in
+     * site-type order, limited to the ones this application can install. With none of them
+     * available it offers every theme candidate instead.
+     *
+     * @return array<string, string>
+     */
+    public function starterThemeOptions(): array
+    {
+        $candidates = $this->themeCandidates();
+        $options = [];
+
+        foreach (resolve(InstallSiteTypes::class)->siteTypes() as $siteType) {
+            $theme = $siteType['theme'] ?? null;
+            if (is_string($theme) && array_key_exists($theme, $candidates)) {
+                $options[$theme] = $candidates[$theme];
+            }
+        }
+
+        return $options === [] ? $candidates : $options;
     }
 
     /** @return array<string, string> */
