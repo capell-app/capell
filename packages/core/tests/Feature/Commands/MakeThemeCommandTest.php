@@ -323,7 +323,7 @@ it('sets the new theme up in one command: adds it, installs it, builds its style
     $processes = FakeProcessFactory::bind();
 
     artisanCommand('capell:make:theme', ['theme' => 'launch', '--path' => $workbench])
-        ->expectsOutputToContain('Launch is installed and is the live theme.')
+        ->expectsOutputToContain('Launch is installed and is the live theme of the default site.')
         ->expectsOutputToContain('Edit the templates in ' . $directory . '/resources/views')
         ->assertExitCode(Command::SUCCESS);
 
@@ -336,8 +336,8 @@ it('sets the new theme up in one command: adds it, installs it, builds its style
         'composer config repositories.launch-theme path ' . $directory . ' --no-interaction',
         'composer require app/launch-theme:@dev --no-interaction',
         'capell:package-cache:clear --no-interaction',
-        'capell:install --theme=launch --no-interaction',
-        'capell:theme:activate launch --all-sites --default --no-interaction',
+        'capell:install --theme=launch --no-frontend-build --no-interaction',
+        'capell:theme:activate launch --default-site --default --no-interaction',
         'capell:frontend-tailwind-assets --no-interaction',
         'capell:frontend-after-install --apply --no-interaction',
         'capell:theme:doctor launch --path=' . $directory . ' --no-interaction',

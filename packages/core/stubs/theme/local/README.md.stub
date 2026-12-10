@@ -35,8 +35,8 @@ installed, so the bundle is generated after the install:
 composer update {{ packageName }} --with-dependencies
 php artisan capell:package-cache:clear
 php artisan config:clear
-php artisan capell:install --theme={{ themeKey }}
-php artisan capell:theme:activate {{ themeKey }} --all-sites --default
+php artisan capell:install --theme={{ themeKey }} --no-frontend-build
+php artisan capell:theme:activate {{ themeKey }} --default-site --default
 php artisan capell:frontend-tailwind-assets
 php artisan capell:frontend-after-install --apply
 php artisan capell:theme:doctor {{ themeKey }} --path={{ doctorPath }}

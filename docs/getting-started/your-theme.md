@@ -24,7 +24,7 @@ The scaffold builds on the package that provides the default theme, so keep that
 php artisan capell:make:theme studio-north --local
 ```
 
-This one command creates a package under `packages/studio-north-theme` with a page view, a hero section, a stylesheet and a contract test, then sets it up: it adds the package with Composer, installs it, makes it the live theme for every site, builds its assets and checks it. Edit the views and `resources/css/theme.css` in the package and reload the site to see your changes; run `php artisan capell:frontend-after-install --apply` after changing the stylesheet.
+This one command creates a package under `packages/studio-north-theme` with a page view, a hero section, a stylesheet and a contract test, then sets it up: it adds the package with Composer, installs it, makes it the live theme for the default site (other sites keep theirs), builds its assets and checks it. Edit the views and `resources/css/theme.css` in the package and reload the site to see your changes; run `php artisan capell:frontend-after-install --apply` after changing the stylesheet.
 
 If a step fails, the command stops, says which step and lists the commands still to run. Pass `--scaffold-only` to create the files and print the commands without running them.
 

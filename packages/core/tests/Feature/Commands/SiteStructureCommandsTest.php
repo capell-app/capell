@@ -139,6 +139,21 @@ it('asks which site to switch when there is more than one', function (): void {
         ->and($first->refresh()->theme_id)->not->toBe($second->theme_id);
 });
 
+it('switches only the default site when asked, so the other sites keep their theme', function (): void {
+    // The other site has the lower ID, so taking the first site would switch the wrong one.
+    $other = Site::factory()->create(['default' => false]);
+    $default = Site::factory()->default()->create();
+    $theme = Theme::factory()->create(['key' => 'aurora', 'name' => 'Aurora']);
+    $otherThemeBefore = $other->theme_id;
+
+    artisanCommand('capell:theme:activate', ['theme' => 'aurora', '--default-site' => true])
+        ->expectsOutputToContain('Aurora is now the theme for site ' . $default->getKey())
+        ->assertExitCode(Command::SUCCESS);
+
+    expect($default->refresh()->theme_id)->toBe($theme->getKey())
+        ->and($other->refresh()->theme_id)->toBe($otherThemeBefore);
+});
+
 it('refuses a site ID that is not a number instead of switching site 0', function (): void {
     $site = Site::factory()->default()->create();
     Theme::factory()->create(['key' => 'aurora']);

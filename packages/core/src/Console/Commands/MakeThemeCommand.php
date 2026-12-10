@@ -38,7 +38,7 @@ final class MakeThemeCommand extends Command
         {--local : Scaffold a project-local theme provider without an installed-package runtime gate}
         {--scaffold-only : Create the files and print the setup commands instead of running them}';
 
-    protected $description = 'Create a theme and set it up: add it to this application, install it, make it the live theme and check it.';
+    protected $description = 'Create a theme and set it up: add it to this application, install it, make it the live theme of the default site and check it.';
 
     public function handle(ScaffoldThemePackageAction $scaffoldThemePackage): int
     {
@@ -178,7 +178,7 @@ final class MakeThemeCommand extends Command
         }
 
         $this->newLine();
-        $this->info(sprintf('%s is installed and is the live theme.', $input->displayName));
+        $this->info(sprintf('%s is installed and is the live theme of the default site.', $input->displayName));
         $this->line(sprintf('Edit the templates in %s/resources/views, then reload the site to see your changes.', $input->packageDirectory()));
 
         return CommandAlias::SUCCESS;
