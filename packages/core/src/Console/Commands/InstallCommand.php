@@ -1564,6 +1564,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return $recommendationExitCode;
         }
 
+        $this->applyDefaultSiteTypeForEmailOnlyInstall();
+
         $presetExitCode = $this->applyInstallPresetDefaults();
         if ($presetExitCode !== null) {
             return $presetExitCode;
@@ -2022,6 +2024,32 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $result->alreadyPublished > 0 => trans_choice('capell-core::install.publish.none_needed', $result->alreadyPublished, ['count' => $result->alreadyPublished]),
             default => (string) __('capell-core::install.publish.none_found'),
         });
+    }
+
+    /**
+     * An unattended install given only --email asks for an account to sign in to, which needs Admin. When
+     * nothing else chose the packages, it starts from the default site type, as the interactive question does,
+     * so a fresh application gets Admin and Frontend instead of a site nobody can sign in to.
+     */
+    private function applyDefaultSiteTypeForEmailOnlyInstall(): void
+    {
+        if ($this->input->isInteractive()
+            || blank($this->option('email'))
+            || $this->option('name') !== null
+            || $this->option('password') !== null
+        ) {
+            return;
+        }
+
+        foreach (['preset', 'packages', 'profile', 'recommendation', 'recommendation-action', 'package-mode', 'all-packages', 'minimal', 'spec'] as $option) {
+            if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
+                return;
+            }
+        }
+
+        if (resolve(InstallRecommendationRepository::class)->find(InstallSuitePrompter::DEFAULT_SUITE_KEY) !== null) {
+            $this->input->setOption('preset', InstallSuitePrompter::DEFAULT_SUITE_KEY);
+        }
     }
 
     /** A private site spec holds its first page back, so publishing it would only reveal "Coming soon". */

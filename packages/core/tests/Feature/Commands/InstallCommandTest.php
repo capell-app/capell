@@ -3498,9 +3498,24 @@ it('accepts --email alone on a fresh application where this run adds Admin', fun
         ->and(mb_strlen((string) $fake->capturedInput->newUser?->password))->toBeGreaterThanOrEqual(32);
 });
 
+it('starts an unattended --email install from the default site type so this run adds Admin and ends with a link', function (): void {
+    setupInstallTest(['capell-app/core'], foundationThemeAvailable: true);
+    configureInstallSuiteForTest(demo: true);
+    config(['capell.install.recommendations' => ['marketing' => config('capell.install.recommendations.site')]]);
+    $fake = bindFakeRunInstallAction();
+    $signIn = bindInstallCommandSignInLink();
+
+    artisanCommand('capell:install', ['--email' => 'ben@example.test', '--url' => 'https://hartley.test', '--no-frontend-build' => true, '--no-interaction' => true])
+        ->expectsOutputToContain('https://hartley.test/admin/sign-in-link?user=1&signature=one-time')
+        ->assertSuccessful();
+
+    expect([...$fake->capturedInput->packages, ...$fake->capturedInput->extraPackages])->toContain('capell-app/admin')
+        ->and($signIn->emails)->toBe(['ben@example.test']);
+});
+
 it('uses the php artisan serve address and writes it to APP_URL when the application keeps the stock APP_URL', function (string $stockUrl): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
-    app()->bind('env', 'local');
+    app()->instance('env', 'local');
     config()->set('app.url', $stockUrl);
     $fake = bindFakeRunInstallAction();
     bindInstallCommandFrontendBuild();

@@ -34,9 +34,9 @@ use Throwable;
  */
 final class InstallSuitePrompter
 {
-    private const string CUSTOM_KEY = '__custom';
+    public const string DEFAULT_SUITE_KEY = 'marketing';
 
-    private const string DEFAULT_SUITE_KEY = 'marketing';
+    private const string CUSTOM_KEY = '__custom';
 
     private const int SEARCH_RESULT_LIMIT = 12;
 
