@@ -1683,7 +1683,7 @@ it('default content block uses a simplified content-only schema', function (): v
         ->and(array_filter($componentNames, fn (string $name): bool => str_starts_with($name, '__capell')))->toBe([]);
 });
 
-it('can convert content blocks back to html from the content editor hint action', function (): void {
+it('can convert content blocks back to html from the More menu, not from a link on the content field', function (): void {
     $language = Language::factory()->createOne();
     $type = Blueprint::factory()->page()->contentStructure(ContentStructure::Blocks)->create();
     $page = Page::factory()->recycle($language)->type($type)->create();
@@ -1700,13 +1700,20 @@ it('can convert content blocks back to html from the content editor hint action'
             : (array) json_decode((string) $translation->content, true),
     );
 
-    $component = Livewire::test(EditPage::class, [
-        'record' => $page->getRouteKey(),
-    ])
-        ->callFormComponentAction(
-            sprintf('translations.record-%d.content', $translation->getKey()),
-            'convertContentToHtml',
-        )
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+    $header = collect($editor->instance()->getCachedHeaderActions());
+    $builder = expectPresent($editor->instance()->form->getComponent(
+        fn (mixed $component): bool => $component instanceof ContentBuilder,
+    ));
+    assert($builder instanceof ContentBuilder);
+
+    expect(collect($builder->getHintActions())->map->getName()->all())->not->toContain('convertContentToHtml')
+        ->and($header->reject(fn (object $action): bool => $action instanceof ActionGroup)->map->getName()->all())->not->toContain('convertContentToHtml')
+        ->and($header->whereInstanceOf(ActionGroup::class)->flatMap(fn (ActionGroup $group): array => array_keys($group->getFlatActions()))->all())->toContain('convertContentToHtml');
+
+    $component = $editor
+        ->assertActionVisible('convertContentToHtml')
+        ->callAction('convertContentToHtml')
         ->assertNotified(__('capell-admin::message.content_structure_updated'));
 
     expect($page->refresh()->content_structure)->toBe(ContentStructure::Html);
@@ -1715,6 +1722,16 @@ it('can convert content blocks back to html from the content editor hint action'
     $document = data_get($component->instance()->data, sprintf('translations.record-%d.content', $translation->getKey()));
     expect($document)->toBeArray()->toHaveKey('type', 'doc')
         ->and(trim(strip_tags(RichContentRenderer::make($document)->toHtml())))->toBe(trim(strip_tags($content)));
+});
+
+it('offers Edit as HTML only for a page built from blocks', function (): void {
+    $page = Page::factory()
+        ->type(Blueprint::factory()->page()->contentStructure(ContentStructure::Html)->create())
+        ->withTranslations()
+        ->create();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHidden('convertContentToHtml');
 });
 
 it('can edit page type and handle updated the content data changing to builder', function (): void {

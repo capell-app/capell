@@ -48,9 +48,6 @@ final class InstallerWarning extends Component implements HasActions, HasForms
             ->requiresConfirmation()
             ->modalHeading(__('capell-installer::widgets.delete_installer_modal_heading'))
             ->modalDescription(__('capell-installer::widgets.delete_installer_confirm'))
-            ->modalContent(view('capell-installer::components.delete-installer-modal', [
-                'installUrl' => route('capell-installer.show'),
-            ]))
             ->action(function (): RedirectResponse {
                 abort_unless($this->canDeleteInstaller(), 403);
 
@@ -73,9 +70,21 @@ final class InstallerWarning extends Component implements HasActions, HasForms
             'installUrl' => route('capell-installer.show'),
             'installerPackageIsInstalled' => $this->installerPackageIsInstalled,
             'canDeleteInstaller' => $this->canDeleteInstaller(),
-            'hasGlobalAccess' => SiteAccess::current()->isGlobal(),
-            'shouldShowWarning' => $this->installerPackageIsInstalled,
+            'shouldShowWarning' => $this->shouldShowWarning(),
         ]);
+    }
+
+    /**
+     * Once Capell is installed, only a global administrator can remove the
+     * installer, so nobody else is shown the warning.
+     */
+    private function shouldShowWarning(): bool
+    {
+        if (! $this->installerPackageIsInstalled) {
+            return false;
+        }
+
+        return ! $this->capellIsInstalled || SiteAccess::current()->isGlobal();
     }
 
     /** The alert only renders the button when this allows it; the denial guards direct Livewire calls. */

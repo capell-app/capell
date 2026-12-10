@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
+use Capell\Admin\Data\Dashboard\DashboardApprovalItemData;
 use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Enums\DashboardDateRangeEnum;
@@ -15,6 +16,7 @@ use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
@@ -37,13 +39,14 @@ uses(CreatesAdminUser::class);
 beforeEach(function (): void {
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     test()->actingAsAdmin();
-    Site::factory()->createOne();
-    // A reviewer, so Needs approval is on the dashboard beside Recent changes.
+    $site = Site::factory()->createOne();
+    // Empty lists are left out, so give Recent changes a page and the reviewer one page waiting.
+    Page::factory()->createOne(['site_id' => $site->id]);
     app()->instance(DashboardApprovalsDataProvider::class, new class implements DashboardApprovalsDataProvider
     {
         public function build(Authenticatable $actor, ?int $siteId, int $limit, ?string $language = null, array $retainedPageIds = []): DashboardApprovalsData
         {
-            return new DashboardApprovalsData(true, true, false, 0, 0, null, []);
+            return new DashboardApprovalsData(true, true, false, 1, 0, null, [new DashboardApprovalItemData(1, 1, 'Site', 'Waiting page', 'Editor', null, null, 'https://example.test/review')]);
         }
     });
 });
@@ -74,6 +77,8 @@ function audienceLayoutWidgets(Component $grid): array
 function audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum $availability, bool $collecting = true, ?int $siteId = null): array
 {
     app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider($availability, $collecting));
+    // The work-first dashboard reads its site from the header switcher.
+    session()->put('capell.current_site_id', $siteId ?? 0);
     $dashboard = Livewire::test(CapellDashboard::class)
         ->set('filters.date_range', DashboardDateRangeEnum::Last30Days->value)
         ->set('filters.site_id', $siteId)
@@ -84,14 +89,17 @@ function audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum $availability,
     return audienceLayoutChildren($content);
 }
 
-it('puts Needs approval and Recent changes side by side, half the width each on large screens', function (): void {
+it('gives Recent changes a full-width row of its own, so its columns are not squeezed beside another list', function (): void {
     $regions = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
-    $pair = array_values(array_filter($regions, static fn (Component $region): bool => $region instanceof Grid
-        && audienceLayoutWidgets($region) === [DashboardApprovalsTable::class, DashboardRecentChangesTable::class]));
+    $grids = array_values(array_filter($regions, static fn (Component $region): bool => $region instanceof Grid));
+    $recent = array_values(array_filter($grids, static fn (Grid $grid): bool => in_array(DashboardRecentChangesTable::class, audienceLayoutWidgets($grid), true)));
+    $approvals = array_values(array_filter($grids, static fn (Grid $grid): bool => in_array(DashboardApprovalsTable::class, audienceLayoutWidgets($grid), true)));
 
-    expect($pair)->toHaveCount(1)
-        ->and($pair[0]->getColumns('lg'))->toBe(2)
-        ->and($pair[0]->getColumns('default'))->toBe(1);
+    expect($recent)->toHaveCount(1)
+        ->and(audienceLayoutWidgets($recent[0]))->toBe([DashboardRecentChangesTable::class])
+        ->and($recent[0]->getColumns('lg'))->toBe(1)
+        ->and($approvals)->toHaveCount(1)
+        ->and($approvals[0])->not->toBe($recent[0]);
 });
 
 it('groups the audience figures in one section with the period beside its heading, and draws the chart before any visit is recorded', function (): void {

@@ -52,7 +52,7 @@ it('keeps the site and tool controls in the topbar at every width and never in t
                     ->doesntHave('class', 'max-lg:hidden')
                     ->doesntHave('class', 'hidden')
                     ->find('[data-capell-header-menu] [data-capell-apps-trigger]')
-                    ->find('button[title="' . __('capell-admin::button.site_tools') . '"]'))
+                    ->find('button[data-capell-tools-trigger]'))
                 ->find('.fi-global-search-ctn input[type="search"]')
                 ->find('.fi-user-menu-trigger'),
         );
@@ -168,7 +168,7 @@ it('shows Preview site in the topbar on large screens and in the Tools menu belo
         ->and($inSidebar->length)->toBe(0);
 });
 
-it('keeps the phone header to the menu, one search icon and the account, with Tools opened from the account menu', function (): void {
+it('leaves no unlabelled icon in the header: Tools open by name from the account menu at every width', function (): void {
     test()->actingAsAdmin();
 
     $response = get('/admin');
@@ -179,11 +179,6 @@ it('keeps the phone header to the menu, one search icon and the account, with To
         ->assertElementExists(
             '.fi-topbar-end',
             fn (AssertElement $topbar): BaseAssert => $topbar
-                // Below sm the Tools button is out of sight; it stays in the page, over the account icon, as the menu's anchor.
-                ->find('button[data-capell-tools-trigger]', fn (AssertElement $trigger): BaseAssert => $trigger
-                    ->has('class', 'max-sm:invisible')
-                    ->has('class', 'max-sm:fixed')
-                    ->has('class', 'max-sm:pointer-events-none'))
                 ->find('.fi-global-search-ctn input[type="search"]')
                 ->find('.fi-user-menu-trigger'),
         );
@@ -191,14 +186,33 @@ it('keeps the phone header to the menu, one search icon and the account, with To
     $html = $response->getContent();
     assert(is_string($html));
     $xpath = new DOMXPath(DomParser::new($html)->getDocument());
-    // The account menu carries a phone-only Tools entry that opens the Tools menu.
-    $toolsItems = $xpath->query('//*[@*[contains(., "[data-capell-tools-trigger]")] and @*[contains(., "max-width: 39.99rem")]]');
+
+    // The Tools button is out of sight at every width; it stays in the page, over the account icon, as the menu's anchor.
+    $triggers = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " fi-topbar-end ")]//button[@data-capell-tools-trigger]');
+    assert($triggers instanceof DOMNodeList);
+    $trigger = $triggers->item(0);
+    assert($trigger instanceof DOMElement);
+
+    expect($triggers->length)->toBe(1)
+        ->and($trigger->getAttribute('style'))->toContain('visibility: hidden')->toContain('pointer-events: none')
+        ->and($trigger->getAttribute('aria-hidden'))->toBe('true')
+        ->and($trigger->getAttribute('class'))->not->toContain('max-sm:');
+
+    // Every other header button carries a visible name.
+    $headerButtons = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " fi-topbar-end ")]//button[not(@data-capell-tools-trigger)][not(ancestor::*[contains(@class, "fi-dropdown-panel")])][not(contains(@class, "fi-user-menu-trigger"))]');
+    assert($headerButtons instanceof DOMNodeList);
+    foreach ($headerButtons as $button) {
+        assert($button instanceof DOMElement);
+        expect(trim($button->textContent))->not->toBe('', 'Unlabelled header button: ' . $button->ownerDocument?->saveHTML($button));
+    }
+
+    // The account menu carries one Tools entry, at every width, that opens the Tools menu.
+    $toolsItems = $xpath->query('//*[@*[contains(., "[data-capell-tools-trigger]")] and @x-show]');
     assert($toolsItems instanceof DOMNodeList);
     $toolsItem = $toolsItems->item(0);
     assert($toolsItem instanceof DOMElement);
 
     expect($toolsItems->length)->toBe(1)
         ->and($toolsItem->textContent)->toContain(__('capell-admin::button.site_tools'))
-        // Shown only on phones: the rule is in the item itself, not in a class the admin theme may not build.
-        ->and($toolsItem->getAttribute('x-show'))->toContain('phone');
+        ->and($toolsItem->getAttribute('x-show'))->not->toContain('phone');
 });

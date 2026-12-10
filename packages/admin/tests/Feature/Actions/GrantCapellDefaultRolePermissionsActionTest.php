@@ -168,3 +168,20 @@ it('grants upgrade defaults under the role guard independently of the panel guar
     'super admin via Gate' => true,
     'direct super admin grants' => false,
 ]);
+
+it('gives an existing admin role Dashboard tools on upgrade, once, and leaves editors without it', function (): void {
+    $admin = Role::findOrCreate('admin', 'web');
+    $editor = Role::findOrCreate('editor', 'web');
+    expect(Permission::query()->where('name', 'View:DashboardToolsPage')->exists())->toBeFalse();
+
+    GrantCapellDefaultRolePermissionsAction::run(PermissionSyncMode::Upgrade);
+    GrantCapellDefaultRolePermissionsAction::run(PermissionSyncMode::Upgrade);
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect($admin->fresh()?->hasPermissionTo('View:DashboardToolsPage', 'web'))->toBeTrue()
+        ->and($editor->fresh()?->hasPermissionTo('View:DashboardToolsPage', 'web'))->toBeFalse()
+        ->and(DB::table('role_has_permissions')
+            ->where('role_id', $admin->getKey())
+            ->where('permission_id', Permission::findByName('View:DashboardToolsPage', 'web')->getKey())
+            ->count())->toBe(1);
+});

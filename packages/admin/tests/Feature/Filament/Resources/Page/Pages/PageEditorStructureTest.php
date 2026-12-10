@@ -140,7 +140,7 @@ it('puts the content first and only Layout, SEO settings and Advanced in tabs be
         ->and($tabsIndex)->toBeGreaterThan($titleIndex);
 });
 
-it('adds Siblings to the Advanced tab, after Sub-pages, when the page has a parent', function (): void {
+it('keeps Sub-pages as the only relation section in the Advanced tab of a child page', function (): void {
     $parent = Page::factory()->withTranslations()->createOne();
     $page = Page::factory()->withTranslations()->parent($parent)->createOne();
 
@@ -151,7 +151,7 @@ it('adds Siblings to the Advanced tab, after Sub-pages, when the page has a pare
         __('capell-admin::tab.seo_settings'),
         __('capell-admin::tab.advanced'),
     ])
-        ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.advanced')))->toBe(['page-relation-children', 'page-relation-siblings']);
+        ->and(pageEditorSectionKeysInTab($editor, __('capell-admin::tab.advanced')))->toBe(['page-relation-children']);
 });
 
 it('shows an extension tab keyed for Layout as a section of the Layout tab, and saves its fields', function (): void {

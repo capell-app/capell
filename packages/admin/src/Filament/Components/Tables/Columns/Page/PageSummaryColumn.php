@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Tables\Columns\Page;
 
+use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
+use Capell\Admin\Data\RecordStateData;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Models\Layout;
@@ -38,7 +40,6 @@ class PageSummaryColumn extends TextColumn
         $ancestors = $this->ancestors($page);
         $url = $this->urlMarkup($page);
         $children = $this->children($page);
-        $metadata = $this->metadata($page);
         $health = $this->health($page);
 
         $html = <<<HTML
@@ -50,7 +51,6 @@ class PageSummaryColumn extends TextColumn
                 </div>
                 {$url}
                 <div class="flex flex-wrap gap-1 text-xs">
-                    {$metadata}
                     {$health}
                 </div>
             </div>
@@ -145,39 +145,33 @@ class PageSummaryColumn extends TextColumn
         HTML;
     }
 
-    private function metadata(Page $page): string
-    {
-        if (! $page->relationLoaded('layout')) {
-            $page->loadMissing('layout');
-        }
-
-        return collect($this->metadataItems($page))
-            ->filter(fn (?string $value): bool => filled($value))
-            ->map(fn (string $value): string => $this->chip($value))
-            ->implode('');
-    }
-
     /**
-     * @return list<string|null>
+     * Only what is wrong with the page: a healthy row shows no chip at all.
      */
-    private function metadataItems(Page $page): array
-    {
-        return [
-            // The page type has its own column, so it is not repeated under the title.
-            $this->layoutLabel($page),
-        ];
-    }
-
     private function health(Page $page): string
     {
         return collect([
-            $this->pageUrl($page) instanceof PageUrl ? null : __('capell-admin::table.page_health_missing_url'),
-            $this->hasTitle($page) ? null : __('capell-admin::table.page_health_missing_title'),
-            $this->pageLayout($page) instanceof Layout ? null : __('capell-admin::table.page_health_missing_layout'),
+            $this->urlWarning($page),
+            $this->hasTitle($page) ? null : $this->warningChip((string) __('capell-admin::table.page_health_missing_title')),
+            $this->pageLayout($page) instanceof Layout ? null : $this->warningChip((string) __('capell-admin::table.page_health_missing_layout')),
         ])
-            ->filter(fn (mixed $value): bool => filled($value))
-            ->map(fn (mixed $value): string => is_string($value) ? $this->warningChip($value) : '')
+            ->filter()
             ->implode('');
+    }
+
+    private function urlWarning(Page $page): ?string
+    {
+        if (! $this->pageUrl($page) instanceof PageUrl) {
+            return $this->warningChip((string) __('capell-admin::table.page_health_missing_url'));
+        }
+
+        $availability = ResolvePageAvailabilityStateAction::run($page)->state();
+
+        if (! $availability instanceof RecordStateData) {
+            return null;
+        }
+
+        return $this->warningChip($availability->shortLabel ?? $availability->label, $availability->description);
     }
 
     private function hasTitle(Page $page): bool
@@ -189,36 +183,14 @@ class PageSummaryColumn extends TextColumn
         return is_string($title) && filled($title);
     }
 
-    private function chip(string $label): string
+    private function warningChip(string $label, ?string $tooltip = null): string
     {
-        $label = e($label);
-
-        return '<span class="rounded-md bg-gray-100 px-1.5 py-0.5 text-gray-600 dark:bg-gray-800 dark:text-gray-300">' . $label . '</span>';
-    }
-
-    private function warningChip(string $label): string
-    {
-        $tooltip = e($label);
+        $tooltip = e($tooltip ?? $label);
         $label = e($label);
 
         return <<<HTML
             <span class="rounded-md bg-warning-50 px-1.5 py-0.5 text-warning-700 ring-1 ring-warning-600/20 dark:bg-warning-400/10 dark:text-warning-300 dark:ring-warning-400/20" x-tooltip.raw="{$tooltip}" data-page-summary-health="true">{$label}</span>
         HTML;
-    }
-
-    private function layoutLabel(Page $page): ?string
-    {
-        $layoutName = $this->pageLayout($page)?->name;
-
-        if (blank($layoutName)) {
-            return null;
-        }
-
-        $layoutName = (string) $layoutName;
-
-        return preg_match('/(?:^|\s)layout$/i', trim($layoutName)) === 1
-            ? $layoutName
-            : (string) __('capell-admin::table.page_meta_layout_value', ['layout' => $layoutName]);
     }
 
     private function pageUrl(Page $page): ?PageUrl

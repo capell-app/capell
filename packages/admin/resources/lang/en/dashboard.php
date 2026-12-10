@@ -94,6 +94,8 @@ return [
     'work_first_reason_requested_changes' => 'Changes requested',
     'work_first_reason_draft' => 'Your draft',
     'work_first_drafts_empty' => 'You have no unfinished drafts.',
+    'work_first_nothing_waiting' => 'Nothing is waiting for you',
+    'work_first_nothing_waiting_description' => 'Your drafts, pages waiting for review, scheduled pages and recent edits appear here. Start with New page.',
     'attention_heading' => 'Needs attention',
     'attention_description' => 'Publishing setup issues, with links to full readiness and health checks.',
     'attention_clear' => 'No publishing setup issues found. Open the specialist views below for full readiness and health checks.',

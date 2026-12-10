@@ -19,7 +19,6 @@ use Capell\Admin\Contracts\Extenders\PublishPanelExtender;
 use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
-use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\Contracts\Publishable;
@@ -111,10 +110,11 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     }
 
     /**
-     * The page's Critical publishing-readiness findings, the same blockers the Pages list marks
-     * as Blocked. Only pages are scanned by that report, so other records have none.
+     * Everything stopping a page from being published, each with the way to fix it: the editor's
+     * own checks first, then any Critical publishing-readiness finding they do not cover. Only
+     * pages are checked, so other records have none.
      *
-     * @return list<string>
+     * @return list<array{message: string, fix: string}>
      */
     #[Computed]
     public function blockers(): array
@@ -125,9 +125,23 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             return [];
         }
 
+        $checks = $this->readiness()->blockingCheckIds;
+        $blockers = array_values(array_map(fn (string $check): array => [
+            'message' => $this->blockerMessage($check),
+            'fix' => $this->blockerFix($check),
+        ], $checks));
+
         $findings = BuildPublishingReadinessReportAction::make()->criticalFindings([$record->getKey()])[$record->getKey()] ?? [];
 
-        return array_map(static fn (ReportFindingData $finding): string => $finding->title, $findings);
+        foreach ($findings as $finding) {
+            $check = (string) ($finding->evidence['check'] ?? '');
+
+            if (! in_array($check, $checks, true)) {
+                $blockers[] = ['message' => $finding->title, 'fix' => $this->blockerFix($check, $finding->remediation)];
+            }
+        }
+
+        return $blockers;
     }
 
     /**
@@ -293,7 +307,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
                 : __('capell-admin::publish_panel.activate'))
             ->icon(fn (): string => $this->viewData()->isEnabled() ? 'heroicon-m-pause-circle' : 'heroicon-m-play-circle')
             ->color('gray')
-            ->link()
+            ->button()
             ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isStatusable())
             ->action(function (): void {
                 $record = $this->record();
@@ -370,6 +384,42 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         return $gate->allows('create', PageUrl::class)
             ? __('capell-admin::publish_panel.blocker_next_url_active_missing')
             : __('capell-admin::publish_panel.blocker_ask_editor');
+    }
+
+    private function blockerMessage(string $check): string
+    {
+        return match ($check) {
+            'publishing.blueprint.missing' => __('capell-admin::publish_panel.blocker_blueprint_missing'),
+            'publishing.layout.missing' => __('capell-admin::publish_panel.blocker_layout_missing'),
+            'publishing.translation.missing' => __('capell-admin::publish_panel.blocker_translation_missing'),
+            'publishing.url.active-missing' => __('capell-admin::publish_panel.blocker_url_active_missing'),
+            default => __('capell-admin::publish_panel.blocker_unknown'),
+        };
+    }
+
+    /**
+     * What to do about a blocker. Someone who cannot make the change is told to ask an editor.
+     */
+    private function blockerFix(string $check, ?string $remediation = null): string
+    {
+        $askEditor = __('capell-admin::publish_panel.blocker_ask_editor');
+
+        if ($check === 'publishing.url.active-missing') {
+            $instruction = $this->pageUrlRecoveryInstruction();
+
+            return $instruction === $askEditor ? $askEditor : ($remediation ?? $instruction);
+        }
+
+        if (! $this->canEdit()) {
+            return $askEditor;
+        }
+
+        return $remediation ?? match ($check) {
+            'publishing.blueprint.missing' => __('capell-admin::publish_panel.blocker_next_blueprint_missing'),
+            'publishing.layout.missing' => __('capell-admin::publish_panel.blocker_next_layout_missing'),
+            'publishing.translation.missing' => __('capell-admin::publish_panel.blocker_next_translation_missing'),
+            default => $askEditor,
+        };
     }
 
     private function record(): Model

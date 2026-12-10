@@ -20,6 +20,7 @@ use function Pest\Laravel\get;
 use Sinnbeck\DomAssertions\Support\DomParser;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Symfony\Component\Process\Process;
 
 uses(CreatesAdminUser::class)->group('admin');
 
@@ -77,7 +78,7 @@ it('shows preview site, search, tools and the user menu in the header, with the 
 
     expect(headerItemCount($xpath, TOPBAR . '//*[@data-capell-site-preview]'))->toBe(1)
         ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-global-search-ctn")]'))->toBe(1)
-        ->and(headerItemCount($xpath, TOPBAR . '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOPBAR . '//button[@data-capell-tools-trigger]'))->toBe(1)
         ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-user-menu-trigger")]'))->toBe(1)
         // Moved into Tools: the apps grid and package entries are rows of the Tools menu, not header buttons.
         ->and(headerItemCount($xpath, TOOLS_MENU . '//*[@data-capell-apps-trigger]'))->toBe(1)
@@ -123,7 +124,7 @@ it('gives a signed-in non-administrator the header with a Tools menu holding the
 
     // In the topbar: Tools and the user menu. This user has no site, so no Preview site, and no searchable
     // resource, so Filament shows no Search box.
-    expect(headerItemCount($xpath, $tools . '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
+    expect(headerItemCount($xpath, $tools . '//button[@data-capell-tools-trigger]'))->toBe(1)
         ->and(headerItemCount($xpath, $tools . '//button[@title="' . __('capell-admin::button.disable_lockdown_tooltip') . '"]'))->toBe(0)
         ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-user-menu-trigger")]'))->toBe(1)
         // In Tools: the apps grid and the package entry.
@@ -190,4 +191,50 @@ it('leaves only the menu button, search, Tools and the user menu in the topbar b
         // The menu button opens the sidebar from the start of the topbar.
         ->and(headerItemCount($xpath, '//*[contains(@class, "fi-topbar-open-sidebar-btn")]'))->toBeGreaterThan(0)
         ->and(headerItemCount($xpath, TOOLS_MENU . '/ancestor::*[1]//*[@data-capell-mobile-site-rows][contains(concat(" ", normalize-space(@class), " "), " lg:hidden ")]//a[@data-capell-site-preview-row]'))->toBe(1);
+});
+
+it('hides the account menu Tools entry on large screens when Tools would open nothing there', function (): void {
+    Role::findOrCreate('panel_user', 'web');
+    $language = Language::factory()->createOne();
+    $sites = collect(['first.example.test', 'second.example.test'])->map(function (string $domain) use ($language): Site {
+        $site = Site::factory()->language($language)->withTranslations()->createOne();
+        SiteDomain::factory()->for($site)->default()->createOne(['domain' => $domain]);
+
+        return $site;
+    });
+    // Not a global administrator, but assigned to both sites, so the phone-only site rows are the only Tools rows.
+    $user = test()->createUserWithRole('panel_user');
+    $user->assignedSiteIds = $sites->map(fn (Site $site): int => (int) $site->getKey());
+
+    test()->actingAs($user);
+    saveHeaderItems([AdminHeaderItemEnum::Apps->value => false]);
+    app()->forgetInstance(AdminSettings::class);
+
+    $xpath = headerItemsXPath();
+
+    // The Tools wrapper is hidden from the large breakpoint up.
+    expect(headerItemCount($xpath, TOPBAR . '//*[@data-capell-tools][contains(concat(" ", normalize-space(@class), " "), " lg:hidden ")]//button[@data-capell-tools-trigger]'))->toBe(1);
+
+    $items = $xpath->query('//*[@x-show="shown"][@*[contains(., "[data-capell-tools-trigger]")]]');
+    assert($items instanceof DOMNodeList);
+    $item = $items->item(0);
+    assert($item instanceof DOMElement);
+    $state = $item->getAttribute('x-data');
+
+    // Run the entry's own check against a page where that wrapper is hidden, then shown.
+    $script = <<<'JS_WRAP'
+    const [state] = process.argv.slice(1);
+    const result = {};
+    for (const [name, offsetParent] of [['hidden', null], ['shown', {}]]) {
+        globalThis.document = { querySelector: () => ({ closest: () => ({ offsetParent }) }) };
+        const entry = eval('(' + state + ')');
+        entry.check();
+        result[name] = entry.shown;
+    }
+    process.stdout.write(JSON.stringify(result));
+    JS_WRAP;
+    $process = new Process(['node', '-e', $script, $state]);
+    $process->mustRun();
+
+    expect(json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR))->toBe(['hidden' => false, 'shown' => true]);
 });

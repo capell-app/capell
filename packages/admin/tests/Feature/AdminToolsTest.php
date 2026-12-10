@@ -70,7 +70,7 @@ it('renders one tools entry with labeled dropdown rows', function (): void {
     test()->authenticatedUser()->givePermissionTo('View:SiteHealthPage', 'View:UpgradePage');
 
     Livewire::test(AdminTools::class)
-        ->assertSee(__('capell-admin::button.site_tools'))
+        ->assertSeeHtml('data-capell-tools-trigger')
         ->assertSee(__('capell-admin::button.browse_pages'))
         ->assertSee(__('capell-admin::button.clear_cache'))
         ->assertSee(__('capell-admin::button.build_frontend'))

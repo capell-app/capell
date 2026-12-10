@@ -146,8 +146,9 @@ it('shows normal pages by default and keeps system pages behind the advanced fil
         ->assertCanNotSeeTableRecords([$systemPage]);
 });
 
-it('creates a draft page from a short Name, Parent page and Template form and opens the editor', function (): void {
+it('creates a draft page from only a title and page type and opens the editor', function (): void {
     $defaultType = Blueprint::factory()->page()->default()->createOne(['name' => 'Default']);
+    Blueprint::factory()->page()->createOne(['name' => 'Article']);
     $site = Site::factory()->withTranslations()->createOne(['default' => true]);
     Layout::factory()->default()->createOne();
 
@@ -162,7 +163,7 @@ it('creates a draft page from a short Name, Parent page and Template form and op
         ->values()
         ->all();
 
-    expect($fields)->toBe(['name', 'parent_id', 'blueprint_id']);
+    expect($fields)->toBe(['name', 'blueprint_id']);
 
     $component->fillForm(['name' => 'About our team'])
         ->callMountedAction()
@@ -182,17 +183,16 @@ it('creates a draft page from a short Name, Parent page and Template form and op
         ->and(PagePublishSentinel::isDraftValue($page->visible_from))->toBeTrue();
 });
 
-it('creates the page under the chosen parent', function (): void {
-    Blueprint::factory()->page()->default()->createOne();
-    $site = Site::factory()->withTranslations()->createOne(['default' => true]);
+it('asks only for a title when there is one page type', function (): void {
+    Blueprint::factory()->page()->default()->createOne(['name' => 'Default']);
+    Site::factory()->withTranslations()->createOne(['default' => true]);
     Layout::factory()->default()->createOne();
-    $parent = Page::factory()->site($site)->createOne(['name' => 'Services']);
 
     Livewire::test(ListPages::class)
-        ->callAction('create', ['name' => 'Consulting', 'parent_id' => $parent->id])
-        ->assertHasNoFormErrors();
-
-    expect(Page::query()->where('name', 'Consulting')->sole()->parent_id)->toBe($parent->id);
+        ->mountAction('create')
+        ->assertFormFieldVisible('name')
+        ->assertFormFieldHidden('blueprint_id')
+        ->assertFormFieldDoesNotExist('parent_id');
 });
 
 it('creates editorial page types but refuses fixed system types', function (): void {
@@ -376,15 +376,11 @@ it('renders page summary and publish status in the pages table', function (): vo
 
     $component = Livewire::test(ListPages::class)
         ->assertSuccessful()
-        ->assertTableColumnVisible('blueprint.name')
-        ->assertSee(__('capell-admin::table.page_type'))
         ->assertSee('Scheduled page')
         ->assertSee('Parent page')
         ->assertSee('/company/scheduled-page')
         ->assertSee('1 child')
-        ->assertSee('Start your site Layout')
-        ->assertDontSee('Start your site Layout layout')
-        ->assertSee($page->blueprint->name)
+        ->assertDontSee('Start your site Layout')
         ->assertSee('4d')
         ->assertSee('1 day ago')
         ->assertDontSeeHtml('data-page-summary-thumbnail')
@@ -392,7 +388,17 @@ it('renders page summary and publish status in the pages table', function (): vo
         ->assertDontSee(__('capell-admin::table.image'))
         ->assertTableActionVisible(VisitUrlAction::getDefaultName(), record: $page);
 
-    expect($component->instance()->isTableColumnToggledHidden('blueprint.name'))->toBeFalse();
+    $table = $component->instance();
+
+    // Title and path, status and date are the whole row until a column is switched on.
+    expect($table->isTableColumnToggledHidden('name'))->toBeFalse()
+        ->and($table->isTableColumnToggledHidden('publish_status'))->toBeFalse()
+        ->and($table->isTableColumnToggledHidden('updated_at'))->toBeFalse()
+        ->and($table->isTableColumnToggledHidden('availability'))->toBeTrue()
+        ->and($table->isTableColumnToggledHidden('blueprint.name'))->toBeTrue()
+        ->and($table->isTableColumnToggledHidden('translations.language'))->toBeTrue()
+        ->and($table->getTable()->getColumn('availability')?->isToggleable())->toBeTrue()
+        ->and($table->getTable()->getColumn('blueprint.name')?->isToggleable())->toBeTrue();
 });
 
 it('links the page summary to its edit page without nesting links inside the row link', function (): void {
