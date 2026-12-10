@@ -199,9 +199,8 @@ it('prefills localized media metadata on the deterministic editor despite earlie
     Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
         ->assertSuccessful()
         ->assertSchemaStateSet(function (array $state) use ($languageId): void {
-            expect(array_values($state['translations']))->toBe([
-                [
-                    'language_id' => (string) $languageId,
+            expect((int) $state['primary']['language_id'])->toBe((int) $languageId)
+                ->and(array_diff_key($state['primary'], ['language_id' => true]))->toBe([
                     'title' => 'Unused editorial image',
                     'meta' => [
                         'alt' => 'A white circle with a navy plus sign above blue waves',
@@ -209,8 +208,7 @@ it('prefills localized media metadata on the deterministic editor despite earlie
                         'credit' => 'Capell',
                         'decorative' => false,
                     ],
-                ],
-            ]);
+                ])->and($state['translations'])->toBe([]);
         });
 });
 

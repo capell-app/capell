@@ -1725,7 +1725,6 @@ it('adds the theme activation next step to theme install guidance', function ():
                 'name' => 'Agency Theme',
             ]) . PHP_EOL . PHP_EOL . __('capell-marketplace::marketplace.themes.installed_next_step'))
             ->success()
-            ->persistent()
             ->actions([
                 Action::make('viewMarketplaceInstallOperation')
                     ->label((string) __('capell-marketplace::marketplace.install.check_operation'))

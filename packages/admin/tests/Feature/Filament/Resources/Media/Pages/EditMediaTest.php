@@ -26,6 +26,7 @@ use Filament\Actions\Action;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Notifications\Notification;
 use Filament\Panel;
+use Filament\Schemas\Components\Section;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -208,8 +209,7 @@ it('loads focal point and crop preset state for an image', function (): void {
         ])
         ->assertSee('50%, 50%')
         ->assertSee('Hero')
-        ->assertSee(__('capell-admin::media.file_description'))
-        ->assertDontSee(__('capell-admin::media.external_video_description'))
+        ->assertDontSee(__('capell-admin::media.external_video_url'))
         ->assertSee('Used on')
         ->assertSee('Landing Page');
 });
@@ -283,7 +283,7 @@ it('shows no omitted-usage notice when every tracked usage is listed', function 
 
 it('saves focal point crop presets and localized metadata', function (): void {
     $media = createEditableImageMedia();
-    $language = Language::factory()->english()->create();
+    $language = Language::query()->default()->firstOrFail();
 
     $fileManipulator = new class extends FileManipulator
     {
@@ -319,16 +319,13 @@ it('saves focal point crop presets and localized metadata', function (): void {
             'focal_point_x' => 32,
             'focal_point_y' => 68,
             'crop_presets' => ['thumbnail', 'hero'],
-            'translations' => [
-                [
-                    'language_id' => $language->getKey(),
-                    'title' => 'Homepage hero',
-                    'meta' => [
-                        'alt' => 'Children running through a splash park',
-                        'caption' => 'Summer campaign hero image',
-                        'credit' => 'Capell Studio',
-                        'decorative' => false,
-                    ],
+            'primary' => [
+                'title' => 'Homepage hero',
+                'meta' => [
+                    'alt' => 'Children running through a splash park',
+                    'caption' => 'Summer campaign hero image',
+                    'credit' => 'Capell Studio',
+                    'decorative' => false,
                 ],
             ],
         ])
@@ -384,19 +381,14 @@ it('saves the visible alt text per language and clears the missing metadata flag
         ->assertSee(__('capell-admin::media.alt_text'))
         ->assertSee(__('capell-admin::media.credit'));
 
-    $translations = $editor->get('data.translations');
-    expect($translations)->toHaveCount(1);
-    $rowKey = array_key_first($translations);
+    expect($editor->get('data.translations'))->toBe([]);
 
     $editor
-        ->assertFormFieldExists(sprintf('translations.%s.meta.alt', $rowKey))
-        ->assertFormFieldExists(sprintf('translations.%s.meta.credit', $rowKey))
+        ->assertFormFieldIsVisible('primary.meta.alt')
+        ->assertFormFieldExists('primary.meta.credit')
         ->fillForm([
+            'primary' => ['meta' => ['alt' => 'Children playing in a park', 'credit' => 'Park Studio']],
             'translations' => [
-                $rowKey => [
-                    'language_id' => $english->getKey(),
-                    'meta' => ['alt' => 'Children playing in a park', 'credit' => 'Park Studio'],
-                ],
                 'french' => [
                     'language_id' => $french->getKey(),
                     'meta' => ['alt' => 'Des enfants jouent dans un parc', 'credit' => 'Studio du parc'],
@@ -415,13 +407,14 @@ it('saves the visible alt text per language and clears the missing metadata flag
 
     $reopened = Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()]);
     $savedTranslations = collect($reopened->get('data.translations'))->keyBy('language_id');
-    expect($savedTranslations->get($english->getKey())['meta'])->toMatchArray([
+    expect($reopened->get('data.primary.meta'))->toMatchArray([
         'alt' => 'Children playing in a park',
         'credit' => 'Park Studio',
-    ])->and($savedTranslations->get($french->getKey())['meta'])->toMatchArray([
-        'alt' => 'Des enfants jouent dans un parc',
-        'credit' => 'Studio du parc',
-    ]);
+    ])->and($savedTranslations)->toHaveCount(1)
+        ->and($savedTranslations->get($french->getKey())['meta'])->toMatchArray([
+            'alt' => 'Des enfants jouent dans un parc',
+            'credit' => 'Studio du parc',
+        ]);
 
     Livewire::test(ListMedia::class)
         ->assertTableColumnStateSet('health_state', null, $media)
@@ -446,7 +439,6 @@ it('does not save an untouched initial locale metadata row when renaming media',
 
 it('requires alt text for non-decorative localized metadata', function (): void {
     $media = createEditableImageMedia();
-    $language = Language::factory()->english()->create();
 
     Livewire::test(EditMedia::class, [
         'record' => $media->getRouteKey(),
@@ -457,19 +449,16 @@ it('requires alt text for non-decorative localized metadata', function (): void 
             'focal_point_x' => 50,
             'focal_point_y' => 50,
             'crop_presets' => ['thumbnail'],
-            'translations' => [
-                [
-                    'language_id' => $language->getKey(),
-                    'title' => 'Homepage hero',
-                    'meta' => [
-                        'alt' => '',
-                        'decorative' => false,
-                    ],
+            'primary' => [
+                'title' => 'Homepage hero',
+                'meta' => [
+                    'alt' => '',
+                    'decorative' => false,
                 ],
             ],
         ])
         ->call('save')
-        ->assertHasFormErrors(['translations.0.meta.alt' => 'required']);
+        ->assertHasFormErrors(['primary.meta.alt' => 'required']);
 });
 
 it('saves document metadata per language without image alt text or decorative controls', function (): void {
@@ -479,19 +468,15 @@ it('saves document metadata per language without image alt text or decorative co
 
     expect($media->isImage())->toBeFalse();
 
-    $editor = Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
-        ->assertSuccessful();
-    $rowKey = array_key_first($editor->get('data.translations'));
-
-    $editor
+    Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
+        ->assertSuccessful()
         ->fillForm([
             'name' => 'Visitor brochure',
+            'primary' => [
+                'title' => 'Visitor brochure',
+                'meta' => ['caption' => 'Plan your visit', 'credit' => 'Visitor Services', 'decorative' => false],
+            ],
             'translations' => [
-                $rowKey => [
-                    'language_id' => $english->getKey(),
-                    'title' => 'Visitor brochure',
-                    'meta' => ['alt' => '', 'caption' => 'Plan your visit', 'credit' => 'Visitor Services', 'decorative' => false],
-                ],
                 'french' => [
                     'language_id' => $french->getKey(),
                     'title' => 'Brochure de visite',
@@ -501,8 +486,9 @@ it('saves document metadata per language without image alt text or decorative co
         ])
         ->call('save')
         ->assertHasNoFormErrors()
-        ->assertFormFieldIsHidden(sprintf('translations.%s.meta.alt', $rowKey))
-        ->assertFormFieldIsHidden(sprintf('translations.%s.meta.decorative', $rowKey))
+        ->assertFormFieldIsHidden('primary.meta.alt')
+        ->assertFormFieldIsHidden('primary.meta.decorative')
+        ->assertFormFieldIsHidden('translations.french.meta.alt')
         ->assertNotified();
 
     expect($media->refresh()->name)->toBe('Visitor brochure');
@@ -544,7 +530,10 @@ it('preserves historic document alt and decorative metadata during unrelated edi
         $translations[$rowKey]['meta']['credit'] = 'Updated credit';
     }
 
-    $editor->fillForm(['translations' => $translations])
+    $editor->fillForm([
+        'primary' => ['title' => 'Updated brochure', 'meta' => ['credit' => 'Updated credit']],
+        'translations' => $translations,
+    ])
         ->call('save')
         ->assertHasNoFormErrors();
 
@@ -580,7 +569,7 @@ it('denies media metadata editing to an unauthorised actor', function (bool $ima
 
 it('allows empty alt text when localized metadata is decorative', function (): void {
     $media = createEditableImageMedia();
-    $language = Language::factory()->english()->create();
+    $language = Language::query()->default()->firstOrFail();
 
     Livewire::test(EditMedia::class, [
         'record' => $media->getRouteKey(),
@@ -591,14 +580,11 @@ it('allows empty alt text when localized metadata is decorative', function (): v
             'focal_point_x' => 50,
             'focal_point_y' => 50,
             'crop_presets' => ['thumbnail'],
-            'translations' => [
-                [
-                    'language_id' => $language->getKey(),
-                    'title' => 'Decorative divider',
-                    'meta' => [
-                        'alt' => '',
-                        'decorative' => true,
-                    ],
+            'primary' => [
+                'title' => 'Decorative divider',
+                'meta' => [
+                    'alt' => '',
+                    'decorative' => true,
                 ],
             ],
         ])
@@ -652,14 +638,14 @@ it('leaves cropping to curator when curator is the configured backend', function
     ])
         ->assertSuccessful()
         ->assertDontSee(__('capell-admin::media.crop_heading'))
-        ->assertSee(__('capell-admin::media.localized_metadata_heading'));
+        ->assertFormFieldIsVisible('primary.meta.alt');
 });
 
 it('can save localized metadata when curator owns image cropping', function (): void {
     config()->set('capell.media.backend', 'curator');
 
     $media = createEditableImageMedia();
-    $language = Language::query()->firstOrFail();
+    $language = Language::query()->default()->firstOrFail();
 
     Livewire::test(EditMedia::class, [
         'record' => $media->getRouteKey(),
@@ -667,16 +653,13 @@ it('can save localized metadata when curator owns image cropping', function (): 
         ->assertSuccessful()
         ->fillForm([
             'name' => 'Curator managed image',
-            'translations' => [
-                [
-                    'language_id' => $language->getKey(),
-                    'title' => 'Curator image',
-                    'meta' => [
-                        'alt' => 'Curator owned crop alt text',
-                        'caption' => 'Curator owned crop caption',
-                        'credit' => 'Capell',
-                        'decorative' => false,
-                    ],
+            'primary' => [
+                'title' => 'Curator image',
+                'meta' => [
+                    'alt' => 'Curator owned crop alt text',
+                    'caption' => 'Curator owned crop caption',
+                    'credit' => 'Capell',
+                    'decorative' => false,
                 ],
             ],
         ])
@@ -694,7 +677,7 @@ it('keeps an uploaded image file-backed when a YouTube URL is submitted', functi
 
     Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
         ->assertSuccessful()
-        ->assertDontSee(__('capell-admin::media.external_video_description'))
+        ->assertFormFieldIsHidden('external_video_url')
         ->fillForm(['name' => 'Renamed hero'])
         ->call('save')
         ->assertHasNoFormErrors();
@@ -721,7 +704,7 @@ it('changes the YouTube source of an external video and refuses to clear it', fu
 
     Livewire::test(EditMedia::class, ['record' => $video->getRouteKey()])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::media.external_video_description'))
+        ->assertFormFieldIsVisible('external_video_url')
         ->assertSchemaStateSet(['external_video_url' => 'https://youtu.be/FgalLC99jzY'])
         ->fillForm(['external_video_url' => 'https://youtu.be/dQw4w9WgXcQ'])
         ->call('save')
@@ -826,4 +809,54 @@ it('rolls back an image save with clear feedback when conversion fails and succe
     expect($media->name)->toBe('Should not stick')
         ->and($media->getFocalPoint())->toBe(['x' => 10, 'y' => 90])
         ->and($media->getCropPresetNames())->toEqualCanonicalizing(['thumbnail', 'hero']);
+});
+
+it('shows only the preview, name and alt text up front, with the rest under a collapsed More', function (): void {
+    $media = createEditableImageMedia();
+
+    $page = Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
+        ->assertSuccessful()
+        ->assertSeeHtml('data-media-edit-summary')
+        ->assertSeeHtml($media->getFullUrl())
+        ->assertSee('hero.jpg')
+        ->assertFormFieldIsVisible('name')
+        ->assertFormFieldIsVisible('primary.meta.alt')
+        ->assertSee(__('capell-admin::media.more'))
+        ->assertDontSeeHtml('role="tablist"')
+        ->assertActionDoesNotExist('open-owner');
+
+    $more = collect($page->instance()->getSchema('form')?->getFlatComponents() ?? [])
+        ->first(fn (mixed $component): bool => $component instanceof Section
+            && $component->getHeading() === __('capell-admin::media.more'));
+
+    expect($more)->not->toBeNull()
+        ->and($more->isCollapsed())->toBeTrue();
+});
+
+it('lists the record an image is attached to under Used on instead of an Open owner button', function (): void {
+    Route::get('/admin/pages/{record}/edit', fn (): string => '')->name('filament.admin.resources.pages.edit');
+    $media = createEditableImageMedia();
+
+    Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
+        ->assertSee(__('capell-admin::media.usage_heading'))
+        ->assertSee(__('capell-admin::media.attached_to'))
+        ->assertSee('Media owner')
+        ->assertDontSee(__('capell-admin::media.open_owner'));
+});
+
+it('saves the main-language alt text from the top of the page and requires it unless decorative', function (): void {
+    $media = createEditableImageMedia();
+    $english = Language::query()->default()->firstOrFail();
+
+    Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
+        ->fillForm(['primary' => ['title' => 'Hero banner', 'meta' => ['alt' => '']]])
+        ->call('save')
+        ->assertHasFormErrors(['primary.meta.alt' => 'required']);
+
+    Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
+        ->fillForm(['primary' => ['meta' => ['alt' => 'A lighthouse at dusk']]])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($media->refresh()->getAltText($english))->toBe('A lighthouse at dusk');
 });

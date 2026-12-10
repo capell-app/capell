@@ -7,6 +7,8 @@ root="$(cd "$(dirname "$0")/../.." && pwd -P)"
 scratch="$(mktemp -d)"
 trap 'touch "$scratch/release"; wait 2>/dev/null; rm -rf "$scratch"' EXIT
 export TMPDIR="$scratch/tmp" HEAVY_SLOT_ENABLED=0
+# A run started inside a heavy admission would otherwise make every lock here per checkout.
+unset HEAVY_SLOT_OWNER CAPELL_HEAVY_ADMITTED
 mkdir -p "$TMPDIR"
 for checkout in one two; do
     mkdir -p "$scratch/$checkout/scripts"

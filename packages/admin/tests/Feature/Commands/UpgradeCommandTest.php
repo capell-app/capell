@@ -2,77 +2,105 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Console\Commands\UpgradeCommand;
 use Capell\Admin\Enums\CapellPermission;
-use Capell\Admin\Facades\CapellAdmin;
-use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
-use Capell\Core\Data\MigrationRunResult;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Artisan;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
-it('runs the required upgrade stages in order and syncs permissions additively', function (): void {
+it('offers capell:upgrade as the only upgrade command', function (): void {
+    expect(Artisan::all())->toHaveKey('capell:upgrade')
+        ->not->toHaveKey('capell:admin-upgrade');
+});
+
+it('refreshes admin permissions and Filament caches on every capell:upgrade', function (): void {
     Permission::findOrCreate('custom.client.permission');
     Role::findOrCreate('admin')->givePermissionTo('custom.client.permission');
 
-    // AdminSchemaLifecycleTest exercises publication and migration against the real filesystem and schema.
-    $stages = [];
-    RunDatabaseMigrationsAction::shouldRun()->once()->andReturnUsing(function () use (&$stages): MigrationRunResult {
-        $stages[] = 'database migrations';
+    $commands = recordAdminRefreshCommands();
 
-        return new MigrationRunResult(0, '');
-    });
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])->assertSuccessful();
 
-    $command = Mockery::mock(UpgradeCommand::class . '[call]', []);
-    $command->shouldReceive('call')->andReturnUsing(function (string $child, array $arguments = []) use (&$stages): int {
-        $stages[] = $child;
+    $adminRole = Role::findByName('admin');
 
-        if ($child === 'vendor:publish') {
-            expect($arguments)->toBe(['--tag' => 'capell-migrations']);
-        }
-
-        if ($child === 'capell:publish-migrations' && ($arguments['--type'] ?? null) === 'settings') {
-            expect($arguments['--items'])->toBe(CapellAdmin::getSettingMigrations());
-            $stages[] = 'settings';
-        }
-
-        if ($child === 'migrate' && in_array('settings', $stages, true) && ! in_array('settings migrate', $stages, true)) {
-            // Only the published admin settings files run, by absolute path.
-            expect($arguments['--path'])->toBe(array_map(static fn (string $migration): string => database_path('settings/' . $migration . '.php'), CapellAdmin::getSettingMigrations()))
-                ->and($arguments['--realpath'])->toBeTrue();
-            $stages[] = 'settings migrate';
-        }
-
-        return 0;
-    });
-    app()->instance(UpgradeCommand::class, $command);
-
-    artisanCommand('capell:admin-upgrade')
-        ->expectsOutput('Admin package upgraded successfully.')
-        ->assertSuccessful();
-
-    expect($stages)->toBe([
-        'vendor:publish',
-        'database migrations',
-        'capell:publish-migrations',
-        'migrate',
-        'capell:publish-migrations',
-        'settings',
-        'migrate',
-        'settings migrate',
+    expect($commands->getArrayCopy())->toBe([
         'shield:generate',
         'filament:clear-cached-components',
         'filament:cache-components',
         'filament:assets',
-    ]);
-
-    $adminRole = Role::findByName('admin');
-
-    expect(Permission::query()->pluck('name')->all())->toContain(
-        CapellPermission::ManageSitePermissions->name(),
-        CapellPermission::ManagePageRestrictions->name(),
-        CapellPermission::ExportSite->name(),
-    )
+    ])
+        ->and(Permission::query()->pluck('name')->all())->toContain(
+            CapellPermission::ManageSitePermissions->name(),
+            CapellPermission::ManagePageRestrictions->name(),
+            CapellPermission::ExportSite->name(),
+        )
         ->and($adminRole->hasPermissionTo('custom.client.permission', 'web'))->toBeTrue()
         ->and($adminRole->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue()
         ->and($adminRole->hasPermissionTo(CapellPermission::ExportSite->name(), 'web'))->toBeFalse();
+
+    // The refresh is not a one-off upgrade step: a later upgrade restores a permission removed since.
+    Permission::findByName(CapellPermission::ManageSitePermissions->name())->delete();
+    $commands->exchangeArray([]);
+
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])->assertSuccessful();
+
+    expect($commands->getArrayCopy())->toHaveCount(4)
+        ->and(Role::findByName('admin')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue();
 });
+
+it('fails capell:upgrade at the first admin refresh command that fails', function (): void {
+    Artisan::registerCommand(new class extends Command
+    {
+        protected $signature = 'filament:cache-components';
+
+        public function handle(): int
+        {
+            $this->error('Component cache is not writable.');
+
+            return 7;
+        }
+    });
+
+    $commands = recordAdminRefreshCommands(['shield:generate', 'filament:clear-cached-components', 'filament:assets']);
+
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])
+        ->expectsOutputToContain('Component cache is not writable.')
+        ->expectsOutputToContain('One or more upgrade tasks failed.')
+        ->assertExitCode(1);
+
+    expect($commands->getArrayCopy())->toBe(['shield:generate', 'filament:clear-cached-components']);
+});
+
+/**
+ * Stands in for the Shield and Filament commands the admin refresh calls, recording the order they ran in.
+ *
+ * @param  list<string>  $names
+ * @return ArrayObject<int, string>
+ */
+function recordAdminRefreshCommands(array $names = ['shield:generate', 'filament:clear-cached-components', 'filament:cache-components', 'filament:assets']): ArrayObject
+{
+    /** @var ArrayObject<int, string> $calls */
+    $calls = new ArrayObject;
+
+    foreach ($names as $name) {
+        Artisan::registerCommand(new class($name, $calls) extends Command
+        {
+            /** @param ArrayObject<int, string> $calls */
+            public function __construct(string $name, private readonly ArrayObject $calls)
+            {
+                $this->signature = $name . ' {--all} {--ignore-existing-policies} {--exclude=*} {--option=} {--panel=}';
+
+                parent::__construct();
+            }
+
+            public function handle(): int
+            {
+                $this->calls->append((string) $this->getName());
+
+                return self::SUCCESS;
+            }
+        });
+    }
+
+    return $calls;
+}

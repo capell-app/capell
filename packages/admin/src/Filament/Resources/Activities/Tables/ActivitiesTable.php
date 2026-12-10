@@ -41,7 +41,7 @@ final class ActivitiesTable
     /**
      * One record's list, such as the page editor's History drawer, leaves out what only the
      * whole Activity screen needs: the subject column, the subject, person and event filters,
-     * and reverting, which there would bypass the open editor's reload.
+     * deleting entries, and reverting, which there would bypass the open editor's reload.
      */
     public static function configure(Table $table, bool $forOneRecord = false): Table
     {
@@ -119,7 +119,7 @@ final class ActivitiesTable
             ])
             ->recordActions([
                 self::viewDetailsAction($forOneRecord),
-                self::deleteActivityAction(),
+                self::deleteActivityAction()->hidden($forOneRecord),
             ])
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading(__('capell-admin::activity.no_activities'));

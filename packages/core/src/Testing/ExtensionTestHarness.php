@@ -21,6 +21,7 @@ use Capell\Core\Support\Manifest\ManifestValidator;
 use Capell\Core\Support\PackageRegistry\CapellPackageLoader;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Runtime\RuntimeRoleResolver;
+use Capell\Core\Support\Security\PublicOutputRules;
 use Capell\Core\Support\Themes\ThemeAssetUrlInspector;
 use Capell\Core\Testing\Contracts\CompanionPackageContractSuite;
 use Capell\Core\Testing\Data\CompanionPackageContractData;
@@ -244,6 +245,21 @@ final class ExtensionTestHarness
 
         if ($themeKey !== null && $manifest->themeKey !== $themeKey) {
             throw new AssertionError(sprintf('Theme manifest key is [%s], expected [%s].', $manifest->themeKey, $themeKey));
+        }
+
+        return $this;
+    }
+
+    /**
+     * Fails when a public view breaks one of the four public-output rules: editing controls, record IDs or
+     * signed admin URLs, database queries, or diagnostics. See https://docs.capell.app/core/frontend/public-output-rules/.
+     */
+    public function assertPublicOutputRules(): self
+    {
+        $violations = new PublicOutputRules()->violations(dirname($this->manifestPath));
+
+        if ($violations !== []) {
+            throw new AssertionError('Public views break the public-output rules (' . PublicOutputRules::DOCS_URL . "):\n- " . implode("\n- ", $violations));
         }
 
         return $this;
