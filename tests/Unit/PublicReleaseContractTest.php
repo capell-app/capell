@@ -373,7 +373,7 @@ it('documents the verified dual installation paths without exposing a real crede
     $readme = file_get_contents($root . '/README.md');
     $installGuide = file_get_contents($root . '/docs/getting-started/install.md');
 
-    expect($readme)->toContain('composer require capell-app/installer')
+    expect($readme)->toContain("composer require capell-app/capell\nphp artisan capell:install\n")
         ->toContain('short-lived credential')
         ->toContain('docs/getting-started/install.md#paid-package-access')
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/')
@@ -384,6 +384,19 @@ it('documents the verified dual installation paths without exposing a real crede
         ->toContain('stored only as a hash by Capell')
         ->toContain('keep that file out of source control')
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/');
+});
+
+it('puts composer require and capell:install first in the README, with the starter kit second', function (): void {
+    $readme = file_get_contents(dirname(__DIR__, 2) . '/README.md');
+
+    $install = strpos($readme, "## Install\n");
+    $require = strpos($readme, 'composer require capell-app/capell');
+    $starterKit = strpos($readme, '### Starting a new project');
+
+    expect($install)->toBeInt()
+        ->and($require)->toBeGreaterThan($install)
+        ->and($starterKit)->toBeGreaterThan($require)
+        ->and(strpos($readme, '--using=capell-app/starter-kit'))->toBeGreaterThan($starterKit);
 });
 
 it('documents one public distribution and commercial licensing story', function (): void {
