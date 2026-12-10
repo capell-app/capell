@@ -235,6 +235,11 @@ class CapellAdminPlugin implements Plugin
         /** @var view-string $hiddenNavigationInitialStateView */
         $hiddenNavigationInitialStateView = 'capell-admin::components.hidden-navigation-initial-state';
 
+        // A panel made by filament:install signs people in but offers no way back in after a forgotten password.
+        if ($panel->hasLogin() && ! $panel->hasPasswordReset()) {
+            $panel->passwordReset();
+        }
+
         $panel->authMiddleware(self::authMiddleware());
         // Persistent, so Livewire update requests from a page rendered earlier are held back too.
         $panel->authMiddleware([RequireTemporaryPasswordChange::class], isPersistent: true);

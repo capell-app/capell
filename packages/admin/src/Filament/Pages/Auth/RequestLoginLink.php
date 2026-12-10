@@ -80,7 +80,6 @@ class RequestLoginLink extends SimplePage
             ->title(__('capell-admin::login_links.request.sent_title'))
             ->body(__('capell-admin::login_links.request.sent_body', ['minutes' => AdminLoginLinks::expiresInMinutes()]))
             ->success()
-            ->persistent()
             ->send();
 
         $this->form->fill();

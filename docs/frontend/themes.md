@@ -2,6 +2,8 @@
 
 Capell themes connect installed admin theme records to public rendering. The admin owns selection and customisation; the frontend receives a resolved runtime with a theme definition, preset, brand tokens, and safe assets.
 
+> **Before you publish a theme or widget**, check it against the [public output rules](public-output-rules.md): `php artisan capell:theme:doctor <theme>` lists all four with pass or fail.
+
 Layouts are the editorial bridge between page records and public templates. Theme records then decide the presentation runtime used when those layouts render.
 
 The optional [Layout Builder package](https://docs.capell.app/packages/layout-builder) owns its editor UI and screenshot evidence.

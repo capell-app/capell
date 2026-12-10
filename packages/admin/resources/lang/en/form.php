@@ -84,7 +84,7 @@ return [
     'cache_frequency' => 'Cache refresh frequency',
     'cache_health_refresh_interval_seconds' => 'Cache health refresh interval',
     'cache_health_refresh_interval_seconds_helper' => 'How often cache health dashboard Filament widgets refresh while open.',
-    'cache_time' => 'Sitemap change frequency',
+    'cache_time' => 'Page cache time',
     'canonical_page' => 'Canonical page',
     'carousel_align' => 'Carousel alignment',
     'carousel_arrows' => 'Arrows',

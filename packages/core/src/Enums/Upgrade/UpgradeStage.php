@@ -10,6 +10,7 @@ enum UpgradeStage: string
     case Queue = 'queue';
     case Migrations = 'migrations';
     case UpgradeSteps = 'upgrade_steps';
+    case UpgradeTasks = 'upgrade_tasks';
     case LegacyPackageCommands = 'legacy_package_commands';
     case VersionLedger = 'version_ledger';
     case CacheClear = 'cache_clear';
