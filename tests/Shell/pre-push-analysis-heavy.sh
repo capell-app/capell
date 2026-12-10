@@ -63,7 +63,7 @@ weight="$(python3 "$root/tests/Shell/lib/phpstan-worker-weight.py" "$root/$confi
 # The worker-cap reader's own cases: overrides, inherited caps, and every layout it refuses.
 python3 -B "$root/tests/Shell/lib/phpstan-worker-weight.py" > "$scratch/reader" 2>&1 \
     || { cat "$scratch/reader" >&2; fail 'the worker-cap reader failed its own cases'; }
-# One changed file: PHPStan runs one worker (20 files a worker), so the push takes one slot, not the cap's.
+# One changed file: PHPStan runs one worker (one per two jobs of 20 files), so the push takes one slot, not the cap's.
 run_hook "$bin:/usr/bin:/bin"
 case "$(cat "$scratch/rec/heavy" 2> /dev/null)" in
     "run -w 1 core-pre-push-analysis -- "*) ;;
@@ -74,14 +74,14 @@ grep -q 'analyze:diff' "$scratch/rec/composer" || fail 'the analysis did not run
 grep -q -- '--weight "$heavy_weight" core-pre-push-analysis' "$hook" || fail 'the heavy-slot.sh fallback does not use the same weight'
 grep -q "^heavy_weight=$weight\$" "$hook" || fail "the hook's weight for many files is not $weight (the worker cap of $config)"
 
-# Twenty-one changed files need a second worker: the cap's weight.
-for n in $(seq 1 20); do printf '<?php\n' > "$repo/packages/demo/More$n.php"; done
+# Sixty-one changed files make four jobs, so a second worker: the cap's weight.
+for n in $(seq 1 60); do printf '<?php\n' > "$repo/packages/demo/More$n.php"; done
 git -C "$repo" add packages/demo
 git -C "$repo" -c core.hooksPath= commit -qm more
 run_hook "$bin:/usr/bin:/bin"
 case "$(cat "$scratch/rec/heavy" 2> /dev/null)" in
     "run -w $weight core-pre-push-analysis -- "*) ;;
-    *) fail "heavy received '$(cat "$scratch/rec/heavy" 2> /dev/null)' for 21 changed files, not weight $weight (the worker cap of $config)" ;;
+    *) fail "heavy received '$(cat "$scratch/rec/heavy" 2> /dev/null)' for 61 changed files, not weight $weight (the worker cap of $config)" ;;
 esac
 
 run_hook "$bin:/usr/bin:/bin" HEAVY_SLOT_OWNER='{"root":"/tmp/x"}'
@@ -95,4 +95,4 @@ run_hook "$scratch/nobin:/usr/bin:/bin"
 grep -q 'analyze:diff' "$scratch/rec/composer" || fail 'the analysis did not run without heavy'
 grep -q 'running PHPStan unguarded' "$scratch/out" || fail 'no warning when no heavy queue exists'
 
-echo "PROOF: the pre-push analysis runs through the heavy queue at weight 1 for up to 20 files, and at weight $weight, the worker cap of $config, above that"
+echo "PROOF: the pre-push analysis runs through the heavy queue at weight 1 for up to 60 files, and at weight $weight, the worker cap of $config, above that"

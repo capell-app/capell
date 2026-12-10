@@ -19,5 +19,5 @@ it('runs the pre-push PHPStan analysis through the heavy queue at the weight its
     $process->run();
 
     expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
-        ->and($process->getOutput())->toContain('PROOF: the pre-push analysis runs through the heavy queue at weight 1 for up to 20 files, and at weight 2, the worker cap of phpstan/diff.neon, above that');
+        ->and($process->getOutput())->toContain('PROOF: the pre-push analysis runs through the heavy queue at weight 1 for up to 60 files, and at weight 2, the worker cap of phpstan/diff.neon, above that');
 });
