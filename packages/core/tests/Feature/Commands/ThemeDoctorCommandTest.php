@@ -48,6 +48,35 @@ it('passes for a scaffolded theme package', function (): void {
         ->assertExitCode(Command::SUCCESS);
 });
 
+it('fails the public-output rule when a scaffolded theme prints a page id, and passes once it is removed', function (): void {
+    $packagesDirectory = $this->workspace->root . '/scaffold';
+    File::ensureDirectoryExists($packagesDirectory);
+
+    artisanCommand('capell:make-theme', [
+        'theme' => 'leaky',
+        '--package' => 'app/leaky-theme',
+        '--path' => $packagesDirectory,
+        '--local' => true,
+    ])->assertExitCode(Command::SUCCESS);
+
+    $themeDirectory = $packagesDirectory . '/leaky-theme';
+    $layout = $themeDirectory . '/resources/views/page.blade.php';
+    $original = File::get($layout);
+    File::put($layout, $original . '<span>{{ $page->id }}</span>' . PHP_EOL);
+
+    artisanCommand('capell:theme:doctor', ['theme' => 'leaky', '--path' => $themeDirectory])
+        ->expectsOutputToContain('No record IDs, permissions, secrets or signed admin URLs in public views')
+        ->expectsOutputToContain('resources/views/page.blade.php prints a record key: {{ $page->id }}')
+        ->assertExitCode(Command::FAILURE);
+
+    File::put($layout, $original);
+
+    artisanCommand('capell:theme:doctor', ['theme' => 'leaky', '--path' => $themeDirectory])
+        ->expectsOutputToContain('No record IDs, permissions, secrets or signed admin URLs in public views')
+        ->expectsOutputToContain('All theme checks passed.')
+        ->assertExitCode(Command::SUCCESS);
+});
+
 it('checks the licence and Capell registration before bootstrapping a theme provider', function (bool $pinned, bool $hasReceipt, bool $allowed, bool $paid = true): void {
     $name = 'app/licensed-theme';
     $themeDirectory = $this->workspace->root . '/licensed-theme';
