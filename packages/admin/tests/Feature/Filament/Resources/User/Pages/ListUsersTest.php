@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
-use Capell\Admin\Filament\Resources\Users\Tables\UsersTable;
 use Capell\Admin\Tests\Fixtures\Users\HostMember;
 use Capell\Admin\Tests\Fixtures\Users\ListHostMembers;
 use Capell\Core\Database\Factories\RoleFactory;
@@ -287,7 +287,7 @@ it('distinguishes user assignments from shared role permission editing', functio
         ->assertTableActionExists('edit-role', fn ($action): bool => $action->getLabel() === __('capell-admin::button.edit_role_permissions'))
         ->assertTableActionExists('edit-role', fn ($action): bool => $action->getModalDescription() === __('capell-admin::generic.shared_role_permissions_notice'));
 
-    $options = new ReflectionMethod(UsersTable::class, 'editableRoleOptions')->invoke(null, $user->refresh()->load('roles'));
+    $options = new ReflectionMethod(UserAccountActions::class, 'editableRoleOptions')->invoke(null, $user->refresh()->load('roles'));
     expect($options[$role->id])->toContain($role->name)->toContain(__('capell-admin::generic.role_scope_global'));
 });
 

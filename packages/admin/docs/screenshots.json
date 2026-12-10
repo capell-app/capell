@@ -434,6 +434,21 @@
             ]
         },
         {
+            "id": "admin-user-account-actions",
+            "title": "More actions menu on the Users list and the user page.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "UserResource/EditUser/email-sign-in-link",
+            "docsPage": "docs/admin/users-and-roles.md",
+            "output": "packages/admin/docs/images/screenshots/admin-user-account-actions.png",
+            "required": false,
+            "notes": "Shows the sign-in link, copy link and forced password reset actions an administrator can use on a person's account.",
+            "covers": [
+                "packages/admin/src/Filament/Resources/Users/Actions/UserAccountActions.php"
+            ]
+        },
+        {
             "id": "admin-reports-page",
             "title": "Reports page listing the reports the person may open.",
             "package": "admin",
