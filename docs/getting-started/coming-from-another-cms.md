@@ -29,7 +29,7 @@ For a site with a **Service** post type, a `price` custom field and posts at add
    ```
 
    The install step also activates WordPress Importer and Migration Assistant, which it requires.
-3. Create one page per post in Admin, or import the WXR export with [WordPress Importer](../packages/README.md). Run it first without `--execute` to preview, then with the target IDs. `--type-id` must be a blueprint of type `page`: use the ID of the **Service** blueprint from the previous guide. On a new starter project it is `10`; print yours with this command:
+3. Create one page per post in Admin, or import the WXR export with [WordPress Importer](../packages/README.md). Run it first without `--execute` to preview, then with the target IDs. `--type-id` must be a blueprint of type `page`: use the ID of the **Service** blueprint from the previous guide. The ID depends on what your install created, so print it with this command:
 
    ```bash
    php artisan tinker --execute='echo Capell\Core\Models\Blueprint::where("key", "service")->value("id");'
