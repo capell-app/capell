@@ -102,6 +102,8 @@ it('leads the dashboard with the status strip and KPI row', function (): void {
 
     // Installation reconciles missing widget keys before the first dashboard request.
     SyncDashboardFilamentWidgetSettingsAction::run();
+    // Recent changes is left out until there is a change to list.
+    Page::factory()->createOne(['site_id' => Site::query()->value('id')]);
 
     $page = Livewire::test(CapellDashboard::class)
         ->assertSuccessful()
@@ -155,7 +157,7 @@ it('extends the native publishing schedule to fourteen days without changing the
     }
 });
 
-it('rebuilds the editorial panels when the selected site gains or loses scheduled work', function (): void {
+it('shows scheduled pages only for a header site that has some', function (): void {
     test()->actingAsAdmin();
     $site = Site::factory()->createOne();
     $empty = Site::factory()->createOne();
@@ -163,10 +165,14 @@ it('rebuilds the editorial panels when the selected site gains or loses schedule
     SyncDashboardFilamentWidgetSettingsAction::run();
 
     Livewire::test(CapellDashboard::class)
-        ->assertSeeLivewire(DashboardScheduledPublishingTable::class)
-        ->set('filters.site_id', $empty->id)
-        ->assertSee(__('capell-admin::dashboard.scheduled_empty'))
-        ->set('filters.site_id', $site->id)
+        ->assertSeeLivewire(DashboardScheduledPublishingTable::class);
+
+    session()->put('capell.current_site_id', $empty->id);
+    Livewire::test(CapellDashboard::class)
+        ->assertDontSeeLivewire(DashboardScheduledPublishingTable::class);
+
+    session()->put('capell.current_site_id', $site->id);
+    Livewire::test(CapellDashboard::class)
         ->assertSeeLivewire(DashboardScheduledPublishingTable::class);
 });
 

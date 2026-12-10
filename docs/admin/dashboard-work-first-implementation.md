@@ -107,6 +107,12 @@ provider's labels. Unsupported engagement and conversion measures are omitted.
 Site and language choices, personal layouts and advisory decisions are stored
 per user in the existing `admin_workspace_preferences` JSON column. Recovery observations and history use the same actor-owned storage, bounded to 20 scopes, 100 observations per scope and 50 history records; disabling the feature preserves that state. Site-specific
 layouts are shared across individual sites; the All-sites layout is separate.
+The dashboard has no site filter of its own: it follows the site chosen in the
+header site switcher, and an unreachable site falls back to all the person's
+sites. It opens with four lists (your drafts, pages waiting for review,
+scheduled pages and recent edits); a list with nothing in it is left out, and
+when all four are empty one line points to **New page**, the header's primary
+action. Edit dashboard sits in the More actions menu.
 
 ## Installation recovery boundary
 

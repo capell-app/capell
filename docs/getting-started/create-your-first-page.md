@@ -62,7 +62,7 @@ Open **Pages** from the sidebar. A page belongs to a [Site](../reference/glossar
 
 [Light](../images/generated/admin/first-page-pages-list.png) · [Dark](../images/generated/admin/first-page-pages-list-dark.png)
 
-Check the selected site, then click **New page**. Enter a name, choose a parent page if it belongs under one, and keep the **Default** page type or pick another. Click **Create**: the page is saved as a draft, using the name as its first title and slug, and its editor opens. The page type's blueprint determines the content fields you will see there. You can also open an existing page from the list to practise with seeded content.
+Check the selected site, then click **New page**. Enter a title and keep the **Default** page type or pick another (the type is only asked when there is more than one). Click **Create**: the page is saved as a draft, with an address made from the title, and its editor opens, where you can also choose a parent page. The page type's blueprint determines the content fields you will see there. You can also open an existing page from the list to practise with seeded content.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/first-page-new-page-action-dark.png"><img src="../images/generated/admin/first-page-new-page-action.png" alt="New page action on the Pages list"></picture>
 
