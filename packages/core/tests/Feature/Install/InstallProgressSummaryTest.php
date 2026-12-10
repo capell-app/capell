@@ -61,7 +61,6 @@ function progressScenarioOptions(): array
         '--site-name' => 'Progress Site',
         '--no-seed-default-data' => true,
         '--no-frontend-build' => true,
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core',
         '--user' => $author->email,
     ];

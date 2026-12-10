@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Pages\Actions;
 
+use Capell\Admin\Actions\Exports\SendExportReadyNotificationAction;
 use Capell\Admin\Contracts\Backup\PageExporter;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Backup\NullPageExporter;
 use Capell\Admin\Support\Backup\PageExportOptions;
 use Capell\Core\Models\Page;
 use Filament\Actions\Action;
-use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Override;
 
@@ -33,11 +33,7 @@ class ExportPageAction extends Action
                     $this->buildOptions($data),
                 );
 
-                Notification::make()
-                    ->title(__('capell-admin::exchanger.export_page.completed'))
-                    ->body(basename($path))
-                    ->success()
-                    ->send();
+                SendExportReadyNotificationAction::run((string) __('capell-admin::exchanger.export_page.completed'), $path);
             });
     }
 

@@ -42,7 +42,7 @@ Once the pages exist, setup's last step lists three things to do. Each one ticks
 
 [Light](../images/generated/admin/guided-setup-last-step-published.png) · [Dark](../images/generated/admin/guided-setup-last-step-published-dark.png)
 
-3. **Restore the earlier version**: opens **Version history** for the same page. Choose the version from before your change and restore it.
+3. **Restore the earlier version**: opens **History** for the same page. Choose the version from before your change and restore it.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-edited-dark.png"><img src="../images/generated/admin/guided-setup-last-step-edited.png" alt="The last step after a line has been changed, with restoring the earlier version next"></picture>
 
@@ -97,7 +97,7 @@ A 404 or old content: see [Troubleshooting](../operations/troubleshooting.md#pub
 ## Restore an earlier version
 
 1. Change one sentence on the published page and save. Reload the public page.
-2. Open **Version history**, choose the version from before the change and restore it.
+2. Open **History**, choose the version from before the change and restore it.
 3. Reload the public page: the first sentence is back.
 
 Restoring adds a new version and deletes nothing. It is not a [backup](../operations/backups.md) of the database and media.
