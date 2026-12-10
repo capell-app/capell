@@ -76,6 +76,7 @@ final class AdminAssetPublicationTest extends AdminTestCase
                 'js/capell-admin/components/capell-repeater-tabs.js' => '/publishes/build/js/components/repeater-tabs.js',
                 'js/capell-admin/components/capell-keyboard-shortcuts.js' => '/publishes/build/js/components/keyboard-shortcuts.js',
                 'js/capell-admin/components/capell-content-lock-heartbeat.js' => '/publishes/build/js/components/content-lock-heartbeat.js',
+                'js/capell-admin/components/capell-media-drop-upload.js' => '/publishes/build/js/components/media-drop-upload.js',
             ];
 
             foreach ($assets as $publicRelativePath => $sourceRelativePath) {
@@ -87,7 +88,7 @@ final class AdminAssetPublicationTest extends AdminTestCase
                 $this->assertSame(File::get($sourcePath), File::get($publishedPath));
             }
 
-            $this->assertCount(5, FilamentAsset::getAlpineComponents(['capell-admin']));
+            $this->assertCount(6, FilamentAsset::getAlpineComponents(['capell-admin']));
             $this->assertCount(1, FilamentAsset::getScripts(['capell-admin']));
             $this->assertCount(1, FilamentAsset::getStyles([AdminServiceProvider::$packageName]));
         } finally {

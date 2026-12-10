@@ -541,16 +541,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             ), $this->installReporter());
         }
 
-        if ($this->basicInstall) {
-            $this->applyInteractiveSuiteSelection();
-        }
-
+        // First run asks three things: the site name, the site type, then (below) the email. The site
+        // type picks the theme, Blog for a blog and Foundation for the others; --theme overrides it.
         $this->siteName = $this->resolveSiteName();
         $siteUrl = $this->resolveSiteUrl();
         $this->resolvedSiteUrl = $siteUrl;
-        if (! $this->basicInstall) {
-            $this->applyInteractiveSuiteSelection();
-        }
+        $this->applyInteractiveSuiteSelection();
 
         $this->askSampleContent();
         $demo = $this->shouldInstallDemoContent();

@@ -20,7 +20,6 @@ return [
         'failed' => 'Failed',
     ],
     'empty_heading' => 'No webhook events yet',
-    'empty_description' => 'Events appear here when a connected provider sends a webhook to this site.',
     'replay' => 'Replay',
     'replay_heading' => 'Replay this webhook event?',
     'replay_description' => 'The event is queued for its handler again. Handlers are written to be safe to repeat, but check the cause of any failure first.',

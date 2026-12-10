@@ -36,6 +36,10 @@ const formComponents = [
         entry: 'components/content-lock-heartbeat',
         output: 'components/content-lock-heartbeat',
     },
+    {
+        entry: 'components/media-drop-upload',
+        output: 'components/media-drop-upload',
+    },
 ]
 
 formComponents.forEach((component) => {

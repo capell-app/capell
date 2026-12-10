@@ -88,8 +88,10 @@ final class EventSourcedHistoryRelationManager extends RelationManager
             // Eager-load the actor so the "Changed by" column does not N+1.
             ->modifyQueryUsing(fn ($query) => $query->with('actor'))
             ->columns([
+                // Phones keep the summary, when and the live marker; the rest pushed those off the right edge.
                 TextColumn::make('version')
                     ->label(__('capell-admin::event-sourcing.version'))
+                    ->visibleFrom('md')
                     ->sortable(),
                 TextColumn::make('summary')
                     ->label(__('capell-admin::event-sourcing.summary'))
@@ -100,6 +102,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                     ->wrap(),
                 TextColumn::make('actor.name')
                     ->label(__('capell-admin::event-sourcing.changed_by'))
+                    ->visibleFrom('sm')
                     // Null actor = console / unauthenticated save.
                     ->default(fn (PageRevision $record): string => $this->unattributedActorFor($record->versionSource()))
                     ->tooltip(fn (PageRevision $record): ?string => $record->actor === null
@@ -108,6 +111,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                 // Edit vs Restore, at a glance — clearer than a bare checkmark.
                 TextColumn::make('type')
                     ->label(__('capell-admin::event-sourcing.type'))
+                    ->visibleFrom('md')
                     ->state(fn (PageRevision $record): string => $this->typeFor($record->versionSource()))
                     ->badge()
                     ->color(fn (PageRevision $record): string => match ($record->versionSource()) {
@@ -134,9 +138,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                     ->color('success'),
             ])
             ->defaultSort('version', 'desc')
-            ->emptyStateIcon(Heroicon::OutlinedClock)
             ->emptyStateHeading(__('capell-admin::event-sourcing.empty_heading'))
-            ->emptyStateDescription(__('capell-admin::event-sourcing.empty_description'))
             ->recordActions([
                 $this->compareAction(),
                 $this->rollbackAction($headVersion, $activeContentVersion),

@@ -128,7 +128,7 @@ return [
     'preset' => [
         'unknown' => 'Unknown install preset ":preset".',
         'valid' => 'Choose one of: :presets. Run capell:install without --preset to be asked instead.',
-        'none_available' => 'No install presets are configured. Run capell:install without --preset to be asked instead.',
+        'none_available' => 'No site types are available. Run capell:install without --preset to be asked instead.',
     ],
     'publish' => [
         'no_user' => 'Capell could not find the administrator to publish as. Publish the pages from the admin instead.',
