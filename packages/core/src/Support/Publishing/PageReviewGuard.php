@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Publishing;
 
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
 use Carbon\CarbonImmutable;
@@ -146,7 +147,7 @@ final class PageReviewGuard
      */
     public static function formChangesAddress(Model $page, array $data): bool
     {
-        if ((int) ($data['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+        if (self::parentChanges($page, $data['parent_id'] ?? null)) {
             return true;
         }
 
@@ -290,7 +291,7 @@ final class PageReviewGuard
     {
         $attributes = (array) ($state['attributes'] ?? []);
 
-        if ((int) ($attributes['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+        if (self::parentChanges($page, $attributes['parent_id'] ?? null)) {
             return true;
         }
 
@@ -303,6 +304,22 @@ final class PageReviewGuard
         );
 
         return array_any((array) ($state['translations'] ?? []), fn ($data): bool => data_get($data, 'meta.slug') !== $current->get((int) data_get($data, 'language_id')));
+    }
+
+    /**
+     * Whether the given parent differs from the record's own. A record outside the page tree with no
+     * parent column (an event, say) has no parent to move it under, so nothing changes; reading the
+     * missing column would throw under strict models. A page in the tree is always compared.
+     */
+    private static function parentChanges(Model $page, mixed $parentId): bool
+    {
+        $inPageTree = $page instanceof Pageable && $page::hasPageHierarchy();
+
+        if (! $inPageTree && ! array_key_exists('parent_id', $page->getAttributes())) {
+            return false;
+        }
+
+        return (int) ($parentId ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0);
     }
 
     /**
