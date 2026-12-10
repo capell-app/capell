@@ -62,10 +62,7 @@ trait ExtensibleModel
      */
     public function getCasts(): array
     {
-        $base = $this->casts();
-        $class = static::class;
-        $extra = self::$extraCasts[$class] ?? [];
-
-        return array_merge($base, $extra);
+        // Start from Eloquent's own casts so the ones traits add (SoftDeletes' deleted_at) still apply.
+        return array_merge(parent::getCasts(), self::$extraCasts[static::class] ?? []);
     }
 }
