@@ -2261,6 +2261,8 @@ it('can orchestrate the fresh demo shortcut for every package without post-insta
         'capell-app/marketplace',
         'capell-app/theme-foundation',
     ]);
+    // The demo administrator gets a generated password, so the install ends with a sign-in link.
+    $signIn = bindInstallCommandSignInLink();
 
     artisanCommand('capell:install', [
         '--force' => true,
@@ -2283,6 +2285,7 @@ it('can orchestrate the fresh demo shortcut for every package without post-insta
         ->and($capturedInput->newUser)->not()->toBeNull()
         ->and($newUser->name)->toBe('Capell Admin')
         ->and($newUser->email)->toBe('admin@example.test')
+        ->and($signIn->emails)->toBe(['admin@example.test'])
         ->and($capturedInput->selectedThemeKey)->toBe('default')
         ->and($capturedInput->installDeveloperTooling)->toBeFalse()
         ->and($capturedInput->packages)->toContain(
@@ -2920,7 +2923,8 @@ it('uses the php artisan serve address and writes it to APP_URL when the applica
 it('says sample content was seeded only when this run added pages', function (bool $addsPage): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     bindInstallCommandSignInLink();
-    Page::factory()->create();
+    // An existing site now needs --force, which starts from an empty database, so this starts
+    // from no pages and checks the claim follows what the run itself added.
     app()->instance(ResolveInstallFirstPageStatusAction::class, new class
     {
         public function handle(): string
@@ -2939,13 +2943,11 @@ it('says sample content was seeded only when this run added pages', function (bo
         $fake->during = static fn () => Page::factory()->create();
     }
 
-    // The existing page belongs to an installed site, which an unattended install only replaces with --force.
-    $command = artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--demo' => true, '--force' => true, '--admin-email' => 'ben@example.test', '--url' => 'https://hartley.test', '--no-interaction' => true]);
+    $command = artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--demo' => true, '--admin-email' => 'ben@example.test', '--url' => 'https://hartley.test', '--no-interaction' => true]);
 
     $addsPage
         ? $command->expectsOutputToContain('Demo content is seeded')
-        // Admin is selected, so the summary points at its Pages screen for the edit link.
-        : $command->doesntExpectOutputToContain('Demo content is seeded')->expectsOutputToContain('Published at https://hartley.test. Its edit link is ready from the next request');
+        : $command->doesntExpectOutputToContain('Demo content is seeded')->expectsOutputToContain('Your homepage is published at https://hartley.test');
 
     $command->assertSuccessful();
 })->with(['nothing added' => false, 'a page added' => true]);
