@@ -23,8 +23,10 @@ use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
 use Capell\Core\Actions\FirstRun\RecordSitePublishedAction;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
@@ -40,12 +42,23 @@ beforeEach(function (): void {
     Page::factory()->home()->site($site)->createOne(['visible_from' => now()->subMonth()]);
     RecordSitePublishedAction::run($site->id);
 
-    // An author writes pages but does not publish them: the editor role without Publish.
-    $author = Role::findOrCreate('author', 'web');
-    $author->syncPermissions(Role::findByName('editor', 'web')->permissions->reject(
-        static fn ($permission): bool => $permission->name === CapellPermission::PublishPage->name(),
-    ));
+    // The seeded editor role writes pages but does not publish them (an author); a publisher may publish (an editor).
+    Role::findOrCreate('publisher', 'web')->syncPermissions([
+        ...Role::findByName('editor', 'web')->permissions,
+        Permission::findOrCreate(CapellPermission::PublishPage->name(), 'web'),
+    ]);
 });
+
+/** Signs in someone who holds the role on the site, as an invited editor or author does. */
+function actingAsDashboardRole(string $role): User
+{
+    $user = test()->createUserWithRole($role);
+    $user->assignedSiteIds = collect([(int) Site::query()->value('id')]);
+
+    test()->actingAs($user);
+
+    return $user;
+}
 
 /**
  * The widgets ticked in the person's Edit dashboard form: what their dashboard is made of.
@@ -63,32 +76,30 @@ function dashboardWidgetsShown(): array
 }
 
 it('starts each role on the widgets fixed for it', function (string $role, array $shown, array $notShown): void {
-    test()->actingAsRole($role);
+    actingAsDashboardRole($role);
 
     expect(dashboardWidgetsShown())->toEqualCanonicalizing($shown);
     foreach ($notShown as $class) {
         expect(dashboardWidgetsShown())->not->toContain($class);
     }
 })->with([
-    'author: own drafts and recent edits' => ['author', [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
-    'editor: adds scheduled pages' => ['editor', [PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
+    'author (may not publish): own drafts and recent edits' => ['editor', [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
+    'editor (may publish): adds scheduled pages' => ['publisher', [PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
     'administrator: adds site health' => ['super_admin', [DashboardAlertsFilamentWidget::class, PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardTrafficChart::class]],
 ]);
 
-it('shows the site health strip to an administrator and not to an editor', function (): void {
-    $marker = trim(e(json_encode(['name' => resolve('livewire.factory')->resolveComponentName(DashboardAlertsFilamentWidget::class)], JSON_THROW_ON_ERROR)), '{}');
+it('shows the site health strip to an administrator and not to someone who only publishes', function (): void {
+    actingAsDashboardRole('publisher');
+    Livewire::test(CapellDashboard::class)->assertOk()->assertDontSeeLivewire(DashboardAlertsFilamentWidget::class);
 
-    test()->actingAsRole('editor');
-    expect($this->get(CapellDashboard::getUrl())->assertOk()->getContent())->not->toContain($marker);
-
-    test()->actingAsAdmin();
-    expect($this->get(CapellDashboard::getUrl())->assertOk()->getContent())->toContain($marker);
+    actingAsDashboardRole('super_admin');
+    Livewire::test(CapellDashboard::class)->assertOk()->assertSeeLivewire(DashboardAlertsFilamentWidget::class);
 });
 
 it('leaves package widgets off until the person adds one, and keeps it for that person only', function (): void {
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
-    $other = test()->createUserWithRole('editor');
-    test()->actingAsRole('editor');
+    $other = actingAsDashboardRole('publisher');
+    actingAsDashboardRole('publisher');
 
     expect(dashboardWidgetsShown())->not->toContain(WorkFirstMetadataFixtureWidget::class);
 
@@ -105,7 +116,7 @@ it('leaves package widgets off until the person adds one, and keeps it for that 
 });
 
 it('offers only widgets the person does not have yet and ignores a key it did not offer', function (): void {
-    test()->actingAsRole('editor');
+    actingAsDashboardRole('publisher');
 
     Livewire::test(CapellDashboard::class)
         ->callAction('addDashboardWidget', data: ['widgets' => ['Not\\A\\Widget', PersonalDraftsWidget::class]]);
@@ -115,7 +126,7 @@ it('offers only widgets the person does not have yet and ignores a key it did no
 
 it('resets a changed dashboard to the role defaults', function (): void {
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
-    test()->actingAsRole('author');
+    actingAsDashboardRole('editor');
 
     Livewire::test(CapellDashboard::class)->assertActionHidden('resetDashboard')
         ->callAction('addDashboardWidget', data: ['widgets' => [WorkFirstMetadataFixtureWidget::class]]);

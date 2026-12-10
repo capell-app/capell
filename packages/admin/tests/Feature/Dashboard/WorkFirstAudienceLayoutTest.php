@@ -9,9 +9,13 @@ use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Enums\DashboardDateRangeEnum;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardApprovalsTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
+use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
@@ -48,6 +52,10 @@ beforeEach(function (): void {
             return new DashboardApprovalsData(true, true, false, 1, 0, null, [new DashboardApprovalItemData(1, 1, 'Site', 'Waiting page', 'Editor', null, null, 'https://example.test/review')]);
         }
     });
+    // No role starts with the traffic chart, so this person has added it.
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences(test()->authenticatedUser(), true, [
+        DashboardAlertsFilamentWidget::class, PersonalDraftsWidget::class, DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class, DashboardTrafficChart::class,
+    ], [], []);
 });
 
 /** @return list<Component> */
@@ -219,7 +227,7 @@ it('draws no chart for a selected site whose analytics the person cannot read', 
     }
 });
 
-it('keeps Recent changes full width and the chart at its own height on the classic dashboard', function (): void {
+it('hands Recent changes and the chart their work-first sizes on the dashboard', function (): void {
     // The widget's own root element carries its grid span; tags inside the table have spans of their own.
     $rootTag = static fn (string $html): string => Str::before($html, '>');
 

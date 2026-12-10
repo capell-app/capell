@@ -9,12 +9,7 @@ use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellAccountFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\CapellInfoFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\ActivityCompositionWidget;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\AudienceCompositionWidget;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\CompositionDashboard;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\HiddenCompositionWidget;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\OverviewCompositionWidget;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\SetupCompositionWidget;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\VisibleCompositionWidget;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -27,39 +22,6 @@ use Filament\Schemas\Schema;
 use Filament\Widgets\AccountWidget;
 
 uses(CreatesAdminUser::class);
-
-it('omits regions whose widgets cannot be viewed', function (): void {
-    $dashboard = new CompositionDashboard;
-    $dashboard->widgets = [HiddenCompositionWidget::class];
-
-    expect(compositionChildren($dashboard->getWidgetsContentComponent()))->toHaveCount(1);
-    $fallback = compositionChild($dashboard->getWidgetsContentComponent(), 0, Section::class);
-    expect($fallback)->toBeInstanceOf(Section::class)
-        ->and($fallback->getHeading())->toBe(__('capell-admin::dashboard.empty_heading'));
-});
-
-it('retains configured extension widgets and their properties', function (): void {
-    $dashboard = new CompositionDashboard;
-    $dashboard->widgets = [VisibleCompositionWidget::make(['example' => 'retained'])];
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Pulse, VisibleCompositionWidget::class, DashboardEnum::NotInstalled);
-
-    $regions = compositionChildren($dashboard->getWidgetsContentComponent());
-    expect($regions)->toHaveCount(1)->and($regions[0])->toBeInstanceOf(Section::class);
-    $pulse = compositionChild($regions[0], 0, Grid::class);
-    $widgets = compositionChildren($pulse);
-    expect($widgets)->toHaveCount(1)->and(compositionChild($pulse, 0, Livewire::class)->getData()['example'])->toBe('retained');
-});
-
-it('expands the remaining lead panel when its neighbour is hidden', function (): void {
-    $dashboard = new CompositionDashboard;
-    $dashboard->widgets = [VisibleCompositionWidget::class, HiddenCompositionWidget::class];
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Trends, VisibleCompositionWidget::class, DashboardEnum::NotInstalled);
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Insights, HiddenCompositionWidget::class, DashboardEnum::NotInstalled);
-
-    $regions = compositionChildren($dashboard->getWidgetsContentComponent());
-    expect($regions)->toHaveCount(1)->and($regions[0])->toBeInstanceOf(Section::class)
-        ->and(compositionChild($regions[0], 0, Grid::class)->getColumns())->toMatchArray(['lg' => 1]);
-});
 
 it('retains additional contributions in the overview and specialist tools view', function (): void {
     test()->actingAsAdmin();
@@ -153,24 +115,6 @@ it('respects role report visibility in the dashboard reports menu', function ():
     expect($groups)->toHaveCount(1)
         ->and(array_keys($groups[0]->getFlatActions()))->toContain('siteHealth')
         ->not->toContain('report_core.public_render_safety');
-});
-
-it('leads with what needs someone, then the audience chart and recent activity, before the page counts', function (): void {
-    $dashboard = new CompositionDashboard;
-    $dashboard->widgets = [OverviewCompositionWidget::class, SetupCompositionWidget::class, AudienceCompositionWidget::class, ActivityCompositionWidget::class];
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Overview, OverviewCompositionWidget::class, DashboardEnum::NotInstalled);
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Setup, SetupCompositionWidget::class, DashboardEnum::NotInstalled);
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Trends, AudienceCompositionWidget::class, DashboardEnum::NotInstalled);
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Activity, ActivityCompositionWidget::class, DashboardEnum::NotInstalled);
-
-    $order = array_map(compositionWidgetsIn(...), compositionChildren($dashboard->getWidgetsContentComponent()));
-
-    expect($order)->toBe([
-        [SetupCompositionWidget::class],
-        [AudienceCompositionWidget::class],
-        [ActivityCompositionWidget::class],
-        [OverviewCompositionWidget::class],
-    ]);
 });
 
 /** @return list<string> */

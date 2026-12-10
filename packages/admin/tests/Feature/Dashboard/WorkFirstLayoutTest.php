@@ -115,7 +115,8 @@ it('keeps publishing blockers self-contained when attention is hidden', function
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $dashboard = new CapellDashboard;
     $visible = new ReflectionMethod($dashboard, 'isWorkFirstAttentionVisible');
-    expect($visible->invoke($dashboard))->toBeTrue();
+    // Attention is not in any role's starting widgets.
+    expect($visible->invoke($dashboard))->toBeFalse();
 
     $attention = AttentionWidget::class;
     $store->saveDashboardPreferences($user, true, [$attention], [$attention], []);

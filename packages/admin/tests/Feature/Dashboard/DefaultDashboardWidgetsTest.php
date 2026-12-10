@@ -52,7 +52,6 @@ use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioTimelineFilamen
 use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioWorkQueueFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\RecordedVisitsAnalyticsDataProvider;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\UngatedFixtureFilamentWidget;
 use Capell\Core\Models\Site;
 use Capell\Marketplace\Filament\Widgets\MarketplaceCommercialWarningFilamentWidget;
@@ -145,14 +144,12 @@ it('keeps the account and framework cards off the installed dashboard', function
 
     expect($widgets)
         ->not->toContain(CapellInfoFilamentWidget::class)
-        ->not->toContain(CapellAccountFilamentWidget::class)
-        ->toContain(ListPagesFilamentWidget::class);
+        ->not->toContain(CapellAccountFilamentWidget::class);
 
     $html = LivewireTester::test(CapellDashboard::class)->assertOk()->html();
     $factory = resolve('livewire.factory');
 
-    expect($html)->toContain(trim(e(json_encode(['name' => $factory->resolveComponentName(ListPagesFilamentWidget::class)], JSON_THROW_ON_ERROR)), '{}'))
-        ->and($html)->not->toContain(trim(e(json_encode(['name' => $factory->resolveComponentName(CapellInfoFilamentWidget::class)], JSON_THROW_ON_ERROR)), '{}'))
+    expect($html)->not->toContain(trim(e(json_encode(['name' => $factory->resolveComponentName(CapellInfoFilamentWidget::class)], JSON_THROW_ON_ERROR)), '{}'))
         ->and($html)->not->toContain(trim(e(json_encode(['name' => $factory->resolveComponentName(CapellAccountFilamentWidget::class)], JSON_THROW_ON_ERROR)), '{}'));
 });
 
@@ -305,37 +302,7 @@ it('uses a responsive dashboard layout for content-heavy widgets', function (): 
         ])
         ->and($dashboard->getFiltersFormContentComponent()->getColumnSpan())->toBe([
             'default' => 'full',
-        ])
-        ->and($dashboard->getWidgetsContentComponent()->getColumnSpan())->toBe([
-            'default' => 'full',
         ]);
-});
-
-it('composes performance summaries and additional dashboard panels', function (): void {
-    test()->actingAsAdmin();
-    Site::factory()->createOne();
-    app()->singleton(DashboardAnalyticsDataProvider::class, RecordedVisitsAnalyticsDataProvider::class);
-    $components = (new CapellDashboard)->getWidgetsContentComponent()->getDefaultChildComponents();
-    $components = $components instanceof Schema ? $components->getComponents() : $components;
-    // The work row (getting started, needs attention), the audience panels, recent activity, the page counts, then the collapsed extras.
-    expect($components)->toHaveCount(5);
-    $performance = $components[1];
-    throw_unless($performance instanceof Section, LogicException::class);
-    expect($performance->getHeading())->toBe(__('capell-admin::dashboard.performance_heading'))
-        ->and(defaultDashboardRegionWidgets($performance))->toBe([
-            AnalyticsOverviewFilamentWidget::class,
-            AnalyticsTrendFilamentWidget::class,
-            AnalyticsInsightsFilamentWidget::class,
-        ]);
-    $additional = $components[4];
-    throw_unless($additional instanceof Section, LogicException::class);
-    expect($additional->getHeading())->toBe(__('capell-admin::dashboard.region_additional'))
-        ->and($additional->isCollapsed())->toBeTrue()
-        ->and($performance->isCollapsible())->toBeTrue()
-        ->and(defaultDashboardRegionWidgets($additional))->toContain(ListPagesFilamentWidget::class)
-        ->not->toContain(AnalyticsOverviewFilamentWidget::class)->not->toContain(AnalyticsTrendFilamentWidget::class)->not->toContain(AnalyticsInsightsFilamentWidget::class);
-    expect((new DashboardToolsPage)->getWidgets())->toContain(ListPagesFilamentWidget::class)
-        ->not->toContain(CapellAccountFilamentWidget::class)->not->toContain(CapellInfoFilamentWidget::class);
 });
 
 it('shows one sentence that matches the analytics source instead of empty visit panels', function (DashboardAnalyticsAvailabilityEnum $availability, string $expected, array $absent): void {

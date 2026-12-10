@@ -546,7 +546,11 @@ class CapellDashboard extends Dashboard
                 && ! $this->isWorkFirstAnalyticsWidget($widget);
         }));
 
+        // A person with a live site and a second site still being set up gets the getting-started list first.
+        $checklist = $this->getWidgetsSchemaComponents(array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === FirstRunChecklistFilamentWidget::class)));
+
         return $schema->components([
+            ...($checklist === [] ? [] : [Grid::make(1)->schema($checklist)->columnSpanFull()]),
             ...$this->statusComponents(),
             ...$this->filtersContent(),
             ...($work === [] ? [$this->nothingWaitingSection()] : $this->workListRows($work)),
@@ -906,9 +910,11 @@ class CapellDashboard extends Dashboard
         }
 
         $store = resolve(AdminWorkspacePreferenceStore::class);
+        if ($store->dashboardLayout($actor, $this->allSitesSelected()) !== null) {
+            return true;
+        }
 
-        return $store->dashboardLayout($actor, $this->allSitesSelected()) !== null
-            || $store->dashboardOptions($actor, $this->allSitesSelected()) !== ['hidden' => [], 'sizes' => []];
+        return $store->dashboardOptions($actor, $this->allSitesSelected()) !== ['hidden' => [], 'sizes' => []];
     }
 
     /**

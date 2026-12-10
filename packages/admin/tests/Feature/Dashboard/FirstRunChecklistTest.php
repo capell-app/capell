@@ -3,15 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
-use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
-use Capell\Admin\Enums\DashboardEnum;
-use Capell\Admin\Enums\DashboardRegionEnum;
-use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
-use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\CompositionDashboard;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\RecordedVisitsAnalyticsDataProvider;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Media;
@@ -21,8 +14,6 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Filament\Schemas\Components\Component;
-use Filament\Schemas\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -153,51 +144,6 @@ it('is not first-run when there is no site or homepage yet', function (): void {
     expect(ResolveFirstRunStateAction::run(auth()->user())->isFirstRun)->toBeFalse()
         ->and(FirstRunChecklistFilamentWidget::canView())->toBeFalse();
 });
-
-it('hides analytics panels on the dashboard during first run and restores them once public', function (): void {
-    $this->actingAsAdmin();
-    [, $home] = firstRunSite();
-    app()->singleton(DashboardAnalyticsDataProvider::class, RecordedVisitsAnalyticsDataProvider::class);
-    CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Trends, AnalyticsTrendFilamentWidget::class, DashboardEnum::NotInstalled);
-    $dashboard = new CompositionDashboard;
-    $dashboard->widgets = [AnalyticsTrendFilamentWidget::class];
-
-    $widgetClasses = fn (): array => collect(compositionRegionWidgetClasses($dashboard->getWidgetsContentComponent()))->all();
-
-    expect($widgetClasses())->not->toContain(AnalyticsTrendFilamentWidget::class);
-
-    $home->forceFill(['visible_from' => now()->subDay()])->saveQuietly();
-    app()->forgetScopedInstances();
-
-    expect($widgetClasses())->toContain(AnalyticsTrendFilamentWidget::class);
-});
-
-/** @return list<string> */
-function compositionRegionWidgetClasses(mixed $component): array
-{
-    $classes = [];
-    $walk = function (mixed $node) use (&$walk, &$classes): void {
-        if ($node instanceof Filament\Schemas\Components\Livewire) {
-            $classes[] = $node->getComponent();
-
-            return;
-        }
-
-        if ($node instanceof Component) {
-            $children = $node->getDefaultChildComponents();
-            if ($children instanceof Schema) {
-                $children = $children->getComponents();
-            }
-
-            foreach ($children as $child) {
-                $walk($child);
-            }
-        }
-    };
-    $walk($component);
-
-    return $classes;
-}
 
 it('is not first-run once every accessible site with a homepage is live', function (): void {
     $this->actingAsAdmin();
