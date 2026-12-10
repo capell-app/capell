@@ -147,9 +147,7 @@ class PageUrlsTable implements TableConfigurator
                 ForceDeleteBulkAction::make()
                     ->authorizeIndividualRecords('forceDelete'),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_page_urls'))
-            ->emptyStateDescription(__('capell-admin::generic.no_page_urls_description'))
-            ->emptyStateIcon('heroicon-o-link');
+            ->emptyStateHeading(__('capell-admin::generic.no_page_urls'));
     }
 
     /** @return list<Column> */

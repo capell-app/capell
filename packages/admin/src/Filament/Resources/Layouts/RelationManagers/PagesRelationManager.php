@@ -24,10 +24,4 @@ class PagesRelationManager extends AbstractPagesRelationManager
     {
         return __('capell-admin::generic.no_layout_pages');
     }
-
-    #[Override]
-    protected function getEmptyStateDescription(): string
-    {
-        return __('capell-admin::generic.no_layout_pages_description');
-    }
 }

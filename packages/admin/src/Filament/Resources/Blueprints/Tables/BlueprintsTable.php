@@ -158,9 +158,7 @@ class BlueprintsTable implements TableConfigurator
                 RestoreBulkAction::make()
                     ->authorizeIndividualRecords('restore'),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_blueprints'))
-            ->emptyStateDescription(__('capell-admin::generic.no_blueprints_description'))
-            ->emptyStateIcon('heroicon-o-squares-2x2');
+            ->emptyStateHeading(__('capell-admin::generic.no_blueprints'));
     }
 
     /** @param array<string, mixed> $data */

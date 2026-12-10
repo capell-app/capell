@@ -105,6 +105,7 @@ use Capell\Admin\Filament\Settings\Contributors\AdminDashboardSettingsContributo
 use Capell\Admin\Filament\Settings\CoreSettingsSchema;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Filament\Settings\ThemeStudioSettingsSchema;
+use Capell\Admin\Filament\Support\Tables\OneActionEmptyState;
 use Capell\Admin\Filament\Widgets\CardsFilamentWidget;
 use Capell\Admin\Filament\Widgets\ContentFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsInsightsFilamentWidget;
@@ -145,8 +146,10 @@ use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioTimelineFilamen
 use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioWorkQueueFilamentWidget;
 use Capell\Admin\Http\Middleware\AuthorisePeekPreview;
 use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
+use Capell\Admin\Http\Responses\RenderAdminProblemPage;
 use Capell\Admin\Listeners\AdminUploadGrantTransactionListener;
 use Capell\Admin\Listeners\GrantPanelAccessToInstallUser;
+use Capell\Admin\Listeners\OpenHomepageEditorOnSignIn;
 use Capell\Admin\Listeners\RememberPageUrlRewriteForPrompt;
 use Capell\Admin\Listeners\RevokePendingInvitation;
 use Capell\Admin\Listeners\SendPasswordChangedNotification;
@@ -230,6 +233,7 @@ use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
+use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Enums\CoreEnumPresentationContributor;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
 use Capell\Admin\Support\Extensions\AdminContributionReceiptPreparer;
@@ -354,10 +358,12 @@ use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
 use Filament\Support\Livewire\Partials\DataStoreOverride;
 use Filament\Tables\Columns\Column;
+use Filament\Tables\Table;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Collection;
@@ -367,6 +373,7 @@ use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
@@ -490,6 +497,13 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->bindIf(FileUpload::class, AdminFileUpload::class);
         $this->app->bind(RoleTemplatePermissions::class, AdminRoleTemplatePermissions::class);
         $this->app->bindIf(SpatieMediaLibraryFileUpload::class, AdminSpatieMediaLibraryFileUpload::class);
+
+        // A signed-in person who hits a screen their role lacks, or a deleted record, stays inside the admin.
+        $this->callAfterResolving(ExceptionHandler::class, static function (ExceptionHandler $handler): void {
+            if ($handler instanceof Handler) {
+                $handler->renderable(new RenderAdminProblemPage);
+            }
+        });
 
         $this->registerAdminEventSystem();
         $this->registerShortCircuitingPersistentMiddleware();
@@ -800,6 +814,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             ReplaceResourcePageView::apply($component);
         });
 
+        // Every Capell table, including those of installed packages and those inside a host's
+        // own panel, gets the one-sentence, one-button empty state. Registered here rather than
+        // in the panel plugin so it holds wherever the table is built.
+        Table::configureUsing(static function (Table $table): void {
+            if (CapellScreen::isCapellObject($table->getLivewire())) {
+                OneActionEmptyState::configure($table);
+            }
+        });
+
         BaseFileUpload::configureUsing(
             static function (BaseFileUpload $upload): void {
                 if (! $upload instanceof SpatieMediaLibraryFileUpload) {
@@ -843,6 +866,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             AlpineComponent::make('capell-repeater-tabs', $publishDirectory . '/build/js/components/repeater-tabs.js'),
             AlpineComponent::make('capell-keyboard-shortcuts', $publishDirectory . '/build/js/components/keyboard-shortcuts.js'),
             AlpineComponent::make('capell-content-lock-heartbeat', $publishDirectory . '/build/js/components/content-lock-heartbeat.js'),
+            AlpineComponent::make('capell-media-drop-upload', $publishDirectory . '/build/js/components/media-drop-upload.js'),
         ], package: 'capell-admin');
 
         FilamentAsset::register([
@@ -1584,6 +1608,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     private function registerInstallUserPanelAccess(): self
     {
         Event::listen(InstallUserCreated::class, [GrantPanelAccessToInstallUser::class, 'handle']);
+        Event::listen(Login::class, [OpenHomepageEditorOnSignIn::class, 'handle']);
 
         return $this;
     }

@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\GetPluginsAction;
+use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\PackageRole;
+use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Support\Install\Cli\InstallPackageSetComposer;
 use Capell\Core\Support\Install\ThemePackageCandidates;
 
@@ -19,4 +23,21 @@ it('ignores a preferred theme that is not a known candidate or not given', funct
 
     expect($composer->themePromptDefault($composer->themeCandidates(), 'no-such-theme'))->toBe($catalogueDefault)
         ->and($composer->themePromptDefault($composer->themeCandidates(), null))->toBe($catalogueDefault);
+});
+
+it('never picks a theme the catalogue sells by itself, so an install without a licence still finds its theme', function (): void {
+    GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
+        'capell-app/theme-foundation' => new PackageData(name: 'capell-app/theme-foundation', type: PackageTypeEnum::Theme, themeKey: 'default', isPaid: false, declaredRoles: [PackageRole::DefaultTheme]),
+        'capell-app/theme-blog' => new PackageData(name: 'capell-app/theme-blog', type: PackageTypeEnum::Theme, themeKey: 'blog', isPaid: false),
+        'capell-app/theme-business' => new PackageData(name: 'capell-app/theme-business', type: PackageTypeEnum::Theme, themeKey: 'business', isPaid: true, installState: 'purchase_required'),
+    ]));
+    $composer = resolve(InstallPackageSetComposer::class);
+
+    expect($composer->installableThemeCandidates())->toHaveKeys(['default', 'blog'])
+        ->not->toHaveKey('business')
+        // A person can still name the paid theme with --theme when they hold its licence.
+        ->and($composer->themeCandidates())->toHaveKey('business')
+        ->and($composer->themePromptDefault($composer->installableThemeCandidates(), 'business'))->toBe('default');
+
+    GetPluginsAction::clearFake();
 });
