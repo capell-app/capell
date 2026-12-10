@@ -6,6 +6,7 @@ use Capell\Admin\Actions\AssignPermissionsToRole;
 use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\GrantCapellDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
+use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
@@ -17,12 +18,19 @@ use Filament\Facades\Filament;
 
 use function Pest\Laravel\get;
 
+use Spatie\Permission\Models\Permission;
+
 beforeEach(function (): void {
     // A fresh install: Capell's permissions and its default roles, and one site.
     EnsureCapellPermissionsAction::run();
     AssignPermissionsToRole::run(resources: ResourceEnum::cases(), pages: PageEnum::cases());
     GrantCapellDefaultRolePermissionsAction::run(PermissionSyncMode::Install);
     SeedDefaultRolesAction::run();
+    // The menus package's permissions, as when it is installed.
+    foreach (['ViewAny:Navigation', 'View:Navigation'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
     Site::factory()->createOne();
 });
 
@@ -56,6 +64,9 @@ it('shows an editor only the writing and publishing screens', function (): void 
         '' => [(string) __('capell-admin::navigation.group_dashboard')],
         'Website' => ['Pages', 'Media'],
     ]);
+
+    // Menus are site structure: a fresh install's editor role does not get them.
+    expect(ResolveDefaultRolePermissionsAction::run('editor', 'web'))->not->toContain('ViewAny:Navigation')->not->toContain('View:Navigation');
 
     // Site-wide figures are not reachable by address either.
     get(DashboardToolsPage::getUrl())->assertForbidden();

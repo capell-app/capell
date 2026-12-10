@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Editors no longer see Dashboard tools. It now needs `View:DashboardToolsPage`, which the upgrade gives to the admin role; grant it to any custom role that should keep the page.
 - The Users list shows one **More actions** menu on every row (it was missing on rows where nothing applied, and "Act as owner" moved the edit button), and the same menu is now on each person's own page. It adds **Email a sign-in link**, **Copy a sign-in link** and **Force a password reset**, and people who have signed in before are now emailed whenever their password changes.
 - Security no longer has its own menu item. Site health shows a Security section, with a button to the findings, when there are open findings, and only a small link to Security otherwise.
 - `php artisan list` now shows only the everyday Capell commands. The others are hidden and still run by name.

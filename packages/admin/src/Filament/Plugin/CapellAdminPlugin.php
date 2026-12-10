@@ -748,9 +748,13 @@ class CapellAdminPlugin implements Plugin
                 ->label(__('capell-admin::button.site_tools'))
                 ->icon(Heroicon::OutlinedWrenchScrewdriver)
                 ->alpineClickHandler("setTimeout(() => document.querySelector('[data-capell-tools-trigger]')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })), 50)")
-                // Only when the page has the Tools menu to open.
+                // Only while the Tools menu can open: the trigger is in the page and its wrapper is shown at this width
+                // (with only site rows to offer, the wrapper is hidden on large screens).
                 ->extraAttributes([
-                    'x-show' => "document.querySelector('[data-capell-tools-trigger]') !== null",
+                    'x-data' => "{ shown: false, check() { this.shown = document.querySelector('[data-capell-tools-trigger]')?.closest('[data-capell-tools]')?.offsetParent != null } }",
+                    'x-init' => 'check()',
+                    'x-on:resize.window' => 'check()',
+                    'x-show' => 'shown',
                 ]),
             'profile' => Action::make('profile')
                 ->label(fn (): string => (string) data_get(auth()->user(), 'name', __('capell-admin::generic.profile')))

@@ -36,8 +36,7 @@ class ResolveDefaultRolePermissionsAction
                 self::permission('create', 'PageUrl'),
                 self::permission('update', 'PageUrl'),
                 CapellPermission::RollbackPage->name(),
-                self::permission('view_any', 'Navigation'),
-                self::permission('view', 'Navigation'),
+                // Menus are site structure, so editors start without them.
                 self::permission('view_any', 'Media'),
                 self::permission('view', 'Media'),
                 self::permission('create', 'Media'),

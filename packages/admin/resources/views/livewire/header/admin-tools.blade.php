@@ -14,7 +14,10 @@
     $onlySiteRows = ! ($canViewTools || $showsApps || $headerMenuRows !== []);
 @endphp
 
-<div @class(['flex items-center', 'lg:hidden' => $onlySiteRows])>
+<div
+    @class(['flex items-center', 'lg:hidden' => $onlySiteRows])
+    data-capell-tools
+>
     {{-- Every admin user gets the apps grid and package entries; administrators also get the site tools. --}}
     @if (! $onlySiteRows || $siteRows->isNotEmpty())
         <x-filament::dropdown
