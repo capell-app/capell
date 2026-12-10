@@ -22,13 +22,18 @@ class ClearCachesAction
     /**
      * @pest-mutate-ignore
      *
-     * @var array<string, array{command: string, message: string, optional: bool}>
+     * An optional command that names a package runs only once that package is installed:
+     * a package that arrived as a Composer dependency registers its commands before its
+     * migrations have run, so its cache command would fail on its missing tables.
+     *
+     * @var array<string, array{command: string, message: string, optional: bool, package?: string}>
      */
     private const array CACHE_COMMANDS = [
         'page' => [
             'command' => 'capell:html-cache:clear',
             'message' => '✓ HTML cache cleared',
             'optional' => true,
+            'package' => 'capell-app/html-cache',
         ],
         'config' => [
             'command' => 'config:clear',
@@ -97,8 +102,9 @@ class ClearCachesAction
                 continue;
             }
 
-            if ($cacheCommand['optional'] && ! $this->commandExists($cacheCommand['command'])) {
-                $reporter->report(sprintf('Skipped %s; command is not available', $cacheCommand['command']));
+            $skipReason = $this->skipReason($cacheCommand);
+            if ($skipReason !== null) {
+                $reporter->report($skipReason);
 
                 continue;
             }
@@ -149,8 +155,9 @@ class ClearCachesAction
             return;
         }
 
-        if ($cacheCommand['optional'] && ! $this->commandExists($cacheCommand['command'])) {
-            $reporter->report(sprintf('Skipped %s; command is not available', $cacheCommand['command']));
+        $skipReason = $this->skipReason($cacheCommand);
+        if ($skipReason !== null) {
+            $reporter->report($skipReason);
 
             return;
         }
@@ -158,7 +165,26 @@ class ClearCachesAction
         $this->callCacheCommand($cacheCommand, $reporter);
     }
 
-    /** @param array{command: string, message: string, optional: bool} $cacheCommand */
+    /** @param array{command: string, message: string, optional: bool, package?: string} $cacheCommand */
+    private function skipReason(array $cacheCommand): ?string
+    {
+        if (! $cacheCommand['optional']) {
+            return null;
+        }
+
+        if (! $this->commandExists($cacheCommand['command'])) {
+            return sprintf('Skipped %s; command is not available', $cacheCommand['command']);
+        }
+
+        $package = $cacheCommand['package'] ?? null;
+        if ($package !== null && ! CapellCore::isPackageInstalled($package)) {
+            return sprintf('Skipped %s; %s is not installed', $cacheCommand['command'], $package);
+        }
+
+        return null;
+    }
+
+    /** @param array{command: string, message: string, optional: bool, package?: string} $cacheCommand */
     private function callCacheCommand(array $cacheCommand, ProgressReporter $reporter): void
     {
         try {
