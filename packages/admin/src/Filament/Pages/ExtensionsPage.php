@@ -47,6 +47,7 @@ use Filament\View\PanelsRenderHook;
 use Filament\Widgets\Widget;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Url;
 use Override;
 use UnitEnum;
@@ -58,7 +59,9 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     use HasTabs;
     use InteractsWithActions;
     use InteractsWithExtensionTableData;
-    use InteractsWithTable;
+    use InteractsWithTable {
+        resolveTableRecord as resolveListedTableRecord;
+    }
     use PreservesExtensionTablePosition;
 
     public const string MANAGE_PERMISSION = 'Manage:ExtensionsPage';
@@ -249,6 +252,29 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
             ->action(function (array $data, Action $action): void {
                 $this->saveManagementSurface($data, $action);
             });
+    }
+
+    /**
+     * An action can name an extension the open tab does not list, such as one installed a
+     * moment ago while Added is open, so look it up among every extension before giving up.
+     *
+     * @return Model|array<string, mixed>|null
+     */
+    protected function resolveTableRecord(?string $key): Model|array|null
+    {
+        $record = $this->resolveListedTableRecord($key);
+
+        if ($record !== null || $key === null) {
+            return $record;
+        }
+
+        foreach ($this->getExtensionsData() as $candidate) {
+            if ($this->getTableRecordKey($candidate) === $key) {
+                return $candidate;
+            }
+        }
+
+        return null;
     }
 
     /**
