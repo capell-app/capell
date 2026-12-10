@@ -381,9 +381,14 @@ class PagesTable implements TableConfigurator
             return __('capell-admin::generic.no_site_assigned_description');
         }
 
-        return self::isTableNarrowed($livewire)
-            ? __('capell-admin::generic.no_pages_found_description')
-            : __('capell-admin::generic.no_pages_description');
+        if (self::isTableNarrowed($livewire)) {
+            return __('capell-admin::generic.no_pages_found_description');
+        }
+
+        // Only someone who can create pages is pointed at New page.
+        return AdminSurfaceLookup::resource(ResourceEnum::Page)::canCreate()
+            ? __('capell-admin::generic.no_pages_description')
+            : __('capell-admin::generic.no_pages_description_read_only');
     }
 
     protected static function clearSearchAndFiltersAction(): Action
