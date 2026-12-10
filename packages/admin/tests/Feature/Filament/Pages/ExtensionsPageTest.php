@@ -2506,7 +2506,9 @@ it('shows an uninstalled extension without admin links and offers to install it'
     expect($html)->toContain(__('capell-admin::generic.extension_status_not_installed'))
         ->not->toContain('data-extension-details-links');
 
+    // The page opens on Added; an extension not yet added is under Available.
     Livewire::test(ExtensionsPage::class)
+        ->set('activeTab', 'uninstalled')
         ->mountTableAction('viewExtensionDetails', 'vendor/not-yet')
         ->assertMountedActionModalSee(__('capell-admin::button.install_extension'));
 });
