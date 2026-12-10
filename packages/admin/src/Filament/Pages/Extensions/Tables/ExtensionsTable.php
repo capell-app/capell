@@ -294,7 +294,7 @@ class ExtensionsTable implements TableConfigurator
 
     private static function activeTab(ExtensionTableDataSource $livewire): string
     {
-        return method_exists($livewire, 'activeExtensionTab') ? $livewire->activeExtensionTab() : 'installed';
+        return method_exists($livewire, 'activeExtensionTab') ? $livewire->activeExtensionTab() : 'all';
     }
 
     /**
