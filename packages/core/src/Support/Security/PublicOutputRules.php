@@ -19,7 +19,7 @@ final class PublicOutputRules
     public const string DOCS_URL = 'https://docs.capell.app/core/frontend/public-output-rules/';
 
     /** Echo of a record key: {{ $page->id }}, {!! $item->getKey() !!}, {{ $site->uuid }}. */
-    private const string RECORD_KEY_ECHO = '/(\{\{|\{!!)[^}]*->\s*(id|uuid|getKey\s*\(\s*\))\b[^}]*(\}\}|!!\})/';
+    private const string RECORD_KEY_ECHO = '/(\{\{|\{!!)[^}]*->\s*(?:(?:id|uuid)\b|getKey\s*\(\s*\))[^}]*(\}\}|!!\})/';
 
     /**
      * Literal fragments per rule. Matching is case-sensitive and on the raw view source.
