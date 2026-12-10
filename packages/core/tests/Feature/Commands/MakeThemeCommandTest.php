@@ -100,9 +100,40 @@ it('creates a project-local theme package scaffold', function (): void {
     ExtensionTestHarness::forPath($themeDirectory)
         ->assertManifestValid()
         ->assertThemeManifest('equidynamics')
-        ->assertThemeUsesSafeAssetUrls();
+        ->assertThemeUsesSafeAssetUrls()
+        ->assertPublicOutputRules();
 
     expect(AuditExtensionContractsAction::run($themeDirectory))->toBe([]);
+});
+
+it('gives a scaffolded theme a test that fails when its layout prints a page id', function (): void {
+    $packagesDirectory = sys_get_temp_dir() . '/capell-make-theme-' . bin2hex(random_bytes(6));
+    mkdir($packagesDirectory, 0755, true);
+
+    artisanCommand('capell:make-theme', [
+        'theme' => 'leaky',
+        '--package' => 'app/leaky-theme',
+        '--path' => $packagesDirectory,
+        '--local' => true,
+    ])->assertExitCode(Command::SUCCESS);
+
+    $themeDirectory = $packagesDirectory . '/leaky-theme';
+    $layout = $themeDirectory . '/resources/views/page.blade.php';
+    $original = (string) file_get_contents($layout);
+
+    expect((string) file_get_contents($themeDirectory . '/tests/Feature/ThemeContractTest.php'))
+        ->toContain('->assertPublicOutputRules();')
+        ->toContain('https://docs.capell.app/core/frontend/public-output-rules/');
+
+    file_put_contents($layout, $original . '<span>{{ $page->id }}</span>' . PHP_EOL);
+
+    expect(fn (): ExtensionTestHarness => ExtensionTestHarness::forPath($themeDirectory)->assertPublicOutputRules())
+        ->toThrow(AssertionError::class, 'record-details: resources/views/page.blade.php prints a record key: {{ $page->id }}');
+
+    file_put_contents($layout, $original);
+
+    ExtensionTestHarness::forPath($themeDirectory)->assertPublicOutputRules();
+    $this->addToAssertionCount(1);
 });
 
 it('supports the colon-namespaced theme generator alias', function (): void {

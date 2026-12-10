@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Contracts\Extenders\NewPageFormExtender;
 use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Data\Pages\PageTableStatusData;
 use Capell\Admin\Enums\CacheEnum;
@@ -34,12 +35,14 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Filament\Forms\Components\Field;
+use Filament\Forms\Components\TextInput;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -244,6 +247,61 @@ it('does not create a second page at an address that is already taken', function
         ->assertNotified(__('capell-admin::message.quick_create_page_failed'));
 
     expect(Page::query()->where('site_id', $site->id)->where('name', 'About')->count())->toBe(1);
+});
+
+it('lets an installed package add a New page choice and act on the created page', function (): void {
+    Blueprint::factory()->page()->default()->createOne();
+    Site::factory()->withTranslations()->createOne(['default' => true]);
+    Layout::factory()->default()->createOne();
+
+    app()->bind('test.new-page-extender', fn (): NewPageFormExtender => new class implements NewPageFormExtender
+    {
+        public function fields(): array
+        {
+            return [TextInput::make('test_extension_note')->label('Extension note')];
+        }
+
+        public function created(Page $page, array $data): void
+        {
+            $page->forceFill(['name' => $page->name . ' / ' . $data['test_extension_note']])->saveQuietly();
+        }
+    });
+    app()->tag(['test.new-page-extender'], NewPageFormExtender::TAG);
+
+    Livewire::test(ListPages::class)
+        ->mountAction('create')
+        ->assertFormFieldVisible('test_extension_note')
+        ->fillForm(['name' => 'Contact us', 'test_extension_note' => 'from extension'])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(Page::query()->pluck('name')->all())->toBe(['Contact us / from extension']);
+});
+
+it('creates no page when a New page extension fails', function (): void {
+    Blueprint::factory()->page()->default()->createOne();
+    Site::factory()->withTranslations()->createOne(['default' => true]);
+    Layout::factory()->default()->createOne();
+
+    app()->bind('test.failing-new-page-extender', fn (): NewPageFormExtender => new class implements NewPageFormExtender
+    {
+        public function fields(): array
+        {
+            return [];
+        }
+
+        public function created(Page $page, array $data): void
+        {
+            throw ValidationException::withMessages(['test' => 'That menu no longer exists.']);
+        }
+    });
+    app()->tag(['test.failing-new-page-extender'], NewPageFormExtender::TAG);
+
+    Livewire::test(ListPages::class)
+        ->callAction('create', ['name' => 'Rolled back'])
+        ->assertNotified(__('capell-admin::message.quick_create_page_failed'));
+
+    expect(Page::query()->where('name', 'Rolled back')->exists())->toBeFalse();
 });
 
 it('requires a name before creating a page', function (): void {

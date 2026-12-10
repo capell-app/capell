@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -29,10 +30,8 @@ use Override;
 /**
  * Central "Recently Deleted" view across the soft-deletable resources.
  *
- * Phase 4 closed the per-resource trash gap; this page is the cross-cutting
- * recovery surface. MVP covers Pages + Media (the two highest-traffic
- * soft-delete sources); Layouts/Blueprints/Sites can be added by extending
- * the collectGroups() method without touching the view.
+ * The one place to bring back deleted Pages, Media and Layouts. Blueprints
+ * and Sites are not listed here; Sites have their own restore on the Sites list.
  */
 class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
 {
@@ -63,6 +62,7 @@ class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
     {
         $this->resetPage(pageName: 'pagePage');
         $this->resetPage(pageName: 'mediaPage');
+        $this->resetPage(pageName: 'layoutPage');
     }
 
     #[Override]
@@ -76,6 +76,7 @@ class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
         $model = match ($resource) {
             'page' => SiteAccess::current()->query(Page::class)->onlyTrashed()->find($id),
             'media' => SiteAccess::current()->query(Media::class)->onlyTrashed()->find($id),
+            'layout' => SiteAccess::current()->query(Layout::class)->onlyTrashed()->find($id),
             default => null,
         };
 
@@ -121,6 +122,7 @@ class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
         $model = match ($resource) {
             'page' => SiteAccess::current()->query(Page::class)->onlyTrashed()->find($id),
             'media' => SiteAccess::current()->query(Media::class)->onlyTrashed()->find($id),
+            'layout' => SiteAccess::current()->query(Layout::class)->onlyTrashed()->find($id),
             default => null,
         };
 
@@ -172,7 +174,7 @@ class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
         $pageResource = AdminSurfaceLookup::resource(ResourceEnum::Page);
         $mediaResource = AdminSurfaceLookup::resource(ResourceEnum::Media);
 
-        return [
+        $groups = [
             [
                 'label' => (string) __('capell-admin::generic.pages'),
                 'icon' => 'heroicon-o-document-text',
@@ -190,5 +192,21 @@ class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
                 'url' => $mediaResource::canViewAny() ? $mediaResource::getUrl('index', ['filters' => ['trashed' => ['value' => '0']]]) : null,
             ],
         ];
+
+        // Layouts are listed only to people who can see layouts at all.
+        if (Gate::allows('viewAny', Layout::class)) {
+            $layouts = ListRecentlyDeletedRecordsAction::run('layout', $this->search, $this->getPage('layoutPage'));
+
+            $groups[] = [
+                'label' => (string) __('capell-admin::generic.layouts'),
+                'icon' => 'heroicon-o-rectangle-group',
+                'resource' => 'layout',
+                'items' => new Collection($layouts->items()),
+                'pagination' => $layouts,
+                'url' => null,
+            ];
+        }
+
+        return $groups;
     }
 }

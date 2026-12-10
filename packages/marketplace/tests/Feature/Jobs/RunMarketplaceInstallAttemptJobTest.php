@@ -19,6 +19,8 @@ use Capell\Core\Tests\Support\Fixtures\Autoload\LifecycleRecorderAction;
 use Capell\Marketplace\Actions\CancelMarketplaceInstallAttemptAction;
 use Capell\Marketplace\Actions\FindStuckMarketplaceInstallOperationsAction;
 use Capell\Marketplace\Actions\NotifyMarketplaceInstallCompletedAction;
+use Capell\Marketplace\Actions\NotifyMarketplaceUninstallCompletedAction;
+use Capell\Marketplace\Actions\NotifyMarketplaceUpdateCompletedAction;
 use Capell\Marketplace\Actions\PropagateMarketplaceRuntimeStateAction;
 use Capell\Marketplace\Actions\QueryMarketplaceInstallProgressAction;
 use Capell\Marketplace\Actions\RecordThemeInstallIntentAction;
@@ -47,13 +49,16 @@ use Capell\Marketplace\Tests\Support\ThrowingMarketplaceLifecycleAction;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\BroadcastNotification;
+use Filament\Notifications\DatabaseNotification;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\PackageManifest;
 use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/InstallFilesystemLock.php';
@@ -324,6 +329,32 @@ it('broadcasts a replacement notification when an install completes', function (
             && ($notification->data['actions'][0]['label'] ?? null) === (string) __('capell-marketplace::marketplace.install.installed_action'),
     );
 });
+
+it('keeps a finished install, update or uninstall in the notification list, because it runs in a queued job', function (string $action): void {
+    // A queued job has no page to show a toast on, and without a broadcaster the
+    // broadcast reaches nobody: the notification list is the only way to tell the person.
+    if (! Schema::hasTable('notifications')) {
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    Notification::fake();
+    $admin = test()->createUserWithRole('super_admin');
+
+    $action::run(marketplaceOperationAttempt(['user_id' => (string) $admin->getKey()]));
+
+    Notification::assertSentTo($admin, DatabaseNotification::class);
+})->with([
+    'install' => [NotifyMarketplaceInstallCompletedAction::class],
+    'update' => [NotifyMarketplaceUpdateCompletedAction::class],
+    'uninstall' => [NotifyMarketplaceUninstallCompletedAction::class],
+]);
 
 it('runs marketplace package lifecycle actions without requiring legacy command registration', function (): void {
     Notification::fake();
