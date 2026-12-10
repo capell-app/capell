@@ -34,10 +34,10 @@ use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
-use Capell\Admin\Http\Middleware\RedirectToInstallerWhenCapellIsNotInstalled;
 use Capell\Admin\Http\Middleware\RequireTemporaryPasswordChange;
 use Capell\Admin\Http\Middleware\RunOnCapellScreens;
 use Capell\Admin\Http\Middleware\SetAdminLocale;
+use Capell\Admin\Http\Middleware\ShowInstallCommandWhenCapellIsNotInstalled;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Embedded\CapellScreen;
@@ -128,7 +128,7 @@ class CapellAdminPlugin implements Plugin
     public static function authMiddleware(): array
     {
         return [
-            RedirectToInstallerWhenCapellIsNotInstalled::class,
+            ShowInstallCommandWhenCapellIsNotInstalled::class,
             EnforceLockdownAdminAccess::class,
             SetAdminLocale::class,
             ProfileAdminRequest::class,

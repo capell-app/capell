@@ -128,11 +128,11 @@ it('ignores requirements on packages outside the foundation and siblings that we
     $root = siblingFloorScratchRoot([
         'packages/core/composer.json' => siblingFloorManifest('core', []),
         'packages/core/src/Support/NewSupport.php' => '<?php',
-        'packages/installer/composer.json' => siblingFloorManifest('installer', [
+        'packages/example/composer.json' => siblingFloorManifest('example', [
             'capell-app/core' => '^1.0',
             'laravel/framework' => '^13.0',
         ]),
-        'packages/installer/src/Installer.php' => "<?php\n\nuse Capell\\Core\\Support\\NewSupport;\n",
+        'packages/example/src/Example.php' => "<?php\n\nuse Capell\\Core\\Support\\NewSupport;\n",
     ]);
 
     try {

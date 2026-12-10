@@ -10,7 +10,6 @@ use Capell\Core\Support\Plugins\PluginPackagesFetcher;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Capell\Core\Tests\CoreTestCase;
 use Capell\Frontend\Tests\FrontendTestCase;
-use Capell\Installer\Tests\InstallerTestCase;
 use Capell\Marketplace\Actions\EvaluateMarketplaceEnvironmentReadinessAction;
 use Capell\Marketplace\Data\MarketplaceEnvironmentReadinessData;
 use Capell\Marketplace\Data\MarketplaceReadinessCheckData;
@@ -46,12 +45,6 @@ pest()->extend(PackagesTestCase::class)->in('BladeCoverage', 'Browser', 'Feature
 pest()->extend(CoreTestCase::class)->group('core')->in('../packages/core/tests');
 pest()->extend(AdminTestCase::class)->group('admin')->in('../packages/admin/tests');
 pest()->extend(FrontendTestCase::class)->group('frontend')->in('../packages/frontend/tests');
-pest()->group('installer')->in('../packages/installer/tests');
-pest()->extend(InstallerTestCase::class)->in(
-    '../packages/installer/tests/Browser',
-    '../packages/installer/tests/Feature',
-    '../packages/installer/tests/Unit',
-);
 pest()->extend(MarketplaceTestCase::class)->group('marketplace')->in('../packages/marketplace/tests');
 pest()->group('database-portability')->in(
     '../packages/core/tests/Feature/Database/DatabasePortabilityEnvironmentTest.php',

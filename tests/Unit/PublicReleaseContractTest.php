@@ -6,7 +6,6 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Extensions\CapellExtensionApi;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use Capell\Installer\Providers\InstallerServiceProvider;
 use Capell\Marketplace\Providers\MarketplaceServiceProvider;
 use Capell\Tests\Support\CommandFixture;
 use Capell\Tests\Support\ScriptFixture;
@@ -27,7 +26,7 @@ it('defines the public v1 split package release contract', function (): void {
     );
 
     expect(array_column($splitPackages, 'name'))->toBe([
-        'capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/installer', 'capell-app/marketplace',
+        'capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace',
     ]);
 
     foreach ($splitPackages as $definition) {
@@ -81,7 +80,7 @@ it('defines the public v1 split package release contract', function (): void {
         ->and($marketplaceManifest['require']['capell-app/admin'])->toMatch($v1SiblingFloor)
         ->and($marketplaceManifest['require']['capell-app/core'])->toMatch($v1SiblingFloor);
 
-    foreach (['admin', 'frontend', 'installer'] as $foundationPackage) {
+    foreach (['admin', 'frontend'] as $foundationPackage) {
         $manifest = json_decode(
             file_get_contents($root . '/packages/' . $foundationPackage . '/composer.json'),
             true,
@@ -107,8 +106,7 @@ it('defines the public v1 split package release contract', function (): void {
 
     expect($descriptions->get('capell-app/core'))->toBe('Laravel CMS content, publishing, extension, install, and upgrade foundations for Capell.')
         ->and($descriptions->get('capell-app/admin'))->toBe('Filament administration, page editing, recovery, settings, and operations for Capell CMS.')
-        ->and($descriptions->get('capell-app/frontend'))->toBe('Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS.')
-        ->and($descriptions->get('capell-app/installer'))->toBe('Guided browser and CLI installation for Capell CMS on Laravel.');
+        ->and($descriptions->get('capell-app/frontend'))->toBe('Public routing, rendering, themes, assets, and cache-safe delivery for Capell CMS.');
 
     $frontendCapellManifest = json_decode(
         file_get_contents($root . '/packages/frontend/capell.json'),
@@ -142,7 +140,7 @@ it('gates publication on the approved plan and runs the reusable smoke after pub
     $steps = array_column($workflow['jobs']['publish']['steps'], null, 'name');
     expect($steps['Create split repository token']['with'])->toMatchArray([
         'permission-contents' => 'write', 'permission-workflows' => 'write',
-        'repositories' => 'admin,core,frontend,installer,marketplace',
+        'repositories' => 'admin,core,frontend,marketplace',
     ]);
     /** @var array<string, mixed> $smoke */
     $smoke = Yaml::parseFile($root . '/.github/workflows/public-release-smoke.yml');
@@ -299,7 +297,6 @@ it('reads public Packagist package slugs from the Packagist catalogue', function
             'core',
             'admin',
             'frontend',
-            'installer',
             'marketplace',
             'block-library',
             'filament-peek',
@@ -315,7 +312,6 @@ it('reads public Packagist package slugs from the Packagist catalogue', function
         ->and($result)->toContain('Create capell-app/core')
         ->toContain('Create capell-app/admin')
         ->toContain('Create capell-app/frontend')
-        ->toContain('Create capell-app/installer')
         ->toContain('Create capell-app/marketplace')
         ->toContain('Create capell-app/capell')
         ->toContain('Create capell-app/block-library')
@@ -349,21 +345,18 @@ it('defines the MIT root package as the aggregate of the public foundation', fun
             'capell-app/admin' => 'self.version',
             'capell-app/core' => 'self.version',
             'capell-app/frontend' => 'self.version',
-            'capell-app/installer' => 'self.version',
             'capell-app/marketplace' => 'self.version',
         ])
         ->and($manifest['autoload']['psr-4'])->toHaveKeys([
             'Capell\\Admin\\',
             'Capell\\Core\\',
             'Capell\\Frontend\\',
-            'Capell\\Installer\\',
             'Capell\\Marketplace\\',
         ])
         ->and($manifest['extra']['laravel']['providers'])->toContain(
             CapellServiceProvider::class,
             AdminServiceProvider::class,
             FrontendServiceProvider::class,
-            InstallerServiceProvider::class,
             MarketplaceServiceProvider::class,
         );
 });
@@ -373,7 +366,7 @@ it('documents the verified dual installation paths without exposing a real crede
     $readme = file_get_contents($root . '/README.md');
     $installGuide = file_get_contents($root . '/docs/getting-started/install.md');
 
-    expect($readme)->toContain('composer require capell-app/installer')
+    expect($readme)->toContain('composer require capell-app/core')
         ->toContain('short-lived credential')
         ->toContain('docs/getting-started/install.md#paid-package-access')
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/')
@@ -435,7 +428,7 @@ it('keeps free CMS AI claims separate from optional delivery packages', function
 
 it('includes the MIT licence in every foundation split', function (): void {
     $root = dirname(__DIR__, 2);
-    $foundationPackages = ['core', 'admin', 'frontend', 'installer', 'marketplace'];
+    $foundationPackages = ['core', 'admin', 'frontend', 'marketplace'];
 
     foreach ($foundationPackages as $package) {
         $packageRoot = $root . '/packages/' . $package;
@@ -455,7 +448,7 @@ it('includes the MIT licence in every foundation split', function (): void {
 it('keeps split package readmes standalone', function (): void {
     $root = dirname(__DIR__, 2);
 
-    foreach (['admin', 'core', 'frontend', 'installer', 'marketplace'] as $package) {
+    foreach (['admin', 'core', 'frontend', 'marketplace'] as $package) {
         $readme = file_get_contents($root . '/packages/' . $package . '/README.md');
         $releaseBadge = '[![Latest Release](https://img.shields.io/github/v/release/capell-app/' . $package
             . '?style=flat-square&label=release)](https://github.com/capell-app/' . $package . '/releases/latest)';
