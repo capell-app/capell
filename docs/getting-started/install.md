@@ -39,6 +39,7 @@ Set `APP_URL=http://localhost:8000`, `DB_CONNECTION=sqlite` and `QUEUE_CONNECTIO
 ```bash
 composer require capell-app/installer
 php artisan capell:install --demo --package-mode=all --theme=default --url=http://localhost:8000 --update-app-url
+php artisan capell:frontend-after-install --apply --no-interaction
 php artisan serve
 ```
 

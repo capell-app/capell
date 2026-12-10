@@ -2,7 +2,7 @@
 
 These recipes cover two different jobs:
 
-- the SQLite recipe is a disposable, writable evaluation environment that follows the public quickstart;
+- the SQLite recipe is a disposable, writable evaluation environment that follows the public demo install;
 - the production-shaped recipe builds immutable PHP-FPM and Nginx images, then runs the web process, queue worker, scheduler, and MySQL separately.
 
 Both start from a Laravel application. Create one as in [Try the demo](../getting-started/install.md#try-the-demo), then add the files below at the application root. Do not put `capell:install`, Composer, migrations, or asset compilation in a container entrypoint: more than one replica may start it, and a restart must not mutate a release.
@@ -376,7 +376,6 @@ The example publishes Nginx only on loopback port `8080`; the external proxy sho
 
 ## Related guides
 
-- [Install](../getting-started/install.md)
 - [Install guide](../getting-started/install.md)
 - [Going live](../operations/going-live.md)
 - [Web server configuration](../operations/web-server.md)
