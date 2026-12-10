@@ -188,7 +188,7 @@ docker compose -f compose.sqlite.yaml run --rm app php artisan capell:install \
   --no-interaction
 ```
 
-`--packages=all` installs every registered Capell package. To install only some, pass their names instead, for example `--packages=capell-app/admin,capell-app/frontend`.
+`--packages=all` installs every catalogue-visible Capell package. To install only some, pass their names instead, for example `--packages=capell-app/admin,capell-app/frontend`.
 
 Start the app and prove the install rather than treating a running container as success:
 

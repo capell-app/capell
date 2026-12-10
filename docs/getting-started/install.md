@@ -153,7 +153,7 @@ database reset in this flow.
 For the smallest working site, pass
 `--packages=capell-app/admin,capell-app/frontend --theme=foundation`. It installs Core,
 Admin, Frontend and the Foundation theme only. Pass `--packages=all` to install every
-registered Capell package. Pass `--site-name=...` to answer the site name without a prompt. The detailed `--customise` questionnaire and the
+catalogue-visible Capell package. Pass `--site-name=...` to answer the site name without a prompt. The detailed `--customise` questionnaire and the
 browser installer ask for the site name as well, defaulting to `APP_NAME`.
 
 To skip the "What are you building?" question, pass `--preset=<name>`. A preset is one of
@@ -401,7 +401,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 | `--plan`                       | Print the resolved install plan without changing the application  |
 | `--demo`                       | Seed the verified evaluation content                              |
 | `--packages=...`               | Select installed Capell package names explicitly                  |
-| `--packages=all`               | Install every registered Capell package                           |
+| `--packages=all`               | Install every catalogue-visible Capell package                    |
 | `--theme=default`              | Use the verified default theme                                    |
 | `--theme=none`                 | Install without activating a theme                                |
 | `--url=https://...`            | Set the site URL without a prompt                                 |
