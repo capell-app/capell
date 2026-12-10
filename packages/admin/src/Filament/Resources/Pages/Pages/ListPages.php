@@ -153,7 +153,8 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
     #[Override]
     protected function getActions(): array
     {
-        $canCreate = static::getResource()::canCreate();
+        // An account with no assigned site has nowhere to put a new page.
+        $canCreate = static::getResource()::canCreate() && SiteAccess::current()->allowedSiteIds() !== [];
 
         // New page is the one primary action; Import and whatever packages contribute (Sitemap,
         // Create with AI) sit behind the More actions menu.

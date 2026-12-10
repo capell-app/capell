@@ -54,14 +54,17 @@ it('treats a filter away from its default as a narrowed table', function (): voi
 
 it('says why the list is empty when the account has no site assigned', function (): void {
     // Catches: an editor with no site seeing "No pages yet" and a prompt to create the first page.
-    Permission::findOrCreate('ViewAny:Page', 'web');
-    Permission::findOrCreate('View:Page', 'web');
+    foreach (['ViewAny:Page', 'View:Page', 'Create:Page'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
     Site::factory()->createOne();
 
-    $this->actingAs($this->createUserWithPermission(['ViewAny:Page', 'View:Page']));
+    $this->actingAs($this->createUserWithPermission(['ViewAny:Page', 'View:Page', 'Create:Page']));
 
     Livewire::test(ListPages::class)
         ->assertSuccessful()
+        ->assertActionHidden('create')
         ->assertSee(__('capell-admin::generic.no_site_assigned'))
         ->assertSee(__('capell-admin::generic.no_site_assigned_description'))
         ->assertDontSee(__('capell-admin::generic.no_pages_yet'));
