@@ -11,7 +11,6 @@ use Capell\Core\Actions\Install\RunInstallAction;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
-use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Enums\PackageRole;
 use Capell\Core\Enums\PackageScopeEnum;
 use Capell\Core\Enums\PackageTypeEnum;
@@ -27,7 +26,6 @@ use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
-use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
@@ -55,6 +53,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\BufferedOutput;
 
@@ -1199,7 +1198,6 @@ it('keeps both review tables the same width when the database path is longer tha
     try {
         Artisan::call('capell:install', [
             '--plan' => true,
-            '--package-mode' => 'custom',
             '--packages' => 'capell-app/core',
             '--url' => 'https://example.test',
             '--name' => 'CI Admin',
@@ -1465,7 +1463,7 @@ it('does not opt a fresh install into the known-credentials demo path when the s
         ->and($fake->capturedInput->newUser?->email)->toBe('fresh@example.test');
 });
 
-it('does not ask what is being built for unattended or recommendation-driven installs', function (array $arguments): void {
+it('does not ask what is being built for unattended installs', function (array $arguments): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace']);
     configureInstallSuiteForTest();
     createTestUser();
@@ -1490,7 +1488,6 @@ it('does not ask what is being built for unattended or recommendation-driven ins
     $command->doesntExpectOutputToContain('What are you building?')->assertExitCode(Command::SUCCESS);
 })->with([
     'unattended' => [['--no-interaction' => true, '--no-frontend-build' => true, '--theme' => 'foundation']],
-    'a named recommendation' => [['--recommendation' => 'site', '--theme' => 'foundation']],
 ]);
 
 it('falls back to the plain package checklist when the user will choose their own packages', function (): void {
@@ -1581,7 +1578,6 @@ it('allows custom package selection to install no packages', function (): void {
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
-        '--package-mode' => 'custom',
         '--packages' => '',
         '--url' => 'https://example.test',
         '--user' => 'test@example.com',
@@ -1876,7 +1872,7 @@ it('keeps theme packages out of the interactive package checklist', function ():
         );
 });
 
-it('selects every registered package when --all-packages is given', function (): void {
+it('selects every registered package when --packages=all is given', function (): void {
     setupInstallTest([
         'capell-app/admin',
         'capell-app/frontend',
@@ -1891,7 +1887,7 @@ it('selects every registered package when --all-packages is given', function ():
     ]);
 
     artisanCommand('capell:install', [
-        '--all-packages' => true,
+        '--packages' => 'all',
         '--url' => 'https://example.test',
         '--user' => 'test@example.com',
         '--clear-cache' => true,
@@ -2781,7 +2777,7 @@ it('can orchestrate the fresh demo shortcut for every package without post-insta
     artisanCommand('capell:install', [
         '--fresh' => true,
         '--demo' => true,
-        '--package-mode' => 'all',
+        '--packages' => 'all',
     ])
         ->expectsOutput('You are about to install Capell with a fresh database refresh and demo content.')
         ->expectsConfirmation('Warning: this will delete all your data. Are you sure?', 'yes')
@@ -3278,43 +3274,6 @@ it('lets interactive installs choose no starter theme', function (): void {
     expect($fake->capturedInput->selectedThemeKey)->toBeNull();
 });
 
-it('uses install profile defaults when explicit install options are omitted', function (): void {
-    setupInstallTest(['test', 'app/equidynamics-theme']);
-    CapellCore::getPackage('app/equidynamics-theme')->type = PackageTypeEnum::Theme;
-    CapellCore::getPackage('app/equidynamics-theme')->themeKey = 'equidynamics';
-    config([
-        'capell.install_profiles' => [
-            'equidynamics' => [
-                'packages' => ['test'],
-                'theme' => 'equidynamics',
-                'demo' => true,
-                'languages' => ['en'],
-                'sites' => ['Equidynamics'],
-            ],
-        ],
-    ]);
-
-    createTestUser();
-    $fake = bindFakeRunInstallAction();
-
-    artisanCommand('capell:install', [
-        '--profile' => 'equidynamics',
-        '--url' => 'https://equidynamics.test',
-        '--user' => 'test@example.com',
-        '--clear-cache' => true,
-    ])
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
-        ->assertExitCode(Command::SUCCESS);
-
-    expect($fake->capturedInput->packages)->toContain('test', 'app/equidynamics-theme')
-        ->and($fake->capturedInput->selectedThemeKey)->toBe('equidynamics')
-        ->and($fake->capturedInput->demoContent)->toBeTrue()
-        ->and($fake->capturedInput->demoLanguages)->toBe(['en'])
-        ->and($fake->capturedInput->demoSites)->toBe(['Equidynamics']);
-});
-
 it('refuses the production fresh demo shortcut before executing installation', function (): void {
     app()->instance('env', 'production');
     $spy = RunInstallAction::spy();
@@ -3630,7 +3589,7 @@ it('still ends with a sign-in link after the reviewed settings are edited', func
     $fake = bindFakeRunInstallAction();
     $signIn = bindInstallCommandSignInLink();
     registerInstalledAdminSignInLinkCommand();
-    $reviewChoices = ['install' => 'Install with these settings', 'site' => 'Change the site address', 'packages' => 'Choose packages and theme', 'administrator' => 'Change the administrator', 'customise' => 'Customise settings', 'app-url' => 'Change whether APP_URL is updated', 'profile' => 'Save these settings as a reusable profile', 'cancel' => 'Cancel'];
+    $reviewChoices = ['install' => 'Install with these settings', 'site' => 'Change the site address', 'packages' => 'Choose packages and theme', 'administrator' => 'Change the administrator', 'customise' => 'Customise settings', 'app-url' => 'Change whether APP_URL is updated', 'cancel' => 'Cancel'];
 
     artisanCommand('capell:install', [
         '--customise' => true,
@@ -3691,80 +3650,34 @@ it('installs nothing when the single confirmation is declined', function (): voi
         ->and($build->calls)->toBe(0);
 });
 
-it('lists about eight everyday options in help and marks the rest advanced or deprecated', function (): void {
+it('lists about eight everyday options in help and marks the rest advanced', function (): void {
     $options = resolve(Kernel::class)->all()['capell:install']->getDefinition()->getOptions();
     $everyday = array_keys(array_filter(
         $options,
-        static fn (InputOption $option): bool => ! str_starts_with($option->getDescription(), 'Advanced:') && ! str_starts_with($option->getDescription(), 'Deprecated:'),
+        static fn (InputOption $option): bool => ! str_starts_with($option->getDescription(), 'Advanced:'),
     ));
 
     expect($everyday)->toEqualCanonicalizing(['preset', 'site-name', 'email', 'demo', 'packages', 'plan', 'customise', 'fresh'])
         ->and(array_slice(array_keys($options), 0, count($everyday)))->toEqualCanonicalizing($everyday);
 });
 
-it('keeps a deprecated selection option working and names its replacement', function (string $option, mixed $value, string $replacement): void {
+it('rejects the removed package selection options', function (string $option, mixed $value): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     $fake = bindFakeRunInstallAction();
-    bindInstallCommandFrontendBuild();
-    $existing = createTestUser();
 
-    artisanCommand('capell:install', [$option => $value, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
-        ->expectsOutputToContain($option . ' is deprecated. Use ' . $replacement . ' instead.')
-        ->assertSuccessful();
+    expect(fn (): int => Artisan::call('capell:install', [$option => $value, '--no-interaction' => true]))
+        ->toThrow(InvalidOptionException::class, sprintf('The "%s" option does not exist.', $option));
 
-    expect($fake->callCount)->toBe(1);
+    expect($fake->callCount)->toBe(0);
 })->with([
-    'all packages' => ['--all-packages', true, '--packages'],
-    'package mode' => ['--package-mode', 'all', '--packages'],
-    'minimal' => ['--minimal', true, '--packages=capell-app/admin,capell-app/frontend'],
+    'minimal' => ['--minimal', true],
+    'profile' => ['--profile', 'agency'],
+    'recommendation' => ['--recommendation', 'site'],
+    'recommendation action' => ['--recommendation-action', 'skip'],
+    'package mode' => ['--package-mode', 'all'],
+    'all packages' => ['--all-packages', true],
+    'save profile' => ['--save-profile', 'agency'],
 ]);
-
-it('installs only Core, Admin, Frontend and the default theme with --minimal and asks just the site questions', function (): void {
-    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace'], foundationThemeAvailable: true);
-    configureInstallSuiteForTest(demo: true);
-    $fake = bindFakeRunInstallAction();
-    $build = bindInstallCommandFrontendBuild();
-    $existing = createTestUser();
-
-    config()->set('app.url', 'https://hartley.test');
-
-    artisanCommand('capell:install', ['--minimal' => true, '--user' => $existing->email])
-        ->expectsQuestion('What is the site called?', 'Hartley Dental')
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->doesntExpectOutputToContain('What are you building?')
-        ->doesntExpectOutputToContain('sample content')
-        ->assertSuccessful();
-
-    expect($fake->capturedInput->packages)->toEqualCanonicalizing(['capell-app/admin', 'capell-app/frontend', 'capell-app/theme-foundation'])
-        ->and($fake->capturedInput->extraPackages)->toBe([])
-        ->and($fake->capturedInput->demoContent)->toBeFalse()
-        ->and($fake->capturedInput->selectedThemeKey)->toBe(ThemePackageCandidates::FOUNDATION_KEY)
-        ->and($fake->capturedInput->installWelcomeRoute)->toBeFalse()
-        ->and($fake->capturedInput->installDeveloperTooling)->toBeFalse()
-        ->and($fake->capturedInput->siteName)->toBe('Hartley Dental')
-        ->and($fake->capturedInput->guidedSetupTrack)->toBe(GuidedSetupTrack::Developer)
-        ->and($build->calls)->toBe(1);
-});
-
-it('completes --minimal without a single question when every answer is supplied', function (): void {
-    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace'], foundationThemeAvailable: true);
-    $fake = bindFakeRunInstallAction();
-    $build = bindInstallCommandFrontendBuild();
-    $existing = createTestUser();
-
-    artisanCommand('capell:install', [
-        '--minimal' => true,
-        '--url' => 'https://hartley.test',
-        '--user' => $existing->email,
-        '--site-name' => 'Hartley Dental',
-        '--no-interaction' => true,
-    ])->assertSuccessful();
-
-    expect($fake->capturedInput->packages)->toEqualCanonicalizing(['capell-app/admin', 'capell-app/frontend', 'capell-app/theme-foundation'])
-        ->and($fake->capturedInput->siteName)->toBe('Hartley Dental')
-        ->and($fake->capturedInput->demoContent)->toBeFalse()
-        ->and($build->calls)->toBe(1);
-});
 
 it('skips the frontend build when --no-frontend-build is passed and leaves the build tip in the handoff', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
@@ -3775,7 +3688,7 @@ it('skips the frontend build when --no-frontend-build is passed and leaves the b
 
     try {
         artisanCommand('capell:install', [
-            '--minimal' => true,
+            '--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation',
             '--url' => 'https://hartley.test',
             '--user' => $existing->email,
             '--no-frontend-build' => true,
@@ -3793,48 +3706,17 @@ it('skips the frontend build when --no-frontend-build is passed and leaves the b
     }
 });
 
-it('keeps --minimal free of tooling, homepage and installer prompts when another option leaves the default flow', function (): void {
-    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
-    $fake = bindFakeRunInstallAction();
-    bindInstallCommandFrontendBuild();
-    $existing = createTestUser();
-
-    artisanCommand('capell:install', ['--minimal' => true, '--seed' => true, '--url' => 'https://hartley.test', '--user' => $existing->email, '--site-name' => 'Hartley Dental'])
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->assertSuccessful();
-
-    expect($fake->capturedInput->installDeveloperTooling)->toBeFalse()
-        ->and($fake->capturedInput->installWelcomeRoute)->toBeFalse();
-});
-
 it('does not build the frontend when --no-frontend-build overrides --build-assets', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     bindFakeRunInstallAction();
     $build = bindInstallCommandFrontendBuild();
     $existing = createTestUser();
 
-    artisanCommand('capell:install', ['--minimal' => true, '--build-assets' => true, '--no-frontend-build' => true, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
+    artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation', '--build-assets' => true, '--no-frontend-build' => true, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
         ->assertSuccessful();
 
     expect($build->calls)->toBe(0);
 });
-
-it('refuses --minimal combined with options that choose packages, content or tooling', function (string $option, mixed $value): void {
-    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
-    $fake = bindFakeRunInstallAction();
-
-    artisanCommand('capell:install', ['--minimal' => true, $option => $value, '--no-interaction' => true])
-        ->expectsOutputToContain($option)
-        ->assertFailed();
-
-    expect($fake->callCount)->toBe(0);
-})->with([
-    'packages' => ['--packages', 'capell-app/admin'],
-    'all packages' => ['--all-packages', true],
-    'demo' => ['--demo', true],
-    'customise' => ['--customise', true],
-    'developer tooling' => ['--developer-tooling', true],
-]);
 
 function configureInstallPresetsForTest(): void
 {
@@ -3914,7 +3796,6 @@ it('lets explicit packages override the preset package set but keeps the preset 
 
     artisanCommand('capell:install', [
         '--preset' => 'site',
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/frontend',
         '--url' => 'https://hartley.test',
         '--user' => $existing->email,
@@ -3928,29 +3809,13 @@ it('lets explicit packages override the preset package set but keeps the preset 
         ->and($fake->capturedInput->presetKey)->toBe('site');
 });
 
-it('refuses --preset combined with options that already choose the packages', function (string $option, mixed $value): void {
-    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
-    configureInstallPresetsForTest();
-    $fake = bindFakeRunInstallAction();
-
-    artisanCommand('capell:install', ['--preset' => 'site', $option => $value, '--no-interaction' => true])
-        ->expectsOutputToContain($option)
-        ->assertFailed();
-
-    expect($fake->callCount)->toBe(0);
-})->with([
-    'minimal' => ['--minimal', true],
-    'recommendation' => ['--recommendation', 'site'],
-    'recommendation action' => ['--recommendation-action', 'skip'],
-]);
-
 it('carries --publish into the install input only when it is passed', function (bool $publish): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     $fake = bindFakeRunInstallAction();
     bindInstallCommandFrontendBuild();
     $existing = createTestUser();
 
-    artisanCommand('capell:install', ['--minimal' => true, ...($publish ? ['--publish' => true] : []), '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
+    artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation', ...($publish ? ['--publish' => true] : []), '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
         ->assertSuccessful();
 
     expect($fake->capturedInput->publish)->toBe($publish);
@@ -3966,7 +3831,7 @@ it('refuses --publish for a private site spec, whose first page is held back', f
     $output = new BufferedOutput;
 
     try {
-        $exit = Artisan::call('capell:install', ['--minimal' => true, '--publish' => true, '--spec' => $spec, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true], $output);
+        $exit = Artisan::call('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation', '--publish' => true, '--spec' => $spec, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true], $output);
     } finally {
         unlink($spec);
     }
@@ -3987,7 +3852,7 @@ it("refuses --publish on an installation that already exists, so editors' drafts
     InstallRunState::completeInitialInstallation();
     $output = new BufferedOutput;
 
-    $exit = Artisan::call('capell:install', ['--minimal' => true, '--publish' => true, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true], $output);
+    $exit = Artisan::call('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation', '--publish' => true, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true], $output);
 
     expect($exit)->toBe(Command::FAILURE)
         ->and($output->fetch())->toContain('only applies to a first install')
@@ -4009,7 +3874,7 @@ it('accepts --publish with a public site spec', function (): void {
     ], JSON_THROW_ON_ERROR));
 
     try {
-        artisanCommand('capell:install', ['--minimal' => true, '--publish' => true, '--spec' => $spec, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
+        artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation', '--publish' => true, '--spec' => $spec, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
             ->assertSuccessful();
     } finally {
         unlink($spec);
@@ -4026,40 +3891,36 @@ it('reports a frontend build failure without claiming a completed handoff', func
     $existing = createTestUser();
     registerInstallTestFrontendCommand(1);
 
-    artisanCommand('capell:install', ['--minimal' => true, '--url' => 'https://example.test', '--user' => $existing->email, '--no-interaction' => true])
+    artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--theme' => 'foundation', '--url' => 'https://example.test', '--user' => $existing->email, '--no-interaction' => true])
         ->expectsOutputToContain('Retry only frontend preparation and assets')
         ->assertFailed();
 });
 
-it('keeps APP_URL and profile exports untouched when Composer preflight refuses a download', function (): void {
+it('keeps APP_URL untouched when Composer preflight refuses a download', function (): void {
     setupInstallTest();
     $fake = bindFakeRunInstallAction();
     $existing = createTestUser();
-    config(['capell.install_profiles' => ['owned-preflight-input' => ['packages' => ['test', 'vendor/missing']]]]);
     $envBefore = is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null;
-    $profileBefore = is_file(base_path('capell-install-profiles.json')) ? file_get_contents(base_path('capell-install-profiles.json')) : null;
     bindInstallCommandPreflightProcessFactory(
         successful: false,
         output: '',
         errorOutput: 'Owned Composer preflight refusal.',
-        packages: ['vendor/missing'],
+        packages: ['capell-app/marketplace'],
     );
     artisanCommand('capell:install', [
-        '--profile' => 'owned-preflight-input',
+        '--packages' => 'test,capell-app/marketplace',
         '--production' => true,
         '--theme' => 'none',
         '--url' => 'https://owned-preflight.test:8443/blog',
         '--user' => $existing->email,
         '--update-app-url' => true,
-        '--save-profile' => 'owned-preflight-export',
         '--no-interaction' => true,
     ])
         ->expectsOutputToContain('Owned Composer preflight refusal.')
         ->assertFailed();
 
     expect($fake->callCount)->toBe(0)
-        ->and(is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null)->toBe($envBefore)
-        ->and(is_file(base_path('capell-install-profiles.json')) ? file_get_contents(base_path('capell-install-profiles.json')) : null)->toBe($profileBefore);
+        ->and(is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null)->toBe($envBefore);
 });
 
 it('reports an existing foreign page table before non-interactive installation', function (): void {
@@ -4151,7 +4012,6 @@ it('creates a missing SQLite database file before the wizard reads from it', fun
 
     try {
         artisanCommand('capell:install', [
-            '--package-mode' => 'custom',
             '--packages' => 'capell-app/core',
             '--url' => 'https://hartley.test',
             '--name' => 'Ben',
@@ -4185,7 +4045,6 @@ it('plans an install on a fresh SQLite project without creating or reading the d
 
     try {
         $exit = Artisan::call('capell:install', [
-            '--package-mode' => 'custom',
             '--packages' => 'capell-app/core',
             '--url' => 'https://hartley.test',
             '--name' => 'Ben',
@@ -4216,7 +4075,6 @@ it('asks for the site name in the detailed --customise questionnaire and applies
 
     artisanCommand('capell:install', [
         '--customise' => true,
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core',
         '--url' => 'https://hartley.test',
         '--user' => $existing->email,
@@ -4226,7 +4084,7 @@ it('asks for the site name in the detailed --customise questionnaire and applies
     ])
         ->expectsQuestion('What is the site called?', 'Hartley Dental')
         ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsChoice('Review or change your settings', 'install', ['install' => 'Install with these settings', 'site' => 'Change the site address', 'packages' => 'Choose packages and theme', 'administrator' => 'Change the administrator', 'customise' => 'Customise settings', 'app-url' => 'Change whether APP_URL is updated', 'profile' => 'Save these settings as a reusable profile', 'cancel' => 'Cancel'])
+        ->expectsChoice('Review or change your settings', 'install', ['install' => 'Install with these settings', 'site' => 'Change the site address', 'packages' => 'Choose packages and theme', 'administrator' => 'Change the administrator', 'customise' => 'Customise settings', 'app-url' => 'Change whether APP_URL is updated', 'cancel' => 'Cancel'])
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertSuccessful();
 
@@ -4240,7 +4098,6 @@ it('builds the frontend by default on a non-interactive flag-driven run', functi
     $existing = createTestUser();
 
     artisanCommand('capell:install', [
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core,capell-app/frontend',
         '--url' => 'https://hartley.test',
         '--user' => $existing->email,
@@ -4257,7 +4114,6 @@ it('skips the frontend build on a non-interactive flag-driven run when --no-fron
     $existing = createTestUser();
 
     artisanCommand('capell:install', [
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core,capell-app/frontend',
         '--url' => 'https://hartley.test',
         '--user' => $existing->email,

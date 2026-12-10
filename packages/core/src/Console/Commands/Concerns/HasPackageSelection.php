@@ -67,6 +67,11 @@ trait HasPackageSelection
         /** @var mixed $packages */
         $packages = $this->option('packages');
 
+        // `--packages=all` names no list: the mode above already chose every catalogue-visible package.
+        if ($packageMode === self::PACKAGE_MODE_ALL && is_string($packages) && trim($packages) === self::PACKAGE_MODE_ALL) {
+            $packages = null;
+        }
+
         if ($packages !== null && $packages !== false) {
             if (is_string($packages)) {
                 $packageOptions = explode(',', $packages);
@@ -132,21 +137,16 @@ trait HasPackageSelection
         return in_array($freshOption, [true, '', '1', 'true', 'force'], true);
     }
 
-    /**
-     * Only offers options this command declares: faker's `--packages` is a bare flag
-     * and has no `--package-mode`, so advertising them would send a retry nowhere.
-     */
+    /** Only offers --packages when this command declares it with a value: faker's `--packages` is a bare flag. */
     private function packageSelectionHint(): string
     {
         $definition = $this->getDefinition();
         $options = [];
 
         if ($definition->hasOption('packages') && $definition->getOption('packages')->acceptValue()) {
-            $options[] = '--packages=<package-name,package-name>';
-        }
-
-        if ($this->supportsPackageSelectionMode() && $definition->hasOption('package-mode')) {
-            $options[] = '--package-mode=core or --package-mode=all';
+            $options[] = $this->supportsPackageSelectionMode()
+                ? '--packages=<package-name,package-name> or --packages=all'
+                : '--packages=<package-name,package-name>';
         }
 
         return $options === []
@@ -156,23 +156,8 @@ trait HasPackageSelection
 
     private function resolvePackageSelectionMode(): string
     {
-        if (! $this->supportsPackageSelectionMode() || ! $this->input->hasOption('package-mode')) {
+        if (! $this->supportsPackageSelectionMode()) {
             return self::PACKAGE_MODE_CUSTOM;
-        }
-
-        /** @var mixed $packageMode */
-        $packageMode = $this->input->getOption('package-mode');
-
-        if ($packageMode !== null && $packageMode !== false) {
-            $packageMode = trim((string) $packageMode);
-
-            throw_unless(in_array($packageMode, [
-                self::PACKAGE_MODE_CORE,
-                self::PACKAGE_MODE_ALL,
-                self::PACKAGE_MODE_CUSTOM,
-            ], true), InvalidArgumentException::class, 'The --package-mode option must be core, all, or custom.');
-
-            return $packageMode;
         }
 
         if ($this->shouldInstallAllPackages()) {
@@ -391,14 +376,8 @@ trait HasPackageSelection
         Log::debug('capell.install.package-selection: ' . $event, [
             ...$context,
             'interactive' => $this->input->isInteractive(),
-            'package_mode_option' => $this->input->hasOption('package-mode')
-                ? $this->input->getOption('package-mode')
-                : null,
             'packages_option' => $this->input->hasOption('packages')
                 ? $this->input->getOption('packages')
-                : null,
-            'all_packages_option' => $this->input->hasOption('all-packages')
-                ? $this->input->getOption('all-packages')
                 : null,
             'demo_option' => $this->input->hasOption('demo')
                 ? $this->input->getOption('demo')
