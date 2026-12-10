@@ -58,7 +58,7 @@ function loginLinkQuery(string $url): array
 /** @return array{exitCode: int, output: string} */
 function loginLinkCommand(string $email): array
 {
-    $exitCode = Artisan::call('capell:admin-login-link', ['email' => $email]);
+    $exitCode = Artisan::call('capell:user', ['email' => $email]);
 
     return ['exitCode' => $exitCode, 'output' => Artisan::output()];
 }
@@ -117,7 +117,7 @@ function enableTwoFactorFor(User $user): void
 it('prints a link from the command that signs the user in once and only once', function (): void {
     $user = loginLinkAdmin();
 
-    expect(Artisan::call('capell:admin-login-link', ['email' => 'operator@example.test']))->toBe(0);
+    expect(Artisan::call('capell:user', ['email' => 'operator@example.test']))->toBe(0);
     $output = Artisan::output();
     preg_match('/https?:\/\/\S+/', $output, $matches);
     $url = $matches[0] ?? '';
@@ -250,16 +250,45 @@ it('does not let a link bypass two-factor authentication', function (): void {
         ->and($result['output'])->toContain(__('capell-admin::login_links.refusals.two_factor_enabled'));
 });
 
-it('refuses to print a link for someone without panel access or an unknown address', function (): void {
+it('refuses to print a link for someone without panel access or for something that is not an email address', function (): void {
     test()->createUser(['email' => 'visitor@example.test'])->syncRoles([]);
 
     $result = loginLinkCommand('visitor@example.test');
     expect($result['exitCode'])->not->toBe(0)
         ->and($result['output'])->toContain(__('capell-admin::login_links.refusals.no_panel_access'));
 
-    expect(loginLinkCommand('nobody@example.test')['exitCode'])->not->toBe(0);
+    expect(loginLinkCommand('not-an-address')['exitCode'])->not->toBe(0)
+        ->and(User::query()->where('email', 'not-an-address')->exists())->toBeFalse();
 
     expect(DB::table(AdminLoginLinks::table())->count())->toBe(0);
+});
+
+it('creates the first administrator from the command and signs them in with the printed link', function (): void {
+    expect(Artisan::call('capell:user', ['email' => 'first@example.test', '--name' => 'First Person']))->toBe(0);
+    preg_match('/https?:\/\/\S+/', Artisan::output(), $matches);
+    $link = $matches[0] ?? '';
+
+    $created = User::query()->where('email', 'first@example.test')->sole();
+
+    expect($created->name)->toBe('First Person')
+        ->and($created->hasRole('super_admin'))->toBeTrue()
+        ->and($link)->toContain('/sign-in-link?');
+
+    $this->get($link)->assertSuccessful();
+    Livewire::withQueryParams(loginLinkQuery($link))
+        ->test(SignInWithLink::class)
+        ->call('signIn');
+
+    expect(Filament::auth()->id())->toBe($created->getKey());
+});
+
+it('signs an existing person back in without changing their roles', function (): void {
+    $editor = test()->createUserWithRole('editor', ['email' => 'editor@example.test']);
+    $editor->assignRole('panel_user');
+
+    expect(Artisan::call('capell:user', ['email' => 'editor@example.test']))->toBe(0)
+        ->and(User::query()->where('email', 'editor@example.test')->count())->toBe(1)
+        ->and($editor->fresh()->hasRole('super_admin'))->toBeFalse();
 });
 
 it('refuses links entirely when they are turned off', function (): void {

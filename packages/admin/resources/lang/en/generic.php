@@ -733,7 +733,7 @@ return [
     'no_blueprints' => 'No blueprints yet',
     'no_blueprints_description' => 'Create a page type, site type, theme type, or content type before editors add matching records.',
     'no_users' => 'No users yet',
-    'no_users_description' => 'Create an admin user before assigning roles, language preferences, or notification settings.',
+    'no_users_description' => 'Use Invite someone to give a person access. They choose their own password.',
     'advanced_presentation_delivery_description' => 'Controls performance, viewport, and delivery behaviour. Most editors do not need these settings.',
     'all_devices' => 'All devices',
     'any_connection' => 'Any connection',
