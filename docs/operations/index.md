@@ -139,7 +139,7 @@ For deeper Marketplace incidents, use [Debugging Marketplace](debugging-marketpl
 | Published pages still show old content           | [Published pages still show old content](troubleshooting.md#published-pages-still-show-old-content)                                     |
 | Frontend shows Laravel's welcome page            | [Laravel's default welcome page](troubleshooting.md#the-frontend-shows-laravels-default-welcome-page)                                   |
 | Non-interactive install fails with `Required.`   | [`NonInteractiveValidationException: Required.`](troubleshooting.md#laravelpromptsexceptionsnoninteractivevalidationexception-required) |
-| Composer cannot find Capell packages             | [`composer require` cannot find the package](troubleshooting.md#composer-require-capell-appcore-cannot-find-the-package)                |
+| Composer cannot find Capell packages             | [`composer require` cannot find the package](troubleshooting.md#composer-require-capell-appcapell-cannot-find-the-package)                |
 | PHP runs out of memory during install            | [Find the failing install step](troubleshooting.md#installation-logs)                                                                   |
 | A queued install or task never starts            | [Configure and check the queue worker](troubleshooting.md#queue-worker)                                                                 |
 | Scheduled tasks never run                        | [Configure Laravel's scheduler](troubleshooting.md#scheduler)                                                                           |

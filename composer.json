@@ -247,6 +247,7 @@
         "voku/html-min": "^5.0"
     },
     "conflict": {
+        "capell-app/installer": "*",
         "firebase/php-jwt": "<7.0.0"
     },
     "replace": {

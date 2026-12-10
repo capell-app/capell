@@ -104,7 +104,7 @@ chmod -R u+rwX storage bootstrap/cache
 
 **You should see:** `php artisan about` prints the Laravel environment summary.
 
-### `composer require capell-app/core` cannot find the package
+### `composer require capell-app/capell` cannot find the package
 
 **Why:** Composer cannot resolve the package from Packagist. The foundation packages are public and need no credentials, so the usual causes are a stale Composer cache, a custom `repositories` entry shadowing Packagist, or a PHP platform requirement the application does not meet.
 
@@ -112,17 +112,17 @@ chmod -R u+rwX storage bootstrap/cache
 
 ```bash
 composer config repositories
-composer show capell-app/core --available
+composer show capell-app/capell --available
 ```
 
-Confirm the package name is spelled `capell-app/core`, that no custom repository entry overrides Packagist, and that the application meets the [install requirements](../getting-started/install.md#requirements). Then run:
+Confirm the package name is spelled `capell-app/capell`, that no custom repository entry overrides Packagist, and that the application meets the [install requirements](../getting-started/install.md#requirements). Then run:
 
 ```bash
 composer clear-cache
-composer require capell-app/core
+composer require capell-app/capell
 ```
 
-**You should see:** Composer resolves `capell-app/core`. The admin and frontend packages are added later by `php artisan capell:install`.
+**You should see:** Composer resolves `capell-app/capell`, which brings Core, Admin, Frontend and Marketplace.
 
 ## Admin access
 

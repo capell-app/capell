@@ -160,7 +160,7 @@ the PHP 8.4 image, and require Capell Core:
 export CAPELL_HTTP_PORT=8000
 touch database/database.sqlite
 docker compose -f compose.sqlite.yaml build app
-docker compose -f compose.sqlite.yaml run --rm app composer require capell-app/core
+docker compose -f compose.sqlite.yaml run --rm app composer require capell-app/capell
 ```
 
 Fresh Laravel application archives do not include `package-lock.json`. Generate it once with the same containerised Node toolchain and commit it with the application; the production target deliberately uses `npm ci` and fails when the lockfile is absent:
