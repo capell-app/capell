@@ -113,9 +113,7 @@ final class ActivitiesTable
                 self::deleteActivityAction(),
             ])
             ->defaultSort('created_at', 'desc')
-            ->emptyStateHeading(__('capell-admin::activity.no_activities'))
-            ->emptyStateDescription(__('capell-admin::activity.no_activities_description'))
-            ->emptyStateIcon('heroicon-o-clock');
+            ->emptyStateHeading(__('capell-admin::activity.no_activities'));
     }
 
     /**

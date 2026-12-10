@@ -32,6 +32,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Filament\Support\Tables\OneActionEmptyState;
 use Capell\Admin\Http\Middleware\ApplyAdminHeaderSettings;
 use Capell\Admin\Http\Middleware\EnforceLockdownAdminAccess;
 use Capell\Admin\Http\Middleware\ProfileAdminRequest;
@@ -194,6 +195,7 @@ class CapellAdminPlugin implements Plugin
 
         Table::configureUsing(function (Table $table): void {
             $this->applyDefaultSort($table);
+            OneActionEmptyState::configure($table);
         });
 
         $this->configureCreateActions();
@@ -582,6 +584,7 @@ class CapellAdminPlugin implements Plugin
         Table::configureUsing(function (Table $table): void {
             if (CapellScreen::isCapellObject($table->getLivewire())) {
                 $this->applyDefaultSort($table);
+                OneActionEmptyState::configure($table);
             }
         });
 

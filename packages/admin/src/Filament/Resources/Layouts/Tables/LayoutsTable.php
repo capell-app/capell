@@ -87,9 +87,7 @@ class LayoutsTable implements TableConfigurator
                         });
                     }),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_layouts'))
-            ->emptyStateDescription(__('capell-admin::generic.no_layouts_description'))
-            ->emptyStateIcon('heroicon-o-rectangle-group');
+            ->emptyStateHeading(__('capell-admin::generic.no_layouts'));
     }
 
     /** @param Builder<Layout> $query */

@@ -35,7 +35,6 @@ final class ActivityHistoryRelationManager extends RelationManager
         return ActivitiesTable::configure($table)
             ->heading(__('capell-admin::activity.relation_title'))
             ->emptyStateHeading(__('capell-admin::activity.relation_empty_heading'))
-            ->emptyStateDescription(__('capell-admin::activity.relation_empty_description'))
             ->description(__('capell-admin::activity.resource_history_description'))
             ->modifyQueryUsing(fn (Builder $query): Builder => SiteAccess::current()->scope($query)
                 ->with('causer')
