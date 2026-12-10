@@ -11,6 +11,8 @@ use Capell\Marketplace\Providers\MarketplaceServiceProvider;
 use Capell\Tests\Support\CommandFixture;
 use Capell\Tests\Support\ScriptFixture;
 use Composer\Semver\Semver;
+use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
@@ -530,4 +532,20 @@ it('publishes recovery and exit guidance without recycled doc heroes', function 
     foreach ($docs as $doc) {
         expect((string) file_get_contents($doc))->not->toMatch($recycledHeroPattern);
     }
+});
+
+it('keeps ledger IDs out of published documentation pages', function (): void {
+    $root = dirname(__DIR__, 2);
+    // The docs site excludes these maintainer notes (capell-docs sources.config.json).
+    $unpublished = '#^docs/(admin/record-state-ux-|performance/boot-optimization-candidates)#';
+
+    $offenders = collect(Finder::create()->files()->in($root . '/docs')->name('*.md'))
+        ->reject(fn (SplFileInfo $file): bool => preg_match($unpublished, 'docs/' . $file->getRelativePathname()) === 1
+            || preg_match('/\A---\R(?:(?!---).*\R)*?audience: internal\R/', $file->getContents()) === 1)
+        ->filter(fn (SplFileInfo $file): bool => preg_match('/\b(?:CAP|LSP)-\d{2,}\b/i', $file->getContents()) === 1)
+        ->map(fn (SplFileInfo $file): string => $file->getRelativePathname())
+        ->values()
+        ->all();
+
+    expect($offenders)->toBe([]);
 });
