@@ -262,6 +262,23 @@ it('escapes page breadcrumbs in global search details', function (): void {
         ->toContain('Parent &lt;script&gt;alert(2)&lt;/script&gt;');
 });
 
+it('shows a page result status as readable text, not badge markup', function (): void {
+    // Catches: the status badge HTML rendered as a string, which Filament escapes and shows as code.
+    Page::factory()->create(['name' => 'capell-admin-status-search']);
+
+    Livewire::test(GlobalSearch::class)
+        ->set('search', 'capell-admin-status-search')
+        ->assertSee('capell-admin-status-search')
+        ->assertDontSee('&lt;div', escape: false)
+        ->assertDontSee('&lt;span', escape: false);
+
+    $details = PageResource::getGlobalSearchResultDetails(Page::query()->where('name', 'capell-admin-status-search')->firstOrFail()->load(['site', 'ancestors']));
+    $summary = collect($details)->last();
+
+    expect($summary)->toBeString()
+        ->and($summary)->not->toContain('<');
+});
+
 it('renders search results in the global search component', function (): void {
     Layout::factory()->createOne([
         'name' => 'capell-admin-component-search',
