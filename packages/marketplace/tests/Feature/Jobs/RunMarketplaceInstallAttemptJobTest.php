@@ -306,7 +306,7 @@ it('marks composer runner exceptions as failures without sending the old failure
     Notification::assertNothingSentTo($superAdmin);
 });
 
-it('broadcasts a replacement toast when an install completes', function (): void {
+it('broadcasts a replacement notification when an install completes', function (): void {
     Notification::fake();
     $admin = test()->createUserWithRole('super_admin');
 
@@ -325,14 +325,14 @@ it('broadcasts a replacement toast when an install completes', function (): void
                 'name' => 'SEO Suite',
             ])
             && ($notification->data['status'] ?? null) === 'success'
-            && ($notification->data['duration'] ?? null) !== 'persistent'
+            && ($notification->data['duration'] ?? null) === 'persistent'
             && ($notification->data['actions'][0]['label'] ?? null) === (string) __('capell-marketplace::marketplace.install.installed_action'),
     );
-    // A finished install needs nothing more, so it is not kept in the notification list.
-    Notification::assertNotSentTo($admin, DatabaseNotification::class);
 });
 
-it('reports a finished install, update or uninstall as a toast and keeps one that needs action', function (string $action, ?string $runtimeNotice, bool $keeps): void {
+it('keeps a finished install, update or uninstall in the notification list, because it runs in a queued job', function (string $action): void {
+    // A queued job has no page to show a toast on, and without a broadcaster the
+    // broadcast reaches nobody: the notification list is the only way to tell the person.
     if (! Schema::hasTable('notifications')) {
         Schema::create('notifications', function (Blueprint $table): void {
             $table->uuid('id')->primary();
@@ -346,29 +346,14 @@ it('reports a finished install, update or uninstall as a toast and keeps one tha
 
     Notification::fake();
     $admin = test()->createUserWithRole('super_admin');
-    $attempt = marketplaceOperationAttempt(['user_id' => (string) $admin->getKey()]);
 
-    $action::run($attempt, $runtimeNotice);
+    $action::run(marketplaceOperationAttempt(['user_id' => (string) $admin->getKey()]));
 
-    Notification::assertSentTo(
-        $admin,
-        BroadcastNotification::class,
-        fn (BroadcastNotification $notification): bool => (($notification->data['duration'] ?? null) === 'persistent') === $keeps
-            && ($notification->data['status'] ?? null) === ($keeps ? 'warning' : 'success'),
-    );
-
-    if ($keeps) {
-        Notification::assertSentTo($admin, DatabaseNotification::class);
-    } else {
-        Notification::assertNotSentTo($admin, DatabaseNotification::class);
-    }
+    Notification::assertSentTo($admin, DatabaseNotification::class);
 })->with([
-    'install finished' => [NotifyMarketplaceInstallCompletedAction::class, null, false],
-    'update finished' => [NotifyMarketplaceUpdateCompletedAction::class, null, false],
-    'uninstall finished' => [NotifyMarketplaceUninstallCompletedAction::class, null, false],
-    'install needs a refresh' => [NotifyMarketplaceInstallCompletedAction::class, 'Restart the queue worker.', true],
-    'update needs a refresh' => [NotifyMarketplaceUpdateCompletedAction::class, 'Restart the queue worker.', true],
-    'uninstall needs a refresh' => [NotifyMarketplaceUninstallCompletedAction::class, 'Restart the queue worker.', true],
+    'install' => [NotifyMarketplaceInstallCompletedAction::class],
+    'update' => [NotifyMarketplaceUpdateCompletedAction::class],
+    'uninstall' => [NotifyMarketplaceUninstallCompletedAction::class],
 ]);
 
 it('runs marketplace package lifecycle actions without requiring legacy command registration', function (): void {

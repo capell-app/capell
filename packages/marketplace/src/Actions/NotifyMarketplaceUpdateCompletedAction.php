@@ -55,20 +55,12 @@ final class NotifyMarketplaceUpdateCompletedAction
         $notification = FilamentNotification::make(MarketplaceInstallNotifications::operationId($attempt->composer_name))
             ->title((string) __('capell-marketplace::marketplace.updates.completed'))
             ->body($body)
-            ->success();
-
-        $needsAction = is_string($runtimeNotice) && $runtimeNotice !== '';
-
-        // A finished operation is a toast that goes away; only a runtime that
-        // could not be refreshed asks the operator to do something, so only that
-        // stays on screen and in the notification list.
-        if ($needsAction) {
-            $notification->warning()->persistent();
-        }
+            ->success()
+            ->persistent();
 
         $notification->broadcast($user);
 
-        if ($needsAction && Schema::hasTable('notifications')) {
+        if (Schema::hasTable('notifications')) {
             $notification->sendToDatabase($user);
         }
     }
