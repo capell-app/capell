@@ -18,7 +18,7 @@ The first three parts were built before this note was written. The sections belo
 
 The full install changes files and tables that a production application owns:
 
-- `packages/installer/src/Support/InstallGuide/Patches/UserModelPatch.php` rewrites `app/Models/User.php`. It adds the `FilamentUser` interface, four admin traits (`HasImpersonation`, `HasPanelShield`, Spatie's `HasRoles`, Capell's `HasSitePermissions`), Capell's `LogsActivity` trait and a `getActivitylogOptions()` method. Its `probe()` returns `Customised` when the file is not a single `App\Models\User` declaration (more than one type or namespace, a function, other statements), when the class is abstract or readonly or does not directly extend `Illuminate\Foundation\Auth\User`, when it has imports that could clash, when `hasPortableUserShape()` finds any trait, interface, method or property beyond the skeleton's (or trait adaptations), or when it holds any existing activity-logging reference. `AdminUserModelGuard` then stops the install. A production User model is the file most likely to be customised.
+- `packages/core/src/Support/Install/Patches/UserModelPatch.php` rewrites `app/Models/User.php`. It adds the `FilamentUser` interface, four admin traits (`HasImpersonation`, `HasPanelShield`, Spatie's `HasRoles`, Capell's `HasSitePermissions`), Capell's `LogsActivity` trait and a `getActivitylogOptions()` method. Its `probe()` returns `Customised` when the file is not a single `App\Models\User` declaration (more than one type or namespace, a function, other statements), when the class is abstract or readonly or does not directly extend `Illuminate\Foundation\Auth\User`, when it has imports that could clash, when `hasPortableUserShape()` finds any trait, interface, method or property beyond the skeleton's (or trait adaptations), or when it holds any existing activity-logging reference, and the patch then reports the User model as customised. A production User model is the file most likely to be customised.
 - `packages/core/database/migrations/2026_05_10_190832_19_add_team_id_to_permission_tables.php` turns Spatie's tables into site-scoped tables. It checks each of `roles`, `model_has_roles` and `model_has_permissions` separately with `TableName::externalExistsAndIsOwned(..., 'create_permission_tables')`, which is true when the table exists and Spatie's create migration is recorded (true on any ordinary Spatie host) and throws when the table exists without that record. For each table that passes, it adds a nullable team column, drops the `roles` unique index on `(name, guard_name)` and replaces it with `(team, name, guard_name)`, and replaces the primary keys of both pivot tables with team-scoped unique indexes. Every `hasRole()` check in the host would then depend on the active team id. The table names come from the one global `permission.table_names` config, so they cannot point Capell at different tables without moving the host's too.
 - `CapellAdminPlugin` in its standalone form renames the panel, replaces its logo, adds sign-in routes and middleware, sets a default sort on every table in the panel and rebinds Filament's navigation manager (table below).
 
@@ -185,7 +185,7 @@ Spatie's `PermissionRegistrar` is a container singleton that reads its table nam
 | --- | --- |
 | `brandName('Capell')`, Capell logo and logo height | Skip |
 | Default avatar provider, Capell user menu items and profile link | Skip |
-| Auth middleware `RedirectToInstallerWhenCapellIsNotInstalled` | Skip |
+| Auth middleware `ShowInstallCommandWhenCapellIsNotInstalled` | Skip |
 | Auth middleware `EnforceLockdownAdminAccess`, `SetAdminLocale`, `ProfileAdminRequest` | Scoped: run through `RunOnCapellScreens`, with `SetSitePermissionScope`, only on Capell requests |
 | `RequireTemporaryPasswordChange` (persistent) | Skip |
 | Invitation, request-sign-in-link, sign-in-link and temporary-password routes | Skip |
@@ -209,7 +209,7 @@ Spatie's `PermissionRegistrar` is a container singleton that reads its table nam
 | Installed package admin providers, configurators, extension panel wiring (`InstalledPanelRuntime::extend`) | Keep |
 | Capell resources and pages from installed packages | Keep, merged with the host's existing resources |
 | Built-in Editor and Operator workspaces (`registerBuiltInWorkspaces`) | Skip |
-| Installer pages registered before Capell is installed | Skip. Before `capell:install` has run, `registerEmbedded()` calls `AdminRuntimeActivator::prepare()` and `bootEmbedded()` calls `AdminRuntimeActivator::activate()`, and `registerEmbedded()` still adds the `RunOnCapellScreens` middleware and the export and import download routes, and `bootEmbedded()` still wraps the navigation manager and sets the scoped `Table::configureUsing` and `CreateAction::configureUsing`. The middleware, navigation wrapper and table defaults act only on Capell's own screens, items or objects, and no Capell resources, pages or navigation items are added. The export and import download routes are taken over in every mode, but an embedded install serves any download not started in a Capell panel as Filament does: see gap 9 |
+| Pre-install admin surface pages registered before Capell is installed | Skip. Before `capell:install` has run, `registerEmbedded()` calls `AdminRuntimeActivator::prepare()` and `bootEmbedded()` calls `AdminRuntimeActivator::activate()`, and `registerEmbedded()` still adds the `RunOnCapellScreens` middleware and the export and import download routes, and `bootEmbedded()` still wraps the navigation manager and sets the scoped `Table::configureUsing` and `CreateAction::configureUsing`. The middleware, navigation wrapper and table defaults act only on Capell's own screens, items or objects, and no Capell resources, pages or navigation items are added. The export and import download routes are taken over in every mode, but an embedded install serves any download not started in a Capell panel as Filament does: see gap 9 |
 
 Registering `embedded()` while `capell.install.mode` is not `embedded` throws a `LogicException` naming `CAPELL_PANEL_MODE`, so the plugin cannot run with the standalone access service and the host's permission tables.
 
@@ -218,11 +218,11 @@ Registering `embedded()` while `capell.install.mode` is not `embedded` throws a 
 `capell:install --panel=<id>` must change only these files:
 
 - `composer.json` and `composer.lock`;
-- one panel provider file: one `->plugin(CapellAdminPlugin::make()->embedded())` line and its `use` statement, through the existing `AdminPanelPluginPatch`;
+- one panel provider file: one `->plugin(CapellAdminPlugin::make()->embedded())` line and its `use` statement, through a panel provider patch;
 - published Capell configuration, including `capell.install.mode=embedded` (or the `CAPELL_PANEL_MODE` key in `.env`);
 - migrations, as files and as rows in the `migrations` table.
 
-Nothing else. In particular the option skips `UserModelPatch`, `AdminUserModelGuard`, the colours, dashboard, navigation, theme and widgets panel patches, and `RemoveWelcomeRoutePatch`. Capell's page route is already registered as a fallback (`packages/frontend/routes/web.php`), so the host's routes keep matching first.
+Nothing else. In particular the option skips `UserModelPatch`, `AdminPanelThemePatch` and the welcome-route replacement. Capell's page route is already registered as a fallback (`packages/frontend/routes/web.php`), so the host's routes keep matching first.
 
 The rest of the option's contract:
 

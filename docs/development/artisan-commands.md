@@ -50,7 +50,6 @@ In non-interactive mode, always pass `--url`. If the app already has users, pass
 | `--packages=`                          | Comma-separated package names for custom installs                               |
 | `--all-packages`                       | Deprecated: use `--packages`                                                    |
 | `--theme=`                             | Activate a theme key when themes are available                                  |
-| `--remove-installer`                   | Remove `capell-app/installer` after a successful install                        |
 | `--languages=`                         | Comma-separated demo language codes                                             |
 | `--sites=`                             | Comma-separated demo site names                                                 |
 | `--seed`                               | Run the application database seeder after installing                            |

@@ -59,7 +59,7 @@ php artisan serve
 
 This path needs PHP 8.4+, Composer, SQLite and the Laravel installer. It includes Core, Admin and Frontend, with no Node build or queue worker. Follow the [starter kit sign-in instructions](docs/getting-started/install.md#new-project-from-the-starter-kit) for the local administrator password.
 
-Adding Capell to an existing application? Use the [Installer workflow](docs/getting-started/install.md#existing-laravel-applications), starting with `composer require capell-app/installer` and `php artisan capell:install --plan`. Review routes, authentication and backups before applying the install.
+Adding Capell to an existing application? Follow [Existing Laravel applications](docs/getting-started/install.md#existing-laravel-applications), starting with `composer require capell-app/core` and `php artisan capell:install --plan`. Review routes, authentication and backups before applying the install.
 
 [Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
 
@@ -102,14 +102,13 @@ _The Page holds identity and hierarchy. Its blueprint defines structure, its tra
 
 The free Capell CMS packages are MIT-licensed and install from public Packagist repositories without a Capell account. Paid marketplace packages remain commercially licensed and use separate commercial terms and entitlement-scoped Composer access; the [licensing page](https://capell.app/licensing) explains the split.
 
-The free Capell CMS consists of five packages:
+The free Capell CMS consists of four packages:
 
 | Package     | Composer name            | Responsibility                                                                                                                             |
 | ----------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | Core        | `capell-app/core`        | Sites, languages, pages, URLs, layouts, themes, media, translations, settings, revision history, upgrade foundations, and registries       |
 | Admin       | `capell-app/admin`       | Filament resources, editor workflows, page recovery UI, settings, users, diagnostics, and admin extension points                           |
 | Frontend    | `capell-app/frontend`    | Public routing, site context, themes, [typed resources](packages/frontend/docs/frontend-resources.md), render hooks, and response delivery |
-| Installer   | `capell-app/installer`   | Guided browser installation, install-guide patches, health review, and installer cleanup (the `capell:install` command ships in Core)      |
 | Marketplace | `capell-app/marketplace` | Extension discovery, install authorisation, and package acquisition contracts                                                              |
 
 ## Customise and apply themes
@@ -157,7 +156,7 @@ Read these before production:
 | Composer | 2.7+                                                          |
 | Runtime  | PHP-FPM or Laravel Octane (Swoole, RoadRunner, or FrankenPHP) |
 
-Required PHP extensions and writable paths are listed in the [Install guide](docs/getting-started/install.md). The shipped product line is 1.x; use the latest compatible tag rather than a branch name in customer applications. The `capell-app/capell` package is the version-aligned aggregate of Core, Admin, Frontend, Installer and Marketplace; install through `capell-app/installer`, which the aggregate does not replace.
+Required PHP extensions and writable paths are listed in the [Install guide](docs/getting-started/install.md). The shipped product line is 1.x; use the latest compatible tag rather than a branch name in customer applications. The `capell-app/capell` package is the version-aligned aggregate of Core, Admin, Frontend and Marketplace. Install with `composer require capell-app/core`, then run `php artisan capell:install`.
 
 For the shipped 1.x line, each minor receives security fixes for at least 24 months from its release date. The latest 1.x minor remains supported while 1.x is current and for at least 12 months after the next major release; the 24-month minimum still applies. See the [support window and LTS policy](docs/operations/support-policy.md) and [security policy](SECURITY.md) for the exact contract.
 

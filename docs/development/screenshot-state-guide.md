@@ -6,7 +6,6 @@ Screenshots should show real product states that help someone debug or understan
 
 | Area             | States to capture                                                                                                                              | Current paths                                                 |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Installer        | Fresh form, preflight failure, install guide, progress running, success/removal                                                                | `packages/installer/docs/images/screenshots/*`                |
 | Marketplace      | Unconnected, connected, catalogue browsing, readiness review, manual-only install, licence entry, live progress, purchases, package operations | `packages/marketplace/docs/images/screenshots/*`              |
 | Admin extensions | Extensions page empty/installed, package settings page, permission denied                                                                      | Add under `packages/admin/docs/images/screenshots/*`.         |
 | Frontend safety  | Normal anonymous page, cached page, authoring beacon disabled/enabled for admin                                                                | Add under frontend docs when frontend-authoring is installed. |
@@ -21,8 +20,6 @@ marketplace-connected.png
 marketplace-readiness-manual-only.png
 marketplace-licence-entry.png
 marketplace-install-progress.png
-installer-preflight-failed.png
-installer-success-remove-package.png
 ```
 
 Include dark mode only when the visual state differs or the docs page already presents paired light/dark screenshots.
@@ -102,4 +99,3 @@ After a fresh `composer install`, `post-autoload-dump` removes `vendor/orchestra
 
 - [Architecture diagrams](../reference/architecture-diagrams.md)
 - [Marketplace debugging](../operations/debugging-marketplace.md)
-- [Installer overview](../../packages/installer/docs/overview.md)

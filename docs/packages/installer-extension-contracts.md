@@ -75,13 +75,13 @@ interface ProgressReporter
 }
 ```
 
-- `step()` names the unit of work now starting. The browser installer renders these as progress items.
+- `step()` names the unit of work now starting. `capell:install` shows these as progress steps.
 - `report()` records an informational line.
 - `error()` records a failure line. It does **not** throw or abort — throw from the Action when the install must stop.
 
 The reporter is nullable because a lifecycle Action can run in contexts with nowhere to report. Always call it null-safely (`$reporter?->step(...)`) rather than requiring an instance.
 
-Capell selects the implementation for the context: `ConsoleProgressReporter` for CLI installs, `CacheProgressReporter` and `FileLogProgressReporter` for web installs (these add `markRunning()`, `markComplete()`, and `markFailed()`, and the file logger exposes `logPath()`), and `NullProgressReporter` where output is discarded. Write against the interface only; do not type-hint a concrete reporter.
+Capell selects the implementation for the context, for example `ConsoleProgressReporter` for `capell:install` and `NullProgressReporter` where output is discarded. Write against the interface only; do not type-hint a concrete reporter.
 
 Anything passed to the reporter can surface in install output and support bundles. Never report credentials, tokens, or customer data.
 
@@ -97,7 +97,7 @@ Run the smallest package check first, then a host integration check when touchin
 
 ```bash
 vendor/bin/pest packages/<package>/tests --configuration=phpunit.xml
-vendor/bin/pest packages/installer/tests --configuration=phpunit.xml
+vendor/bin/pest packages/core/tests/Feature/Commands/InstallCommandTest.php --configuration=phpunit.xml
 ```
 
 ## Related guides

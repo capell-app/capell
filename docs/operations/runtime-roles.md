@@ -4,11 +4,11 @@ Capell fixes one runtime role for the lifetime of each PHP process, before Larav
 
 | Role        | Provider graph                                                                                       | Typical process                                |
 | ----------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `combined`  | Core, Frontend, Admin, Installer, Marketplace, Filament, and every enabled extension provider bucket | Existing all-in-one web and worker deployments |
+| `combined`  | Core, Frontend, Admin, Marketplace, Filament, and every enabled extension provider bucket            | Existing all-in-one web and worker deployments |
 | `public`    | Core and Frontend plus enabled extension `metadata`, `runtime`, `frontend`, and `auth` providers     | Anonymous/public HTTP nodes                    |
 | `authoring` | The complete graph, including Frontend so real page previews use the public renderer                 | Admin HTTP nodes and authoring workers         |
 
-The public role excludes Admin, Installer, Marketplace, Filament, TinyEditor, Shield, and other authoring-only providers before registration. It does not register everything and remove providers later. Anonymous HTML safety remains a separate contract: public Blade, fragments, cached responses, static exports, and crawler output must still contain no authoring controls or metadata.
+The public role excludes Admin, Marketplace, Filament, TinyEditor, Shield, and other authoring-only providers before registration. It does not register everything and remove providers later. Anonymous HTML safety remains a separate contract: public Blade, fragments, cached responses, static exports, and crawler output must still contain no authoring controls or metadata.
 
 ## Provider ownership contract
 
@@ -16,7 +16,7 @@ Extension providers must be declared in the `capell.json` manifest bucket that o
 
 ## Host bootstrap contract
 
-Installer applies the `runtime-role-bootstrap-patch` to a stock Laravel `bootstrap/app.php`. Its essential shape is:
+`capell:install` applies the `runtime-role-bootstrap-patch` to a stock Laravel `bootstrap/app.php`. Its essential shape is:
 
 ```php
 use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
@@ -59,7 +59,7 @@ CAPELL_RUNTIME_ROLE=public
 
 Run `php artisan capell:doctor` in each role. Restart PHP-FPM, queue workers, schedulers, and Octane after changing the environment or release. An already-running process never changes role.
 
-Use an authoring or combined scheduler and worker pool for jobs that need Admin, Installer, or Marketplace services. A public worker may run only jobs whose dependencies are in the public provider graph.
+Use an authoring or combined scheduler and worker pool for jobs that need Admin or Marketplace services. A public worker may run only jobs whose dependencies are in the public provider graph.
 
 ## Shared state
 

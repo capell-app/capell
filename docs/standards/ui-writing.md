@@ -8,7 +8,7 @@ Use everyday words. A button says what happens when it is pressed. Add help text
 
 ## Make the next step clear
 
-- Name the task in the heading and use a specific action on the button: “Create page”, “Save draft” or “Remove installer”. Avoid “Continue” when the next screen is not obvious.
+- Name the task in the heading and use a specific action on the button: “Create page”, “Save draft” or “Publish page”. Avoid “Continue” when the next screen is not obvious.
 - On an error, say what failed and give the next safe action. If a developer or server administrator must act, say so and link to the relevant instructions. Do not tell an editor to inspect a log they cannot access.
 - Explain disabled controls next to the control: say which permission, setting or prerequisite is missing and who can change it. A tooltip alone is not enough for touch or keyboard users.
 - For a destructive action, name what will be removed, what remains and whether it can be recovered. Do not describe a destructive operation as a reset without explaining its effects.

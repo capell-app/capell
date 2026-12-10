@@ -42,7 +42,7 @@ Follow [Install Capell](../getting-started/install.md) locally against a local d
 ```bash
 composer create-project laravel/laravel capell-site
 cd capell-site
-composer require capell-app/installer
+composer require capell-app/core
 php artisan capell:install
 ```
 
