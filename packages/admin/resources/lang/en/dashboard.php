@@ -10,7 +10,6 @@ return [
     'work_first_drafts_total' => '{1} :count unfinished draft|[0,*] :count unfinished drafts',
     'work_first_content_status' => 'Content status',
     'work_first_recently_updated' => 'Recently updated pages',
-    'work_first_unknown_editor' => 'Unknown editor',
     'work_first_view_all_pages' => 'View all pages',
     'work_first_no_recent_updates' => 'No recently updated pages.',
     'work_first_status_draft' => 'Draft',

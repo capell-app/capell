@@ -207,13 +207,22 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
             $details[] = $breadcrumb;
         }
 
-        $details[] = view('capell-admin::components.record-state-summary', [
-            'states' => array_values(array_filter([
-                ResolvePageAvailabilityStateAction::run($record)->state(),
-                self::globalSearchPublishState($record),
-            ])),
-            'relationships' => BuildPageRelationshipCountsAction::run($record)->counts(),
-        ])->render();
+        // Plain text: Filament escapes string details, and the result is already a link, so badge markup showed as code.
+        $summary = [];
+
+        foreach ([ResolvePageAvailabilityStateAction::run($record)->state(), self::globalSearchPublishState($record)] as $state) {
+            if ($state instanceof RecordStateData) {
+                $summary[] = $state->shortLabel ?? $state->label;
+            }
+        }
+
+        foreach (BuildPageRelationshipCountsAction::run($record)->counts() as $relationship) {
+            if ($relationship->count > 0) {
+                $summary[] = $relationship->label . ': ' . $relationship->count;
+            }
+        }
+
+        $details[] = implode(' · ', $summary);
 
         return $details;
     }
