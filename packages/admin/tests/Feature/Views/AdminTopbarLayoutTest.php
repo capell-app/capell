@@ -167,3 +167,38 @@ it('shows Preview site in the topbar on large screens and in the Tools menu belo
     expect($previews->length)->toBe(1)
         ->and($inSidebar->length)->toBe(0);
 });
+
+it('keeps the phone header to the menu, one search icon and the account, with Tools opened from the account menu', function (): void {
+    test()->actingAsAdmin();
+
+    $response = get('/admin');
+    throw_unless($response instanceof TestResponse, RuntimeException::class, 'Expected the admin route to return an HTTP test response.');
+
+    $response
+        ->assertOk()
+        ->assertElementExists(
+            '.fi-topbar-end',
+            fn (AssertElement $topbar): BaseAssert => $topbar
+                // Below sm the Tools button is out of sight; it stays in the page, over the account icon, as the menu's anchor.
+                ->find('button[data-capell-tools-trigger]', fn (AssertElement $trigger): BaseAssert => $trigger
+                    ->has('class', 'max-sm:invisible')
+                    ->has('class', 'max-sm:fixed')
+                    ->has('class', 'max-sm:pointer-events-none'))
+                ->find('.fi-global-search-ctn input[type="search"]')
+                ->find('.fi-user-menu-trigger'),
+        );
+
+    $html = $response->getContent();
+    assert(is_string($html));
+    $xpath = new DOMXPath(DomParser::new($html)->getDocument());
+    // The account menu carries a phone-only Tools entry that opens the Tools menu.
+    $toolsItems = $xpath->query('//*[@*[contains(., "[data-capell-tools-trigger]")] and @*[contains(., "max-width: 39.99rem")]]');
+    assert($toolsItems instanceof DOMNodeList);
+    $toolsItem = $toolsItems->item(0);
+    assert($toolsItem instanceof DOMElement);
+
+    expect($toolsItems->length)->toBe(1)
+        ->and($toolsItem->textContent)->toContain(__('capell-admin::button.site_tools'))
+        // Shown only on phones: the rule is in the item itself, not in a class the admin theme may not build.
+        ->and($toolsItem->getAttribute('x-show'))->toContain('phone');
+});
