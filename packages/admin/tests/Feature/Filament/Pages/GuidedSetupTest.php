@@ -151,7 +151,9 @@ it('tells the person where to carry on after skipping, with a link to the site s
 
     expect($notification)->not->toBeNull()
         ->and($actions->map(fn (Action $action): ?string => $action->getUrl())->all())->toContain(SiteResource::getUrl('edit', ['record' => $site]))
-        ->and($actions->map(fn (Action $action): Htmlable|string|null => $action->getLabel())->all())->toContain(__('capell-admin::dashboard.first_run_task_site_action'));
+        ->and($actions->map(fn (Action $action): Htmlable|string|null => $action->getLabel())->all())->toContain(__('capell-admin::dashboard.first_run_task_site_action'))
+        // Skipping is a finished action, so the message goes away on its own.
+        ->and($notification?->getDuration())->not->toBe('persistent');
 });
 
 it('offers installed page sets, defaults to the install suite and counts the chosen pages', function (): void {

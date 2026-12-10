@@ -166,7 +166,8 @@ it('escapes a remote extension name in the install completed notification body',
     ]);
     $attempt->user_id = test()->authenticatedUser()->getKey();
 
-    NotifyMarketplaceInstallCompletedAction::run($attempt);
+    // Only an install that still needs something done is kept in the notification list.
+    NotifyMarketplaceInstallCompletedAction::run($attempt, 'Restart the queue worker.');
 
     $stored = json_encode(test()->authenticatedUser()->notifications->map->getAttribute('data')->all(), JSON_THROW_ON_ERROR);
 

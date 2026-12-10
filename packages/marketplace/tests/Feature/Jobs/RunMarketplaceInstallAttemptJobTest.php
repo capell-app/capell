@@ -19,6 +19,8 @@ use Capell\Core\Tests\Support\Fixtures\Autoload\LifecycleRecorderAction;
 use Capell\Marketplace\Actions\CancelMarketplaceInstallAttemptAction;
 use Capell\Marketplace\Actions\FindStuckMarketplaceInstallOperationsAction;
 use Capell\Marketplace\Actions\NotifyMarketplaceInstallCompletedAction;
+use Capell\Marketplace\Actions\NotifyMarketplaceUninstallCompletedAction;
+use Capell\Marketplace\Actions\NotifyMarketplaceUpdateCompletedAction;
 use Capell\Marketplace\Actions\PropagateMarketplaceRuntimeStateAction;
 use Capell\Marketplace\Actions\QueryMarketplaceInstallProgressAction;
 use Capell\Marketplace\Actions\RecordThemeInstallIntentAction;
@@ -47,13 +49,16 @@ use Capell\Marketplace\Tests\Support\ThrowingMarketplaceLifecycleAction;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\BroadcastNotification;
+use Filament\Notifications\DatabaseNotification;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\PackageManifest;
 use Illuminate\Queue\MaxAttemptsExceededException;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Schema;
 use Symfony\Component\Process\Process;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/InstallFilesystemLock.php';
@@ -301,7 +306,7 @@ it('marks composer runner exceptions as failures without sending the old failure
     Notification::assertNothingSentTo($superAdmin);
 });
 
-it('broadcasts a replacement notification when an install completes', function (): void {
+it('broadcasts a replacement toast when an install completes', function (): void {
     Notification::fake();
     $admin = test()->createUserWithRole('super_admin');
 
@@ -320,10 +325,51 @@ it('broadcasts a replacement notification when an install completes', function (
                 'name' => 'SEO Suite',
             ])
             && ($notification->data['status'] ?? null) === 'success'
-            && ($notification->data['duration'] ?? null) === 'persistent'
+            && ($notification->data['duration'] ?? null) !== 'persistent'
             && ($notification->data['actions'][0]['label'] ?? null) === (string) __('capell-marketplace::marketplace.install.installed_action'),
     );
+    // A finished install needs nothing more, so it is not kept in the notification list.
+    Notification::assertNotSentTo($admin, DatabaseNotification::class);
 });
+
+it('reports a finished install, update or uninstall as a toast and keeps one that needs action', function (string $action, ?string $runtimeNotice, bool $keeps): void {
+    if (! Schema::hasTable('notifications')) {
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->uuid('id')->primary();
+            $table->string('type');
+            $table->morphs('notifiable');
+            $table->text('data');
+            $table->timestamp('read_at')->nullable();
+            $table->timestamps();
+        });
+    }
+
+    Notification::fake();
+    $admin = test()->createUserWithRole('super_admin');
+    $attempt = marketplaceOperationAttempt(['user_id' => (string) $admin->getKey()]);
+
+    $action::run($attempt, $runtimeNotice);
+
+    Notification::assertSentTo(
+        $admin,
+        BroadcastNotification::class,
+        fn (BroadcastNotification $notification): bool => (($notification->data['duration'] ?? null) === 'persistent') === $keeps
+            && ($notification->data['status'] ?? null) === ($keeps ? 'warning' : 'success'),
+    );
+
+    if ($keeps) {
+        Notification::assertSentTo($admin, DatabaseNotification::class);
+    } else {
+        Notification::assertNotSentTo($admin, DatabaseNotification::class);
+    }
+})->with([
+    'install finished' => [NotifyMarketplaceInstallCompletedAction::class, null, false],
+    'update finished' => [NotifyMarketplaceUpdateCompletedAction::class, null, false],
+    'uninstall finished' => [NotifyMarketplaceUninstallCompletedAction::class, null, false],
+    'install needs a refresh' => [NotifyMarketplaceInstallCompletedAction::class, 'Restart the queue worker.', true],
+    'update needs a refresh' => [NotifyMarketplaceUpdateCompletedAction::class, 'Restart the queue worker.', true],
+    'uninstall needs a refresh' => [NotifyMarketplaceUninstallCompletedAction::class, 'Restart the queue worker.', true],
+]);
 
 it('runs marketplace package lifecycle actions without requiring legacy command registration', function (): void {
     Notification::fake();
