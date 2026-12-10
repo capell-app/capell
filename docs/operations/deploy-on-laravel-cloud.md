@@ -138,7 +138,7 @@ php artisan capell:install --no-interaction --packages=capell-app/admin,capell-a
 
 Use the same `--packages` and `--theme` you chose when you installed locally. The installer removes Laravel's default welcome route so Capell serves the home page.
 
-The administrator gets a generated password, so no password appears in the command runner's history. The install ends with a one-time sign-in link; if it expires before you use it, run `php artisan capell:admin-login-link you@example.com` from the command runner for a fresh one.
+The administrator gets a generated password, so no password appears in the command runner's history. The install ends with a one-time sign-in link; if it expires before you use it, run `php artisan capell:user you@example.com` from the command runner for a fresh one.
 
 **Verified on a live Cloud project:** the installer finished in about 80 seconds from the command runner on an immutable release, created the administrator, and the site still worked after a redeploy. The proof used the public skeleton, which does not commit Capell's migrations, so the installer ran its migration-publishing steps at runtime and the database changes persisted. `believed:` the published files do not survive a deploy, because Cloud discards deploy-phase filesystem changes; a redeploy would confirm it. Commit the migrations as described above.
 

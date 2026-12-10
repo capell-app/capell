@@ -329,7 +329,7 @@ volumes:
   mysql-data:
 ```
 
-Run the guided installer once in a writable checkout before building this image, review its changes, and commit the application-owned files it creates. The image then contains that reviewed source and its locked dependencies. On the first deployment, run migrations and the unattended install as one release task against the production database. With `APP_ENV=production` the install runs unattended. `--admin-email` creates the administrator with a generated password, and the run ends with a one-time sign-in link; run `php artisan capell:admin-login-link owner@example.com` later for a fresh one. `CAPELL_RELEASE_ROOT_MODE=immutable` makes any unprepared source mutation fail instead of disappearing with the one-off container:
+Run the guided installer once in a writable checkout before building this image, review its changes, and commit the application-owned files it creates. The image then contains that reviewed source and its locked dependencies. On the first deployment, run migrations and the unattended install as one release task against the production database. With `APP_ENV=production` the install runs unattended. `--admin-email` creates the administrator with a generated password, and the run ends with a one-time sign-in link; run `php artisan capell:user owner@example.com` later for a fresh one. `CAPELL_RELEASE_ROOT_MODE=immutable` makes any unprepared source mutation fail instead of disappearing with the one-off container:
 
 ```bash
 docker compose --env-file .env.production -f compose.production.yaml build app web

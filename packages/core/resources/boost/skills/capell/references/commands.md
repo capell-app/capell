@@ -153,7 +153,7 @@ php artisan capell:install --force --demo \
   --packages=all \
   --theme=default \
   --admin-email=admin@example.com
-php artisan capell:admin-login-link admin@example.com
+php artisan capell:user admin@example.com
 ```
 
 `capell:install` takes nine options: `--preset`, `--packages`, `--theme`, `--site-name`,

@@ -14,6 +14,8 @@ use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\OwnedApplicationPaths;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 
@@ -61,6 +63,10 @@ function artisanOptionsFromCommand(string $command): array
 }
 
 beforeEach(function (): void {
+    // The install always builds the frontend when one is installed; this stands in for the build.
+    $kernel = resolve(Kernel::class);
+    new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
+        ->add(new ClosureCommand('capell:frontend-after-install {--apply}', fn (): int => 0));
     // The install command inspects the application's own files (for example the Filament panel
     // provider), so run against a private tree: the shared Testbench skeleton is written to by
     // other install tests in parallel workers.

@@ -133,14 +133,16 @@ Do not run `filament:install --panels` first. The Installer requires and configu
 php artisan capell:install
 ```
 
-The default interactive flow asks six questions, each with a default:
+The default interactive flow asks these questions, each with a default, in this order:
 
-1. **What are you building?** Choose the closest site type. It sets the packages, the starter theme and the free extensions that suit it (Marketing site is the default).
-2. **What is the site called?** Defaults to `APP_NAME`.
-3. **What is the site's address?** Defaults to `APP_URL`, or, in the `local` environment only, to `http://localhost:8000` (the address `php artisan serve` uses) when `APP_URL` is empty, as it is in the starter. Under Laravel Sail (`LARAVEL_SAIL` is set), the default is `http://localhost` instead.
-4. **Who is the first administrator?** An email address for a new account, or an existing user. A new account gets a generated password, and the install ends with a one-time sign-in link.
-5. **Start with sample content so you can see how pages work?** Defaults to yes. You can replace or delete the sample pages in the admin. An installation that already has sites does not ask this question and adds no sample content.
+1. **What is the site called?** Defaults to `APP_NAME`.
+2. **What are you building?** Choose the closest site type. It sets the packages, the starter theme and the free extensions that suit it (Marketing site is the default).
+3. **What is the site's address?** Asked only when `APP_URL` is not a usable address. In the `local` environment it defaults to `http://localhost:8000` (the address `php artisan serve` uses), or to `http://localhost` under Laravel Sail (`LARAVEL_SAIL` is set).
+4. **Which starter theme should be installed?** Asked only when more than one theme is available.
+5. **Email** of the first administrator. An existing account with that address is used as it is. A new account gets a generated password, and the install ends with a one-time sign-in link.
 6. **Install Capell with these settings?** Nothing is installed until you confirm.
+
+Sample content is added only when you pass `--demo`.
 
 The flow keeps existing data and skips application seeders. It removes Laravel's stock
 welcome route when a frontend is installed, clears Capell caches at the end, generates
@@ -232,7 +234,7 @@ php artisan capell:install \
 php artisan db:seed --force
 ```
 
-`--force` deletes existing database data. Keep it out of real environments. Run `db:seed` only when the application has seeders of its own. The administrator signs in with the one-time link the install prints; run `php artisan capell:admin-login-link owner@example.test` for a fresh one.
+`--force` deletes existing database data. Keep it out of real environments. Run `db:seed` only when the application has seeders of its own. The administrator signs in with the one-time link the install prints; run `php artisan capell:user owner@example.test` for a fresh one.
 
 ### 4. Read the result correctly
 
@@ -377,7 +379,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 
 | Option                  | Purpose                                                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
-| `--preset=name`         | Install a site type's packages, theme and sample content                                  |
+| `--preset=name`         | Install a site type's packages and theme; add `--demo` for its sample content             |
 | `--packages=...`        | Select Capell package names explicitly, or `all` for every catalogue-visible package      |
 | `--theme=key`           | Theme to activate (`default`, or `none` to install without a theme)                       |
 | `--site-name=name`      | Name the first site without a prompt (defaults to `APP_NAME`)                             |

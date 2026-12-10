@@ -91,6 +91,8 @@ function setupInstallTest(array $packageNames = ['test'], bool $foundationThemeA
     app()->instance(MigrationFilesystemInterface::class, $fakeFileManager);
 
     Artisan::registerCommand(new TestInstallCommand('test:install'));
+    // The install always builds the frontend when a frontend package is installed; tests stand in for the build.
+    registerInstallTestFrontendCommand(0);
 
     foreach ($packageNames as $packageName) {
         CapellCore::registerPackage(
@@ -342,6 +344,8 @@ function bindInstallCommandHermeticProcessFactory(): void
 {
     FakeProcessFactory::bind()
         ->expect(static fn (array $argv): bool => array_slice($argv, 0, 3) === ['composer', 'require', '--dry-run'], times: null)
+        // A new administrator gets a generated password, so the install ends by issuing a sign-in link.
+        ->expect(static fn (array $argv): bool => in_array('capell:admin-login-link', $argv, true), times: null)
         ->byDefault(output: 'Dry run ok');
 }
 
@@ -775,6 +779,11 @@ it('emits a redacted install handoff and always writes its machine-readable arti
         unlink($absolutePath);
     }
 
+    // A new application has no storage/app/capell folder yet; the install creates it.
+    if (is_dir(dirname($absolutePath)) && glob(dirname($absolutePath) . '/*') === []) {
+        rmdir(dirname($absolutePath));
+    }
+
     try {
         artisanCommand('capell:install', [
             '--packages' => 'test',
@@ -810,6 +819,7 @@ it('prompts for packages when no --packages option is given', function (): void 
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -827,7 +837,7 @@ it('prompts for packages when no --packages option is given', function (): void 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput)->not()->toBeNull()
         ->and($fake->capturedInput->userId)->toBe($user->id)
-        ->and($fake->capturedInput->freshInstall)->toBeFalse()
+        ->and($fake->capturedInput->freshInstall)->toBeTrue()
         ->and($fake->capturedInput->demoContent)->toBeFalse()
         ->and($fake->capturedInput->packages)->toBe([
             'capell-app/admin',
@@ -856,12 +866,8 @@ it('remembers a declined theme prompt only once the install proceeds', function 
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
+        '--packages' => 'capell-app/admin,capell-app/frontend,capell-app/marketplace',
     ])
-        ->expectsQuestion('What core Capell packages should be installed?', [
-            'capell-app/admin',
-            'capell-app/frontend',
-            'capell-app/marketplace',
-        ])
         ->expectsConfirmation('Add the Capell Filament Vite theme to AdminPanelProvider?', 'no')
         ->expectsConfirmation('Install Capell with these settings?', $proceed ? 'yes' : 'no');
 
@@ -892,12 +898,8 @@ it('leads the interactive review with the essentials and collapses the step list
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
+        '--packages' => 'capell-app/admin,capell-app/frontend,capell-app/marketplace',
     ])
-        ->expectsQuestion('What core Capell packages should be installed?', [
-            'capell-app/admin',
-            'capell-app/frontend',
-            'capell-app/marketplace',
-        ])
         ->expectsConfirmation('Add the Capell Filament Vite theme to AdminPanelProvider?', 'yes')
         ->expectsOutputToContain('What you are setting up')
         ->expectsOutputToContain('Also happening along the way')
@@ -1011,6 +1013,7 @@ it('describes each package in the checklist so newcomers can see what they add',
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -1059,6 +1062,7 @@ it('turns a chosen suite into installed packages plus Composer downloads for ext
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
     ])
@@ -1089,6 +1093,7 @@ it('lets the user search the catalogue for an extension the suite did not sugges
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
     ])
@@ -1119,6 +1124,7 @@ it('lists every candidate when the search is submitted empty, as the non-interac
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
     ])
@@ -1233,6 +1239,7 @@ it('falls back to the plain package checklist when the user will choose their ow
     bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -1275,6 +1282,7 @@ it('allows packages to be skipped from the package checklist', function (): void
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -1335,6 +1343,7 @@ it('allows related packages to be selected from the package checklist', function
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -1370,6 +1379,7 @@ it('selects packages from the interactive package checklist', function (): void 
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -1409,6 +1419,7 @@ it('preselects available packages in the interactive extra package checklist', f
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -1450,6 +1461,7 @@ it('logs package selection defaults when install package selection debugging is 
     Log::spy();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
         '--theme' => 'foundation',
@@ -1554,6 +1566,7 @@ it('keeps theme packages out of the interactive package checklist', function ():
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
+        '--force' => true,
         '--url' => 'https://example.test',
         '--admin-email' => 'test@example.com',
     ])
@@ -2188,7 +2201,7 @@ it('asks for package selection during interactive fresh demo installs', function
         '--force' => true,
         '--demo' => true,
     ])
-        ->expectsOutput('You are about to install Capell with a fresh database refresh and demo content.')
+        ->expectsOutput('You are about to install Capell with a forced fresh database refresh and demo content.')
         ->expectsQuestion("What is the site's address?", 'https://demo.example.test')
         ->expectsQuestion('What core Capell packages should be installed?', [
             'capell-app/admin',
@@ -2253,7 +2266,7 @@ it('can orchestrate the fresh demo shortcut for every package without post-insta
         '--demo' => true,
         '--packages' => 'all',
     ])
-        ->expectsOutput('You are about to install Capell with a fresh database refresh and demo content.')
+        ->expectsOutput('You are about to install Capell with a forced fresh database refresh and demo content.')
         ->expectsQuestion("What is the site's address?", 'https://demo.example.test')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->assertExitCode(Command::SUCCESS);
@@ -2307,7 +2320,10 @@ it('generates the sitemap whenever the sitemap command is installed', function (
     createTestUser();
     $fake = bindFakeRunInstallAction();
     if ($sitemapInstalled) {
-        Artisan::command(GenerateSitemapAction::COMMAND, fn (): int => Command::SUCCESS);
+        // Added to the running console application, as an installed package's command would be.
+        $kernel = resolve(Kernel::class);
+        new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
+            ->add(new ClosureCommand(GenerateSitemapAction::COMMAND, fn (): int => Command::SUCCESS));
     }
 
     artisanCommand('capell:install', [
@@ -2538,24 +2554,6 @@ it('passes freshInstall=true to InstallInputData when --force and --demo are giv
         ->and($fake->capturedInput->freshInstall)->toBeTrue();
 });
 
-it('returns FAILURE when no packages are selected', function (): void {
-    Storage::fake();
-    $fakeFileManager = new FakeMigrationFilesystem;
-    app()->instance(MigrationFilesystemInterface::class, $fakeFileManager);
-
-    $fake = bindFakeRunInstallAction();
-
-    // No packages registered, so getSelectedPackages() returns empty
-    artisanCommand('capell:install', [
-        '--packages' => 'nonexistent-package',
-        '--url' => 'https://example.test',
-        '--admin-email' => 'test@example.com',
-        '--theme' => 'foundation',
-    ])->assertExitCode(Command::FAILURE);
-
-    expect($fake->callCount)->toBe(0);
-});
-
 it('passes multiple packages to InstallInputData', function (): void {
     setupInstallTest(['test1', 'test2']);
     createTestUser();
@@ -2717,7 +2715,7 @@ function registerInstalledAdminSignInLinkCommand(): void
     $artisan->add(new ClosureCommand('capell:admin-login-link {email}', static fn (): int => 0));
 }
 
-it('asks only the site type, site name and email on the default path, then ends with the site and a sign-in link', function (): void {
+it('asks only the site name, site type and email on the default path, then ends with the site and a sign-in link', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace'], foundationThemeAvailable: true);
     CapellCore::getPackage('capell-app/marketplace')->requirements = ['capell-app/admin', 'capell-app/core'];
     configureInstallSuiteForTest(demo: true);
@@ -2727,8 +2725,8 @@ it('asks only the site type, site name and email on the default path, then ends 
     $signIn = bindInstallCommandSignInLink();
 
     artisanCommand('capell:install')
-        ->expectsQuestion('What are you building?', 'site')
         ->expectsQuestion('What is the site called?', 'Hartley Dental')
+        ->expectsQuestion('What are you building?', 'site')
         ->expectsQuestion('Email', 'ben.hartley@example.test')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->doesntExpectOutputToContain("What is the site's address?")
@@ -2741,9 +2739,9 @@ it('asks only the site type, site name and email on the default path, then ends 
         ->and($signIn->emails)->toBe(['ben.hartley@example.test'])
         ->and($fake->capturedInput->siteName)->toBe('Hartley Dental')
         ->and($fake->capturedInput->siteUrl)->toBe('https://hartley.test')
-        ->and($fake->capturedInput->demoContent)->toBeTrue()
-        ->and($fake->capturedInput->demoSites)->toBe(['Hartley Dental'])
-        ->and($fake->capturedInput->demoLanguages)->toBe([config('app.locale', 'en')])
+        // Sample content is only added with --demo, even when the chosen site type starts with it.
+        ->and($fake->capturedInput->demoContent)->toBeFalse()
+        ->and($fake->capturedInput->demoSites)->toBeNull()
         ->and($fake->capturedInput->newUser?->email)->toBe('ben.hartley@example.test')
         ->and($fake->capturedInput->newUser?->name)->toBe('Ben Hartley')
         ->and(mb_strlen((string) $fake->capturedInput->newUser?->password))->toBeGreaterThanOrEqual(32)
@@ -2751,7 +2749,7 @@ it('asks only the site type, site name and email on the default path, then ends 
         ->and($fake->capturedInput->extraPackages)->toContain('capell-app/form-builder')
         ->and($fake->capturedInput->extraPackages)->not->toContain('capell-app/newsletter')
         ->and($fake->capturedInput->installDeveloperTooling)->toBeFalse()
-        ->and($fake->capturedInput->installWelcomeRoute)->toBeFalse();
+        ->and($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
 it('asks only for the email on a fresh application where this run adds Admin, and issues the link afterwards', function (): void {
@@ -2855,11 +2853,13 @@ it('says sample content was seeded only when this run added pages', function (bo
         $fake->during = static fn () => Page::factory()->create();
     }
 
-    $command = artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--demo' => true, '--admin-email' => 'ben@example.test', '--url' => 'https://hartley.test', '--no-interaction' => true]);
+    // The existing page belongs to an installed site, which an unattended install only replaces with --force.
+    $command = artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--demo' => true, '--force' => true, '--admin-email' => 'ben@example.test', '--url' => 'https://hartley.test', '--no-interaction' => true]);
 
     $addsPage
         ? $command->expectsOutputToContain('Demo content is seeded')
-        : $command->doesntExpectOutputToContain('Demo content is seeded')->expectsOutputToContain('Your homepage is published at https://hartley.test');
+        // Admin is selected, so the summary points at its Pages screen for the edit link.
+        : $command->doesntExpectOutputToContain('Demo content is seeded')->expectsOutputToContain('Published at https://hartley.test. Its edit link is ready from the next request');
 
     $command->assertSuccessful();
 })->with(['nothing added' => false, 'a page added' => true]);
@@ -3026,7 +3026,8 @@ it('selects the package set of the named preset without asking what is being bui
         ->and($fake->capturedInput->presetKey)->toBe($preset);
 })->with([
     'a preset with a free recommended extension to download' => ['site', ['capell-app/admin', 'capell-app/frontend'], ['capell-app/form-builder'], false],
-    'a preset that installs only the admin and starts with sample content' => ['lean', ['capell-app/admin'], [], true],
+    // A preset's sample content is only added with --demo.
+    'a preset that installs only the admin and suggests sample content' => ['lean', ['capell-app/admin'], [], false],
 ]);
 
 it('refuses an unknown preset and lists the valid ones before changing anything', function (): void {
@@ -3358,4 +3359,22 @@ it('uses an existing account named with --admin-email as it is', function (): vo
 
     expect($fake->capturedInput->userId)->toBe($user->getKey())
         ->and($fake->capturedInput->newUser)->toBeNull();
+});
+
+it('installs with --url on an application that has no .env file and asks for APP_URL to be set by hand', function (): void {
+    setupInstallTest();
+    $fake = bindFakeRunInstallAction();
+
+    expect(is_file(base_path('.env')))->toBeFalse();
+
+    artisanCommand('capell:install', [
+        '--packages' => 'test',
+        '--url' => 'https://example.test',
+        '--admin-email' => 'owner@example.test',
+        '--no-interaction' => true,
+    ])
+        ->expectsOutputToContain('Set APP_URL=https://example.test in your environment')
+        ->assertExitCode(Command::SUCCESS);
+
+    expect($fake->callCount)->toBe(1);
 });

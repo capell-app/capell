@@ -41,8 +41,9 @@ return [
         'build_failed' => 'Frontend dependency installation or build failed.',
     ],
     'simple' => [
+        'app_url_manual' => 'Set APP_URL=:url in your environment: this application has no .env file to update.',
         'app_url_change' => 'Set APP_URL=:url after confirmation',
-        'app_url_keep' => 'Keep APP_URL unchanged; customise if the application URL should match this site',
+        'app_url_keep' => 'Keep APP_URL unchanged; pass --url to make it match this site',
     ],
     'failure' => [
         'title' => 'Capell installation failed.',

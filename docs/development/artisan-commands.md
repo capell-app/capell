@@ -25,11 +25,11 @@ php artisan capell:install \
   --packages=all
 ```
 
-`--admin-email` uses an existing account with that address as it is, or creates one with a generated password. The install then ends with a one-time sign-in link; run `php artisan capell:admin-login-link <email>` for a fresh one.
+`--admin-email` uses an existing account with that address as it is, or creates one with a generated password. The install then ends with a one-time sign-in link; run `php artisan capell:user <email>` for a fresh one.
 
 | Option           | Use it for                                                                              |
 | ---------------- | --------------------------------------------------------------------------------------- |
-| `--preset=`      | Site type to start from: its packages, theme and sample content                         |
+| `--preset=`      | Site type to start from: its packages and theme; add `--demo` for sample content        |
 | `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package      |
 | `--theme=`       | Theme key to activate, or `none`                                                        |
 | `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                               |

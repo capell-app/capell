@@ -16,6 +16,8 @@ use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Console\OutputStyle;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Support\Facades\Artisan;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -78,6 +80,10 @@ function runProgressScenario(array $options, int $verbosity = OutputInterface::V
 }
 
 beforeEach(function (): void {
+    // The install always builds the frontend when one is installed; this stands in for the build.
+    $kernel = resolve(Kernel::class);
+    new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
+        ->add(new ClosureCommand('capell:frontend-after-install {--apply}', fn (): int => 0));
     InstallRunState::completeInitialInstallation();
     CapellExtension::query()->where('composer_name', 'capell-app/core')->delete();
     CapellCore::clearExtensionCache();

@@ -26,7 +26,7 @@ php artisan capell:install \
   --admin-email=admin@example.com
 ```
 
-This answers every required install decision explicitly. When no account has the administrator email, the install creates one with a generated password and ends with a one-time sign-in link; run `php artisan capell:admin-login-link admin@example.com` for a fresh one. When an account has that email, the install grants it the global administrator role and makes it the default author, without changing its login credentials.
+This answers every required install decision explicitly. When no account has the administrator email, the install creates one with a generated password and ends with a one-time sign-in link; run `php artisan capell:user admin@example.com` for a fresh one. When an account has that email, the install grants it the global administrator role and makes it the default author, without changing its login credentials.
 
 ## Related guides
 

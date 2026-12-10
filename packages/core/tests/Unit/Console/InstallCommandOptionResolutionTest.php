@@ -484,12 +484,18 @@ function developerToolingChoiceForOptions(): DeveloperToolingChoiceData
     );
 }
 
-it('refuses the known demo administrator credentials', function (): void {
+it('refuses the known demo administrator credentials in production', function (): void {
     $safe = new NewUserData(name: 'Operator', email: 'admin@example.test', password: 'unique-password');
     $known = new NewUserData(name: 'Operator', email: 'ADMIN@example.test', password: 'password');
 
-    expect(callInstallCommandMethod(installCommandForOptions([]), 'administratorCredentialsAreSafe', $safe))->toBeTrue()
-        ->and(callInstallCommandMethod(installCommandForOptions([]), 'administratorCredentialsAreSafe', $known))->toBeFalse();
+    app()->detectEnvironment(fn (): string => 'production');
+
+    try {
+        expect(callInstallCommandMethod(installCommandForOptions([]), 'administratorCredentialsAreSafe', $safe))->toBeTrue()
+            ->and(callInstallCommandMethod(installCommandForOptions([]), 'administratorCredentialsAreSafe', $known))->toBeFalse();
+    } finally {
+        app()->detectEnvironment(fn (): string => 'testing');
+    }
 });
 
 it('accepts Enter at the final installation review and still honours an explicit No', function (array $keys, bool $expected): void {

@@ -10,6 +10,8 @@ use Capell\Core\Support\Install\WelcomeRouteInstaller;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeRunInstallAction;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Http\Request;
 use Illuminate\Routing\RouteCollection;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +21,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 beforeEach(function (): void {
     CapellCore::clearPackages();
+    // The install always builds the frontend when one is installed; this stands in for the build.
+    $kernel = resolve(Kernel::class);
+    new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
+        ->add(new ClosureCommand('capell:frontend-after-install {--apply}', fn (): int => 0));
 
     $testToken = getenv('TEST_TOKEN');
     $testToken = $testToken !== false ? $testToken : (string) getmypid();

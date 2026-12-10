@@ -210,11 +210,11 @@ final class InstallUserPrompter
         return $this->passwordlessUser($email);
     }
 
-    private function passwordlessUser(string $email): NewUserData
+    private function passwordlessUser(string $email, ?string $name = null): NewUserData
     {
         $this->generatedPasswordEmail = $email;
 
-        return new NewUserData(name: $this->nameFromEmail($email), email: $email, password: Str::password(40));
+        return new NewUserData(name: $name ?? $this->nameFromEmail($email), email: $email, password: Str::password(40));
     }
 
     private function nameFromEmail(string $email): string
@@ -230,7 +230,9 @@ final class InstallUserPrompter
             'email' => 'admin@example.test',
         ]);
 
-        return $this->passwordlessUser(FreshInstallDefaults::adminUser()->email);
+        $defaults = FreshInstallDefaults::adminUser();
+
+        return $this->passwordlessUser($defaults->email, $defaults->name);
     }
 
     private function requireInteractiveOrFail(string $requirement, string $hint): void

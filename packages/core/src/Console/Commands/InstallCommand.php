@@ -73,6 +73,7 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Env;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -110,7 +111,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     /** @var string */
     protected $signature = 'capell:install
-        {--preset= : Site type to start from: its packages, theme and sample content (for example marketing, blog or docs)}
+        {--preset= : Site type to start from: its packages and theme (for example marketing, blog or docs). Add --demo for its sample content}
         {--packages= : Comma-separated package names to install instead of a site type, or all for every catalogue-visible package}
         {--theme= : Theme key to activate when more than one theme is available}
         {--site-name= : Name of the site (defaults to APP_NAME)}
@@ -158,9 +159,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** The install suite the run started from, whether it was chosen at the prompt or named with --preset. */
     private ?string $suiteKey = null;
 
-    /** Whether the chosen suite starts with sample content; null when it has no preference. */
-    private ?bool $sampleContentDefault = null;
-
     private bool $wizardBooted = false;
 
     private bool $freshConfirmed = false;
@@ -199,7 +197,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->siteName = null;
         $this->presetKey = null;
         $this->suiteKey = null;
-        $this->sampleContentDefault = null;
         $this->manualInstallChanges = [];
         $this->signInLinkEmail = null;
         $this->writeAppUrl = false;
@@ -274,8 +271,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function prepareApplication(InstallInputData $inputData, ProgressReporter $reporter): void
     {
-        if ($this->writeAppUrl) {
+        // An application configured only by real environment variables has no .env to update.
+        if ($this->writeAppUrl && is_file(base_path('.env'))) {
             UpdateInstallAppUrlAction::run($inputData->siteUrl);
+        } elseif ($this->writeAppUrl) {
+            $this->recordManualInstallChange((string) __('capell-core::install.simple.app_url_manual', ['url' => InstallSiteUrl::publicUrl($inputData->siteUrl)]));
         }
 
         PrepareInstallApplicationAction::run(
@@ -350,8 +350,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             adminEmail: $inputData->newUser?->email,
             addedPages: $this->countPages() > $this->pagesBeforeInstall,
         );
-        // Scripts read the redacted handoff from a fixed place instead of naming a file.
-        WriteInstallHandoffAction::run($handoff, storage_path(self::HANDOFF_PATH));
+        // Scripts read the redacted handoff from a fixed place instead of naming a file. The
+        // storage folder it lives in is Capell's own, so a new application may not have it yet.
+        $handoffPath = storage_path(self::HANDOFF_PATH);
+        File::ensureDirectoryExists(dirname($handoffPath));
+        WriteInstallHandoffAction::run($handoff, $handoffPath);
         $wroteJson = true;
 
         if ($this->output->isVerbose()) {
@@ -499,18 +502,19 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             ), $this->installReporter());
         }
 
+        // The questions come in one order: the site name, what is being built, the site address
+        // only when APP_URL is not usable, then the theme only when more than one is available.
+        $this->siteName = $this->resolveSiteName();
         if ($this->basicInstall) {
             $this->applyInteractiveSuiteSelection();
         }
 
-        $this->siteName = $this->resolveSiteName();
         $siteUrl = $this->resolveSiteUrl();
         $this->resolvedSiteUrl = $siteUrl;
         if (! $this->basicInstall) {
             $this->applyInteractiveSuiteSelection();
         }
 
-        $this->askSampleContent();
         $demo = $this->shouldInstallDemoContent();
         $packages = $this->resolveSelectedPackages($demo, $freshInstall);
         if (! $packages instanceof Collection) {
@@ -908,20 +912,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         throw_if($validationError !== null, InvalidArgumentException::class, $validationError ?? '');
 
         return $siteName;
-    }
-
-    /**
-     * The default interactive install adds sample content when the chosen site type starts with it,
-     * without asking, unless the site is already installed: adding sample pages to a site people
-     * have already been editing would surprise them.
-     */
-    private function askSampleContent(): void
-    {
-        if (! $this->basicInstall || ! $this->input->isInteractive() || $this->siteAlreadyInstalled()) {
-            return;
-        }
-
-        $this->input->setOption('demo', $this->sampleContentDefault ?? true);
     }
 
     /** An unreachable database is reported by the install preflight with a clearer message than a stack trace here. */
@@ -1439,15 +1429,15 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return;
         }
 
-        $this->applySuiteSelection($selection, $freshInstall);
+        $this->applySuiteSelection($selection);
     }
 
     /**
      * Turn a suite selection, whether answered at the prompt or named with --preset, into the
-     * package, theme and sample-content settings the rest of the flow reads. Unregistered,
+     * package and theme settings the rest of the flow reads. Unregistered,
      * non-core extensions cannot go through --packages, so they join the Composer downloads.
      */
-    private function applySuiteSelection(InstallSuiteSelectionData $selection, bool $freshInstall, bool $withPackages = true): void
+    private function applySuiteSelection(InstallSuiteSelectionData $selection, bool $withPackages = true): void
     {
         $installable = fn (string $packageName): bool => CapellCore::hasPackage($packageName)
             || TrustedCorePackages::contains($packageName);
@@ -1470,19 +1460,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->suiteThemeKey = $selection->theme;
         $this->suiteKey = $selection->suiteKey;
 
-        // A fresh install with --demo takes the unattended known-credentials path, so a suite
-        // must never opt a fresh install into it; sample content stays an explicit --demo choice there.
-        if ($this->basicInstall) {
-            $this->sampleContentDefault = $selection->demo;
-        } elseif ($selection->demo !== null && ! $freshInstall && ! $this->optionWasProvidedOnCommandLine('demo')) {
-            $this->input->setOption('demo', $selection->demo);
-        }
+        // Sample content is only ever added by --demo, whatever the site type suggests.
     }
 
     /**
      * --preset=<name> answers "What are you building?" without asking. It supplies the same
-     * packages, theme and sample-content default as that answer; --packages, --theme and --demo
-     * given on the command line still win.
+     * packages and theme as that answer; --packages and --theme given on the command line still win.
+     * Sample content is added only with --demo.
      */
     private function applyInstallPresetDefaults(): ?int
     {
@@ -1504,10 +1488,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         $this->presetKey = $preset->key;
-        [$freshInstall] = $this->freshInstallOptions();
         $this->applySuiteSelection(
             $preset->selection(),
-            $freshInstall,
             withPackages: ! $this->optionWasProvidedOnCommandLine('packages'),
         );
 
