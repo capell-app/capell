@@ -35,6 +35,8 @@ it('saves an allowed personal order and rejects tampered widget keys', function 
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $store->saveDashboardScope($user, new DashboardScopePreferenceData($allSites ? null : $site->id, null));
+    // The site comes from the header site switcher.
+    session()->put('capell.current_site_id', $allSites ? 0 : $site->id);
     $store->saveDashboardPreferences($user, $allSites, [PersonalDraftsWidget::class, PageViewsWidget::class], [], []);
 
     $component = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')
@@ -248,9 +250,11 @@ it('keeps Edit dashboard, the reports and package actions in one More actions me
         ->assertSee(__('capell-admin::list_kit.more_actions'));
     $header = array_values($component->instance()->getCachedHeaderActions());
 
-    expect($header)->toHaveCount(1)
-        ->and($header[0])->toBeInstanceOf(ActionGroup::class)
-        ->and(array_keys($header[0]->getFlatActions()))->toContain('editWorkFirstLayout', 'siteHealth', 'contributedTour');
+    // New page is the one primary button; everything else is in the menu.
+    expect($header)->toHaveCount(2)
+        ->and($header[0]->getName())->toBe('create')
+        ->and($header[1])->toBeInstanceOf(ActionGroup::class)
+        ->and(array_keys($header[1]->getFlatActions()))->toContain('editWorkFirstLayout', 'siteHealth', 'contributedTour');
 });
 
 it('keeps a personal dashboard order saved before the More actions menu moved Edit dashboard', function (): void {

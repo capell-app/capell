@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Filament\Actions\Page;
+
+use Capell\Admin\Actions\Pages\QuickCreatePageAction;
+use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
+use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
+use Capell\Admin\Data\Pages\QuickCreatePageData;
+use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Core\Actions\GetEditPageResourceUrlAction;
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\SiteAccess;
+use Closure;
+use Filament\Actions\Action;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Component;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Enums\Width;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
+use Livewire\Component as LivewireComponent;
+use Override;
+
+/**
+ * New page: the person gives a title and picks a page type, the page is saved as a draft and the
+ * editor opens. Site and language are asked only when there is a choice; where the page sits and
+ * everything else is set in the editor. Used by the pages list and the dashboard.
+ */
+final class NewPageAction extends Action
+{
+    /** @var class-string<PageResource>|null */
+    private ?string $pageResource = null;
+
+    private ?Closure $siteIdUsing = null;
+
+    private ?Closure $languageIdUsing = null;
+
+    /** @var Collection<int, Site>|null */
+    private ?Collection $sitesCache = null;
+
+    #[Override]
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->label(__('capell-admin::button.new_page'))
+            ->icon('heroicon-o-document-plus')
+            // An account with no assigned site has nowhere to put a new page.
+            ->visible(fn (): bool => $this->getPageResource()::canCreate() && SiteAccess::current()->allowedSiteIds() !== [])
+            ->modalWidth(Width::Medium)
+            ->modalHeading(__('capell-admin::button.new_page'))
+            ->modalDescription(__('capell-admin::generic.quick_create_page_description'))
+            ->modalSubmitActionLabel(__('capell-admin::button.create'))
+            ->fillForm(fn (): array => $this->defaults())
+            ->schema(fn (): array => $this->fields())
+            ->action(function (array $data, self $action, LivewireComponent $livewire): void {
+                try {
+                    $page = $this->createPage($data);
+                } catch (ValidationException $validationException) {
+                    Notification::make()
+                        ->danger()
+                        ->title(__('capell-admin::message.quick_create_page_failed'))
+                        ->body(collect($validationException->errors())->flatten()->first())
+                        ->send();
+
+                    $action->halt();
+
+                    return;
+                }
+
+                Notification::make()
+                    ->success()
+                    ->title(__('capell-admin::message.page_created', ['title' => $page->name]))
+                    ->send();
+
+                $livewire->redirect(GetEditPageResourceUrlAction::run($page));
+            });
+    }
+
+    public static function getDefaultName(): string
+    {
+        return 'create';
+    }
+
+    /** @param  class-string<PageResource>  $resource */
+    public function pageResource(string $resource): static
+    {
+        $this->pageResource = $resource;
+
+        return $this;
+    }
+
+    /** The site the form starts on, for example the pages list tab the person is on. */
+    public function siteIdUsing(Closure $callback): static
+    {
+        $this->siteIdUsing = $callback;
+
+        return $this;
+    }
+
+    /** The language the form starts on, for example the pages list language filter. */
+    public function languageIdUsing(Closure $callback): static
+    {
+        $this->languageIdUsing = $callback;
+
+        return $this;
+    }
+
+    /** @return class-string<PageResource> */
+    public function getPageResource(): string
+    {
+        if ($this->pageResource !== null) {
+            return $this->pageResource;
+        }
+
+        /** @var class-string<PageResource> $resource */
+        $resource = AdminSurfaceLookup::resource(ResourceEnum::Page);
+
+        return $resource;
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function createPage(array $data): Page
+    {
+        $types = $this->pageTypeOptions();
+        $blueprintId = filled($data['blueprint_id'] ?? null) ? (int) $data['blueprint_id'] : null;
+
+        // Only a type this form offers may be used; a type cannot be smuggled in from elsewhere.
+        if ($blueprintId !== null && ! array_key_exists($blueprintId, $types)) {
+            $attribute = (string) __('capell-admin::form.page_template');
+
+            throw ValidationException::withMessages(['blueprint_id' => __('validation.in', ['attribute' => $attribute])]);
+        }
+
+        // The title doubles as the address; both can be changed in the editor, which opens straight
+        // after, and the page stays a draft until it is published there.
+        return QuickCreatePageAction::run(new QuickCreatePageData(
+            title: (string) $data['name'],
+            slug: null,
+            siteId: (int) $data['site_id'],
+            languageId: (int) $data['language_id'],
+            blueprintId: $blueprintId,
+            parentId: null,
+            publish: false,
+        ), $this->getPageResource());
+    }
+
+    /** @return array<string, mixed> */
+    private function defaults(): array
+    {
+        $site = ResolvePageCreationSiteAction::run($this->siteIdUsing instanceof Closure ? $this->evaluate($this->siteIdUsing) : null);
+        $language = ResolvePageJourneyLanguageAction::run($site?->id, $this->languageIdUsing instanceof Closure ? $this->evaluate($this->languageIdUsing) : null);
+        $defaultType = Page::getDefaultType($this->getPageResource()::getResourceName())?->getKey();
+        $types = $this->pageTypeOptions();
+
+        return [
+            'site_id' => $site?->id,
+            'language_id' => $language->id ?? $site?->language_id,
+            'blueprint_id' => array_key_exists((int) $defaultType, $types) ? $defaultType : array_key_first($types),
+        ];
+    }
+
+    /** @return array<int, Component> */
+    private function fields(): array
+    {
+        $sites = $this->sites();
+        $types = $this->pageTypeOptions();
+
+        return [
+            TextInput::make('name')
+                ->label(__('capell-admin::form.title'))
+                ->required()
+                ->maxLength(255)
+                ->autofocus(),
+            Select::make('blueprint_id')
+                ->label(__('capell-admin::form.page_template'))
+                ->options($types)
+                ->required()
+                ->native(false)
+                // With one type there is nothing to choose.
+                ->visible(count($types) > 1)
+                ->dehydratedWhenHidden(),
+            // Asked only on a multi-site or multi-language install.
+            Select::make('site_id')
+                ->label(__('capell-admin::form.site'))
+                ->options($sites->pluck('name', 'id')->all())
+                ->required()
+                ->live()
+                ->afterStateUpdated(function (Set $set, mixed $state) use ($sites): void {
+                    $set('language_id', $sites->firstWhere('id', $state)?->language_id);
+                })
+                ->visible($sites->count() > 1)
+                ->dehydratedWhenHidden(),
+            Select::make('language_id')
+                ->label(__('capell-admin::form.language'))
+                ->options(fn (Get $get): array => $sites->firstWhere('id', $get('site_id'))?->languages->pluck('name', 'id')->all() ?? [])
+                ->required()
+                ->visible(fn (Get $get): bool => ($sites->firstWhere('id', $get('site_id'))?->languages->count() ?? 0) > 1)
+                ->dehydratedWhenHidden(),
+        ];
+    }
+
+    /** @return Collection<int, Site> */
+    private function sites(): Collection
+    {
+        return $this->sitesCache ??= SiteAccess::current()->query(Site::class)->with('languages')->get();
+    }
+
+    /**
+     * Fixed system types (maintenance, not found, system) are provisioned, not created by editors.
+     *
+     * @return array<int, string>
+     */
+    private function pageTypeOptions(): array
+    {
+        /** @var array<int, string> $options */
+        $options = Blueprint::query()
+            ->enabled()
+            ->pageType()
+            ->adminResource($this->getPageResource()::getResourceName())
+            ->hiddenSystemGroup()
+            ->ordered()
+            ->pluck('name', 'id')
+            ->all();
+
+        return $options;
+    }
+}

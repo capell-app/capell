@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
+use Capell\Admin\Data\Dashboard\DashboardApprovalItemData;
 use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Enums\DashboardDateRangeEnum;
@@ -15,6 +16,7 @@ use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
 use Capell\Core\Models\ActivityBucket;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
@@ -37,13 +39,14 @@ uses(CreatesAdminUser::class);
 beforeEach(function (): void {
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     test()->actingAsAdmin();
-    Site::factory()->createOne();
-    // A reviewer, so Needs approval is on the dashboard beside Recent changes.
+    $site = Site::factory()->createOne();
+    // Empty lists are left out, so give Recent changes a page and the reviewer one page waiting.
+    Page::factory()->createOne(['site_id' => $site->id]);
     app()->instance(DashboardApprovalsDataProvider::class, new class implements DashboardApprovalsDataProvider
     {
         public function build(Authenticatable $actor, ?int $siteId, int $limit, ?string $language = null, array $retainedPageIds = []): DashboardApprovalsData
         {
-            return new DashboardApprovalsData(true, true, false, 0, 0, null, []);
+            return new DashboardApprovalsData(true, true, false, 1, 0, null, [new DashboardApprovalItemData(1, 1, 'Site', 'Waiting page', 'Editor', null, null, 'https://example.test/review')]);
         }
     });
 });
@@ -74,6 +77,8 @@ function audienceLayoutWidgets(Component $grid): array
 function audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum $availability, bool $collecting = true, ?int $siteId = null): array
 {
     app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider($availability, $collecting));
+    // The work-first dashboard reads its site from the header switcher.
+    session()->put('capell.current_site_id', $siteId ?? 0);
     $dashboard = Livewire::test(CapellDashboard::class)
         ->set('filters.date_range', DashboardDateRangeEnum::Last30Days->value)
         ->set('filters.site_id', $siteId)

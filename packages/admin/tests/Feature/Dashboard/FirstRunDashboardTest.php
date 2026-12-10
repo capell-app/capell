@@ -619,7 +619,7 @@ it('does not keep scoping the dashboard by a site filter it no longer offers', f
         ->assertDontSee(__('capell-admin::dashboard.filter_all_sites'));
 });
 
-it('offers the site filter when the person can reach more than one site', function (): void {
+it('leaves the site choice to the header switcher when the person can reach more than one site', function (): void {
     workFirstFreshInstall();
     $this->actingAsAdmin();
     unpublishedDashboardSite();
@@ -628,8 +628,7 @@ it('offers the site filter when the person can reach more than one site', functi
 
     Livewire::test(CapellDashboard::class)
         ->assertOk()
-        ->assertSee(__('capell-admin::dashboard.filters_hint'))
-        ->assertSee(__('capell-admin::dashboard.filter_all_sites'));
+        ->assertDontSee(__('capell-admin::dashboard.filter_all_sites'));
 });
 
 it('leaves out the period filter when the person is not allowed to see the visit panels', function (): void {
