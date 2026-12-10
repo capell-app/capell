@@ -6,6 +6,7 @@ use Capell\Core\Actions\GetPluginsAction;
 use Capell\Core\Actions\Install\BuildInstallRunResultAction;
 use Capell\Core\Actions\Install\ClearCachesAction;
 use Capell\Core\Actions\Install\InstallFilamentPanelAction;
+use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
 use Capell\Core\Actions\Install\RunInstallAction;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\InstallInputData;
@@ -17,11 +18,13 @@ use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Events\CapellInstalled;
 use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\Cli\InstallCacheOptionCatalog;
 use Capell\Core\Support\Install\DeveloperToolingInstallationState;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
+use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Install\ThemePackageCandidates;
@@ -3544,6 +3547,66 @@ it('uses the php artisan serve address and writes it to APP_URL when the applica
         }
     }
 })->with(['stock' => 'http://localhost', 'stock with slash' => 'http://localhost/', 'empty' => '']);
+
+it('says sample content was seeded only when this run added pages', function (bool $addsPage): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    bindInstallCommandSignInLink();
+    Page::factory()->create();
+    app()->instance(ResolveInstallFirstPageStatusAction::class, new class
+    {
+        public function handle(): string
+        {
+            return 'present_unverified';
+        }
+    });
+    $fake = bindFakeRunInstallAction();
+    $fake->result = new InstallRunResultData(
+        selectedPackages: ['capell-app/core'],
+        completedSteps: [InstallPlan::STEP_RUN_MIGRATIONS_POST, InstallPlan::STEP_MARK_CORE_INSTALLED],
+        doctorStatus: 'passed',
+    );
+
+    if ($addsPage) {
+        $fake->during = static fn () => Page::factory()->create();
+    }
+
+    $command = artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--demo' => true, '--email' => 'ben@example.test', '--url' => 'https://hartley.test', '--no-frontend-build' => true, '--no-interaction' => true]);
+
+    $addsPage
+        ? $command->expectsOutputToContain('Demo content is seeded')
+        : $command->doesntExpectOutputToContain('Demo content is seeded')->expectsOutputToContain('Your homepage is published at https://hartley.test');
+
+    $command->assertSuccessful();
+})->with(['nothing added' => false, 'a page added' => true]);
+
+it('keeps http://localhost for a stock APP_URL when the application runs under Sail', function (string $stockUrl): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    app()->instance('env', 'local');
+    config()->set('app.url', $stockUrl);
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    $signIn = bindInstallCommandSignInLink();
+    $envPath = base_path('.env');
+    $envBefore = is_file($envPath) ? file_get_contents($envPath) : null;
+    $backups = glob($envPath . '.*') ?: [];
+    file_put_contents($envPath, "APP_NAME=Hartley\nAPP_URL={$stockUrl}\n");
+    $_SERVER['LARAVEL_SAIL'] = '1';
+
+    try {
+        artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--email' => 'ben@example.test', '--no-interaction' => true])
+            ->assertSuccessful();
+
+        expect($fake->capturedInput->siteUrl)->toBe('http://localhost')
+            ->and(rtrim((string) $signIn->appUrls[0], '/'))->toBe('http://localhost')
+            ->and(file_get_contents($envPath))->not->toContain(':8000');
+    } finally {
+        unset($_SERVER['LARAVEL_SAIL']);
+        $envBefore === null ? @unlink($envPath) : file_put_contents($envPath, $envBefore);
+        foreach (array_diff(glob($envPath . '.*') ?: [], $backups) as $backup) {
+            @unlink($backup);
+        }
+    }
+})->with(['stock' => 'http://localhost', 'empty' => '']);
 
 it('asks for the site address only when APP_URL is not a usable address', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
