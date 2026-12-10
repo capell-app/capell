@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\Reports\AccessibilityReadinessReport;
+use Capell\Admin\Filament\Pages\Reports\PackageReadinessReport;
 use Capell\Admin\Filament\Pages\Reports\PublicRenderSafetyReport;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
+use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Settings\AdminSettings;
@@ -47,12 +49,13 @@ function reportsPageSidebarLabels(): array
     return $labels;
 }
 
-it('shows one Reports item in the sidebar instead of one per report, and no Block templates item', function (): void {
+it('keeps reports and Block templates out of the sidebar, with Site health still in it', function (): void {
     test()->actingAsAdmin();
 
     $labels = reportsPageSidebarLabels();
 
-    expect($labels)->toContain(ReportsPage::getNavigationLabel())
+    expect($labels)->toContain(SiteHealthPage::getNavigationLabel())
+        ->not->toContain(ReportsPage::getNavigationLabel())
         ->not->toContain(AccessibilityReadinessReport::getNavigationLabel())
         ->not->toContain(PublicRenderSafetyReport::getNavigationLabel())
         ->not->toContain(BlockTemplateResource::getNavigationLabel());
@@ -98,6 +101,50 @@ it('leaves out a report the person lacks permission to open', function (): void 
         ->assertSuccessful()
         ->assertSee(AccessibilityReadinessReport::getUrl(), false)
         ->assertDontSee(PublicRenderSafetyReport::getUrl(), false);
+});
+
+it('lists the site reports on Site health with a link, and leaves page reports to the Pages list', function (): void {
+    test()->actingAsAdmin();
+
+    Livewire::test(SiteHealthPage::class)
+        ->assertSuccessful()
+        ->assertSeeText(__('capell-admin::generic.site_health_reports'))
+        ->assertSeeText(PublicRenderSafetyReport::getNavigationLabel())
+        ->assertSee(PublicRenderSafetyReport::getUrl(), false)
+        ->assertDontSee(AccessibilityReadinessReport::getUrl(), false);
+});
+
+it('lists on Site health only the site reports the person may open', function (): void {
+    Role::findOrCreate('editor', 'web');
+    foreach (['View:SiteHealthPage', 'View:PublicRenderSafetyReport', 'View:PackageReadinessReport'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    test()->actingAsRole('editor');
+    test()->authenticatedUser()->givePermissionTo(['View:SiteHealthPage', 'View:PackageReadinessReport']);
+
+    Livewire::test(SiteHealthPage::class)
+        ->assertSuccessful()
+        ->assertSee(PackageReadinessReport::getUrl(), false)
+        ->assertDontSee(PublicRenderSafetyReport::getUrl(), false);
+});
+
+it('leaves the reports list off Site health when the person may open no site report', function (): void {
+    Role::findOrCreate('editor', 'web');
+    Permission::findOrCreate('View:SiteHealthPage', 'web');
+
+    test()->actingAsRole('editor');
+    test()->authenticatedUser()->givePermissionTo('View:SiteHealthPage');
+
+    Livewire::test(SiteHealthPage::class)
+        ->assertSuccessful()
+        ->assertDontSeeText(__('capell-admin::generic.site_health_reports_description'));
+});
+
+it('keeps the Reports address working for saved links', function (): void {
+    test()->actingAsAdmin();
+
+    test()->get(ReportsPage::getUrl())->assertOk();
 });
 
 it('refuses the Reports page to someone who may open no report', function (): void {
