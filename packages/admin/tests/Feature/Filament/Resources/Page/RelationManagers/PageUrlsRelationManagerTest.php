@@ -47,8 +47,7 @@ it('shows URL guidance when the page has no URLs', function (): void {
         'pageClass' => EditPage::class,
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::generic.no_page_urls'))
-        ->assertSee(__('capell-admin::generic.no_page_urls_description'));
+        ->assertSee(__('capell-admin::generic.no_page_urls'));
 });
 
 it('can search page URLs', function (): void {

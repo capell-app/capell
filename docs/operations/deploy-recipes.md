@@ -1,6 +1,6 @@
 # Deploy recipes
 
-Use one order for every routine deploy. The Deployer recipe below was run on a fresh starter-kit application. The Forge and Ploi scripts use the same commands but were not run on those hosts, so check the result with `capell:doctor` on yours. Back up the database first. The server needs Node 20 or later and npm.
+Use one order for every routine deploy. The Deployer recipe below was run on a new Capell application. The Forge and Ploi scripts use the same commands but were not run on those hosts, so check the result with `capell:doctor` on yours. Back up the database first. The server needs Node 20 or later and npm.
 
 ```bash
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
