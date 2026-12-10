@@ -2,10 +2,6 @@
 
 Change how the site looks. This is the third getting-started page: [install](install.md), [first page](create-your-first-page.md), **your theme**, [a widget](add-a-widget.md), [go live](go-live.md).
 
-## On a starter-kit project
-
-The public views are in `resources/views/capell/themes/capell-app/studio` and the colours are in `public/css/starter.css`. Edit them and reload; there is no build step. [Build a client site](build-a-client-site.md) walks through a re-brand.
-
 ## Switch theme
 
 Preview and apply an installed theme in the [Theme Library](../admin/theme-library.md), or from the terminal:
