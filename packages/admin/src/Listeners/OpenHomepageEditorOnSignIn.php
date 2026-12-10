@@ -22,7 +22,7 @@ final class OpenHomepageEditorOnSignIn
     public function handle(Login $event): void
     {
         // Only a sign-in to the admin panel; a public or portal sign-in keeps its own destination.
-        if (! Filament::getCurrentPanel() instanceof Panel || ! request()->hasSession() || request()->session()->has('url.intended')) {
+        if (! Filament::getCurrentPanel() instanceof Panel || session()->has('url.intended')) {
             return;
         }
 
@@ -40,7 +40,7 @@ final class OpenHomepageEditorOnSignIn
         $homepage = array_find($state->tasks, static fn (FirstRunTaskData $task): bool => $task->key === 'homepage');
 
         if ($state->isFirstRun && $homepage instanceof FirstRunTaskData && ! $homepage->complete && $homepage->url !== null) {
-            request()->session()->put('url.intended', $homepage->url);
+            session()->put('url.intended', $homepage->url);
         }
     }
 }
