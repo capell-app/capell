@@ -748,7 +748,7 @@ class GuidedSetup extends FilamentPage
         $page = ResolveGuidedSetupTryItStateAction::page($site);
         $editUrl = $page instanceof Page && PageResource::canEdit($page) ? GetEditPageResourceUrlAction::run($page) : null;
         $name = $page instanceof Page ? trim((string) $page->name) : '';
-        // Restoring needs the rollback permission as well as the right to edit, as Version history checks.
+        // Restoring needs the rollback permission as well as the right to edit, as the History drawer checks.
         $canRestore = $editUrl !== null && $page instanceof Page && resolve(EventSourcedRestoreAccess::class)->allowsRestore($page);
 
         return [
