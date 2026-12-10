@@ -161,7 +161,22 @@ def export_head(root, destination, files, head):
         )
         if result.returncode != 0:
             raise AnalysisFailure(f"Cannot export HEAD:{file}: {result.stderr.decode()}")
-        (destination / file).write_bytes(result.stdout)
+        target = destination / file
+        # A file this commit deletes has no directory left in the snapshot to mirror.
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(result.stdout)
+
+
+def head_export_files(root, files, head_files):
+    """HEAD files the baseline needs: the staged files HEAD has, plus PHP files this commit
+    deletes or renames away. HEAD's providers and Composer classmap still name those, so a
+    baseline without them fails to boot (include of a missing file, or class not found)."""
+    existing = [file for file in files if file in head_files]
+    deleted = sorted(
+        file for file in head_files
+        if file.endswith(".php") and file not in existing and not (root / file).exists()
+    )
+    return existing, deleted
 
 
 def main():
@@ -182,7 +197,7 @@ def main():
         if tracked.returncode != 0:
             raise AnalysisFailure(f"Cannot list HEAD files: {tracked.stderr}")
         head_files = set(tracked.stdout.split("\0"))
-        existing = [file for file in files if file in head_files]
+        existing, deleted = head_export_files(root, files, head_files)
         current = analyse(root, files)
         if not current:
             return 0
@@ -192,7 +207,7 @@ def main():
             cache.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(prefix="tree-", dir=cache) as directory:
                 snapshot = Path(directory)
-                export_head(root, snapshot, existing, head.stdout.strip())
+                export_head(root, snapshot, existing + deleted, head.stdout.strip())
                 previous.update(key for key, _ in analyse(snapshot, existing))
         added = 0
         for key, line in current:
