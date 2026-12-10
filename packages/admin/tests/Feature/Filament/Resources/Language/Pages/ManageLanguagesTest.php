@@ -303,6 +303,18 @@ it('scopes language site counts for non-global users', function (): void {
     expect($languageWithCount?->getAttribute('sites_count'))->toBe(1);
 });
 
+it('counts a site once when several of its domains use the language', function (): void {
+    $language = Language::factory()->createOne();
+    Site::factory()
+        ->state(['language_id' => $language->id])
+        ->has(SiteDomain::factory()->count(3)->state(['language_id' => $language->id]))
+        ->create();
+
+    $languageWithCount = LanguageResource::getEloquentQuery()->firstWhere('id', $language->getKey());
+
+    expect($languageWithCount?->getAttribute('sites_count'))->toBe(1);
+});
+
 it('can not create language', function (): void {
     Livewire::test(ManageLanguages::class)
         ->assertSuccessful()
