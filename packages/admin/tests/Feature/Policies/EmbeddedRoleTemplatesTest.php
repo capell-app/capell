@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Policies\UserPolicy;
+use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
@@ -300,6 +301,19 @@ it('lets only Capell roles open Capell pages whose permission names the host may
     expect(SettingsPage::canAccess())->toBeTrue()
         ->and(SiteHealthPage::canAccess())->toBeTrue()
         ->and(SecurityPage::canAccess())->toBeTrue();
+});
+
+it('keeps the health screen and security from every site role', function (): void {
+    $templates = new AdminRoleTemplatePermissions;
+
+    foreach ([RoleTemplate::Editor, RoleTemplate::Publisher, RoleTemplate::SiteAdmin] as $template) {
+        expect($templates->permissionsFor($template))
+            ->not->toContain('View:SiteHealthPage')
+            ->not->toContain('View:SecurityPage');
+    }
+
+    $this->actingAs(templateUser(RoleTemplate::Editor, $this->site));
+    expect(SiteHealthPage::canAccess())->toBeFalse();
 });
 
 it('opens security, upgrades and every report to the Developer role and to no site template', function (): void {

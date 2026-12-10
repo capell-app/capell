@@ -35,5 +35,7 @@ return [
     'history' => 'Remediation history', 'history_limit' => 'Showing the latest 50 runs.', 'show_all_history' => 'Show all history', 'show_recent_history' => 'Show recent history', 'no_history' => 'No automatic fixes have been attempted.',
     'before' => 'Before', 'after' => 'After', 'details' => 'Show changes',
     'attention_title' => 'Security findings need attention', 'attention_count' => ':count open high or critical findings need review.',
+    'health_attention' => '{1} :count security finding needs review.|[2,*] :count security findings need review.',
+    'health_quiet_link' => 'Security scans, approvals and history',
     'open_security' => 'Review security findings', 'widget' => 'Security attention',
 ];
