@@ -309,7 +309,7 @@ For a fresh app with no users yet, supply the complete first-user and install de
 php artisan capell:install \
   --no-interaction \
   --url=https://example.com \
-  --package-mode=all \
+  --packages=all \
   --theme=default \
   --name="Admin User" \
   --email=admin@example.com \
@@ -418,7 +418,7 @@ php artisan capell:install \
   --no-interaction \
   --url=https://example.com \
   --user=admin@example.com \
-  --all-packages \
+  --packages=all \
   --developer-tooling
 ```
 

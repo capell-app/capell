@@ -16,7 +16,7 @@ final class GuidedSetupStateData extends Data
         public readonly bool $needsSetup,
         public readonly ?int $siteId = null,
         public readonly ?string $suiteKey = null,
-        /** The track the install chose for the person, such as the developer track after a minimal install; null leaves the choice to them. */
+        /** The track an earlier install chose for the person; null leaves the choice to them. */
         public readonly ?GuidedSetupTrack $track = null,
     ) {}
 

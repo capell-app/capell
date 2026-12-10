@@ -108,7 +108,6 @@ it('stops reading an unavailable cache backend once it has failed', function ():
 it('prints a fresh install plan before the cache table exists', function (): void {
     $exitCode = Artisan::call('capell:install', [
         '--plan' => true,
-        '--package-mode' => 'core',
         '--url' => 'https://example.test',
         '--name' => 'Capell Admin',
         '--email' => 'admin@example.test',
