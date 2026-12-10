@@ -24,7 +24,6 @@ use Capell\Admin\Console\Commands\RepairComposerDriftCommand;
 use Capell\Admin\Console\Commands\SendUpgradeSummaryNotificationCommand;
 use Capell\Admin\Console\Commands\SetupCommand;
 use Capell\Admin\Console\Commands\SyncPermissionsCommand;
-use Capell\Admin\Console\Commands\UpgradeCommand;
 use Capell\Admin\Console\Commands\ValidateThemesCommand;
 use Capell\Admin\Contracts\Backup\PageExporter;
 use Capell\Admin\Contracts\Bridges\UserResourceBridge;
@@ -284,6 +283,7 @@ use Capell\Admin\Support\Subscribers\AdminConfiguratorsSubscriber;
 use Capell\Admin\Support\Themes\ThemeLibraryRuntime;
 use Capell\Admin\Support\Transfers\TransferOrigins;
 use Capell\Admin\Support\Upgrade\InvalidateCachedLivewireSnapshotsStep;
+use Capell\Admin\Support\Upgrade\RefreshAdminPanelUpgradeTask;
 use Capell\Admin\Support\Upgrade\RequireRecordedRouteCacheStep;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemResolver;
@@ -426,7 +426,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 SendUpgradeSummaryNotificationCommand::class,
                 SetupCommand::class,
                 SyncPermissionsCommand::class,
-                UpgradeCommand::class,
                 ValidateThemesCommand::class,
             ])
             ->hasConfigFile(['capell-admin'])
@@ -531,6 +530,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         // Stored public HTML carries Livewire snapshots without their rendering route, which updates reject.
         $this->app->tag([RequireRecordedRouteCacheStep::class, InvalidateCachedLivewireSnapshotsStep::class], 'capell.upgrade-steps');
+        $this->app->tag([RefreshAdminPanelUpgradeTask::class], 'capell.upgrade-tasks');
         // Each export and import remembers the panel it was started in, which later serves its download.
         $events->listen('eloquent.created: *', static function (string $event, array $payload): void {
             if (($payload[0] ?? null) instanceof Model && TransferDownloadEnum::forModel($payload[0]) instanceof TransferDownloadEnum) {

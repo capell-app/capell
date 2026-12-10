@@ -122,7 +122,7 @@ registry honours the configured database table prefix and works with transient
 cache stores, including `array`.
 
 Use the normal Capell upgrade flow to publish and run package migrations.
-Direct `capell:admin-install` and `capell:admin-upgrade` also publish and run the
+Direct `capell:admin-install` also publishes and runs the
 Admin schema. Vendor publication with `--tag=capell-admin-migrations` keeps the
 same canonical migration filename as the package publisher; migrate it before
 serving requests if publishing manually. For a
@@ -377,7 +377,8 @@ new table has been migrated. It then executes these phases:
 2. **Migrations.** Publishes pending schema migrations into `database/migrations/` and settings migrations into `database/settings/`, then runs `migrate --force` and `settings:migrate --force`. Already-applied migrations are skipped by Laravel's and Spatie's own tracking.
 3. **Package requirements.** Rechecks the current `capell.json` requirements of every enabled package, including transitive requirements added since installation. The entire requirement closure is validated before migrations or lifecycle writes; installation and enabling happen after migrations so lifecycle hooks can use the updated schema. A non-interactive run installs or enables available first-party Capell requirements in dependency order. Missing source, third-party requirements, interactive runs and failed, quarantined or entitlement-blocked requirements fail with the dependent package and requirement named. An already installed, disabled requirement is enabled without rerunning its install lifecycle. This check also applies to partial upgrades; skipping the migration phase does not suppress a new requirement's own install migrations. The CLI dry run reports unmet requirements without changing their state and returns exit 0 when the report is generated successfully; its warnings still describe upgrade readiness.
 4. **Upgrade steps.** Each registered `UpgradeStepContract` is evaluated against the current `UpgradeContext`. Pending steps (not yet successfully applied, `shouldRun()` true, dependencies satisfied) run in priority order. Step body + log write happen atomically in one DB transaction.
-5. **Per-package commands.** Each `$package->getUpgradeCommand()` (e.g. asset publishing) is invoked for backward compatibility. These legacy manifest commands still run, but Capell records warnings and operation events so packages can migrate to tagged upgrade steps.
+5. **Upgrade tasks.** Each `UpgradeTaskContract` tagged `capell.upgrade-tasks` runs on every complete upgrade, after the steps. Admin uses one to regenerate Shield permissions, add new Capell permissions to existing roles without removing custom ones, and rebuild Filament's cached components and assets. Use a task for work that must repeat on each upgrade and a step for a change applied once. A failed task fails the upgrade before the version ledger advances. Dry runs and partial runs (`--only-migrations`, `--only-steps`) skip tasks.
+6. **Per-package commands.** Each `$package->getUpgradeCommand()` (e.g. asset publishing) is invoked for backward compatibility. These legacy manifest commands still run, but Capell records warnings and operation events so packages can migrate to tagged upgrade steps.
 
 Finally, the current Composer versions are recorded as `type=version_snapshot` rows in the log for audit.
 

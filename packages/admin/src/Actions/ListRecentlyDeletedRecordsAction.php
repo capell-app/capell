@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions;
 use Capell\Admin\Policies\MediaPolicy;
 use Capell\Admin\Policies\PagePolicy;
 use Capell\Admin\Policies\RecentlyDeletedListingPolicy;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -30,7 +31,11 @@ final class ListRecentlyDeletedRecordsAction
     /** @return LengthAwarePaginator<int, Model> */
     public function handle(string $resource, string $search, int $page): LengthAwarePaginator
     {
-        $model = $resource === 'page' ? Page::class : Media::class;
+        $model = match ($resource) {
+            'page' => Page::class,
+            'layout' => Layout::class,
+            default => Media::class,
+        };
         $query = SiteAccess::current()->query($model)->onlyTrashed()->latest('deleted_at')->orderByDesc('id');
         if ($resource === 'page') {
             $query->with(['blueprint.roleRestrictions', 'site']);

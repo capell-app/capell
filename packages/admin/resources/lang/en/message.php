@@ -32,6 +32,7 @@ return [
     'route_ownership_check_remediation_routes' => "Register admin routes through the panel's route group (AdminRouteProvenance::panel() or the panel's routes), and move host routes off the admin panel path or change capell-admin.path.",
     'route_panel_path_collision' => 'The host route :route answers on the path of admin panel :panel. It keeps its own middleware; register it in the panel or move it off the panel path.',
     'upgrade_route_cache_ownership' => 'Rebuild a route cache that records no route ownership',
+    'upgrade_refresh_admin_panel' => 'Refresh admin permissions and cached admin components',
     'extension_panel_route_reassigned' => "This route was named, given panel middleware or moved to another domain after it was registered, which does not make it a panel route, so it is refused. Register it through the panel's routes instead.",
     'extension_panel_route_off_domain' => "This route was registered for a panel served on its own domains, but without one of those domains, so it would answer other hosts and is refused. Register it inside the panel's routes.",
     'import_origin_unknown' => 'This import row was not written because Capell has no record of the admin panel the import was started in, or that panel is no longer available. Start the import again from the panel you use.',
