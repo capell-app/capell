@@ -263,9 +263,9 @@ it('creates new admin user data only when all non-interactive options are presen
         ->toThrow(InvalidArgumentException::class, 'Pass --name, --email, and --password together');
 });
 
-it('uses installer configuration for first user defaults when options are absent', function (): void {
+it('uses install configuration for first user defaults when options are absent', function (): void {
     config([
-        'capell-installer.admin_user' => [
+        'capell.install.admin_user' => [
             'name' => 'Configured Admin',
             'email' => 'configured@example.test',
             'password' => 'configured-password',
@@ -436,7 +436,7 @@ it('resolves command user and role-user inputs without interactive prompts', fun
         ->and($roleUsers[1])->toBeNull();
 });
 
-it('normalises array list options and exposes installer package options', function (): void {
+it('normalises array list options and exposes cache options', function (): void {
     $command = installCommandForOptions([
         '--languages' => [' en ', '', 'fr'],
         '--sites' => [' Main Site ', null, 'Knowledge'],
@@ -445,7 +445,6 @@ it('normalises array list options and exposes installer package options', functi
     expect(callInstallCommandMethod($command, 'parseListOption', 'languages'))->toBe(['en', 'fr'])
         ->and(callInstallCommandMethod($command, 'parseListOption', 'sites'))->toBe(['Main Site', 'Knowledge'])
         ->and(callInstallCommandMethod(installCommandForOptions(['--languages' => ' , ']), 'parseListOption', 'languages'))->toBeNull()
-        ->and(callInstallCommandMethod($command, 'installerPackageName'))->toBe('capell-app/installer')
         ->and(InstallCacheOptionCatalog::optionalOptions())->toHaveKeys([
             'admin',
             'components',
@@ -479,9 +478,8 @@ it('validates existing admin user selections before install input is built', fun
         ->toBe('The selected user does not exist.');
 });
 
-it('ignores incomplete installer admin user config', function (): void {
+it('ignores incomplete install admin user config', function (): void {
     config([
-        'capell-installer.admin_user' => 'not an array',
         'capell.install.admin_user' => [
             'name' => '  ',
             'email' => 'fallback@example.test',

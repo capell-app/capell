@@ -913,15 +913,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(ThemeChromeRegistry::class);
         $this->app->singleton(LayoutViewRegistry::class);
         $this->app->singleton(ThemeInstallDefaultsRegistry::class);
-        $this->app->singleton(InstallPatchRegistry::class, function ($app): InstallPatchRegistry {
-            $registry = new InstallPatchRegistry(
-                $app->bound(RecordsExtensionContributionReceipt::class)
-                    ? $app->make(RecordsExtensionContributionReceipt::class)
-                    : null,
-            );
+        $this->app->singleton(InstallPatchRegistry::class, fn ($app): InstallPatchRegistry => new InstallPatchRegistry(
+            $app->bound(RecordsExtensionContributionReceipt::class)
+                ? $app->make(RecordsExtensionContributionReceipt::class)
+                : null,
+        ));
+        $this->callAfterResolving(InstallPatchRegistry::class, static function (InstallPatchRegistry $registry): void {
             CoreInstallPatches::register($registry);
-
-            return $registry;
         });
         $this->app->singleton(PublicationReadinessRegistry::class, fn ($app): PublicationReadinessRegistry => new PublicationReadinessRegistry($app));
         $this->app->singleton(PrivacySubjectRegistry::class, fn ($app): PrivacySubjectRegistry => new PrivacySubjectRegistry($app));

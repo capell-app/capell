@@ -12,7 +12,6 @@ use Capell\Core\Support\Patching\FilePatchPlan;
 use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Patching\PhpFileEditor;
 use Capell\Core\Support\Patching\ReviewableFilePatch;
-use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Foundation\Auth\User;
 use Override;
 use PhpParser\Node;
@@ -57,7 +56,7 @@ use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Traits\HasRoles;
 
-class UserModelPatch implements ReviewableFilePatch
+final class UserModelPatch implements ReviewableFilePatch
 {
     use PlansFilePatch;
 
@@ -76,7 +75,8 @@ class UserModelPatch implements ReviewableFilePatch
         HasSitePermissions::class,
     ];
 
-    private const string FILAMENT_USER_INTERFACE = FilamentUser::class;
+    // Named by string to keep Core's Filament imports inside its compatibility boundary.
+    private const string FILAMENT_USER_INTERFACE = 'Filament\\Models\\Contracts\\FilamentUser';
 
     #[Override]
     public function id(): string
@@ -611,7 +611,7 @@ PHP;
     /** @return list<class-string> */
     private function importsToAdd(): array
     {
-        return [FilamentUser::class, ...$this->requiredTraits(), Activity::class, LogOptions::class, ActivityLogCompat::class];
+        return [self::FILAMENT_USER_INTERFACE, ...$this->requiredTraits(), Activity::class, LogOptions::class, ActivityLogCompat::class];
     }
 
     private function hasSafeImports(PhpFileEditor $editor): bool

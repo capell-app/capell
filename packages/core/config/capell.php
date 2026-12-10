@@ -428,9 +428,9 @@ return [
     // Cached plugin packages list
     'plugins' => [],
     // Packages that no longer exist and may remain only in an upgrade ledger. The version audit
-    // ignores them, so a retired package is not reported as a missing install. The installer
-    // is always ignored; list others here.
+    // ignores them, so a retired package is not reported as a missing install.
     'retired_packages' => [
+        'capell-app/installer',
         'capell-app/url-manager',
     ],
 

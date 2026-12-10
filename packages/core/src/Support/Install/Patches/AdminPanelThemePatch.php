@@ -17,7 +17,7 @@ use Capell\Core\Support\Patching\ReviewableFilePatch;
 use Override;
 use RuntimeException;
 
-class AdminPanelThemePatch implements RemembersInstallPatchDecision, ReviewableFilePatch
+final class AdminPanelThemePatch implements RemembersInstallPatchDecision, ReviewableFilePatch
 {
     private ?PatchRecoveryData $recovery = null;
 

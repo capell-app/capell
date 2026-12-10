@@ -10,7 +10,6 @@ use Capell\Core\Enums\Security\SecurityWeaknessSeverity;
 use Capell\Core\Support\Security\Checks\AutoUpdatesOffForAdvisoryCheck;
 use Capell\Core\Support\Security\Checks\DebugEnabledCheck;
 use Capell\Core\Support\Security\Checks\InsecureCookieCheck;
-use Capell\Core\Support\Security\Checks\InstallerEnabledCheck;
 use Capell\Core\Support\Security\Checks\KeyMissingCheck;
 use Capell\Core\Support\Security\Checks\SecurityAdvisoryCheck;
 use Capell\Core\Support\Security\Checks\UrlNotHttpsCheck;
@@ -35,7 +34,6 @@ it('detects posture weaknesses only when their conditions hold', function (strin
     [KeyMissingCheck::class, ['app.key_present' => false], ['app.key_present' => true], SecurityWeaknessSeverity::Critical],
     [InsecureCookieCheck::class, ['app.url_scheme' => 'https', 'session.secure_cookie' => false, 'session.http_only' => true], ['app.url_scheme' => 'https', 'session.secure_cookie' => true, 'session.http_only' => true], SecurityWeaknessSeverity::High],
     [InsecureCookieCheck::class, ['app.url_scheme' => 'http', 'session.http_only' => false], ['app.url_scheme' => 'http', 'session.http_only' => true], SecurityWeaknessSeverity::High],
-    [InstallerEnabledCheck::class, ['installer.enabled' => true, 'installation.complete' => true], ['installer.enabled' => true, 'installation.complete' => false], SecurityWeaknessSeverity::High],
 ]);
 
 it('matches advisories to packages and deduplicates policy findings', function (): void {
