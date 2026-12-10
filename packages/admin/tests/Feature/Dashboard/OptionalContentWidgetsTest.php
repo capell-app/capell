@@ -40,6 +40,9 @@ it('names a change no person made the way version history does, not "Unknown edi
     $console = Page::factory()->createOne(['site_id' => $site->id, 'name' => 'Console page']);
     Page::query()->whereKey([$seeded->id, $console->id])->update(['updated_by' => null]);
     PageRevision::query()->create(['page_uuid' => $seeded->uuid, 'version' => 1, 'summary' => 'Seeded', 'is_rollback' => false, 'source' => PageVersionSource::Import->value, 'occurred_at' => now()]);
+    // The console page was seeded, then saved outside the admin: only its latest version counts.
+    PageRevision::query()->create(['page_uuid' => $console->uuid, 'version' => 1, 'summary' => 'Seeded', 'is_rollback' => false, 'source' => PageVersionSource::Import->value, 'occurred_at' => now()]);
+    PageRevision::query()->create(['page_uuid' => $console->uuid, 'version' => 2, 'summary' => 'Saved', 'is_rollback' => false, 'source' => PageVersionSource::Edit->value, 'occurred_at' => now()]);
     test()->actingAsAdmin();
 
     $editors = collect(resolve(BuildRecentlyUpdatedAction::class)->handle(test()->authenticatedUser(), $site->id, null, 5)->items)

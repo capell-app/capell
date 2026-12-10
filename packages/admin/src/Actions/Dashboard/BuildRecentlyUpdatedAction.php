@@ -14,6 +14,7 @@ use Capell\Core\Models\PageRevision;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Gate;
 
 final class BuildRecentlyUpdatedAction
@@ -65,7 +66,7 @@ final class BuildRecentlyUpdatedAction
             $listed[] = $page;
         }
 
-        $sources = $this->latestVersionSources(array_values(array_filter(
+        $sources = $this->latestVersionSources($actor, array_values(array_filter(
             array_map(static fn (Page $page): ?string => data_get($page->editor, 'name') === null ? $page->uuid : null, $listed),
         )));
 
@@ -88,16 +89,26 @@ final class BuildRecentlyUpdatedAction
      * @param  list<string>  $uuids
      * @return array<string, PageVersionSource>
      */
-    private function latestVersionSources(array $uuids): array
+    private function latestVersionSources(Authenticatable $actor, array $uuids): array
     {
         if ($uuids === []) {
             return [];
         }
 
+        $table = (new PageRevision)->getTable();
         $sources = [];
 
-        foreach (PageRevision::query()->whereIn('page_uuid', $uuids)->orderByDesc('version')->get(['page_uuid', 'source', 'is_rollback']) as $revision) {
-            $sources[$revision->page_uuid] ??= $revision->versionSource();
+        $revisions = SiteAccess::forActor($actor)->query(PageRevision::class)
+            ->whereIn($table . '.page_uuid', $uuids)
+            // Only each page's latest version.
+            ->where($table . '.version', fn (QueryBuilder $latest): QueryBuilder => $latest
+                ->from($table, 'latest_revision')
+                ->selectRaw('max(latest_revision.version)')
+                ->whereColumn('latest_revision.page_uuid', $table . '.page_uuid'))
+            ->get([$table . '.page_uuid', $table . '.source', $table . '.is_rollback']);
+
+        foreach ($revisions as $revision) {
+            $sources[$revision->page_uuid] = $revision->versionSource();
         }
 
         return $sources;
