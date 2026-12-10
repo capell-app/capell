@@ -51,6 +51,7 @@ use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
+use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Actions\PreviewDraftPageHeaderAction;
 use Capell\Admin\Filament\Resources\Pages\Actions\ReviewAiContentHeaderAction;
@@ -1117,6 +1118,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 return view($view, [
                     'record' => $this->record,
                     'pageClass' => static::class,
+                    'showsActivity' => ActivityHistoryRelationManager::canViewForRecord($this->record, static::class),
                 ]);
             })
             ->modalSubmitAction(false)
