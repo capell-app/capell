@@ -22,6 +22,7 @@ enum InstallMode: string
         '2026_05_10_190832_19_add_team_id_to_permission_tables',
         '2026_07_23_000002_enforce_global_permission_team_uniqueness',
         '2026_11_14_000001_grant_publish_page_where_update_page_is_granted',
+        '2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted',
     ];
 
     /**

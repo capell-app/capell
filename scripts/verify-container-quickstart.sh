@@ -141,7 +141,7 @@ docker compose --env-file .env.production -f compose.production.yaml config --qu
 "${compose[@]}" run --rm app php artisan capell:install \
     --fresh=force \
     --demo \
-    --package-mode=all \
+    --packages=all \
     --theme=default \
     --seed \
     --url=http://localhost:8000 \
@@ -214,7 +214,7 @@ fi
 "${production_compose[@]}" run --rm app php artisan migrate --force
 "${production_compose[@]}" run --rm --user root app php artisan capell:install \
     --production \
-    --package-mode=all \
+    --packages=all \
     --theme=default \
     --url="http://127.0.0.1:${production_port}" \
     --name="Capell owner" \
