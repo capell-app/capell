@@ -93,11 +93,11 @@ final class InstallCommandPresenter
         }
     }
 
-    public function outputSummary(InstallHandoffData $handoff, bool $wroteJson, OutputStyle $output): void
+    public function outputSummary(InstallHandoffData $handoff, bool $wroteJson, OutputStyle $output, ?string $signInLink = null, ?string $signInEmail = null): void
     {
         $output->newLine();
 
-        foreach (BuildInstallSummaryLinesAction::run($handoff, $wroteJson) as $line) {
+        foreach (BuildInstallSummaryLinesAction::run($handoff, $wroteJson, $signInLink, $signInEmail) as $line) {
             $output->writeln($line);
         }
     }

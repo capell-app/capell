@@ -408,6 +408,11 @@ function validateDocumentedInstallUserOptions(array $example, string $location):
         return $failures;
     }
 
+    // --email alone is complete: the install generates the password and ends with a one-time sign-in link.
+    if ($presentNewUserOptions === ['email']) {
+        return $failures;
+    }
+
     if ($presentNewUserOptions !== [] && $missingNewUserOptions !== []) {
         $failures[] = sprintf(
             '%s: first-user install must pass --name, --email, and --password together; missing %s.',

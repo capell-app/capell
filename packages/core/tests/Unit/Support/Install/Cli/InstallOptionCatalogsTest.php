@@ -67,7 +67,7 @@ it('preserves developer tooling choices and prompt metadata', function (): void 
         ->and(InstallDeveloperToolingChoices::notInstalled()->configureBoostDeveloperTooling)->toBeFalse();
 });
 
-it('preserves fresh demo input precedence and default data ordering', function (): void {
+it('treats any supplied credential, address or theme as explicit fresh demo input', function (): void {
     expect(FreshInstallDefaults::hasExplicitDemoInput([
         'url' => null,
         'user' => false,
@@ -76,14 +76,7 @@ it('preserves fresh demo input precedence and default data ordering', function (
         'password' => null,
         'theme' => null,
     ]))->toBeFalse()
-        ->and(FreshInstallDefaults::hasExplicitDemoInput(['theme' => 'foundation']))->toBeTrue()
-        ->and(FreshInstallDefaults::demoLanguages('en'))->toBe(['en', 'fr', 'de'])
-        ->and(FreshInstallDefaults::demoLanguages('cy'))->toBe(['en', 'cy', 'fr', 'de'])
-        ->and(FreshInstallDefaults::demoSites('Capell Demo'))->toBe([
-            'Capell Demo',
-            __('capell-core::install.demo.knowledge_site'),
-            __('capell-core::install.demo.services_site'),
-        ]);
+        ->and(FreshInstallDefaults::hasExplicitDemoInput(['theme' => 'foundation']))->toBeTrue();
 });
 
 it('keeps extracted installer strings at their English translation keys', function (): void {
@@ -101,8 +94,6 @@ it('keeps extracted installer strings at their English translation keys', functi
         'developer_tooling.installation_hint' => __('capell-core::install.developer_tooling.installation_hint'),
         'developer_tooling.boost_installation_label' => __('capell-core::install.developer_tooling.boost_installation_label'),
         'developer_tooling.boost_installation_hint' => __('capell-core::install.developer_tooling.boost_installation_hint'),
-        'demo.knowledge_site' => __('capell-core::install.demo.knowledge_site'),
-        'demo.services_site' => __('capell-core::install.demo.services_site'),
     ])->toBe([
         'cache.all' => 'Laravel caches: includes application data, routes, config and views',
         'cache.page' => 'Page HTML: refresh cached public pages',
@@ -117,7 +108,5 @@ it('keeps extracted installer strings at their English translation keys', functi
         'developer_tooling.installation_hint' => 'Installs Laravel Boost and Capell Agent Bridge for local agent workflows.',
         'developer_tooling.boost_installation_label' => 'Run Laravel Boost installer for Agent Bridge, guidelines, and skills?',
         'developer_tooling.boost_installation_hint' => 'Runs boost:install --guidelines --skills --mcp without interaction.',
-        'demo.knowledge_site' => 'Capell Knowledge',
-        'demo.services_site' => 'Capell Services',
     ]);
 });

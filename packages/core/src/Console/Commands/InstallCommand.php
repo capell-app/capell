@@ -76,6 +76,7 @@ use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Install\WelcomeRouteInstaller;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Capell\Core\Support\Patching\PatchStatus;
+use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -105,57 +106,77 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     use HasPackageSelection;
     use PromptsWithOptionFallback;
 
+    private const string SIGN_IN_LINK_COMMAND = 'capell:admin-login-link';
+
+    private const string ADMIN_PACKAGE = 'capell-app/admin';
+
+    private const string SERVE_URL = 'http://localhost:8000';
+
     private const string INSTALL_PERMISSIONS_DOC_URL = 'https://docs.capell.app/getting-started/install/#install-time-write-permissions';
+
+    /**
+     * Options kept working for scripts written before --preset and --packages covered them.
+     *
+     * @var array<string, string>
+     */
+    private const array DEPRECATED_OPTIONS = [
+        'minimal' => '--packages=capell-app/admin,capell-app/frontend',
+        'profile' => '--preset',
+        'recommendation' => '--preset',
+        'recommendation-action' => '--preset or --packages',
+        'package-mode' => '--packages',
+        'all-packages' => '--packages',
+    ];
 
     /** @var string */
     protected $signature = 'capell:install
-        {--customise : Open the detailed installation questionnaire}
-        {--build-assets : Install frontend dependencies and build assets after confirmation}
-        {--save-profile= : Save reviewed non-secret settings to a named installation profile}
-        {--update-app-url : Set APP_URL to the reviewed site address after confirmation}
-        {--demo : Set up an evaluation install with sample content: three sites in English, French, German and the app language. Use --sites and --languages to choose your own}
-        {--minimal : Install Core, Admin, Frontend and the default theme only, with no sample content, Marketplace or developer tooling}
-        {--preset= : Start from a site type: its packages, theme and sample content (for example marketing, blog or docs)}
-        {--publish : Publish the draft pages of the new site at the end of the install}
-        {--site-name= : Name of the first site (defaults to APP_NAME)}
-        {--no-frontend-build : Skip installing frontend dependencies and building assets at the end of the default install}
-        {--allow-demo-credentials : Explicitly allow the known demo administrator credentials in production}
-        {--plan : Print the exact install plan and exit without mutation}
-        {--fresh= : Refresh the database before installing; pass force to skip the confirmation}
-        {--profile= : Install profile key from config/capell-install-profiles.php or capell-install-profiles.json}
-        {--recommendation= : Deterministic install bundle key (for example blog, marketing, or headless)}
-        {--recommendation-action= : Recommendation action: select, confirm, custom, or skip}
-        {--package-mode= : Package selection mode: core, all, or custom}
-        {--packages= : Comma-separated package names (defaults to all installable)}
-        {--table-prefix= : Prefix for Capell database tables}
-        {--table-alias=* : Map a table to a new name as name=alias}
-        {--all-packages : Install all composer-installed Capell packages}
-        {--theme= : Theme key to activate when multiple themes are available}
-        {--remove-installer : Remove capell-app/installer after a successful install}
-        {--languages= : Comma-separated demo language codes}
-        {--sites= : Comma-separated demo site names}
-        {--seed : Run the application database seeder after installing}
-        {--no-seed-default-data : Skip default site, language, content type, and page setup}
-        {--spec= : Path to a site spec requiring site, theme.key, and at least one page}
-        {--url= : First site URL, including localhost or a Docker published host port and optional path (prompts interactively; otherwise defaults to APP_URL)}
-        {--user= : User email or ID used as the default author for generated content}
-        {--name= : Name for the first user created during install}
-        {--email= : Email for the first user created during install}
-        {--password= : Password for the first user created during install}
-        {--role-users : Create example users for common admin roles}
-        {--role-user-password= : Password for example role users}
-        {--no-side-effects : Skip all real sub-commands and side effects}
-        {--clear-cache : Automatically clear caches without prompt}
-        {--generate-sitemap : Generate sitemaps}
-        {--install-welcome-route : Remove Laravel default welcome home route when present}
-        {--developer-tooling : Install Laravel Boost and Capell Agent Bridge developer tooling}
-        {--no-boost-install : Install developer tooling packages without running boost:install}
-        {--handoff-json= : Write the redacted install handoff to a JSON file}
-        {--production : Run in unattended production-safe mode: forces --no-interaction and refuses --fresh}
+        {--preset= : Site type to start from: its packages, theme and sample content (for example marketing, blog or docs)}
+        {--site-name= : Name of the site (defaults to APP_NAME)}
+        {--email= : Your email. Install creates your account and ends with a one-time sign-in link}
+        {--demo : Add sample content: one site in the application language. Add --sites or --languages for more}
+        {--packages= : Comma-separated package names to install instead of a site type}
+        {--plan : Print the install plan and exit without changing anything}
+        {--customise : Answer the detailed questions instead of the defaults}
+        {--fresh= : Delete all tables and data, then install; pass force to skip the confirmation}
+        {--url= : Advanced: site address, when APP_URL is not the right one}
+        {--theme= : Advanced: theme key to activate when more than one theme is available}
+        {--name= : Advanced: name for the first user (use with --email and --password)}
+        {--password= : Advanced: password for the first user (use with --name and --email)}
+        {--user= : Advanced: existing user email or ID to own the generated content}
+        {--sites= : Advanced: comma-separated demo site names}
+        {--languages= : Advanced: comma-separated demo language codes}
+        {--spec= : Advanced: path to a site spec requiring site, theme.key, and at least one page}
+        {--publish : Advanced: publish the new site\'s draft pages at the end of the install}
+        {--production : Advanced: unattended production-safe mode; forces --no-interaction and refuses --fresh}
+        {--handoff-json= : Advanced: write the redacted install handoff to a JSON file}
+        {--update-app-url : Advanced: set APP_URL to the site address}
+        {--build-assets : Advanced: install frontend dependencies and build assets after confirmation}
+        {--no-frontend-build : Advanced: skip the frontend build at the end of the install}
+        {--save-profile= : Advanced: save the reviewed non-secret settings to a named profile}
+        {--allow-demo-credentials : Advanced: allow the known demo administrator credentials in production}
+        {--table-prefix= : Advanced: prefix for Capell database tables}
+        {--table-alias=* : Advanced: map a table to a new name as name=alias}
+        {--remove-installer : Advanced: remove capell-app/installer after a successful install}
+        {--seed : Advanced: run the application database seeder after installing}
+        {--no-seed-default-data : Advanced: skip default site, language, content type and page setup}
+        {--role-users : Advanced: create example users for common admin roles}
+        {--role-user-password= : Advanced: password for the example role users}
+        {--no-side-effects : Advanced: skip all real sub-commands and side effects}
+        {--clear-cache : Advanced: clear caches without asking}
+        {--generate-sitemap : Advanced: generate sitemaps}
+        {--install-welcome-route : Advanced: remove the Laravel welcome route so Capell serves the homepage}
+        {--developer-tooling : Advanced: install Laravel Boost and Capell Agent Bridge developer tooling}
+        {--no-boost-install : Advanced: install developer tooling packages without running boost:install}
+        {--minimal : Deprecated: use --packages=capell-app/admin,capell-app/frontend}
+        {--profile= : Deprecated: use --preset}
+        {--recommendation= : Deprecated: use --preset}
+        {--recommendation-action= : Deprecated: use --preset or --packages}
+        {--package-mode= : Deprecated: use --packages}
+        {--all-packages : Deprecated: use --packages}
     ';
 
     /** @var string */
-    protected $description = 'Install Capell and optionally add demo content.';
+    protected $description = 'Install Capell: asks for the site name, site type and your email, then sets up everything else.';
 
     /** @var array<int, string> */
     private array $manualInstallChanges = [];
@@ -223,6 +244,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private ?ProgressReporter $installReporter = null;
 
+    /** The new administrator whose password the install generated, so the summary ends with a one-time sign-in link. */
+    private ?string $signInLinkEmail = null;
+
+    private bool $adminInstalledByThisRun = false;
+
     public function handle(): int
     {
         $this->failureExplained = false;
@@ -245,6 +271,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->suiteKey = null;
         $this->sampleContentDefault = null;
         $this->manualInstallChanges = [];
+        $this->signInLinkEmail = null;
+        $this->adminInstalledByThisRun = false;
+
+        foreach (self::DEPRECATED_OPTIONS as $option => $replacement) {
+            if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
+                $this->warn(__('capell-core::install.deprecated_option', ['option' => '--' . $option, 'replacement' => $replacement]));
+            }
+        }
 
         if ($this->option('minimal')) {
             $conflicts = $this->minimalConflicts();
@@ -441,10 +475,16 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         if ($this->output->isVerbose()) {
             resolve(InstallCommandPresenter::class)->outputHandoff($handoff, $wroteJson, $this->getOutput(), $this->outputComponents());
 
+            $signInLink = $this->issueSignInLink();
+            if ($signInLink !== null) {
+                $this->line(__('capell-core::install.handoff.summary.admin') . ': ' . OutputFormatter::escape($signInLink));
+                $this->line(__('capell-core::install.handoff.summary.sign_in_link_note', ['email' => $this->signInLinkEmail ?? '']));
+            }
+
             return;
         }
 
-        resolve(InstallCommandPresenter::class)->outputSummary($handoff, $wroteJson, $this->getOutput());
+        resolve(InstallCommandPresenter::class)->outputSummary($handoff, $wroteJson, $this->getOutput(), $this->issueSignInLink(), $this->signInLinkEmail);
     }
 
     protected function shouldInstallAllPackages(): bool
@@ -491,12 +531,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         [$freshInstall, $forceFreshInstall] = $this->freshInstallOptions();
         $demo = $this->shouldInstallDemoContent();
         $userEmailOption = $this->option('user');
-        $userPrompter = $this->userPrompter();
-        $newUser = $this->editAdministrator ? null : $userPrompter->newUserFromOptions(
-            $this->option('name'),
-            $this->option('email'),
-            $this->option('password'),
-        );
         $clearCache = $this->option('clear-cache');
         $generateSitemap = $this->option('generate-sitemap');
         $seedDatabase = (bool) $this->option('seed');
@@ -614,6 +648,21 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         [$packages, $themeExtraPackages] = $this->includeSelectedThemePackage($packages, $selectedThemeKey, $freshInstall);
         $installTimePackageNames = $this->installTimePackageNamesFromSelection();
+        // On a fresh application Admin, and its sign-in link command, arrive during this install,
+        // so whether a link can end the install depends on what this run installs.
+        $this->adminInstalledByThisRun = in_array(self::ADMIN_PACKAGE, [
+            ...$packages->keys()->all(),
+            ...$installTimePackageNames,
+            ...$themeExtraPackages,
+            ...$this->suiteDownloadPackages,
+        ], true);
+        // The person's own answers decide the administrator only once the packages are known.
+        $userPrompter = $this->userPrompter();
+        $newUser = $this->editAdministrator ? null : $userPrompter->newUserFromOptions(
+            $this->option('name'),
+            $this->option('email'),
+            $this->option('password'),
+        );
 
         if ($packages->isEmpty() && $installTimePackageNames === [] && $themeExtraPackages === []) {
             $this->warn('No packages selected.');
@@ -736,6 +785,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         $this->editAdministrator = false;
+        $this->signInLinkEmail = $userPrompter->generatedPasswordEmailFor($resolvedNewUser);
         $this->logInstallDebug('resolved admin user', [
             'user_id' => $userId,
             'new_user_email' => $resolvedNewUser?->email,
@@ -1099,8 +1149,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     }
 
     /**
-     * The default interactive install offers sample content, unless the site is already installed:
-     * adding sample pages to a site people have already been editing would surprise them.
+     * The default interactive install adds sample content when the chosen site type starts with it,
+     * without asking, unless the site is already installed: adding sample pages to a site people
+     * have already been editing would surprise them.
      */
     private function askSampleContent(): void
     {
@@ -1108,17 +1159,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return;
         }
 
-        $choice = select(
-            label: __('capell-core::install.sample.label'),
-            options: [
-                'yes' => __('capell-core::install.sample.yes'),
-                'no' => __('capell-core::install.sample.no'),
-            ],
-            default: ($this->sampleContentDefault ?? true) ? 'yes' : 'no',
-            hint: __('capell-core::install.sample.hint'),
-        );
-
-        $this->input->setOption('demo', $choice === 'yes');
+        $this->input->setOption('demo', $this->sampleContentDefault ?? true);
     }
 
     /** An unreachable database is reported by the install preflight with a clearer message than a stack trace here. */
@@ -1185,9 +1226,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->input->setOption('packages', implode(',', array_unique([...$input->packages, ...$input->extraPackages])));
         $this->input->setOption('theme', $input->selectedThemeKey);
         if ($input->newUser instanceof NewUserData) {
-            $this->input->setOption('name', $input->newUser->name);
             $this->input->setOption('email', $input->newUser->email);
-            $this->input->setOption('password', $input->newUser->password);
+
+            // A generated password is never carried as if the person chose it, so the
+            // edited install still ends with a sign-in link for the account.
+            if ($this->signInLinkEmail !== $input->newUser->email) {
+                $this->input->setOption('name', $input->newUser->name);
+                $this->input->setOption('password', $input->newUser->password);
+            }
         }
 
         if ($input->userId !== null) {
@@ -1518,6 +1564,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return $recommendationExitCode;
         }
 
+        $this->applyDefaultSiteTypeForEmailOnlyInstall();
+
         $presetExitCode = $this->applyInstallPresetDefaults();
         if ($presetExitCode !== null) {
             return $presetExitCode;
@@ -1526,6 +1574,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $publishExitCode = $this->validatePublishOption();
         if ($publishExitCode !== null) {
             return $publishExitCode;
+        }
+
+        // --email alone asks install to choose the password and sign the person in with a link, which is
+        // never a known credential; whether a link is possible is decided once the packages are known.
+        if ($this->option('name') === null && $this->option('password') === null && filled($this->option('email'))) {
+            return null;
         }
 
         $newUser = $this->userPrompter()->newUserFromOptions($this->option('name'), $this->option('email'), $this->option('password'));
@@ -1539,7 +1593,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private function resolveSiteUrl(): string
     {
         $siteUrl = $this->option('url');
-        if ($siteUrl === null && (! $this->input->isInteractive() || $this->option('plan'))) {
+        // The default install reads the address from APP_URL and asks only when that is not a usable address.
+        $appUrlIsUsable = $this->basicInstall && InstallSiteUrl::validationError($this->defaultSiteUrl()) === null;
+        if ($siteUrl === null && (! $this->input->isInteractive() || $this->option('plan') || $appUrlIsUsable)) {
             $siteUrl = $this->defaultSiteUrl();
             $this->logInstallDebug('using default site url', [
                 'site_url' => $siteUrl,
@@ -1561,6 +1617,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $siteUrl = trim($siteUrl);
         $validationError = InstallSiteUrl::validationError($siteUrl);
         throw_if($validationError !== null, InvalidArgumentException::class, $validationError ?? '');
+
+        // Write the serve address to APP_URL too, so the sign-in link, issued in a new process, matches the site.
+        if ($siteUrl === self::SERVE_URL && $this->usesStockLocalAppUrl() && ! $this->option('plan')) {
+            $this->input->setOption('update-app-url', true);
+        }
 
         $this->logInstallDebug('resolved site url', [
             'site_url' => $siteUrl,
@@ -1965,6 +2026,32 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         });
     }
 
+    /**
+     * An unattended install given only --email asks for an account to sign in to, which needs Admin. When
+     * nothing else chose the packages, it starts from the default site type, as the interactive question does,
+     * so a fresh application gets Admin and Frontend instead of a site nobody can sign in to.
+     */
+    private function applyDefaultSiteTypeForEmailOnlyInstall(): void
+    {
+        if ($this->input->isInteractive()
+            || blank($this->option('email'))
+            || $this->option('name') !== null
+            || $this->option('password') !== null
+        ) {
+            return;
+        }
+
+        foreach (['preset', 'packages', 'profile', 'recommendation', 'recommendation-action', 'package-mode', 'all-packages', 'minimal', 'spec'] as $option) {
+            if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
+                return;
+            }
+        }
+
+        if (resolve(InstallRecommendationRepository::class)->find(InstallSuitePrompter::DEFAULT_SUITE_KEY) !== null) {
+            $this->input->setOption('preset', InstallSuitePrompter::DEFAULT_SUITE_KEY);
+        }
+    }
+
     /** A private site spec holds its first page back, so publishing it would only reveal "Coming soon". */
     private function validatePublishOption(): ?int
     {
@@ -2042,12 +2129,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return $languages;
         }
 
-        // The default install's sample content is one site in the application's language; the
-        // three-site, four-language evaluation set stays behind --demo.
-        if ($this->option('demo') && ! $this->basicInstall) {
-            return FreshInstallDefaults::demoLanguages(config('app.locale', 'en'));
-        }
-
+        // Sample content is one site in the application's language. More languages are opt-in with --languages.
         return [config('app.locale', 'en')];
     }
 
@@ -2062,13 +2144,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return $sites;
         }
 
-        $siteName = $this->siteName ?? config('app.name', 'Capell Application');
-
-        if ($this->option('demo') && ! $this->basicInstall) {
-            return FreshInstallDefaults::demoSites($siteName);
-        }
-
-        return [$siteName];
+        // Sample content is one site. More sites are opt-in with --sites.
+        return [$this->siteName ?? config('app.name', 'Capell Application')];
     }
 
     /**
@@ -2139,7 +2216,54 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             requireInteractiveOrFail: function (string $requirement, string $hint): void {
                 $this->requireInteractiveOrFail($requirement, $hint);
             },
+            askEmailOnly: $this->basicInstall,
+            signInLinksAvailable: fn (): bool => $this->adminInstalledByThisRun || $this->getApplication()?->has(self::SIGN_IN_LINK_COMMAND) === true,
         );
+    }
+
+    /**
+     * Issue the one-time sign-in link for an administrator whose password the install generated. The link
+     * is printed once for the person at the terminal and never written to the handoff file.
+     */
+    private function issueSignInLink(): ?string
+    {
+        if ($this->signInLinkEmail === null) {
+            return null;
+        }
+
+        // A new process: on a fresh application Admin was installed by this run, so its command
+        // and routes are not loaded in this one.
+        $lines = [];
+
+        try {
+            $exitCode = resolve(ArtisanSubprocessRunner::class)->run(
+                [self::SIGN_IN_LINK_COMMAND, $this->signInLinkEmail, '--no-interaction'],
+                function (string $line) use (&$lines): void {
+                    $lines[] = trim($line);
+                },
+                timeout: 60,
+                // This process loaded APP_URL at boot, and the child would inherit that value over the
+                // address the install has just written to .env, so the link would point at the wrong host.
+                environment: ['APP_URL' => (string) config('app.url')],
+            );
+        } catch (Throwable $throwable) {
+            $this->logInstallDebug('sign-in link failed', ['message' => $throwable->getMessage()]);
+
+            return null;
+        }
+
+        if ($exitCode !== CommandAlias::SUCCESS) {
+            $this->logInstallDebug('sign-in link failed', ['exit_code' => $exitCode]);
+
+            return null;
+        }
+
+        $links = array_values(array_filter(
+            $lines,
+            static fn (string $line): bool => str_starts_with($line, 'http://') || str_starts_with($line, 'https://'),
+        ));
+
+        return $links === [] ? null : $links[array_key_last($links)];
     }
 
     private function stringConfigValue(mixed $value): string
@@ -2149,11 +2273,16 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private function defaultSiteUrl(): string
     {
-        $appUrl = $this->stringConfigValue(config('app.url'));
+        // A local application with Laravel's stock APP_URL (empty, or http://localhost with no port) is offered
+        // the address `php artisan serve` uses, so the printed links open. Any other environment keeps its
+        // value, so an unattended install refuses instead of guessing.
+        return $this->usesStockLocalAppUrl() ? self::SERVE_URL : $this->stringConfigValue(config('app.url'));
+    }
 
-        // The skeleton ships with an empty APP_URL, so a local install offers the address `php artisan serve` uses.
-        // Any other environment keeps the empty value so an unattended install refuses instead of guessing.
-        return $appUrl === '' && app()->environment('local') ? 'http://localhost:8000' : $appUrl;
+    private function usesStockLocalAppUrl(): bool
+    {
+        return app()->environment('local')
+            && in_array(rtrim($this->stringConfigValue(config('app.url')), '/'), ['', 'http://localhost'], true);
     }
 
     private function recordManualInstallChange(string $message): void
