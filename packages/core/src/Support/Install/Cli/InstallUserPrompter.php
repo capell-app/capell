@@ -43,7 +43,7 @@ final class InstallUserPrompter
         private readonly Closure $logDebug,
         private readonly Closure $requireInteractiveOrFail,
         private readonly bool $askEmailOnly = false,
-        private readonly bool $signInLinksAvailable = false,
+        private readonly ?Closure $signInLinksAvailable = null,
     ) {}
 
     /**
@@ -140,7 +140,7 @@ final class InstallUserPrompter
 
     public function newUserFromOptions(mixed $name, mixed $email, mixed $password): ?NewUserData
     {
-        if ($name === null && $password === null && is_string($email) && trim($email) !== '' && $this->signInLinksAvailable) {
+        if ($name === null && $password === null && is_string($email) && trim($email) !== '' && $this->signInLinksAvailable()) {
             return $this->passwordlessUser(trim($email));
         }
 
@@ -246,7 +246,7 @@ final class InstallUserPrompter
         if ($this->askEmailOnly) {
             $email = text(label: 'Email', required: true, validate: ['email' => 'email'], hint: 'Your Capell account. Install ends with a link to sign in.');
 
-            if ($this->signInLinksAvailable) {
+            if ($this->signInLinksAvailable()) {
                 return $this->passwordlessUser($email);
             }
 
@@ -259,6 +259,11 @@ final class InstallUserPrompter
         $password = password(label: 'Password', required: true);
 
         return new NewUserData(name: $name, email: $email, password: $password);
+    }
+
+    private function signInLinksAvailable(): bool
+    {
+        return $this->signInLinksAvailable instanceof Closure && ($this->signInLinksAvailable)() === true;
     }
 
     private function passwordlessUser(string $email): NewUserData

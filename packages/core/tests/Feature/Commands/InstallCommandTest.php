@@ -26,6 +26,7 @@ use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
+use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeRunInstallAction;
@@ -3382,36 +3383,46 @@ function bindInstallCommandFrontendBuild(int $exitCode = 0): object
     return $build;
 }
 
-function bindInstallCommandSignInLink(): object
+/**
+ * The sign-in link is issued by a new artisan process, because on a fresh application
+ * Admin's command only exists once this install has added Admin.
+ */
+function bindInstallCommandSignInLink(int $exitCode = 0): object
 {
     $issued = new class
     {
         /** @var list<string> */
         public array $emails = [];
     };
-    $kernel = resolve(Kernel::class);
-    $artisan = new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel);
-    $artisan->add(new class($issued) extends LaravelCommand
+
+    app()->instance(ArtisanSubprocessRunner::class, new ArtisanSubprocessRunner(new readonly class($issued, $exitCode) implements ProcessFactoryInterface
     {
-        protected $signature = 'capell:admin-login-link {email}';
+        public function __construct(private object $issued, private int $exitCode) {}
 
-        public function __construct(private readonly object $issued)
+        public function make(array|string $command, ?string $cwd = null, ?array $environment = null): FakeProcess
         {
-            parent::__construct();
-        }
+            $argv = is_array($command) ? array_values($command) : [$command];
+            $position = array_search('capell:admin-login-link', $argv, true);
 
-        public function handle(): int
-        {
-            $email = $this->argument('email');
-            $this->issued->emails[] = is_string($email) ? $email : '';
-            $this->line('Sign-in link created. It works once and expires in 15 minutes.');
-            $this->line('https://hartley.test/admin/sign-in-link?user=1&signature=one-time');
+            if ($position === false) {
+                return new FakeProcess($argv, 0, '');
+            }
 
-            return self::SUCCESS;
+            $this->issued->emails[] = (string) ($argv[$position + 1] ?? '');
+
+            return new FakeProcess($argv, $this->exitCode, "Sign-in link created. It works once and expires in 15 minutes.\nhttps://hartley.test/admin/sign-in-link?user=1&signature=one-time\n");
         }
-    });
+    }));
 
     return $issued;
+}
+
+/** Admin installed by an earlier run: its sign-in link command is already registered in this process. */
+function registerInstalledAdminSignInLinkCommand(): void
+{
+    $kernel = resolve(Kernel::class);
+    $artisan = new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel);
+    $artisan->add(new ClosureCommand('capell:admin-login-link {email}', static fn (): int => 0));
 }
 
 it('asks only the site type, site name and email on the default path, then ends with the site and a sign-in link', function (): void {
@@ -3451,6 +3462,69 @@ it('asks only the site type, site name and email on the default path, then ends 
         ->and($fake->capturedInput->installWelcomeRoute)->toBeFalse();
 });
 
+it('asks only for the email on a fresh application where this run adds Admin, and issues the link afterwards', function (): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    configureInstallSuiteForTest(demo: true);
+    config()->set('app.url', 'https://hartley.test');
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    $signIn = bindInstallCommandSignInLink();
+
+    expect(Artisan::all())->not->toHaveKey('capell:admin-login-link');
+
+    artisanCommand('capell:install', ['--site-name' => 'Hartley Dental'])
+        ->expectsQuestion('What are you building?', 'site')
+        ->expectsQuestion('Email', 'ben@example.test')
+        ->expectsConfirmation('Install Capell with these settings?', 'yes')
+        ->expectsOutputToContain('https://hartley.test/admin/sign-in-link?user=1&signature=one-time')
+        ->assertSuccessful();
+
+    expect($signIn->emails)->toBe(['ben@example.test'])
+        ->and($fake->capturedInput->newUser?->email)->toBe('ben@example.test');
+});
+
+it('accepts --email alone on a fresh application where this run adds Admin', function (): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    $signIn = bindInstallCommandSignInLink();
+
+    artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--email' => 'ben@example.test', '--url' => 'https://hartley.test', '--no-interaction' => true])
+        ->expectsOutputToContain('https://hartley.test/admin/sign-in-link?user=1&signature=one-time')
+        ->assertSuccessful();
+
+    expect($signIn->emails)->toBe(['ben@example.test'])
+        ->and($fake->capturedInput->newUser?->name)->toBe('Ben')
+        ->and(mb_strlen((string) $fake->capturedInput->newUser?->password))->toBeGreaterThanOrEqual(32);
+});
+
+it('uses the php artisan serve address and writes it to APP_URL when the application keeps the stock APP_URL', function (string $stockUrl): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    app()->bind('env', 'local');
+    config()->set('app.url', $stockUrl);
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    $existing = createTestUser();
+    $envPath = base_path('.env');
+    $envBefore = is_file($envPath) ? file_get_contents($envPath) : null;
+    $backups = glob($envPath . '.*') ?: [];
+    file_put_contents($envPath, "APP_NAME=Hartley\nAPP_URL={$stockUrl}\n");
+
+    try {
+        artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--user' => $existing->email, '--no-interaction' => true])
+            ->assertSuccessful();
+
+        expect($fake->capturedInput->siteUrl)->toBe('http://localhost:8000')
+            ->and(config('app.url'))->toBe('http://localhost:8000')
+            ->and(file_get_contents($envPath))->toContain('APP_URL=http://localhost:8000');
+    } finally {
+        $envBefore === null ? @unlink($envPath) : file_put_contents($envPath, $envBefore);
+        foreach (array_diff(glob($envPath . '.*') ?: [], $backups) as $backup) {
+            @unlink($backup);
+        }
+    }
+})->with(['stock' => 'http://localhost', 'stock with slash' => 'http://localhost/', 'empty' => '']);
+
 it('asks for the site address only when APP_URL is not a usable address', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     configureInstallSuiteForTest();
@@ -3472,6 +3546,7 @@ it('still ends with a sign-in link after the reviewed settings are edited', func
     setupInstallTest(['capell-app/core'], foundationThemeAvailable: true);
     $fake = bindFakeRunInstallAction();
     $signIn = bindInstallCommandSignInLink();
+    registerInstalledAdminSignInLinkCommand();
     $reviewChoices = ['install' => 'Install with these settings', 'site' => 'Change the site address', 'packages' => 'Choose packages and theme', 'administrator' => 'Change the administrator', 'customise' => 'Customise settings', 'app-url' => 'Change whether APP_URL is updated', 'profile' => 'Save these settings as a reusable profile', 'cancel' => 'Cancel'];
 
     artisanCommand('capell:install', [
@@ -3496,10 +3571,12 @@ it('still ends with a sign-in link after the reviewed settings are edited', func
         ->and($fake->capturedInput->newUser?->email)->toBe('ben.hartley@example.test');
 });
 
-it('still asks for a password when no sign-in link can be issued', function (): void {
+it('still asks for a password when this install adds no Admin to issue a sign-in link', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     configureInstallSuiteForTest(demo: false);
+    config()->set('capell.install.recommendations.site.packages', ['capell-app/frontend']);
     config()->set('app.url', 'https://hartley.test');
+
     $fake = bindFakeRunInstallAction();
     bindInstallCommandFrontendBuild();
 

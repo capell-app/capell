@@ -76,6 +76,7 @@ use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Install\WelcomeRouteInstaller;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Capell\Core\Support\Patching\PatchStatus;
+use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -91,13 +92,10 @@ use function Laravel\Prompts\text;
 use Override;
 use RuntimeException;
 use Spatie\LaravelPackageTools\Commands\Concerns\AskToStarRepoOnGitHub;
-use Symfony\Component\Console\Application;
 use Symfony\Component\Console\Command\Command as CommandAlias;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Helper\TableSeparator;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Terminal;
 use Throwable;
 
@@ -109,6 +107,10 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     use PromptsWithOptionFallback;
 
     private const string SIGN_IN_LINK_COMMAND = 'capell:admin-login-link';
+
+    private const string ADMIN_PACKAGE = 'capell-app/admin';
+
+    private const string SERVE_URL = 'http://localhost:8000';
 
     private const string INSTALL_PERMISSIONS_DOC_URL = 'https://docs.capell.app/getting-started/install/#install-time-write-permissions';
 
@@ -245,6 +247,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** The new administrator whose password the install generated, so the summary ends with a one-time sign-in link. */
     private ?string $signInLinkEmail = null;
 
+    private bool $adminInstalledByThisRun = false;
+
     public function handle(): int
     {
         $this->failureExplained = false;
@@ -268,6 +272,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->sampleContentDefault = null;
         $this->manualInstallChanges = [];
         $this->signInLinkEmail = null;
+        $this->adminInstalledByThisRun = false;
 
         foreach (self::DEPRECATED_OPTIONS as $option => $replacement) {
             if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
@@ -526,12 +531,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         [$freshInstall, $forceFreshInstall] = $this->freshInstallOptions();
         $demo = $this->shouldInstallDemoContent();
         $userEmailOption = $this->option('user');
-        $userPrompter = $this->userPrompter();
-        $newUser = $this->editAdministrator ? null : $userPrompter->newUserFromOptions(
-            $this->option('name'),
-            $this->option('email'),
-            $this->option('password'),
-        );
         $clearCache = $this->option('clear-cache');
         $generateSitemap = $this->option('generate-sitemap');
         $seedDatabase = (bool) $this->option('seed');
@@ -649,6 +648,21 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         [$packages, $themeExtraPackages] = $this->includeSelectedThemePackage($packages, $selectedThemeKey, $freshInstall);
         $installTimePackageNames = $this->installTimePackageNamesFromSelection();
+        // On a fresh application Admin, and its sign-in link command, arrive during this install,
+        // so whether a link can end the install depends on what this run installs.
+        $this->adminInstalledByThisRun = in_array(self::ADMIN_PACKAGE, [
+            ...$packages->keys()->all(),
+            ...$installTimePackageNames,
+            ...$themeExtraPackages,
+            ...$this->suiteDownloadPackages,
+        ], true);
+        // The person's own answers decide the administrator only once the packages are known.
+        $userPrompter = $this->userPrompter();
+        $newUser = $this->editAdministrator ? null : $userPrompter->newUserFromOptions(
+            $this->option('name'),
+            $this->option('email'),
+            $this->option('password'),
+        );
 
         if ($packages->isEmpty() && $installTimePackageNames === [] && $themeExtraPackages === []) {
             $this->warn('No packages selected.');
@@ -1560,6 +1574,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return $publishExitCode;
         }
 
+        // --email alone asks install to choose the password and sign the person in with a link, which is
+        // never a known credential; whether a link is possible is decided once the packages are known.
+        if ($this->option('name') === null && $this->option('password') === null && filled($this->option('email'))) {
+            return null;
+        }
+
         $newUser = $this->userPrompter()->newUserFromOptions($this->option('name'), $this->option('email'), $this->option('password'));
         if (! $newUser instanceof NewUserData && $this->shouldUseFreshDemoDefaults()) {
             $newUser = FreshInstallDefaults::adminUser();
@@ -1595,6 +1615,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $siteUrl = trim($siteUrl);
         $validationError = InstallSiteUrl::validationError($siteUrl);
         throw_if($validationError !== null, InvalidArgumentException::class, $validationError ?? '');
+
+        // Write the serve address to APP_URL too, so the sign-in link, issued in a new process, matches the site.
+        if ($siteUrl === self::SERVE_URL && $this->usesStockLocalAppUrl() && ! $this->option('plan')) {
+            $this->input->setOption('update-app-url', true);
+        }
 
         $this->logInstallDebug('resolved site url', [
             'site_url' => $siteUrl,
@@ -2164,7 +2189,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 $this->requireInteractiveOrFail($requirement, $hint);
             },
             askEmailOnly: $this->basicInstall,
-            signInLinksAvailable: $this->getApplication()?->has(self::SIGN_IN_LINK_COMMAND) === true,
+            signInLinksAvailable: fn (): bool => $this->adminInstalledByThisRun || $this->getApplication()?->has(self::SIGN_IN_LINK_COMMAND) === true,
         );
     }
 
@@ -2174,14 +2199,22 @@ class InstallCommand extends Command implements InstallOrchestrationHost
      */
     private function issueSignInLink(): ?string
     {
-        $application = $this->getApplication();
-        if ($this->signInLinkEmail === null || ! $application instanceof Application || ! $application->has(self::SIGN_IN_LINK_COMMAND)) {
+        if ($this->signInLinkEmail === null) {
             return null;
         }
 
+        // A new process: on a fresh application Admin was installed by this run, so its command
+        // and routes are not loaded in this one.
+        $lines = [];
+
         try {
-            $output = new BufferedOutput;
-            $exitCode = $application->find(self::SIGN_IN_LINK_COMMAND)->run(new ArrayInput(['email' => $this->signInLinkEmail]), $output);
+            $exitCode = resolve(ArtisanSubprocessRunner::class)->run(
+                [self::SIGN_IN_LINK_COMMAND, $this->signInLinkEmail, '--no-interaction'],
+                function (string $line) use (&$lines): void {
+                    $lines[] = trim($line);
+                },
+                timeout: 60,
+            );
         } catch (Throwable $throwable) {
             $this->logInstallDebug('sign-in link failed', ['message' => $throwable->getMessage()]);
 
@@ -2189,15 +2222,17 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         if ($exitCode !== CommandAlias::SUCCESS) {
+            $this->logInstallDebug('sign-in link failed', ['exit_code' => $exitCode]);
+
             return null;
         }
 
-        $lines = array_values(array_filter(
-            array_map(trim(...), explode("\n", $output->fetch())),
+        $links = array_values(array_filter(
+            $lines,
             static fn (string $line): bool => str_starts_with($line, 'http://') || str_starts_with($line, 'https://'),
         ));
 
-        return $lines === [] ? null : $lines[array_key_last($lines)];
+        return $links === [] ? null : $links[array_key_last($links)];
     }
 
     private function stringConfigValue(mixed $value): string
@@ -2207,11 +2242,16 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private function defaultSiteUrl(): string
     {
-        $appUrl = $this->stringConfigValue(config('app.url'));
+        // A local application with Laravel's stock APP_URL (empty, or http://localhost with no port) is offered
+        // the address `php artisan serve` uses, so the printed links open. Any other environment keeps its
+        // value, so an unattended install refuses instead of guessing.
+        return $this->usesStockLocalAppUrl() ? self::SERVE_URL : $this->stringConfigValue(config('app.url'));
+    }
 
-        // The skeleton ships with an empty APP_URL, so a local install offers the address `php artisan serve` uses.
-        // Any other environment keeps the empty value so an unattended install refuses instead of guessing.
-        return $appUrl === '' && app()->environment('local') ? 'http://localhost:8000' : $appUrl;
+    private function usesStockLocalAppUrl(): bool
+    {
+        return app()->environment('local')
+            && in_array(rtrim($this->stringConfigValue(config('app.url')), '/'), ['', 'http://localhost'], true);
     }
 
     private function recordManualInstallChange(string $message): void
