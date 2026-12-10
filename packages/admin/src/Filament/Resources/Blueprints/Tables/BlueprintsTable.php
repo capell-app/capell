@@ -33,6 +33,7 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
@@ -173,7 +174,9 @@ class BlueprintsTable implements TableConfigurator
                     ->authorizeIndividualRecords('restore'),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_blueprints'))
-            ->emptyStateDescription(__('capell-admin::generic.no_blueprints_description'))
+            ->emptyStateDescription(fn (HasTable $livewire): string => self::hidesBuiltInTypes($livewire)
+                ? __('capell-admin::generic.no_added_blueprints_description')
+                : __('capell-admin::generic.no_blueprints_description'))
             ->emptyStateIcon('heroicon-o-squares-2x2');
     }
 
@@ -302,5 +305,12 @@ class BlueprintsTable implements TableConfigurator
     protected static function applyAdminJsonSearch(Builder $query, string $column, string $search): void
     {
         $query->whereLike($column, sprintf('%%%s%%', $search));
+    }
+
+    private static function hidesBuiltInTypes(HasTable $livewire): bool
+    {
+        $value = $livewire->getTableFilterState('built_in')['value'] ?? null;
+
+        return in_array($value, [false, '0', 0], true);
     }
 }
