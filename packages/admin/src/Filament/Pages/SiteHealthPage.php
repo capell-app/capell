@@ -16,8 +16,12 @@ use Capell\Admin\Data\Reports\ReportMetricData;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
+use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\Core\Enums\Security\SecurityFindingStatus;
+use Capell\Core\Models\SecurityWeaknessFinding;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Filament\Facades\Filament;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
@@ -115,6 +119,25 @@ final class SiteHealthPage extends Page
         }
 
         return $findings;
+    }
+
+    /**
+     * Open security findings for people allowed to open the Security page; null for everyone else.
+     * With no findings the screen shows only a quiet link, so scans, approvals and history stay reachable.
+     *
+     * @return array{count: int, url: string}|null
+     */
+    public function securityAttention(): ?array
+    {
+        if (! CapellAbility::allowsFor(Filament::auth()->user(), 'View:SecurityPage')) {
+            return null;
+        }
+
+        $count = SecurityWeaknessFinding::query()
+            ->where('status', SecurityFindingStatus::Open->value)
+            ->count();
+
+        return ['count' => $count, 'url' => SecurityPage::getUrl()];
     }
 
     /**
