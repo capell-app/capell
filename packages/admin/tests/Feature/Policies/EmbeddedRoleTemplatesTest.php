@@ -30,6 +30,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Tests\Fixtures\Models\User;
@@ -66,46 +67,57 @@ function templateUser(?RoleTemplate $template, ?Site $site): User
     return $user;
 }
 
+/** Someone with "Show developer tools" switched on: Administrator on every site plus the screens every site shares. */
+function developerToolsUser(): User
+{
+    $user = templateUser(RoleTemplate::Administrator, null);
+    $user->forceFill([DeveloperTools::COLUMN => true])->save();
+
+    return $user;
+}
+
 function onPageSite(Site $site, Closure $check): mixed
 {
     return PermissionTeamContext::run($site->getKey(), $check);
 }
 
-it('lets an editor update a page but not publish or restore it', function (): void {
+it('lets an author update a page but not publish or restore it', function (): void {
+    $author = templateUser(RoleTemplate::Author, $this->site);
+
+    onPageSite($this->site, fn (): Expectation => expect($author->can('viewAny', Page::class))->toBeTrue()
+        ->and($author->can('update', $this->page))->toBeTrue()
+        ->and($author->can('publish', $this->page))->toBeFalse()
+        ->and($author->can('restore', $this->page))->toBeFalse()
+        ->and($author->can('delete', $this->page))->toBeFalse());
+});
+
+it('lets an editor publish and restore a page but not change site settings', function (): void {
     $editor = templateUser(RoleTemplate::Editor, $this->site);
 
-    onPageSite($this->site, fn (): Expectation => expect($editor->can('viewAny', Page::class))->toBeTrue()
-        ->and($editor->can('update', $this->page))->toBeTrue()
-        ->and($editor->can('publish', $this->page))->toBeFalse()
-        ->and($editor->can('restore', $this->page))->toBeFalse()
-        ->and($editor->can('delete', $this->page))->toBeFalse());
+    onPageSite($this->site, fn (): Expectation => expect($editor->can('publish', $this->page))->toBeTrue()
+        ->and($editor->can('restore', $this->page))->toBeTrue()
+        ->and($editor->can('update', $this->site))->toBeFalse());
 });
 
-it('lets a publisher publish and restore a page but not change site settings', function (): void {
-    $publisher = templateUser(RoleTemplate::Publisher, $this->site);
-
-    onPageSite($this->site, fn (): Expectation => expect($publisher->can('publish', $this->page))->toBeTrue()
-        ->and($publisher->can('restore', $this->page))->toBeTrue()
-        ->and($publisher->can('update', $this->site))->toBeFalse());
-});
-
-it('lets a site admin change its own site and not another, with Spatie teams off', function (): void {
+it('lets an administrator change its own site and not another, with Spatie teams off', function (): void {
     config(['permission.teams' => false]);
     $other = Site::factory()->createOne();
-    $siteAdmin = templateUser(RoleTemplate::SiteAdmin, $this->site);
+    $administrator = templateUser(RoleTemplate::Administrator, $this->site);
 
-    onPageSite($this->site, fn (): Expectation => expect($siteAdmin->can('update', $this->site))->toBeTrue()
-        ->and($siteAdmin->can('update', $other))->toBeFalse()
+    onPageSite($this->site, fn (): Expectation => expect($administrator->can('update', $this->site))->toBeTrue()
+        ->and($administrator->can('update', $other))->toBeFalse()
         ->and(CapellAbility::allows(ResourceEnum::Theme->permission('update')))->toBeFalse());
 });
 
-it('gives the Developer role only on every site', function (): void {
+it('gives every role on a single site, without the screens every site shares', function (RoleTemplate $template): void {
     $user = User::factory()->createOne();
 
-    expect(fn () => resolve(UserAccess::class)->assignOnSite($user, $this->site, RoleTemplate::Developer->value))
-        ->toThrow(InvalidArgumentException::class)
-        ->and(RoleAssignment::query()->count())->toBe(0);
-});
+    resolve(UserAccess::class)->assignOnSite($user, $this->site, $template->value);
+
+    expect(RoleAssignment::query()->where('assignable_id', (string) $user->getKey())->where('site_id', $this->site->getKey())->pluck('template')->all())
+        ->toBe([$template])
+        ->and(CapellAbility::allowsFor($user, ResourceEnum::Blueprint->permission('update')))->toBeFalse();
+})->with(RoleTemplate::cases());
 
 it('gives a template on one site nothing on another site', function (): void {
     $other = Site::factory()->createOne();
@@ -142,8 +154,8 @@ it('answers Capell permission names through the Gate and leaves host abilities a
     $hostRole->givePermissionTo(Permission::findOrCreate(ResourceEnum::Theme->permission('update'), 'web'));
 
     $owner->assignRole($hostRole);
-    $editor = templateUser(RoleTemplate::Editor, $this->site);
-    $developer = templateUser(RoleTemplate::Developer, null);
+    $editor = templateUser(RoleTemplate::Author, $this->site);
+    $developer = developerToolsUser();
 
     onPageSite($this->site, function () use ($owner, $editor, $developer): void {
         expect($owner->can('host.view-invoices'))->toBeTrue()
@@ -177,13 +189,13 @@ it('writes no host role when panel access is granted', function (): void {
 it('resolves each template to permission names the admin policies check', function (): void {
     $templates = resolve(RoleTemplatePermissions::class);
 
-    expect($templates->permissionsFor(RoleTemplate::Editor))
+    expect($templates->permissionsFor(RoleTemplate::Author))
         ->toContain(ResourceEnum::Page->permission('update'))
         ->not->toContain(CapellPermission::PublishPage->name())
-        ->and($templates->permissionsFor(RoleTemplate::Publisher))->toContain(CapellPermission::PublishPage->name())
-        ->and($templates->permissionsFor(RoleTemplate::SiteAdmin))->not->toContain(ResourceEnum::Blueprint->permission('update'))
-        ->and($templates->permissionsFor(RoleTemplate::Developer))->toContain(ResourceEnum::Blueprint->permission('update'))
-        ->and($templates->permissionsFor(RoleTemplate::SiteAdmin))->not->toContain(ResourceEnum::Theme->permission('update'))
+        ->and($templates->permissionsFor(RoleTemplate::Editor))->toContain(CapellPermission::PublishPage->name())
+        ->and($templates->permissionsFor(RoleTemplate::Administrator))->not->toContain(ResourceEnum::Blueprint->permission('update'))
+        ->and($templates->developerToolPermissions())->toContain(ResourceEnum::Blueprint->permission('update'))
+        ->and($templates->permissionsFor(RoleTemplate::Administrator))->not->toContain(ResourceEnum::Theme->permission('update'))
         ->and($templates->declaredPermissions())->toContain(CapellPermission::ImpersonateUsers->name())
         ->and($templates->declaredPermissions())->not->toContain(ResourceEnum::Page->permission('update'));
 });
@@ -234,7 +246,7 @@ it('leaves the host role and permission tables byte-identical when the migration
         ->and(Schema::hasTable('capell_role_assignments'))->toBeTrue();
 });
 
-it('gives the install user the Site admin template on every site and no host role', function (): void {
+it('gives the install user the Administrator role on every site, the developer tools and no host role', function (): void {
     $user = User::factory()->createOne();
     $hostRoleRows = DB::table((string) config('permission.table_names.roles'))->count();
     $reporter = new class implements ProgressReporter
@@ -258,7 +270,8 @@ it('gives the install user the Site admin template on every site and no host rol
     GrantInstallUserAdminAccessAction::run($user, $reporter);
 
     expect(RoleAssignment::query()->where('assignable_id', (string) $user->getKey())->whereNull('site_id')->pluck('template')->all())
-        ->toBe([RoleTemplate::SiteAdmin])
+        ->toBe([RoleTemplate::Administrator])
+        ->and(DeveloperTools::switchedOnFor($user->fresh()))->toBeTrue()
         ->and(DB::table((string) config('permission.table_names.roles'))->count())->toBe($hostRoleRows)
         ->and($user->roles()->count())->toBe(0);
 
@@ -292,7 +305,7 @@ it('lets only Capell roles open Capell pages whose permission names the host may
     $host->assignRole($hostRole);
 
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
-    $developer = templateUser(RoleTemplate::Developer, null);
+    $developer = developerToolsUser();
 
     $this->actingAs($host);
     expect(SettingsPage::canAccess())->toBeFalse()
@@ -307,50 +320,48 @@ it('lets only Capell roles open Capell pages whose permission names the host may
 it('keeps the health screen and security from every site role', function (): void {
     $templates = new AdminRoleTemplatePermissions;
 
-    foreach ([RoleTemplate::Editor, RoleTemplate::Publisher, RoleTemplate::SiteAdmin] as $template) {
+    foreach (RoleTemplate::cases() as $template) {
         expect($templates->permissionsFor($template))
             ->not->toContain('View:SiteHealthPage')
             ->not->toContain('View:SecurityPage');
     }
 
-    $this->actingAs(templateUser(RoleTemplate::Editor, $this->site));
+    $this->actingAs(templateUser(RoleTemplate::Author, $this->site));
     expect(SiteHealthPage::canAccess())->toBeFalse();
 });
 
-it('starts menus at Site admin: Editor and Publisher do not see them', function (): void {
+it('starts menus at Administrator: Author and Editor do not see them', function (): void {
     $templates = new AdminRoleTemplatePermissions;
 
-    foreach ([RoleTemplate::Editor, RoleTemplate::Publisher] as $template) {
+    foreach ([RoleTemplate::Author, RoleTemplate::Editor] as $template) {
         expect($templates->permissionsFor($template))->not->toContain('ViewAny:Navigation')->not->toContain('View:Navigation');
     }
 
-    expect($templates->permissionsFor(RoleTemplate::SiteAdmin))->toContain('ViewAny:Navigation', 'View:Navigation', 'Update:Navigation');
+    expect($templates->permissionsFor(RoleTemplate::Administrator))->toContain('ViewAny:Navigation', 'View:Navigation', 'Update:Navigation');
 });
 
-it('opens Dashboard tools to Site admin and Developer, never to Editor or Publisher', function (): void {
+it('opens Dashboard tools to Administrator, never to Author or Editor', function (): void {
     $templates = new AdminRoleTemplatePermissions;
 
-    foreach ([RoleTemplate::SiteAdmin, RoleTemplate::Developer] as $template) {
-        expect($templates->permissionsFor($template))->toContain('View:DashboardToolsPage');
-    }
+    expect($templates->permissionsFor(RoleTemplate::Administrator))->toContain('View:DashboardToolsPage');
 
-    foreach ([RoleTemplate::Editor, RoleTemplate::Publisher] as $template) {
+    foreach ([RoleTemplate::Author, RoleTemplate::Editor] as $template) {
         expect($templates->permissionsFor($template))->not->toContain('View:DashboardToolsPage');
     }
 
-    $this->actingAs(templateUser(RoleTemplate::SiteAdmin, $this->site));
+    $this->actingAs(templateUser(RoleTemplate::Administrator, $this->site));
     expect(onPageSite($this->site, fn (): bool => DashboardToolsPage::canAccess()))->toBeTrue();
 
     $this->actingAs(templateUser(RoleTemplate::Editor, $this->site));
     expect(onPageSite($this->site, fn (): bool => DashboardToolsPage::canAccess()))->toBeFalse();
 });
 
-it('opens security, upgrades and every report to the Developer role and to no site template', function (): void {
+it('opens security, upgrades and every report to someone with developer tools on and to no role alone', function (): void {
     $reportPages = array_map(static fn (ReportDefinitionData $report): string => $report->pageClass, CapellAdmin::getReports());
 
     expect($reportPages)->not->toBeEmpty();
 
-    $this->actingAs(templateUser(RoleTemplate::Developer, null));
+    $this->actingAs(developerToolsUser());
     expect(SecurityPage::canAccess())->toBeTrue()
         ->and(SecurityPage::canManage())->toBeTrue()
         ->and(UpgradePage::canAccess())->toBeTrue()
@@ -361,7 +372,7 @@ it('opens security, upgrades and every report to the Developer role and to no si
         expect(is_subclass_of($reportPage, AbstractReportPage::class) && $reportPage::canAccess())->toBeTrue();
     }
 
-    $this->actingAs(templateUser(RoleTemplate::SiteAdmin, null));
+    $this->actingAs(templateUser(RoleTemplate::Administrator, null));
     expect(SecurityPage::canAccess())->toBeFalse()
         ->and(UpgradePage::canAccess())->toBeFalse()
         ->and(CapellAbility::allows(CapellPermission::RunUpgrades->name()))->toBeFalse()
@@ -377,7 +388,7 @@ it('refuses Capell policy abilities to a host super admin that a host hook lets 
     EmbeddedAbilityGate::register($gate);
 
     $root = User::factory()->createOne(['email' => 'root@host.test']);
-    $editor = templateUser(RoleTemplate::Editor, $this->site);
+    $editor = templateUser(RoleTemplate::Author, $this->site);
 
     onPageSite($this->site, fn (): Expectation => expect($root->can('update', $this->page))->toBeFalse()
         ->and($root->can('viewAny', Page::class))->toBeFalse()
@@ -400,7 +411,7 @@ it('asks the agent tools about Capell permissions from the role store', function
     $host->assignRole($hostRole);
 
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
-    $developer = templateUser(RoleTemplate::Developer, null);
+    $developer = developerToolsUser();
 
     expect(CapellAbility::allowsFor($host, ResourceEnum::Blueprint->permission('view_any')))->toBeFalse()
         ->and(CapellAbility::allowsFor($developer, ResourceEnum::Blueprint->permission('view_any')))->toBeTrue();

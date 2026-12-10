@@ -10,12 +10,14 @@ use Capell\Admin\Actions\Shield\BuildRolePermissionChangeSetAction;
 use Capell\Admin\Actions\Shield\LogRolePermissionChangesAction;
 use Capell\Admin\Actions\Shield\ResetRoleToDefaultPermissionsAction;
 use Capell\Admin\Data\Shield\RolePermissionChangeSetData;
+use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\HasTopFormActions;
 use Capell\Admin\Filament\Resources\Roles\Pages\Concerns\RefusesPermissionsBeyondTheEditors;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -102,7 +104,8 @@ class EditRole extends ShieldEditRole
                         ->success()
                         ->send();
                 }),
-            ...parent::getActions(),
+            // The built-in roles stay: the list hides their delete action, so the page does too.
+            DeleteAction::make()->hidden(fn (): bool => RoleResource::isSystemRole($this->roleRecord())),
         ];
     }
 
@@ -117,6 +120,11 @@ class EditRole extends ShieldEditRole
         $this->permissionNamesBeforeSave = $this->permissionNamesForRole();
 
         $mutated = parent::mutateFormDataBeforeSave($data);
+
+        // A default role shows no permission grid, so it keeps exactly what it holds.
+        if (RoleResource::isDefaultRole($this->roleRecord())) {
+            $this->permissions = collect($this->permissionNamesBeforeSave);
+        }
 
         $this->refusePermissionsBeyondTheEditors(
             $this->permissions,
@@ -149,7 +157,8 @@ class EditRole extends ShieldEditRole
 
     private function isBuiltInRole(): bool
     {
-        return in_array($this->roleRecord()->name, ['editor', 'admin', 'super_admin'], true);
+        return RolePreset::forRoleName($this->roleRecord()->name) instanceof RolePreset
+            || $this->roleRecord()->name === config('capell.roles.super_admin', 'super_admin');
     }
 
     /**

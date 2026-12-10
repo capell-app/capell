@@ -33,8 +33,9 @@ it('grants install defaults and invalidates cached permissions', function (): vo
 
     expect(cache()->has($registrar->cacheKey))->toBeFalse();
 
+    $authorRole = Role::findByName('author');
     $editorRole = Role::findByName('editor');
-    $adminRole = Role::findByName('admin');
+    $adminRole = Role::findByName('administrator');
     $superRole = Role::findByName('super_admin');
 
     expect($adminRole->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue()
@@ -46,44 +47,53 @@ it('grants install defaults and invalidates cached permissions', function (): vo
         ->and($editorRole->hasPermissionTo(ResourceEnum::PageUrl->permission('view'), 'web'))->toBeTrue()
         ->and($editorRole->hasPermissionTo(ResourceEnum::PageUrl->permission('create'), 'web'))->toBeTrue()
         ->and($editorRole->hasPermissionTo(ResourceEnum::PageUrl->permission('update'), 'web'))->toBeTrue()
-        ->and($editorRole->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeFalse();
+        ->and($editorRole->hasPermissionTo(CapellPermission::PublishPage->name(), 'web'))->toBeTrue()
+        ->and($editorRole->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeFalse()
+        ->and($authorRole->hasPermissionTo(ResourceEnum::PageUrl->permission('update'), 'web'))->toBeTrue()
+        ->and($authorRole->hasPermissionTo(CapellPermission::PublishPage->name(), 'web'))->toBeFalse()
+        ->and($adminRole->hasPermissionTo(CapellPermission::ImpersonateUsers->name(), 'web'))->toBeFalse();
 
-    assertDefaultGlobalResourceAccess($this);
+    assertGlobalResourcesStayWithTheSuperAdmin($this);
 });
 
-function assertDefaultGlobalResourceAccess(AdminTestCase $test): void
+/** Activity and block templates are shared by every site, so no default role holds them. */
+function assertGlobalResourcesStayWithTheSuperAdmin(AdminTestCase $test): void
 {
-    $admin = Role::findByName('admin');
-    $editor = Role::findByName('editor');
-    foreach ([ResourceEnum::Activity, ResourceEnum::BlockTemplate] as $resource) {
-        foreach (['view_any', 'view'] as $affix) {
-            expect($admin->checkPermissionTo($resource->permission($affix)))->toBeTrue()
-                ->and($editor->checkPermissionTo($resource->permission($affix)))->toBeFalse();
+    foreach (['author', 'editor', 'administrator'] as $roleName) {
+        $role = Role::findByName($roleName);
+
+        foreach ([ResourceEnum::Activity, ResourceEnum::BlockTemplate] as $resource) {
+            foreach (['view_any', 'view'] as $affix) {
+                expect($role->checkPermissionTo($resource->permission($affix)))->toBeFalse();
+            }
         }
     }
 
-    $test->actingAsRole('admin');
-    expect(ActivityResource::canViewAny())->toBeTrue()
-        ->and(BlockTemplateResource::canViewAny())->toBeTrue()
-        ->and(BlockTemplateResource::canCreate())->toBeTrue()
-        ->and($admin->checkPermissionTo(CapellPermission::RevertActivityLog->name()))->toBeFalse()
-        ->and($admin->checkPermissionTo(CapellPermission::DeleteActivityLog->name()))->toBeFalse();
+    $test->actingAsRole('administrator');
+    expect(ActivityResource::canViewAny())->toBeFalse()
+        ->and(BlockTemplateResource::canViewAny())->toBeFalse()
+        ->and(BlockTemplateResource::canCreate())->toBeFalse();
 
     $test->actingAsRole('editor');
     expect(ActivityResource::canViewAny())->toBeFalse()
         ->and(BlockTemplateResource::canViewAny())->toBeFalse();
 }
 
-it('preserves admin access to global resources when seeding roles', function (): void {
+it('keeps global resources with the super admin when seeding roles', function (): void {
     AssignPermissionsToRole::run(resources: [ResourceEnum::Activity, ResourceEnum::BlockTemplate]);
     SeedDefaultRolesAction::run();
 
-    assertDefaultGlobalResourceAccess($this);
+    assertGlobalResourcesStayWithTheSuperAdmin($this);
+
+    $this->actingAsRole('super_admin');
+    expect(ActivityResource::canViewAny())->toBeTrue()
+        ->and(BlockTemplateResource::canViewAny())->toBeTrue()
+        ->and(BlockTemplateResource::canCreate())->toBeTrue();
 });
 
 it('adds upgrade defaults and backfills editor URL abilities while preserving custom grants', function (): void {
     $customPermission = Permission::findOrCreate('custom.client.permission');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
     $adminRole->givePermissionTo($customPermission);
 
     foreach (['view_any', 'view', 'create', 'update'] as $affix) {
@@ -102,25 +112,26 @@ it('adds upgrade defaults and backfills editor URL abilities while preserving cu
         ->and($editorRole->hasPermissionTo('View:PageUrl', 'web'))->toBeTrue()
         ->and($editorRole->hasPermissionTo('Create:PageUrl', 'web'))->toBeTrue()
         ->and($editorRole->hasPermissionTo('Update:PageUrl', 'web'))->toBeTrue()
-        ->and($editorRole->hasPermissionTo(CapellPermission::RollbackPage->name(), 'web'))->toBeTrue();
+        ->and($editorRole->hasPermissionTo(CapellPermission::RollbackPage->name(), 'web'))->toBeTrue()
+        ->and(Role::findByName('author')->hasPermissionTo('Update:PageUrl', 'web'))->toBeTrue();
 
-    assertDefaultGlobalResourceAccess($this);
+    assertGlobalResourcesStayWithTheSuperAdmin($this);
 });
 
 it('creates missing built-in roles when granting defaults', function (): void {
     Role::query()
-        ->whereIn('name', ['editor', 'admin', 'super_admin'])
+        ->whereIn('name', ['author', 'editor', 'administrator', 'super_admin'])
         ->delete();
 
-    expect(Role::query()->where('name', 'editor')->exists())->toBeFalse()
-        ->and(Role::query()->where('name', 'admin')->exists())->toBeFalse()
-        ->and(Role::query()->where('name', 'super_admin')->exists())->toBeFalse();
+    expect(Role::query()->whereIn('name', ['author', 'editor', 'administrator', 'super_admin'])->exists())->toBeFalse();
 
     GrantCapellDefaultRolePermissionsAction::run(PermissionSyncMode::Upgrade);
 
-    expect(Role::query()->where('name', 'editor')->exists())->toBeTrue()
-        ->and(Role::query()->where('name', 'admin')->exists())->toBeTrue()
-        ->and(Role::query()->where('name', 'super_admin')->exists())->toBeTrue();
+    expect(Role::query()->where('name', 'author')->exists())->toBeTrue()
+        ->and(Role::query()->where('name', 'editor')->exists())->toBeTrue()
+        ->and(Role::query()->where('name', 'administrator')->exists())->toBeTrue()
+        ->and(Role::query()->where('name', 'super_admin')->exists())->toBeTrue()
+        ->and(Role::query()->where('name', 'admin')->exists())->toBeFalse();
 });
 
 it('grants upgrade defaults under the role guard independently of the panel guard and remains idempotent', function (bool $superAdminViaGate): void {
@@ -128,20 +139,21 @@ it('grants upgrade defaults under the role guard independently of the panel guar
     config()->set('auth.defaults.guard', 'web');
     config()->set('filament-shield.super_admin.define_via_gate', $superAdminViaGate);
     Filament::getDefaultPanel()->authGuard('panel');
-    $admin = Role::findOrCreate('admin', 'web');
+    $admin = Role::findOrCreate('administrator', 'web');
     $custom = Permission::findOrCreate('custom.client.permission', 'web');
     $admin->givePermissionTo($custom);
-    $otherGuardAdmin = Role::findOrCreate('admin', 'panel');
+    $otherGuardAdmin = Role::findOrCreate('administrator', 'panel');
     $otherGuardCustom = Permission::findOrCreate('custom.panel.permission', 'panel');
     $otherGuardAdmin->givePermissionTo($otherGuardCustom);
     $globalPermissions = ResolveDefaultGlobalResourcePermissionsAction::run();
 
     GrantCapellDefaultRolePermissionsAction::run(PermissionSyncMode::Upgrade);
 
+    // Global resources are shared by every site, so the Administrator is not given them.
     expect($globalPermissions)->toHaveCount(50)
-        ->and(Permission::query()->where('guard_name', 'web')->whereIn('name', $globalPermissions)->count())->toBe(50)
-        ->and($admin->refresh()->permissions()->pluck('name')->all())->toContain(...$globalPermissions)
-        ->toContain($custom->name)
+        ->and($admin->refresh()->permissions()->pluck('name')->all())->toContain($custom->name)
+        ->toContain(CapellPermission::ManageSitePermissions->name())
+        ->and($admin->permissions()->whereIn('name', $globalPermissions)->count())->toBe(0)
         ->and(Role::findByName('editor', 'web')->permissions()->whereIn('name', $globalPermissions)->count())->toBe(0)
         ->and(Permission::query()->where('guard_name', 'panel')->whereIn('name', $globalPermissions)->count())->toBe(0)
         ->and($otherGuardAdmin->refresh()->permissions()->pluck('name')->all())->toBe([$otherGuardCustom->name]);
@@ -152,9 +164,6 @@ it('grants upgrade defaults under the role guard independently of the panel guar
     }
 
     expect($editor->hasPermissionTo(CapellPermission::RollbackPage->name(), 'web'))->toBeTrue();
-    if (! $superAdminViaGate) {
-        expect(Role::findByName('super_admin', 'web')->permissions()->whereIn('name', $globalPermissions)->count())->toBe(50);
-    }
 
     $permissionCount = Permission::query()->count();
     $pivotCount = DB::table(config('permission.table_names.role_has_permissions'))->count();
@@ -163,14 +172,14 @@ it('grants upgrade defaults under the role guard independently of the panel guar
 
     expect(Permission::query()->count())->toBe($permissionCount)
         ->and(DB::table(config('permission.table_names.role_has_permissions'))->count())->toBe($pivotCount)
-        ->and($admin->refresh()->permissions()->whereIn('name', $globalPermissions)->count())->toBe(50);
+        ->and($admin->refresh()->permissions()->pluck('name')->all())->toContain($custom->name);
 })->with([
     'super admin via Gate' => true,
     'direct super admin grants' => false,
 ]);
 
-it('gives an existing admin role Dashboard tools on upgrade, once, and leaves editors without it', function (): void {
-    $admin = Role::findOrCreate('admin', 'web');
+it('gives an existing administrator role Dashboard tools on upgrade, once, and leaves editors without it', function (): void {
+    $admin = Role::findOrCreate('administrator', 'web');
     $editor = Role::findOrCreate('editor', 'web');
     expect(Permission::query()->where('name', 'View:DashboardToolsPage')->exists())->toBeFalse();
 

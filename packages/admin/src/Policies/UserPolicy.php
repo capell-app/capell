@@ -47,14 +47,15 @@ class UserPolicy
             return true;
         }
 
-        return $this->hasPermission($user, 'update') && $this->canAccessRecordSite($user, $record);
+        return $this->hasPermission($user, 'update') && $this->canAccessRecordSite($user, $record) && ! $this->outranks($record, $user);
     }
 
     public function delete(User $user, Model $record): bool
     {
         return ! $this->isOwnRecord($user, $record)
             && $this->hasPermission($user, 'delete')
-            && $this->canAccessRecordSite($user, $record);
+            && $this->canAccessRecordSite($user, $record)
+            && ! $this->outranks($record, $user);
     }
 
     public function deleteAny(User $user): bool
@@ -76,7 +77,8 @@ class UserPolicy
     {
         return ! $this->isOwnRecord($user, $record)
             && $this->hasPermission($user, 'force_delete')
-            && $this->canAccessRecordSite($user, $record);
+            && $this->canAccessRecordSite($user, $record)
+            && ! $this->outranks($record, $user);
     }
 
     public function forceDeleteAny(User $user): bool
@@ -97,6 +99,19 @@ class UserPolicy
     private function hasPermission(User $user, string $affix): bool
     {
         return resolve(UserAccess::class)->hasPermission($user, self::permission($affix, self::SUBJECT));
+    }
+
+    /**
+     * A super admin shares every site, so an Administrator would otherwise reach their account.
+     * Only another super admin may change or remove one.
+     */
+    private function outranks(Model $record, User $user): bool
+    {
+        $access = resolve(UserAccess::class);
+
+        return $record instanceof Authenticatable
+            && $access->isGlobalAdministrator($record)
+            && ! $access->isGlobalAdministrator($user);
     }
 
     private function isOwnRecord(User $user, Model $record): bool

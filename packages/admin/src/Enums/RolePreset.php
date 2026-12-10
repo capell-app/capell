@@ -4,38 +4,52 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Enums;
 
+use Capell\Core\Enums\Permissions\RoleTemplate;
+
 /**
- * Ready-made roles an owner can give someone without judging a permission matrix.
+ * The three default roles every site has, in plain words: Author, Editor and Administrator.
  *
- * Each preset is seeded as an ordinary role, so an owner can still adjust it on
- * the Roles screen. Its permissions come from ResolveDefaultRolePermissionsAction,
- * which also powers "Reset to default".
+ * Each is seeded as an ordinary role holding exactly its RoleTemplatePermissions list, which
+ * also powers "Reset to default". Anything else is a custom role, edited on the permission grid.
  */
 enum RolePreset: string
 {
-    case ClientEditor = 'client_editor';
+    case Author = 'author';
+    case Editor = 'editor';
+    case Administrator = 'administrator';
 
     public static function forRoleName(string $roleName): ?self
     {
-        return self::tryFrom($roleName);
+        $template = RoleTemplate::forRoleName($roleName);
+
+        return $template instanceof RoleTemplate ? self::from($template->value) : null;
+    }
+
+    public function template(): RoleTemplate
+    {
+        return RoleTemplate::from($this->value);
     }
 
     public function roleName(): string
     {
-        return $this->value;
+        return $this->template()->roleName();
     }
 
     public function label(): string
     {
         return match ($this) {
-            self::ClientEditor => (string) __('capell-admin::role_presets.client_editor.label'),
+            self::Author => (string) __('capell-admin::role_presets.author.label'),
+            self::Editor => (string) __('capell-admin::role_presets.editor.label'),
+            self::Administrator => (string) __('capell-admin::role_presets.administrator.label'),
         };
     }
 
     public function description(): string
     {
         return match ($this) {
-            self::ClientEditor => (string) __('capell-admin::role_presets.client_editor.description'),
+            self::Author => (string) __('capell-admin::role_presets.author.description'),
+            self::Editor => (string) __('capell-admin::role_presets.editor.description'),
+            self::Administrator => (string) __('capell-admin::role_presets.administrator.description'),
         };
     }
 
@@ -45,13 +59,23 @@ enum RolePreset: string
     public function canDo(): array
     {
         return match ($this) {
-            self::ClientEditor => [
-                (string) __('capell-admin::role_presets.client_editor.can.publish_pages'),
-                (string) __('capell-admin::role_presets.client_editor.can.bin_pages'),
-                (string) __('capell-admin::role_presets.client_editor.can.page_addresses'),
-                (string) __('capell-admin::role_presets.client_editor.can.roll_back'),
-                (string) __('capell-admin::role_presets.client_editor.can.media'),
-                (string) __('capell-admin::role_presets.client_editor.can.menus'),
+            self::Author => [
+                (string) __('capell-admin::role_presets.author.can.write'),
+                (string) __('capell-admin::role_presets.author.can.addresses'),
+                (string) __('capell-admin::role_presets.author.can.media'),
+            ],
+            self::Editor => [
+                (string) __('capell-admin::role_presets.editor.can.author'),
+                (string) __('capell-admin::role_presets.editor.can.publish'),
+                (string) __('capell-admin::role_presets.editor.can.restore'),
+            ],
+            self::Administrator => [
+                (string) __('capell-admin::role_presets.administrator.can.editor'),
+                (string) __('capell-admin::role_presets.administrator.can.delete'),
+                (string) __('capell-admin::role_presets.administrator.can.site'),
+                (string) __('capell-admin::role_presets.administrator.can.people'),
+                (string) __('capell-admin::role_presets.administrator.can.restrictions'),
+                (string) __('capell-admin::role_presets.administrator.can.figures'),
             ],
         };
     }
@@ -62,11 +86,17 @@ enum RolePreset: string
     public function cannotDo(): array
     {
         return match ($this) {
-            self::ClientEditor => [
-                (string) __('capell-admin::role_presets.client_editor.cannot.design'),
-                (string) __('capell-admin::role_presets.client_editor.cannot.settings'),
-                (string) __('capell-admin::role_presets.client_editor.cannot.users'),
-                (string) __('capell-admin::role_presets.client_editor.cannot.extensions'),
+            self::Author => [
+                (string) __('capell-admin::role_presets.author.cannot.publish'),
+                (string) __('capell-admin::role_presets.author.cannot.site'),
+            ],
+            self::Editor => [
+                (string) __('capell-admin::role_presets.editor.cannot.delete'),
+                (string) __('capell-admin::role_presets.editor.cannot.site'),
+            ],
+            self::Administrator => [
+                (string) __('capell-admin::role_presets.administrator.cannot.other_sites'),
+                (string) __('capell-admin::role_presets.administrator.cannot.shared'),
             ],
         };
     }

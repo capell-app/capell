@@ -304,7 +304,7 @@ final class BuildInstallerPageDataAction
             $access = resolve(UserAccess::class);
 
             if (InstallMode::isEmbedded()) {
-                return $access->holdsAnyRole($user, RoleTemplate::SiteAdmin->value);
+                return $access->holdsAnyRole($user, RoleTemplate::Administrator->value);
             }
 
             return $access->isGlobalAdministrator($user);

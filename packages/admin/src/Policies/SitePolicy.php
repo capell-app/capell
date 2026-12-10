@@ -33,13 +33,10 @@ class SitePolicy
 
     public function viewAny(User $user): bool
     {
-        // Global admins see all sites; site-scoped users see only their sites
-        // (filtered at the Eloquent query level in SiteResource::getEloquentQuery)
+        // Global admins see all sites. An Administrator holds this on their own site and sees only
+        // that site (filtered in SiteResource::getEloquentQuery). Authors and Editors write pages,
+        // so being given a role on a site does not show them the Sites screen.
         if (resolve(UserAccess::class)->hasPermission($user, self::permission('view_any', self::SUBJECT))) {
-            return true;
-        }
-
-        if (resolve(UserAccess::class)->assignedSiteIds($user)->isNotEmpty()) {
             return true;
         }
 

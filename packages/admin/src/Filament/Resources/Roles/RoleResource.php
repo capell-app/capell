@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Roles;
 use BezhanSalleh\FilamentShield\Resources\Roles\RoleResource as ShieldRoleResource;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Roles\Pages\CreateRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
@@ -30,6 +31,7 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
@@ -124,6 +126,8 @@ class RoleResource extends ShieldRoleResource
                         )
                         ->required()
                         ->maxLength(255)
+                        // A default role is found by its name, so it keeps it.
+                        ->disabled(fn (?Model $record): bool => self::isDefaultRole($record))
                         ->rule(fn (?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
                             $refusal = $record instanceof Model ? SuperAdminProtection::roleRenameRefusal($record, $value, null) : null;
 
@@ -133,12 +137,21 @@ class RoleResource extends ShieldRoleResource
                         })
                         ->columnSpanFull(),
                     Hidden::make('guard_name')->default(Utils::getFilamentAuthGuard()),
-                    static::getSelectAllFormComponent()->columnSpanFull(),
+                    static::getSelectAllFormComponent()
+                        ->hidden(fn (?Model $record): bool => self::isDefaultRole($record))
+                        ->columnSpanFull(),
                 ])
                 ->columns(1)
                 ->columnSpanFull(),
+            self::defaultRoleSummary(),
             static::getShieldFormComponents(),
         ]);
+    }
+
+    /** Author, Editor and Administrator: the three roles every site has. Only a custom role shows the permission grid. */
+    public static function isDefaultRole(?Model $record): bool
+    {
+        return $record instanceof Role && RolePreset::forRoleName($record->name) instanceof RolePreset;
     }
 
     #[Override]
@@ -214,7 +227,9 @@ class RoleResource extends ShieldRoleResource
         return Group::make([
             RolePermissionPresetsSchema::templateAndSummary(),
             parent::getShieldFormComponents(),
-        ])->columnSpanFull();
+        ])
+            ->hidden(fn (?Model $record): bool => self::isDefaultRole($record))
+            ->columnSpanFull();
     }
 
     #[Override]
@@ -238,15 +253,35 @@ class RoleResource extends ShieldRoleResource
     }
 
     /**
-     * The built-in roles the admin relies on: they cannot be deleted from the list.
+     * The built-in roles the admin relies on: the super admin, the admin sign-in role and the
+     * three default roles every site has. They cannot be deleted from the list.
      */
     public static function isSystemRole(Role $role): bool
     {
+        if (self::isDefaultRole($role)) {
+            return true;
+        }
+
         return in_array($role->name, [
             UserListState::superAdminRoleName(),
-            UserListState::editorRoleName(),
             Utils::getPanelUserRoleName(),
         ], true);
+    }
+
+    /** What a default role can do, in plain words, in place of the permission grid. */
+    private static function defaultRoleSummary(): Section
+    {
+        $preset = static fn (?Model $record): ?RolePreset => $record instanceof Role ? RolePreset::forRoleName($record->name) : null;
+
+        return Section::make(fn (?Model $record): string => (string) $preset($record)?->label())
+            ->description(fn (?Model $record): string => (string) $preset($record)?->description())
+            ->visible(fn (?Model $record): bool => self::isDefaultRole($record))
+            ->schema([
+                Text::make(fn (?Model $record): string => __('capell-admin::role_presets.can_heading') . ': ' . implode('; ', $preset($record)?->canDo() ?? []) . '.'),
+                Text::make(fn (?Model $record): string => __('capell-admin::role_presets.cannot_heading') . ': ' . implode('; ', $preset($record)?->cannotDo() ?? []) . '.'),
+                Text::make(__('capell-admin::role_presets.custom_hint'))->color('gray'),
+            ])
+            ->columnSpanFull();
     }
 
     /**

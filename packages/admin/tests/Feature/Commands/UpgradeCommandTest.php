@@ -12,7 +12,7 @@ use Spatie\Permission\Models\Role;
 
 it('runs the required upgrade stages in order and syncs permissions additively', function (): void {
     Permission::findOrCreate('custom.client.permission');
-    Role::findOrCreate('admin')->givePermissionTo('custom.client.permission');
+    Role::findOrCreate('administrator')->givePermissionTo('custom.client.permission');
 
     // AdminSchemaLifecycleTest exercises publication and migration against the real filesystem and schema.
     $stages = [];
@@ -65,7 +65,7 @@ it('runs the required upgrade stages in order and syncs permissions additively',
         'filament:assets',
     ]);
 
-    $adminRole = Role::findByName('admin');
+    $adminRole = Role::findByName('administrator');
 
     expect(Permission::query()->pluck('name')->all())->toContain(
         CapellPermission::ManageSitePermissions->name(),

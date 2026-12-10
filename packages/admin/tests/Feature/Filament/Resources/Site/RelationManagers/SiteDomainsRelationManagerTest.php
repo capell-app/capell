@@ -163,7 +163,7 @@ it('preserves domain creation editing and deletion for a site admin with default
         Permission::findOrCreate($name, 'web');
     }
 
-    $actor->givePermissionTo(ResolveDefaultRolePermissionsAction::run('admin', 'web'));
+    $actor->givePermissionTo(ResolveDefaultRolePermissionsAction::run('administrator', 'web'));
     test()->actingAs($actor);
     expect($actor->checkPermissionTo('Create:Site'))->toBeFalse()
         ->and($actor->checkPermissionTo('Delete:Site'))->toBeFalse();

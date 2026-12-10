@@ -9,6 +9,7 @@ use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Resources\Users\Actions\GiveRoleTemplateAction;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
 use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
 use Capell\Admin\Filament\Resources\Users\Pages\Concerns\InteractsWithUserResourceBridges;
@@ -117,6 +118,7 @@ class EditUser extends EditRecord
     protected function getBaseHeaderActions(): array
     {
         return [
+            GiveRoleTemplateAction::make()->record($this->recordModel()),
             GiveSiteAccessAction::make($this->recordModel())->record($this->recordModel()),
             UserAccountActions::group()->record($this->recordModel()),
         ];

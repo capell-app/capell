@@ -18,6 +18,12 @@ final class NoRoleTemplatePermissions implements RoleTemplatePermissions
     }
 
     #[Override]
+    public function developerToolPermissions(): array
+    {
+        return [];
+    }
+
+    #[Override]
     public function declaredPermissions(): array
     {
         return [];

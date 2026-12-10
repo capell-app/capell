@@ -22,7 +22,7 @@ final class NeedsAttentionFilamentWidget extends Widget implements CapellFilamen
     protected static string $settingsKey = 'needs_attention';
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['editor', 'admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['author', 'editor', 'administrator', 'super_admin'];
 
     protected string $view = 'capell-admin::widgets.dashboard.needs-attention';
 

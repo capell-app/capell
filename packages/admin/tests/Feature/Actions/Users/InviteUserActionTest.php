@@ -40,7 +40,7 @@ function inviteClient(?User $actor = null, string $email = 'client@example.test'
     $actor ??= test()->createUserWithRole('super_admin');
 
     /** @var User $user */
-    $user = InviteUserAction::run(new UserInvitationData('Client Person', $email, RolePreset::ClientEditor), $actor);
+    $user = InviteUserAction::run(new UserInvitationData('Client Person', $email, RolePreset::Editor), $actor);
 
     return $user;
 }
@@ -76,7 +76,7 @@ it('creates the account with the chosen preset and emails a set-password link in
     $user = inviteClient();
 
     expect($user->email)->toBe('client@example.test')
-        ->and($user->hasRole(RolePreset::ClientEditor->roleName()))->toBeTrue()
+        ->and($user->hasRole(RolePreset::Editor->roleName()))->toBeTrue()
         ->and(invitationUrlFor($user))->toContain('signature=')->toContain('expires=');
 });
 
@@ -149,7 +149,7 @@ it('takes every invitation lifetime from the broker configuration', function ():
     $url = invitationUrlFor($user);
     parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
 
-    $mail = new UserInvitationNotification($url, 'Owner', 'Site', RolePreset::ClientEditor)->toMail($user);
+    $mail = new UserInvitationNotification($url, 'Owner', 'Site', RolePreset::Editor)->toMail($user);
     $lines = implode(' ', array_map(strval(...), [...$mail->introLines, ...$mail->outroLines]));
 
     expect((int) $query['expires'])->toBe(now()->addDays(2)->getTimestamp())

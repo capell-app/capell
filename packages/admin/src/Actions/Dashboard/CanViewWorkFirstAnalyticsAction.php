@@ -29,7 +29,7 @@ final class CanViewWorkFirstAnalyticsAction
             return true;
         }
 
-        $role = config('capell.roles.admin');
+        $role = config('capell.roles.administrator');
 
         return is_string($role) && $role !== '' && resolve(UserAccess::class)->holdsAnyRole($actor, $role);
     }

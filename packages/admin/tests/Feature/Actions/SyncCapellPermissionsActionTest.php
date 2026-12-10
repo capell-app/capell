@@ -42,7 +42,7 @@ it('syncs enabled manifest permissions with the existing administrator grant pol
     expect(Permission::query()->where('name', 'Manage:RedirectRules')->where('guard_name', 'web')->count())->toBe(1)
         ->and($superAdmin->refresh()->hasPermissionTo('Manage:RedirectRules', 'web'))->toBeTrue()
         ->and($superAdmin->hasPermissionTo('Custom:Existing', 'web'))->toBeTrue()
-        ->and(Role::findByName('admin', 'web')->hasPermissionTo('Manage:RedirectRules', 'web'))->toBeFalse()
+        ->and(Role::findByName('administrator', 'web')->hasPermissionTo('Manage:RedirectRules', 'web'))->toBeFalse()
         ->and(Role::findByName('editor', 'web')->hasPermissionTo('Manage:RedirectRules', 'web'))->toBeFalse()
         ->and($otherGuard->refresh()->permissions()->count())->toBe(0);
 })->with([PermissionSyncMode::Install, PermissionSyncMode::Upgrade]);
@@ -123,8 +123,8 @@ it('syncs install permissions and role defaults idempotently', function (): void
         ->and(Role::findByName('editor')->hasPermissionTo('View:PageUrl', 'web'))->toBeTrue()
         ->and(Role::findByName('editor')->hasPermissionTo('Create:PageUrl', 'web'))->toBeTrue()
         ->and(Role::findByName('editor')->hasPermissionTo(CapellPermission::RollbackPage->name(), 'web'))->toBeTrue()
-        ->and(Role::findByName('admin')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue()
-        ->and(Role::findByName('admin')->hasPermissionTo(CapellPermission::ExportSite->name(), 'web'))->toBeFalse()
+        ->and(Role::findByName('administrator')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue()
+        ->and(Role::findByName('administrator')->hasPermissionTo(CapellPermission::ExportSite->name(), 'web'))->toBeFalse()
         ->and(Role::findByName('super_admin')->hasPermissionTo(CapellPermission::ExportSite->name(), 'web'))->toBeTrue()
         ->and(Role::findByName('super_admin')->hasPermissionTo('ViewAny:Role', 'web'))->toBeTrue()
         ->and(Role::findByName('super_admin')->hasPermissionTo('View:' . class_basename(SiteHealthPage::class), 'web'))->toBeTrue();
@@ -161,7 +161,7 @@ it('seeds install permissions for contributed package resources', function (): v
 
 it('preserves existing custom role permissions during upgrade sync', function (): void {
     $customPermission = Permission::findOrCreate('custom.client.permission');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
     $adminRole->givePermissionTo($customPermission);
 
     SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
@@ -176,7 +176,7 @@ it('preserves existing custom role permissions during upgrade sync', function ()
 it('seeds typed package permissions and grants their default roles on install', function (): void {
     registerDeclaredPermissionFixturePackage();
     Role::findOrCreate('editor', 'web');
-    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('administrator', 'web');
 
     SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
 
@@ -184,21 +184,21 @@ it('seeds typed package permissions and grants their default roles on install', 
         ->and(Permission::query()->where('name', 'fixture.view-reports')->where('guard_name', 'web')->exists())->toBeTrue()
         ->and(Role::findByName('editor', 'web')->hasPermissionTo('fixture.view-reports', 'web'))->toBeTrue()
         ->and(Role::findByName('editor', 'web')->hasPermissionTo('fixture.publish-reports', 'web'))->toBeFalse()
-        ->and(Role::findByName('admin', 'web')->hasPermissionTo('fixture.publish-reports', 'web'))->toBeTrue()
+        ->and(Role::findByName('administrator', 'web')->hasPermissionTo('fixture.publish-reports', 'web'))->toBeTrue()
         ->and(Role::query()->where('name', 'reports-auditor')->exists())->toBeFalse();
 });
 
 it('does not give back a declared permission an administrator removed when it upgrades', function (): void {
     registerDeclaredPermissionFixturePackage();
     $editor = Role::findOrCreate('editor', 'web');
-    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('administrator', 'web');
     SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
     $editor->revokePermissionTo('fixture.view-reports');
 
     SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
 
     expect($editor->refresh()->hasPermissionTo('fixture.view-reports', 'web'))->toBeFalse()
-        ->and(Role::findByName('admin', 'web')->hasPermissionTo('fixture.publish-reports', 'web'))->toBeTrue();
+        ->and(Role::findByName('administrator', 'web')->hasPermissionTo('fixture.publish-reports', 'web'))->toBeTrue();
 });
 
 it('grants the defaults of a key the manifest listed before the package typed it', function (): void {
@@ -216,7 +216,7 @@ it('keeps a permission with the package that declared it first', function (): vo
     registerDeclaredPermissionFixturePackage();
     registerDeclaredPermissionFixturePackage('vendor/zz-reports-copy', HijackingReportsPermissions::class);
     $editor = Role::findOrCreate('editor', 'web');
-    Role::findOrCreate('admin', 'web');
+    Role::findOrCreate('administrator', 'web');
 
     SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
 

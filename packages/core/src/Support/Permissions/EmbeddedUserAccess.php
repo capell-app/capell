@@ -67,6 +67,11 @@ final readonly class EmbeddedUserAccess implements UserAccess
             array_push($names, ...$this->templates->permissionsFor($template));
         }
 
+        // Nobody is a super admin here, so the switch carries the screens every site shares.
+        if (DeveloperTools::switchedOnFor($user)) {
+            array_push($names, ...$this->templates->developerToolPermissions());
+        }
+
         return array_values(array_unique($names));
     }
 
@@ -152,9 +157,7 @@ final readonly class EmbeddedUserAccess implements UserAccess
         $template = $name === null ? null : RoleTemplate::tryFrom($name);
 
         throw_if($identity === null, InvalidArgumentException::class, 'Only saved user records can be given a Capell role.');
-        throw_if(! $template instanceof RoleTemplate, InvalidArgumentException::class, sprintf('[%s] is not a Capell role template. Use one of: %s.', $name ?? get_debug_type($role), implode(', ', array_column(RoleTemplate::cases(), 'value'))));
-        // Developer changes blueprints, layouts, themes and extensions that every site shares.
-        throw_if($template === RoleTemplate::Developer && $siteId !== null, InvalidArgumentException::class, 'The Developer role can only be given on every site.');
+        throw_if(! $template instanceof RoleTemplate, InvalidArgumentException::class, sprintf('[%s] is not a Capell role. Use one of: %s.', $name ?? get_debug_type($role), implode(', ', array_column(RoleTemplate::cases(), 'value'))));
 
         RoleAssignment::query()->firstOrCreate([
             'assignable_type' => $identity[0],

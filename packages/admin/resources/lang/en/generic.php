@@ -713,6 +713,7 @@ return [
     'user_resource_bridges' => 'User resource bridges',
     'user_resource_bridges_description' => 'Allow installed packages to add their user-related panels only when that extra context is useful to admins.',
     'user_roles_description' => 'Roles decide what this person can do. Someone with no role can sign in but cannot manage pages or settings.',
+    'show_developer_tools_info' => 'Shows blueprints, layouts, themes, extensions and the site checks to this person. Only a super admin can change this.',
     'user_roles_info' => 'These roles apply across the whole account. To give a role on one site only, use site access.',
     'users' => 'Users',
     'visible_from_future' => 'Publishing :date',

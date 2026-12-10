@@ -15,14 +15,9 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /**
- * Creates the three built-in Capell roles and assigns their permissions.
- *
- * Roles:
- *  - editor      : create/edit content
- *  - admin       : full content management
- *  - super_admin  : all permissions for the role guard
- *
- * Also seeds the plain-words role presets (see RolePreset).
+ * Creates Capell's built-in roles and assigns their permissions: the super admin,
+ * who holds every permission for the role guard, and the three default roles every
+ * site has, Author, Editor and Administrator (see RolePreset).
  *
  * Safe to run multiple times (uses findOrCreate + syncPermissions).
  * Must be called after AssignPermissionsToRole so permissions exist.
@@ -35,11 +30,8 @@ class SeedDefaultRolesAction
     public function handle(): void
     {
         $this->seedPanelUser();
-        $this->seedEditor();
-        $this->seedAdmin();
-        $this->seedSuperAdmin();
-
         SeedRolePresetRolesAction::run();
+        $this->seedSuperAdmin();
     }
 
     private function seedPanelUser(): void
@@ -48,20 +40,6 @@ class SeedDefaultRolesAction
             Utils::getPanelUserRoleName(),
             (string) config('auth.defaults.guard', 'web'),
         );
-    }
-
-    private function seedEditor(): void
-    {
-        $role = Role::findOrCreate('editor');
-
-        $role->syncPermissions($this->resolveDefaultPermissions($role));
-    }
-
-    private function seedAdmin(): void
-    {
-        $role = Role::findOrCreate('admin');
-
-        $role->syncPermissions($this->resolveDefaultPermissions($role));
     }
 
     private function seedSuperAdmin(): void

@@ -38,7 +38,7 @@ it('invites a client editor from the users list and lets them sign in after choo
         ->callAction('inviteUser', [
             'name' => 'Client Person',
             'email' => 'client@example.test',
-            'preset' => RolePreset::ClientEditor->value,
+            'preset' => RolePreset::Editor->value,
         ])
         ->assertHasNoActionErrors()
         ->assertNotified();
@@ -84,7 +84,7 @@ function pendingInvitationQuery(): array
     Livewire::test(ListUsers::class)->callAction('inviteUser', [
         'name' => 'Client Person',
         'email' => 'client@example.test',
-        'preset' => RolePreset::ClientEditor->value,
+        'preset' => RolePreset::Editor->value,
     ]);
 
     $invitee = User::query()->where('email', 'client@example.test')->firstOrFail();

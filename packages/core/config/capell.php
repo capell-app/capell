@@ -472,11 +472,13 @@ return [
         ],
     ],
 
+    // The super admin runs every site and the account. Every site has three default roles:
+    // Author, Editor and Administrator. Developer tools are a per-person switch, not a role.
     'roles' => [
         'super_admin' => env('CAPELL_SUPER_ADMIN_ROLE', 'super_admin'),
-        'admin' => env('CAPELL_ADMIN_ROLE', 'admin'),
+        'administrator' => env('CAPELL_ADMINISTRATOR_ROLE', 'administrator'),
         'editor' => env('CAPELL_EDITOR_ROLE', 'editor'),
-        'developer' => env('CAPELL_DEVELOPER_ROLE', 'developer'),
+        'author' => env('CAPELL_AUTHOR_ROLE', 'author'),
     ],
 
     'install' => [

@@ -190,8 +190,8 @@ it('remounts scoped native tables when the dashboard period changes', function (
 
 it('keeps native traffic and top pages within the sites where the actor has analytics authority', function (): void {
     $registrar = resolve(PermissionRegistrar::class);
-    $oldRole = config('capell.roles.admin');
-    config(['permission.teams' => true, 'capell.roles.admin' => 'native-analytics-admin']);
+    $oldRole = config('capell.roles.administrator');
+    config(['permission.teams' => true, 'capell.roles.administrator' => 'native-analytics-admin']);
     $registrar->teams = true;
     $registrar->setPermissionsTeamId(null);
     $registrar->forgetCachedPermissions();
@@ -244,7 +244,7 @@ it('keeps native traffic and top pages within the sites where the actor has anal
         $registrar->setPermissionsTeamId(null);
         $registrar->teams = false;
         $registrar->forgetCachedPermissions();
-        config(['permission.teams' => false, 'capell.roles.admin' => $oldRole]);
+        config(['permission.teams' => false, 'capell.roles.administrator' => $oldRole]);
     }
 });
 

@@ -246,7 +246,7 @@ it('previews permissions removed by the select all toggle', function (): void {
 });
 
 it('shows the reset action for built-in roles only', function (): void {
-    $builtInRole = Role::findOrCreate('admin', 'web');
+    $builtInRole = Role::findOrCreate('administrator', 'web');
     $customRole = Role::findOrCreate('content_manager', 'web');
 
     Livewire::test(EditRole::class, ['record' => $builtInRole->getKey()])
@@ -259,7 +259,7 @@ it('shows the reset action for built-in roles only', function (): void {
 it('resets built-in role permissions from the edit page', function (): void {
     EnsureCapellPermissionsAction::run();
 
-    $role = Role::findOrCreate('admin', 'web');
+    $role = Role::findOrCreate('administrator', 'web');
     $customPermission = Permission::findOrCreate('custom.permission', 'web');
     $role->givePermissionTo($customPermission);
 

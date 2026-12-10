@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Shield;
 
-use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\RolePreset;
-use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -16,91 +15,21 @@ class ResolveDefaultRolePermissionsAction
 {
     use AsFake;
     use AsObject;
-    use ResolvesShieldPermission;
 
     /**
+     * The three default roles hold exactly their RoleTemplatePermissions list; the super admin holds everything.
+     *
      * @return list<string>
      */
     public function handle(string $roleName, string $guardName): array
     {
+        $preset = RolePreset::forRoleName($roleName);
+
+        if ($preset instanceof RolePreset) {
+            return $this->existing(resolve(RoleTemplatePermissions::class)->permissionsFor($preset->template()), $guardName);
+        }
+
         return match ($roleName) {
-            'editor' => $this->existing([
-                self::permission('view_any', 'Page'),
-                self::permission('view', 'Page'),
-                self::permission('create', 'Page'),
-                self::permission('edit_content', 'Page'),
-                self::permission('edit_layout', 'Page'),
-                self::permission('update', 'Page'),
-                self::permission('view_any', 'PageUrl'),
-                self::permission('view', 'PageUrl'),
-                self::permission('create', 'PageUrl'),
-                self::permission('update', 'PageUrl'),
-                CapellPermission::RollbackPage->name(),
-                // Menus are site structure, so editors start without them.
-                self::permission('view_any', 'Media'),
-                self::permission('view', 'Media'),
-                self::permission('create', 'Media'),
-                self::permission('update', 'Media'),
-            ], $guardName),
-            RolePreset::ClientEditor->roleName() => $this->existing([
-                self::permission('view_any', 'Page'),
-                self::permission('view', 'Page'),
-                self::permission('create', 'Page'),
-                self::permission('edit_content', 'Page'),
-                self::permission('update', 'Page'),
-                self::permission('delete', 'Page'),
-                self::permission('restore', 'Page'),
-                self::permission('view_any', 'PageUrl'),
-                self::permission('view', 'PageUrl'),
-                self::permission('create', 'PageUrl'),
-                self::permission('update', 'PageUrl'),
-                CapellPermission::RollbackPage->name(),
-                self::permission('view_any', 'Navigation'),
-                self::permission('view', 'Navigation'),
-                self::permission('create', 'Navigation'),
-                self::permission('update', 'Navigation'),
-                self::permission('reorder', 'Navigation'),
-                self::permission('view_any', 'Media'),
-                self::permission('view', 'Media'),
-                self::permission('create', 'Media'),
-                self::permission('update', 'Media'),
-                self::permission('delete', 'Media'),
-            ], $guardName),
-            'admin' => $this->existing([
-                ...ResolveDefaultGlobalResourcePermissionsAction::run(),
-                self::permission('view', 'DashboardToolsPage'),
-                self::permission('view_any', 'Page'),
-                self::permission('view', 'Page'),
-                self::permission('create', 'Page'),
-                self::permission('edit_content', 'Page'),
-                self::permission('edit_layout', 'Page'),
-                self::permission('update', 'Page'),
-                self::permission('delete', 'Page'),
-                self::permission('restore', 'Page'),
-                CapellPermission::ManagePageRestrictions->name(),
-                CapellPermission::RollbackPage->name(),
-                CapellPermission::ImpersonateUsers->name(),
-                self::permission('view_any', 'Navigation'),
-                self::permission('view', 'Navigation'),
-                self::permission('create', 'Navigation'),
-                self::permission('update', 'Navigation'),
-                self::permission('delete', 'Navigation'),
-                self::permission('view_any', 'Site'),
-                self::permission('view', 'Site'),
-                self::permission('update', 'Site'),
-                CapellPermission::UpdateOwnSite->name(),
-                CapellPermission::ManageSitePermissions->name(),
-                self::permission('view_any', 'Media'),
-                self::permission('view', 'Media'),
-                self::permission('create', 'Media'),
-                self::permission('update', 'Media'),
-                self::permission('delete', 'Media'),
-                self::permission('view_any', 'Redirect'),
-                self::permission('view', 'Redirect'),
-                self::permission('create', 'Redirect'),
-                self::permission('update', 'Redirect'),
-                self::permission('delete', 'Redirect'),
-            ], $guardName),
             'super_admin' => $this->permissionNamesForGuard($guardName),
             default => throw new InvalidArgumentException(sprintf('Role [%s] does not have Capell defaults.', $roleName)),
         };

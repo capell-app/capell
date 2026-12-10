@@ -20,7 +20,7 @@ beforeEach(function (): void {
 });
 
 it('resets a built-in role to the Capell default permissions', function (): void {
-    $role = Role::findOrCreate('admin', 'web');
+    $role = Role::findOrCreate('administrator', 'web');
     $customPermission = Permission::findOrCreate('custom.permission', 'web');
     $role->givePermissionTo($customPermission);
 
@@ -56,7 +56,7 @@ it('forgets cached permissions after resetting defaults', function (): void {
     $permissionRegistrar = resolve(PermissionRegistrar::class);
     $permissionRegistrar->cacheKey = 'capell-test-reset-role-permissions';
 
-    $role = Role::findOrCreate('admin', 'web');
+    $role = Role::findOrCreate('administrator', 'web');
 
     cache()->forever($permissionRegistrar->cacheKey, ['stale']);
 
@@ -67,7 +67,7 @@ it('forgets cached permissions after resetting defaults', function (): void {
 
 it('logs reset permission changes using the existing role permission activity shape', function (): void {
     $actor = test()->createUser();
-    $role = Role::findOrCreate('admin', 'web');
+    $role = Role::findOrCreate('administrator', 'web');
     $customPermission = Permission::findOrCreate('custom.permission', 'web');
     $role->givePermissionTo($customPermission);
 

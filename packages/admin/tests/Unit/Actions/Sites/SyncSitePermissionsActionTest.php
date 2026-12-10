@@ -58,7 +58,7 @@ it('syncs submitted user role assignments for a site', function (): void {
     $editor = makeSitePermissionActionTestUser();
     $reviewer = makeSitePermissionActionTestUser();
     $editorRole = Role::findOrCreate('editor');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
 
     $admin->givePermissionTo('ManagePermissions:Site');
     $admin->assignRole(Role::findOrCreate('super_admin'));
@@ -80,7 +80,7 @@ it('syncs submitted user role assignments for a site', function (): void {
     expect(DB::table('model_has_roles')->where('team_id', $site->getKey())->count())->toBe(3)
         ->and($freshEditor->getAssignedSiteIds()->all())->toBe([$site->getKey()])
         ->and($freshReviewer->getRolesForSite($site)->pluck('name')->all())
-        ->toEqualCanonicalizing(['editor', 'admin']);
+        ->toEqualCanonicalizing(['editor', 'administrator']);
 });
 
 it('removes stale assignments for the managed site only', function (): void {
@@ -89,7 +89,7 @@ it('removes stale assignments for the managed site only', function (): void {
     $admin = makeSitePermissionActionTestUser();
     $editor = makeSitePermissionActionTestUser();
     $editorRole = Role::findOrCreate('editor');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
 
     $admin->givePermissionTo('ManagePermissions:Site');
     $admin->assignRole(Role::findOrCreate('super_admin'));
@@ -122,7 +122,7 @@ it('removes stale assignments for the managed site only', function (): void {
 
     expect($freshEditor->getAssignedSiteIds()->all())->toBe([$otherSite->getKey()])
         ->and($freshEditor->getRolesForSite($managedSite))->toHaveCount(0)
-        ->and($freshEditor->getRolesForSite($otherSite)->pluck('name')->all())->toBe(['admin']);
+        ->and($freshEditor->getRolesForSite($otherSite)->pluck('name')->all())->toBe(['administrator']);
 });
 
 it('does not delete global role assignments', function (): void {
@@ -532,7 +532,7 @@ it('lets a global actor attach any account', function (): void {
 it('does not restore a role another admin removes while a grant is waiting for the site lock', function (): void {
     $site = Site::factory()->createOne();
     $editorRole = Role::findOrCreate('editor');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
     $reviewerRole = Role::findOrCreate('reviewer');
     $actor = makeSitePermissionActionTestUser();
     $actor->givePermissionTo('ManagePermissions:Site');

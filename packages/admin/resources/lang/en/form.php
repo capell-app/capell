@@ -375,6 +375,7 @@ return [
     'no_fallback_language' => 'No fallback: show a not-found page',
     'role_restrictions' => 'Restrict to roles',
     'roles' => 'Roles',
+    'show_developer_tools' => 'Show developer tools',
     'rounded_images' => 'Rounded images',
     'search_widgets' => 'Search elements',
     'secondary_button_text' => 'Secondary button text',

@@ -27,7 +27,7 @@ final class FirstRunChecklistFilamentWidget extends Widget implements CapellFila
     protected static string $settingsKey = '';
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['editor', 'admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['author', 'editor', 'administrator', 'super_admin'];
 
     protected string $view = 'capell-admin::widgets.dashboard.first-run-checklist';
 

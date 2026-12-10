@@ -116,6 +116,8 @@ trait HasMigrations
             '2026_12_08_000020_add_last_signed_in_at_to_users_table',
             '2026_12_08_000040_create_redirect_hit_days_table',
             '2026_12_09_000010_enforce_one_default_language',
+            '2026_12_10_000010_add_show_developer_tools_to_users_table',
+            '2026_12_10_000020_move_people_to_the_three_default_roles',
         ]);
     }
 
