@@ -61,15 +61,19 @@ fi
 # PHPStan goes through the host heavy queue. phpstan/diff.neon caps it at four
 # workers, which is weight 2, so pushes no longer reserve a full gate and serialise
 # behind each other (tests/Shell/pre-push-analysis-heavy.sh keeps the two in step).
-# Skip the wrap when this hook already runs inside a heavy reservation. Without the
-# queue (a CI runner, for example) run unguarded.
+# PHPStan cuts the files into jobs of 20 and starts one worker per two jobs, so a
+# push of up to 60 changed files runs one worker: weight 1 (almost every push; heavy
+# derives the same from the listed files). Skip the wrap when this hook already runs
+# inside a heavy reservation. Without the queue (a CI runner, for example) run unguarded.
+heavy_weight=2
+[ "${#files[@]}" -gt 60 ] || heavy_weight=1
 heavy_wrap=()
 if [ -n "${HEAVY_SLOT_OWNER:-}" ]; then
     :
 elif command -v heavy > /dev/null 2>&1; then
-    heavy_wrap=(heavy run -w 2 core-pre-push-analysis --)
+    heavy_wrap=(heavy run -w "$heavy_weight" core-pre-push-analysis --)
 elif [ -x "$HOME/.local/share/heavy/heavy-slot.sh" ]; then
-    heavy_wrap=("$HOME/.local/share/heavy/heavy-slot.sh" --weight 2 core-pre-push-analysis)
+    heavy_wrap=("$HOME/.local/share/heavy/heavy-slot.sh" --weight "$heavy_weight" core-pre-push-analysis)
 else
     echo "pre-push analysis: no heavy queue found (heavy or ~/.local/share/heavy/heavy-slot.sh); running PHPStan unguarded." >&2
 fi

@@ -14,10 +14,10 @@ use Laravel\Prompts\Prompt;
 
 it('reviews paid download access before returning the suite selection', function (?array $decision, array $accessKeys, array $expected, string $message): void {
     CapellCore::clearPackages();
-    config(['capell.install.recommendations' => ['suite' => [
+    useInstallSiteTypes(['suite' => [
         'label' => 'Suite', 'description' => 'A test suite.',
         'recommended' => ['vendor/licensed' => 'An optional paid feature.'],
-    ]]]);
+    ]]);
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
         'vendor/licensed' => new PackageData(name: 'vendor/licensed', type: PackageTypeEnum::Plugin, slug: 'licensed', isPaid: true),
     ]));

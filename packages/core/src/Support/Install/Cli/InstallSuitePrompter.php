@@ -16,6 +16,7 @@ use Capell\Core\Enums\InstallPackageLicenceState;
 use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallRecommendationRepository;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -34,7 +35,7 @@ use Throwable;
  */
 final class InstallSuitePrompter
 {
-    public const string DEFAULT_SUITE_KEY = 'marketing';
+    public const string DEFAULT_SUITE_KEY = InstallSiteTypes::DEFAULT_KEY;
 
     private const string CUSTOM_KEY = '__custom';
 

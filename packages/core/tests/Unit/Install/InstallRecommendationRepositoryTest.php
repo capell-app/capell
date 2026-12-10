@@ -13,19 +13,18 @@ use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallRecommendationRepository;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Illuminate\Support\Facades\File;
 
 it('normalises configured recommendations and ignores unknown package identities', function (): void {
-    config([
-        'capell.install.recommendations' => [
-            'blog' => [
-                'label' => 'Blog',
-                'description' => 'A blog bundle.',
-                'packages' => ['capell-app/core', 'missing/package'],
-                'order' => 2,
-            ],
-            'invalid' => ['packages' => ['capell-app/core']],
+    useInstallSiteTypes([
+        'blog' => [
+            'label' => 'Blog',
+            'description' => 'A blog bundle.',
+            'packages' => ['capell-app/core', 'missing/package'],
+            'order' => 2,
         ],
+        'invalid' => ['packages' => ['capell-app/core']],
     ]);
 
     $recommendation = resolve(InstallRecommendationRepository::class)->find('blog');
@@ -36,28 +35,26 @@ it('normalises configured recommendations and ignores unknown package identities
 });
 
 it('sorts configured recommendation variants and normalises package strings', function (): void {
-    config([
-        'capell.install.recommendations' => [
-            'ignored-scalar' => 'not a recommendation',
-            'missing-description' => ['label' => 'Missing description'],
-            10 => [
-                'label' => 'Numeric key',
-                'description' => 'Numeric keys are ignored.',
-            ],
-            'first' => [
-                'label' => ' First ',
-                'description' => ' First description ',
-                'packages' => ' capell-app/core, capell-app/core, , missing/package ',
-                'theme' => ' foundation ',
-                'demo' => true,
-                'order' => 1,
-            ],
-            'second' => [
-                'label' => 'Second',
-                'description' => 'Second description',
-                'packages' => ['capell-app/core'],
-                'order' => 0,
-            ],
+    useInstallSiteTypes([
+        'ignored-scalar' => 'not a recommendation',
+        'missing-description' => ['label' => 'Missing description'],
+        10 => [
+            'label' => 'Numeric key',
+            'description' => 'Numeric keys are ignored.',
+        ],
+        'first' => [
+            'label' => ' First ',
+            'description' => ' First description ',
+            'packages' => ' capell-app/core, capell-app/core, , missing/package ',
+            'theme' => ' foundation ',
+            'demo' => true,
+            'order' => 1,
+        ],
+        'second' => [
+            'label' => 'Second',
+            'description' => 'Second description',
+            'packages' => ['capell-app/core'],
+            'order' => 0,
         ],
     ]);
 
@@ -73,73 +70,12 @@ it('sorts configured recommendation variants and normalises package strings', fu
         ->and($repository->find(''))->toBeNull();
 });
 
-it('loads valid host PHP recommendation overrides', function (): void {
-    config(['capell.install.recommendations' => null]);
-
-    $path = base_path('config/capell-install-recommendations.php');
-    File::ensureDirectoryExists(dirname($path));
-    File::put($path, "<?php\nreturn [\n    'headless' => [\n        'label' => 'Headless',\n        'description' => 'A headless bundle.',\n        'packages' => ['capell-app/core'],\n    ],\n];\n");
-
-    try {
-        $recommendation = resolve(InstallRecommendationRepository::class)->find('headless');
-
-        expect($recommendation?->label)->toBe('Headless')
-            ->and($recommendation?->description)->toBe('A headless bundle.');
-    } finally {
-        File::delete($path);
-    }
-});
-
-it('loads valid JSON recommendation overrides', function (): void {
-    config(['capell.install.recommendations' => null]);
-
-    $phpPath = base_path('config/capell-install-recommendations.php');
-    $jsonPath = base_path('capell-install-recommendations.json');
-
-    File::shouldReceive('exists')->once()->with($phpPath)->andReturnFalse();
-    File::shouldReceive('exists')->once()->with($jsonPath)->andReturnTrue();
-    File::shouldReceive('get')->once()->with($jsonPath)->andReturn(<<<'JSON'
-{"marketing":{"label":"Marketing","description":"A marketing bundle.","packages":["capell-app/core"]}}
-JSON);
-
-    $recommendation = resolve(InstallRecommendationRepository::class)->find('marketing');
-
-    expect($recommendation?->label)->toBe('Marketing');
-});
-
-it('returns no recommendations when no host JSON override exists', function (): void {
-    config(['capell.install.recommendations' => null]);
-
-    $phpPath = base_path('config/capell-install-recommendations.php');
-    $jsonPath = base_path('capell-install-recommendations.json');
-
-    File::shouldReceive('exists')->once()->with($phpPath)->andReturnFalse();
-    File::shouldReceive('exists')->once()->with($jsonPath)->andReturnFalse();
-
-    expect(resolve(InstallRecommendationRepository::class)->all())->toBe([]);
-});
-
-it('fails closed when a host JSON override cannot be read', function (): void {
-    config(['capell.install.recommendations' => null]);
-
-    $phpPath = base_path('config/capell-install-recommendations.php');
-    $jsonPath = base_path('capell-install-recommendations.json');
-
-    File::shouldReceive('exists')->once()->with($phpPath)->andReturnFalse();
-    File::shouldReceive('exists')->once()->with($jsonPath)->andReturnTrue();
-    File::shouldReceive('get')->once()->with($jsonPath)->andThrow(new RuntimeException('Unreadable recommendation file.'));
-
-    expect(resolve(InstallRecommendationRepository::class)->all())->toBe([]);
-});
-
 it('resolves explicit select, confirm, custom, and skip actions', function (): void {
-    config([
-        'capell.install.recommendations' => [
-            'blog' => [
-                'label' => 'Blog',
-                'description' => 'A blog bundle.',
-                'packages' => ['capell-app/core'],
-            ],
+    useInstallSiteTypes([
+        'blog' => [
+            'label' => 'Blog',
+            'description' => 'A blog bundle.',
+            'packages' => ['capell-app/core'],
         ],
     ]);
 
@@ -159,29 +95,27 @@ it('resolves explicit select, confirm, custom, and skip actions', function (): v
 });
 
 it('normalises recommendation values, ordering, and empty lookups', function (): void {
-    config([
-        'capell.install.recommendations' => [
-            'zulu' => [
-                'label' => ' Zulu ',
-                'description' => ' Description ',
-                'packages' => 'capell-app/core, capell-app/core, , missing/package',
-                'theme' => '  ',
-                'demo' => 'yes',
-                'order' => '10',
-            ],
-            'alpha' => [
-                'label' => 'Alpha',
-                'description' => 'Alpha description',
-                'packages' => ['capell-app/core'],
-                'order' => -1,
-            ],
-            'invalid-label' => [
-                'label' => ' ',
-                'description' => 'Ignored',
-            ],
-            7 => ['label' => 'Ignored', 'description' => 'Ignored'],
-            'not-an-array' => 'ignored',
+    useInstallSiteTypes([
+        'zulu' => [
+            'label' => ' Zulu ',
+            'description' => ' Description ',
+            'packages' => 'capell-app/core, capell-app/core, , missing/package',
+            'theme' => '  ',
+            'demo' => 'yes',
+            'order' => '10',
         ],
+        'alpha' => [
+            'label' => 'Alpha',
+            'description' => 'Alpha description',
+            'packages' => ['capell-app/core'],
+            'order' => -1,
+        ],
+        'invalid-label' => [
+            'label' => ' ',
+            'description' => 'Ignored',
+        ],
+        7 => ['label' => 'Ignored', 'description' => 'Ignored'],
+        'not-an-array' => 'ignored',
     ]);
 
     $repository = resolve(InstallRecommendationRepository::class);
@@ -201,57 +135,13 @@ it('normalises recommendation values, ordering, and empty lookups', function ():
         ]);
 });
 
-it('falls back to host recommendation files and ignores malformed JSON', function (): void {
-    config(['capell.install.recommendations' => null]);
-
-    File::shouldReceive('exists')
-        ->once()
-        ->with(base_path('config/capell-install-recommendations.php'))
-        ->andReturnFalse();
-    File::shouldReceive('exists')
-        ->once()
-        ->with(base_path('capell-install-recommendations.json'))
-        ->andReturnTrue();
-    File::shouldReceive('get')
-        ->once()
-        ->with(base_path('capell-install-recommendations.json'))
-        ->andReturn('{invalid-json');
-
-    expect(resolve(InstallRecommendationRepository::class)->all())->toBe([]);
-});
-
-it('loads valid JSON recommendations when config is not provided', function (): void {
-    config(['capell.install.recommendations' => null]);
-
-    File::shouldReceive('exists')
-        ->once()
-        ->with(base_path('config/capell-install-recommendations.php'))
-        ->andReturnFalse();
-    File::shouldReceive('exists')
-        ->once()
-        ->with(base_path('capell-install-recommendations.json'))
-        ->andReturnTrue();
-    File::shouldReceive('get')
-        ->once()
-        ->with(base_path('capell-install-recommendations.json'))
-        ->andReturn(json_encode([
-            'headless' => [
-                'label' => 'Headless',
-                'description' => 'A headless site.',
-                'packages' => [],
-            ],
-        ], JSON_THROW_ON_ERROR));
-
-    expect(resolve(InstallRecommendationRepository::class)->find('headless')?->label)->toBe('Headless');
-});
-
 it('keeps recommended and optional extensions only when they are installed, core or downloadable', function (): void {
     CapellCore::clearPackages();
     CapellCore::registerPackage(name: 'vendor/installed');
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
         'vendor/downloadable' => new PackageData(name: 'vendor/downloadable', type: PackageTypeEnum::Plugin),
     ]));
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'suite' => [
             'label' => 'Suite',
             'description' => 'A suite.',
@@ -264,7 +154,7 @@ it('keeps recommended and optional extensions only when they are installed, core
             ],
             'optional' => 'not a map',
         ],
-    ]]);
+    ]);
 
     $suite = collect(resolve(InstallRecommendationRepository::class)->suites())->firstWhere('key', 'suite');
 
@@ -279,22 +169,21 @@ it('offers only installed extensions when the marketplace catalogue cannot be re
     CapellCore::clearPackages();
     CapellCore::registerPackage(name: 'vendor/installed');
     GetPluginsAction::mock()->shouldReceive('handle')->andThrow(new RuntimeException('offline'));
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'suite' => [
             'label' => 'Suite',
             'description' => 'A suite.',
             'optional' => ['vendor/installed' => 'Here.', 'vendor/remote' => 'Unreachable.'],
         ],
-    ]]);
+    ]);
 
     expect(collect(resolve(InstallRecommendationRepository::class)->suites())->firstWhere('key', 'suite')?->optional)->toBe(['vendor/installed' => 'Here.']);
 });
 
 it('ships a curated catalogue whose suites are labelled and ordered', function (): void {
-    $defaults = require dirname(__DIR__, 3) . '/config/capell.php';
-    $suites = $defaults['install']['recommendations'];
+    $suites = (new InstallSiteTypes)->siteTypes();
 
-    expect(array_keys($suites))->toContain('blog', 'marketing', 'docs', 'client', 'headless');
+    expect(array_keys($suites))->toBe(['marketing', 'blog', 'product', 'docs', 'agency']);
 
     foreach ($suites as $key => $suite) {
         expect($suite['label'] ?? '')->not->toBe('', $key . ' needs a label')
@@ -310,13 +199,13 @@ it('ships a curated catalogue whose suites are labelled and ordered', function (
 it('keeps the cheap lookups free of marketplace calls so the browser installer can use them on every request', function (): void {
     CapellCore::clearPackages();
     GetPluginsAction::mock()->shouldNotReceive('handle');
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'suite' => [
             'label' => 'Suite',
             'description' => 'A suite.',
             'recommended' => ['vendor/remote' => 'Needs the marketplace to verify.'],
         ],
-    ]]);
+    ]);
 
     $repository = resolve(InstallRecommendationRepository::class);
 
@@ -333,7 +222,7 @@ it('never pre-ticks a download the catalogue does not mark free, so a paid exten
         'vendor/premium' => new PackageData(name: 'vendor/premium', type: PackageTypeEnum::Plugin, tier: 'premium'),
         'vendor/untiered' => new PackageData(name: 'vendor/untiered', type: PackageTypeEnum::Plugin),
     ]));
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'suite' => [
             'label' => 'Suite',
             'description' => 'A suite.',
@@ -346,7 +235,7 @@ it('never pre-ticks a download the catalogue does not mark free, so a paid exten
             ],
             'optional' => ['vendor/premium' => 'Paid download.'],
         ],
-    ]]);
+    ]);
 
     $suite = collect(resolve(InstallRecommendationRepository::class)->suites())->firstWhere('key', 'suite');
 
@@ -357,13 +246,13 @@ it('never pre-ticks a download the catalogue does not mark free, so a paid exten
 it('keeps the browser installer description separate from the richer CLI suite description', function (): void {
     CapellCore::clearPackages();
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect());
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'suite' => [
             'label' => 'Suite',
             'description' => 'The admin workspace and public frontend.',
             'suite_description' => 'Everything a suite adds when its extensions are ticked.',
         ],
-    ]]);
+    ]);
 
     $repository = resolve(InstallRecommendationRepository::class);
 
@@ -373,9 +262,7 @@ it('keeps the browser installer description separate from the richer CLI suite d
 });
 
 it('ships plain-path descriptions that differ from the CLI suite descriptions for every suite with extensions', function (): void {
-    $defaults = require dirname(__DIR__, 3) . '/config/capell.php';
-
-    foreach ($defaults['install']['recommendations'] as $key => $suite) {
+    foreach ((new InstallSiteTypes)->siteTypes() as $key => $suite) {
         if (($suite['recommended'] ?? []) === [] && ($suite['optional'] ?? []) === []) {
             continue;
         }
@@ -387,9 +274,7 @@ it('ships plain-path descriptions that differ from the CLI suite descriptions fo
 
 it('pre-ticks the free Site Discovery package in every suite that publishes a site, so a default install serves its sitemap', function (string $suiteKey): void {
     CapellCore::clearPackages();
-    $defaults = require dirname(__DIR__, 3) . '/config/capell.php';
-    config(['capell.install.recommendations' => $defaults['install']['recommendations']]);
-    $catalogue = collect($defaults['install']['recommendations'])
+    $catalogue = collect((new InstallSiteTypes)->siteTypes())
         ->flatMap(fn (array $suite): array => array_keys([...($suite['recommended'] ?? []), ...($suite['optional'] ?? [])]))
         ->unique()
         ->mapWithKeys(fn (string $name): array => [$name => new PackageData(
@@ -404,25 +289,17 @@ it('pre-ticks the free Site Discovery package in every suite that publishes a si
     expect($suite?->recommended)->toHaveKey('capell-app/site-discovery')
         ->and($suite?->recommended['capell-app/site-discovery'])->not->toBe('')
         ->and($suite?->preselectedRecommended())->toBe(['capell-app/site-discovery']);
-})->with(['blog', 'marketing', 'docs', 'client']);
-
-it('leaves Site Discovery out of the headless suite, which ships no public frontend to serve a sitemap from', function (): void {
-    $defaults = require dirname(__DIR__, 3) . '/config/capell.php';
-
-    expect($defaults['install']['recommendations']['headless'])->not->toHaveKey('recommended');
-});
+})->with(['marketing', 'blog', 'product', 'docs', 'agency']);
 
 it('reports recommended packages that are neither installed nor downloadable', function (): void {
-    config([
-        'capell.install.recommendations' => [
-            'site' => [
-                'label' => 'Site',
-                'description' => 'A site bundle.',
-                'packages' => ['capell-app/core'],
-                'recommended' => [
-                    'capell-app/core' => 'Always there.',
-                    'capell-app/preview-only' => 'Not in the public channel.',
-                ],
+    useInstallSiteTypes([
+        'site' => [
+            'label' => 'Site',
+            'description' => 'A site bundle.',
+            'packages' => ['capell-app/core'],
+            'recommended' => [
+                'capell-app/core' => 'Always there.',
+                'capell-app/preview-only' => 'Not in the public channel.',
             ],
         ],
     ]);
@@ -451,4 +328,37 @@ it('reports a recommended package left out because it may need a licence', funct
 
     expect(array_map(fn (InstallSkippedPackageData $skipped): array => [$skipped->package, $skipped->reason], $suite->skippedRecommended()))
         ->toBe([['vendor/paid', InstallSkipReason::MayNeedLicence]]);
+});
+
+it('offers the five fixed site types, each starting from a free theme', function (): void {
+    expect(array_keys((new InstallSiteTypes)->siteTypes()))->toBe(['marketing', 'blog', 'product', 'docs', 'agency'])
+        // Foundation and Blog are free; a theme the catalogue sells would stop an install without a licence.
+        ->and(array_map(static fn (array $siteType): mixed => $siteType['theme'], (new InstallSiteTypes)->siteTypes()))->toBe([
+            'marketing' => 'default',
+            'blog' => 'blog',
+            'product' => 'default',
+            'docs' => 'default',
+            'agency' => 'default',
+        ]);
+});
+
+it('keeps developer tools and shop on the Extensions screen only', function (): void {
+    $siteTypes = new InstallSiteTypes;
+
+    expect(array_keys($siteTypes->extensionBundles()))->toBe(['marketing', 'blog', 'product', 'docs', 'agency', 'developer-tools', 'shop'])
+        ->and(array_intersect(InstallSiteTypes::EXTENSION_ONLY_KEYS, array_keys($siteTypes->siteTypes())))->toBe([]);
+});
+
+it('ignores site types a host puts in config or in an override file', function (): void {
+    config(['capell.install.recommendations' => ['host' => ['label' => 'Host', 'description' => 'From config.', 'packages' => []]]]);
+    $path = base_path('capell-install-recommendations.json');
+    File::put($path, '{"file":{"label":"File","description":"From a file.","packages":[]}}');
+
+    try {
+        $keys = array_map(static fn (InstallRecommendationData $siteType): string => $siteType->key, resolve(InstallRecommendationRepository::class)->all());
+    } finally {
+        File::delete($path);
+    }
+
+    expect($keys)->toBe(['marketing', 'blog', 'product', 'docs', 'agency']);
 });

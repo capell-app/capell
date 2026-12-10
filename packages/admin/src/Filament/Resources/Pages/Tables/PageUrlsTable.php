@@ -43,8 +43,6 @@ class PageUrlsTable implements TableConfigurator
             )
             ->description(__('capell-admin::generic.page_urls_description'))
             ->emptyStateHeading(__('capell-admin::generic.no_page_urls'))
-            ->emptyStateDescription(__('capell-admin::generic.no_page_urls_description'))
-            ->emptyStateIcon('heroicon-o-link')
             ->columns([
                 IdentifierColumn::make('id'),
                 TextColumn::make('url')
