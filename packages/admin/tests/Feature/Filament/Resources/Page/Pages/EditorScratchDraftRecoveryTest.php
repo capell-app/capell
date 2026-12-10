@@ -141,7 +141,7 @@ it('saves updated edit data and dispatches the panel refresh event', function ()
         ->forEditor($editor, $page, app()->getLocale(), $component->instance()->scratchDraftContext)
         ->sole();
 
-    expect(Arr::except($draft->payload, '_capell_page_saved_at'))->toBe($payload)
+    expect(Arr::except($draft->payload, '_capell_page_version'))->toBe($payload)
         ->and($page->refresh()->name)->toBe('Saved page');
 });
 

@@ -125,6 +125,7 @@ use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Override;
+use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 
 /**
  * @property Page $record
@@ -165,8 +166,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private const string AUTOSAVE_CONTEXT = 'page-editor';
 
-    /** Stored with each autosave: the page's saved time when the form was loaded. Never part of the form. */
-    private const string AUTOSAVE_PAGE_SAVED_AT_KEY = '_capell_page_saved_at';
+    /**
+     * Stored with each autosave: the page's latest recorded version when the form
+     * was loaded. Never part of the form. A version, not the page's saved time,
+     * because a content-only save changes the page's translations, not its row.
+     */
+    private const string AUTOSAVE_PAGE_VERSION_KEY = '_capell_page_version';
 
     /**
      * The first visible of these is the header's only coloured button, and the
@@ -198,9 +203,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public bool $autosaveIsStale = false;
 
-    /** The page's saved time when this form was loaded from it, stored with each autosave. */
+    /** The page's latest recorded version when this form was loaded from it, stored with each autosave. */
     #[Locked]
-    public ?string $pageSavedAtOpen = null;
+    public ?int $pageVersionOpen = null;
 
     protected bool $wasSavedInThisRequest = false;
 
@@ -234,7 +239,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         parent::mount($record);
 
         $this->acquirePageLock();
-        $this->pageSavedAtOpen = $this->pageSavedAt();
+        $this->pageVersionOpen = $this->pageVersion();
         $this->runInRecordContext(fn () => $this->restoreOwnAutosave());
     }
 
@@ -836,11 +841,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $draft = $this->ownAutosave();
         $this->autosaveIsStale = false;
-        // They have seen the newer page and kept their changes, so later autosaves are against it.
-        $this->pageSavedAtOpen = $this->pageSavedAt();
+        // They have seen the newer page and kept their changes, so the autosave is now against it.
+        $this->pageVersionOpen = $this->pageVersion();
 
         if ($draft instanceof EditorScratchDraft && is_array($draft->payload)) {
             $this->applyOwnAutosave($draft);
+            $this->saveScratchDraft();
         }
     }
 
@@ -853,7 +859,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->autosaveIsStale = false;
+        $this->pageVersionOpen = $this->pageVersion();
         $this->discardEditorScratchDraft();
+        // Anything typed while the question was open was typed into the older autosave's slot, so it goes too.
+        $this->fillForm();
     }
 
     /**
@@ -899,7 +908,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->wasSavedInThisRequest = true;
         $this->publishViewData = null;
-        $this->pageSavedAtOpen = $this->pageSavedAt();
+        // The save clears the autosave, so there is no older one left to ask about.
+        $this->autosaveIsStale = false;
 
         /** @var Pageable<Model> $page */
         $page = $this->record;
@@ -1492,9 +1502,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function saveScratchDraft(): void
     {
-        // An older autosave waits for Keep mine or Use the published version, so
-        // nothing written now may replace it.
-        if (! is_array($this->data) || $this->autosaveIsStale) {
+        // While an older autosave waits for Keep mine or Use the published version,
+        // later autosaves still go to its slot with its older version, so the
+        // question is asked again until it is answered.
+        if (! is_array($this->data)) {
             return;
         }
 
@@ -1502,7 +1513,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             page: $this->record,
             user: $this->currentUser(),
             locale: app()->getLocale(),
-            payload: [...$this->data, self::AUTOSAVE_PAGE_SAVED_AT_KEY => $this->pageSavedAtOpen],
+            payload: [...$this->data, self::AUTOSAVE_PAGE_VERSION_KEY => $this->pageVersionOpen],
             context: $this->scratchDraftContext,
             expectedRevision: $this->scratchDraftRevision,
         ));
@@ -1971,7 +1982,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $batch = resolve(PageRevisionBatch::class);
 
-        return $batch->run(function () use ($batch, $callback): mixed {
+        $result = $batch->run(function () use ($batch, $callback): mixed {
             $this->wasSavedInThisRequest = false;
             $result = $callback();
 
@@ -1981,6 +1992,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
             return $result;
         });
+
+        // The version is recorded when the batch ends, so only now is it known.
+        $this->catchUpAutosaveToPage();
+
+        return $result;
     }
 
     private function publishView(): PublishPanelViewData
@@ -2033,6 +2049,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $this->record->refresh();
         $this->publishViewData = null;
+        $this->catchUpAutosaveToPage();
 
         Notification::make()
             ->success()
@@ -2249,6 +2266,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // changes back over it. Until they choose, nothing overwrites the autosave.
         if ($this->autosaveIsOlderThanPage($draft)) {
             $this->autosaveIsStale = true;
+            $base = $draft->payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null;
+            $this->pageVersionOpen = is_int($base) ? $base : null;
+            $this->scratchDraftRevision = $draft->revision;
 
             Notification::make('page-autosave-stale')
                 ->warning()
@@ -2276,16 +2296,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Whether the page was saved after the form this autosave came from was loaded.
-     * An autosave from before the page's saved time was stored falls back to when
-     * it was written.
+     * Whether a version of the page was recorded after the form this autosave came
+     * from was loaded. An autosave without a stored version falls back to when it
+     * was written.
      */
     private function autosaveIsOlderThanPage(EditorScratchDraft $draft): bool
     {
-        $base = is_array($draft->payload) ? ($draft->payload[self::AUTOSAVE_PAGE_SAVED_AT_KEY] ?? null) : null;
+        $base = is_array($draft->payload) ? ($draft->payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null) : null;
 
-        if (is_string($base)) {
-            return $base !== $this->pageSavedAt();
+        if (is_int($base)) {
+            return $base !== $this->pageVersion();
         }
 
         $pageSavedAt = $this->record->getAttribute('updated_at');
@@ -2299,16 +2319,39 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function withoutAutosaveMeta(array $payload): array
     {
-        unset($payload[self::AUTOSAVE_PAGE_SAVED_AT_KEY]);
+        unset($payload[self::AUTOSAVE_PAGE_VERSION_KEY]);
 
         return $payload;
     }
 
-    private function pageSavedAt(): ?string
+    /**
+     * The page's latest recorded version: every save, publish and schedule
+     * records one, including saves that only change its content.
+     */
+    private function pageVersion(): int
     {
-        $savedAt = $this->record->getAttribute('updated_at');
+        /** @var class-string<EloquentStoredEvent> $storedEventModel */
+        $storedEventModel = config('event-sourcing.stored_event_model', EloquentStoredEvent::class);
+        $uuid = $this->record->getAttribute('uuid');
 
-        return $savedAt instanceof DateTimeInterface ? CarbonImmutable::instance($savedAt)->utc()->format('Y-m-d\\TH:i:s.uP') : null;
+        if (! is_string($uuid) || $uuid === '') {
+            return 0;
+        }
+
+        return (int) $storedEventModel::query()->where('aggregate_uuid', $uuid)->max('aggregate_version');
+    }
+
+    /**
+     * After this person's own save or publication change, their autosave is
+     * against the page as it now is, so reopening it must not ask about it.
+     */
+    private function catchUpAutosaveToPage(): void
+    {
+        $this->pageVersionOpen = $this->pageVersion();
+
+        if (! $this->autosaveIsStale && $this->ownAutosave() instanceof EditorScratchDraft) {
+            $this->saveScratchDraft();
+        }
     }
 
     private function applyOwnAutosave(EditorScratchDraft $draft): void

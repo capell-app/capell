@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
+use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Media;
@@ -305,12 +306,41 @@ it('asks before reopening on an autosave older than the page, losing nothing unt
         ->set('data.name', 'Typed before choosing')
         ->call('autosave');
 
-    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('My older autosave');
+    // Typing before answering still autosaves, into the same slot and still against the older page.
+    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('Typed before choosing');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Published since')
+        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'));
 
     $reopened->dispatch('page-autosave-keep-mine', pageId: $page->getKey())
-        ->assertSet('data.name', 'My older autosave');
+        ->assertSet('data.name', 'Typed before choosing');
 
     expect($page->refresh()->name)->toBe('Published since');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Typed before choosing')
+        ->assertNotNotified(__('capell-admin::scratch_drafts.stale_title'));
+});
+
+it('asks before reopening on an autosave when a colleague changed only the page content since', function (): void {
+    $page = publishButtonLivePage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'My autosave')
+        ->call('autosave');
+
+    $this->travel(5)->minutes();
+    $updatedAt = $page->refresh()->updated_at;
+    // A content-only save changes the translation, not the page row, and records a version.
+    $page->translations()->firstOrFail()->update(['title' => 'Colleague title']);
+    PageSavedAction::run($page->refresh());
+
+    expect($page->refresh()->updated_at?->toIso8601String())->toBe($updatedAt?->toIso8601String());
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Live name')
+        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'));
 });
 
 it('drops an older autosave when the editor uses the published version', function (): void {
@@ -344,6 +374,21 @@ it('asks before restoring an autosave made against an older copy of the page, ev
         ->assertSet('data.name', 'Published by a colleague')
         ->assertNotified(__('capell-admin::scratch_drafts.stale_title'));
 });
+
+it('reopens on the autosave without asking after its own author unpublishes or sets an unpublish date', function (string $action): void {
+    $page = publishButtonLivePage();
+    $data = $action === 'scheduleUnpublish' ? ['unpublish_at' => now()->addDays(3)->startOfMinute()->toDateTimeString()] : [];
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Unsaved before the change')
+        ->call('autosave')
+        ->callAction($action, $data)
+        ->assertHasNoActionErrors();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Unsaved before the change')
+        ->assertNotNotified(__('capell-admin::scratch_drafts.stale_title'));
+})->with(['unpublishPage', 'scheduleUnpublish']);
 
 it('keeps the autosave when the page is unpublished from the Publish menu', function (): void {
     $page = publishButtonLivePage();
