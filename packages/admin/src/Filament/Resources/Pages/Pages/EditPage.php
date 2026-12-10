@@ -77,6 +77,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Support\PageRevisionBatch;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Contracts\Publishable;
@@ -125,7 +126,6 @@ use InvalidArgumentException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Override;
-use Spatie\EventSourcing\StoredEvents\Models\EloquentStoredEvent;
 
 /**
  * @property Page $record
@@ -2330,15 +2330,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function pageVersion(): int
     {
-        /** @var class-string<EloquentStoredEvent> $storedEventModel */
-        $storedEventModel = config('event-sourcing.stored_event_model', EloquentStoredEvent::class);
         $uuid = $this->record->getAttribute('uuid');
 
         if (! is_string($uuid) || $uuid === '') {
             return 0;
         }
 
-        return (int) $storedEventModel::query()->where('aggregate_uuid', $uuid)->max('aggregate_version');
+        return (int) StoredEvent::query()->where('aggregate_uuid', $uuid)->max('aggregate_version');
     }
 
     /**

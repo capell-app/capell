@@ -160,7 +160,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             return 0;
         }
 
-        $attachedIds = AssetAttachment::query()
+        $attachedIds = SiteAccess::current()->query(AssetAttachment::class)
             ->where('related_type', $record->getMorphClass())
             ->where('related_id', $record->getKey())
             ->where('asset_type', (new Media)->getMorphClass())
