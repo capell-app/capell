@@ -10,7 +10,6 @@ it('prints a non-interactive fresh demo install plan without mutating the applic
         '--plan' => true,
         '--fresh' => 'force',
         '--demo' => true,
-        '--package-mode' => 'core',
         '--url' => 'https://example.test',
         '--name' => 'Capell Admin',
         '--email' => 'admin@example.test',

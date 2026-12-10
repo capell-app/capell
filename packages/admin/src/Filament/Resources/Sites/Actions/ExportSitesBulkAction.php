@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Sites\Actions;
 
+use Capell\Admin\Actions\Exports\SendExportReadyNotificationAction;
 use Capell\Admin\Contracts\Backup\PageExporter;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Backup\NullPageExporter;
 use Capell\Admin\Support\Backup\PageExportOptions;
 use Capell\Core\Models\Site;
 use Filament\Actions\BulkAction;
-use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
 use Override;
@@ -40,11 +40,7 @@ class ExportSitesBulkAction extends BulkAction
                     PageExportOptions::resolve($data, omitAllContexts: true),
                 );
 
-                Notification::make()
-                    ->title(__('capell-admin::exchanger.export_site.completed'))
-                    ->body(basename($path))
-                    ->success()
-                    ->send();
+                SendExportReadyNotificationAction::run((string) __('capell-admin::exchanger.export_site.completed'), $path);
             });
     }
 
