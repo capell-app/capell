@@ -140,14 +140,19 @@ Do not run `filament:install --panels` first. The Installer requires and configu
 php artisan capell:install
 ```
 
-The default interactive flow asks six questions, each with a default:
+The default interactive flow asks three questions:
 
-1. **What are you building?** Choose the closest site type. It sets the packages, the starter theme and the free extensions that suit it (Marketing site is the default).
-2. **What is the site called?** Defaults to `APP_NAME`.
-3. **What is the site's address?** Defaults to `APP_URL`, or, in the `local` environment only, to `http://localhost:8000` (the address `php artisan serve` uses) when `APP_URL` is empty, as it is in the starter. Under Laravel Sail (`LARAVEL_SAIL` is set), the default is `http://localhost` instead.
-4. **Who is the first administrator?** Name, email and password, or an existing user.
-5. **Start with sample content so you can see how pages work?** Defaults to yes. You can replace or delete the sample pages in the admin. An installation that already has sites does not ask this question and adds no sample content.
-6. **Install Capell with these settings?** Nothing is installed until you confirm.
+1. **What is the site called?** Defaults to `APP_NAME`.
+2. **What are you building?** Brochure, Blog, Product or app site, Help centre, or Agency,
+   multi-site. It sets the packages, the free extensions that suit it and the theme: the free
+   Blog theme for a blog, the free Foundation theme for the others. Pass `--theme=<key>` to start
+   from another theme. You can change the theme later in the admin.
+3. **Email.** Install creates your account and ends with a one-time sign-in link. Signing in
+   opens the homepage editor until someone has edited the home page.
+
+The site's address is read from `APP_URL`, or, in the `local` environment only,
+`http://localhost:8000` when `APP_URL` is empty; it is asked only when it is not usable.
+Last, **Install Capell with these settings?** Nothing is installed until you confirm.
 
 The flow keeps existing data and homepage routes, skips application seeders and
 installer removal, refreshes Capell caches without clearing application data, and
@@ -163,9 +168,10 @@ Admin, Frontend and the Foundation theme only. Pass `--packages=all` to install 
 catalogue-visible Capell package. Pass `--site-name=...` to answer the site name without a prompt. The detailed `--customise` questionnaire and the
 browser installer ask for the site name as well, defaulting to `APP_NAME`.
 
-To skip the "What are you building?" question, pass `--preset=<name>`. A preset is one of
-the site types the installer offers (`blog`, `marketing`, `docs`, `client` or `headless`,
-plus any you configure under `capell.install.recommendations`). It installs that site type's
+To skip the "What are you building?" question, pass `--preset=<name>`. A preset is
+one of the five site types the installer offers: `marketing` (Brochure), `blog`, `product`
+(Product or app site), `docs` (Help centre) or `agency` (Agency, multi-site). The list is fixed
+in Capell; it cannot be changed in configuration. It installs that site type's
 packages, its free recommended extensions and its starter theme, and starts with sample
 content when the site type does. An unknown name stops the install before anything changes
 and lists the valid names. `--packages`, `--theme` and `--demo` still override the preset.
