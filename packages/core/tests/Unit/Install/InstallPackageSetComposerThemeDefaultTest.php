@@ -25,7 +25,7 @@ it('ignores a preferred theme that is not a known candidate or not given', funct
         ->and($composer->themePromptDefault($composer->themeCandidates(), null))->toBe($catalogueDefault);
 });
 
-it('never offers or defaults to a theme the catalogue sells, so an install without a licence still finds its theme', function (): void {
+it('never picks a theme the catalogue sells by itself, so an install without a licence still finds its theme', function (): void {
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
         'capell-app/theme-foundation' => new PackageData(name: 'capell-app/theme-foundation', type: PackageTypeEnum::Theme, themeKey: 'default', isPaid: false, declaredRoles: [PackageRole::DefaultTheme]),
         'capell-app/theme-blog' => new PackageData(name: 'capell-app/theme-blog', type: PackageTypeEnum::Theme, themeKey: 'blog', isPaid: false),
@@ -33,9 +33,8 @@ it('never offers or defaults to a theme the catalogue sells, so an install witho
     ]));
     $composer = resolve(InstallPackageSetComposer::class);
 
-    expect($composer->starterThemeOptions())->toHaveKeys(['default', 'blog'])
+    expect($composer->installableThemeCandidates())->toHaveKeys(['default', 'blog'])
         ->not->toHaveKey('business')
-        ->not->toHaveKey(ThemePackageCandidates::NONE_KEY)
         // A person can still name the paid theme with --theme when they hold its licence.
         ->and($composer->themeCandidates())->toHaveKey('business')
         ->and($composer->themePromptDefault($composer->installableThemeCandidates(), 'business'))->toBe('default');

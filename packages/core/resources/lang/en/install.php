@@ -120,8 +120,6 @@ return [
         'url_label' => "What is the site's address?",
         'url_hint' => 'Include http:// or https:// and any port or path. For local development use http://localhost:8000; with Docker use the published host port, e.g. http://localhost:8080.',
         'url_invalid' => 'Enter an absolute HTTP or HTTPS site URL, including any port and path.',
-        'theme_label' => 'Which theme should the site start with?',
-        'theme_hint' => 'You can change the theme later in the admin.',
     ],
     'skipped' => [
         'not_in_public_channel' => ':package was not installed: it is not available from the public package channel yet. Everything else is installing. When it is released, add it with php artisan capell:extension-install :package.',

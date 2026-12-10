@@ -154,18 +154,11 @@ final class InstallPackageSetComposer
     }
 
     /**
-     * The first-run theme question's options: the themes this application can install without
-     * buying one, which are free downloads and themes already in the application. A theme the
-     * catalogue sells is not offered until it is in the application.
+     * The themes an install may pick by itself: free downloads and themes already in the
+     * application. A theme the catalogue sells is used only when it is named with --theme.
      *
      * @return array<string, string>
      */
-    public function starterThemeOptions(): array
-    {
-        return array_diff_key($this->installableThemeCandidates(), [ThemePackageCandidates::NONE_KEY => true]);
-    }
-
-    /** @return array<string, string> */
     public function installableThemeCandidates(): array
     {
         return collect($this->themePackageCandidates->optionDataForCatalogue(installableOnly: true))
