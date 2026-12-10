@@ -56,15 +56,17 @@ class CoreSettingsSchema implements HasSchema
                         ->in(fn (Get $get): array => array_keys(ImageSourcePresets::options($get('allowed_image_sources') ?? 'all')))
                         ->validationMessages(['in' => __('capell-admin::form.default_image_source_conflict')])
                         ->required(),
-                    TagsInput::make('allowed_remote_image_domains')
-                        ->label(__('capell-admin::form.allowed_remote_image_domains'))
-                        ->helperText(__('capell-admin::form.allowed_remote_image_domains_helper'))
-                        ->placeholder('images.unsplash.com'),
-                    Checkbox::make('allow_relative_image_urls')
-                        ->label(__('capell-admin::form.allow_relative_image_urls'))
-                        ->helperText(__('capell-admin::form.allow_relative_image_urls_helper'))
-                        ->default(true),
                 ]),
+            AdvancedSettingsSection::make([
+                TagsInput::make('allowed_remote_image_domains')
+                    ->label(__('capell-admin::form.allowed_remote_image_domains'))
+                    ->helperText(__('capell-admin::form.allowed_remote_image_domains_helper'))
+                    ->placeholder('images.unsplash.com'),
+                Checkbox::make('allow_relative_image_urls')
+                    ->label(__('capell-admin::form.allow_relative_image_urls'))
+                    ->helperText(__('capell-admin::form.allow_relative_image_urls_helper'))
+                    ->default(true),
+            ]),
         ];
     }
 }

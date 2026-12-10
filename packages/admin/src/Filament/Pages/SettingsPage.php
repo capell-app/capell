@@ -11,6 +11,8 @@ use Capell\Admin\Actions\NormalizeDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\Reports\BuildReportVisibilityFormStateAction;
 use Capell\Admin\Actions\Reports\NormalizeReportVisibilitySettingsAction;
+use Capell\Admin\Actions\Settings\SearchSettingsAction;
+use Capell\Admin\Data\Settings\SettingsSearchResultData;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
@@ -44,6 +46,9 @@ use UnitEnum;
 class SettingsPage extends AbstractAdminSettingsPage
 {
     use HasCapellPageShield;
+
+    /** What the person typed in the settings search box. */
+    public string $settingsSearch = '';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCog6Tooth;
 
@@ -110,6 +115,9 @@ class SettingsPage extends AbstractAdminSettingsPage
     {
         return $schema
             ->components([
+                View::make('capell-admin::filament.pages.partials.settings-search')
+                    ->viewData(fn (): array => ['results' => $this->settingsSearchResults()])
+                    ->columnSpanFull(),
                 View::make('capell-admin::filament.pages.partials.settings-hub')
                     ->viewData(fn (): array => ['groups' => BuildSettingsHubAction::run()])
                     ->columnSpanFull(),
@@ -125,6 +133,25 @@ class SettingsPage extends AbstractAdminSettingsPage
                     ])
                     ->columnSpanFull(),
             ]);
+    }
+
+    /**
+     * The settings whose label or help text matches the search box, across every tab and package settings screen.
+     *
+     * @return list<SettingsSearchResultData>
+     */
+    public function settingsSearchResults(): array
+    {
+        if (trim($this->settingsSearch) === '') {
+            return [];
+        }
+
+        return SearchSettingsAction::run(
+            $this->form,
+            $this->settingsSearch,
+            fn (string $tab): string => static::getUrl(['tab' => $tab]),
+            BuildSettingsHubAction::run(),
+        );
     }
 
     #[Override]
@@ -435,6 +462,7 @@ class SettingsPage extends AbstractAdminSettingsPage
             }
 
             $tabs[] = Tab::make($labels[$group])
+                ->key($group)
                 ->icon($registry->getMetadata($group)?->icon)
                 ->statePath($group)
                 ->columns()
@@ -447,6 +475,7 @@ class SettingsPage extends AbstractAdminSettingsPage
     private function coreSettingsTab(Schema $schema): Tab
     {
         return Tab::make(self::tabLabels()['core'])
+            ->key('core')
             ->icon(Heroicon::OutlinedCog6Tooth)
             ->statePath('core')
             ->columns()

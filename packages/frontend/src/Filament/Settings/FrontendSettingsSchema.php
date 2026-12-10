@@ -26,27 +26,9 @@ class FrontendSettingsSchema implements SettingsSchema
                             Checkbox::make('cache_enabled')
                                 ->label(__('capell-frontend::form.cache_enabled'))
                                 ->helperText(__('capell-frontend::form.cache_enabled_helper')),
-                            TextInput::make('cache_ttl')
-                                ->label(__('capell-frontend::form.cache_ttl'))
-                                ->helperText(__('capell-frontend::form.cache_ttl_helper'))
-                                ->integer()
-                                ->minValue(1)
-                                ->suffix(__('capell-frontend::form.seconds')),
-                            Checkbox::make('minify_html')
-                                ->label(__('capell-frontend::form.minify_html'))
-                                ->helperText(__('capell-frontend::form.minify_html_helper')),
-                            Checkbox::make('enable_static_generation')
-                                ->label(__('capell-frontend::form.enable_static_generation'))
-                                ->helperText(__('capell-frontend::form.enable_static_generation_helper')),
                             Checkbox::make('generate_sitemap')
                                 ->label(__('capell-frontend::form.generate_sitemap'))
                                 ->helperText(__('capell-frontend::form.generate_sitemap_helper')),
-                            Checkbox::make('custom_error_page_enabled')
-                                ->label(__('capell-frontend::form.custom_error_page_enabled'))
-                                ->helperText(__('capell-frontend::form.custom_error_page_enabled_helper')),
-                            Checkbox::make('custom_maintenance_page_enabled')
-                                ->label(__('capell-frontend::form.custom_maintenance_page_enabled'))
-                                ->helperText(__('capell-frontend::form.custom_maintenance_page_enabled_helper')),
                         ]),
                 ]),
             // Its own section, not a row inside "Performance": this changes what
@@ -63,6 +45,23 @@ class FrontendSettingsSchema implements SettingsSchema
                         ->default(VisitorLanguageDetection::Off->value)
                         ->selectablePlaceholder(false)
                         ->required(),
+                ]),
+            // The admin Settings screen treats a section keyed "advanced" as its Advanced section.
+            Section::make(__('capell-frontend::form.advanced'))
+                ->key('advanced', isInheritable: false)
+                ->description(__('capell-frontend::form.advanced_description'))
+                ->columnSpanFull()
+                ->collapsed()
+                ->schema([
+                    TextInput::make('cache_ttl')
+                        ->label(__('capell-frontend::form.cache_ttl'))
+                        ->helperText(__('capell-frontend::form.cache_ttl_helper'))
+                        ->integer()
+                        ->minValue(1)
+                        ->suffix(__('capell-frontend::form.seconds')),
+                    Checkbox::make('minify_html')
+                        ->label(__('capell-frontend::form.minify_html'))
+                        ->helperText(__('capell-frontend::form.minify_html_helper')),
                 ]),
         ];
     }
