@@ -16,6 +16,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Timebox;
@@ -24,6 +25,8 @@ use Livewire\Livewire;
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
+    // A real sign-in request runs through the panel's middleware, which sets the current panel.
+    Filament::setCurrentPanel(FilamentPanels::get('admin'));
     config()->set('filament-shield.panel_user.enabled', true);
     AssignPermissionsToRole::run(resources: ResourceEnum::cases());
     EnsureCapellPermissionsAction::run();

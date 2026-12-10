@@ -3630,8 +3630,8 @@ it('asks for the site address only when APP_URL is not a usable address', functi
     $existing = createTestUser();
 
     artisanCommand('capell:install', ['--user' => $existing->email, '--site-name' => 'Hartley Dental'])
-        ->expectsQuestion('What are you building?', 'site')
         ->expectsQuestion("What is the site's address?", 'https://hartley.test')
+        ->expectsQuestion('What are you building?', 'site')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->assertSuccessful();
 

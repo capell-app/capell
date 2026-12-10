@@ -78,7 +78,8 @@ final readonly class InstallSiteTypes
         return [
             'marketing' => [
                 'label' => 'Brochure',
-                'description' => 'A business or organisation site: pages, forms, menus and SEO.',
+                'description' => 'A business or organisation site with the admin and public pages.',
+                'suite_description' => 'Pages, forms, menus and SEO for a business or organisation.',
                 'packages' => ['capell-app/admin', 'capell-app/frontend'],
                 'recommended' => [
                     ...self::SITEMAP,
@@ -97,7 +98,8 @@ final readonly class InstallSiteTypes
             ],
             'blog' => [
                 'label' => 'Blog',
-                'description' => 'Articles with archives, tags and search.',
+                'description' => 'A site for articles, with the admin and public pages.',
+                'suite_description' => 'Articles with archives, tags and search.',
                 'packages' => ['capell-app/admin', 'capell-app/frontend'],
                 'recommended' => [
                     ...self::SITEMAP,
@@ -116,7 +118,8 @@ final readonly class InstallSiteTypes
             ],
             'product' => [
                 'label' => 'Product or app site',
-                'description' => 'Features, pricing and changelog pages for a product or app.',
+                'description' => 'A site for a product or app, with the admin and public pages.',
+                'suite_description' => 'Features, pricing and changelog pages for a product or app.',
                 'packages' => ['capell-app/admin', 'capell-app/frontend'],
                 'recommended' => [
                     ...self::SITEMAP,
@@ -134,7 +137,8 @@ final readonly class InstallSiteTypes
             ],
             'docs' => [
                 'label' => 'Help centre',
-                'description' => 'A knowledge base readers can search and browse.',
+                'description' => 'A help centre, with the admin and public pages.',
+                'suite_description' => 'A knowledge base readers can search and browse.',
                 'packages' => ['capell-app/admin', 'capell-app/frontend'],
                 'recommended' => [
                     ...self::SITEMAP,
@@ -151,7 +155,8 @@ final readonly class InstallSiteTypes
             ],
             'agency' => [
                 'label' => 'Agency, multi-site',
-                'description' => 'Several client sites from one admin, built from reusable widgets.',
+                'description' => 'Client sites run from one admin, with the public pages.',
+                'suite_description' => 'Several client sites from one admin, built from reusable widgets.',
                 'packages' => ['capell-app/admin', 'capell-app/frontend'],
                 'recommended' => [
                     ...self::SITEMAP,

@@ -9,6 +9,7 @@ use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Filament\Facades\Filament;
 use Filament\Panel;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Auth;
 use Throwable;
 
 /**
@@ -24,6 +25,10 @@ final class OpenHomepageEditorOnSignIn
         if (! Filament::getCurrentPanel() instanceof Panel || ! request()->hasSession() || request()->session()->has('url.intended')) {
             return;
         }
+
+        // The Login event fires before the guard holds the user, and the checklist asks the
+        // panel's policies what this person may edit, so hand the guard its user first.
+        Auth::guard($event->guard)->setUser($event->user);
 
         try {
             $state = ResolveFirstRunStateAction::run($event->user);

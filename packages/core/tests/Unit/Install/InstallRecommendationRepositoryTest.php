@@ -181,10 +181,9 @@ it('offers only installed extensions when the marketplace catalogue cannot be re
 });
 
 it('ships a curated catalogue whose suites are labelled and ordered', function (): void {
-    $defaults = require dirname(__DIR__, 3) . '/config/capell.php';
-    $suites = $defaults['install']['recommendations'];
+    $suites = (new InstallSiteTypes)->siteTypes();
 
-    expect(array_keys($suites))->toContain('blog', 'marketing', 'docs', 'client', 'headless');
+    expect(array_keys($suites))->toBe(['marketing', 'blog', 'product', 'docs', 'agency']);
 
     foreach ($suites as $key => $suite) {
         expect($suite['label'] ?? '')->not->toBe('', $key . ' needs a label')
@@ -263,9 +262,7 @@ it('keeps the browser installer description separate from the richer CLI suite d
 });
 
 it('ships plain-path descriptions that differ from the CLI suite descriptions for every suite with extensions', function (): void {
-    $defaults = require dirname(__DIR__, 3) . '/config/capell.php';
-
-    foreach ($defaults['install']['recommendations'] as $key => $suite) {
+    foreach ((new InstallSiteTypes)->siteTypes() as $key => $suite) {
         if (($suite['recommended'] ?? []) === [] && ($suite['optional'] ?? []) === []) {
             continue;
         }
@@ -277,9 +274,7 @@ it('ships plain-path descriptions that differ from the CLI suite descriptions fo
 
 it('pre-ticks the free Site Discovery package in every suite that publishes a site, so a default install serves its sitemap', function (string $suiteKey): void {
     CapellCore::clearPackages();
-    $defaults = require dirname(__DIR__, 3) . '/config/capell.php';
-    useInstallSiteTypes($defaults['install']['recommendations']);
-    $catalogue = collect($defaults['install']['recommendations'])
+    $catalogue = collect((new InstallSiteTypes)->siteTypes())
         ->flatMap(fn (array $suite): array => array_keys([...($suite['recommended'] ?? []), ...($suite['optional'] ?? [])]))
         ->unique()
         ->mapWithKeys(fn (string $name): array => [$name => new PackageData(
