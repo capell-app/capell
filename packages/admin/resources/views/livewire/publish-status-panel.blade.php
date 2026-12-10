@@ -100,8 +100,9 @@
     @endforeach
 
     {{-- Footer action bar: compact dropdown for narrow sidebar panels, or the single
-         activate/deactivate button on a record with no publish lifecycle. --}}
-    @if ($this->canManage())
+         activate/deactivate button on a record with no publish lifecycle. A page's
+         editor has these in its Publish button's menu instead. --}}
+    @if ($this->showsActionBar())
         <div
             class="border-t border-gray-100 bg-gray-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/5"
         >

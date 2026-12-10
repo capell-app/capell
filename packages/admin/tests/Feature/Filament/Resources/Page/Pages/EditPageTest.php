@@ -409,7 +409,7 @@ it('shows the draft preview action only for pending pages', function (): void {
         ->assertActionHidden('previewDraftPage');
 });
 
-it('labels the primary button Save changes on a live page and warns that visitors see it at once', function (): void {
+it('labels the primary button Publish on a live page, with no Save version and no tooltip covering the top bar', function (): void {
     $page = Page::factory()->createOne([
         'visible_from' => now()->subDay(),
         'visible_until' => null,
@@ -419,10 +419,10 @@ it('labels the primary button Save changes on a live page and warns that visitor
         'record' => $page->getRouteKey(),
     ])
         ->assertActionVisible('save')
-        ->assertActionHasLabel('save', __('capell-admin::button.save_changes'))
+        ->assertActionHasLabel('save', __('capell-admin::button.publish'))
         ->assertActionHidden('saveDraft');
 
-    expect($livewire->instance()->getAction('save')?->getTooltip())->toBe(__('capell-admin::button.save_changes_tooltip'));
+    expect($livewire->instance()->getAction('save')?->getTooltip())->toBeNull();
 });
 
 it('labels the primary button Publish only on a draft page', function (): void {

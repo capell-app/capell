@@ -344,6 +344,15 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     }
 
     /**
+     * The footer's publish actions. The page editor offers them in its Publish
+     * button's menu instead, so a page's panel shows its status only.
+     */
+    public function showsActionBar(): bool
+    {
+        return $this->canEdit() && ! $this->record() instanceof Page;
+    }
+
+    /**
      * The History link opens the page editor's drawer, which only the
      * page editor offers, so other publishable records show no link.
      */
