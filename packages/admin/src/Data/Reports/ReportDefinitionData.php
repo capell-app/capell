@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Data\Reports;
 
 use Capell\Admin\Contracts\Reports\CapellReportPage;
+use Capell\Admin\Enums\ReportHomeEnum;
 use Spatie\LaravelData\Data;
 
 final class ReportDefinitionData extends Data
@@ -23,6 +24,7 @@ final class ReportDefinitionData extends Data
         public readonly bool $defaultEnabled = true,
         public readonly int $navigationSort = 100,
         public readonly array $capabilityTags = [],
+        public readonly ReportHomeEnum $home = ReportHomeEnum::Health,
     ) {}
 
     public function settingsKey(): string

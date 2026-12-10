@@ -34,7 +34,7 @@ final class DashboardToolsPage extends CapellDashboard
     #[Override]
     public static function getNavigationGroup(): NavigationGroupEnum
     {
-        return NavigationGroupEnum::Reports;
+        return NavigationGroupEnum::Website;
     }
 
     #[Override]

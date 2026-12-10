@@ -15,13 +15,13 @@ beforeEach(function (): void {
     CapellAdmin::clearResolvedInstance(CapellAdminManager::class);
 });
 
-it('offers the fixed groups in order, keeping only website open', function (): void {
+it('offers four sidebar groups in order, keeping only website open', function (): void {
     $groups = collect(CapellAdmin::getNavigationGroups());
 
     expect($groups->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all())
-        ->toBe(['Website', 'Design', 'Marketing', 'Business', 'Reports', 'Users', 'System', 'Developer'])
+        ->toBe(['Website', 'Design', 'Grow', 'Settings'])
         ->and($groups->map(fn (NavigationGroup $group): bool => $group->isCollapsed())->all())
-        ->toBe([false, true, true, true, true, true, true, true])
+        ->toBe([false, true, true, true])
         ->and($groups->every(fn (NavigationGroup $group): bool => $group->getIcon() === null))->toBeTrue();
 });
 

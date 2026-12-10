@@ -17,7 +17,7 @@ final class NavigationLimits
 
     public static function maxItemsPerGroup(): int
     {
-        return max(2, (int) config('capell-admin.navigation.max_items_per_group', 10));
+        return max(2, (int) config('capell-admin.navigation.max_items_per_group', 12));
     }
 
     public static function minItemsPerGroup(): int

@@ -31,7 +31,7 @@ trait HasNavigation
             fn (NavigationGroupEnum $case): NavigationGroup => NavigationGroup::make()
                 ->label(fn (): string => $case->getLabel())
                 ->collapsed($case->isCollapsedByDefault()),
-            NavigationGroupEnum::cases(),
+            NavigationGroupEnum::sidebar(),
         );
     }
 
