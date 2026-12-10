@@ -30,7 +30,6 @@
 | ---------------------------------------- | ---------------------------------------------------------------------------------- |
 | `capell:admin-install`                   | Install admin panel (runs migrations, publishes assets)                            |
 | `capell:admin-setup`                     | Interactive setup wizard for admin                                                 |
-| `capell:admin-upgrade`                   | Upgrade admin panel                                                                |
 | `capell:admin-clear-cache`               | Flush Capell core, view-finder, local theme definition and registered admin caches |
 | `capell:admin-cache-configurators`       | Cache all registered admin configurators                                           |
 | `capell:admin-clear-configurators-cache` | Clear cached admin configurators                                                   |

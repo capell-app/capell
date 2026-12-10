@@ -6,9 +6,6 @@ use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Console\Commands\InstallCommand;
 use Capell\Admin\Console\Commands\SetupCommand;
-use Capell\Admin\Console\Commands\UpgradeCommand;
-use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
-use Capell\Core\Data\MigrationRunResult;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
 use Capell\Tests\Fixtures\Models\User;
@@ -21,14 +18,10 @@ it('stops admin lifecycle commands at the first failed required stage', function
     app()->instance(MigrationFilesystemInterface::class, $filesystem);
     SyncCapellPermissionsAction::shouldRun()->andReturnNull();
     bindFakeAction(SyncDashboardFilamentWidgetSettingsAction::class);
-    RunDatabaseMigrationsAction::shouldRun()->andReturnUsing(
-        fn (): MigrationRunResult => new MigrationRunResult($failedStage === 'database migrations' ? 7 : 0, 'Migration diagnostic'),
-    );
 
     $command = match ($commandClass) {
         InstallCommand::class => Mockery::mock(InstallCommand::class . '[call,callSilent]', [$filesystem]),
         SetupCommand::class => Mockery::mock(SetupCommand::class . '[call,callSilent]', []),
-        UpgradeCommand::class => Mockery::mock(UpgradeCommand::class . '[call,callSilent]', []),
         default => throw new InvalidArgumentException('Unsupported lifecycle command fixture.'),
     };
     $calls = [];
@@ -59,13 +52,12 @@ it('stops admin lifecycle commands at the first failed required stage', function
 
     expect($exitCode)->toBe(Command::FAILURE)
         ->and($text)->toContain($failedStage, '7')
-        ->not->toContain('installed successfully')->not->toContain('upgraded successfully')->not->toContain('Admin setup complete.');
+        ->not->toContain('installed successfully')->not->toContain('Admin setup complete.');
 
     expect($calls)->toBe($expectedCalls);
 })->with(function (): iterable {
     $commands = [
         InstallCommand::class => ['capell:publish-migrations', 'migrate', 'capell:publish-migrations', 'migrate', 'filament:clear-cached-components', 'filament:cache-components', 'filament:assets'],
-        UpgradeCommand::class => ['vendor:publish', 'database migrations', 'capell:publish-migrations', 'migrate', 'capell:publish-migrations', 'migrate', 'shield:generate', 'filament:clear-cached-components', 'filament:cache-components', 'filament:assets'],
         SetupCommand::class => ['capell:publish-migrations', 'migrate', 'shield:super-admin', 'shield:generate'],
     ];
 
@@ -73,9 +65,7 @@ it('stops admin lifecycle commands at the first failed required stage', function
         $expectedCalls = [];
 
         foreach ($stages as $index => $failedStage) {
-            if ($failedStage !== 'database migrations') {
-                $expectedCalls[] = $failedStage;
-            }
+            $expectedCalls[] = $failedStage;
 
             yield $commandClass . ' / ' . $index . ' / ' . $failedStage => [$commandClass, $expectedCalls, $failedStage];
         }

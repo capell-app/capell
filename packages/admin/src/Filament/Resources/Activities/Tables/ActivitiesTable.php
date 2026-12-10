@@ -38,7 +38,12 @@ final class ActivitiesTable
 
     public const string SOURCE_SYSTEM = 'system';
 
-    public static function configure(Table $table): Table
+    /**
+     * One record's list, such as the page editor's History drawer, leaves out what only the
+     * whole Activity screen needs: the subject column, the subject, person and event filters,
+     * deleting entries, and reverting, which there would bypass the open editor's reload.
+     */
+    public static function configure(Table $table, bool $forOneRecord = false): Table
     {
         return ListKit::collapsibleFilters($table)
             ->columns([
@@ -47,6 +52,7 @@ final class ActivitiesTable
                     ->formatStateUsing(fn (Activity $record): string => self::changeSet($record)->summary)
                     ->searchable(),
                 TextColumn::make('subject_type')
+                    ->hidden($forOneRecord)
                     ->label(__('capell-admin::activity.subject'))
                     ->formatStateUsing(fn (Activity $record): string => self::resourceLabel($record))
                     ->url(fn (Activity $record): ?string => self::changeSet($record)->resource?->url)
@@ -84,12 +90,14 @@ final class ActivitiesTable
                         default => $query,
                     }),
                 SelectFilter::make('person')
+                    ->hidden($forOneRecord)
                     ->label(__('capell-admin::activity.person'))
                     ->options(fn (): array => self::personOptions())
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
                         ? $query->where($query->qualifyColumn('causer_id'), $data['value'])
                         : $query),
                 SelectFilter::make('area')
+                    ->hidden($forOneRecord)
                     ->label(__('capell-admin::activity.area'))
                     ->options(fn (): array => self::areaOptions())
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
@@ -100,6 +108,7 @@ final class ActivitiesTable
                     ->toggle()
                     ->query(fn (Builder $query): Builder => self::whereToday($query)),
                 SelectFilter::make('event')
+                    ->hidden($forOneRecord)
                     ->label(__('capell-admin::activity.event'))
                     ->options(fn (): array => SiteAccess::current()->query(Activity::class)
                         ->whereNotNull('event')
@@ -109,8 +118,8 @@ final class ActivitiesTable
                         ->all()),
             ])
             ->recordActions([
-                self::viewDetailsAction(),
-                self::deleteActivityAction(),
+                self::viewDetailsAction($forOneRecord),
+                self::deleteActivityAction()->hidden($forOneRecord),
             ])
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading(__('capell-admin::activity.no_activities'))
@@ -162,7 +171,7 @@ final class ActivitiesTable
         return $query->whereNotNull($query->qualifyColumn('causer_id'));
     }
 
-    public static function viewDetailsAction(): Action
+    public static function viewDetailsAction(bool $forOneRecord = false): Action
     {
         /** @var view-string $activityDetailsView */
         $activityDetailsView = 'capell-admin::activity.details';
@@ -184,7 +193,7 @@ final class ActivitiesTable
                     'fieldDiffs' => resolve(ActivityChangeDetailsPresenter::class)->fields($changeSet),
                 ])->render());
             })
-            ->modalFooterActions(fn (Activity $record): array => self::modalFooterActions($record));
+            ->modalFooterActions(fn (Activity $record): array => $forOneRecord ? [] : self::modalFooterActions($record));
     }
 
     public static function deleteActivityAction(): Action

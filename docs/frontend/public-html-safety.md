@@ -2,6 +2,8 @@
 
 Public Capell pages must look like ordinary public HTML to every non-admin visitor.
 
+The short version for theme and widget authors, with the checks that enforce it, is [Public output rules](public-output-rules.md).
+
 This applies to anonymous users, signed-in non-admin users, crawlers, cached HTML, static exports, previews served outside the admin, and CDN copies.
 
 ## Gold Standard
