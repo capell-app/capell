@@ -37,7 +37,7 @@ it('adds no admin-side defaults to a suite that leaves the admin out', function 
 });
 
 it('asks only what you are building in the compact form, defaults to the marketing site and installs its free extensions', function (): void {
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'blog' => [
             'label' => 'Blog', 'description' => 'Articles.', 'packages' => ['capell-app/admin', 'capell-app/frontend'],
             'theme' => 'default', 'demo' => true, 'order' => 10,
@@ -48,7 +48,7 @@ it('asks only what you are building in the compact form, defaults to the marketi
             'optional' => ['vendor/extra' => 'Not wanted by default.'],
             'theme' => 'default', 'demo' => true, 'order' => 20,
         ],
-    ]]);
+    ]);
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
         'vendor/free-forms' => new PackageData(name: 'vendor/free-forms', type: PackageTypeEnum::Plugin, isPaid: false),
         'vendor/licensed' => new PackageData(name: 'vendor/licensed', type: PackageTypeEnum::Plugin, isPaid: true),

@@ -89,7 +89,8 @@ class SignInWithLink extends SimplePage
         Filament::auth()->login($result);
         session()->regenerate();
 
-        $this->redirect($panel->getUrl());
+        // Sign-in listeners may point the session at a page, such as the homepage editor on first run.
+        $this->redirect((string) session()->pull('url.intended', $panel->getUrl()));
     }
 
     #[Override]

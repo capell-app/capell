@@ -17,6 +17,9 @@ use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Auth\MultiFactor\Contracts\MultiFactorAuthenticationProvider;
 use Filament\Facades\Filament;
+use Filament\Notifications\Livewire\Notifications as NotificationInbox;
+use Filament\Notifications\Notification as FilamentNotification;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -339,6 +342,26 @@ it('refuses links entirely when they are turned off', function (): void {
 
     expect(Filament::auth()->guest())->toBeTrue();
     $this->get(adminLoginUrl())->assertDontSee(__('capell-admin::login_links.login_page.link'));
+});
+
+it('confirms a sent link with a message that goes away on its own', function (): void {
+    enableEmailRequests();
+    loginLinkAdmin();
+
+    Livewire::test(RequestLoginLink::class)
+        ->fillForm(['email' => 'operator@example.test'])
+        ->call('request')
+        ->assertHasNoFormErrors();
+
+    resolve(NotificationMailbox::class)->flush();
+    $inbox = new NotificationInbox;
+    $inbox->mount();
+    $inbox->pullNotifications();
+
+    $sent = $inbox->notifications->first(fn (FilamentNotification $notification): bool => $notification->getTitle() === __('capell-admin::login_links.request.sent_title'));
+
+    expect($sent)->not->toBeNull()
+        ->and($sent?->getDuration())->not->toBe('persistent');
 });
 
 it('emails a working link from the login page', function (): void {

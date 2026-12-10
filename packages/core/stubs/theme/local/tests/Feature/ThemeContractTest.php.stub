@@ -8,7 +8,10 @@ it('has a valid Capell theme manifest', function (): void {
     ExtensionTestHarness::forPath(dirname(__DIR__, 2))
         ->assertManifestValid()
         ->assertThemeManifest('{{ themeKey }}')
-        ->assertThemeUsesSafeAssetUrls();
+        ->assertThemeUsesSafeAssetUrls()
+        // Public pages are cached and shown to every visitor. The four rules this checks are at
+        // https://docs.capell.app/core/frontend/public-output-rules/
+        ->assertPublicOutputRules();
 
     // The harness throws on the first contract failure, so reaching this line means every check passed.
     $this->addToAssertionCount(1);

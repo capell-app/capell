@@ -100,6 +100,8 @@ final class MarketplaceCatalogueTable
             ])
             ->paginated(MarketplaceCatalogueRecordProvider::TABLE_PAGE_OPTIONS)
             ->defaultPaginationPageOption(MarketplaceCatalogueRecordProvider::DEFAULT_TABLE_PAGE_OPTION)
+            // An unreachable catalogue is a failure with a reason to read, not an empty list, so it keeps the full message.
+            ->emptyState(null)
             ->emptyStateHeading(fn (): string => $this->marketplaceEmptyStateHeading())
             ->emptyStateDescription(fn (): string => $this->marketplaceEmptyStateDescription())
             ->emptyStateActions([
