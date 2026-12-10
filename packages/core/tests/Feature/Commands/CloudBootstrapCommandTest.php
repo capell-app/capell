@@ -47,16 +47,13 @@ it('imports a securely created temporary site spec after install and removes it 
     config()->set('capell.cloud.install_theme', 'default');
     config()->set('capell.cloud.admin_user.email', 'admin@example.com');
 
-    BuildAndAnnounceInstallSpecAction::mock()
-        ->shouldReceive('handle')
-        ->once()
-        ->andReturnUsing(function (?string $path, bool $seededDefaults) use (&$specPath, &$specPermissions, &$specContents): void {
-            $specPath = $path;
-            $specPermissions = is_string($path) ? fileperms($path) : false;
-            $specContents = is_string($path) ? json_decode((string) file_get_contents($path), true) : null;
+    $import = bindCloudBootstrapSpecImport(function (?string $path) use (&$specPath, &$specPermissions, &$specContents): void {
+        $specPath = $path;
+        $specPermissions = is_string($path) ? fileperms($path) : false;
+        $specContents = is_string($path) ? json_decode((string) file_get_contents($path), true) : null;
 
-            throw new RuntimeException('Spec import failed.');
-        });
+        throw new RuntimeException('Spec import failed.');
+    });
 
     $command = Mockery::mock(CloudBootstrapCommand::class)->makePartial()->shouldAllowMockingProtectedMethods();
     $command->shouldReceive('call')->once()->with('capell:install', Mockery::on(
@@ -71,7 +68,8 @@ it('imports a securely created temporary site spec after install and removes it 
         ->and($specPath)->toBeString()
         ->and($specPermissions & 0777)->toBe(0600)
         ->and($specContents)->toBe(['site' => ['name' => 'Acme']])
-        ->and(is_file((string) $specPath))->toBeFalse();
+        ->and(is_file((string) $specPath))->toBeFalse()
+        ->and($import->calls)->toBe(1);
 });
 
 it('does not import the site spec when the install fails', function (): void {
@@ -79,7 +77,7 @@ it('does not import the site spec when the install fails', function (): void {
     config()->set('capell.cloud.install_theme', 'default');
     config()->set('capell.cloud.admin_user.email', 'admin@example.com');
 
-    BuildAndAnnounceInstallSpecAction::mock()->shouldNotReceive('handle');
+    $import = bindCloudBootstrapSpecImport();
 
     $command = Mockery::mock(CloudBootstrapCommand::class)->makePartial()->shouldAllowMockingProtectedMethods();
     $command->shouldReceive('call')->once()->with('capell:install', Mockery::type('array'))->andReturn(Command::FAILURE);
@@ -88,7 +86,8 @@ it('does not import the site spec when the install fails', function (): void {
 
     expect(fn (): mixed => $method->invoke($command, 'https://acme.test', [
         'name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret', '_site_spec' => ['site' => ['name' => 'Acme']],
-    ]))->toThrow(RuntimeException::class, 'Capell installer failed during cloud bootstrap.');
+    ]))->toThrow(RuntimeException::class, 'Capell installer failed during cloud bootstrap.')
+        ->and($import->calls)->toBe(0);
 });
 
 it('installs a new cloud site from bootstrap data before registering its healthy instance', function (): void {
@@ -102,14 +101,11 @@ it('installs a new cloud site from bootstrap data before registering its healthy
     $installOptions = null;
     $installAdmins = null;
     $installSpec = null;
-    BuildAndAnnounceInstallSpecAction::mock()
-        ->shouldReceive('handle')
-        ->once()
-        ->andReturnUsing(function (?string $path) use (&$installSpec): void {
-            $installSpec = is_string($path) && is_file($path)
-                ? json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR)
-                : null;
-        });
+    $import = bindCloudBootstrapSpecImport(function (?string $path) use (&$installSpec): void {
+        $installSpec = is_string($path) && is_file($path)
+            ? json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR)
+            : null;
+    });
 
     Artisan::command(
         'capell:install {--url=} {--theme=} {--packages=}',
@@ -160,6 +156,7 @@ it('installs a new cloud site from bootstrap data before registering its healthy
         ]))
         ->and(config('capell-installer.admin_user'))->not->toBe($installAdmins[0] ?? null)
         ->and($installSpec)->toBe(['site' => ['name' => 'Acme']])
+        ->and($import->calls)->toBe(1)
         ->and(Site::query()->count())->toBe(1)
         ->and($registrationRequests)->toHaveCount(2)
         ->and($registrationRequests[0])->toMatchArray([
@@ -573,4 +570,30 @@ function cloudBootstrapConfigKey(string $environmentKey): ?string
         'CAPELL_ADMIN_EMAIL' => 'capell.cloud.admin_user.email',
         default => null,
     };
+}
+
+/**
+ * Stands in for the spec import, which reads and writes the database. A bound object rather
+ * than a Mockery mock, because the action is final.
+ *
+ * @param  (Closure(?string): void)|null  $handle
+ */
+function bindCloudBootstrapSpecImport(?Closure $handle = null): object
+{
+    $import = new class($handle)
+    {
+        public int $calls = 0;
+
+        public function __construct(private readonly ?Closure $handle) {}
+
+        public function handle(?string $path = null, bool $seededDefaults = false): void
+        {
+            $this->calls++;
+            ($this->handle)?->__invoke($path);
+        }
+    };
+
+    app()->instance(BuildAndAnnounceInstallSpecAction::class, $import);
+
+    return $import;
 }

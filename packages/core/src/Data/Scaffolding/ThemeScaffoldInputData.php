@@ -87,8 +87,8 @@ final readonly class ThemeScaffoldInputData
             // A path repository outside a Git checkout has no 1.x branch; Composer versions it as dev-main, which @dev accepts.
             ['tool' => 'composer', 'arguments' => ['require', $this->packageName . ':@dev']],
             ['tool' => 'artisan', 'arguments' => ['capell:package-cache:clear']],
-            // The frontend is built once, by capell:frontend-after-install below.
-            ['tool' => 'artisan', 'arguments' => ['capell:install', '--theme=' . $this->themeKey, '--no-frontend-build']],
+            // capell:install sets up new sites only; an installed site adds a package with capell:extension-install.
+            ['tool' => 'artisan', 'arguments' => ['capell:extension-install', $this->packageName]],
             // Only the default site switches; the other sites of a multi-site app keep their theme.
             ['tool' => 'artisan', 'arguments' => ['capell:theme:activate', $this->themeKey, '--default-site', '--default']],
             // A package theme registers its stylesheet only once it is installed, so the

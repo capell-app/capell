@@ -27,7 +27,7 @@ A path repository outside a Git checkout has no `1.x` branch, so require `@dev`.
 
 `php artisan capell:make:theme` runs these steps for you. If it stopped part-way, or
 you created the theme with `--scaffold-only`, run Composer, clear the cached package
-manifest, install Capell with this theme, make it the live theme, and generate the
+manifest, install the theme package, make it the live theme, and generate the
 per-theme Tailwind bundle. The theme registers its stylesheet only once it is
 installed, so the bundle is generated after the install:
 
@@ -35,7 +35,7 @@ installed, so the bundle is generated after the install:
 composer update {{ packageName }} --with-dependencies
 php artisan capell:package-cache:clear
 php artisan config:clear
-php artisan capell:install --theme={{ themeKey }} --no-frontend-build
+php artisan capell:extension-install {{ packageName }}
 php artisan capell:theme:activate {{ themeKey }} --default-site --default
 php artisan capell:frontend-tailwind-assets
 php artisan capell:frontend-after-install --apply

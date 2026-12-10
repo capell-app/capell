@@ -378,7 +378,7 @@ it('documents the verified dual installation paths without exposing a real crede
         ->toContain('docs/getting-started/install.md#paid-package-access')
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/')
         ->and($installGuide)->toContain('https://capell.app/composer')
-        ->toContain('capell:install --spec=')
+        ->toContain('capell:site-spec-import')
         ->toContain('expires 30 minutes after it is issued')
         ->toContain('Owners, Billing members, and members with private Composer access')
         ->toContain('stored only as a hash by Capell')
