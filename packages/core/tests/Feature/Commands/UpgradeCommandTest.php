@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\UpgradeTaskContract;
+use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Enums\Upgrade\UpgradeRunEventLevel;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Models\UpgradeRunEvent;
 use Capell\Core\Tests\Feature\Commands\Fixtures\TestUpgradeCommand;
@@ -153,4 +156,57 @@ it('fails the upgrade when a selected cache clear command fails', function (): v
     ])
         ->expectsOutputToContain('config:clear failed with exit code 1.')
         ->assertExitCode(1);
+});
+
+it('runs every tagged upgrade task on each complete upgrade', function (): void {
+    $task = new class implements UpgradeTaskContract
+    {
+        public int $runs = 0;
+
+        public function label(): string
+        {
+            return 'Refresh generated caches';
+        }
+
+        public function run(UpgradeContext $context): bool
+        {
+            $this->runs++;
+
+            return true;
+        }
+    };
+    app()->instance('test.upgrade-task', $task);
+    app()->tag(['test.upgrade-task'], 'capell.upgrade-tasks');
+
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])
+        ->expectsOutput('  Running: Refresh generated caches')
+        ->assertExitCode(0);
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])->assertExitCode(0);
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true, '--only-migrations' => true])->assertExitCode(0);
+
+    expect($task->runs)->toBe(2);
+});
+
+it('fails the upgrade and keeps the version ledger when an upgrade task fails', function (): void {
+    app()->instance('test.failing-upgrade-task', new class implements UpgradeTaskContract
+    {
+        public function label(): string
+        {
+            return 'Refresh generated caches';
+        }
+
+        public function run(UpgradeContext $context): bool
+        {
+            throw new RuntimeException('Permission refresh failed.');
+        }
+    });
+    app()->tag(['test.failing-upgrade-task'], 'capell.upgrade-tasks');
+
+    artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])
+        ->expectsOutputToContain('Permission refresh failed.')
+        ->expectsOutputToContain('One or more upgrade tasks failed.')
+        ->assertExitCode(1);
+
+    expect(UpgradeLogEntry::query()->where('type', 'version_snapshot')->exists())->toBeFalse()
+        ->and(expectPresent(UpgradeRun::query()->latest('id')->first())->status)->toBe(UpgradeRunStatus::Failed);
 });
