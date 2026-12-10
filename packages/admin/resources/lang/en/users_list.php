@@ -31,6 +31,7 @@ return [
             'description' => 'We will email :email a link that signs them in without a password. It works once and expires in :minutes minutes. Sending it stops any earlier link working.',
             'submit' => 'Email the link',
             'sent' => 'Sign-in link sent',
+            'logged' => 'Emailed a sign-in link',
         ],
         'copy_link' => [
             'label' => 'Copy a sign-in link',
@@ -47,7 +48,8 @@ return [
             'description' => 'Their current password stops working now. We email :email a link to choose a new one, and again once it is changed.',
             'submit' => 'Reset password',
             'sent' => 'Password reset and email sent',
-            'failed' => 'The password was not reset. Check the person has an email address and the mail settings, then try again.',
+            'logged' => 'Forced a password reset',
+            'failed' => 'The reset email could not be sent, so their password is unchanged. Check the mail settings, then try again.',
         ],
     ],
     'two_factor_on' => 'Two-factor sign-in is on',

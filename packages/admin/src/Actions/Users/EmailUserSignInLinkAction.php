@@ -10,6 +10,7 @@ use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Users\UserAccountActionGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -29,5 +30,13 @@ final class EmailUserSignInLinkAction
         $url = IssueAdminLoginLinkAction::run($user, AdminLoginLinks::panel());
 
         $user->notify(new AdminLoginLinkNotification($url, (string) $actor->getAttribute('name')));
+
+        if ($actor instanceof Model && $user instanceof Model) {
+            activity('support')
+                ->event('sign_in_link_emailed')
+                ->causedBy($actor)
+                ->performedOn($user)
+                ->log((string) __('capell-admin::users_list.account_actions.email_link.logged'));
+        }
     }
 }

@@ -94,6 +94,16 @@ it('forces a reset: the old password stops working and the person is emailed a l
     Notification::assertNotSentTo($user, PasswordChangedNotification::class);
 });
 
+it('leaves the password alone and says so when the reset email cannot be sent', function (): void {
+    $user = adminPanelUser(['password' => Hash::make('old-password')]);
+    $before = $user->password;
+    Notification::shouldReceive('send')->andThrow(new RuntimeException('mail down'));
+
+    Livewire::test(ListUsers::class)->callTableAction('require-password-reset', $user)->assertNotified(__('capell-admin::users_list.account_actions.reset_password.failed'));
+
+    expect($user->refresh()->password)->toBe($before);
+});
+
 it('emails someone who has signed in when their password changes', function (): void {
     $user = adminPanelUser();
     $user->forceFill([TemporaryAdminPassword::FIRST_SIGNED_IN_COLUMN => now()])->saveQuietly();

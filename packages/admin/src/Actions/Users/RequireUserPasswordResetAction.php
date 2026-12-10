@@ -34,10 +34,20 @@ final class RequireUserPasswordResetAction
         throw_unless(UserAccountActionGuard::canManage($actor, $user), AuthorizationException::class);
         throw_unless($user instanceof Model && $user instanceof CanResetPassword && filled($user->getAttribute('email')), RuntimeException::class, 'This person cannot be sent a password reset.');
 
-        $user->forceFill(['password' => Hash::make(Str::random(64))])->saveQuietly();
-
         $token = Password::broker(Filament::getAuthPasswordBroker())->createToken($user);
 
+        // Email first: if mail fails, the person keeps the password they have. The reset token does not
+        // depend on the password hash, so the link still works once the old password is replaced.
         $user->notify(new AdminPasswordResetNotification(Filament::getResetPasswordUrl($token, $user)));
+
+        $user->forceFill(['password' => Hash::make(Str::random(64))])->saveQuietly();
+
+        if ($actor instanceof Model) {
+            activity('support')
+                ->event('password_reset_forced')
+                ->causedBy($actor)
+                ->performedOn($user)
+                ->log((string) __('capell-admin::users_list.account_actions.reset_password.logged'));
+        }
     }
 }

@@ -54,7 +54,7 @@ Requests from the login page are rate limited. Each address receives at most `ca
 
 ## Account actions
 
-Every row on the Users list has a **More actions** menu, and the same menu sits at the top of a person's own page, so you can do everything from either place. Items that do not apply are greyed out with the reason in a tooltip, so the menu looks the same on every row.
+Every row on the Users list has a **More actions** menu, and the same menu sits at the top of a person's own page, so you can do everything from either place. Sign-in link items that do not apply, for example to someone with two-factor on, are greyed out with the reason in a tooltip. Items you are not allowed to use are hidden, and on a row where none apply, such as your own, the menu is not shown.
 
 - **Act as owner**: sign in as them to see what they see.
 - **Email a sign-in link**: emails them a one-time link that signs them in without a password. It stops working when it is used, when a newer one is sent or when their password changes.
