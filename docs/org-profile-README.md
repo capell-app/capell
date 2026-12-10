@@ -50,12 +50,6 @@ composer require capell-app/capell
 php artisan capell:install
 ```
 
-Starting a new project? The starter kit is a Laravel application with Capell already installed:
-
-```bash
-laravel new my-studio --using=capell-app/starter-kit
-```
-
 See the [main repository](https://github.com/capell-app/capell) for the full README, getting-started pages, and contribution guide.
 
 ## What Capell includes
