@@ -67,7 +67,7 @@ trait HasPackageSelection
         /** @var mixed $packages */
         $packages = $this->option('packages');
 
-        // `--packages=all` names no list: the mode above already chose every registered package.
+        // `--packages=all` names no list: the mode above already chose every catalogue-visible package.
         if ($packageMode === self::PACKAGE_MODE_ALL && is_string($packages) && trim($packages) === self::PACKAGE_MODE_ALL) {
             $packages = null;
         }

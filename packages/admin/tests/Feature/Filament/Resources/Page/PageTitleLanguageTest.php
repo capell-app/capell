@@ -89,6 +89,9 @@ function siteDefaultTitleFixture(): array
     $english = Language::factory()->english()->createOne(['default' => true]);
     $german = Language::factory()->german()->createOne(['default' => false]);
     $site = Site::factory()->language($german)->createOne();
+    // The language filter only shows once a site has a second language.
+    Translation::factory()->translatable($site)->language($english)->createOne();
+    Translation::factory()->translatable($site)->language($german)->createOne();
     $page = Page::factory()->site($site)->createOne(['name' => 'Page record name']);
     $page->translations()->forceDelete();
     Translation::factory()->translatable($page)->language($english)->createOne(['title' => 'Page in English']);

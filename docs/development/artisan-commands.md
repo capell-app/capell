@@ -46,7 +46,7 @@ In non-interactive mode, always pass `--url`. If the app already has users, pass
 | `--plan`                               | Print the install plan and exit without mutation                                |
 | `--fresh` / `--fresh=force`            | Refresh the database before installing; `force` skips confirmation              |
 | `--packages=`                          | Comma-separated package names for custom installs                               |
-| `--packages=all`                       | Install every registered Capell package                                         |
+| `--packages=all`                       | Install every catalogue-visible Capell package                                  |
 | `--theme=`                             | Activate a theme key when themes are available                                  |
 | `--remove-installer`                   | Remove `capell-app/installer` after a successful install                        |
 | `--languages=`                         | Comma-separated demo language codes                                             |

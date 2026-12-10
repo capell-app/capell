@@ -24,6 +24,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
 use Dom\Element;
@@ -63,6 +64,8 @@ it('supports common page table controls', function (): void {
         ->recycle($language)
         ->withTranslations()
         ->create();
+    // The language filter only shows once a site has a second language.
+    Translation::factory()->translatable($site)->language(Language::factory()->createOne())->createOne();
     Page::factory()->createOne(['name' => 'Outside site page']);
 
     $defaultType = Blueprint::factory()->page()->default()->create();
@@ -396,7 +399,8 @@ it('renders page summary and publish status in the pages table', function (): vo
         ->and($table->isTableColumnToggledHidden('updated_at'))->toBeFalse()
         ->and($table->isTableColumnToggledHidden('availability'))->toBeTrue()
         ->and($table->isTableColumnToggledHidden('blueprint.name'))->toBeTrue()
-        ->and($table->isTableColumnToggledHidden('translations.language'))->toBeTrue()
+        // One language per site: the languages column is not offered at all.
+        ->and($table->getTable()->getColumn('translations.language')?->isHidden())->toBeTrue()
         ->and($table->getTable()->getColumn('availability')?->isToggleable())->toBeTrue()
         ->and($table->getTable()->getColumn('blueprint.name')?->isToggleable())->toBeTrue();
 });

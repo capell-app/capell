@@ -121,7 +121,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--site-name= : Name of the site (defaults to APP_NAME)}
         {--email= : Your email. Install creates your account and ends with a one-time sign-in link}
         {--demo : Add sample content: one site in the application language. Add --sites or --languages for more}
-        {--packages= : Comma-separated package names to install instead of a site type, or all for every registered package}
+        {--packages= : Comma-separated package names to install instead of a site type, or all for every catalogue-visible package}
         {--plan : Print the install plan and exit without changing anything}
         {--customise : Answer the detailed questions instead of the defaults}
         {--fresh= : Delete all tables and data, then install; pass force to skip the confirmation}
