@@ -271,7 +271,8 @@ it('lets an installed package add a New page choice and act on the created page'
     Livewire::test(ListPages::class)
         ->mountAction('create')
         ->assertFormFieldVisible('test_extension_note')
-        ->callMountedAction(['name' => 'Contact us', 'test_extension_note' => 'from extension'])
+        ->fillForm(['name' => 'Contact us', 'test_extension_note' => 'from extension'])
+        ->callMountedAction()
         ->assertHasNoFormErrors();
 
     expect(Page::query()->pluck('name')->all())->toBe(['Contact us / from extension']);
