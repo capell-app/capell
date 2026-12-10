@@ -63,7 +63,7 @@ it('runs after-install command without reporter', function (): void {
 })->group('core', 'unit');
 
 it('throws when after-install command is missing', function (): void {
-    FakeProcessFactory::bind()->push(output: "capell:some-other-command  A registered command\n");
+    FakeProcessFactory::bind()->push(output: '{"commands":[{"name":"capell:some-other-command"}]}');
 
     config()->set(RuntimeBinaryResolver::PHP_CONFIG_KEY, PHP_BINARY);
 

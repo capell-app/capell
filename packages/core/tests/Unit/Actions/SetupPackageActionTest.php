@@ -46,7 +46,7 @@ it('throws if the setup command does not exist', function (): void {
         setupCommand: 'capell:nonexistent-setup-command',
     );
 
-    FakeProcessFactory::bind()->push(output: "capell:test-setup-command  A registered setup command\n");
+    FakeProcessFactory::bind()->push(output: '{"commands":[{"name":"capell:test-setup-command"}]}');
 
     expect(fn () => SetupPackageAction::run($package))
         ->toThrow(Exception::class, "Setup command 'capell:nonexistent-setup-command' does not exist.");
