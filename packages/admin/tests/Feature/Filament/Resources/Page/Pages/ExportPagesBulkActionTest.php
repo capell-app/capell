@@ -9,6 +9,8 @@ use Capell\Admin\Policies\PagePolicy;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Testing\TestAction;
+use Filament\Notifications\Livewire\Notifications;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
@@ -135,4 +137,33 @@ it('export pages bulk action writes a zip archive to the configured export path'
     expect($files)->toHaveCount(1)
         ->and($files[0]->getFilename())->toStartWith('capell-cms-pages-')
         ->and($files[0]->getFilename())->toEndWith('.zip');
+});
+
+it('gives the person who exported pages a download link that only they can use', function (): void {
+    $pages = Page::factory()->count(2)->create();
+    $exporter = test()->authenticatedUser();
+
+    Livewire::test(ListPages::class)
+        ->selectTableRecords($pages)
+        ->callAction(TestAction::make(ExportPagesBulkAction::class)->table()->bulk())
+        ->assertHasNoActionErrors();
+
+    resolve(NotificationMailbox::class)->flush();
+    $notifications = new Notifications;
+    $notifications->mount();
+    $notifications->pullNotifications();
+
+    $url = (string) data_get($notifications->notifications->last()?->toArray(), 'actions.0.url');
+    $file = File::files(test()->exportDirectory)[0];
+
+    expect($url)->toContain('/exports/download')
+        ->not->toContain($file->getFilename());
+
+    test()->actingAs($exporter)->get($url)
+        ->assertOk()
+        ->assertDownload($file->getFilename());
+
+    test()->actingAsAdmin()->get($url)->assertForbidden();
+
+    test()->actingAs($exporter)->get($url . 'tampered')->assertForbidden();
 });
