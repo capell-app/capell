@@ -245,5 +245,44 @@ class ExportedBaselineAutoloadTest(unittest.TestCase):
             self.assertEqual(Path(dependency).resolve(), (root / "vendor/acme/pkg/Dependency.php").resolve())
 
 
+    def test_baseline_keeps_classes_the_commit_deletes(self):
+        # HEAD's providers still name a class this commit deletes; the baseline must find it.
+        specification = importlib.util.spec_from_file_location(
+            "pre_commit_analysis", REPOSITORY / "scripts/guards/pre-commit-analysis.py"
+        )
+        guard = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(guard)
+
+        with tempfile.TemporaryDirectory(prefix="core-deleted-") as directory:
+            root = Path(directory).resolve() / "tree"
+            (root / "src/Pages").mkdir(parents=True)
+            (root / "var/phpstan/pre-commit-head").mkdir(parents=True)
+            (root / "src/Pages/List.php").write_text("<?php\nclass ListPage {}\n")
+            (root / "src/Pages/Create.php").write_text("<?php\nclass CreatePage {}\n")
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run([*git[:1], "init", "-q"], cwd=root, check=True)
+            subprocess.run([*git, "add", "src"], cwd=root, check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "head"], cwd=root, check=True)
+            (root / "src/Pages/Create.php").unlink()
+            (root / "src/Pages/List.php").write_text("<?php\nclass ListPage { public int $changed = 1; }\n")
+            head_commit = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+            ).stdout.strip()
+
+            existing, deleted = guard.head_export_files(
+                root, ["src/Pages/List.php"], {"src/Pages/List.php", "src/Pages/Create.php", ""}
+            )
+            self.assertEqual(existing, ["src/Pages/List.php"])
+            self.assertEqual(deleted, ["src/Pages/Create.php"])
+
+            export = Path(directory).resolve() / "export"
+            export.mkdir()
+            guard.export_head(root, export, existing + deleted, head_commit)
+
+            self.assertEqual((export / "src/Pages/Create.php").read_text(), "<?php\nclass CreatePage {}\n")
+            self.assertEqual((export / "src/Pages/List.php").read_text(), "<?php\nclass ListPage {}\n")
+            # The export is its own directory, so writing HEAD's copy never restores the deleted file.
+            self.assertFalse((root / "src/Pages/Create.php").exists())
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
