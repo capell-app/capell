@@ -58,6 +58,7 @@ it('fails the public-output rule when a scaffolded theme prints a page id, and p
         '--package' => 'app/leaky-theme',
         '--path' => $packagesDirectory,
         '--local' => true,
+        '--scaffold-only' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     $themeDirectory = $packagesDirectory . '/leaky-theme';

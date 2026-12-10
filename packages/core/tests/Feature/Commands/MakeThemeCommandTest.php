@@ -115,6 +115,7 @@ it('gives a scaffolded theme a test that fails when its layout prints a page id'
         '--package' => 'app/leaky-theme',
         '--path' => $packagesDirectory,
         '--local' => true,
+        '--scaffold-only' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     $themeDirectory = $packagesDirectory . '/leaky-theme';

@@ -387,7 +387,7 @@ php artisan capell:theme:activate aurora --all-sites --default
 php artisan capell:theme:activate aurora --default-site
 ```
 
-With one site, `--site` is optional. With more than one, pass `--site` for each site, `--default-site` to switch only the default site, or `--all-sites`. `--default` also makes it the theme new sites start with.
+With one site, `--site` is optional. With more than one, pass `--site` for each site, `--default-site` to switch only the default site, or `--all-sites`; use one of the three, not several. `--default` also makes it the theme new sites start with.
 
 ### `capell:settings:get` and `capell:settings:set`
 

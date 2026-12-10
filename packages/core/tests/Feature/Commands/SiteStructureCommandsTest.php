@@ -154,6 +154,23 @@ it('switches only the default site when asked, so the other sites keep their the
         ->and($other->refresh()->theme_id)->toBe($otherThemeBefore);
 });
 
+it('refuses more than one way of choosing sites and switches none', function (array $options): void {
+    $default = Site::factory()->default()->create();
+    $other = Site::factory()->create(['default' => false]);
+    Theme::factory()->create(['key' => 'aurora']);
+    $before = [$default->theme_id, $other->theme_id];
+
+    artisanCommand('capell:theme:activate', ['theme' => 'aurora', ...$options])
+        ->expectsOutputToContain('Pass only one of')
+        ->assertExitCode(Command::FAILURE);
+
+    expect([$default->refresh()->theme_id, $other->refresh()->theme_id])->toBe($before);
+})->with([
+    'default site and every site' => [['--default-site' => true, '--all-sites' => true]],
+    // The combination is refused before the ID is looked at.
+    'default site and a named site' => [['--default-site' => true, '--site' => ['2']]],
+]);
+
 it('refuses a site ID that is not a number instead of switching site 0', function (): void {
     $site = Site::factory()->default()->create();
     Theme::factory()->create(['key' => 'aurora']);
