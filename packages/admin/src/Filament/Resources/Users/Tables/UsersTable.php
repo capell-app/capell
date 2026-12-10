@@ -19,6 +19,7 @@ use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
@@ -69,8 +70,11 @@ class UsersTable implements TableConfigurator
                 NameColumn::make('name'),
                 TextColumn::make('roles.name')
                     ->label(__('capell-admin::table.role'))
-                    ->state(fn (Model $record): array => method_exists($record, 'getRoleNames')
-                        ? $record->getRoleNames()->reject(fn (string $name): bool => HiddenRoles::isHidden($name))->values()->all()
+                    ->state(fn (Model $record): array => $record instanceof Authenticatable
+                        ? array_values(array_filter(
+                            resolve(UserAccess::class)->roleNames($record),
+                            static fn (string $name): bool => ! HiddenRoles::isHidden($name),
+                        ))
                         : [])
                     ->formatStateUsing(fn (string $state): string => RoleLabel::label($state))
                     ->badge()
