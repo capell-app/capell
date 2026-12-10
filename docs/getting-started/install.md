@@ -2,9 +2,16 @@
 
 This is the first getting-started page: **install**, [first page](create-your-first-page.md), [your theme](your-theme.md), [a widget](add-a-widget.md), [go live](go-live.md).
 
-Start a new project with the starter kit or add the free Capell 1.x CMS packages to an existing Laravel application with `php artisan capell:install`. The command selects the public packages, runs their lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
+Install Capell into a Laravel application with two commands:
 
-Starting a new project? Use the [starter kit](#new-project-from-the-starter-kit). For a throwaway look around, [try the demo](#try-the-demo). For an existing application, start at [Existing Laravel applications](#existing-laravel-applications).
+```bash
+composer require capell-app/capell
+php artisan capell:install
+```
+
+`capell-app/capell` brings the free Capell 1.x CMS packages: Core, Admin, Frontend and Marketplace. `capell:install` asks for the site name, the site type and your email, runs the packages' lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
+
+For a step-by-step install on a new Laravel application, follow [Fresh Laravel application](#fresh-laravel-application). For an application you already run, start at [Existing Laravel applications](#existing-laravel-applications). Starting a new project from scratch? The [starter kit](#new-project-from-the-starter-kit) is a Laravel application with Capell already installed. For a throwaway look around, [try the demo](#try-the-demo).
 
 Working locally? Start with [Mac and Windows local development](local-development.md) for Docker setup and links to the container recipe.
 
@@ -35,7 +42,7 @@ touch database/database.sqlite
 Set `APP_URL=http://localhost:8000`, `DB_CONNECTION=sqlite` and `QUEUE_CONNECTION=sync` in `.env`, then:
 
 ```bash
-composer require capell-app/core
+composer require capell-app/capell
 php artisan capell:install
 php artisan serve
 ```
@@ -101,7 +108,7 @@ The free Capell CMS packages are MIT-licensed. Capell Core, Admin, Frontend and 
 Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access. A customer organisation uses those credentials to install its protected packages.
 
 ```bash
-composer require capell-app/core
+composer require capell-app/capell
 ```
 
 `php artisan capell:install` adds the Admin and Frontend packages you choose in the next step.
@@ -312,7 +319,7 @@ An existing application requires an ownership review before installation:
 5. Run the install plan without changing the application.
 
 ```bash
-composer require capell-app/core
+composer require capell-app/capell
 php artisan capell:install --plan
 ```
 

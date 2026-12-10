@@ -47,9 +47,20 @@ maintained contract.
 | Upgrades           | Maintain project-specific migration notes, health checks and recovery steps.                    | Run repeatable install and upgrade commands with durable logs, diagnostics and declared rollback rules.     |
 | Extension          | Accumulate application glue or patch the CMS whenever the project grows.                        | Add Composer packages through typed extension points instead of changing core.                              |
 
-## Start here
+## Install
 
-Start a new Laravel project with the [starter kit](docs/getting-started/install.md#new-project-from-the-starter-kit):
+Add Capell to a Laravel 13 application:
+
+```bash
+composer require capell-app/capell
+php artisan capell:install
+```
+
+The install asks for the site name, the site type and your email, then sets up everything else. It ends with the site link and a sign-in link. It needs PHP 8.4+ and a database Laravel can reach. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install.md#existing-laravel-applications).
+
+### Starting a new project
+
+The [starter kit](docs/getting-started/install.md#new-project-from-the-starter-kit) is a new Laravel application with Capell already installed:
 
 ```bash
 laravel new my-studio --using=capell-app/starter-kit
@@ -57,9 +68,7 @@ cd my-studio
 php artisan serve
 ```
 
-This path needs PHP 8.4+, Composer, SQLite and the Laravel installer. It includes Core, Admin and Frontend, with no Node build or queue worker. Follow the [starter kit sign-in instructions](docs/getting-started/install.md#new-project-from-the-starter-kit) for the local administrator password.
-
-Adding Capell to an existing application? Follow [Existing Laravel applications](docs/getting-started/install.md#existing-laravel-applications), starting with `composer require capell-app/core` and `php artisan capell:install --plan`. Review routes, authentication and backups before applying the install.
+It needs PHP 8.4+, Composer, SQLite and the Laravel installer, with no Node build or queue worker. Follow the [starter kit sign-in instructions](docs/getting-started/install.md#new-project-from-the-starter-kit) for the local administrator password.
 
 [Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
 
@@ -156,7 +165,7 @@ Read these before production:
 | Composer | 2.7+                                                          |
 | Runtime  | PHP-FPM or Laravel Octane (Swoole, RoadRunner, or FrankenPHP) |
 
-Required PHP extensions and writable paths are listed in the [Install guide](docs/getting-started/install.md). The shipped product line is 1.x; use the latest compatible tag rather than a branch name in customer applications. The `capell-app/capell` package is the version-aligned aggregate of Core, Admin, Frontend and Marketplace. Install with `composer require capell-app/core`, then run `php artisan capell:install`.
+Required PHP extensions and writable paths are listed in the [Install guide](docs/getting-started/install.md). The shipped product line is 1.x; use the latest compatible tag rather than a branch name in customer applications. The `capell-app/capell` package is the version-aligned aggregate of Core, Admin, Frontend and Marketplace, and the one package to require.
 
 For the shipped 1.x line, each minor receives security fixes for at least 24 months from its release date. The latest 1.x minor remains supported while 1.x is current and for at least 12 months after the next major release; the 24-month minimum still applies. See the [support window and LTS policy](docs/operations/support-policy.md) and [security policy](SECURITY.md) for the exact contract.
 

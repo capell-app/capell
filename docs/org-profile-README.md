@@ -41,19 +41,19 @@ It covers what you expect from a CMS: pages, media, menus, previews, multilingua
 
 [capell.app](https://capell.app) · [Documentation](https://docs.capell.app) · [Live demo](https://capell.app/demo) · [Install instructions](https://github.com/capell-app/capell/blob/main/docs/getting-started/install.md) · [Roadmap](https://capell.app/roadmap) · [X](https://x.com/capell_app)
 
-## Start here
+## Install
 
-Start a new project from the starter kit:
+Add Capell to a Laravel 13 application:
+
+```bash
+composer require capell-app/capell
+php artisan capell:install
+```
+
+Starting a new project? The starter kit is a Laravel application with Capell already installed:
 
 ```bash
 laravel new my-studio --using=capell-app/starter-kit
-```
-
-Or install Capell into an existing Laravel application:
-
-```bash
-composer require capell-app/core
-php artisan capell:install
 ```
 
 See the [main repository](https://github.com/capell-app/capell) for the full README, getting-started pages, and contribution guide.

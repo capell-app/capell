@@ -361,12 +361,22 @@ it('defines the MIT root package as the aggregate of the public foundation', fun
         );
 });
 
+it('tells Composer that the retired web installer cannot be installed beside Capell', function (): void {
+    $root = dirname(__DIR__, 2);
+
+    foreach (['composer.json', 'packages/core/composer.json'] as $manifestPath) {
+        $manifest = json_decode(file_get_contents($root . '/' . $manifestPath), true, 512, JSON_THROW_ON_ERROR);
+
+        expect($manifest['conflict'] ?? [])->toHaveKey('capell-app/installer', '*');
+    }
+});
+
 it('documents the verified dual installation paths without exposing a real credential', function (): void {
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');
     $installGuide = file_get_contents($root . '/docs/getting-started/install.md');
 
-    expect($readme)->toContain('composer require capell-app/core')
+    expect($readme)->toContain("composer require capell-app/capell\nphp artisan capell:install\n")
         ->toContain('short-lived credential')
         ->toContain('docs/getting-started/install.md#paid-package-access')
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/')
@@ -377,6 +387,19 @@ it('documents the verified dual installation paths without exposing a real crede
         ->toContain('stored only as a hash by Capell')
         ->toContain('keep that file out of source control')
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/');
+});
+
+it('puts composer require and capell:install first in the README, with the starter kit second', function (): void {
+    $readme = file_get_contents(dirname(__DIR__, 2) . '/README.md');
+
+    $install = strpos($readme, "## Install\n");
+    $require = strpos($readme, 'composer require capell-app/capell');
+    $starterKit = strpos($readme, '### Starting a new project');
+
+    expect($install)->toBeInt()
+        ->and($require)->toBeGreaterThan($install)
+        ->and($starterKit)->toBeGreaterThan($require)
+        ->and(strpos($readme, '--using=capell-app/starter-kit'))->toBeGreaterThan($starterKit);
 });
 
 it('documents one public distribution and commercial licensing story', function (): void {
