@@ -56,7 +56,7 @@ final class BuildActionSearchEntriesAction
         }
 
         $users = $this->resource(ResourceEnum::User);
-        if ($users !== null && $actor instanceof Authenticatable && InviteUserAction::grantablePresets($actor) !== []) {
+        if ($users !== null && $actor instanceof Authenticatable && InviteUserAction::hasGrantablePreset($actor)) {
             $entries[] = new AdminSearchEntryData(
                 label: (string) __('capell-admin::invitations.action.label'),
                 url: $users::getUrl('index', ['action' => 'inviteUser']),

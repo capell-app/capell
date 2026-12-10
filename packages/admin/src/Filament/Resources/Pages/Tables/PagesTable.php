@@ -201,7 +201,8 @@ class PagesTable implements TableConfigurator
                     name: 'site',
                     titleAttribute: 'name',
                     modifyQueryUsing: self::applySiteFilterQuery(...),
-                ),
+                )
+                ->hidden(self::hasOneSite(...)),
 
             SelectFilter::make('blueprint_id')
                 ->label(__('capell-admin::form.page_type'))
@@ -230,7 +231,8 @@ class PagesTable implements TableConfigurator
                         ->getSearchResultsUsing(self::getLanguageSearchResults(...)),
                 ])
                 ->query(self::applyFilterQuery(...))
-                ->indicateUsing(self::indicateFilter(...)),
+                ->indicateUsing(self::indicateFilter(...))
+                ->hidden(self::hasOneLanguagePerSite(...)),
 
             SelectFilter::make('missing_translation')
                 ->label(__('capell-admin::filter.missing_translation'))
@@ -238,7 +240,8 @@ class PagesTable implements TableConfigurator
                 ->options(self::getLanguageOptions(...))
                 ->getSearchResultsUsing(self::getLanguageSearchResults(...))
                 ->query(self::applyMissingTranslationFilterQuery(...))
-                ->indicateUsing(self::indicateMissingTranslationFilter(...)),
+                ->indicateUsing(self::indicateMissingTranslationFilter(...))
+                ->hidden(self::hasOneLanguagePerSite(...)),
 
             DateFilter::make('visible_from')
                 ->label(__('capell-admin::form.publish_date')),
@@ -319,7 +322,8 @@ class PagesTable implements TableConfigurator
                 ->searchable(query: self::applyUrlSearch(...))
                 ->getStateUsing(self::getUrlColumnState(...))
                 ->toggleable(isToggledHiddenByDefault: true),
-            LanguagesColumn::make('translations.language'),
+            LanguagesColumn::make('translations.language')
+                ->hidden(self::hasOneLanguagePerSite(...)),
             TextColumn::make('layout.name')
                 ->label(__('capell-admin::table.layout'))
                 ->sortable()
@@ -881,6 +885,18 @@ class PagesTable implements TableConfigurator
         return $record->layout instanceof Layout && auth()->user()?->can('update', $record->layout) === true
             ? AdminSurfaceLookup::resource(ResourceEnum::Layout)::getUrl('edit', ['record' => $record->layout])
             : null;
+    }
+
+    /** Site choices stay hidden until there is a second site. */
+    protected static function hasOneSite(): bool
+    {
+        return SiteLoader::getTotalSites() <= 1;
+    }
+
+    /** Language choices stay hidden until a site has a second language. */
+    protected static function hasOneLanguagePerSite(): bool
+    {
+        return ! SiteAccess::current()->query(Site::class)->has('languages', '>', 1)->exists();
     }
 
     protected static function shouldHideSiteColumn(HasTable $livewire): bool

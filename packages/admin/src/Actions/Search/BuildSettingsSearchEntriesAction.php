@@ -9,6 +9,7 @@ use Capell\Admin\Data\Search\AdminSearchEntryData;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Filament\Facades\Filament;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
 /**
  * Lists the settings the person can open, for the admin search box: each tab of the
@@ -41,14 +42,25 @@ final class BuildSettingsSearchEntriesAction
             }
         }
 
-        foreach (BuildSettingsHubAction::run() as $group) {
-            foreach ($group->entries as $entry) {
-                $entries[] = new AdminSearchEntryData(
-                    label: $entry->label,
-                    url: $entry->url,
-                    description: $entry->description,
-                    keywords: [$settingsWord],
-                );
+        // One page at a time, so a package settings page that fails drops out instead of breaking the search box.
+        foreach ($panel->getPages() as $pageClass) {
+            try {
+                $groups = BuildSettingsHubAction::run([$pageClass]);
+            } catch (Throwable $exception) {
+                report($exception);
+
+                continue;
+            }
+
+            foreach ($groups as $group) {
+                foreach ($group->entries as $entry) {
+                    $entries[] = new AdminSearchEntryData(
+                        label: $entry->label,
+                        url: $entry->url,
+                        description: $entry->description,
+                        keywords: [$settingsWord],
+                    );
+                }
             }
         }
 

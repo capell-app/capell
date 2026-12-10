@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\GlobalSearch\CapellGlobalSearchProvider;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
@@ -11,6 +12,7 @@ use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Tests\Fixtures\Autoload\ThrowingPackageSettingsPage;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -22,6 +24,7 @@ use Filament\Livewire\GlobalSearch;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class)
     ->group('global-search');
@@ -355,4 +358,26 @@ it('shows settings and actions in the search box', function (): void {
         ->set('search', 'new page')
         ->assertSee('Actions')
         ->assertSee('New page');
+});
+
+it('never writes while searching, even when the invitation roles do not exist yet', function (): void {
+    // Catches: looking up who may be invited creating the default roles on every keystroke.
+    $roleClass = resolve(PermissionRegistrar::class)->getRoleClass();
+    $presetRoles = array_map(fn (RolePreset $preset): string => $preset->roleName(), RolePreset::cases());
+    $roleClass::query()->whereIn('name', $presetRoles)->delete();
+
+    expect(adminSearchGroup('invite', 'Actions'))->toHaveKey('Invite someone')
+        ->and($roleClass::query()->whereIn('name', $presetRoles)->count())->toBe(0);
+});
+
+it('drops a package settings page that fails instead of breaking the search box', function (): void {
+    // Catches: one broken package settings page emptying the Settings group or failing the search box.
+    expectPresent(Filament::getCurrentPanel())->pages([ThrowingPackageSettingsPage::class]);
+
+    expect(adminSearchGroup('general', 'Settings'))->toHaveKey('General');
+
+    Livewire::test(GlobalSearch::class)
+        ->set('search', 'general')
+        ->assertOk()
+        ->assertSee('General');
 });
