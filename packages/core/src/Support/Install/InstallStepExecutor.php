@@ -684,7 +684,7 @@ final class InstallStepExecutor
         // Last, after every package has seeded its pages: only a site a first install made is offered guided setup.
         // A demo install is built content, not a blank site, so it is never offered setup.
         if ($state->inputData->initialInstallation && ! $state->inputData->demoContent) {
-            MarkFreshInstallSitesAction::run($state->inputData->guidedSetupTrack);
+            MarkFreshInstallSitesAction::run();
         }
 
         $state->reporter->report('✓ Installation complete!');

@@ -286,10 +286,10 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
     #[Override]
     public static function getRelations(): array
     {
-        // Version history opens in a drawer from the publish panel, web
-        // addresses live in the SEO settings tab, the activity log has its own
-        // admin screen, and Sub-pages is a section below the page's content, so
-        // the editor lists only managers extensions add.
+        // Versions and activity share the History drawer opened from the
+        // publish panel, web addresses live in the SEO settings tab, and
+        // Sub-pages is a section below the page's content, so the editor
+        // lists only managers extensions add.
         return [];
     }
 

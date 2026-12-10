@@ -58,8 +58,6 @@ final class InstallPackageSetComposer
     public function shouldIncludeDemoPackagesAfterSelection(
         bool $interactive,
         mixed $packagesOption,
-        mixed $packageModeOption,
-        bool $allPackages,
         bool $useFreshDemoPackageDefaults,
     ): bool {
         if (! $interactive) {
@@ -67,14 +65,6 @@ final class InstallPackageSetComposer
         }
 
         if ($packagesOption !== null) {
-            return true;
-        }
-
-        if ($packageModeOption !== null) {
-            return true;
-        }
-
-        if ($allPackages) {
             return true;
         }
 
@@ -87,13 +77,11 @@ final class InstallPackageSetComposer
      */
     public function installTimePackageNames(
         array $selectedPackageNames,
-        mixed $packageMode,
-        bool $allPackages,
-        bool $useFreshDemoPackageDefaults,
+        bool $installAllPackages,
     ): array {
         $packageNames = collect($selectedPackageNames);
 
-        if ($packageMode === 'all' || $allPackages || $useFreshDemoPackageDefaults) {
+        if ($installAllPackages) {
             $packageNames = $packageNames->merge(TrustedCorePackages::defaultInstallSelectionNames());
         }
 
