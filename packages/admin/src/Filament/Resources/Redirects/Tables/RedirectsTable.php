@@ -82,9 +82,7 @@ class RedirectsTable implements TableConfigurator
                     ->authorizeIndividualRecords('restore'),
                 ForceDeleteBulkAction::make(),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_redirects'))
-            ->emptyStateDescription(__('capell-admin::generic.no_redirects_description'))
-            ->emptyStateIcon('heroicon-o-arrow-path');
+            ->emptyStateHeading(__('capell-admin::generic.no_redirects'));
     }
 
     /** @return array<int, mixed> */

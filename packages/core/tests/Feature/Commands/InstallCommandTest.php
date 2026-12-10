@@ -25,6 +25,7 @@ use Capell\Core\Support\Install\DeveloperToolingInstallationState;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
@@ -83,7 +84,7 @@ function setupInstallTest(array $packageNames = ['test'], bool $foundationThemeA
 {
     Storage::fake();
     // Tests drive the plain package checklist unless they configure install suites themselves.
-    config(['capell.install.recommendations' => []]);
+    useInstallSiteTypes([]);
     bindInstallCommandHermeticProcessFactory();
     CapellCore::clearPackages();
     bindDeveloperToolingInstallationState(false);
@@ -1031,7 +1032,7 @@ it('describes each package in the checklist so newcomers can see what they add',
 
 function configureInstallSuiteForTest(bool $demo = false): void
 {
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'site' => [
             'label' => 'Test site',
             'description' => 'A site for testing.',
@@ -1044,7 +1045,7 @@ function configureInstallSuiteForTest(bool $demo = false): void
             'theme' => 'default',
             'demo' => $demo,
         ],
-    ]]);
+    ]);
 
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
         'capell-app/form-builder' => new PackageData(name: 'capell-app/form-builder', type: PackageTypeEnum::Plugin, isPaid: false),
@@ -2752,6 +2753,91 @@ it('asks only the site name, site type and email on the default path, then ends 
         ->and($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
+it('asks only the site name, the site type and the email, and installs the theme the site type starts from', function (): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/theme-business', 'capell-app/theme-knowledge'], foundationThemeAvailable: true);
+    foreach (['business', 'knowledge'] as $theme) {
+        CapellCore::getPackage('capell-app/theme-' . $theme)->type = PackageTypeEnum::Theme;
+        CapellCore::getPackage('capell-app/theme-' . $theme)->themeKey = $theme;
+    }
+
+    useInstallSiteTypes([
+        'marketing' => ['label' => 'Brochure', 'description' => 'A brochure site.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'business', 'demo' => true, 'order' => 10],
+        'docs' => ['label' => 'Help centre', 'description' => 'A help centre.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'knowledge', 'demo' => true, 'order' => 20],
+    ]);
+    config()->set('app.url', 'https://hartley.test');
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    bindInstallCommandSignInLink();
+
+    artisanCommand('capell:install')
+        ->expectsQuestion('What is the site called?', 'Hartley Help')
+        ->expectsQuestion('What are you building?', 'docs')
+        ->expectsQuestion('Email', 'ben@example.test')
+        ->expectsConfirmation('Install Capell with these settings?', 'yes')
+        ->assertSuccessful();
+
+    // Business is also installed, so a theme question would have had two answers to offer.
+    expect($fake->capturedInput->siteName)->toBe('Hartley Help')
+        ->and($fake->capturedInput->selectedThemeKey)->toBe('knowledge');
+});
+
+/** The site type names a theme the catalogue sells; the catalogue also lists free Foundation. */
+function useSiteTypeWithPaidTheme(): void
+{
+    useInstallSiteTypes([
+        'marketing' => ['label' => 'Brochure', 'description' => 'A brochure site.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'business', 'demo' => false, 'order' => 10],
+    ]);
+    GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
+        'capell-app/theme-foundation' => new PackageData(name: 'capell-app/theme-foundation', type: PackageTypeEnum::Theme, themeKey: 'default', isPaid: false, declaredRoles: [PackageRole::DefaultTheme]),
+        'capell-app/theme-business' => new PackageData(name: 'capell-app/theme-business', type: PackageTypeEnum::Theme, themeKey: 'business', isPaid: true, installState: 'purchase_required'),
+    ]));
+}
+
+it('starts an unattended install from a free theme when the site type names one the catalogue sells', function (array $arguments): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend']);
+    useSiteTypeWithPaidTheme();
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandSignInLink();
+
+    artisanCommand('capell:install', [
+        '--url' => 'https://hartley.test',
+        '--no-interaction' => true,
+        ...$arguments,
+    ])->assertSuccessful();
+
+    expect($fake->capturedInput->selectedThemeKey)->toBe('default')
+        ->and($fake->capturedInput->extraPackages)->not->toContain('capell-app/theme-business');
+})->with([
+    'named site type' => [['--preset' => 'marketing', '--admin-email' => 'owner@example.test']],
+    'email only, which takes the default site type' => [['--admin-email' => 'owner@example.test']],
+]);
+
+it("installs the theme named with --theme instead of the site type's theme", function (): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/theme-business', 'capell-app/theme-knowledge'], foundationThemeAvailable: true);
+    foreach (['business', 'knowledge'] as $theme) {
+        CapellCore::getPackage('capell-app/theme-' . $theme)->type = PackageTypeEnum::Theme;
+        CapellCore::getPackage('capell-app/theme-' . $theme)->themeKey = $theme;
+    }
+
+    useInstallSiteTypes([
+        'marketing' => ['label' => 'Brochure', 'description' => 'A brochure site.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'business', 'demo' => true, 'order' => 10],
+        'docs' => ['label' => 'Help centre', 'description' => 'A help centre.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'knowledge', 'demo' => true, 'order' => 20],
+    ]);
+    config()->set('app.url', 'https://hartley.test');
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    bindInstallCommandSignInLink();
+
+    artisanCommand('capell:install', ['--theme' => 'business', '--site-name' => 'Hartley Help'])
+        ->expectsQuestion('What are you building?', 'docs')
+        ->expectsQuestion('Email', 'ben@example.test')
+        ->expectsConfirmation('Install Capell with these settings?', 'yes')
+        ->assertSuccessful();
+
+    // The help centre starts from Knowledge; --theme wins.
+    expect($fake->capturedInput->selectedThemeKey)->toBe('business');
+});
+
 it('asks only for the email on a fresh application where this run adds Admin, and issues the link afterwards', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     configureInstallSuiteForTest(demo: true);
@@ -2791,7 +2877,7 @@ it('accepts --admin-email alone on a fresh application where this run adds Admin
 it('starts an unattended --admin-email install from the default site type so this run adds Admin and ends with a link', function (): void {
     setupInstallTest(['capell-app/core'], foundationThemeAvailable: true);
     configureInstallSuiteForTest(demo: true);
-    config(['capell.install.recommendations' => ['marketing' => config('capell.install.recommendations.site')]]);
+    useInstallSiteTypes(['marketing' => resolve(InstallSiteTypes::class)->siteTypes()['site']]);
     $fake = bindFakeRunInstallAction();
     $signIn = bindInstallCommandSignInLink();
 
@@ -2902,8 +2988,8 @@ it('asks for the site address only when APP_URL is not a usable address', functi
     $existing = createTestUser();
 
     artisanCommand('capell:install', ['--admin-email' => $existing->email, '--site-name' => 'Hartley Dental'])
-        ->expectsQuestion('What are you building?', 'site')
         ->expectsQuestion("What is the site's address?", 'https://hartley.test')
+        ->expectsQuestion('What are you building?', 'site')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->assertSuccessful();
 
@@ -2913,7 +2999,9 @@ it('asks for the site address only when APP_URL is not a usable address', functi
 it('asks only for an email and generates the password even when this install adds no Admin', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
     configureInstallSuiteForTest(demo: false);
-    config()->set('capell.install.recommendations.site.packages', ['capell-app/frontend']);
+    $siteTypes = resolve(InstallSiteTypes::class)->siteTypes();
+    $siteTypes['site']['packages'] = ['capell-app/frontend'];
+    useInstallSiteTypes($siteTypes);
     config()->set('app.url', 'https://hartley.test');
 
     $fake = bindFakeRunInstallAction();
@@ -2977,7 +3065,7 @@ it('rejects the removed package selection options', function (string $option, mi
 
 function configureInstallPresetsForTest(): void
 {
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'site' => [
             'label' => 'Test site',
             'description' => 'A site for testing.',
@@ -2996,7 +3084,7 @@ function configureInstallPresetsForTest(): void
             'demo' => true,
             'order' => 20,
         ],
-    ]]);
+    ]);
 
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
         'capell-app/form-builder' => new PackageData(name: 'capell-app/form-builder', type: PackageTypeEnum::Plugin, isPaid: false),

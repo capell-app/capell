@@ -22,7 +22,6 @@ return [
     'list_subheading' => 'Review admin changes, open affected resources, and revert supported field changes when needed.',
     'more_nested_changes' => ':count more change|:count more changes',
     'no_activities' => 'No changes yet',
-    'no_activities_description' => 'Admin changes will appear here once the activity log has captured them.',
     'no_change_details' => 'This entry can still confirm who changed what resource and when, but it cannot be used for a field-level revert.',
     'no_field_changes' => 'No field-level changes were recorded for this activity log entry.',
     'open_resource' => 'Open resource',

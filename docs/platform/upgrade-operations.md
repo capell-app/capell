@@ -55,7 +55,7 @@ Capell is not trying to run Composer from a browser. Composer package updates st
 2. Capell checks whether the server can safely run a background job.
 3. If ready, Capell creates a queued operation.
 4. If not ready, Capell creates a manual-required operation and shows the exact command.
-5. The operation timeline records readiness, queue, migration, step, legacy package command, version ledger, cache clear, success, and failure events.
+5. The operation timeline records readiness, queue, migration, step, upgrade task, legacy package command, version ledger, cache clear, success, and failure events.
 
 That gives non-technical stakeholders confidence that upgrades are not a black box, while developers keep control over the actual server-side execution.
 
@@ -91,7 +91,7 @@ Admin execution uses `QueueCapellUpgradeAction`, which returns structured queue 
 
 `RunCapellUpgradeJob` accepts an upgrade run id. It atomically claims queued runs, records timeline events through the database reporter, calls `RunCapellUpgradeAction`, and marks terminal success or failure from both `handle()` and `failed()`.
 
-`RunCapellUpgradeAction` remains the pipeline owner. It still handles the database-backed coordination lock, version audit, migrations, tagged upgrade steps, legacy per-package commands, version snapshots, and cache clearing. Installations upgrading from a version before the lock table existed use the configured cache lock for that one migration boundary. The reporter boundary lets the same pipeline write console output, durable database events, or both.
+`RunCapellUpgradeAction` remains the pipeline owner. It still handles the database-backed coordination lock, version audit, migrations, tagged upgrade steps, repeated upgrade tasks, legacy per-package commands, version snapshots, and cache clearing. Installations upgrading from a version before the lock table existed use the configured cache lock for that one migration boundary. The reporter boundary lets the same pipeline write console output, durable database events, or both.
 
 The activity-log compatibility migration uses Laravel's `Migration::shouldRun()` to defer adding `attribute_changes` while the configured activity table is absent. Laravel leaves that migration pending rather than recording a no-op as completed. Normal installation publishes the vendor create migration first; if a host publishes it later with a newer timestamp, run `php artisan migrate` again after the table is created. The column addition is idempotent, supports host-owned Eloquent activity models implementing Spatie's activity contract, and retains audit values on rollback.
 

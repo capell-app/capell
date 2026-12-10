@@ -17,7 +17,7 @@ Admin extends these Capell surfaces:
 
 ## Recovery and setup controls
 
-Recently Deleted searches and pages through permitted deleted Pages and Media. Counts exclude inaccessible records. Resource links open the existing deleted-only filter; restore and permanent-delete policies still apply.
+Recently Deleted searches and pages through permitted deleted Pages, Media and Layouts. Layouts are listed only to people who can see layouts, and restoring one brings back its containers as they were when it was deleted. Counts exclude inaccessible records. Resource links open the existing deleted-only filter; restore and permanent-delete policies still apply. The sidebar link shows to anyone given the Recently deleted page. Blueprints and Sites are not listed; Sites restore from the Sites list.
 
 Settings preserve saved dashboard visibility, including an intentionally empty main dashboard. **Restore recommended main dashboard layout** resets the main layout in the form; Save applies it without resetting Extensions. Explicit install/setup repair remains available for legacy configuration.
 

@@ -67,10 +67,4 @@ class ChildrenRelationManager extends AbstractPagesRelationManager
     {
         return __('capell-admin::generic.no_child_pages');
     }
-
-    #[Override]
-    protected function getEmptyStateDescription(): string
-    {
-        return __('capell-admin::generic.no_child_pages_description');
-    }
 }

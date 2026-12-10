@@ -22,6 +22,7 @@ trait HasMigrations
             '2026_11_26_000001_create_admin_login_link_tokens_table',
             '2026_12_08_000001_create_capell_admin_user_preferences_table',
             '2026_12_09_000001_create_capell_admin_report_findings_table',
+            '2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted',
         ]);
     }
 

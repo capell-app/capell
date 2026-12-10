@@ -53,7 +53,6 @@ final class SuggestedRedirectsTable extends Component implements HasActions, Has
             ->records(fn (): array => $this->records())
             ->paginated(false)
             ->emptyStateHeading(__('capell-admin::redirect_suggestions.empty_heading'))
-            ->emptyStateDescription(__('capell-admin::redirect_suggestions.empty_description'))
             ->checkIfRecordIsSelectableUsing(static fn (array $record): bool => $record['target_url'] !== null)
             ->columns([
                 TextColumn::make('url')->label(__('capell-admin::redirect_suggestions.missing_address'))->wrap(),

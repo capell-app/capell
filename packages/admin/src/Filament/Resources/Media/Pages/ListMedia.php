@@ -30,10 +30,14 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -50,6 +54,13 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
     #[Locked]
     public ?string $uploadBatchId = null;
 
+    /** The site picked in the admin header when the page opened; null while viewing all sites. */
+    #[Locked]
+    public ?int $currentSiteId = null;
+
+    /** @var array<int, TemporaryUploadedFile> Files dropped onto the page, uploaded to the current site at once. */
+    public array $droppedFiles = [];
+
     private ?string $submissionBatchId = null;
 
     /** @return class-string<MediaResource> */
@@ -60,6 +71,82 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
         $resource = AdminSurfaceLookup::resource(ResourceEnum::Media);
 
         return $resource;
+    }
+
+    #[Override]
+    public function mount(): void
+    {
+        parent::mount();
+
+        $this->currentSiteId = $this->resolveCurrentSiteId();
+    }
+
+    public function canDropUpload(): bool
+    {
+        return $this->currentSiteId !== null && static::getResource()::canCreate();
+    }
+
+    public function currentSiteName(): ?string
+    {
+        return $this->currentSite()?->name;
+    }
+
+    /** Files dropped anywhere on the page go straight to the current site, without the upload window. */
+    public function uploadDroppedFiles(): void
+    {
+        abort_unless(static::getResource()::canCreate(), 403);
+        $site = $this->currentSite();
+        abort_unless($site instanceof Site, 403);
+
+        $this->validate([
+            'droppedFiles' => ['required', 'array', 'max:50'],
+            'droppedFiles.*' => ['file'],
+        ]);
+
+        $files = array_values(array_filter($this->droppedFiles, fn (mixed $file): bool => $file instanceof TemporaryUploadedFile));
+        $this->droppedFiles = [];
+        $uploader = UploadSiteMediaAction::make();
+
+        try {
+            $batch = $uploader->prepareFormSubmission($site, $files);
+        } catch (ValidationException $validationException) {
+            Notification::make()
+                ->title(__('capell-admin::media.upload_drop_failed'))
+                ->body(collect($validationException->errors())->flatten()->first())
+                ->danger()
+                ->send();
+
+            return;
+        }
+
+        $this->uploadBatchId = $batch->id;
+
+        foreach ($files as $file) {
+            try {
+                $uploader->storeTemporaryUpload($batch->id, $file);
+            } catch (Throwable $throwable) {
+                // The batch records the failed file; the retry below reports it with the rest.
+                report($throwable);
+            }
+        }
+
+        $this->retryUploadFiles();
+    }
+
+    #[Override]
+    public function content(Schema $schema): Schema
+    {
+        /** @var view-string $dropView */
+        $dropView = 'capell-admin::filament.resources.media.drop-upload';
+
+        return $schema
+            ->components([
+                View::make($dropView)->visible(fn (): bool => $this->canDropUpload()),
+                $this->getTabsContentComponent(),
+                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
+                EmbeddedTable::make(),
+                RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
+            ]);
     }
 
     #[Override]
@@ -145,11 +232,13 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                                         $fail(__('capell-admin::media.external_video_invalid'));
                                     }
                                 }),
+                            // Uploads go to the site picked in the header; the field only appears while viewing all sites.
                             Select::make('site_id')
                                 ->label(__('capell-admin::media.upload_site'))
                                 ->helperText(__('capell-admin::media.upload_site_helper'))
                                 ->options(fn (): array => $this->siteOptions())
-                                ->required()
+                                ->hidden(fn (): bool => $this->currentSiteId !== null)
+                                ->required(fn (): bool => $this->currentSiteId === null)
                                 ->searchable()
                                 ->preload(),
                         ]),
@@ -320,9 +409,11 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
     /** @param array<string, mixed> $data */
     private function uploadSite(array $data): Site
     {
+        $siteId = (int) ($data['site_id'] ?? 0) ?: (int) $this->currentSiteId;
+
         /** @var Site|null $site */
         $site = SiteAccess::current()->query(Site::class)
-            ->whereKey((int) ($data['site_id'] ?? 0))
+            ->whereKey($siteId)
             ->first();
 
         if (! $site instanceof Site) {
@@ -332,6 +423,33 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
         }
 
         return $site;
+    }
+
+    private function currentSite(): ?Site
+    {
+        if ($this->currentSiteId === null) {
+            return null;
+        }
+
+        /** @var Site|null $site */
+        $site = SiteAccess::current()->query(Site::class)->whereKey($this->currentSiteId)->first();
+
+        return $site;
+    }
+
+    /** The header's site choice, or the only site the person can reach; null means all sites are in view. */
+    private function resolveCurrentSiteId(): ?int
+    {
+        $sites = SiteAccess::current()->query(Site::class);
+        $requested = request()->integer('site') ?: (int) session('capell.current_site_id', 0);
+
+        if ($requested > 0 && (clone $sites)->whereKey($requested)->exists()) {
+            return $requested;
+        }
+
+        $reachable = (clone $sites)->limit(2)->pluck('id');
+
+        return $reachable->count() === 1 ? (int) $reachable->first() : null;
     }
 
     /** @param array<string, list<string>> $messages */

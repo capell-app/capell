@@ -19,6 +19,7 @@ use Filament\Resources\Resource;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Database\Query\Expression;
 use Override;
 use UnitEnum;
 
@@ -64,14 +65,20 @@ class LanguageResource extends Resource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
+        $siteIdColumn = TableName::resolve('sites') . '.id';
+        $distinctSiteId = 'distinct ' . (new Language)->getConnection()->getQueryGrammar()->wrap($siteIdColumn);
+
+        // Table names come from configuration, never from input.
+        /** @var literal-string&non-falsy-string $distinctSiteId */
         return parent::getEloquentQuery()
             ->with([
                 'creator',
                 'editor',
             ])
-            ->withCount([
-                'sites' => fn (Builder $query): Builder => SiteAccess::current()->scope($query, TableName::resolve('sites') . '.id'),
-            ])
+            // A site reaches a language through each of its domains, so count distinct sites rather than domains.
+            ->withAggregate([
+                'sites as sites_count' => fn (Builder $query): Builder => SiteAccess::current()->scope($query, $siteIdColumn),
+            ], new Expression($distinctSiteId), 'count')
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
             ]);

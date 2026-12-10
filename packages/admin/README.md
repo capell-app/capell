@@ -45,7 +45,7 @@ php artisan capell:admin-setup
 The full foundation installer may call Admin setup for you. On existing apps, use:
 
 ```bash
-php artisan capell:admin-upgrade
+php artisan capell:upgrade
 php artisan capell:admin-clear-cache
 ```
 
@@ -59,7 +59,7 @@ The admin entrypoint is controlled by `CAPELL_ADMIN_PATH`; `CAPELL_ADMIN_DOMAIN`
 - Routes: `routes/web.php`
 - Main resources: `ActivityResource`, `BlueprintResource`, `LanguageResource`, `LayoutResource`, `MediaResource`, `PageResource`, `PageUrlResource`, `RedirectResource`, `SiteResource`, `ThemeResource`, `UserResource`
 - Main pages: `ExtensionsPage`, `SettingsPage`, `SiteHealthPage`, `SitemapPage`, `UpgradePage`
-- Main commands: `capell:admin-install`, `capell:admin-setup`, `capell:admin-upgrade`, `capell:admin-clear-cache`, `capell:admin-cache-widgets`, `capell:admin-cache-configurators`
+- Main commands: `capell:admin-install`, `capell:admin-setup`, `capell:admin-clear-cache`, `capell:admin-cache-widgets`, `capell:admin-cache-configurators`
 
 `ActivityResource` includes a detail view that expands nested JSON changes into readable before-and-after rows for audit review.
 

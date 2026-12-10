@@ -2,11 +2,18 @@
 
 This is the first getting-started page: **install**, [first page](create-your-first-page.md), [your theme](your-theme.md), [a widget](add-a-widget.md), [go live](go-live.md).
 
-Start a new project with the starter kit or add the free Capell 1.x CMS packages to an existing Laravel application with the Capell Installer. The installer selects the public packages, runs their lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
+Install Capell into a Laravel application with two commands:
+
+```bash
+composer require capell-app/capell
+php artisan capell:install
+```
+
+`capell-app/capell` brings the free Capell 1.x CMS packages: Core, Admin, Frontend, Installer and Marketplace. `capell:install` asks for the site name, the site type and your email, runs the packages' lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
 
 [![Capell guided installer showing environment and package checks](../images/generated/package-surfaces/install-guide-page.png)](../images/generated/package-surfaces/install-guide-page.png)
 
-Starting a new project? Use the [starter kit](#new-project-from-the-starter-kit). For a throwaway look around, [try the demo](#try-the-demo). For an existing application, start at [Existing Laravel applications](#existing-laravel-applications).
+For a step-by-step install on a new Laravel application, follow [Fresh Laravel application](#fresh-laravel-application). For an application you already run, start at [Existing Laravel applications](#existing-laravel-applications). Starting a new project from scratch? The [starter kit](#new-project-from-the-starter-kit) is a Laravel application with Capell already installed. For a throwaway look around, [try the demo](#try-the-demo).
 
 Working locally? Start with [Mac and Windows local development](local-development.md) for Docker setup and links to the container recipe.
 
@@ -37,7 +44,7 @@ touch database/database.sqlite
 Set `APP_URL=http://localhost:8000`, `DB_CONNECTION=sqlite` and `QUEUE_CONNECTION=sync` in `.env`, then:
 
 ```bash
-composer require capell-app/installer
+composer require capell-app/capell
 php artisan capell:install
 php artisan serve
 ```
@@ -104,7 +111,7 @@ The free Capell CMS packages are MIT-licensed. Capell Core, Admin, Frontend, Ins
 Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access. A customer organisation uses those credentials to install its protected packages.
 
 ```bash
-composer require capell-app/installer
+composer require capell-app/capell
 ```
 
 #### Paid package access
@@ -133,14 +140,19 @@ Do not run `filament:install --panels` first. The Installer requires and configu
 php artisan capell:install
 ```
 
-The default interactive flow asks these questions, each with a default, in this order:
+The default interactive flow asks three questions:
 
 1. **What is the site called?** Defaults to `APP_NAME`.
-2. **What are you building?** Choose the closest site type. It sets the packages, the starter theme and the free extensions that suit it (Marketing site is the default).
-3. **What is the site's address?** Asked only when `APP_URL` is not a usable address. In the `local` environment it defaults to `http://localhost:8000` (the address `php artisan serve` uses), or to `http://localhost` under Laravel Sail (`LARAVEL_SAIL` is set).
-4. **Which starter theme should be installed?** Asked only when more than one theme is available.
-5. **Email** of the first administrator. An existing account with that address is used as it is. A new account gets a generated password, and the install ends with a one-time sign-in link.
-6. **Install Capell with these settings?** Nothing is installed until you confirm.
+2. **What are you building?** Brochure, Blog, Product or app site, Help centre, or Agency,
+   multi-site. It sets the packages, the free extensions that suit it and the theme: the free
+   Blog theme for a blog, the free Foundation theme for the others. Pass `--theme=<key>` to start
+   from another theme. You can change the theme later in the admin.
+3. **Email.** An existing account with that address is used as it is. Otherwise install creates your account, with a generated password, and ends with a one-time sign-in link. Signing in
+   opens the homepage editor until someone has edited the home page.
+
+The site's address is read from `APP_URL`, or, in the `local` environment only,
+`http://localhost:8000` when `APP_URL` is empty; it is asked only when it is not usable.
+Last, **Install Capell with these settings?** Nothing is installed until you confirm.
 
 Sample content is added only when you pass `--demo`.
 
@@ -161,12 +173,13 @@ Admin, Frontend and the Foundation theme only. Pass `--packages=all` to install 
 catalogue-visible Capell package. Pass `--site-name=...` to answer the site name without a prompt. The browser installer asks
 for the site name as well, defaulting to `APP_NAME`.
 
-To skip the "What are you building?" question, pass `--preset=<name>`. A preset is one of
-the site types the installer offers (`blog`, `marketing`, `docs`, `client` or `headless`,
-plus any you configure under `capell.install.recommendations`). It installs that site type's
-packages, its free recommended extensions and its starter theme, and starts with sample
-content when the site type does. An unknown name stops the install before anything changes
-and lists the valid names. `--packages`, `--theme` and `--demo` still override the preset.
+To skip the "What are you building?" question, pass `--preset=<name>`. A preset is
+one of the five site types the installer offers: `marketing` (Brochure), `blog`, `product`
+(Product or app site), `docs` (Help centre) or `agency` (Agency, multi-site). The list is fixed
+in Capell; it cannot be changed in configuration. It installs that site type's
+packages, its free recommended extensions and its starter theme; add `--demo` for sample
+content. An unknown name stops the install before anything changes and lists the valid names.
+`--packages` and `--theme` still override the preset.
 
 The install leaves the sample pages as drafts. Publish them from the admin when you are
 ready. To build a site from a site spec file, install first, then import the spec, and add
@@ -309,7 +322,7 @@ The code expires within 30 minutes. If it expires before you finish, create a ne
 
 Browser setup preserves existing database data. A destructive refresh is available only through `php artisan capell:install`, which asks before deleting anything (or `--force` for a deliberate disposable CLI install).
 
-After requiring `capell-app/installer`, the temporary `/install` route offers the same guided setup in a browser. Use it when the web process has permission to write the application files that the selected plan changes.
+After requiring `capell-app/capell`, the temporary `/install` route offers the same guided setup in a browser. Use it when the web process has permission to write the application files that the selected plan changes.
 
 After a successful install with Frontend, the completion page offers to remove the default Laravel welcome route if it is still unchanged. Choose it before removing the Installer if Capell should serve the homepage. The route is checked again when you confirm; customised routes are left in place. The web process must be allowed to update `routes/web.php`, `.env` and Laravel caches.
 
@@ -332,7 +345,7 @@ An existing application requires an ownership review before installation:
 5. Run the install plan without changing the application.
 
 ```bash
-composer require capell-app/installer
+composer require capell-app/capell
 php artisan capell:install --plan
 ```
 

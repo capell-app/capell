@@ -120,7 +120,7 @@ return [
     'preset' => [
         'unknown' => 'Unknown install preset ":preset".',
         'valid' => 'Choose one of: :presets. Run capell:install without --preset to be asked instead.',
-        'none_available' => 'No install presets are configured. Run capell:install without --preset to be asked instead.',
+        'none_available' => 'No site types are available. Run capell:install without --preset to be asked instead.',
     ],
     'existing' => [
         'refused' => 'Capell is already installed here. Pass --force to delete all tables and data and install again.',

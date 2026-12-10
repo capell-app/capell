@@ -15,10 +15,15 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Livewire\Attributes\Locked;
 use Override;
 
 final class ActivityHistoryRelationManager extends RelationManager
 {
+    /** Set by the page editor's History drawer, where the versions list above does the restoring. */
+    #[Locked]
+    public bool $inEditorDrawer = false;
+
     protected static string $relationship = 'activities';
 
     protected static string|BackedEnum|null $icon = Heroicon::OutlinedClock;
@@ -32,10 +37,9 @@ final class ActivityHistoryRelationManager extends RelationManager
     #[Override]
     public function table(Table $table): Table
     {
-        return ActivitiesTable::configure($table)
+        return ActivitiesTable::configure($table, forOneRecord: $this->inEditorDrawer)
             ->heading(__('capell-admin::activity.relation_title'))
             ->emptyStateHeading(__('capell-admin::activity.relation_empty_heading'))
-            ->emptyStateDescription(__('capell-admin::activity.relation_empty_description'))
             ->description(__('capell-admin::activity.resource_history_description'))
             ->modifyQueryUsing(fn (Builder $query): Builder => SiteAccess::current()->scope($query)
                 ->with('causer')

@@ -10,6 +10,7 @@ use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Tests\Fixtures\Models\User;
@@ -70,14 +71,14 @@ beforeEach(function (): void {
     Site::query()->delete();
     CapellCore::clearExtensionCache();
     InstallRunState::clearStoppedStep();
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'site' => [
             'label' => 'Hartley site',
             'description' => 'A site for testing.',
             'packages' => ['capell-app/core'],
             'order' => 10,
         ],
-    ]]);
+    ]);
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect());
     // The Composer dry-run needs the network and the host project's lock file.
     app()->instance(ProcessFactoryInterface::class, new class implements ProcessFactoryInterface
@@ -149,9 +150,9 @@ it('prints a resume command that replays the preset when the install stops', fun
 it('names a preselected package the public channel cannot supply instead of skipping it silently', function (): void {
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
-    config(['capell.install.recommendations.site.recommended' => [
-        'capell-app/preview-only-extension' => 'Only in the preview channel.',
-    ]]);
+    $siteTypes = resolve(InstallSiteTypes::class)->siteTypes();
+    $siteTypes['site']['recommended'] = ['capell-app/preview-only-extension' => 'Only in the preview channel.'];
+    useInstallSiteTypes($siteTypes);
 
     [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
 
@@ -165,7 +166,9 @@ it('names a preselected package the public channel cannot supply instead of skip
 it('says nothing about skipped packages when every recommended package is installable', function (): void {
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
-    config(['capell.install.recommendations.site.recommended' => ['capell-app/core' => 'Always available.']]);
+    $siteTypes = resolve(InstallSiteTypes::class)->siteTypes();
+    $siteTypes['site']['recommended'] = ['capell-app/core' => 'Always available.'];
+    useInstallSiteTypes($siteTypes);
 
     [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
 

@@ -429,16 +429,6 @@
         },
         {
             "repo": "current",
-            "file": "packages/admin/src/Filament/Resources/Media/Pages/EditMedia.php",
-            "actions": [
-                "Action"
-            ],
-            "reasons": [
-                "custom action maker"
-            ]
-        },
-        {
-            "repo": "current",
             "file": "packages/admin/src/Filament/Resources/Media/Pages/ListMedia.php",
             "actions": [
                 "Action"
@@ -656,6 +646,12 @@
                 "custom action maker",
                 "custom before()"
             ]
+        },
+        {
+            "repo": "current",
+            "file": "packages/admin/src/Filament/Support/Tables/OneActionEmptyState.php",
+            "actions": ["Action"],
+            "reasons": ["custom action maker"]
         },
         {
             "repo": "current",

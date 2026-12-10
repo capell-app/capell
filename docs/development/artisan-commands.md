@@ -139,7 +139,10 @@ scheduling, retention, restore drills, and the deliberate no-in-place boundary.
 
 ### `capell:make:theme` (`capell:make-theme` is a deprecated alias)
 
-Scaffolds a Capell theme package. Use `--local` for app-owned client themes that
+Creates a Capell theme package and sets it up in the same run: it adds the package
+with Composer, installs it, makes it the live theme for every site, builds its
+assets and runs `capell:theme:doctor`. The first failed step stops the run and
+lists the commands still to do. Use `--local` for app-owned client themes that
 should register runtime views during fresh installs before package install state
 exists.
 
@@ -158,6 +161,7 @@ php artisan capell:make:theme equidynamics \
 | `--path=`    | Parent directory for the package, defaulting to `packages`         |
 | `--extends=` | Parent theme key, defaulting to `default`                          |
 | `--local`    | Generate local runtime registration without installed-state gating |
+| `--scaffold-only` | Create the files and print the setup commands without running them |
 
 ### `capell:theme:doctor`
 
@@ -345,9 +349,10 @@ Makes a theme the live theme for sites. It creates the theme record when the the
 php artisan capell:theme:activate aurora
 php artisan capell:theme:activate aurora --site=2 --site=3
 php artisan capell:theme:activate aurora --all-sites --default
+php artisan capell:theme:activate aurora --default-site
 ```
 
-With one site, `--site` is optional. With more than one, pass `--site` for each site or `--all-sites`. `--default` also makes it the theme new sites start with.
+With one site, `--site` is optional. With more than one, pass `--site` for each site, `--default-site` to switch only the default site, or `--all-sites`; use one of the three, not several. `--default` also makes it the theme new sites start with.
 
 ### `capell:settings:get` and `capell:settings:set`
 
@@ -475,14 +480,13 @@ php artisan capell:admin-publish-resources --resource=PageResource
 
 `capell:admin-publish-resources` is an advanced escape hatch. Most package work should use resources, extenders, configurators, bridges, and settings schemas instead of publishing host resources.
 
-### Admin upgrades
+### Upgrade summary email
 
 ```bash
-php artisan capell:admin-upgrade
 php artisan capell:admin-upgrade-summary-email
 ```
 
-Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`.
+Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`. To upgrade Admin, run `php artisan capell:upgrade`: it refreshes Admin permissions and cached components on every upgrade.
 
 ### `capell:admin-sync-permissions`
 

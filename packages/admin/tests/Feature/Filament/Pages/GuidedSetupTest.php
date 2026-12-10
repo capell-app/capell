@@ -151,7 +151,9 @@ it('tells the person where to carry on after skipping, with a link to the site s
 
     expect($notification)->not->toBeNull()
         ->and($actions->map(fn (Action $action): ?string => $action->getUrl())->all())->toContain(SiteResource::getUrl('edit', ['record' => $site]))
-        ->and($actions->map(fn (Action $action): Htmlable|string|null => $action->getLabel())->all())->toContain(__('capell-admin::dashboard.first_run_task_site_action'));
+        ->and($actions->map(fn (Action $action): Htmlable|string|null => $action->getLabel())->all())->toContain(__('capell-admin::dashboard.first_run_task_site_action'))
+        // Skipping is a finished action, so the message goes away on its own.
+        ->and($notification?->getDuration())->not->toBe('persistent');
 });
 
 it('offers installed page sets, defaults to the install suite and counts the chosen pages', function (): void {
@@ -776,7 +778,7 @@ function tryItFinishDisabled(string $html): ?bool
     return $button instanceof DOMElement ? ($button->hasAttribute('disabled') || $button->getAttribute('aria-disabled') === 'true') : null;
 }
 
-/** The person's own save, or a restore from Version history, as the history index records it. */
+/** The person's own save, or a restore from History, as the history index records it. */
 function guidedSetupHistoryRow(Page $page, int $actorId, bool $rollback = false): void
 {
     // A second later, as a person's save would be: the step counts changes from the second after publishing.
