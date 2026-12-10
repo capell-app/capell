@@ -35,15 +35,14 @@ it('passes for a scaffolded theme package', function (): void {
 
     artisanCommand('capell:make-theme', [
         'theme' => 'doctor-scaffold',
-        '--scaffold-only' => true,
         '--package' => 'app/doctor-scaffold-theme',
         '--path' => $packagesDirectory,
         '--local' => true,
+        '--scaffold-only' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     artisanCommand('capell:theme:doctor', [
         'theme' => 'doctor-scaffold',
-        '--scaffold-only' => true,
         '--path' => $packagesDirectory . '/doctor-scaffold-theme',
     ])
         ->expectsOutputToContain('All theme checks passed.')
@@ -189,7 +188,6 @@ it('fails when theme Blade uses root-relative asset urls', function (): void {
 
     artisanCommand('capell:theme:doctor', [
         'theme' => 'broken',
-        '--scaffold-only' => true,
         '--path' => $themeDirectory,
     ])
         ->expectsOutputToContain('Root-relative asset URLs found')
