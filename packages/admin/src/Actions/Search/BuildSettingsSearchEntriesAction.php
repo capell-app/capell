@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Navigation\BuildSettingsHubAction;
 use Capell\Admin\Data\Search\AdminSearchEntryData;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Filament\Facades\Filament;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
@@ -18,6 +19,7 @@ use Throwable;
  */
 final class BuildSettingsSearchEntriesAction
 {
+    use AsFake;
     use AsObject;
 
     /** @return list<AdminSearchEntryData> */

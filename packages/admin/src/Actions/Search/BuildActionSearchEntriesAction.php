@@ -14,6 +14,7 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Facades\Filament;
 use Filament\Resources\Resource;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
@@ -24,6 +25,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  */
 final class BuildActionSearchEntriesAction
 {
+    use AsFake;
     use AsObject;
 
     /** @return list<AdminSearchEntryData> */
