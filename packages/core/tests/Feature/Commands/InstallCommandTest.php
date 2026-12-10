@@ -3429,7 +3429,7 @@ it('asks only the site name, site type and email on the default path, then ends 
         ->and($fake->capturedInput->installWelcomeRoute)->toBeFalse();
 });
 
-it('asks the site name, then the theme, then the site type, and installs the chosen theme', function (): void {
+it('asks the site name, then the site type, then the theme, and installs the chosen theme', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/theme-business', 'capell-app/theme-knowledge'], foundationThemeAvailable: true);
     foreach (['business', 'knowledge'] as $theme) {
         CapellCore::getPackage('capell-app/theme-' . $theme)->type = PackageTypeEnum::Theme;
@@ -3447,15 +3447,49 @@ it('asks the site name, then the theme, then the site type, and installs the cho
 
     artisanCommand('capell:install')
         ->expectsQuestion('What is the site called?', 'Hartley Help')
-        ->expectsQuestion('Which theme should the site start with?', 'knowledge')
         ->expectsQuestion('What are you building?', 'docs')
+        // The help centre is built on Knowledge; the person picks Business instead.
+        ->expectsQuestion('Which theme should the site start with?', 'business')
         ->expectsQuestion('Email', 'ben@example.test')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->assertSuccessful();
 
     expect($fake->capturedInput->siteName)->toBe('Hartley Help')
-        ->and($fake->capturedInput->selectedThemeKey)->toBe('knowledge');
+        ->and($fake->capturedInput->selectedThemeKey)->toBe('business');
 });
+
+/** The site type names a theme the catalogue sells; the catalogue also lists free Foundation. */
+function useSiteTypeWithPaidTheme(): void
+{
+    useInstallSiteTypes([
+        'marketing' => ['label' => 'Brochure', 'description' => 'A brochure site.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'business', 'demo' => false, 'order' => 10],
+    ]);
+    GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect([
+        'capell-app/theme-foundation' => new PackageData(name: 'capell-app/theme-foundation', type: PackageTypeEnum::Theme, themeKey: 'default', isPaid: false, declaredRoles: [PackageRole::DefaultTheme]),
+        'capell-app/theme-business' => new PackageData(name: 'capell-app/theme-business', type: PackageTypeEnum::Theme, themeKey: 'business', isPaid: true, installState: 'purchase_required'),
+    ]));
+}
+
+it('starts an unattended install from a free theme when the site type names one the catalogue sells', function (array $arguments): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend']);
+    useSiteTypeWithPaidTheme();
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandSignInLink();
+
+    artisanCommand('capell:install', [
+        '--url' => 'https://hartley.test',
+        '--no-interaction' => true,
+        '--no-frontend-build' => true,
+        '--clear-cache' => true,
+        ...$arguments,
+    ])->assertSuccessful();
+
+    expect($fake->capturedInput->selectedThemeKey)->toBe('default')
+        ->and($fake->capturedInput->extraPackages)->not->toContain('capell-app/theme-business');
+})->with([
+    'named site type' => [['--preset' => 'marketing', '--email' => 'owner@example.test']],
+    'email only, which takes the default site type' => [['--email' => 'owner@example.test']],
+]);
 
 it('skips the theme question when the site type is named on the command line', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/theme-business', 'capell-app/theme-knowledge'], foundationThemeAvailable: true);

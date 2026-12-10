@@ -51,7 +51,7 @@ final class InstallSuitePrompter
      * its recommended extensions that are free or already downloaded. The extension checklists, the
      * search and the choose-your-own option stay behind `--customise`.
      */
-    public function prompt(bool $freshInstall = false, ?string $siteUrl = null, bool $compact = false, ?string $defaultKey = null): ?InstallSuiteSelectionData
+    public function prompt(bool $freshInstall = false, ?string $siteUrl = null, bool $compact = false): ?InstallSuiteSelectionData
     {
         $suites = collect($this->suites->suites())->keyBy(fn (InstallRecommendationData $suite): string => $suite->key);
 
@@ -65,11 +65,7 @@ final class InstallSuitePrompter
                 ...$suites->map(fn (InstallRecommendationData $suite): string => $suite->label . ' — ' . $this->suiteDescription($suite))->all(),
                 ...($compact ? [] : [self::CUSTOM_KEY => __('capell-core::install.suites.custom_option')]),
             ],
-            default: match (true) {
-                $defaultKey !== null && $suites->has($defaultKey) => $defaultKey,
-                $compact && $suites->has(self::DEFAULT_SUITE_KEY) => self::DEFAULT_SUITE_KEY,
-                default => (string) $suites->keys()->first(),
-            },
+            default: $compact && $suites->has(self::DEFAULT_SUITE_KEY) ? self::DEFAULT_SUITE_KEY : (string) $suites->keys()->first(),
             hint: $compact ? __('capell-core::install.suites.goal_hint_compact') : __('capell-core::install.suites.goal_hint'),
         );
 

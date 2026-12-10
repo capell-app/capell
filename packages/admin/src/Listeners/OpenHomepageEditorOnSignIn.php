@@ -8,7 +8,9 @@ use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Filament\Facades\Filament;
+use Filament\Panel;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
 
@@ -21,14 +23,29 @@ final class OpenHomepageEditorOnSignIn
 {
     public function handle(Login $event): void
     {
-        // Only a sign-in to the admin panel; a public or portal sign-in keeps its own destination.
-        if (Filament::getCurrentPanel()?->getId() !== AdminPanelEntrypoint::PANEL || session()->has('url.intended')) {
+        $panel = Filament::getCurrentPanel();
+
+        // Only a sign-in to the admin panel, on its own guard; a public or portal sign-in keeps its
+        // own destination. A remembered session being restored is not a sign-in.
+        $guard = Auth::guard($event->guard);
+        if (! $panel instanceof Panel
+            || $panel->getId() !== AdminPanelEntrypoint::PANEL
+            || $event->guard !== $panel->getAuthGuard()
+            || ($guard instanceof SessionGuard && $guard->viaRemember())
+        ) {
+            return;
+        }
+
+        // A signed-out visit to the admin stores the admin home as the intended URL, which only
+        // means "the admin", so it does not count as a page the person was heading to.
+        $intended = session()->get('url.intended');
+        if (is_string($intended) && rtrim($intended, '/') !== rtrim((string) $panel->getUrl(), '/')) {
             return;
         }
 
         // The Login event fires before the guard holds the user, and the checklist asks the
         // panel's policies what this person may edit, so hand the guard its user first.
-        Auth::guard($event->guard)->setUser($event->user);
+        $guard->setUser($event->user);
 
         try {
             $state = ResolveFirstRunStateAction::run($event->user);

@@ -137,11 +137,12 @@ The default interactive flow asks three questions about the site, each with a de
 your email:
 
 1. **What is the site called?** Defaults to `APP_NAME`.
-2. **Which theme should the site start with?** Business, Blog, Platform, Knowledge or
-   Foundation, when more than one is available. You can change the theme later in the admin.
-3. **What are you building?** Brochure, Blog, Product or app site, Help centre, or Agency,
-   multi-site. It sets the packages and the free extensions that suit it, and starts with the
-   site type built on the theme you chose.
+2. **What are you building?** Brochure, Blog, Product or app site, Help centre, or Agency,
+   multi-site. It sets the packages and the free extensions that suit it.
+3. **Which theme should the site start with?** The free themes, and any theme already in the
+   application, when more than one is available. It defaults to the site type's free theme:
+   Blog for a blog, Foundation for the others. A theme sold in the catalogue is offered once it
+   is in the application. You can change the theme later in the admin.
 4. **Email.** Install creates your account and ends with a one-time sign-in link. Signing in
    opens the homepage editor until someone has edited the home page.
 
@@ -163,7 +164,7 @@ Admin, Frontend and the Foundation theme only. Pass `--packages=all` to install 
 catalogue-visible Capell package. Pass `--site-name=...` to answer the site name without a prompt. The detailed `--customise` questionnaire and the
 browser installer ask for the site name as well, defaulting to `APP_NAME`.
 
-To skip the theme and "What are you building?" questions, pass `--preset=<name>`. A preset is
+To skip the "What are you building?" and theme questions, pass `--preset=<name>`. A preset is
 one of the five site types the installer offers: `marketing` (Brochure), `blog`, `product`
 (Product or app site), `docs` (Help centre) or `agency` (Agency, multi-site). The list is fixed
 in Capell; it cannot be changed in configuration. It installs that site type's

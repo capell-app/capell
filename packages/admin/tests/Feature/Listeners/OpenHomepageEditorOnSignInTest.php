@@ -16,8 +16,11 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
+use Filament\Panel;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Timebox;
 use Livewire\Livewire;
@@ -95,4 +98,30 @@ it('keeps a page the person was already heading to', function (): void {
     session()->put('url.intended', 'http://localhost/admin/media');
 
     expect(signInThroughInstallLink())->toBe('http://localhost/admin/media');
+});
+
+it('opens the homepage editor after a password sign-in that started with a signed-out visit to the admin', function (): void {
+    firstSignInAdmin();
+    $home = firstSignInHome();
+    $admin = FilamentPanels::get('admin');
+    $adminUrl = $admin->getUrl() ?? throw new LogicException('The admin panel has no URL.');
+
+    // A signed-out visit to the admin is sent to sign in and leaves the admin home as the intended URL.
+    $this->get($adminUrl)->assertRedirect($admin->getLoginUrl());
+    expect(session('url.intended'))->toBe($adminUrl);
+
+    Livewire::test(Login::class)
+        ->fillForm(['email' => 'owner@example.test', 'password' => 'a-long-password'])
+        ->call('authenticate')
+        ->assertRedirect(GetEditPageResourceUrlAction::run($home));
+});
+
+it('leaves a sign-in to another panel alone', function (): void {
+    $user = firstSignInAdmin();
+    firstSignInHome();
+    Filament::setCurrentPanel(Panel::make()->id('portal')->authGuard('web'));
+
+    Auth::guard('web')->login($user);
+
+    expect(session()->has('url.intended'))->toBeFalse();
 });

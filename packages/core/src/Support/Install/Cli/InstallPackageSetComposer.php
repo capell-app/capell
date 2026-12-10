@@ -7,7 +7,6 @@ namespace Capell\Core\Support\Install\Cli;
 use Capell\Core\Data\Install\ThemeInstallOptionData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Capell\Core\Support\Install\ThemePackageCandidates;
 use Capell\Core\Support\Packages\TrustedCorePackages;
@@ -124,7 +123,8 @@ final class InstallPackageSetComposer
             return [$normalisedThemeOption, null];
         }
 
-        $defaultThemeKey = $this->themePromptDefault($themeCandidates, $preferredThemeKey);
+        // The default is never a theme that needs a licence; choosing one stays a deliberate answer.
+        $defaultThemeKey = $this->themePromptDefault($this->installableThemeCandidates(), $preferredThemeKey);
 
         if ($interactive && ! $useFreshDemoDefaults) {
             return [
@@ -154,25 +154,23 @@ final class InstallPackageSetComposer
     }
 
     /**
-     * The first-run theme question's options: the themes the install site types start from, in
-     * site-type order, limited to the ones this application can install. With none of them
-     * available it offers every theme candidate instead.
+     * The first-run theme question's options: the themes this application can install without
+     * buying one, which are free downloads and themes already in the application. A theme the
+     * catalogue sells is not offered until it is in the application.
      *
      * @return array<string, string>
      */
     public function starterThemeOptions(): array
     {
-        $candidates = $this->themeCandidates();
-        $options = [];
+        return array_diff_key($this->installableThemeCandidates(), [ThemePackageCandidates::NONE_KEY => true]);
+    }
 
-        foreach (resolve(InstallSiteTypes::class)->siteTypes() as $siteType) {
-            $theme = $siteType['theme'] ?? null;
-            if (is_string($theme) && array_key_exists($theme, $candidates)) {
-                $options[$theme] = $candidates[$theme];
-            }
-        }
-
-        return $options === [] ? $candidates : $options;
+    /** @return array<string, string> */
+    public function installableThemeCandidates(): array
+    {
+        return collect($this->themePackageCandidates->optionDataForCatalogue(installableOnly: true))
+            ->mapWithKeys(fn (ThemeInstallOptionData $option): array => [$option->key => $option->consoleLabel()])
+            ->all();
     }
 
     /** @return array<string, string> */

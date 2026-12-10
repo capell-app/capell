@@ -11,8 +11,8 @@ namespace Capell\Core\Support\Install;
  * Each site type key is also the `--preset` value. `packages` always install; `recommended`
  * entries are pre-ticked and `optional` entries are offered unticked, each with a one-line reason
  * (package => reason). Downloads the catalogue does not mark free are never pre-ticked. Each site
- * type names the kept theme it starts from, so picking a theme first makes the matching site type
- * the default answer.
+ * type names the free theme it starts from (Foundation, or Blog for a blog), which is the theme
+ * question's default; a theme the catalogue sells is used only when the person chooses it.
  *
  * The list is code, not configuration: a host cannot add or replace site types. Tests pass their
  * own list to the constructor and bind the instance in the container.
@@ -56,22 +56,6 @@ final readonly class InstallSiteTypes
         return [...$this->siteTypes(), ...($this->extensionBundles ?? $this->defaultExtensionBundles())];
     }
 
-    /** The site type whose theme is this theme key, so the bundle step can default to it. */
-    public function keyForTheme(?string $themeKey): ?string
-    {
-        if ($themeKey === null || $themeKey === '') {
-            return null;
-        }
-
-        foreach ($this->siteTypes() as $key => $siteType) {
-            if (($siteType['theme'] ?? null) === $themeKey) {
-                return $key;
-            }
-        }
-
-        return null;
-    }
-
     /** @return array<string, array<string, mixed>> */
     private function defaultSiteTypes(): array
     {
@@ -92,7 +76,7 @@ final readonly class InstallSiteTypes
                     'capell-app/newsletter' => 'Collect and segment subscribers with double opt-in.',
                     'capell-app/html-cache' => 'Full-page static HTML cache for faster delivery.',
                 ],
-                'theme' => 'business',
+                'theme' => ThemePackageCandidates::DEFAULT_KEY,
                 'demo' => true,
                 'order' => 10,
             ],
@@ -131,7 +115,7 @@ final readonly class InstallSiteTypes
                     'capell-app/blog' => 'Article publishing for release notes and news.',
                     'capell-app/newsletter' => 'Collect and segment subscribers with double opt-in.',
                 ],
-                'theme' => 'platform',
+                'theme' => ThemePackageCandidates::DEFAULT_KEY,
                 'demo' => true,
                 'order' => 30,
             ],
@@ -149,7 +133,7 @@ final readonly class InstallSiteTypes
                 'optional' => [
                     'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
                 ],
-                'theme' => 'knowledge',
+                'theme' => ThemePackageCandidates::DEFAULT_KEY,
                 'demo' => true,
                 'order' => 40,
             ],

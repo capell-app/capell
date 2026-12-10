@@ -74,25 +74,3 @@ it('asks only what you are building in the compact form, defaults to the marketi
         GetPluginsAction::clearFake();
     }
 });
-
-it('defaults the site type to the one built on the theme already chosen', function (): void {
-    useInstallSiteTypes([
-        'marketing' => ['label' => 'Brochure', 'description' => 'A brochure site.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'business', 'order' => 10],
-        'docs' => ['label' => 'Help centre', 'description' => 'A help centre.', 'packages' => ['capell-app/admin', 'capell-app/frontend'], 'theme' => 'knowledge', 'order' => 20],
-    ]);
-    GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect());
-    $fallback = new ReflectionProperty(Prompt::class, 'shouldFallback');
-    $previousFallback = $fallback->getValue();
-    // One Enter: accept the default site type.
-    Prompt::fake([Key::ENTER]);
-    $fallback->setValue(null, false);
-    try {
-        $selection = resolve(InstallSuitePrompter::class)->prompt(compact: true, defaultKey: 'docs');
-
-        expect($selection?->suiteKey)->toBe('docs')
-            ->and($selection?->theme)->toBe('knowledge');
-    } finally {
-        $fallback->setValue(null, $previousFallback);
-        GetPluginsAction::clearFake();
-    }
-});

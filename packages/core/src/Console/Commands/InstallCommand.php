@@ -559,13 +559,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             ), $this->installReporter());
         }
 
-        // First run asks three things in this order: the site name, the theme, then the site type,
-        // whose default is the one built on the chosen theme.
+        // First run asks three things in this order: the site name, the site type, then the theme,
+        // which defaults to the one the site type is built on.
         $this->siteName = $this->resolveSiteName();
         $siteUrl = $this->resolveSiteUrl();
         $this->resolvedSiteUrl = $siteUrl;
-        $this->askStarterTheme();
         $this->applyInteractiveSuiteSelection();
+        $this->askStarterTheme();
 
         $this->askSampleContent();
         $demo = $this->shouldInstallDemoContent();
@@ -1684,7 +1684,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $freshInstall,
             $this->resolvedSiteUrl,
             compact: $this->basicInstall,
-            defaultKey: resolve(InstallSiteTypes::class)->keyForTheme($this->stringOption('theme')),
         );
         if ($selection === null) {
             if ($this->basicInstall) {
@@ -1698,16 +1697,17 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     }
 
     /**
-     * The second first-run question: which of the kept starter themes to start from. Skipped when
-     * the theme or the site type was given on the command line, or only one theme is available.
+     * The third first-run question: which of the kept starter themes to start from, defaulting to
+     * the theme the chosen site type is built on. Skipped when the theme, the site type or the
+     * packages were given on the command line, or only one theme is available.
      */
     private function askStarterTheme(): void
     {
         if (! $this->basicInstall
             || ! $this->input->isInteractive()
             || filled($this->option('theme'))
-            || filled($this->option('preset'))
-            || filled($this->option('packages'))
+            || $this->optionWasProvidedOnCommandLine('preset')
+            || $this->optionWasProvidedOnCommandLine('packages')
         ) {
             return;
         }
@@ -1722,17 +1722,10 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             options: $options,
             default: $this->packageSetComposer()->themePromptDefault(
                 $options,
-                resolve(InstallSiteTypes::class)->siteTypes()[InstallSiteTypes::DEFAULT_KEY]['theme'] ?? null,
+                $this->suiteThemeKey ?? resolve(InstallSiteTypes::class)->siteTypes()[InstallSiteTypes::DEFAULT_KEY]['theme'] ?? null,
             ),
             hint: __('capell-core::install.site.theme_hint'),
         ));
-    }
-
-    private function stringOption(string $name): ?string
-    {
-        $value = $this->option($name);
-
-        return is_string($value) && $value !== '' ? $value : null;
     }
 
     /**

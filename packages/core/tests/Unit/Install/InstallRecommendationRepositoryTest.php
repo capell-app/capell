@@ -330,17 +330,16 @@ it('reports a recommended package left out because it may need a licence', funct
         ->toBe([['vendor/paid', InstallSkipReason::MayNeedLicence]]);
 });
 
-it('offers the five fixed site types, each starting from a kept theme', function (): void {
+it('offers the five fixed site types, each starting from a free theme', function (): void {
     expect(array_keys((new InstallSiteTypes)->siteTypes()))->toBe(['marketing', 'blog', 'product', 'docs', 'agency'])
+        // Foundation and Blog are free; a theme the catalogue sells would stop an install without a licence.
         ->and(array_map(static fn (array $siteType): mixed => $siteType['theme'], (new InstallSiteTypes)->siteTypes()))->toBe([
-            'marketing' => 'business',
+            'marketing' => 'default',
             'blog' => 'blog',
-            'product' => 'platform',
-            'docs' => 'knowledge',
+            'product' => 'default',
+            'docs' => 'default',
             'agency' => 'default',
-        ])
-        ->and((new InstallSiteTypes)->keyForTheme('knowledge'))->toBe('docs')
-        ->and((new InstallSiteTypes)->keyForTheme('unknown'))->toBeNull();
+        ]);
 });
 
 it('keeps developer tools and shop on the Extensions screen only', function (): void {
