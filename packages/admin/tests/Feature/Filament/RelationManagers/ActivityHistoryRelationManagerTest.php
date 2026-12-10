@@ -58,7 +58,7 @@ it('shows activity history for the owning page only', function (): void {
 });
 
 it('registers the activity history relation on logged resources', function (): void {
-    // Pages show their history in the Version history drawer, not a relation tab.
+    // Pages show their history in the History drawer, not a relation tab.
     expect(PageResource::getRelations())->not->toContain(ActivityHistoryRelationManager::class)
         ->and(LayoutResource::getRelations())->toContain(ActivityHistoryRelationManager::class)
         ->and(SiteResource::getRelations())->toContain(ActivityHistoryRelationManager::class);

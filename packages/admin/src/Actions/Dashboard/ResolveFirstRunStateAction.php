@@ -161,7 +161,7 @@ final class ResolveFirstRunStateAction
     {
         $page = ResolveGuidedSetupTryItStateAction::page($site);
 
-        // Restoring needs the rollback permission as well as the right to edit, as Version history checks.
+        // Restoring needs the rollback permission as well as the right to edit, as the History drawer checks.
         if (! $page instanceof Page || ! PageResource::canEdit($page) || ! resolve(EventSourcedRestoreAccess::class)->allowsRestore($page)) {
             return [];
         }

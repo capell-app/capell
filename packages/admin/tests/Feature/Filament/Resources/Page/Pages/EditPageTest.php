@@ -764,7 +764,7 @@ it('groups the contributed sitemap action and omits contributed block conversion
     expect($nestedNames)->toContain('sitemap');
 });
 
-it('hides the publishing revisions link in the Version history drawer when there are none', function (): void {
+it('hides the publishing revisions link in the History drawer when there are none', function (): void {
     Route::get('/admin/pages/{record}/history', fn (): string => '')
         ->name('filament.admin.resources.pages.history');
 
@@ -792,7 +792,7 @@ it('hides the publishing revisions link in the Version history drawer when there
     $livewire->assertActionHidden([EditPage::VERSION_HISTORY_ACTION, 'revisions']);
 });
 
-it('shows the publishing revisions link in the Version history drawer when a revision exists', function (): void {
+it('shows the publishing revisions link in the History drawer when a revision exists', function (): void {
     Route::get('/admin/pages/{record}/history', fn (): string => '')
         ->name('filament.admin.resources.pages.history');
 
@@ -815,7 +815,7 @@ it('shows the publishing revisions link in the Version history drawer when a rev
 
     throw_unless($component instanceof EditPage, RuntimeException::class, 'Expected EditPage Livewire component instance.');
 
-    // The old Revisions entry under More is folded into Version history.
+    // The old Revisions entry under More is folded into History.
     expect(flatHeaderActionNames($component))->not->toContain('revisions')
         ->toContain(EditPage::VERSION_HISTORY_ACTION);
 
@@ -2031,7 +2031,7 @@ it('refuses a scratch draft whose blocks an HTML editor cannot hold and leaves t
         ->and(data_get($component->instance()->data, $path))->toBe(data_get($before, $path));
 });
 
-it('opens the Version history drawer from ?action=versionHistory on the edit page', function (): void {
+it('opens the History drawer from ?action=versionHistory on the edit page', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $page->load(['translations', 'pageUrls']);
     $page->save();
@@ -2047,7 +2047,7 @@ it('opens the Version history drawer from ?action=versionHistory on the edit pag
         ->assertSeeLivewire(EventSourcedHistoryRelationManager::class);
 });
 
-it('opens the Version history drawer when the publish panel asks for it', function (): void {
+it('opens the History drawer when the publish panel asks for it', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
@@ -2091,6 +2091,29 @@ it('lists the page activity in the History drawer, below its versions', function
         ->and($activityAt)->toBeInt()
         ->and((int) $versionsAt)->toBeLessThan((int) $activityAt)
         ->and($html)->toContain('History drawer activity line');
+});
+
+it("shows a site editor with the activity permission this page's activity and nothing from another site", function (): void {
+    foreach (['View:Page', 'Update:Page', 'ViewAny:Activity'] as $permission) {
+        Permission::findOrCreate($permission);
+    }
+
+    $page = Page::factory()->withTranslations()->createOne();
+    $otherSitePage = Page::factory()->withTranslations()->createOne();
+
+    expect($otherSitePage->site_id)->not->toBe($page->site_id);
+
+    activity()->performedOn($page)->event('updated')->log('Activity on this site');
+    activity()->performedOn($otherSitePage)->event('updated')->log('Activity on another site');
+
+    $user = test()->createUserWithPermission(['View:Page', 'Update:Page', 'ViewAny:Activity']);
+    $user->assignedSiteIds = collect([$page->site_id]);
+
+    test()->actingAs($user);
+
+    expect(historyDrawerHtml($page))->toContain(livewireNameMarker(ActivityHistoryRelationManager::class))
+        ->toContain('Activity on this site')
+        ->not->toContain('Activity on another site');
 });
 
 it('leaves activity out of the History drawer for an editor who cannot view activity', function (): void {

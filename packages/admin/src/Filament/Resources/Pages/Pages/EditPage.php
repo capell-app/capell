@@ -126,7 +126,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     use PageValidation;
     use RestoresRecoveredFormState;
 
-    /** The edit page action that opens the Version history drawer: ?action=versionHistory */
+    /** The edit page action that opens the History drawer: ?action=versionHistory */
     public const string VERSION_HISTORY_ACTION = 'versionHistory';
 
     private const string SLOT_PREVIEW = 'preview';
@@ -655,7 +655,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Opens the Version history drawer. The publish panel dispatches this, so
+     * Opens the History drawer. The publish panel dispatches this, so
      * the drawer opens without leaving the editor or losing unsaved changes.
      */
     #[On('open-version-history')]
@@ -743,7 +743,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Restoring a version from the Version history drawer replaces the page's
+     * Restoring a version from the History drawer replaces the page's
      * content, so the editor reloads rather than keep the old content in its
      * form, where a later save would write it back over the restored version.
      */

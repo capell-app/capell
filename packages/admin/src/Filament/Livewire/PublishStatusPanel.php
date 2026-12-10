@@ -330,7 +330,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     }
 
     /**
-     * The Version history link opens the page editor's drawer, which only the
+     * The History link opens the page editor's drawer, which only the
      * page editor offers, so other publishable records show no link.
      */
     public function showsVersionHistoryLink(): bool

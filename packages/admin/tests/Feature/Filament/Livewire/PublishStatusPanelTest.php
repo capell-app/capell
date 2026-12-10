@@ -459,7 +459,7 @@ it('reports basic checks separately from the publication lifecycle', function (b
         ->assertDontSee(trans_choice('capell-admin::publish_panel.readiness_to_fix', 1, ['count' => 1]));
 })->with([false, true]);
 
-it('links to the page Version history drawer from the panel', function (): void {
+it('links to the page History drawer from the panel', function (): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
 
@@ -470,7 +470,7 @@ it('links to the page Version history drawer from the panel', function (): void 
         ->assertSeeHtml("\$wire.dispatch('open-version-history')");
 });
 
-it('shows the Version history link is working until the drawer opens, and refuses a second click meanwhile', function (): void {
+it('shows the History link is working until the drawer opens, and refuses a second click meanwhile', function (): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
 
