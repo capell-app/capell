@@ -4,7 +4,7 @@ Put your own Blade component on a page. This is the fourth getting-started page:
 
 The record below places the widget in your site's default layout.
 
-Widgets need the Layout Builder package. The `client` site type in [`capell:install`](install.md) adds it. If `composer show capell-app/layout-builder` finds nothing, install it first:
+Widgets need the Layout Builder package. The `agency` site type in [`capell:install`](install.md) adds it. If `composer show capell-app/layout-builder` finds nothing, install it first:
 
 ```bash
 composer require capell-app/layout-builder

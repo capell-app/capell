@@ -400,7 +400,7 @@ it('teaches only the composer require and capell:install route in the getting-st
     $starterKitGuides = [];
 
     foreach ($guides as $guide) {
-        if (preg_match('/starter[ -]kit|SeedStarterSiteAction|StudioRenderDataContributor|starter\\.css/i', $guide->getContents()) === 1) {
+        if (preg_match('/starter[ -](?:kit|project)|SeedStarterSiteAction|StudioRenderDataContributor|starter\\.css/i', $guide->getContents()) === 1) {
             $starterKitGuides[] = $guide->getRelativePathname();
         }
     }
