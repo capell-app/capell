@@ -27,7 +27,6 @@ use Capell\Core\Actions\Install\SaveInstallProfileAction;
 use Capell\Core\Actions\Install\UpdateInstallAppUrlAction;
 use Capell\Core\Actions\Install\WriteInstallHandoffAction;
 use Capell\Core\Actions\Install\WriteTableConfigurationAction;
-use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Console\Commands\Concerns\HasPackageSelection;
 use Capell\Core\Console\Commands\Concerns\PromptsWithOptionFallback;
@@ -160,7 +159,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--allow-demo-credentials : Advanced: allow the known demo administrator credentials in production}
         {--table-prefix= : Advanced: prefix for Capell database tables}
         {--table-alias=* : Advanced: map a table to a new name as name=alias}
-        {--remove-installer : Advanced: remove capell-app/installer after a successful install}
         {--seed : Advanced: run the application database seeder after installing}
         {--no-seed-default-data : Advanced: skip default site, language, content type and page setup}
         {--role-users : Advanced: create example users for common admin roles}
@@ -239,8 +237,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private ?bool $buildAssetsChoice = null;
 
-    private ?bool $removeInstallerChoice = null;
-
     private ?bool $homepageChoice = null;
 
     /** @var list<string>|null */
@@ -261,7 +257,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->installReporter = null;
         $this->toolingChoice = null;
         $this->buildAssetsChoice = null;
-        $this->removeInstallerChoice = null;
         $this->homepageChoice = null;
         $this->cacheChoices = null;
         $this->reviewedPatchChoices = [];
@@ -358,18 +353,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->line($runtimeException->getMessage());
 
             throw $runtimeException;
-        }
-    }
-
-    #[Override]
-    public function removeInstaller(): void
-    {
-        try {
-            RemovePackageAction::run($this->installerPackageName());
-            $this->info('Capell installer package removed successfully.');
-        } catch (RuntimeException $runtimeException) {
-            $this->error('Unable to remove the Capell installer package.');
-            $this->line($runtimeException->getMessage());
         }
     }
 
@@ -752,7 +735,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->outputInstallReview(
                 $inputData,
                 $hasFrontend && (bool) $this->option('build-assets'),
-                (bool) $this->option('remove-installer'),
                 $clearCache || $freshInstall ? ['all'] : resolve(InstallCacheOptionResolver::class)->defaultKeys(
                     resolve(InstallCacheOptionResolver::class)->availableOptions(fn (string $command): bool => $this->getApplication()?->has($command) === true),
                 ),
@@ -832,15 +814,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             interactive: $this->promptsForExtras(),
             useFreshDemoDefaults: $this->shouldUseFreshDemoDefaults(),
         )));
-        $removeInstallerPackage = $this->removeInstallerChoice ??= resolve(InstallPostInstallOptionResolver::class)->shouldRemoveInstallerPackage(
-            installerPackageInstalled: CapellCore::hasPackage($this->installerPackageName()),
-            removeInstallerOption: (bool) $this->option('remove-installer'),
-            interactive: $this->promptsForExtras(),
-            useFreshDemoDefaults: $this->shouldUseFreshDemoDefaults(),
-        );
         $this->logInstallDebug('resolved post-install side effects', [
             'run_npm_build' => $runNpmBuild,
-            'remove_installer_package' => $removeInstallerPackage,
         ]);
 
         $cacheOptions = resolve(InstallCacheOptionResolver::class);
@@ -895,7 +870,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->line((string) __('capell-core::install.tables.review', ['key' => $key, 'table' => $value]));
         }
 
-        $this->outputInstallReview($inputData, $runNpmBuild, $removeInstallerPackage, $cachesToClear);
+        $this->outputInstallReview($inputData, $runNpmBuild, $cachesToClear);
         $this->outputPlan($inputData, collapse: true);
         $this->outputFreshInstallWarning($inputData);
 
@@ -953,7 +928,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             reporter: $reporter,
             seedDefaultData: $seedDefaultData,
             runNpmBuild: $runNpmBuild,
-            removeInstallerPackage: $removeInstallerPackage,
             cachesToClear: $cachesToClear,
         );
     }
@@ -1024,7 +998,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     }
 
     /** @param array<string> $cachesToClear */
-    private function outputInstallReview(InstallInputData $inputData, bool $runNpmBuild, bool $removeInstaller, array $cachesToClear): void
+    private function outputInstallReview(InstallInputData $inputData, bool $runNpmBuild, array $cachesToClear): void
     {
         $patchLabels = [];
         if ($this->option('update-app-url')) {
@@ -1077,7 +1051,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                     : __('capell-core::install.review.manual_patch', ['status' => $status->getLabel()])));
         }
 
-        $review = BuildInstallReviewAction::run($inputData, $runNpmBuild, $removeInstaller, $cachesToClear, $patchLabels);
+        $review = BuildInstallReviewAction::run($inputData, $runNpmBuild, $cachesToClear, $patchLabels);
         $this->newLine();
         $this->renderInstallReview($review->items, $review->lists);
         $this->newLine();
@@ -1101,7 +1075,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         return $conflicts;
     }
 
-    /** Only the detailed flow asks about tooling, the homepage, the installer package and the frontend build. */
+    /** Only the detailed flow asks about tooling, the homepage and the frontend build. */
     private function promptsForExtras(): bool
     {
         return $this->input->isInteractive() && ! $this->basicInstall && ! $this->option('minimal');
@@ -1185,7 +1159,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return false;
         }
 
-        foreach (['customise', 'plan', 'demo', 'fresh', 'profile', 'recommendation', 'recommendation-action', 'packages', 'package-mode', 'all-packages', 'seed', 'role-users', 'clear-cache', 'remove-installer', 'install-welcome-route', 'developer-tooling', 'production'] as $option) {
+        foreach (['customise', 'plan', 'demo', 'fresh', 'profile', 'recommendation', 'recommendation-action', 'packages', 'package-mode', 'all-packages', 'seed', 'role-users', 'clear-cache', 'install-welcome-route', 'developer-tooling', 'production'] as $option) {
             if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
                 return false;
             }
@@ -1262,7 +1236,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             if ($choice === 'customise') {
                 $this->toolingChoice = null;
                 $this->buildAssetsChoice = null;
-                $this->removeInstallerChoice = null;
                 $this->homepageChoice = null;
                 $this->cacheChoices = null;
                 $this->reviewedPatchChoices = [];
@@ -1439,7 +1412,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         ProgressReporter $reporter,
         bool $seedDefaultData,
         bool $runNpmBuild,
-        bool $removeInstallerPackage,
         array $cachesToClear,
     ): int {
         $this->orchestratedSeedDefaultData = $seedDefaultData;
@@ -1455,7 +1427,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 new InstallOrchestrationData(
                     outputPlan: false,
                     runNpmBuild: $runNpmBuild,
-                    removeInstaller: $removeInstallerPackage,
                     cachesToClear: $cachesToClear,
                     resumeCommand: BuildInstallResumeCommandAction::run($inputData, $this->options()),
                     passwordOmitted: $this->option('password') !== null,
@@ -2205,11 +2176,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             ),
             ...$this->suiteDownloadPackages,
         ]));
-    }
-
-    private function installerPackageName(): string
-    {
-        return 'capell-app/installer';
     }
 
     private function userPrompter(): InstallUserPrompter

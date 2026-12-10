@@ -174,8 +174,8 @@ return [
     /*
      * How this installation shells out. The binaries are resolved by
      * Capell\Core\Support\Process\RuntimeBinaryResolver, which falls back to the
-     * legacy capell-installer.php_binary / composer_binary keys, then PHP_BINARY,
-     * then the executable search path. Set these when Composer is a
+     * CAPELL_PHP_BINARY / CAPELL_COMPOSER_BINARY environment variables, then
+     * PHP_BINARY, then the executable search path. Set these when Composer is a
      * composer.phar or a wrapper script, or when the web user has no usable PATH.
      */
     'process' => [
@@ -493,9 +493,6 @@ return [
 
         // Test harnesses set this so the installer leaves the shared framework caches in place; a real install never does.
         'skip_optimize_clear' => (bool) env('CAPELL_INSTALL_SKIP_OPTIMIZE_CLEAR', false),
-
-        // Test harnesses set this so upgrade tests that do not cover the installer never meet its removal prompt.
-        'skip_installer_removal_offer' => (bool) env('CAPELL_INSTALL_SKIP_INSTALLER_REMOVAL_OFFER', false),
 
         // Install suites, offered as "What are you building?" in the CLI installer.
         // `packages` always install; `recommended` entries are pre-ticked and `optional`

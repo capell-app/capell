@@ -305,7 +305,6 @@ abstract class AbstractPackageServiceProvider extends PackageServiceProvider imp
             'capell-app/core' => 'runtime',
             'capell-app/admin' => 'admin',
             'capell-app/frontend' => 'frontend',
-            'capell-app/installer' => 'install',
             'capell-app/marketplace' => 'admin',
             default => 'runtime',
         };

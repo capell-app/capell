@@ -19,15 +19,14 @@ final class TrustedCorePackages
         'capell-app/core',
         'capell-app/admin',
         'capell-app/frontend',
-        'capell-app/installer',
         'capell-app/marketplace',
     ];
 
     /**
-     * Aggregate members pre-ticked in the installer's core selection. A package outside the
+     * Aggregate members pre-ticked in the install command's core selection. A package outside the
      * aggregate opts in to a suite's defaults by declaring `defaultSelected` in its manifest, so
      * Core never names it; see {@see self::isDefaultInstallSelectionPackage()}. The core
-     * selection itself stays limited to this list and the installer's configured defaults.
+     * selection itself stays limited to this list and the install command's configured defaults.
      */
     private const array DEFAULT_INSTALL_SELECTION_NAMES = [
         'capell-app/admin',
@@ -51,7 +50,7 @@ final class TrustedCorePackages
     }
 
     /**
-     * Whether the installer pre-ticks this package: an aggregate member that ships selected, or
+     * Whether the install command pre-ticks this package: an aggregate member that ships selected, or
      * any package whose manifest or catalogue entry declares `defaultSelected`.
      */
     public static function isDefaultInstallSelectionPackage(PackageData $package): bool

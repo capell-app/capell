@@ -107,10 +107,10 @@ class UpgradeCommand extends Command
         return $exitCode;
     }
 
-    /** The installer can rerun setup over a live site, so every successful upgrade asks to remove it. */
+    /** The retired web installer can rerun setup over a live site, so an upgrade that still finds it asks to remove it. */
     private function offerInstallerRemoval(): void
     {
-        if (config('capell.install.skip_installer_removal_offer', false) === true || ! CapellCore::hasPackage(self::INSTALLER_PACKAGE)) {
+        if (! CapellCore::hasPackage(self::INSTALLER_PACKAGE)) {
             return;
         }
 

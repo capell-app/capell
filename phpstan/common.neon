@@ -33,7 +33,6 @@ parameters:
         - ../packages/core/publishes/config
         - ../packages/frontend/config
         - ../packages/frontend/publishes/config
-        - ../packages/installer/config
         - ../packages/marketplace/config
         - ../packages/welcome-tour/config
     viewDirectories:
