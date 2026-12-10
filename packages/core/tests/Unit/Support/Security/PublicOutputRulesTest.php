@@ -33,13 +33,13 @@ function publicOutputRuleViolations(string $root): array
 
 it('reports each rule against the public view that breaks it', function (): void {
     $violations = publicOutputRuleViolations(publicOutputRulesPackage([
-        'controls.blade.php' => '<button wire:click="save">Save</button>',
+        'controls.blade.php' => '<h1 data-capell-editable="title">{{ $title }}</h1>',
         'ids.blade.php' => '<article data-id="{{ $page->getKey() }}"></article>',
         'queries.blade.php' => '@foreach (App\Models\Post::query()->get() as $post) @endforeach',
         'debug.blade.php' => '<pre>{{ var_export($page, true) }}</pre>',
     ]));
 
-    expect($violations['editing-controls'])->toBe(['resources/views/controls.blade.php contains wire:'])
+    expect($violations['editing-controls'])->toBe(['resources/views/controls.blade.php contains data-capell-editable'])
         ->and($violations['record-details'])->toBe(['resources/views/ids.blade.php prints a record key: {{ $page->getKey() }}'])
         ->and($violations['queries'])->toBe(['resources/views/queries.blade.php contains ::query('])
         ->and($violations['diagnostics'])->toBe(['resources/views/debug.blade.php calls var_export']);
@@ -52,4 +52,34 @@ it('passes public render data, Blade comments, admin views and look-alike names'
     ]));
 
     expect(array_merge(...array_values($violations)))->toBe([]);
+});
+
+it('passes the Livewire, helper and publishable-key patterns first-party themes use', function (): void {
+    // Copies of what Foundation and Switchboard ship: Livewire navigation and islands, public form
+    // components, collection helpers, a publishable maps key and the word cache in prose.
+    $violations = publicOutputRuleViolations(publicOutputRulesPackage([
+        'components/dropdown/index.blade.php' => '<a href="{{ $url }}" wire:navigate>{{ $label }}</a>',
+        'components/widget/asset/carousel.blade.php' => '<div wire:ignore x-data="carousel">{{ $slot }}</div>',
+        'components/layout/widget.blade.php' => '@livewire($component, $parameters, key($key))',
+        'forms/embed.blade.php' => "@livewire('public-form', ['form' => \$formKey])",
+        'components/contact-path.blade.php' => '<livewire:public-form :form="$formKey" />',
+        'components/list.blade.php' => '@foreach (Arr::where($items, fn ($item) => $item->visible) as $item) {{ $item->title }} @endforeach',
+        'components/map.blade.php' => '<div data-key="{{ $maps_api_key }}"></div>',
+        'components/note.blade.php' => '<p>Cache (and the page cache) are cleared on publish.</p>',
+    ]));
+
+    expect(array_merge(...array_values($violations)))->toBe([]);
+});
+
+it('still reports a model query, the cache helper and a secret name', function (): void {
+    $violations = publicOutputRuleViolations(publicOutputRulesPackage([
+        'posts.blade.php' => '@foreach (\\App\\Models\\Post::where(\'published\', true)->get() as $post) @endforeach',
+        'cached.blade.php' => "{{ cache('menu') }}",
+        'secret.blade.php' => '<meta name="key" content="{{ $settings->api_key }}">',
+    ]));
+
+    expect($violations['queries'])->toBe([
+        'resources/views/cached.blade.php contains cache()',
+        'resources/views/posts.blade.php contains ::where(',
+    ])->and($violations['record-details'])->toBe(['resources/views/secret.blade.php contains api_key']);
 });

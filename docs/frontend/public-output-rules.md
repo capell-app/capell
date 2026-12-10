@@ -6,17 +6,17 @@ The checks read the Blade source of every view under `resources/views`, except v
 
 ## 1. No editing controls in public views
 
-Editing controls reach the page after it loads, from the signed-in admin's own request. A cached page that carries them shows editor markup to everyone.
+Editing controls reach the page after it loads, from the signed-in admin's own request. If a cached page carries them, every visitor gets the editor markup.
 
 ```blade
 {{-- Wrong --}}
-<h1 wire:click="edit('title')">{{ $title }}</h1>
+<h1 data-capell-editable="title">{{ $title }}</h1>
 
 {{-- Right --}}
 <h1>{{ $title }}</h1>
 ```
 
-The check fails on `wire:`, Livewire tags, Filament components and frontend authoring markers.
+The check fails on the frontend authoring markers (`data-capell-authoring`, `data-capell-editable`, `data-capell-editor`, `data-field-path`, `data-model-id`, `data-permission` and the authoring components) and on Filament components. Livewire is allowed: `wire:navigate`, `wire:ignore` and a public component such as a contact form are ordinary public output.
 
 ## 2. No record IDs, permissions, secrets or signed admin URLs
 
@@ -30,7 +30,7 @@ Record keys, permission checks and signed URLs tell a visitor how the admin is b
 <article class="page page--{{ $pageType }}">
 ```
 
-The check fails on an echoed `->id`, `->uuid` or `->getKey()`, on `@can` and `->can(`, on signed routes and Filament routes, and on secret names such as `api_key`.
+The check fails on an echoed `->id`, `->uuid` or `->getKey()`, on `@can` and `->can(`, on signed routes and Filament routes, and on secret names such as `api_key` (a longer name such as `maps_api_key` is allowed).
 
 ## 3. No database queries, lazy loads or cache calls
 
@@ -44,7 +44,7 @@ Views receive the data they print. A query in a view runs on every render, hides
 @foreach ($posts as $post)
 ```
 
-The check fails on `::query(`, `::where(`, `::find(`, `::all(`, `DB::`, `->load(`, `loadMissing(`, `Cache::` and `cache()`.
+The check fails on a static `query`, `where`, `find` or `all` call on a model class, `DB::`, `->load(`, `loadMissing(`, `Cache::` and the `cache()` helper. Helper classes such as `Arr` and `Collection` are allowed.
 
 ## 4. No diagnostics or debug output
 

@@ -27,16 +27,20 @@ final class PublicOutputRules
      * @var array<string, list<string>>
      */
     private const array PATTERNS = [
+        // Markers the frontend authoring layer adds for signed-in editors. Livewire itself (wire:navigate,
+        // wire:ignore, a public form component) is allowed: it is how themes embed public interactive parts.
         'editing-controls' => [
-            'wire:',
-            '<livewire:',
-            '@livewire(',
-            'x-filament',
-            'filament::',
+            'data-capell-authoring',
+            'data-capell-editable',
+            'data-capell-editor',
+            'data-field-path',
+            'data-model-id',
+            'data-permission',
             'authoring/regions',
             'CapellFrontendAuthoring',
             'capell-frontend-authoring',
-            'data-capell-authoring',
+            'x-filament',
+            'filament::',
         ],
         'record-details' => [
             'recordKey',
@@ -48,16 +52,8 @@ final class PublicOutputRules
             "route('filament.",
             '@can(',
             '->can(',
-            'client_secret',
-            'webhook_secret',
-            'private_key',
-            'api_key',
         ],
         'queries' => [
-            '::query(',
-            '::where(',
-            '::find(',
-            '::all(',
             'DB::',
             'Cache::',
             'loadMissing(',
@@ -75,6 +71,16 @@ final class PublicOutputRules
      * @var list<string>
      */
     private const array DEBUG_FUNCTIONS = ['dump', 'dd', 'var_dump', 'print_r', 'var_export', 'debug_backtrace', 'phpinfo'];
+
+    /**
+     * Secret names, matched as whole names so a publishable key such as maps_api_key passes.
+     *
+     * @var list<string>
+     */
+    private const array SECRET_NAMES = ['client_secret', 'webhook_secret', 'private_key', 'api_key'];
+
+    /** A static query on a model class; helper classes such as Arr and Collection are not models. */
+    private const string MODEL_QUERY = '/(?<!\w)(?!(?:Arr|Str|Collection|Number|Js|Lang|Date|Carbon)::)[A-Z]\w*::(query|where|find|all)\s*\(/';
 
     /** @var array<string, string> */
     private const array LABELS = [
@@ -114,7 +120,18 @@ final class PublicOutputRules
                 }
             }
 
-            if (preg_match('/\bcache\s*\(/i', $source) === 1) {
+            foreach (self::SECRET_NAMES as $name) {
+                if (preg_match('/(?<!\w)' . $name . '(?!\w)/', $source) === 1) {
+                    $violations['record-details'][] = $relativePath . ' contains ' . $name;
+                }
+            }
+
+            if (preg_match(self::MODEL_QUERY, $source, $match) === 1) {
+                $violations['queries'][] = $relativePath . ' contains ::' . $match[1] . '(';
+            }
+
+            // The cache() helper is lower case and is a call, not the word in prose or part of a longer name.
+            if (preg_match('/(?<![\w>$:\\\\])cache\(/', $source) === 1) {
                 $violations['queries'][] = $relativePath . ' contains cache()';
             }
         }
