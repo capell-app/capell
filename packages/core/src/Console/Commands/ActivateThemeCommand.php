@@ -18,6 +18,7 @@ final class ActivateThemeCommand extends Command
         {theme : The theme key (for example default)}
         {--site=* : The ID of a site to switch; repeat for more sites}
         {--all-sites : Switch every site}
+        {--default-site : Switch only the default site; other sites keep their theme}
         {--default : Also make it the default theme for new sites}';
 
     public function handle(ThemeRegistry $themes): int
@@ -58,8 +59,36 @@ final class ActivateThemeCommand extends Command
     {
         $sites = Site::query()->orderBy('id')->get(['id', 'name']);
 
+        $chosen = array_filter([
+            '--site' => (array) $this->option('site') !== [],
+            '--all-sites' => (bool) $this->option('all-sites'),
+            '--default-site' => (bool) $this->option('default-site'),
+        ]);
+
+        if (count($chosen) > 1) {
+            $this->error(sprintf('Pass only one of %s; together they do not say which sites to switch.', implode(', ', array_keys($chosen))));
+
+            return null;
+        }
+
         if ((bool) $this->option('all-sites')) {
             return array_values($sites->map(fn (Site $site): int => (int) $site->getKey())->all());
+        }
+
+        if ((bool) $this->option('default-site')) {
+            $default = Site::query()->default()->orderBy('id')->value('id')
+                ?? ($sites->count() === 1 ? $sites->first()?->getKey() : null);
+
+            if ($default === null) {
+                $this->error($sites->isEmpty()
+                    ? 'This application has no sites yet. Run php artisan capell:install first.'
+                    : 'No site is marked as the default. Pass --site=<id> for each site to switch, or --all-sites.');
+                $this->listSites($sites->all());
+
+                return null;
+            }
+
+            return [(int) $default];
         }
 
         /** @var list<string> $requested */
