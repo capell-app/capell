@@ -192,12 +192,13 @@ it('keeps the phone header to the menu, one search icon and the account, with To
     assert(is_string($html));
     $xpath = new DOMXPath(DomParser::new($html)->getDocument());
     // The account menu carries a phone-only Tools entry that opens the Tools menu.
-    $toolsItems = $xpath->query('//*[@*[contains(., "[data-capell-tools-trigger]")] and contains(@class, "sm:hidden")]');
+    $toolsItems = $xpath->query('//*[@*[contains(., "[data-capell-tools-trigger]")] and @*[contains(., "max-width: 39.99rem")]]');
     assert($toolsItems instanceof DOMNodeList);
     $toolsItem = $toolsItems->item(0);
     assert($toolsItem instanceof DOMElement);
 
     expect($toolsItems->length)->toBe(1)
         ->and($toolsItem->textContent)->toContain(__('capell-admin::button.site_tools'))
-        ->and($toolsItem->getAttribute('class'))->toContain('sm:hidden');
+        // Shown only on phones: the rule is in the item itself, not in a class the admin theme may not build.
+        ->and($toolsItem->getAttribute('x-show'))->toContain('phone');
 });

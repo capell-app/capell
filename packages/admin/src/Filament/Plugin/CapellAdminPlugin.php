@@ -749,10 +749,11 @@ class CapellAdminPlugin implements Plugin
                 ->label(__('capell-admin::button.site_tools'))
                 ->icon(Heroicon::OutlinedWrenchScrewdriver)
                 ->alpineClickHandler("setTimeout(() => document.querySelector('[data-capell-tools-trigger]')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })), 50)")
+                // Only on phones (the header shows the Tools button itself from sm up), and only when the page has that button.
                 ->extraAttributes([
-                    'class' => 'sm:hidden',
-                    'x-data' => '{}',
-                    'x-show' => "document.querySelector('[data-capell-tools-trigger]') !== null",
+                    'x-data' => "{ phone: window.matchMedia('(max-width: 39.99rem)').matches }",
+                    'x-on:resize.window' => "phone = window.matchMedia('(max-width: 39.99rem)').matches",
+                    'x-show' => "phone && document.querySelector('[data-capell-tools-trigger]') !== null",
                 ]),
             'profile' => Action::make('profile')
                 ->label(fn (): string => (string) data_get(auth()->user(), 'name', __('capell-admin::generic.profile')))
