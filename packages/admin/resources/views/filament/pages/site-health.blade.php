@@ -47,6 +47,19 @@
             </div>
         </div>
 
+        @if ($security = $this->securityAttention())
+            <x-filament::section :heading="__('capell-admin::security.title')">
+                <p>{{ trans_choice('capell-admin::security.health_attention', $security['count'], ['count' => $security['count']]) }}</p>
+                <x-filament::button
+                    tag="a"
+                    :href="$security['url']"
+                    class="mt-3"
+                >
+                    {{ __('capell-admin::security.open_security') }}
+                </x-filament::button>
+            </x-filament::section>
+        @endif
+
         <div
             wire:loading.attr="aria-busy"
             wire:target="selectedSiteId"
