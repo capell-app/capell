@@ -13,6 +13,15 @@ This foundation monorepo owns stable Core, Admin, Frontend, Installer and Market
 - Screenshot acceptance requires shared-runner provenance; ad-hoc browser captures are diagnostic only. Read the screenshot route before capture.
 - Programme work starts at `./ledger brief --project capell` and selected task evidence. Ledger IDs belong in commit/PR history, not source. Merges/releases/cleanup retain their existing authorisation and ownership checks.
 
+## Product direction
+
+Capell should be simple to use and to build on. Before adding anything a user or
+developer sees, try removing, merging, hiding or defaulting instead. Prefer
+screens that explain themselves, fewer options, menu items and notices, and
+fewer steps to install, extend and theme. Add no AI button, notice or copy that
+gets in the way or repeats another.
+Admin wording follows `docs/standards/ui-writing.md`.
+
 ## Procedure routing
 
 Read only the procedure for the operation you are about to perform, before executing it. The detailed rules remain mandatory within their scope. Commands and bare file paths below are relative to the checkout root. Do not load the complete reference directory.
