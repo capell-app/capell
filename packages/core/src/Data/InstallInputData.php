@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Core\Data;
 
-use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Spatie\LaravelData\Data;
 
 final class InstallInputData extends Data
@@ -53,8 +52,6 @@ final class InstallInputData extends Data
         public readonly ?string $presetKey = null,
         public readonly bool $publish = false,
         public readonly ?string $suiteKey = null,
-        /** The guided setup track the install chooses for the person, such as the developer track after a minimal install. */
-        public readonly ?GuidedSetupTrack $guidedSetupTrack = null,
         /**
          * The package that declares the developer-tooling role. It is resolved when the input is
          * built, while the Marketplace catalogue is cached, because the install steps clear that cache.

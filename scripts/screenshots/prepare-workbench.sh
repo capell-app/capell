@@ -126,7 +126,6 @@ php scripts/configure-testbench-runtime-role.php
 php vendor/bin/testbench capell:install \
     --fresh=force \
     --demo \
-    --package-mode=core \
     --theme=none \
     --url="${DISPLAY_URL}" \
     --name=Admin \
