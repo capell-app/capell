@@ -11,6 +11,8 @@ use Symfony\Component\Console\Command\Command as CommandAlias;
 
 final class BackupHealthCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:backup:health {--json : Output a machine-readable JSON health report}';
 
     protected $description = 'Verify Capell backup freshness, retention and artifact integrity.';

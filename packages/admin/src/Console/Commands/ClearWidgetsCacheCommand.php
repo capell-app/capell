@@ -11,6 +11,8 @@ class ClearWidgetsCacheCommand extends Command
 {
     protected $description = 'Clear the cached Filament widgets';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-clear-widgets-cache';
 
     public function handle(): int

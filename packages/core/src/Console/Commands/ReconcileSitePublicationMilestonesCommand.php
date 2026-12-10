@@ -9,6 +9,8 @@ use Illuminate\Console\Command;
 
 final class ReconcileSitePublicationMilestonesCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:sites:record-published';
 
     protected $description = 'Record the go-live date of sites whose home page became public without a publication step.';

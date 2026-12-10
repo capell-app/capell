@@ -779,11 +779,7 @@ Commands such as static-site generation, sitemap generation, and package-specifi
 | `capell:admin-demo`         | `capell-app/demo-kit`       |
 | `capell:demo-kit-full-demo` | `capell-app/demo-kit`       |
 
-The source of truth in any app is:
-
-```bash
-php artisan list capell
-```
+`php artisan list capell` shows only the everyday commands. Hidden commands still run; confirm one with `php artisan help <command>`.
 
 ## Related guides
 

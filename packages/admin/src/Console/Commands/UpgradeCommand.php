@@ -19,6 +19,8 @@ class UpgradeCommand extends Command
 
     protected $description = 'Upgrade capell-admin';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-upgrade';
 
     public function handle(): int

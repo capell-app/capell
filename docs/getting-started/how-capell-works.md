@@ -1,7 +1,5 @@
 # How Capell Works
 
-> **Learn Capell · Stage 4 of 6 · about 10 min** · Previous: [Your first session](first-session.md) · [All stages](capell-learn.md) · Next: [Build a page](building-pages.md)
-
 Capell keeps reusable page structure separate from the content editors put into it. Layouts (and, with the optional Layout Builder package, approved widgets) compose complex pages, while translated content remains data rather than presentation code; developers can change a shared structure once and editors can continue assembling pages from the permitted pieces.
 
 Capell is built as a package-based CMS foundation for Laravel. The host packages in this repository own the main schema, admin surface, frontend surface, and plugin lifecycle support, while larger features ship as optional add-on packages.
@@ -300,7 +298,7 @@ Blueprints affect editor fields, frontend components, widgets, layouts, cache be
 
 ## Next steps
 
-- [Build a page](building-pages.md) (Learn Capell stage 5) chooses how pages are composed.
+- [Build a page](building-pages.md) chooses how pages are composed.
 
 Dive deeper (optional):
 

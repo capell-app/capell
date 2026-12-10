@@ -30,6 +30,8 @@ class CloudBootstrapCommand extends Command
 {
     private const string SIGNED_IN_WARNING = 'The admin has already signed in, so their password was kept. Send them a sign-in link with capell:admin-login-link if they cannot sign in.';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:cloud-bootstrap';
 
     protected $description = 'Bootstrap and register a Capell install running on Laravel Cloud.';

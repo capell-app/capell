@@ -13,6 +13,8 @@ final class ExtensionPlaygroundCommand extends Command
 {
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:extension-playground
         {extension? : Composer package name, package directory, or capell.json path}
         {--path= : Packages directory used to resolve package names}';

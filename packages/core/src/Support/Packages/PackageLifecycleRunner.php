@@ -7,6 +7,7 @@ namespace Capell\Core\Support\Packages;
 use Capell\Core\Contracts\PackageLifecycleAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Support\Process\ArtisanCommandList;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
@@ -163,42 +164,20 @@ final class PackageLifecycleRunner
     }
 
     /**
-     * `php artisan list --raw --no-interaction` prints one machine-readable
-     * line per registered command (`name  description`), and exits 0. Probing
-     * with it before running the real command replaces scraping the human
-     * "Command is not defined" error text, which Laravel 13 no longer emits
-     * reliably (the CLI now prints a "Did you mean" block and still exits 0).
-     *
-     * A failed probe means the child process could not boot at all, which is
-     * a different failure than a missing command; that case is left for the
-     * real command run to surface via its own "failed in a fresh process"
-     * exception.
-     *
-     * Known limitation: `list --raw` omits hidden commands, so a hidden
-     * lifecycle command would be reported as missing here (acceptable
-     * today; no in-repo lifecycle command is hidden).
+     * Probing the command list before running the real command replaces
+     * scraping the human "Command is not defined" error text, which Laravel 13
+     * no longer emits reliably. A failed probe means the child process could
+     * not boot, so the real run is left to report that failure.
      */
     private function commandMissingFromFreshProcess(string $command): bool
     {
-        $probeCommand = [...new RuntimeBinaryResolver()->php(), base_path('artisan'), 'list', '--raw', '--no-interaction'];
+        $probeCommand = [...new RuntimeBinaryResolver()->php(), base_path('artisan'), 'list', '--format=json', '--no-interaction'];
         $probeProcess = $this->processFactory->make($probeCommand, base_path(), ArtisanProcessEnvironment::prepare());
         $probeProcess->setTimeout(null);
         $probeProcess->run();
 
-        if (! $probeProcess->isSuccessful()) {
-            return false;
-        }
-
-        foreach (explode("\n", $probeProcess->getOutput()) as $line) {
-            // strtok() returns false for blank lines, which can never strict-equal a command name.
-            $name = strtok(trim($line), " \t");
-
-            if ($name === $command) {
-                return false;
-            }
-        }
-
-        return true;
+        return $probeProcess->isSuccessful()
+            && ArtisanCommandList::isMissing($command, $probeProcess->getOutput());
     }
 
     /**

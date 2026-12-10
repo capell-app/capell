@@ -29,6 +29,8 @@ use Throwable;
 #[AsCommand(name: 'capell:public-read:reconcile')]
 final class ReconcilePublicReadProjectionsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:public-read:reconcile {--limit=100 : The most owed steps, and separately the most store and site withdrawals, to run}';
 
     protected $description = 'Withdraw stored public output built under public-read rules that no longer apply.';

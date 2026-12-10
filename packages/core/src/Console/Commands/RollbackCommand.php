@@ -22,6 +22,8 @@ class RollbackCommand extends Command
 
     protected $description = 'Roll back a previously-applied Capell upgrade step (if reversible).';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:rollback
         {--step= : The step id to roll back}
         {--dry-run : Show what would happen without making changes}

@@ -354,7 +354,7 @@ The walkthrough's coexistence evidence demonstrates independent contributions wi
 
 For an **existing Laravel application**, keep domain operations in its existing Actions/services and models where they belong. Add Capell's editing and page delivery around those boundaries. Decide which routes remain application-owned and which become Capell pages; use the [install guide](../getting-started/install.md), [package boundaries](../development/package-boundaries.md) and [frontend guide](../frontend/guide.md).
 
-For a **migration from another CMS**, start with a content/data map and a URL inventory. A custom-field tutorial is not a migration tool. Follow the relevant [WordPress](../getting-started/coming-from-wordpress.md), [Statamic](../getting-started/coming-from-statamic.md) or [Voyager migration](../getting-started/voyager-migration/index.md) path, including its readiness status.
+For a **migration from another CMS**, start with a content/data map and a URL inventory. A custom-field tutorial is not a migration tool. Follow the relevant [WordPress or Statamic](../getting-started/coming-from-another-cms.md) or [Voyager migration](../getting-started/voyager-migration/index.md) path, including its readiness status.
 
 Before committing to either path:
 

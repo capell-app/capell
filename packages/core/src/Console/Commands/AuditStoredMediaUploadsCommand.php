@@ -26,6 +26,8 @@ final class AuditStoredMediaUploadsCommand extends Command
 
     public const string QUARANTINE_DIRECTORY = 'capell-media-quarantine';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:audit-media-uploads
         {--quarantine : Move each refused file to private storage and soft-delete its media record}';
 

@@ -11,6 +11,8 @@ use Throwable;
 
 final class PruneBackupsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:backup:prune {--force : Permanently delete snapshots beyond configured retention}';
 
     protected $description = 'Preview or apply Capell backup retention pruning.';

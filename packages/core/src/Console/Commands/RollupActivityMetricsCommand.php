@@ -36,6 +36,8 @@ final class RollupActivityMetricsCommand extends Command
     /** The rollups made from the raw activity, as owner:collector keys. */
     private const array ROLLUPS = [self::BUCKETS, self::VISITORS, self::SUBJECTS];
 
+    protected $hidden = true;
+
     protected $signature = 'capell:activity:rollup {--day= : UTC day to roll up in Y-m-d format}';
 
     protected $description = 'Roll up privacy-safe activity buckets into daily metrics.';

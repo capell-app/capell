@@ -27,6 +27,8 @@ class MakeCommand extends Command
 
     protected $description = 'Preview and run registered Capell makers';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:make
         {maker? : Registered maker key}
         {--list : List available generators}

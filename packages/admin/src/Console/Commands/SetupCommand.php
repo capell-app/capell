@@ -51,6 +51,8 @@ class SetupCommand extends Command
     use HasFrontendAssetsOption;
     use PromptsWithOptionFallback;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-setup
         {--url=}
         {--user=}

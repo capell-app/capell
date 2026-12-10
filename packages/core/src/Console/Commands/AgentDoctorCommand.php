@@ -10,6 +10,8 @@ use Illuminate\Console\Command;
 
 final class AgentDoctorCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:agent:doctor {--json : Output the report as JSON}';
 
     protected $description = 'Show what an AI agent needs to build on this site: packages, themes, page types, widgets, makers and MCP status';

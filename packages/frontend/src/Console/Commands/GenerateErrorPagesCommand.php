@@ -9,6 +9,8 @@ use Illuminate\Console\Command;
 
 final class GenerateErrorPagesCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:generate-error-pages';
 
     protected $description = 'Generate static error page caches for all enabled Capell sites';

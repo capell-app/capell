@@ -16,6 +16,8 @@ class CacheConfiguratorsCommand extends Command
 {
     protected $description = 'Cache all configurators';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-cache-configurators';
 
     public function handle(): int

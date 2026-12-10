@@ -80,5 +80,5 @@ Rule: fix an unclear name with a one-line description in the screen or picker, n
 
 ## Related guides
 
-- [Learn Capell](../getting-started/capell-learn.md) to return to the guided path.
+- [Getting started](../getting-started/index.md) for the five first pages.
 - [Core relationship map](core-erd.md) for the fuller model.

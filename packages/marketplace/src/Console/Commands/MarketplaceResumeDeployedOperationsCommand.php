@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  */
 final class MarketplaceResumeDeployedOperationsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:marketplace:resume-deployed';
 
     protected $description = 'Continue Marketplace operations whose Composer change has been deployed';

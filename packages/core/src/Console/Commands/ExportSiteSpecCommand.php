@@ -15,6 +15,8 @@ use Symfony\Component\Console\Output\OutputInterface;
 
 final class ExportSiteSpecCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:site-spec-export
         {site : The ID of the site to export}
         {--output= : Write the SiteSpec to this file instead of printing it}

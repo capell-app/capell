@@ -13,6 +13,8 @@ class SyncPermissionsCommand extends Command
 {
     protected $description = 'Sync Capell admin permissions against the registered Filament panel resources, pages and widgets';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-sync-permissions
         {--mode=install : Permission sync mode (install, upgrade, or extension: records and the super admin grant only)}';
 

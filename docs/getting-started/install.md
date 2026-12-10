@@ -1,10 +1,12 @@
 # Install Capell
 
+This is the first getting-started page: **install**, [first page](create-your-first-page.md), [your theme](your-theme.md), [a widget](add-a-widget.md), [go live](go-live.md).
+
 Start a new project with the starter kit or add the free Capell 1.x CMS packages to an existing Laravel application with the Capell Installer. The installer selects the public packages, runs their lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
 
 [![Capell guided installer showing environment and package checks](../images/generated/package-surfaces/install-guide-page.png)](../images/generated/package-surfaces/install-guide-page.png)
 
-Starting a new project? Use the [starter kit](#new-project-from-the-starter-kit). Use the [Quickstart](quickstart.md) for a disposable demo. For an existing application, start at [Existing Laravel applications](#existing-laravel-applications).
+Starting a new project? Use the [starter kit](#new-project-from-the-starter-kit). For a throwaway look around, [try the demo](#try-the-demo). For an existing application, start at [Existing Laravel applications](#existing-laravel-applications).
 
 Working locally? Start with [Mac and Windows local development](local-development.md) for Docker setup and links to the container recipe.
 
@@ -21,6 +23,27 @@ php artisan serve
 Open `http://localhost:8000` for the site and `http://localhost:8000/admin` for Admin. Keep port 8000 free, because the site is bound to `APP_URL`. Sign in as `admin@example.test` with the random password saved in `storage/app/private/starter-admin-password`, then store it securely and delete that file.
 
 To add Capell to an application you already run, continue below.
+
+## Try the demo
+
+For a disposable Capell 1.x demo with sample content in a new Laravel application:
+
+```bash
+composer create-project laravel/laravel capell-site
+cd capell-site
+touch database/database.sqlite
+```
+
+Set `APP_URL=http://localhost:8000`, `DB_CONNECTION=sqlite` and `QUEUE_CONNECTION=sync` in `.env`, then:
+
+```bash
+composer require capell-app/installer
+php artisan capell:install --demo --package-mode=all --theme=default --url=http://localhost:8000 --update-app-url
+php artisan capell:frontend-after-install --apply --no-interaction
+php artisan serve
+```
+
+Create an administrator, accept the cache clearing, let Capell handle the homepage and confirm. Leave read-only demo records alone and [create your own page](create-your-first-page.md).
 
 ## Requirements
 
@@ -212,12 +235,6 @@ Before migrations, the installer checks the selected packages' table names again
 
 The installer may change `composer.json`, `composer.lock`, `app/Models/User.php`, the Filament Admin panel provider, `routes/web.php`, configuration, migrations, and generated frontend assets. Review the printed plan before accepting changes in an established repository.
 
-For a demo:
-
-```bash
-php artisan capell:install --demo --url=http://localhost:8000
-```
-
 For an unattended disposable smoke install:
 
 ```bash
@@ -348,7 +365,7 @@ php artisan capell:install \
   --url=https://your-site.test
 ```
 
-`--user` does not create an account or change its password. It finds the account by email address and grants it the global administrator role, so point it only at the person who should own the installation. To create a new administrator non-interactively, pass `--name`, `--email`, and `--password` together.
+`--user=` selects an existing account as the default content author; it does not set or change that account's login credentials. It finds the account by email address and grants it the global administrator role, so point it only at the person who should own the installation. To create a new administrator non-interactively, pass `--name`, `--email`, and `--password` together.
 
 Review the Installer's changes to the user model and Filament panel provider before committing them. Preserve host authentication, existing routes, policies, middleware, and frontend assets that Capell does not own.
 
@@ -529,5 +546,4 @@ Continue with [Operations troubleshooting](../operations/troubleshooting.md) whe
 
 ## Related guides
 
-- [Your first session](first-session.md)
 - [Create your first page](create-your-first-page.md)

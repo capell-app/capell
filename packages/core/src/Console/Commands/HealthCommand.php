@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
 
 final class HealthCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:health {--json : Output a machine-readable JSON report}';
 
     protected $description = 'Run bounded operational health checks.';

@@ -10,6 +10,8 @@ use Illuminate\Console\Command;
 
 final class RuntimeRefreshCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:runtime-refresh';
 
     protected $description = 'Atomically refresh Capell deployment caches, warm critical pages, and verify runtime health';

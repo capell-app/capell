@@ -12,6 +12,8 @@ class CacheWidgetsCommand extends Command
 {
     protected $description = 'Cache all discoverable Filament widgets';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-cache-widgets';
 
     public function handle(): int

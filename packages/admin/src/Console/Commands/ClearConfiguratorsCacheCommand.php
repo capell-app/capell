@@ -11,6 +11,8 @@ class ClearConfiguratorsCacheCommand extends Command
 {
     protected $description = 'Clear all cached Capell configurators';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-clear-configurators-cache';
 
     public function handle(): int

@@ -29,7 +29,7 @@ php artisan capell:admin-cache-widgets
 php artisan capell:admin-install
 ```
 
-Use only the commands present in `php artisan list capell`.
+`php artisan list capell` shows only the everyday commands. Hidden commands still run; confirm one with `php artisan help <command>`.
 
 ## Symptom Table
 

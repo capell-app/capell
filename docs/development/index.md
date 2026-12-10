@@ -2,7 +2,7 @@
 
 Use this page when working in the Capell 1.x host repo or wiring Capell into a Laravel app. Product concepts live in [How Capell works](../getting-started/how-capell-works.md); package-authoring rules live in [Packages](../packages/README.md).
 
-> **Who's this for?** Contributors working inside this monorepo. Local setup, commands, and tests — not needed to install or use Capell ([start here](../getting-started/quickstart.md)).
+> **Who's this for?** Contributors working inside this monorepo. Local setup, commands, and tests — not needed to install or use Capell ([start here](../getting-started/install.md)).
 
 ## Repository Shape
 
@@ -48,11 +48,7 @@ To test only what a change touches, run [`tooling/turbo-test`](../testing/turbo-
 
 ## Capell Artisan Commands
 
-Check the installed app first:
-
-```bash
-php artisan list capell
-```
+`php artisan list capell` shows only the everyday commands. Hidden commands still run; confirm one with `php artisan help <command>`.
 
 Common host commands:
 

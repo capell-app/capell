@@ -12,6 +12,8 @@ use Symfony\Component\Console\Command\Command as CommandAlias;
 
 final class AdoptTableCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:tables:adopt
         {table : The Capell table, by base name or configured name}
         {--confirm : Record the creating migration when the table matches}

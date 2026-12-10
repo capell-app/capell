@@ -20,6 +20,8 @@ class MakeActionCommand extends Command
 
     protected $description = 'Generate a new Capell Action class (and optional Data companion) in App\\Actions';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:make:action
         {name : The name of the action, without the Action suffix (e.g. CreateBlogPost)}
         {--data : Also generate a companion Data class in App\\Data}

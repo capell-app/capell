@@ -24,6 +24,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class RepairLinkedVideoMediaCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:media:repair-video-links
         {--apply : Save the corrections instead of only listing them}';
 
