@@ -4,10 +4,10 @@ Publish a page, check it as a visitor, then bring back an earlier version. This 
 
 ## Sign in
 
-Open `/admin` and sign in with the account the installer created or selected. On a [starter-kit](install.md#new-project-from-the-starter-kit) project, print a sign-in link instead:
+Open `/admin` and sign in with the account the installer created or selected. Or print a sign-in link:
 
 ```bash
-php artisan capell:admin-login-link admin@example.test
+php artisan capell:admin-login-link you@example.com
 ```
 
 The link works once and expires after 15 minutes.

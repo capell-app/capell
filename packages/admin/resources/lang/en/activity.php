@@ -35,7 +35,6 @@ return [
     'revert_unauthorized' => 'You do not have permission to revert activity log entries',
     'revertible' => 'Revertible',
     'reverted' => 'Activity log entry reverted',
-    'relation_empty_description' => 'A line is added here each time someone saves, publishes or deletes something on this record, showing who did it and when. Use Versions to restore earlier content.',
     'relation_empty_heading' => 'No activity on this record yet',
     'relation_title' => 'Activity',
     'resource_history_description' => 'Review changes recorded for this record.',

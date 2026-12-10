@@ -386,17 +386,28 @@ it('documents the verified dual installation paths without exposing a real crede
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/');
 });
 
-it('puts composer require and capell:install first in the README, with the starter kit second', function (): void {
+it('installs with composer require and capell:install in the README, with no starter kit route', function (): void {
     $readme = file_get_contents(dirname(__DIR__, 2) . '/README.md');
 
-    $install = strpos($readme, "## Install\n");
-    $require = strpos($readme, 'composer require capell-app/capell');
-    $starterKit = strpos($readme, '### Starting a new project');
+    expect(strpos($readme, "## Install\n"))->toBeInt()
+        ->and(strpos($readme, 'composer require capell-app/capell'))->toBeGreaterThan(strpos($readme, "## Install\n"))
+        ->and($readme)->not->toContain('capell-app/starter-kit')
+        ->not->toContain('new-project-from-the-starter-kit');
+});
 
-    expect($install)->toBeInt()
-        ->and($require)->toBeGreaterThan($install)
-        ->and($starterKit)->toBeGreaterThan($require)
-        ->and(strpos($readme, '--using=capell-app/starter-kit'))->toBeGreaterThan($starterKit);
+it('teaches only the composer require and capell:install route in the getting-started guides', function (): void {
+    $guides = Finder::create()->files()->in(dirname(__DIR__, 2) . '/docs/getting-started')->name('*.md');
+    $starterKitGuides = [];
+
+    foreach ($guides as $guide) {
+        if (preg_match('/starter[ -](?:kit|project)|SeedStarterSiteAction|StudioRenderDataContributor|starter\\.css/i', $guide->getContents()) === 1) {
+            $starterKitGuides[] = $guide->getRelativePathname();
+        }
+    }
+
+    sort($starterKitGuides);
+
+    expect($starterKitGuides)->toBe([]);
 });
 
 it('documents one public distribution and commercial licensing story', function (): void {
