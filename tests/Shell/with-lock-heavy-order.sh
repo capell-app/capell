@@ -42,7 +42,11 @@ export HEAVY_SLOT_GUARD="$scratch/guard" FAKE_SLOT="$scratch/slot"
 unset HEAVY_SLOT_OWNER CAPELL_HEAVY_ADMITTED CAPELL_NO_LOCK HEAVY_SLOT_ENABLED HEAVY_LANE CAPELL_HEAVY_LABEL CAPELL_HEAVY_WEIGHT || true
 
 cd "$scratch/checkout"
-# Job B: the hook shape (slot, then lock). It waits for job A to hold the lock or queue for the slot.
+# Job B: a hook from another repository (slot, then the host-wide capell-static lock, which every
+# repository's with-lock.php shares in $TMPDIR/capell-locks). It takes that lock file directly, so
+# the test proves with-lock.php's own order, not its lock scoping. It waits for job A to hold the
+# lock or queue for the slot.
+mkdir -p "$TMPDIR/capell-locks"
 # shellcheck disable=SC2016 # $0 belongs to the inner bash.
 "$scratch/guard" --weight 2 capell-static-staged bash -c '
     touch "$0/b-has-slot"
@@ -50,7 +54,8 @@ cd "$scratch/checkout"
         compgen -G "$FAKE_SLOT.waiting-*" > /dev/null && break
         sleep .05
     done
-    php scripts/with-lock.php capell-static -- touch "$0/b-ran"' "$scratch" &
+    php -r '"'"'$h = fopen($argv[1], "c+"); flock($h, LOCK_EX); touch($argv[2]);'"'"' \
+        "$TMPDIR/capell-locks/capell-static.lock" "$0/b-ran"' "$scratch" &
 for ((n = 0; n < 600; n++)); do [ -f "$scratch/b-has-slot" ] && break; sleep .05; done
 [ -f "$scratch/b-has-slot" ] || fail 'job B never took the slot'
 # Job A: with-lock.php run directly, outside any admission.
