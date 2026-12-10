@@ -656,7 +656,6 @@ final class InstallMarketplaceExtensionAction
                 listing: $listing,
             ))
             ->success()
-            ->persistent()
             ->actions($this->installOperationNotificationActions($installAttempt))
             ->send();
 
