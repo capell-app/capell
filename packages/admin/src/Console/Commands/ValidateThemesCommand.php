@@ -12,6 +12,8 @@ use Illuminate\Support\Collection;
 
 final class ValidateThemesCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:themes:validate {themeKey? : Limit validation to a single theme key}';
 
     protected $description = 'Validate registered and installed Capell theme definitions.';

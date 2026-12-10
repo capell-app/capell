@@ -124,12 +124,7 @@ return [
         'url_hint' => 'Include http:// or https:// and any port or path. For local development use http://localhost:8000; with Docker use the published host port, e.g. http://localhost:8080.',
         'url_invalid' => 'Enter an absolute HTTP or HTTPS site URL, including any port and path.',
     ],
-    'sample' => [
-        'label' => 'Start with sample content so you can see how pages work?',
-        'hint' => 'Sample pages show how the theme and widgets fit together. You can replace or delete them in the admin.',
-        'yes' => 'Yes, replace it later',
-        'no' => 'No, start empty',
-    ],
+    'deprecated_option' => ':option is deprecated. Use :replacement instead.',
     'minimal' => [
         'conflict' => 'The --minimal option installs a fixed set of packages, so it cannot be combined with options that choose packages, content or tooling.',
         'remove' => 'Remove :options, or drop --minimal to choose your own packages.',
@@ -251,8 +246,6 @@ return [
     ],
     'demo' => [
         'production_credentials_refused' => 'Refusing the known demo administrator credentials in production. Supply a unique administrator password or explicitly pass --allow-demo-credentials for an intentional demo.',
-        'knowledge_site' => 'Capell Knowledge',
-        'services_site' => 'Capell Services',
     ],
     'handoff' => [
         'completed_title' => 'Installation complete',
@@ -262,7 +255,9 @@ return [
             'preset' => 'Preset',
             'installed' => 'Installed',
             'site' => 'Site',
-            'admin' => 'Admin',
+            'admin' => 'Sign in',
+            'sign_in_link_missing' => 'No sign-in link could be issued. Run php artisan capell:admin-login-link :email to get one',
+            'sign_in_link_note' => 'The link works once. For a new one, run php artisan capell:admin-login-link :email',
             'home_page' => 'Home page',
             'checks' => 'Checks',
             'checks_value' => 'Migrations :migrations, setup :setup, doctor :doctor',

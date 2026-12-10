@@ -1,6 +1,13 @@
 # Capell CLI Command Index
 
-This page is the short command map for the host packages in this repository. Run `php artisan list capell` inside an installed app for the live command list, including optional add-on packages.
+This page is the short command map for the host packages in this repository.
+
+`php artisan list capell` shows the everyday commands:
+
+- set up and maintain: `capell:install`, `capell:upgrade`, `capell:doctor`, `capell:backup:create`, `capell:admin-login-link`, `capell:package-cache:clear`;
+- extend and style: `capell:extension-install`, `capell:extension-uninstall`, `capell:make:extension`, `capell:make:page-type`, `capell:make:theme`, `capell:theme:activate`, `capell:frontend-after-install`.
+
+The host packages' other commands are hidden from the list but run by name, and `php artisan help <command>` still describes them. Optional add-on packages decide what their own commands show.
 
 ## Core
 
@@ -81,7 +88,7 @@ Do not use older schema publishing commands unless the installed package version
 | `capell:frontend-upgrade`         | Run frontend package upgrade work              |
 | `capell:frontend-tailwind-assets` | Aggregate package Tailwind sources and plugins |
 
-Static-site generation, sitemap generation, and demo commands are supplied by optional packages in a consuming app. `capell:frontend-tailwind-assets` (Tailwind aggregation) ships in `capell-app/frontend`. Treat `php artisan list capell` as the source of truth for that install.
+Static-site generation, sitemap generation, and demo commands are supplied by optional packages in a consuming app. `capell:frontend-tailwind-assets` (Tailwind aggregation) ships in `capell-app/frontend`. `php artisan list capell` shows only the everyday commands. Hidden commands still run; confirm one with `php artisan help <command>`.
 
 Common optional owners:
 
@@ -131,7 +138,7 @@ The formatting, Rector and analysis script names mean the same thing in capell-4
 
 - Host commands use `capell:<name>` or `capell:<package>-<verb>`.
 - Optional add-ons may add their own `capell:<package>-<verb>` commands.
-- Do not copy command names from old planning notes; check the source or run `php artisan list capell` so command documentation reflects shipped behaviour.
+- Do not copy command names from old planning notes; check the source or run `php artisan help <command>` so command documentation reflects shipped behaviour.
 
 The docs command gate discovers fenced `php artisan capell:*` examples across the Markdown tree. Put `<!-- capell-docs-commands: optional-package -->` immediately before a fence only when its command is registered by a separately installed companion package; the gate rejects that marker for commands already registered by Foundation.
 

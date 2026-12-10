@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Actions\Users\GrantPanelAccessAction;
+use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Pages\Reports\AbstractReportPage;
+use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
+use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Policies\UserPolicy;
+use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
@@ -294,7 +300,67 @@ it('lets only Capell roles open Capell pages whose permission names the host may
     $this->actingAs($developer);
     expect(SettingsPage::canAccess())->toBeTrue()
         ->and(SiteHealthPage::canAccess())->toBeTrue()
-        ->and(SecurityPage::canAccess())->toBeFalse();
+        ->and(SecurityPage::canAccess())->toBeTrue();
+});
+
+it('keeps the health screen and security from every site role', function (): void {
+    $templates = new AdminRoleTemplatePermissions;
+
+    foreach ([RoleTemplate::Editor, RoleTemplate::Publisher, RoleTemplate::SiteAdmin] as $template) {
+        expect($templates->permissionsFor($template))
+            ->not->toContain('View:SiteHealthPage')
+            ->not->toContain('View:SecurityPage');
+    }
+
+    $this->actingAs(templateUser(RoleTemplate::Editor, $this->site));
+    expect(SiteHealthPage::canAccess())->toBeFalse();
+});
+
+it('opens security, upgrades and every report to the Developer role and to no site template', function (): void {
+    $reportPages = array_map(static fn (ReportDefinitionData $report): string => $report->pageClass, CapellAdmin::getReports());
+
+    expect($reportPages)->not->toBeEmpty();
+
+    $this->actingAs(templateUser(RoleTemplate::Developer, null));
+    expect(SecurityPage::canAccess())->toBeTrue()
+        ->and(SecurityPage::canManage())->toBeTrue()
+        ->and(UpgradePage::canAccess())->toBeTrue()
+        ->and(CapellAbility::allows(CapellPermission::RunUpgrades->name()))->toBeTrue()
+        ->and(ReportsPage::canAccess())->toBeTrue();
+
+    foreach ($reportPages as $reportPage) {
+        expect(is_subclass_of($reportPage, AbstractReportPage::class) && $reportPage::canAccess())->toBeTrue();
+    }
+
+    $this->actingAs(templateUser(RoleTemplate::SiteAdmin, null));
+    expect(SecurityPage::canAccess())->toBeFalse()
+        ->and(UpgradePage::canAccess())->toBeFalse()
+        ->and(CapellAbility::allows(CapellPermission::RunUpgrades->name()))->toBeFalse()
+        ->and(ReportsPage::canAccess())->toBeFalse();
+});
+
+it('refuses Capell policy abilities to a host super admin that a host hook lets through everything', function (): void {
+    $gate = resolve(Gate::class);
+    // A host hook that grants its own super admins everything, such as Shield's
+    // intercept, registered by a package that boots before Capell.
+    $gate->before(static fn (User $user): ?bool => $user->email === 'root@host.test' ? true : null);
+    $gate->define('host.view-invoices', static fn (): bool => false);
+    EmbeddedAbilityGate::register($gate);
+
+    $root = User::factory()->createOne(['email' => 'root@host.test']);
+    $editor = templateUser(RoleTemplate::Editor, $this->site);
+
+    onPageSite($this->site, fn (): Expectation => expect($root->can('update', $this->page))->toBeFalse()
+        ->and($root->can('viewAny', Page::class))->toBeFalse()
+        ->and($root->can('update', $this->site))->toBeFalse()
+        // The host's own abilities still follow the host's hook.
+        ->and($root->can('host.view-invoices'))->toBeTrue()
+        ->and($editor->can('update', $this->page))->toBeTrue()
+        ->and($editor->can('publish', $this->page))->toBeFalse());
+
+    config(['capell.install.mode' => 'standalone']);
+
+    expect($root->can('update', $this->page))->toBeTrue();
 });
 
 it('asks the agent tools about Capell permissions from the role store', function (): void {
@@ -313,4 +379,18 @@ it('asks the agent tools about Capell permissions from the role store', function
     config(['capell.install.mode' => 'standalone']);
 
     expect(CapellAbility::allowsFor($host, ResourceEnum::Blueprint->permission('view_any')))->toBeTrue();
+});
+
+it('leaves the host deciding its own users when a host hook lets its super admin through everything', function (): void {
+    $gate = resolve(Gate::class);
+    $gate->before(static fn (User $user): ?bool => $user->email === 'root@host.test' ? true : null);
+    EmbeddedAbilityGate::register($gate);
+
+    $root = User::factory()->createOne(['email' => 'root@host.test']);
+    $hostUser = User::factory()->createOne();
+
+    // Capell lends the host's user model its UserPolicy, which reads only Capell roles.
+    expect($gate->getPolicyFor($hostUser))->toBeInstanceOf(UserPolicy::class)
+        ->and($root->can('update', $hostUser))->toBeTrue()
+        ->and($root->can('viewAny', User::class))->toBeTrue();
 });

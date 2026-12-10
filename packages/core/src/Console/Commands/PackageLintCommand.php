@@ -10,6 +10,8 @@ use Symfony\Component\Console\Command\Command as CommandAlias;
 
 final class PackageLintCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:package:lint
         {path? : A package directory, capell.json path, or packages directory to lint}';
 

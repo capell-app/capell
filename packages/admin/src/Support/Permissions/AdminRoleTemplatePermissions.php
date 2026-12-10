@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Permissions;
 
+use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Permissions\RoleTemplate;
@@ -14,8 +16,9 @@ use Override;
  * What each role template may do, as permission names the admin policies check.
  * Editor writes and previews; Publisher also publishes and restores; Site admin
  * also runs the site's navigation, settings and redirects; Developer also changes
- * blueprints, layouts, themes and extensions on every site, so it can only be
- * given on every site. Each list is resolved in code, so
+ * blueprints, layouts, themes and extensions, and opens security, upgrades and
+ * reports, on every site, so it can only be given on every site. The Marketplace
+ * follows the Extensions page. Each list is resolved in code, so
  * an embedded install needs no permission tables.
  */
 final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
@@ -102,7 +105,26 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             self::permission('view', 'SiteHealthPage'),
             self::permission('view', 'ExtensionsPage'),
             CapellPermission::ManageAdvancedPresentationSettings->name(),
+            self::permission('view', 'SecurityPage'),
+            CapellPermission::ManageSecurity->name(),
+            self::permission('view', 'UpgradePage'),
+            CapellPermission::RunUpgrades->name(),
+            ...$this->reportPages(),
         ]));
+    }
+
+    /**
+     * Every registered report, packages' included. Reports read the whole install rather
+     * than one site, so they belong to the template that is only given on every site.
+     *
+     * @return list<string>
+     */
+    private function reportPages(): array
+    {
+        return array_values(array_map(
+            static fn (ReportDefinitionData $report): string => self::permission('view', class_basename($report->pageClass)),
+            CapellAdmin::getReports(),
+        ));
     }
 
     /**

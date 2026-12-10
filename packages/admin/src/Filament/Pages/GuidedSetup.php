@@ -90,7 +90,7 @@ class GuidedSetup extends FilamentPage
 
     public const string DOCS_FRONTEND_URL = 'https://docs.capell.app/frontend/';
 
-    public const string DOCS_QUICKSTART_URL = 'https://docs.capell.app/getting-started/quickstart/';
+    public const string DOCS_QUICKSTART_URL = 'https://docs.capell.app/getting-started/create-your-first-page/';
 
     public const string DOCS_GUIDES_URL = 'https://docs.capell.app/getting-started/';
 

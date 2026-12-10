@@ -20,6 +20,8 @@ class MakeDataCommand extends Command
 
     protected $description = 'Generate a new Spatie\\LaravelData\\Data subclass in App\\Data';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:make:data
         {name : The name of the Data class, without the Data suffix (e.g. BlogPost)}
         {--F|force : Overwrite existing files after warning}';

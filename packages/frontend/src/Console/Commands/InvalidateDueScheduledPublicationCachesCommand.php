@@ -9,6 +9,8 @@ use Illuminate\Console\Command;
 
 final class InvalidateDueScheduledPublicationCachesCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:invalidate-due-scheduled-publications';
 
     protected $description = 'Invalidate frontend caches for scheduled publication visibility changes';

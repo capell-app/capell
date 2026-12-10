@@ -229,6 +229,23 @@ it('requires first-user options as a complete set', function (): void {
     }
 });
 
+it('accepts --email alone, which the install answers with a generated password and a sign-in link', function (): void {
+    $root = documentationArtisanCommandsFixture(<<<'MARKDOWN'
+        ```bash
+        php artisan capell:install --packages=capell-app/blog --email=you@example.com --no-interaction
+        ```
+        MARKDOWN);
+
+    try {
+        [$exitCode, $output] = runDocumentationArtisanCommandsCheck($root);
+
+        expect($output)->not->toContain('first-user install must pass')
+            ->and($exitCode)->toBe(0);
+    } finally {
+        deleteDocumentationArtisanCommandsFixture($root);
+    }
+});
+
 it('requires every prompt decision on a non-interactive first-user install', function (): void {
     $root = documentationArtisanCommandsFixture(<<<'MARKDOWN'
         ```bash

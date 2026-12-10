@@ -74,6 +74,7 @@ use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
 use Capell\Admin\Enums\PageEnum;
+use Capell\Admin\Enums\ReportHomeEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\TransferDownloadEnum;
 use Capell\Admin\Events\ServingAdmin;
@@ -149,6 +150,7 @@ use Capell\Admin\Listeners\AdminUploadGrantTransactionListener;
 use Capell\Admin\Listeners\GrantPanelAccessToInstallUser;
 use Capell\Admin\Listeners\RememberPageUrlRewriteForPrompt;
 use Capell\Admin\Listeners\RevokePendingInvitation;
+use Capell\Admin\Listeners\SendPasswordChangedNotification;
 use Capell\Admin\Livewire\Header\AdminTools;
 use Capell\Admin\Livewire\Header\AdminWorkspaceSwitcher;
 use Capell\Admin\Livewire\Header\NavigationTree;
@@ -1153,6 +1155,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'category' => 'capell-admin::reports.category_content',
                 'navigationSort' => 35,
                 'capabilityTags' => ['accessibility', 'languages', 'media'],
+                'home' => ReportHomeEnum::Pages,
             ],
             PublishingReadinessReport::class => [
                 'label' => 'capell-admin::reports.publishing_readiness_label',
@@ -1160,6 +1163,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 'category' => 'capell-admin::reports.category_workflow',
                 'navigationSort' => 60,
                 'capabilityTags' => ['publishing', 'workflow'],
+                'home' => ReportHomeEnum::Pages,
             ],
             DemoInstallHealthReport::class => [
                 'label' => 'capell-admin::reports.demo_install_health_label',
@@ -1194,6 +1198,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 pageClass: $pageClass,
                 navigationSort: $definition['navigationSort'],
                 capabilityTags: $definition['capabilityTags'],
+                home: $definition['home'] ?? ReportHomeEnum::Health,
             ),
             array_keys($reports),
             array_values($reports),
@@ -1593,6 +1598,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         if (is_string($userModel) && $userModel !== '') {
             Event::listen('eloquent.updated: ' . $userModel, [RevokePendingInvitation::class, 'handleUpdated']);
+            Event::listen('eloquent.updated: ' . $userModel, [SendPasswordChangedNotification::class, 'handle']);
         }
 
         return $this;

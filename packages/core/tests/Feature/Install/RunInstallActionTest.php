@@ -98,10 +98,10 @@ function bindRunInstallTestConsoleKernel(array $commands = ['capell:doctor' => t
     $process->shouldReceive('run')->andReturn(0);
     $process->shouldReceive('isSuccessful')->andReturnTrue();
     $process->shouldReceive('getExitCode')->andReturn(0);
-    // Satisfies PackageLifecycleRunner's `list --raw` existence probe: report
+    // Satisfies PackageLifecycleRunner's command list probe: report
     // both fresh-process commands as present so the probe never short-circuits
     // execution with a "does not exist" error.
-    $process->shouldReceive('getOutput')->andReturn("capell:admin-install\ncapell:doctor\n");
+    $process->shouldReceive('getOutput')->andReturn('{"commands":[{"name":"capell:admin-install"},{"name":"capell:doctor"}]}');
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
     $factory->shouldReceive('make')

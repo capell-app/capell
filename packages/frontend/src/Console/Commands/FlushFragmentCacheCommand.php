@@ -15,6 +15,8 @@ use Illuminate\Console\Command;
  */
 final class FlushFragmentCacheCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:flush-fragment-cache';
 
     protected $description = 'Retire every cached frontend fragment; they rebuild on the next request';

@@ -27,12 +27,7 @@ class ReplicatePageAction extends ReplicateAction
             ->groupedIcon('heroicon-o-square-2-stack')
             ->modalWidth(Width::ScreenLarge)
             ->closeModalByClickingAway(false)
-            ->successNotificationTitle(
-                fn (self $action): string|array => __(
-                    'capell-admin::message.replicate_success',
-                    ['name' => $action->getRecordTitle()],
-                ),
-            )
+            ->successNotificationTitle(fn (self $action): string => $action->replicatePageSuccessTitle())
             ->successRedirectUrl(function (Page $replica): string {
                 $type = $replica->blueprint()->first();
                 $configuredResource = $type instanceof Blueprint ? ($type->admin['resource'] ?? null) : null;

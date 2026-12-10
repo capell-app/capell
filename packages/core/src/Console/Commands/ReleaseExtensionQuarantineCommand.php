@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
 
 final class ReleaseExtensionQuarantineCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:extensions:release-quarantine {package : Composer name of the quarantined package}';
 
     protected $description = 'Release a quarantined extension after it passes verification.';

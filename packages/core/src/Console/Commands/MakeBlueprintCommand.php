@@ -18,6 +18,8 @@ class MakeBlueprintCommand extends Command
 
     protected $description = 'Generate a model class that can carry Capell blueprints, in App\\Blueprints (for a page type editors choose, use capell:make:page-type)';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:make:blueprint
         {name : The name of the blueprint (e.g. BlogPost)}
         {--F|force : Overwrite existing files after warning}';

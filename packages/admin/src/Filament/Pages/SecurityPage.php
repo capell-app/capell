@@ -56,9 +56,9 @@ final class SecurityPage extends Page implements HasTable
 
     protected static ?string $slug = 'security';
 
-    // Declared here, not inherited, so registering a plain extension page (which silences Filament's
-    // shared flag to hide itself) cannot take this page out of the sidebar.
-    protected static bool $shouldRegisterNavigation = true;
+    // Security lives on the Site health screen, which links here only when there is something to act on.
+    // Declared here, not inherited, so the page stays hidden whatever the shared Filament flag says.
+    protected static bool $shouldRegisterNavigation = false;
 
     protected string $view = 'capell-admin::filament.pages.security';
 
@@ -90,7 +90,7 @@ final class SecurityPage extends Page implements HasTable
             return false;
         }
 
-        return CapellAbility::allowsFor($user, 'View:SecurityPage') && $user->can(self::MANAGE_PERMISSION);
+        return CapellAbility::allowsFor($user, 'View:SecurityPage') && CapellAbility::allowsFor($user, self::MANAGE_PERMISSION);
     }
 
     #[Override]

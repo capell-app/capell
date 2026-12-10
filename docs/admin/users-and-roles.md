@@ -52,6 +52,18 @@ Requests from the login page are rate limited. Each address receives at most `ca
 5. Under **Site access**, choose the sites this person can work on and the roles they hold there. Skip this to give access later.
 6. Save. The user can now sign in to the admin panel (`/admin` by default; see [Admin domain and path](admin-domain.md)).
 
+## Account actions
+
+Every row on the Users list has a **More actions** menu, and the same menu sits at the top of a person's own page, so you can do everything from either place. Sign-in link items that do not apply, for example to someone with two-factor on, are greyed out with the reason in a tooltip. Items you are not allowed to use are hidden, and on a row where none apply, such as your own, the menu is not shown.
+
+- **Act as owner**: sign in as them to see what they see.
+- **Email a sign-in link**: emails them a one-time link that signs them in without a password. It stops working when it is used, when a newer one is sent or when their password changes.
+- **Copy a sign-in link**: shows the link so you can hand it over yourself. Anyone holding it can sign in as that person once, so it needs the impersonation permission, is recorded in the activity log and is never offered for a super admin.
+- **Force a password reset**: their current password stops working at once and they are emailed a link to choose a new one.
+- **Resend invitation** and **Edit role permissions**, where they apply.
+
+You cannot use these on your own account, and you need to be able to edit the person and sit at or above them: someone who can only edit users cannot reach a super admin this way. Someone who has signed in before is emailed whenever their password changes, whether they, an administrator or a reset link changed it, so a change they did not expect is noticed. Choosing a first password after an invitation sends no email.
+
 ## Change a user's password
 
 1. Open **Users** and edit the user.

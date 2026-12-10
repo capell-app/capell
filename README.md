@@ -61,24 +61,7 @@ This path needs PHP 8.4+, Composer, SQLite and the Laravel installer. It include
 
 Adding Capell to an existing application? Use the [Installer workflow](docs/getting-started/install.md#existing-laravel-applications), starting with `composer require capell-app/installer` and `php artisan capell:install --plan`. Review routes, authentication and backups before applying the install.
 
-[Open the guided demo](https://capell.app/demo) · [Decide if Capell fits](docs/getting-started/why-capell.md) · [Follow the verified quickstart](docs/getting-started/quickstart.md) · [Learn Capell step by step](docs/getting-started/capell-learn.md) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
-
-## Try the demo install
-
-For a disposable demo in a fresh Laravel application, run the guided installer:
-
-```bash
-composer create-project laravel/laravel capell-site
-cd capell-site
-
-# Configure APP_URL and a supported database in .env first.
-composer require capell-app/installer
-php artisan capell:install --demo --package-mode=all --theme=default --url=http://localhost:8000 --update-app-url
-php artisan capell:frontend-after-install --apply --no-interaction
-php artisan serve
-```
-
-A successful install prints `Installation complete` with `doctor passed` under Checks; a fresh install can also list warnings, which `php artisan capell:doctor --warnings` explains. Skip the frontend command when the install handoff records a successful resource rebuild. The [Quickstart](docs/getting-started/quickstart.md) covers the prompts, first sign-in and recovery.
+[Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
 
 Paid extensions install from Marketplace in Admin, or by hand with a short-lived credential. See [Paid package access](docs/getting-started/install.md#paid-package-access). Need JSON for a separate frontend? See the [API package](https://docs.capell.app/packages/).
 

@@ -20,6 +20,8 @@ class FakerCommand extends Command
     use HasPackageSelection;
     use PromptsWithOptionFallback;
 
+    protected $hidden = true;
+
     /** @var string */
     protected $signature = 'capell:faker {--count=25} {--packages} {--sites=} {--languages=} {--force}';
 

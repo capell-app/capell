@@ -19,6 +19,7 @@ use Capell\Admin\Filament\Resources\Languages\LanguageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Pages\NewPageReview;
 use Capell\Admin\Support\Pages\PageCreationRecovery;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -278,7 +279,21 @@ class CreatePage extends CreateRecord implements HasPageResource
     protected function getCreateFormAction(): Action
     {
         return parent::getCreateFormAction()
-            ->label(__('capell-admin::button.save_and_publish'));
+            ->label(__('capell-admin::button.save_and_publish'))
+            ->hidden(fn (): bool => $this->newPageNeedsReview());
+    }
+
+    /**
+     * Whether this person's new page must go to review before visitors see it, so it can
+     * only be saved as a draft. See {@see NewPageReview}.
+     */
+    protected function newPageNeedsReview(): bool
+    {
+        return NewPageReview::required(
+            auth()->user(),
+            is_array($this->data) ? $this->data : [],
+            static::getResource()::getModel(),
+        );
     }
 
     #[Override]
@@ -388,6 +403,12 @@ class CreatePage extends CreateRecord implements HasPageResource
 
         $data['site_id'] ??= request('site_id')
             ?? SiteAccess::current()->query($model)->default()->first()?->id;
+
+        // Publishing on creation needs review for this person, so the page starts as a draft
+        // whichever way the form was submitted.
+        if (! $this->createdAsDraft && $this->newPageNeedsReview()) {
+            $this->createdAsDraft = true;
+        }
 
         if ($this->createdAsDraft) {
             // Sentinel: a far-future visible_from means "draft / not yet published".

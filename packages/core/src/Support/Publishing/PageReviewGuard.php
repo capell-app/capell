@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Publishing;
 
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
 use Carbon\CarbonImmutable;
@@ -21,7 +22,8 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  * {@see self::HANDLER} with a `stageForReview` method, as Publishing Studio does),
  * the record is the page itself rather than a staged copy, visitors see it or will
  * see it (anything but a page that has never been published), and the person may
- * not publish it. Without such a package there is no review to protect, so nothing
+ * not publish it. A new record is never held back while the handler stages new records
+ * (see {@see self::stagesNewRecords()}). Without such a package there is no review to protect, so nothing
  * changes.
  */
 final class PageReviewGuard
@@ -53,6 +55,11 @@ final class PageReviewGuard
 
         // A staged copy is the review itself; saving it never reaches visitors.
         if (! $includingStagedCopies && self::isStagedCopy($record)) {
+            return false;
+        }
+
+        // A page created inside an open workspace is staged there and goes live only when the workspace is published.
+        if (! $record->exists && self::stagesNewRecords()) {
             return false;
         }
 
@@ -140,7 +147,7 @@ final class PageReviewGuard
      */
     public static function formChangesAddress(Model $page, array $data): bool
     {
-        if ((int) ($data['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+        if (self::parentChanges($page, $data['parent_id'] ?? null)) {
             return true;
         }
 
@@ -231,6 +238,20 @@ final class PageReviewGuard
     }
 
     /**
+     * Whether a record created now is staged for review rather than saved where visitors see it:
+     * the installed handler answers `stagesNewRecords()` with true, as Publishing Studio does while
+     * a workspace is open.
+     */
+    public static function stagesNewRecords(): bool
+    {
+        $handler = self::handler();
+
+        return $handler !== null
+            && is_callable([$handler, 'stagesNewRecords'])
+            && $handler->stagesNewRecords() === true;
+    }
+
+    /**
      * Whether the record is a copy staged in a workspace rather than the row
      * visitors are served.
      */
@@ -270,7 +291,7 @@ final class PageReviewGuard
     {
         $attributes = (array) ($state['attributes'] ?? []);
 
-        if ((int) ($attributes['parent_id'] ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0)) {
+        if (self::parentChanges($page, $attributes['parent_id'] ?? null)) {
             return true;
         }
 
@@ -283,6 +304,22 @@ final class PageReviewGuard
         );
 
         return array_any((array) ($state['translations'] ?? []), fn ($data): bool => data_get($data, 'meta.slug') !== $current->get((int) data_get($data, 'language_id')));
+    }
+
+    /**
+     * Whether the given parent differs from the record's own. A record outside the page tree with no
+     * parent column (an event, say) has no parent to move it under, so nothing changes; reading the
+     * missing column would throw under strict models. A page in the tree is always compared.
+     */
+    private static function parentChanges(Model $page, mixed $parentId): bool
+    {
+        $inPageTree = $page instanceof Pageable && $page::hasPageHierarchy();
+
+        if (! $inPageTree && ! array_key_exists('parent_id', $page->getAttributes())) {
+            return false;
+        }
+
+        return (int) ($parentId ?? 0) !== (int) ($page->getAttribute('parent_id') ?? 0);
     }
 
     /**

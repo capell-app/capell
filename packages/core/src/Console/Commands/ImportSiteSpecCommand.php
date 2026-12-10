@@ -29,6 +29,8 @@ use Throwable;
 
 final class ImportSiteSpecCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:site-spec-import
         {spec : Absolute or application-relative path to a Capell SiteSpec JSON file}
         {--audit-private : List the existing imported pages without changing publication state}

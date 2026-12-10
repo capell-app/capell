@@ -38,4 +38,4 @@ These are design and planning records for the record-state work, kept for mainta
 ## Related guides
 
 - [Admin interface](interface.md) for a tour of every section.
-- [Learn Capell](../getting-started/capell-learn.md) for the guided path.
+- [Getting started](../getting-started/index.md) for the five first pages.

@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
 
 final class MarketplaceDoctorCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:marketplace:doctor
         {--json : Output the report as JSON}
         {--stale-after=15 : Minutes without a heartbeat before an active operation is stuck}';

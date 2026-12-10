@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
@@ -56,6 +57,7 @@ it('places every core screen in its agreed group', function (string $class, ?Nav
     [BlockTemplateResource::class, NavigationGroupEnum::Design],
     [BlueprintResource::class, NavigationGroupEnum::Design],
     [AnalyticsDashboard::class, NavigationGroupEnum::Reports],
+    [DashboardToolsPage::class, NavigationGroupEnum::Website],
     [UserResource::class, NavigationGroupEnum::Users],
     [ActivityResource::class, NavigationGroupEnum::Users],
     [SettingsPage::class, NavigationGroupEnum::Settings],
@@ -73,7 +75,7 @@ it('builds the administrator sidebar with the dashboard first and the fixed grou
     $groups = bootAdminNavigation();
 
     $labels = $groups->map(fn (NavigationGroup $group): ?string => PlainLabel::from($group->getLabel()))->all();
-    $expectedOrder = array_map(fn (NavigationGroupEnum $case): string => $case->getLabel(), NavigationGroupEnum::cases());
+    $expectedOrder = array_map(fn (NavigationGroupEnum $case): string => $case->getLabel(), [...NavigationGroupEnum::sidebar(), NavigationGroupEnum::Developer]);
 
     expect($labels[0])->toBeNull()
         // Installer pages only appear before Capell is installed, which the test app reports.
@@ -85,9 +87,9 @@ it('builds the administrator sidebar with the dashboard first and the fixed grou
         ->toBe([PageResource::class, RedirectResource::class]);
 });
 
-it('nests roles under users in the users group', function (): void {
+it('nests roles under users in the settings group', function (): void {
     test()->actingAsAdmin();
-    $users = bootAdminNavigation()->firstWhere(fn (NavigationGroup $group): bool => $group->getLabel() === 'Users');
+    $users = bootAdminNavigation()->firstWhere(fn (NavigationGroup $group): bool => $group->getLabel() === 'Settings');
 
     expect($users)->toBeInstanceOf(NavigationGroup::class);
     assert($users instanceof NavigationGroup);
@@ -114,9 +116,9 @@ it('keeps the core sidebar within the agreed limits', function (): void {
         $count = collect($group->getItems())->count();
         expect($count)->toBeLessThanOrEqual(NavigationLimits::maxItemsPerGroup(), PlainLabel::from($group->getLabel()) . ' is over the item limit');
 
-        // Developer is the collapsed group at the bottom that packages fill; Core
-        // alone contributes only the webhook log to it.
-        if ($group->getLabel() === NavigationGroupEnum::Developer->getLabel()) {
+        // Developer and Grow are the groups packages fill; Core alone contributes
+        // only the webhook log and the traffic page to them.
+        if (in_array($group->getLabel(), [NavigationGroupEnum::Developer->getLabel(), NavigationGroupEnum::Marketing->getLabel()], true)) {
             continue;
         }
 
@@ -149,18 +151,27 @@ function sidebarItemKeysByGroup(Collection $groups): array
         ->all();
 }
 
-it('shows an administrator the System group for running the site and Developer last for logs', function (): void {
+it('shows a super admin Settings for running the site, with the developer tools in their own group after it', function (): void {
+    // Catches: a fresh install, which has no developer role, hiding the tools from the super admin.
     test()->actingAsAdmin();
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
-    expect($groups)->not->toHaveKey('Settings')->not->toHaveKey('Tools')
+    expect($groups)->not->toHaveKey('Tools')->not->toHaveKey('System')
         ->and(array_key_last($groups))->toBe('Developer')
-        ->and($groups['System'])->toContain(SettingsPage::class, SiteResource::class, LanguageResource::class, SiteHealthPage::class, ExtensionsPage::class)
+        ->and($groups['Settings'])->toContain(SettingsPage::class, SiteResource::class, LanguageResource::class, SiteHealthPage::class, ExtensionsPage::class)
         ->not->toContain(InboundWebhookEventResource::class)
         ->and($groups['Developer'])->toContain(InboundWebhookEventResource::class);
 });
 
-it('lets a site owner without developer permissions run the site from System and shows no Developer group', function (): void {
+it('shows a developer the developer tools in their own group, not under Settings', function (): void {
+    $this->actingAsDeveloper();
+    $groups = sidebarItemKeysByGroup(bootAdminNavigation());
+
+    expect($groups['Developer'])->toContain(InboundWebhookEventResource::class)
+        ->and($groups['Settings'])->not->toContain(InboundWebhookEventResource::class);
+});
+
+it('lets a site owner without developer permissions run the site from Settings and shows no Developer group', function (): void {
     $permissions = ['ViewAny:Site', 'ViewAny:Language', 'View:SiteHealthPage'];
     foreach ($permissions as $permission) {
         Permission::findOrCreate($permission, 'web');
@@ -169,8 +180,8 @@ it('lets a site owner without developer permissions run the site from System and
     test()->actingAs(test()->createUserWithPermission($permissions));
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
-    expect($groups)->toHaveKey('System')->not->toHaveKey('Developer')
-        ->and($groups['System'])->toContain(SiteResource::class, LanguageResource::class, SiteHealthPage::class);
+    expect($groups)->toHaveKey('Settings')->not->toHaveKey('Developer')
+        ->and($groups['Settings'])->toContain(SiteResource::class, LanguageResource::class, SiteHealthPage::class);
 });
 
 it('shows cluster and resource sub-navigation as tabs above the content so tables keep the full width', function (): void {
@@ -178,4 +189,19 @@ it('shows cluster and resource sub-navigation as tabs above the content so table
     bootAdminNavigation();
 
     expect(Filament::getSubNavigationPosition())->toBe(SubNavigationPosition::Top);
+});
+
+it("keeps Redirects out of an editor's sidebar and shows it to people who may delete redirects", function (): void {
+    // Catches: an editor, who holds PageUrl permissions to edit a page's own URLs, being offered Redirects.
+    foreach (['ViewAny:PageUrl', 'View:PageUrl', 'Create:PageUrl', 'Update:PageUrl', 'Delete:PageUrl'] as $permission) {
+        Permission::findOrCreate($permission, 'web');
+    }
+
+    test()->actingAs(test()->createUserWithPermission(['ViewAny:PageUrl', 'View:PageUrl', 'Create:PageUrl', 'Update:PageUrl']));
+    $editor = RedirectResource::shouldRegisterNavigation();
+
+    test()->actingAs(test()->createUserWithPermission(['ViewAny:PageUrl', 'Delete:PageUrl']));
+    $manager = RedirectResource::shouldRegisterNavigation();
+
+    expect($editor)->toBeFalse()->and($manager)->toBeTrue();
 });

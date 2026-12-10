@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  */
 final class PurgeSoftDeletedMediaCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:purge-soft-deleted-media
         {--days=30 : Retention window in days}
         {--pretend : Report rows that would be purged without deleting}';

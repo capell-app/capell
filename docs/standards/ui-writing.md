@@ -2,6 +2,10 @@
 
 Write for the person using the screen, not for the code that produced it. Before writing, identify who can act, what has happened and what they need to do next. Check the real behaviour and permissions first; do not promise a retry, recovery or result the application cannot provide.
 
+## The admin wording rule
+
+Use everyday words. A button says what happens when it is pressed. Add help text only where the label cannot say it.
+
 ## Make the next step clear
 
 - Name the task in the heading and use a specific action on the button: “Create page”, “Save draft” or “Remove installer”. Avoid “Continue” when the next screen is not obvious.

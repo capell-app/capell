@@ -742,6 +742,19 @@ class CapellAdminPlugin implements Plugin
         }
 
         return array_merge($items, [
+            // Phones keep one account icon in the header, so Tools open from here by name. Filament opens a
+            // dropdown on mousedown; it is sent after this click finishes so the Tools menu's click-outside
+            // rule does not close it at once.
+            'capell_tools' => Action::make('capell_tools')
+                ->label(__('capell-admin::button.site_tools'))
+                ->icon(Heroicon::OutlinedWrenchScrewdriver)
+                ->alpineClickHandler("setTimeout(() => document.querySelector('[data-capell-tools-trigger]')?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })), 50)")
+                // Only on phones (the header shows the Tools button itself from sm up), and only when the page has that button.
+                ->extraAttributes([
+                    'x-data' => "{ phone: window.matchMedia('(max-width: 39.99rem)').matches }",
+                    'x-on:resize.window' => "phone = window.matchMedia('(max-width: 39.99rem)').matches",
+                    'x-show' => "phone && document.querySelector('[data-capell-tools-trigger]') !== null",
+                ]),
             'profile' => Action::make('profile')
                 ->label(fn (): string => (string) data_get(auth()->user(), 'name', __('capell-admin::generic.profile')))
                 ->url(function (): ?string {

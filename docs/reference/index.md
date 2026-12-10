@@ -16,5 +16,5 @@ Use this section when you need a compact definition, relationship map, architect
 
 ## Related guides
 
-- [Learn Capell](../getting-started/capell-learn.md) for the guided path.
+- [Getting started](../getting-started/index.md) for the five first pages.
 - [Docs route map](../README.md) for every section.

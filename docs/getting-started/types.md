@@ -106,4 +106,4 @@ Use [How Capell works](how-capell-works.md#extension-points) for the high-level 
 ## Related guides
 
 - [Build a page](building-pages.md) to choose how a page body is composed.
-- [Learn Capell](capell-learn.md) to return to the guided path.
+- [Getting started](index.md) for the five first pages.

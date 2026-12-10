@@ -14,6 +14,8 @@ final class MakeLayoutCommand extends Command
 {
     protected $description = 'Create a Capell layout in the database';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:make:layout
         {key : The layout key in lowercase with dashes (for example two-column)}
         {--name= : The name editors see; defaults to the key in title case}

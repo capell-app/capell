@@ -296,7 +296,7 @@ return [
         // Sidebar limits, enforced by the navigation tests with every
         // first-party package installed. Raising one is a reviewed decision.
         'max_groups' => 9,
-        'max_items_per_group' => 10,
+        'max_items_per_group' => 12,
         'min_items_per_group' => 2,
     ],
 

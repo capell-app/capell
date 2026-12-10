@@ -11,8 +11,8 @@ Runs the main install workflow. It can seed default data, run extension install 
 ```bash
 php artisan capell:install
 php artisan capell:install --demo --url=https://example.test --user=admin@example.com
-php artisan capell:install --package-mode=custom --packages=capell-app/blog,capell-app/navigation
-php artisan capell:install --profile=equidynamics --url=https://equidynamics.test --user=admin@example.com
+php artisan capell:install --packages=capell-app/blog,capell-app/navigation
+php artisan capell:install --preset=blog --email=you@example.com --no-interaction
 ```
 
 For a non-interactive local or CI install that runs every Composer-installed Capell package and installs AI / Agent Bridge developer tooling:
@@ -45,10 +45,10 @@ In non-interactive mode, always pass `--url`. If the app already has users, pass
 | `--demo`                               | Seed demo content during install                                                |
 | `--plan`                               | Print the install plan and exit without mutation                                |
 | `--fresh` / `--fresh=force`            | Refresh the database before installing; `force` skips confirmation              |
-| `--profile=`                           | Apply package, theme, demo, language, and site defaults from an install profile |
-| `--package-mode=core\|all\|custom`     | Choose how extension packages are selected                                      |
+| `--profile=`                           | Deprecated: use `--preset`                                                      |
+| `--package-mode=core\|all\|custom`     | Deprecated: use `--packages`                                                    |
 | `--packages=`                          | Comma-separated package names for custom installs                               |
-| `--all-packages`                       | Install all composer-installed Capell packages                                  |
+| `--all-packages`                       | Deprecated: use `--packages`                                                    |
 | `--theme=`                             | Activate a theme key when themes are available                                  |
 | `--remove-installer`                   | Remove `capell-app/installer` after a successful install                        |
 | `--languages=`                         | Comma-separated demo language codes                                             |
@@ -779,11 +779,7 @@ Commands such as static-site generation, sitemap generation, and package-specifi
 | `capell:admin-demo`         | `capell-app/demo-kit`       |
 | `capell:demo-kit-full-demo` | `capell-app/demo-kit`       |
 
-The source of truth in any app is:
-
-```bash
-php artisan list capell
-```
+`php artisan list capell` shows only the everyday commands. Hidden commands still run; confirm one with `php artisan help <command>`.
 
 ## Related guides
 

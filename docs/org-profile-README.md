@@ -56,7 +56,7 @@ composer require capell-app/installer
 php artisan capell:install
 ```
 
-See the [main repository](https://github.com/capell-app/capell) for the full README, quickstart, and contribution guide.
+See the [main repository](https://github.com/capell-app/capell) for the full README, getting-started pages, and contribution guide.
 
 ## What Capell includes
 

@@ -65,8 +65,18 @@ class ExtractTextContentAction
                     return;
                 }
 
-                foreach ($value as $nestedValue) {
-                    $iterator($nestedValue);
+                // A builder block's type names the component, and __capell holds editor
+                // state. Neither is page copy, and this text reaches public metadata.
+                if (is_string($value['type'] ?? null) && is_array($value['data'] ?? null)) {
+                    $iterator($value['data']);
+
+                    return;
+                }
+
+                foreach ($value as $key => $nestedValue) {
+                    if ($key !== '__capell') {
+                        $iterator($nestedValue);
+                    }
                 }
 
                 return;

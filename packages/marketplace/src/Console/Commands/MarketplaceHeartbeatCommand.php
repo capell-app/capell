@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  */
 final class MarketplaceHeartbeatCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:marketplace:heartbeat';
 
     protected $description = 'Send the Marketplace heartbeat and refresh update and advisory data';

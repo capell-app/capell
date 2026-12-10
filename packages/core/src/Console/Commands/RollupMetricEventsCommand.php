@@ -10,6 +10,8 @@ use Throwable;
 
 final class RollupMetricEventsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:metrics:rollup {--day= : UTC day to roll up in Y-m-d format}';
 
     protected $description = 'Roll up sampled metric events into daily metric points.';

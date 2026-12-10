@@ -14,6 +14,8 @@ use Throwable;
 
 final class SecurityRefreshNodeCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:security:refresh-node {--retire=}';
 
     public function __construct()

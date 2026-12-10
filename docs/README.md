@@ -2,7 +2,7 @@
 
 Capell is a Laravel CMS built on Filament, for teams building applications that outlive their first release. It ships the structure every Filament CMS project ends up rebuilding — page types, layouts, URLs, redirects, previews, undo history and publishing — so the work you do is the work only your application needs.
 
-New here? Follow [Learn Capell](getting-started/capell-learn.md), a guided path from deciding whether Capell fits to a page you have published, previewed and restored. Already installed? Jump to [Your first session](getting-started/first-session.md). The [glossary](reference/glossary.md) explains any term you meet on the way, and the tables below find one specific task.
+New here? Follow the five [getting-started](getting-started/index.md) pages: install, first page, your theme, a widget and go live. The [glossary](reference/glossary.md) explains the terms, and the tables below find one specific task.
 
 For a local Docker environment, see [Mac and Windows local development](getting-started/local-development.md).
 
@@ -12,8 +12,8 @@ The public Foundation line is **1.x**. Read the [support window and LTS policy](
 
 | I want to...                  | Start with                                                              | Then read                                                                                                                                        |
 | ----------------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Evaluate or install Capell    | [Why Capell](getting-started/why-capell.md)                             | [Compare Capell with WordPress and Craft](getting-started/comparing-capell.md), then choose an [install path](getting-started/install-matrix.md) |
-| Build and edit a site         | [Your first session](getting-started/first-session.md)                  | [Create your first page](getting-started/create-your-first-page.md), then [choose a page-building path](getting-started/building-pages.md)       |
+| Install Capell                | [Install](getting-started/install.md)                                   | [Install matrix](getting-started/install-matrix.md), or [coming from another CMS](getting-started/coming-from-another-cms.md)                    |
+| Build and edit a site         | [Create your first page](getting-started/create-your-first-page.md)     | [choose a page-building path](getting-started/building-pages.md)       |
 | Build an extension            | [Build an extension end to end](packages/build-extension-end-to-end.md) | [Host, package, or app code](development/package-boundaries.md), then the [extension point chooser](packages/extension-point-chooser.md)         |
 | Operate a production site     | [Going live](operations/going-live.md)                                  | [Operations](operations/index.md), then [back up the site](operations/backups.md) and follow the [upgrade runbook](operations/upgrading.md)      |
 | Maintain the Capell host repo | [Development](development/index.md)                                     | [Local development](development/local-development.md), then [CI and test shards](development/ci.md)                                              |
@@ -36,7 +36,7 @@ Use these pages to see a workflow before reading its implementation details.
 
 | Section                                            | Covers                                                                                                              |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| [Getting Started](getting-started/index.md)        | Evaluation, installation, first authoring tasks, core concepts, and interactive build paths.                        |
+| [Getting Started](getting-started/index.md)        | The five getting-started pages, then guides to concepts, builds and migration.                           |
 | [Admin](admin/index.md)                            | Content, media, users, settings, themes, the dashboard, and admin extension points.                                 |
 | [Frontend](frontend/index.md)                      | Site and page resolution, public HTML safety, themes, media, render hooks, assets, and frontend tests.              |
 | [Packages](packages/README.md)                     | Package ownership, manifests, providers, extension points, admin and frontend contributions, migrations, and tests. |

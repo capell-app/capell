@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\View;
 
 class ClearCacheCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-clear-cache';
 
     public function handle(): int

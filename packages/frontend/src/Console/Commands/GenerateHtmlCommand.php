@@ -14,6 +14,8 @@ final class GenerateHtmlCommand extends Command
 {
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:generate-html {--site= : Limit generation to a site id} {--url=* : Limit generation to one or more public URLs} {--check : Check the export Livewire version without generating HTML}';
 
     protected $description = 'Generate static HTML artifacts and metadata for published Capell frontend pages';

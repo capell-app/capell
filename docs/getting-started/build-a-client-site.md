@@ -66,4 +66,4 @@ The starter kit includes `scripts/deploy.sh`. Before you run it, read the starte
 
 - [Build your first page type](build-your-first-page-type.md)
 - [Going live](../operations/going-live.md)
-- [Coming from WordPress](coming-from-wordpress.md) or [Coming from Statamic](coming-from-statamic.md)
+- [Coming from another CMS](coming-from-another-cms.md)

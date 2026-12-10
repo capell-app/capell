@@ -10,6 +10,8 @@ use Symfony\Component\Console\Command\Command as CommandAlias;
 
 final class ExtensionAuditCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:extension-audit
         {path? : A package directory, capell.json path, or packages directory to audit}';
 

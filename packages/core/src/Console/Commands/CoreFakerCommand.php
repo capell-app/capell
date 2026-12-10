@@ -15,6 +15,8 @@ class CoreFakerCommand extends Command
 {
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     /**
      * @var string
      */

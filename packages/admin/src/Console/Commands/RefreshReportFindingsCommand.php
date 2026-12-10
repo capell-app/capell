@@ -21,6 +21,8 @@ final class RefreshReportFindingsCommand extends Command
 {
     protected $description = 'Rebuild the readiness reports that feed the dashboard Needs attention tile';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:refresh-report-findings';
 
     public function handle(UserAccess $access): int

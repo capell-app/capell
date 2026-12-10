@@ -106,3 +106,16 @@ it('says there is nothing to wait for when the home page has no edit link becaus
     expect($text)->toContain(DescribeInstallFirstPageStatusAction::run('present_unverified', hasAdmin: false))
         ->not->toContain(DescribeInstallFirstPageStatusAction::run('present_unverified', hasAdmin: true));
 });
+
+it('ends with the one-time sign-in link in full, or the command to get one when it could not be issued', function (): void {
+    $link = 'https://example.test/admin/sign-in-link?user=1&expires=1&token=' . str_repeat('a', 64) . '&signature=' . str_repeat('b', 64);
+
+    $withLink = implode("\n", BuildInstallSummaryLinesAction::run(summaryHandoff(), false, $link, 'ben@example.test'));
+    $withoutLink = implode("\n", BuildInstallSummaryLinesAction::run(summaryHandoff(), false, null, 'ben@example.test'));
+
+    expect($withLink)->toContain('Sign in')
+        ->toContain($link)
+        ->toContain('The link works once. For a new one, run php artisan capell:admin-login-link ben@example.test')
+        ->and($withoutLink)->not->toContain('sign-in-link?')
+        ->toContain('No sign-in link could be issued. Run php artisan capell:admin-login-link ben@example.test to get one');
+});

@@ -9,6 +9,8 @@ use Illuminate\Console\Command;
 
 final class AgentSchemaVerifyCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:agent-schema:verify {--site= : Limit completeness checks to one site} {--json : Output JSON}';
 
     protected $description = 'Verify the public agent schema, ownership and contract completeness';

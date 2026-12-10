@@ -10,6 +10,8 @@ use Throwable;
 
 final class HashExtensionContentsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:extensions:hash {path}';
 
     protected $description = 'Calculate the content hash of an extension directory.';

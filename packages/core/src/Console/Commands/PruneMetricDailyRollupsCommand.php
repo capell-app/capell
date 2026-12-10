@@ -11,6 +11,8 @@ use Throwable;
 
 final class PruneMetricDailyRollupsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:metrics:prune {--days= : Retention window in days} {--pretend : Report rows without deleting them}';
 
     protected $description = 'Prune expired daily metric rollups, their provenance runs and daily source counts.';

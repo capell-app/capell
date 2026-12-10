@@ -10,6 +10,8 @@ use Throwable;
 
 final class PruneEditorScratchDraftsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:editor-scratch-drafts:prune';
 
     protected $description = 'Prune expired per-user editor recovery drafts.';

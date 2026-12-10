@@ -19,6 +19,8 @@ final class ThemeDoctorCommand extends Command
 {
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:theme:doctor
         {theme : Theme key to inspect}
         {--path= : Theme package path, defaults to packages/{theme}}

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 use function Laravel\Prompts\password;
@@ -26,6 +27,9 @@ final class InstallUserPrompter
 
     private const string UseExistingAdminUserOption = 'existing';
 
+    /** The email of the new administrator whose password this prompter generated, if any. */
+    private ?string $generatedPasswordEmail = null;
+
     /**
      * @param  Closure(string): void  $writeError
      * @param  Closure(string): void  $writeLine
@@ -38,7 +42,18 @@ final class InstallUserPrompter
         private readonly Closure $writeLine,
         private readonly Closure $logDebug,
         private readonly Closure $requireInteractiveOrFail,
+        private readonly bool $askEmailOnly = false,
+        private readonly ?Closure $signInLinksAvailable = null,
     ) {}
+
+    /**
+     * When install generated the administrator's password, the person signs in with a one-time link instead,
+     * so the install summary needs to know which account to issue it for.
+     */
+    public function generatedPasswordEmailFor(?NewUserData $user): ?string
+    {
+        return $user instanceof NewUserData && $user->email === $this->generatedPasswordEmail ? $user->email : null;
+    }
 
     /** @return array{?int, ?NewUserData, ?int} */
     public function resolveUserInput(
@@ -125,6 +140,10 @@ final class InstallUserPrompter
 
     public function newUserFromOptions(mixed $name, mixed $email, mixed $password): ?NewUserData
     {
+        if ($name === null && $password === null && is_string($email) && trim($email) !== '' && $this->signInLinksAvailable()) {
+            return $this->passwordlessUser(trim($email));
+        }
+
         $hasAnyOption = $name !== null || $email !== null || $password !== null;
         if ($hasAnyOption) {
             throw_if(
@@ -224,12 +243,41 @@ final class InstallUserPrompter
             'Pass --name=<name>, --email=<email>, and --password=<password>.',
         );
 
+        if ($this->askEmailOnly) {
+            $email = text(label: 'Email', required: true, validate: ['email' => 'email'], hint: 'Your Capell account. Install ends with a link to sign in.');
+
+            if ($this->signInLinksAvailable()) {
+                return $this->passwordlessUser($email);
+            }
+
+            return new NewUserData(name: $this->nameFromEmail($email), email: $email, password: password(label: 'Password', required: true));
+        }
+
         ($this->writeLine)('Please enter details for the admin user who can log in to Capell.');
         $name = text(label: 'Name', required: true);
         $email = text(label: 'Email', required: true, validate: ['email' => 'email']);
         $password = password(label: 'Password', required: true);
 
         return new NewUserData(name: $name, email: $email, password: $password);
+    }
+
+    private function signInLinksAvailable(): bool
+    {
+        return $this->signInLinksAvailable instanceof Closure && ($this->signInLinksAvailable)() === true;
+    }
+
+    private function passwordlessUser(string $email): NewUserData
+    {
+        $this->generatedPasswordEmail = $email;
+
+        return new NewUserData(name: $this->nameFromEmail($email), email: $email, password: Str::password(40));
+    }
+
+    private function nameFromEmail(string $email): string
+    {
+        $name = Str::of(Str::before($email, '@'))->replace(['.', '_', '-', '+'], ' ')->squish()->title()->toString();
+
+        return $name !== '' ? $name : $email;
     }
 
     private function defaultDemoAdminUser(): NewUserData

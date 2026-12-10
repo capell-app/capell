@@ -12,6 +12,8 @@ final class RepairComposerDriftCommand extends Command
 {
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:extensions:repair-composer-drift
         {package? : Specific Composer package name to repair}
         {--all : Repair all detected Composer-actionable drift when the config gate is enabled}

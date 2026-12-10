@@ -38,7 +38,7 @@ final class BuildInstallSummaryLinesAction
     /**
      * @return list<string>
      */
-    public function handle(InstallHandoffData $handoff, bool $wroteJson = false): array
+    public function handle(InstallHandoffData $handoff, bool $wroteJson = false, ?string $signInLink = null, ?string $signInEmail = null): array
     {
         $title = $handoff->status === 'completed'
             ? __('capell-core::install.handoff.completed_title')
@@ -50,7 +50,7 @@ final class BuildInstallSummaryLinesAction
             ...$this->presetLines($handoff),
             ...$this->installedLines($handoff),
             $this->row(__('capell-core::install.handoff.summary.site'), $handoff->urls['public'] !== '' ? $handoff->urls['public'] : __('capell-core::install.handoff.summary.unavailable')),
-            $this->row(__('capell-core::install.handoff.summary.admin'), $handoff->urls['admin'] ?? __('capell-core::install.handoff.summary.unavailable')),
+            ...$this->signInLines($handoff, $signInLink, $signInEmail),
             $this->row(__('capell-core::install.handoff.summary.home_page'), DescribeInstallFirstPageStatusAction::run($handoff->firstPage['status'], $handoff->urls['admin'] !== null)),
             $this->row(__('capell-core::install.handoff.summary.checks'), __('capell-core::install.handoff.summary.checks_value', [
                 'migrations' => $handoff->outcomes['migrations'],
@@ -68,6 +68,33 @@ final class BuildInstallSummaryLinesAction
         }
 
         return $lines;
+    }
+
+    /**
+     * The sign-in row is a one-time link when install generated the password, otherwise the panel address.
+     *
+     * @return list<string>
+     */
+    private function signInLines(InstallHandoffData $handoff, ?string $signInLink, ?string $signInEmail): array
+    {
+        $label = __('capell-core::install.handoff.summary.admin');
+
+        if ($signInLink === null) {
+            $lines = [$this->row($label, $handoff->urls['admin'] ?? __('capell-core::install.handoff.summary.unavailable'))];
+
+            // The install chose the password, so the person needs the command that issues a link.
+            if ($signInEmail !== null) {
+                $lines[] = self::INDENT . str_repeat(' ', $this->labelWidth() + 2) . $this->escape(__('capell-core::install.handoff.summary.sign_in_link_missing', ['email' => $signInEmail]));
+            }
+
+            return $lines;
+        }
+
+        // The signed link must survive intact, so it is not squished or shortened like other values.
+        return [
+            self::INDENT . '<options=bold>' . $this->escape(mb_str_pad($label, $this->labelWidth())) . '</>  ' . $this->escape($signInLink),
+            self::INDENT . str_repeat(' ', $this->labelWidth() + 2) . $this->escape(__('capell-core::install.handoff.summary.sign_in_link_note', ['email' => $signInEmail ?? ''])),
+        ];
     }
 
     /**

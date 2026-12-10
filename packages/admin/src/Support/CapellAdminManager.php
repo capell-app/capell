@@ -27,9 +27,11 @@ use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
+use Capell\Admin\Enums\ReportHomeEnum;
 use Capell\Admin\Filament\Pages\AbstractExtensionPage;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\Reports\AbstractReportPage;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Activity\ActivityResourceLinkRegistry;
@@ -449,6 +451,26 @@ class CapellAdminManager
         $this->prepareAdminRuntime();
 
         return $this->reportRegistry->all();
+    }
+
+    /**
+     * The reports reached from one place (the Pages list, the health screen or Grow)
+     * that the signed-in person may open, in navigation order.
+     *
+     * @return list<ReportDefinitionData>
+     */
+    public function getReportsForHome(ReportHomeEnum $home): array
+    {
+        $reports = array_filter(
+            $this->getReports(),
+            static fn (ReportDefinitionData $report): bool => $report->home === $home
+                && is_subclass_of($report->pageClass, AbstractReportPage::class)
+                && $report->pageClass::isListedForCurrentUser(),
+        );
+
+        usort($reports, static fn (ReportDefinitionData $a, ReportDefinitionData $b): int => [$a->navigationSort, $a->resolvedLabel()] <=> [$b->navigationSort, $b->resolvedLabel()]);
+
+        return $reports;
     }
 
     /** @return list<class-string> */

@@ -10,6 +10,8 @@ use Throwable;
 
 final class InitializeScreenshotRecordStateFixtureCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:screenshot-record-state-fixture
         {--force : Confirm this is an intentional disposable screenshot seed}';
 

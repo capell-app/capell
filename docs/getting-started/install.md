@@ -1,10 +1,12 @@
 # Install Capell
 
+This is the first getting-started page: **install**, [first page](create-your-first-page.md), [your theme](your-theme.md), [a widget](add-a-widget.md), [go live](go-live.md).
+
 Start a new project with the starter kit or add the free Capell 1.x CMS packages to an existing Laravel application with the Capell Installer. The installer selects the public packages, runs their lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
 
 [![Capell guided installer showing environment and package checks](../images/generated/package-surfaces/install-guide-page.png)](../images/generated/package-surfaces/install-guide-page.png)
 
-Starting a new project? Use the [starter kit](#new-project-from-the-starter-kit). Use the [Quickstart](quickstart.md) for a disposable demo. For an existing application, start at [Existing Laravel applications](#existing-laravel-applications).
+Starting a new project? Use the [starter kit](#new-project-from-the-starter-kit). For a throwaway look around, [try the demo](#try-the-demo). For an existing application, start at [Existing Laravel applications](#existing-laravel-applications).
 
 Working locally? Start with [Mac and Windows local development](local-development.md) for Docker setup and links to the container recipe.
 
@@ -21,6 +23,26 @@ php artisan serve
 Open `http://localhost:8000` for the site and `http://localhost:8000/admin` for Admin. Keep port 8000 free, because the site is bound to `APP_URL`. Sign in as `admin@example.test` with the random password saved in `storage/app/private/starter-admin-password`, then store it securely and delete that file.
 
 To add Capell to an application you already run, continue below.
+
+## Try the demo
+
+For a disposable Capell 1.x demo with sample content in a new Laravel application:
+
+```bash
+composer create-project laravel/laravel capell-site
+cd capell-site
+touch database/database.sqlite
+```
+
+Set `APP_URL=http://localhost:8000`, `DB_CONNECTION=sqlite` and `QUEUE_CONNECTION=sync` in `.env`, then:
+
+```bash
+composer require capell-app/installer
+php artisan capell:install
+php artisan serve
+```
+
+The install asks for the site name, the site type and your email, then sets up everything else, including the frontend build. It reads the site address from `APP_URL` and asks only when that is not a usable address. It ends with the site link and a one-time sign-in link for your account. Leave read-only sample records alone and [create your own page](create-your-first-page.md).
 
 ## Requirements
 
@@ -115,7 +137,7 @@ The default interactive flow asks six questions, each with a default:
 
 1. **What are you building?** Choose the closest site type. It sets the packages, the starter theme and the free extensions that suit it (Marketing site is the default).
 2. **What is the site called?** Defaults to `APP_NAME`.
-3. **What is the site's address?** Defaults to `APP_URL`, or, in the `local` environment only, to `http://localhost:8000` (the address `php artisan serve` uses) when `APP_URL` is empty, as it is in the starter.
+3. **What is the site's address?** Defaults to `APP_URL`, or, in the `local` environment only, to `http://localhost:8000` (the address `php artisan serve` uses) when `APP_URL` is empty, as it is in the starter. Under Laravel Sail (`LARAVEL_SAIL` is set), the default is `http://localhost` instead.
 4. **Who is the first administrator?** Name, email and password, or an existing user.
 5. **Start with sample content so you can see how pages work?** Defaults to yes. You can replace or delete the sample pages in the admin. An installation that already has sites does not ask this question and adds no sample content.
 6. **Install Capell with these settings?** Nothing is installed until you confirm.
@@ -177,7 +199,7 @@ frontend-only retry command, without repeating package or demo setup. Where Fron
 is unavailable, the existing npm build fallback retains its npm recovery command.
 
 Interactive installation asks for the first site's full URL when `--url` is omitted,
-using `APP_URL` as the default, or `http://localhost:8000` when `APP_URL` is empty in the `local` environment. Include any port and mount path, for example
+using `APP_URL` as the default, or `http://localhost:8000` when `APP_URL` is empty in the `local` environment (`http://localhost` under Laravel Sail). Include any port and mount path, for example
 `https://example.test:8443/blog`; site creation stores the scheme, hostname, port and
 path separately. Plan previews and unattended installs use that same default without a prompt. Outside `local`, an unattended install with an empty `APP_URL` stops and asks you to set `APP_URL` or pass `--url`.
 
@@ -211,12 +233,6 @@ For a fresh install of the full free Capell CMS, select:
 Before migrations, the installer checks the selected packages' table names against the database. If a table already exists without its creation migration, choose a prefix or names for the colliding tables. The installer records your choices in published configuration before migrations. On a clean database, it writes table-name configuration only if you supply a prefix or aliases. In the web installer, enter a prefix or one `name=alias` pair per line in the table-name options, then review the changes. For unattended installs, pass `--table-prefix=cms_` or repeat `--table-alias=pages=content_pages`. Without a choice the command stops and names any collisions. External packages use their own table configuration where available; see the [configuration reference](../development/configuration.md#core-config).
 
 The installer may change `composer.json`, `composer.lock`, `app/Models/User.php`, the Filament Admin panel provider, `routes/web.php`, configuration, migrations, and generated frontend assets. Review the printed plan before accepting changes in an established repository.
-
-For a demo:
-
-```bash
-php artisan capell:install --demo --url=http://localhost:8000
-```
 
 For an unattended disposable smoke install:
 
@@ -348,7 +364,7 @@ php artisan capell:install \
   --url=https://your-site.test
 ```
 
-`--user` does not create an account or change its password. It finds the account by email address and grants it the global administrator role, so point it only at the person who should own the installation. To create a new administrator non-interactively, pass `--name`, `--email`, and `--password` together.
+`--user=` selects an existing account as the default content author; it does not set or change that account's login credentials. It finds the account by email address and grants it the global administrator role, so point it only at the person who should own the installation. To create a new administrator non-interactively, pass `--name`, `--email`, and `--password` together.
 
 Review the Installer's changes to the user model and Filament panel provider before committing them. Preserve host authentication, existing routes, policies, middleware, and frontend assets that Capell does not own.
 
@@ -381,7 +397,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 
 | Option                             | Purpose                                                           |
 | ---------------------------------- | ----------------------------------------------------------------- |
-| `--minimal`                        | Install Core, Admin, Frontend and the default theme only          |
+| `--minimal`                        | Deprecated: use `--packages=capell-app/admin,capell-app/frontend` |
 | `--preset=name`                    | Install a site type's packages, theme and sample content          |
 | `--publish`                        | Publish the new site's draft pages at the end of the install      |
 | `--site-name=name`                 | Name the first site without a prompt (defaults to `APP_NAME`)     |
@@ -390,15 +406,15 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 | `--build-assets`                   | Install frontend dependencies and build with the detected manager |
 | `--update-app-url`                 | Update APP_URL to the reviewed site URL after confirmation        |
 | `--save-profile=name`              | Save reusable settings without administrator credentials          |
-| `--profile=name`                   | Reuse a saved or configured installation profile                  |
+| `--profile=name`                   | Deprecated: use `--preset`                                        |
 | `--recommendation=key`             | Select a deterministic install bundle (for example `blog`)        |
 | `--recommendation-action=...`      | Answer the bundle prompt: `select`, `confirm`, `custom` or `skip` |
 | `--spec=path`                      | Install from a site spec file                                     |
 | `--plan`                           | Print the resolved install plan without changing the application  |
 | `--demo`                           | Seed the verified evaluation content                              |
-| `--package-mode=core\|all\|custom` | Select the distribution scope                                     |
+| `--package-mode=core\|all\|custom` | Deprecated: use `--packages`                                      |
 | `--packages=...`                   | Select installed Capell package names explicitly                  |
-| `--all-packages`                   | Run lifecycle setup for every Composer-installed Capell package   |
+| `--all-packages`                   | Deprecated: use `--packages`                                      |
 | `--theme=default`                  | Use the verified default theme                                    |
 | `--theme=none`                     | Install without activating a theme                                |
 | `--url=https://...`                | Set the site URL without a prompt                                 |
@@ -529,5 +545,4 @@ Continue with [Operations troubleshooting](../operations/troubleshooting.md) whe
 
 ## Related guides
 
-- [Your first session](first-session.md)
 - [Create your first page](create-your-first-page.md)

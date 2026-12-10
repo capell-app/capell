@@ -43,7 +43,7 @@ it('shows editors a concise task navigation', function (): void {
 });
 
 it('keeps administrator destinations reachable', function (): void {
-    test()->actingAsAdmin();
+    $this->actingAsDeveloper();
     Filament::setCurrentPanel(FilamentPanels::get('admin'));
     Filament::bootCurrentPanel();
     Filament::setServingStatus();

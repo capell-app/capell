@@ -64,6 +64,7 @@ final class InstallHandoffTips
         ?string $adminEmail,
         string $publicUrl,
         string $firstPageStatus,
+        bool $addedPages = true,
     ): array {
         return $this->buildFor(new InstallHandoffFactsData(
             completed: $completed,
@@ -72,7 +73,8 @@ final class InstallHandoffTips
             adminEmail: $adminEmail,
             publicUrl: $publicUrl,
             firstPageStatus: $firstPageStatus,
-            demoContent: $inputData->demoContent,
+            // Re-running on an existing site can run the sample content steps and add nothing.
+            demoContent: $inputData->demoContent && $addedPages,
             existingAccount: $inputData->userId !== null && ! $inputData->newUser instanceof NewUserData,
             selectedThemeKey: $inputData->selectedThemeKey,
             selectedPackages: $selectedPackages,

@@ -138,7 +138,7 @@ it('runs a dynamically installed package command in a fresh process when the cur
     $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
     $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
     $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn("vendor:dynamic-install  Installs the dynamic package\n");
+    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:dynamic-install"}]}');
 
     $process = Mockery::mock(Process::class);
     $process->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
@@ -156,7 +156,7 @@ it('runs a dynamically installed package command in a fresh process when the cur
                 PHP_BINARY,
                 base_path('artisan'),
                 'list',
-                '--raw',
+                '--format=json',
                 '--no-interaction',
             ]
                 && $workingDirectory === base_path()
@@ -204,7 +204,7 @@ it('runs a visible lifecycle command in a fresh process when the caller requires
     $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
     $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
     $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn("vendor:visible-install  Runs the visible install command\n");
+    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:visible-install"}]}');
 
     $process = Mockery::mock(Process::class);
     $process->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
@@ -219,7 +219,7 @@ it('runs a visible lifecycle command in a fresh process when the caller requires
             PHP_BINARY,
             base_path('artisan'),
             'list',
-            '--raw',
+            '--format=json',
             '--no-interaction',
         ] && $workingDirectory === base_path())
         ->andReturn($probeProcess);
@@ -257,7 +257,7 @@ it('runs the real command after a probe that confirms the command is registered'
     $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
     $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
     $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn("vendor:probed-install  Installs the probed package\n");
+    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:probed-install"}]}');
 
     $process = Mockery::mock(Process::class);
     $process->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
@@ -289,7 +289,7 @@ it('throws does-not-exist and never runs the real command when the probe output 
     $probeProcess->shouldReceive('setTimeout')->once()->with(null)->andReturnSelf();
     $probeProcess->shouldReceive('run')->once()->with()->andReturn(0);
     $probeProcess->shouldReceive('isSuccessful')->once()->andReturnTrue();
-    $probeProcess->shouldReceive('getOutput')->once()->andReturn("vendor:other-install  Some other command\n");
+    $probeProcess->shouldReceive('getOutput')->once()->andReturn('{"commands":[{"name":"vendor:other-install"}]}');
 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
     $factory->shouldReceive('make')->once()->andReturn($probeProcess);

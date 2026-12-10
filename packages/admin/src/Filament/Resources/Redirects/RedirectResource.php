@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Redirects;
 
 use BackedEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfiguredForm;
 use Capell\Admin\Filament\Concerns\HasConfiguredTable;
 use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
@@ -15,6 +16,7 @@ use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
 use Capell\Admin\Filament\Resources\Redirects\Schemas\RedirectForm;
 use Capell\Admin\Filament\Resources\Redirects\Tables\RedirectsTable;
 use Capell\Admin\Filament\Resources\SiteScopedResource;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\RedirectHitDay;
@@ -79,6 +81,21 @@ class RedirectResource extends SiteScopedResource implements DeclaresListKit
     public static function getModel(): string
     {
         return PageUrl::class;
+    }
+
+    /**
+     * A page's own URLs are edited from the page, so an editor holds PageUrl permissions
+     * without ever managing redirects. The sidebar entry is for people who may delete
+     * them, which an editor cannot; an owner can switch it back on for a role.
+     */
+    #[Override]
+    public static function shouldRegisterNavigation(): bool
+    {
+        $access = resolve(UserAccess::class);
+        $user = auth()->user();
+
+        return parent::shouldRegisterNavigation()
+            && ($access->isGlobalAdministrator($user) || $access->hasPermission($user, ResourceEnum::PageUrl->permission('delete')));
     }
 
     #[Override]

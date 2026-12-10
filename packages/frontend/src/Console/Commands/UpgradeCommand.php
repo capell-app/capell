@@ -23,6 +23,8 @@ class UpgradeCommand extends Command
      */
     protected $description = 'Upgrade capell-frontend';
 
+    protected $hidden = true;
+
     /**
      * The name and signature of the console command.
      *
