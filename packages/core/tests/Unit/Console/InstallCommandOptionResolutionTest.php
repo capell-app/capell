@@ -36,69 +36,6 @@ it('parses fresh install options and rejects unsupported values', function (): v
         ->toThrow(InvalidArgumentException::class, 'only accepts "force"');
 });
 
-it('applies install recommendation defaults and validates recommendation options', function (): void {
-    config([
-        'capell.install.recommendations' => [
-            'blog' => [
-                'label' => 'Blog',
-                'description' => 'A blog bundle.',
-                'packages' => ['capell-app/core'],
-                'theme' => 'default',
-                'demo' => true,
-            ],
-        ],
-    ]);
-
-    $noRecommendation = installCommandForOptions([]);
-    expect(callInstallCommandMethod($noRecommendation, 'applyInstallRecommendationDefaults'))->toBeNull();
-
-    $skip = installCommandForOptions(['--recommendation-action' => 'skip']);
-    expect(callInstallCommandMethod($skip, 'applyInstallRecommendationDefaults'))->toBeNull()
-        ->and($skip->option('packages'))->toBe('');
-
-    $skipWithExplicitPackages = installCommandForOptions([
-        '--recommendation-action' => 'skip',
-        '--packages' => 'capell-app/core',
-    ]);
-    expect(callInstallCommandMethod($skipWithExplicitPackages, 'applyInstallRecommendationDefaults'))->toBeNull()
-        ->and($skipWithExplicitPackages->option('packages'))->toBe('capell-app/core');
-
-    $customWithoutPackages = installCommandForOptions(['--recommendation-action' => 'custom']);
-    expect(callInstallCommandMethod($customWithoutPackages, 'applyInstallRecommendationDefaults'))
-        ->toBe(SymfonyCommand::FAILURE);
-
-    $custom = installCommandForOptions([
-        '--recommendation-action' => 'custom',
-        '--packages' => 'capell-app/core',
-    ]);
-    expect(callInstallCommandMethod($custom, 'applyInstallRecommendationDefaults'))->toBeNull();
-
-    $selected = installCommandForOptions(['--recommendation' => 'blog']);
-    expect(callInstallCommandMethod($selected, 'applyInstallRecommendationDefaults'))->toBeNull()
-        ->and($selected->option('packages'))->toBe('capell-app/core')
-        ->and($selected->option('theme'))->toBe('default')
-        ->and($selected->option('demo'))->toBeTrue();
-
-    $explicit = installCommandForOptions([
-        '--recommendation' => 'blog',
-        '--recommendation-action' => 'select',
-        '--packages' => 'custom/package',
-        '--theme' => 'custom-theme',
-        '--demo' => false,
-    ]);
-    expect(callInstallCommandMethod($explicit, 'applyInstallRecommendationDefaults'))->toBeNull()
-        ->and($explicit->option('packages'))->toBe('custom/package')
-        ->and($explicit->option('theme'))->toBe('custom-theme')
-        ->and($explicit->option('demo'))->toBeFalse();
-
-    expect(callInstallCommandMethod(installCommandForOptions(['--recommendation-action' => 'invalid']), 'applyInstallRecommendationDefaults'))
-        ->toBe(SymfonyCommand::FAILURE)
-        ->and(callInstallCommandMethod(installCommandForOptions(['--recommendation-action' => 'select']), 'applyInstallRecommendationDefaults'))
-        ->toBe(SymfonyCommand::FAILURE)
-        ->and(callInstallCommandMethod(installCommandForOptions(['--recommendation' => 'missing']), 'applyInstallRecommendationDefaults'))
-        ->toBe(SymfonyCommand::FAILURE);
-});
-
 it('resolves demo languages and sites from explicit options or safe defaults', function (): void {
     config([
         'app.locale' => 'cy',
@@ -304,7 +241,6 @@ it('resolves non-interactive fresh demo defaults without prompting', function ()
     $freshDemoCommand = installCommandForOptions([
         '--fresh' => 'force',
         '--demo' => true,
-        '--package-mode' => 'all',
     ]);
     $explicitDemoCommand = installCommandForOptions([
         '--fresh' => 'force',
@@ -312,7 +248,7 @@ it('resolves non-interactive fresh demo defaults without prompting', function ()
         '--url' => 'https://example.test',
     ]);
     $allPackagesCommand = installCommandForOptions([
-        '--all-packages' => true,
+        '--packages' => 'all',
     ]);
 
     expect(callInstallCommandMethod($freshDemoCommand, 'shouldUseFreshDemoDefaults'))->toBeTrue()
@@ -327,11 +263,11 @@ it('resolves non-interactive fresh demo defaults without prompting', function ()
         ->and(callInstallCommandMethod($allPackagesCommand, 'shouldInstallAllPackages'))->toBeTrue();
 });
 
-it('requires missing foundation packages when all-package mode is selected', function (): void {
+it('requires missing foundation packages when --packages=all is given', function (): void {
     CapellCore::clearPackages();
 
     $command = installCommandForOptions([
-        '--package-mode' => 'all',
+        '--packages' => 'all',
     ]);
 
     expect(callInstallCommandMethod($command, 'installTimePackageNamesFromSelection'))
@@ -354,7 +290,7 @@ it('covers non-interactive install command branch decisions and manual-change re
     });
 
     $allPackagesCommand = installCommandForOptions([
-        '--all-packages' => true,
+        '--packages' => 'all',
     ]);
     $developerToolingCommand = installCommandForOptions([]);
     $invalidThemeCommand = installCommandForOptions([
@@ -634,15 +570,6 @@ it('ends the default install with the single install confirmation and honours No
 
 it('keeps explicitly empty package selections out of the basic defaults', function (): void {
     expect(callInstallCommandMethod(installCommandForOptions(['--packages' => ''], true), 'usesBasicInstall'))->toBeFalse();
-});
-
-it('restores the saved site URL and downloads missing profile packages through Composer', function (): void {
-    config(['capell.install_profiles' => ['owned-profile' => ['packages' => ['capell-app/admin', 'vendor/not-yet-downloaded'], 'site_url' => 'https://example.test:8443/blog']]]);
-    $command = installCommandForOptions(['--profile' => 'owned-profile', '--plan' => true]);
-    expect(callInstallCommandMethod($command, 'bootInstallCommand'))->toBeNull()
-        ->and($command->option('url'))->toBe('https://example.test:8443/blog')
-        ->and($command->option('packages'))->toBe('capell-app/admin')
-        ->and(callInstallCommandMethod($command, 'installTimePackageNamesFromSelection'))->toContain('vendor/not-yet-downloaded');
 });
 
 it('asks the interactive default install for the site name and offers the application name', function (): void {

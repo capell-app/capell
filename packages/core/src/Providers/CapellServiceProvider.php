@@ -230,7 +230,6 @@ use Capell\Core\Support\HostMonitor\LocalServerSettingsReader;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
 use Capell\Core\Support\Http\ProcessHostAddressResolver;
 use Capell\Core\Support\Install\InstallPatchRegistry;
-use Capell\Core\Support\Install\InstallProfileRepository;
 use Capell\Core\Support\Install\Patches\CoreInstallPatches;
 use Capell\Core\Support\Install\UnavailableAdminPanelUrlResolver;
 use Capell\Core\Support\Links\LinkableContentRegistry;
@@ -1458,7 +1457,6 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             fn (): ThemePreviewSigner => new ThemePreviewSigner(config('app.key', 'capell-theme')),
         );
         $this->app->scoped(ThemePreviewContext::class, fn (): ThemePreviewContext => ThemePreviewContext::none());
-        $this->app->singleton(InstallProfileRepository::class);
 
         $this->surface()->settingsClass(ThemeStudioSettings::group(), ThemeStudioSettings::class);
 

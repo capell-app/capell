@@ -82,7 +82,7 @@ The FLUX connector must be authenticated before generating these assets. Once au
 
 ## Core workbench content
 
-Core documentation captures come from `scripts/screenshots/prepare-workbench.sh`, which runs `capell:install --demo --package-mode=core --theme=none`. That seeds almost no content, because the core, admin and frontend `capell.json` files all declare `"demo": null`, and no theme is installed. Content-rich captures (for example the "Index of Practice" demo) come from the `theme-submissions` package's demo content in capell-packages-4, so run those passes from capell-packages-4.
+Core documentation captures come from `scripts/screenshots/prepare-workbench.sh`, which runs `capell:install --demo --theme=none`. That seeds almost no content, because the core, admin and frontend `capell.json` files all declare `"demo": null`, and no theme is installed. Content-rich captures (for example the "Index of Practice" demo) come from the `theme-submissions` package's demo content in capell-packages-4, so run those passes from capell-packages-4.
 
 `prepare-workbench.sh` rewrites the shared Testbench skeleton under `vendor/` and leaves a `.capell-workbench-prepared` marker there, because the capture serves from it. Tests and static analysis booted from a rewritten skeleton fail for reasons unrelated to the change, so `composer preflight` refuses to run those stages while the marker exists.
 

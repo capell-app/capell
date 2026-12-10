@@ -21,14 +21,14 @@ final class BuildInstallResumeCommandAction
      * --publish is replayed because it is idempotent: it only publishes pages that are still draft.
      */
     private const array VALUE_OPTIONS = [
-        '--site-name', '--url', '--preset', '--recommendation', '--recommendation-action', '--package-mode', '--packages',
+        '--site-name', '--url', '--preset', '--packages',
         '--table-prefix', '--table-alias', '--theme', '--languages', '--sites', '--spec', '--user', '--name',
-        '--email', '--profile', '--save-profile',
+        '--email',
     ];
 
     private const array FLAG_OPTIONS = [
-        '--no-interaction', '--customise', '--build-assets', '--update-app-url', '--demo', '--minimal',
-        '--no-frontend-build', '--publish', '--allow-demo-credentials', '--all-packages', '--seed',
+        '--no-interaction', '--customise', '--build-assets', '--update-app-url', '--demo',
+        '--no-frontend-build', '--publish', '--allow-demo-credentials', '--seed',
         '--no-seed-default-data', '--role-users', '--clear-cache', '--generate-sitemap', '--install-welcome-route',
         '--developer-tooling', '--no-boost-install', '--production',
     ];
