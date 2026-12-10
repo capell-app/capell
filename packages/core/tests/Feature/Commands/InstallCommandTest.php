@@ -51,6 +51,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\BufferedOutput;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/InstallFilesystemLock.php';
@@ -2965,7 +2966,7 @@ it('defaults interactive cache clearing to every specific cache option', functio
     ])->not()->toContain('all');
 });
 
-it('passes demoContent=true to InstallInputData when --demo is given', function (): void {
+it('installs a one-site, one-language demo when --demo is given', function (): void {
     setupInstallTest();
     createTestUser();
     $fake = bindFakeRunInstallAction();
@@ -2987,15 +2988,11 @@ it('passes demoContent=true to InstallInputData when --demo is given', function 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput->demoContent)->toBeTrue()
         ->and($fake->capturedInput->seedDefaultData)->toBeTrue()
-        ->and($fake->capturedInput->demoLanguages)->toBe(['en', 'fr', 'de'])
-        ->and($fake->capturedInput->demoSites)->toBe([
-            config('app.name', 'Capell Application'),
-            'Capell Knowledge',
-            'Capell Services',
-        ]);
+        ->and($fake->capturedInput->demoLanguages)->toBe(['en'])
+        ->and($fake->capturedInput->demoSites)->toBe([config('app.name', 'Capell Application')]);
 });
 
-it('puts english first in the default demo language list', function (): void {
+it('builds the demo in the application language alone', function (): void {
     setupInstallTest();
     config()->set('app.locale', 'de');
     createTestUser();
@@ -3015,8 +3012,8 @@ it('puts english first in the default demo language list', function (): void {
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
 
-    expect($fake->capturedInput->languages)->toBe(['en', 'de', 'fr'])
-        ->and($fake->capturedInput->demoLanguages)->toBe(['en', 'de', 'fr']);
+    expect($fake->capturedInput->languages)->toBe(['de'])
+        ->and($fake->capturedInput->demoLanguages)->toBe(['de']);
 });
 
 it('does not install demo content when --demo is omitted', function (): void {
@@ -3189,12 +3186,8 @@ it('passes freshInstall=true to InstallInputData when --fresh and --demo are giv
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput->userId)->toBe($user->id)
         ->and($fake->capturedInput->demoContent)->toBeTrue()
-        ->and($fake->capturedInput->demoLanguages)->toBe(['en', 'fr', 'de'])
-        ->and($fake->capturedInput->demoSites)->toBe([
-            config('app.name', 'Capell Application'),
-            'Capell Knowledge',
-            'Capell Services',
-        ])
+        ->and($fake->capturedInput->demoLanguages)->toBe(['en'])
+        ->and($fake->capturedInput->demoSites)->toBe([config('app.name', 'Capell Application')])
         ->and($fake->capturedInput->freshInstall)->toBeTrue();
 });
 
@@ -3389,28 +3382,68 @@ function bindInstallCommandFrontendBuild(int $exitCode = 0): object
     return $build;
 }
 
-it('asks six questions on the default path, installs the suite with its free extensions and builds the frontend without a further prompt', function (): void {
+function bindInstallCommandSignInLink(): object
+{
+    $issued = new class
+    {
+        /** @var list<string> */
+        public array $emails = [];
+    };
+    $kernel = resolve(Kernel::class);
+    $artisan = new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel);
+    $artisan->add(new class($issued) extends LaravelCommand
+    {
+        protected $signature = 'capell:admin-login-link {email}';
+
+        public function __construct(private readonly object $issued)
+        {
+            parent::__construct();
+        }
+
+        public function handle(): int
+        {
+            $email = $this->argument('email');
+            $this->issued->emails[] = is_string($email) ? $email : '';
+            $this->line('Sign-in link created. It works once and expires in 15 minutes.');
+            $this->line('https://hartley.test/admin/sign-in-link?user=1&signature=one-time');
+
+            return self::SUCCESS;
+        }
+    });
+
+    return $issued;
+}
+
+it('asks only the site type, site name and email on the default path, then ends with the site and a sign-in link', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace'], foundationThemeAvailable: true);
     CapellCore::getPackage('capell-app/marketplace')->requirements = ['capell-app/admin', 'capell-app/core'];
     configureInstallSuiteForTest(demo: true);
+    config()->set('app.url', 'https://hartley.test');
     $fake = bindFakeRunInstallAction();
     $build = bindInstallCommandFrontendBuild();
+    $signIn = bindInstallCommandSignInLink();
 
     artisanCommand('capell:install')
         ->expectsQuestion('What are you building?', 'site')
         ->expectsQuestion('What is the site called?', 'Hartley Dental')
-        ->expectsQuestion("What is the site's address?", 'https://hartley.test')
-        ->expectsQuestion('Start with sample content so you can see how pages work?', 'no')
-        ->expectsQuestion('Name', 'Ben')
-        ->expectsQuestion('Email', 'ben@example.test')
-        ->expectsQuestion('Password', 'a-long-private-password')
+        ->expectsQuestion('Email', 'ben.hartley@example.test')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
+        ->doesntExpectOutputToContain("What is the site's address?")
+        ->doesntExpectOutputToContain('Start with sample content')
+        ->expectsOutputToContain('https://hartley.test/admin/sign-in-link?user=1&signature=one-time')
         ->assertSuccessful();
 
     expect($fake->callCount)->toBe(1)
         ->and($build->calls)->toBe(1)
+        ->and($signIn->emails)->toBe(['ben.hartley@example.test'])
         ->and($fake->capturedInput->siteName)->toBe('Hartley Dental')
-        ->and($fake->capturedInput->demoContent)->toBeFalse()
+        ->and($fake->capturedInput->siteUrl)->toBe('https://hartley.test')
+        ->and($fake->capturedInput->demoContent)->toBeTrue()
+        ->and($fake->capturedInput->demoSites)->toBe(['Hartley Dental'])
+        ->and($fake->capturedInput->demoLanguages)->toBe([config('app.locale', 'en')])
+        ->and($fake->capturedInput->newUser?->email)->toBe('ben.hartley@example.test')
+        ->and($fake->capturedInput->newUser?->name)->toBe('Ben Hartley')
+        ->and(mb_strlen((string) $fake->capturedInput->newUser?->password))->toBeGreaterThanOrEqual(32)
         ->and($fake->capturedInput->packages)->toContain('capell-app/admin', 'capell-app/frontend')
         ->and($fake->capturedInput->extraPackages)->toContain('capell-app/form-builder')
         ->and($fake->capturedInput->extraPackages)->not->toContain('capell-app/newsletter')
@@ -3418,25 +3451,39 @@ it('asks six questions on the default path, installs the suite with its free ext
         ->and($fake->capturedInput->installWelcomeRoute)->toBeFalse();
 });
 
-it('starts with sample content when the first-time developer keeps the default answer', function (): void {
+it('asks for the site address only when APP_URL is not a usable address', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
-    configureInstallSuiteForTest(demo: true);
+    configureInstallSuiteForTest();
+    config()->set('app.url', 'not a url');
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    $existing = createTestUser();
+
+    artisanCommand('capell:install', ['--user' => $existing->email, '--site-name' => 'Hartley Dental'])
+        ->expectsQuestion('What are you building?', 'site')
+        ->expectsQuestion("What is the site's address?", 'https://hartley.test')
+        ->expectsConfirmation('Install Capell with these settings?', 'yes')
+        ->assertSuccessful();
+
+    expect($fake->capturedInput->siteUrl)->toBe('https://hartley.test');
+});
+
+it('still asks for a password when no sign-in link can be issued', function (): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    configureInstallSuiteForTest(demo: false);
+    config()->set('app.url', 'https://hartley.test');
     $fake = bindFakeRunInstallAction();
     bindInstallCommandFrontendBuild();
 
-    artisanCommand('capell:install', ['--url' => 'https://hartley.test', '--site-name' => 'Hartley Dental'])
+    artisanCommand('capell:install', ['--site-name' => 'Hartley Dental'])
         ->expectsQuestion('What are you building?', 'site')
-        ->expectsQuestion('Start with sample content so you can see how pages work?', 'yes')
-        ->expectsQuestion('Name', 'Ben')
         ->expectsQuestion('Email', 'ben@example.test')
         ->expectsQuestion('Password', 'a-long-private-password')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->assertSuccessful();
 
-    expect($fake->capturedInput->demoContent)->toBeTrue()
-        ->and($fake->capturedInput->siteName)->toBe('Hartley Dental')
-        ->and($fake->capturedInput->demoSites)->toBe(['Hartley Dental'])
-        ->and($fake->capturedInput->demoLanguages)->toBe([config('app.locale', 'en')]);
+    expect($fake->capturedInput->newUser?->password)->toBe('a-long-private-password')
+        ->and($fake->capturedInput->demoContent)->toBeFalse();
 });
 
 it('installs nothing when the single confirmation is declined', function (): void {
@@ -3448,7 +3495,6 @@ it('installs nothing when the single confirmation is declined', function (): voi
 
     artisanCommand('capell:install', ['--url' => 'https://hartley.test', '--user' => $existing->email, '--site-name' => 'Hartley Dental'])
         ->expectsQuestion('What are you building?', 'site')
-        ->expectsQuestion('Start with sample content so you can see how pages work?', 'no')
         ->expectsConfirmation('Install Capell with these settings?', 'no')
         ->expectsOutput('Installation cancelled. No installation changes were applied.')
         ->assertSuccessful();
@@ -3456,6 +3502,34 @@ it('installs nothing when the single confirmation is declined', function (): voi
     expect($fake->callCount)->toBe(0)
         ->and($build->calls)->toBe(0);
 });
+
+it('lists about eight everyday options in help and marks the rest advanced or deprecated', function (): void {
+    $options = resolve(Kernel::class)->all()['capell:install']->getDefinition()->getOptions();
+    $everyday = array_keys(array_filter(
+        $options,
+        static fn (InputOption $option): bool => ! str_starts_with($option->getDescription(), 'Advanced:') && ! str_starts_with($option->getDescription(), 'Deprecated:'),
+    ));
+
+    expect($everyday)->toEqualCanonicalizing(['preset', 'site-name', 'email', 'demo', 'packages', 'plan', 'customise', 'fresh'])
+        ->and(array_slice(array_keys($options), 0, count($everyday)))->toEqualCanonicalizing($everyday);
+});
+
+it('keeps a deprecated selection option working and names its replacement', function (string $option, mixed $value, string $replacement): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    $fake = bindFakeRunInstallAction();
+    bindInstallCommandFrontendBuild();
+    $existing = createTestUser();
+
+    artisanCommand('capell:install', [$option => $value, '--url' => 'https://hartley.test', '--user' => $existing->email, '--no-interaction' => true])
+        ->expectsOutputToContain($option . ' is deprecated. Use ' . $replacement . ' instead.')
+        ->assertSuccessful();
+
+    expect($fake->callCount)->toBe(1);
+})->with([
+    'all packages' => ['--all-packages', true, '--packages'],
+    'package mode' => ['--package-mode', 'all', '--packages'],
+    'minimal' => ['--minimal', true, '--packages=capell-app/admin,capell-app/frontend'],
+]);
 
 it('installs only Core, Admin, Frontend and the default theme with --minimal and asks just the site questions', function (): void {
     setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'capell-app/marketplace'], foundationThemeAvailable: true);
