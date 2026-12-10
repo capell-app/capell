@@ -348,16 +348,16 @@ class PagesTable implements TableConfigurator
         ];
     }
 
-    /**
-     * An empty result behind a search term or a non-default filter is not an empty site, so
-     * the heading, description and clear action say which situation the editor is in.
-     */
     /** An account with no assigned site sees no records at all; say why instead of offering to create the first one. */
     protected static function hasNoAssignedSite(): bool
     {
         return SiteAccess::current()->allowedSiteIds() === [];
     }
 
+    /**
+     * An empty result behind a search term or a non-default filter is not an empty site, so
+     * the heading, description and clear action say which situation the editor is in.
+     */
     protected static function getEmptyStateHeading(HasTable $livewire): string
     {
         if (self::hasNoAssignedSite()) {

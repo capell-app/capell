@@ -72,7 +72,8 @@ enum NavigationGroupEnum: string implements HasLabel
     /**
      * Where an item chosen for this case appears in the sidebar: Marketing and
      * Business share Grow (the Marketing case), reports sit with Grow, and
-     * users and developer tools sit under Settings.
+     * users sit under Settings. Developer tools keep their own Developer
+     * group, shown only to developers and the super admin.
      */
     public function sidebarGroup(): self
     {
@@ -85,7 +86,7 @@ enum NavigationGroupEnum: string implements HasLabel
         };
     }
 
-    /** Developer tools show only to someone holding the developer role. */
+    /** Developer tools show only to someone holding the developer role, and to the super admin. */
     public function isDeveloperOnly(): bool
     {
         return $this === self::Developer;
