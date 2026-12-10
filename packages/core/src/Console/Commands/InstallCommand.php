@@ -49,6 +49,7 @@ use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Exceptions\UnknownInstallPreset;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Filesystem\AbsolutePath;
 use Capell\Core\Support\Install\Cli\DisplayWidthWrapper;
@@ -81,6 +82,7 @@ use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
@@ -111,6 +113,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private const string ADMIN_PACKAGE = 'capell-app/admin';
 
     private const string SERVE_URL = 'http://localhost:8000';
+
+    private const string SAIL_URL = 'http://localhost';
 
     private const string INSTALL_PERMISSIONS_DOC_URL = 'https://docs.capell.app/getting-started/install/#install-time-write-permissions';
 
@@ -184,6 +188,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private ?InstallProfileData $installProfile = null;
 
     private bool $orchestratedSeedDefaultData = true;
+
+    private int $pagesBeforeInstall = 0;
 
     private bool $orchestratedBuildAssets = false;
 
@@ -459,6 +465,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             firstPageStatus: ResolveInstallFirstPageStatusAction::run($inputData->siteUrl),
             warnings: array_values(array_unique($this->manualInstallChanges)),
             adminEmail: $inputData->newUser?->email,
+            addedPages: $this->countPages() > $this->pagesBeforeInstall,
         );
         $handoffJson = $this->option('handoff-json');
 
@@ -1436,6 +1443,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         array $cachesToClear,
     ): int {
         $this->orchestratedSeedDefaultData = $seedDefaultData;
+        // A fresh install starts from an empty database, whatever it holds now.
+        $this->pagesBeforeInstall = $inputData->freshInstall ? 0 : $this->countPages();
         $this->orchestratedBuildAssets = $runNpmBuild;
         $this->orchestratedFrontendExpected = in_array('capell-app/frontend', [...$inputData->packages, ...$inputData->extraPackages], true);
 
@@ -1618,8 +1627,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $validationError = InstallSiteUrl::validationError($siteUrl);
         throw_if($validationError !== null, InvalidArgumentException::class, $validationError ?? '');
 
-        // Write the serve address to APP_URL too, so the sign-in link, issued in a new process, matches the site.
-        if ($siteUrl === self::SERVE_URL && $this->usesStockLocalAppUrl() && ! $this->option('plan')) {
+        // Write the served address to APP_URL too, so the sign-in link, issued in a new process, matches the site.
+        if ($this->usesStockLocalAppUrl()
+            && $siteUrl === $this->localServedUrl()
+            && $siteUrl !== rtrim($this->stringConfigValue(config('app.url')), '/')
+            && ! $this->option('plan')) {
             $this->input->setOption('update-app-url', true);
         }
 
@@ -2271,12 +2283,23 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         return is_string($value) ? trim($value) : '';
     }
 
+    private function countPages(): int
+    {
+        return Schema::hasTable((new Page)->getTable()) ? Page::query()->withoutGlobalScopes()->count() : 0;
+    }
+
     private function defaultSiteUrl(): string
     {
         // A local application with Laravel's stock APP_URL (empty, or http://localhost with no port) is offered
-        // the address `php artisan serve` uses, so the printed links open. Any other environment keeps its
+        // the address it is served at, so the printed links open. Any other environment keeps its
         // value, so an unattended install refuses instead of guessing.
-        return $this->usesStockLocalAppUrl() ? self::SERVE_URL : $this->stringConfigValue(config('app.url'));
+        return $this->usesStockLocalAppUrl() ? $this->localServedUrl() : $this->stringConfigValue(config('app.url'));
+    }
+
+    private function localServedUrl(): string
+    {
+        // Sail marks its container with LARAVEL_SAIL and publishes the application on port 80.
+        return Env::get('LARAVEL_SAIL') ? self::SAIL_URL : self::SERVE_URL;
     }
 
     private function usesStockLocalAppUrl(): bool
