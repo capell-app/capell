@@ -23,6 +23,8 @@ class PublishResourcesCommand extends Command
     use DescribesCommandOptions;
     use PromptsWithOptionFallback;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-publish-resources'
         . ' {--F|force : Overwrite existing resource files if they already exist}'
         . ' {--type= : Only publish resources of the given type}'

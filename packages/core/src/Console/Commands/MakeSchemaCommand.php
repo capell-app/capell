@@ -20,6 +20,8 @@ class MakeSchemaCommand extends Command
 
     protected $description = 'Generate a new Capell schema class in App\\Schemas';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:make:schema
         {name : The name of the schema (e.g. BlogPost)}
         {--F|force : Overwrite existing files after warning}';

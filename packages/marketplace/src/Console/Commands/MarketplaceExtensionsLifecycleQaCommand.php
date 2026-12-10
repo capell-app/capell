@@ -11,6 +11,8 @@ use Symfony\Component\Console\Command\Command as CommandAlias;
 
 final class MarketplaceExtensionsLifecycleQaCommand extends Command
 {
+    protected $hidden = true;
+
     /** @var string */
     protected $signature = 'marketplace:qa:extensions-lifecycle
         {--json : Output a compact JSON report}

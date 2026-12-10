@@ -1,8 +1,39 @@
-# AI-Ready Capell
+# AI tooling (optional)
+
+Nothing on this page is needed to install, build or run a Capell site.
 
 The free Capell CMS packages give optional AI packages structured CMS context, permission checks and a public-rendering boundary before you add a provider.
 
 AI features work best when they have trustworthy context: page records, URLs, language state, media metadata, package boundaries, workflow state, permissions, queues, cache dependencies, and a clear public output contract. Capell gives Laravel teams that foundation before an AI provider is added.
+
+## Skills for your coding assistant
+
+Capell ships agent skills with its packages, so an AI coding assistant working in your application knows how Capell is put together. Each skill loads when your task matches its description.
+
+### Install the skills
+
+They install through [Laravel Boost](https://laravel.com/docs/boost). Run the installer with developer tooling enabled, or run Boost yourself:
+
+```bash
+php artisan capell:install --developer-tooling
+php artisan boost:install --skills
+```
+
+Boost lists the installed Capell packages in `boost.json` and copies each package's skills into your application's agent directory. Run `php artisan boost:update` after a package upgrade to refresh them.
+
+### Choose a skill
+
+| I need to... | Skill |
+| --- | --- |
+| Understand Capell's models, rendering and extension points | `capell` |
+| Import a SiteSpec, install a demo or manage Marketplace extensions | `capell` |
+| Convert a Laravel or Blade site into CMS content, or debug seeded content | `capell-cms-development` |
+| Build a Capell package or extension, its manifest and its Marketplace listing | `capell-extension-development` |
+| Build a theme, its presets and assets, and prove it on real public routes | `capell-theme-development` |
+| Test admin page previews, Peek snapshots and signed preview safety | `capell-admin-preview-qa` |
+| Work with a specific package, such as Layout Builder, Blog or SEO Suite | The skill that installs with that package |
+
+Package skills are named after their package, for example `layout-builder` or `capell-seo-suite-development`. They are installed only when the package is.
 
 ## What Core Provides
 
@@ -102,7 +133,7 @@ Start with the CMS foundation:
 2. Read [Blueprints](types.md) for how page, widget, layout, and package behaviour is shaped.
 3. Read [Package product groups](../packages/product-groups.md) to understand where AIOrchestrator belongs commercially.
 4. Read [Extension point API reference](../packages/extension-point-api-reference.md) before exposing package capabilities.
-5. Install the [Capell skills](ai-skills.md) and use the core Boost skill's SiteSpec reference when generating or applying deterministic site contracts.
+5. Install the [Capell skills](#skills-for-your-coding-assistant) and use the core Boost skill's SiteSpec reference when generating or applying deterministic site contracts.
 6. Keep the [public HTML safety contract](../frontend/public-html-safety.md) close when touching public rendering, cache, themes, authoring, or AI-assisted output.
 
 The practical rule is simple: let Capell core describe the site, let AIOrchestrator coordinate AI work, and keep public output boring.

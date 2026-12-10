@@ -31,7 +31,6 @@ $rootRows = [
 
 $documentedTables = [
     ['path' => 'README.md', 'manifest' => 'composer.json', 'rows' => $rootRows],
-    ['path' => 'docs/getting-started/quickstart.md', 'manifest' => 'composer.json', 'rows' => $rootRows],
     ['path' => 'docs/getting-started/install.md', 'manifest' => 'composer.json', 'rows' => $rootRows],
     ['path' => 'packages/core/README.md', 'manifest' => 'packages/core/composer.json', 'rows' => [
         'PHP' => ['package' => 'php', 'requireRawConstraint' => true],

@@ -15,6 +15,8 @@ use Illuminate\Console\Command;
 
 final class SecurityScanCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:security:scan {--fix-approved} {--dry-run} {--no-analyser} {--json} {--only=} {--actor=console}';
 
     protected $description = 'Scan the installation for security weaknesses.';

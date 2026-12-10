@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Schema;
 
 final class AuditSiteDomainOriginsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:site-domains-audit {--json : Output a machine-readable report}';
 
     protected $description = 'Audit normalized site-domain origins, including disabled rows';

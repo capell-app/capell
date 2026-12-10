@@ -16,6 +16,8 @@ use Illuminate\Console\Command;
  */
 final class ReplayInboundWebhookEventCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:webhooks:replay {event : The stored webhook event id} {--force : Replay an event that was already processed}';
 
     protected $description = 'Queue a stored inbound webhook event for its handler again';

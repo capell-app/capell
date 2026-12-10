@@ -137,9 +137,9 @@ it('keeps the SQLite and production-shaped compose fixtures operationally distin
 });
 
 it('describes --user as existing-author selection rather than login credentials', function (): void {
-    $firstSession = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/getting-started/first-session.md');
+    $installGuide = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/getting-started/install.md');
 
-    expect($firstSession)
+    expect($installGuide)
         ->toContain('`--user=` selects an existing account as the default content author')
         ->toContain("does not set or change that account's login credentials")
         ->not->toContain('credentials for the user you passed to `--user=`');

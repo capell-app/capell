@@ -10,6 +10,8 @@ use Illuminate\Console\Command;
 
 final class CheckSiteLicenceCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:licence:check';
 
     protected $description = "Check this site's licence by sending its domain and licence key, and refresh the admin notice";

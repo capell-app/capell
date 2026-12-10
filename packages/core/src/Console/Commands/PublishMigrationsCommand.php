@@ -12,6 +12,8 @@ class PublishMigrationsCommand extends Command
 {
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:publish-migrations {--type=migrations} {--items=*} {--path=}';
 
     protected $description = 'Publish migrations files (migrations, settings, etc.)';

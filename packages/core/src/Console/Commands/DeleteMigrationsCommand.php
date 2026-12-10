@@ -15,6 +15,8 @@ final class DeleteMigrationsCommand extends Command
 {
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:delete-migrations
         {extension? : Extension package name}
         {--all : Delete published migration files for all registered Capell packages}

@@ -21,6 +21,8 @@ class InstallCommand extends Command
     use CallsRequiredCommands;
     use DescribesCommandOptions;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:frontend-install {--dev : Run the Vite dev build instead of production build}';
 
     protected $description = 'Install the Capell Frontend package';

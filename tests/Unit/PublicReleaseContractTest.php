@@ -387,7 +387,6 @@ it('documents the verified dual installation paths without exposing a real crede
 it('documents one public distribution and commercial licensing story', function (): void {
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');
-    $quickstart = file_get_contents($root . '/docs/getting-started/quickstart.md');
     $install = file_get_contents($root . '/docs/getting-started/install.md');
     $supportPolicy = file_get_contents($root . '/packages/core/README.md');
 
@@ -398,12 +397,8 @@ it('documents one public distribution and commercial licensing story', function 
         ->toContain('Paid marketplace packages remain commercially licensed')
         ->not->toContain('not published through a public source repository')
         ->not->toContain('distributed through private Composer access')
-        ->and($quickstart)
-        ->toContain('Capell 1.x demo')
-        ->toContain('The free Capell CMS packages are MIT-licensed')
-        ->toContain('public Packagist repositories without a Capell account')
-        ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access')
         ->and($install)
+        ->toContain('Capell 1.x demo')
         ->toContain('Install the free Capell CMS packages')
         ->toContain('free Capell 1.x CMS packages')
         ->toContain('The free Capell CMS packages are MIT-licensed')
@@ -415,7 +410,7 @@ it('documents one public distribution and commercial licensing story', function 
         ->toContain('Each Capell 1.x minor receives security fixes for at least 24 months from its release date')
         ->toContain('at least 12 months after the next major release');
 
-    foreach ([$readme, $quickstart, $install, $supportPolicy] as $publicDocument) {
+    foreach ([$readme, $install, $supportPolicy] as $publicDocument) {
         expect($publicDocument)->not->toContain('0.0.x');
     }
 });
@@ -512,20 +507,14 @@ it('generates changelog notes for empty or placeholder releases and rejects empt
     ['', '', null],
 ]);
 
-it('publishes honest comparison recovery and exit guidance without recycled doc heroes', function (): void {
+it('publishes recovery and exit guidance without recycled doc heroes', function (): void {
     $root = dirname(__DIR__, 2);
     $docsIndex = file_get_contents($root . '/docs/README.md');
-    $comparison = file_get_contents($root . '/docs/getting-started/comparing-capell.md');
     $backups = file_get_contents($root . '/docs/operations/backups.md');
     $exitPlan = file_get_contents($root . '/docs/operations/export-and-exit.md');
 
     expect($docsIndex)
-        ->toContain('getting-started/comparing-capell.md')
         ->toContain('operations/export-and-exit.md')
-        ->and($comparison)
-        ->toContain('WordPress')
-        ->toContain('Craft CMS')
-        ->toContain('fit check, not a claim that one tool wins every project')
         ->and($backups)
         ->toContain('Worked production recovery example')
         ->toContain('capell_restore_incident_20260712')

@@ -10,6 +10,8 @@ use JsonException;
 
 final class ImportMarketplaceReceiptsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:marketplace:import-receipts {bundle : Path to the bundle written by the Marketplace for this instance}';
 
     protected $description = 'Import Marketplace installed receipts and the commercial catalogue for an installation without network access.';

@@ -134,7 +134,6 @@ function docsRequirementsFixture(): string
     ]);
 
     file_put_contents($root . '/README.md', $rootTable);
-    file_put_contents($root . '/docs/getting-started/quickstart.md', $rootTable);
     file_put_contents($root . '/docs/getting-started/install.md', $rootTable);
 
     $packageManifests = [

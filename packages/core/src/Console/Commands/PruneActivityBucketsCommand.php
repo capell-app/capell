@@ -11,6 +11,8 @@ use Throwable;
 
 final class PruneActivityBucketsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:activity:prune {--days= : Retention window from 1 to 7 days} {--pretend : Report rows without deleting them}';
 
     protected $description = 'Prune expired privacy-first activity buckets.';

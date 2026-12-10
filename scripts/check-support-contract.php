@@ -95,7 +95,6 @@ function documentationSupportContractErrors(string $repositoryRoot): array
 
     foreach ([
         'docs/getting-started/install.md',
-        'docs/getting-started/quickstart.md',
     ] as $relativePath) {
         $path = $repositoryRoot . '/' . $relativePath;
 

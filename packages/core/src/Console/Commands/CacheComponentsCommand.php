@@ -11,6 +11,8 @@ class CacheComponentsCommand extends Command
 {
     protected $description = 'Cache all capell components';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:cache-components';
 
     public function handle(): int

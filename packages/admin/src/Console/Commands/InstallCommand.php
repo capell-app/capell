@@ -26,6 +26,8 @@ class InstallCommand extends Command
     use DescribesCommandOptions;
     use MigratesAdminSchema;
 
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-install
         {--initial-installation : Apply defaults captured before an initial installation began}
         {--admin-panel-changes=manual : How to handle Filament admin panel changes: auto or manual}

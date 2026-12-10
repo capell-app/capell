@@ -12,6 +12,8 @@ use Throwable;
 
 final class RestoreBackupCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:backup:restore
         {snapshot : Manifest-backed snapshot identifier}
         {scratch-database : New scratch database name}

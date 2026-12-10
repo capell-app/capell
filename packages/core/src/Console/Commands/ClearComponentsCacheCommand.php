@@ -11,6 +11,8 @@ class ClearComponentsCacheCommand extends Command
 {
     protected $description = 'Clear all cached capell components';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:clear-components-cache';
 
     public function handle(): int

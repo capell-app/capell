@@ -12,6 +12,8 @@ use Throwable;
 
 class PublishComponentsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:publish-components';
 
     protected $description = 'Publish capell components to the local project';

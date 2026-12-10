@@ -20,6 +20,8 @@ class MakeExtenderCommand extends Command
 
     protected $description = 'Generate a new PageSchemaExtender implementation in App\\Extenders';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:make:extender
         {name : The name of the extender (e.g. HeroFields)}
         {hook=AfterTitle : The hook position (BeforeTitle, AfterTitle, AfterContentEditor, AfterExtraContent, BeforeSearchMeta, AfterSearchMeta)}

@@ -12,6 +12,8 @@ final class SettingsGetCommand extends Command
 {
     protected $description = 'Show Capell settings, all groups or one group or setting';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:settings:get
         {setting? : A group (for example core) or one setting (for example core.default_locale)}
         {--json : Print JSON}';

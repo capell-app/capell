@@ -23,6 +23,8 @@ use Illuminate\Http\Request;
  */
 final class DiagnoseErrorPagesCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:error-pages:diagnose
         {url? : Absolute URL or path to inspect}
         {--status=404 : HTTP status to diagnose}

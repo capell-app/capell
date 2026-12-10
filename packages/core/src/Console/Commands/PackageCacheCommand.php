@@ -11,6 +11,8 @@ final class PackageCacheCommand extends Command
 {
     protected $description = 'Create a cache file for faster Capell package manifest loading';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:package-cache';
 
     public function handle(BuildPackageCacheAction $buildPackageCache): int

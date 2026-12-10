@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
 
 final class MarketplaceAutoUpdateCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:marketplace:auto-update
         {--dry-run : List what would be queued without queueing anything}';
 

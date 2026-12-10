@@ -10,6 +10,8 @@ use Illuminate\Console\Command;
 
 final class SendUpgradeSummaryNotificationCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:admin-upgrade-summary-email';
 
     protected $description = 'Check for Capell updates and email the configured admin recipients when action is needed.';

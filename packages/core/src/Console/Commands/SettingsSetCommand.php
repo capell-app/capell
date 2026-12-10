@@ -13,6 +13,8 @@ final class SettingsSetCommand extends Command
 {
     protected $description = 'Change one Capell setting';
 
+    protected $hidden = true;
+
     protected $signature = 'capell:settings:set
         {setting : The setting as group.name (for example core.default_locale)}
         {value : The new value; use true or false, a number, null, or a JSON array where the setting needs one}';

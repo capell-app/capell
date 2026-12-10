@@ -11,6 +11,8 @@ use Throwable;
 
 final class PruneActivityVisitorsCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:activity:prune-visitors {--days= : Retention window from 14 to 400 days} {--pretend : Report rows without deleting them}';
 
     protected $description = 'Prune expired privacy-first visitor-day markers.';

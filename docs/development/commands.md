@@ -1,6 +1,13 @@
 # Capell CLI Command Index
 
-This page is the short command map for the host packages in this repository. Run `php artisan list capell` inside an installed app for the live command list, including optional add-on packages.
+This page is the short command map for the host packages in this repository.
+
+`php artisan list capell` shows the everyday commands:
+
+- set up and maintain: `capell:install`, `capell:upgrade`, `capell:doctor`, `capell:backup:create`, `capell:admin-login-link`, `capell:package-cache:clear`;
+- extend and style: `capell:extension-install`, `capell:extension-uninstall`, `capell:make:extension`, `capell:make:page-type`, `capell:make:theme`, `capell:theme:activate`, `capell:frontend-after-install`.
+
+The host packages' other commands are hidden from the list but run by name, and `php artisan help <command>` still describes them. Optional add-on packages decide what their own commands show.
 
 ## Core
 
