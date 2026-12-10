@@ -8,6 +8,7 @@ use Capell\Admin\Data\Extensions\ExtensionBundleData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallSiteTypes;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
@@ -17,6 +18,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  */
 final class ResolveExtensionBundlesAction
 {
+    use AsFake;
     use AsObject;
 
     /** @return list<ExtensionBundleData> */

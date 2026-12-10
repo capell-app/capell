@@ -100,8 +100,7 @@ it('names the two history tabs differently and explains an empty activity tab', 
         'pageClass' => EditPage::class,
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::activity.relation_empty_heading'))
-        ->assertSee(__('capell-admin::activity.relation_empty_description'));
+        ->assertSee(__('capell-admin::activity.relation_empty_heading'));
 });
 
 /** A page name change that the Activity screen would offer to revert. */

@@ -53,7 +53,6 @@ return [
     'compare_no_changes' => 'This version saved the same content as the one before it.',
     'compare_hidden_changes' => '{1} :count more change is not shown.|[2,*] :count more changes are not shown.',
     'empty_heading' => 'No saved versions yet',
-    'empty_description' => 'Every save is recorded here automatically. You can return to any earlier version without losing your current work.',
     'rollback_done' => 'The page was rolled back.',
     'rollback_blocked' => "Can't restore this version yet",
     'rollback_forbidden' => 'You do not have permission to roll back this page.',
