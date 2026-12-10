@@ -68,6 +68,15 @@ final class InstalledPanelRuntimeRouteCoverageTest extends AdminTestCase
         $this->get('/admin/runtime-repeat')->assertOk();
     }
 
+    public function test_a_route_that_excludes_the_parameterised_availability_guard_is_refused(): void
+    {
+        $this->panelRoute('/admin/runtime-guardless-admin')->withoutMiddleware([EnsureInstalledPanelAvailable::class . ':admin']);
+        $this->actingAsAdmin();
+
+        $this->get('/admin/runtime-guardless-admin')->assertStatus(503)->assertDontSee('panel route served');
+        $this->get('/admin/runtime-repeat')->assertOk();
+    }
+
     public function test_redefining_a_middleware_group_reconciles_the_route_again(): void
     {
         $panel = FilamentPanels::get('admin');

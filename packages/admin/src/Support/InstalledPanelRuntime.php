@@ -784,6 +784,11 @@ final class InstalledPanelRuntime
         }
 
         // The availability guard is what denies a withheld panel; excluding it removes that denial.
+        // Refuse the exclusion itself, bare or with parameters, whatever the framework then strips.
+        if (array_any($this->resolveMiddleware($instance->excludedMiddleware()), $this->isAvailabilityGuard(...))) {
+            throw new RuntimeException(__('capell-admin::message.extension_panel_security_excluded'));
+        }
+
         $availability = EnsureInstalledPanelAvailable::class . ':' . $panel->getId();
         if (! in_array($availability, $instance->middleware(), true)) {
             $instance->middleware($availability);
@@ -973,6 +978,11 @@ final class InstalledPanelRuntime
         }
 
         return $groups;
+    }
+
+    private function isAvailabilityGuard(mixed $middleware): bool
+    {
+        return is_string($middleware) && explode(':', $middleware, 2)[0] === EnsureInstalledPanelAvailable::class;
     }
 
     /**
