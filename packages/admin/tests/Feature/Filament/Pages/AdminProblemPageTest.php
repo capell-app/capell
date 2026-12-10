@@ -3,12 +3,15 @@
 declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Filament\Pages\AdminProblemPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
@@ -73,4 +76,66 @@ it('shows no breadcrumbs on a list screen but keeps them on an edit screen', fun
     test()->get(PageResource::getUrl('edit', ['record' => $page]))
         ->assertOk()
         ->assertSee('fi-breadcrumbs', escape: false);
+});
+
+it('gives someone without admin access the stock page, with no sidebar or administrator names', function (): void {
+    test()->createUserWithRole('super_admin', ['name' => 'Ada Admin']);
+    Role::findOrCreate('member', 'web')->givePermissionTo(Permission::findOrCreate('ViewAny:Page', 'web'));
+    test()->actingAs(test()->createUserWithRole('member', ['name' => 'Mona Member']));
+
+    foreach (['/admin', UserResource::getUrl('index')] as $url) {
+        test()->get($url)
+            ->assertForbidden()
+            ->assertDontSee('data-admin-problem', escape: false)
+            ->assertDontSee('fi-sidebar', escape: false)
+            ->assertDontSee('Ada Admin');
+    }
+});
+
+it('leaves Livewire requests to the stock error response', function (): void {
+    actingAsPagesOnlyEditor();
+
+    test()->get(UserResource::getUrl('index'), ['X-Livewire' => 'true'])
+        ->assertForbidden()
+        ->assertDontSee('data-admin-problem', escape: false);
+});
+
+it('names the administrator role the install configures', function (): void {
+    config(['capell.roles.admin' => 'site_manager']);
+    Role::findOrCreate('site_manager', 'web');
+    test()->createUserWithRole('site_manager', ['name' => 'Sam Manager']);
+    actingAsPagesOnlyEditor();
+
+    test()->get(UserResource::getUrl('index'))
+        ->assertForbidden()
+        ->assertSee(__('capell-admin::problem.ask_one', ['name' => 'Sam Manager']));
+});
+
+it('names no one the person could not see in the Users list when sites are kept apart', function (): void {
+    config(['permission.teams' => true]);
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->teams = true;
+    $registrar->forgetCachedPermissions();
+
+    try {
+        $site = Site::factory()->createOne();
+        $registrar->setPermissionsTeamId(null);
+        test()->createUserWithRole('super_admin', ['name' => 'Sue Global']);
+
+        $registrar->setPermissionsTeamId($site->getKey());
+        $editor = test()->createUserWithRole(Role::findOrCreate('editor', 'web')->name, ['name' => 'Eddie Editor']);
+        $registrar->setPermissionsTeamId(null);
+        test()->actingAs($editor);
+
+        $page = new AdminProblemPage;
+        $page->status = 403;
+
+        // Sue holds no role on a site Eddie works on, so the Users list would not show her to him.
+        expect($page->getWhoToAsk())->toBe(__('capell-admin::problem.ask_an_administrator'));
+    } finally {
+        $registrar->setPermissionsTeamId(null);
+        $registrar->teams = false;
+        $registrar->forgetCachedPermissions();
+        config(['permission.teams' => false]);
+    }
 });

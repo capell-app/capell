@@ -6,8 +6,10 @@ namespace Capell\Admin\Filament\Pages;
 
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Support\Users\RoleLabel;
+use Capell\Admin\Support\Users\SiteUserVisibility;
 use Filament\Facades\Filament;
 use Filament\Pages\Page as FilamentPage;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Override;
@@ -106,11 +108,25 @@ final class AdminProblemPage extends FilamentPage
             return [];
         }
 
-        $superAdmin = config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin'));
-        $roles = array_values(array_filter([is_string($superAdmin) ? $superAdmin : 'super_admin', 'admin']));
+        $roles = array_values(array_filter(
+            [
+                config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin')),
+                config('capell.roles.admin', 'admin'),
+            ],
+            static fn (mixed $role): bool => is_string($role) && $role !== '',
+        ));
+
+        $query = $user->newQuery();
+
+        // With sites kept apart by permission teams, name only people this person could already
+        // see in the Users list. Without teams there is no site boundary, and that rule would
+        // hide every administrator from an editor.
+        if (config('permission.teams') === true) {
+            $query = SiteUserVisibility::scope($query, $user instanceof Authenticatable ? $user : null);
+        }
 
         /** @var list<string> $names */
-        $names = $user->newQuery()
+        $names = $query
             ->whereKeyNot($user->getKey())
             ->whereHas('roles', static fn (Builder $query): Builder => $query->whereIn('name', $roles))
             ->orderBy('name')
