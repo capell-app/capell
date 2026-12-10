@@ -45,9 +45,13 @@ it('shows the language filters and column once a site has a second language', fu
     Translation::factory()->translatable($site)->language($english)->createOne(['title' => 'Site in English']);
     Translation::factory()->translatable($site)->language(Language::factory()->french()->createOne())->createOne(['title' => 'Site en français']);
 
-    Livewire::test(ListPages::class)
+    $table = Livewire::test(ListPages::class)
         ->assertTableFilterHidden('site_id')
         ->assertTableFilterVisible('filter')
         ->assertTableFilterVisible('missing_translation')
-        ->assertTableColumnVisible('translations.language');
+        ->assertTableColumnVisible('translations.language')
+        ->instance();
+
+    // Offered, but switched off until someone turns it on.
+    expect($table->isTableColumnToggledHidden('translations.language'))->toBeTrue();
 });

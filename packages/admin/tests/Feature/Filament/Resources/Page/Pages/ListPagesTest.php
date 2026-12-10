@@ -399,7 +399,8 @@ it('renders page summary and publish status in the pages table', function (): vo
         ->and($table->isTableColumnToggledHidden('updated_at'))->toBeFalse()
         ->and($table->isTableColumnToggledHidden('availability'))->toBeTrue()
         ->and($table->isTableColumnToggledHidden('blueprint.name'))->toBeTrue()
-        ->and($table->isTableColumnToggledHidden('translations.language'))->toBeTrue()
+        // One language per site: the languages column is not offered at all.
+        ->and($table->getTable()->getColumn('translations.language')?->isHidden())->toBeTrue()
         ->and($table->getTable()->getColumn('availability')?->isToggleable())->toBeTrue()
         ->and($table->getTable()->getColumn('blueprint.name')?->isToggleable())->toBeTrue();
 });

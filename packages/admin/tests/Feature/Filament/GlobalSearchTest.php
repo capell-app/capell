@@ -307,6 +307,8 @@ it('lists every settings tab for "settings" and keeps the group short', function
 it('finds actions that open their form straight away', function (): void {
     // Catches: actions missing from the search box, or a link that lands on the list without opening the form.
     Site::factory()->createOne();
+    // New page only offers itself once there is a page type to create.
+    Blueprint::factory()->page()->default()->createOne();
     $newPage = adminSearchGroup('new page', 'Actions');
     $upload = adminSearchGroup('upload', 'Actions');
     $media = adminSearchGroup('images', 'Actions');
