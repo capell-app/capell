@@ -68,7 +68,6 @@ These are development helpers. Do not run them against production data.
 | ---------------------------------------- | --------------------------------------------------------------------- |
 | `capell:admin-install`                   | Install admin package requirements and optionally integrate a panel   |
 | `capell:admin-setup`                     | Create initial admin data and wire Capell into a Filament panel       |
-| `capell:admin-upgrade`                   | Run admin package upgrade work                                        |
 | `capell:admin-upgrade-summary-email`     | Send the configured upgrade summary notification                      |
 | `capell:admin-clear-cache`               | Clear Capell admin cache and package cache                            |
 | `capell:admin-cache-widgets`             | Cache discoverable admin widgets                                      |
