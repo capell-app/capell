@@ -35,8 +35,6 @@ class ContentEditor
         if ($structure === ContentStructure::Blocks) {
             $component = self::getContentBuilder((string) $name);
             if ($withContentStructureConversion) {
-                self::addConvertContentToHtmlHintAction($component);
-
                 // A Blocks → HTML conversion flips the record's structure and
                 // rewrites the bound state to an HTML string within the same
                 // Livewire request. Hide the now-stale Builder so Filament v5 does
@@ -94,34 +92,6 @@ class ContentEditor
                 ->action(function (mixed $livewire): void {
                     if ($livewire instanceof EditPage) {
                         $livewire->pageTypeContentStructureUpdated(ContentStructure::Blocks);
-                    }
-                }),
-        );
-    }
-
-    private static function addConvertContentToHtmlHintAction(ContentBuilder $component): void
-    {
-        $component->hintAction(
-            Action::make('convertContentToHtml')
-                ->label(__('capell-admin::button.convert_content_to_html'))
-                ->icon('heroicon-m-document-text')
-                ->link()
-                ->visible(fn (mixed $livewire): bool => $livewire instanceof EditPage
-                    && $livewire->record->content_structure === ContentStructure::Blocks)
-                // Blocks → HTML is destructive: ExtractContentFromBlocksAction
-                // concatenates text and drops all block-type metadata. A snapshot
-                // is captured automatically (14-day restore window) but the
-                // editor must make the choice explicitly.
-                ->requiresConfirmation()
-                ->modalIcon('heroicon-o-exclamation-triangle')
-                ->modalIconColor('danger')
-                ->modalHeading(__('capell-admin::button.convert_content_to_html_confirm_heading'))
-                ->modalDescription(__('capell-admin::button.convert_content_to_html_confirm_body'))
-                ->modalSubmitActionLabel(__('capell-admin::button.convert_content_to_html_confirm_submit'))
-                ->color('danger')
-                ->action(function (mixed $livewire): void {
-                    if ($livewire instanceof EditPage) {
-                        $livewire->pageTypeContentStructureUpdated(ContentStructure::Html);
                     }
                 }),
         );

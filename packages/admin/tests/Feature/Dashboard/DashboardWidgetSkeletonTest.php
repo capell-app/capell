@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 
@@ -12,7 +13,9 @@ uses(CreatesAdminUser::class);
 
 it("draws each lazy dashboard panel's loading box at about its loaded height", function (bool $workFirst, string $height): void {
     test()->actingAsAdmin();
-    Site::factory()->createOne();
+    $site = Site::factory()->createOne();
+    // Recent changes is left out of the work-first dashboard until there is a change to list.
+    Page::factory()->createOne(['site_id' => $site->id]);
     config()->set('capell-admin.dashboard.work_first.enabled', $workFirst);
 
     $html = (string) get(CapellDashboard::getUrl())->assertOk()->getContent();

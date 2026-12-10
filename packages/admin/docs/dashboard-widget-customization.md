@@ -87,8 +87,10 @@ the dashboard; signing out stays in the account menu.
 Register a compact overview panel with
 `CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Trends, YourWidget::class, DashboardEnum::Main)`.
 Widgets without an explicit overview region remain available in **Reports →
-Dashboard tools**, rather than expanding the home page. **Explore analytics**
-opens the specialist analytics dashboard with the current filter context.
+Dashboard tools**, rather than expanding the home page. Dashboard tools needs the
+`View:DashboardToolsPage` permission, which the admin role has by default and
+editors do not. **Explore analytics** opens the specialist analytics dashboard
+with the current filter context.
 
 ### Add a getting-started task
 

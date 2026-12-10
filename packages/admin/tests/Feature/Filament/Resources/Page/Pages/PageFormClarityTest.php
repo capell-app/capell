@@ -149,12 +149,13 @@ it('says a page has an active URL instead of leaving the availability column bla
 it('does not repeat the page type under the page title', function (): void {
     $site = pageFormClarityStore();
     $blueprint = Blueprint::factory()->page()->createOne(['name' => 'Distinctive Landing Type']);
-    Page::factory()->site($site)->withTranslations()->createOne(['blueprint_id' => $blueprint->id]);
+    $page = Page::factory()->site($site)->withTranslations()->createOne(['blueprint_id' => $blueprint->id]);
 
-    $html = Livewire::test(ListPages::class)->set('activeTab', 'all')->html();
-    $document = domXPath($html);
-    $summary = domElement($document, '//div[contains(@class,"capell-page-summary")]');
+    $component = Livewire::test(ListPages::class)->set('activeTab', 'all');
+    $summary = domElement(domXPath($component->html()), '//div[contains(@class,"capell-page-summary")]');
 
-    expect(domText($summary))->not->toContain('Distinctive Landing Type')
-        ->and(strip_tags($html))->toContain('Distinctive Landing Type');
+    expect(domText($summary))->not->toContain('Distinctive Landing Type');
+
+    // It still has its own column, which an editor can switch on.
+    $component->assertTableColumnStateSet('blueprint.name', 'Distinctive Landing Type', $page);
 });

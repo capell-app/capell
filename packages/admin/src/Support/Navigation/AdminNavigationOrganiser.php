@@ -15,6 +15,7 @@ use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteAdminMetricsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
+use Capell\Admin\Filament\Pages\TranslationBoardPage;
 use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
@@ -38,8 +39,8 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Builds the sidebar from the fixed NavigationGroupEnum set: the dashboard
  * first and ungrouped, then each group in enum order. Core items keep a fixed
- * order and package items follow alphabetically, so package sort numbers can
- * no longer reshuffle a group.
+ * order (Pages and Media lead Website) and package items follow
+ * alphabetically, so package sort numbers can no longer reshuffle a group.
  */
 final class AdminNavigationOrganiser
 {
@@ -47,8 +48,9 @@ final class AdminNavigationOrganiser
     public const array CORE_ORDER = [
         CapellDashboard::class,
         PageResource::class,
-        RedirectResource::class,
         MediaResource::class,
+        TranslationBoardPage::class,
+        RedirectResource::class,
         LayoutResource::class,
         ThemeResource::class,
         BlockTemplateResource::class,

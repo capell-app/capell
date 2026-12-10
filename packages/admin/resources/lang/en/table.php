@@ -88,7 +88,6 @@ return [
     'page_health_missing_layout' => 'No layout',
     'page_health_missing_title' => 'No title',
     'page_health_missing_url' => 'No URL',
-    'page_meta_layout_value' => ':layout layout',
     'page_needs_attention' => 'Needs attention',
     'page_type' => 'Page type',
     'page_status_days_short' => ':countd',

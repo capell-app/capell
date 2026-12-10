@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\Install\ClearCachesAction;
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\Cli\InstallCacheOptionCatalog;
 use Capell\Core\Support\Install\NullProgressReporter;
@@ -58,6 +60,17 @@ function withOptimizeClearEnabled(Closure $callback): void
     }
 }
 
+/** Registers the HTML cache package, answers its installed check and leaves the rest of the registry real. */
+function htmlCachePackageInstalled(bool $installed): void
+{
+    $mock = CapellCore::partialMock();
+    $mock->shouldReceive('getPackages')
+        ->andReturn(collect(['capell-app/html-cache' => new PackageData(name: 'capell-app/html-cache', type: PackageTypeEnum::Plugin)]));
+    $mock->shouldReceive('isPackageInstalled')
+        ->with('capell-app/html-cache')
+        ->andReturn($installed);
+}
+
 function expectFreshOptimizeClearProcess(FakeProcessFactory $processes): void
 {
     expect($processes->commands())->toBe([[...new RuntimeBinaryResolver()->php(), 'artisan', 'optimize:clear', '--no-interaction']])
@@ -88,6 +101,7 @@ it('skips optimize:clear when the harness opts out through configuration', funct
 });
 
 it('runs the command behind each selected cache key', function (array $cacheKeys, array $available, array $expectedCalls): void {
+    htmlCachePackageInstalled(true);
     $kernel = FakeConsoleKernel::bind($available);
 
     ClearCachesAction::run($cacheKeys, new NullProgressReporter);
@@ -140,6 +154,24 @@ it('stops installation when the required package manifest rebuild fails', functi
     expectFreshPackageCacheProcess($this->processes);
 });
 
+it('skips the HTML cache clear while the HTML cache package is present but not installed', function (array $cacheKeys): void {
+    // A package another extension requires through Composer registers its commands before
+    // its migrations run, so clearing its cache would fail on the missing table.
+    htmlCachePackageInstalled(false);
+    $kernel = FakeConsoleKernel::bind(['capell:html-cache:clear' => true])
+        ->returns('capell:html-cache:clear', new RuntimeException('SQLSTATE[HY000]: General error: 1 no such table: cached_model_urls'));
+
+    withOptimizeClearEnabled(function () use ($cacheKeys): void {
+        ClearCachesAction::run($cacheKeys, $this->reporter);
+    });
+
+    expect($kernel->calls)->not->toContain('capell:html-cache:clear')
+        ->and($this->reporter->reports)->toContain('Skipped capell:html-cache:clear; capell-app/html-cache is not installed');
+})->with([
+    'the page cache alone' => [['page']],
+    'every cache' => [['all']],
+]);
+
 it('reports progress and clears extension caches around selected cache commands', function (): void {
     CapellCore::shouldReceive('clearExtensionCache')->twice();
     $kernel = FakeConsoleKernel::bind();
@@ -157,6 +189,7 @@ it('executes a cache command for every individually advertised cache key', funct
         true,
     );
     $availableCommands['capell:html-cache:clear'] = true;
+    htmlCachePackageInstalled(true);
     $kernel = FakeConsoleKernel::bind($availableCommands);
 
     $advertisedCacheKeys = array_values(array_filter(

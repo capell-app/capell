@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms\Editor;
 
 use Filament\Forms;
+use Filament\Forms\Components\RichEditor\ToolbarButtonGroup;
 use Override;
 
 class RichEditor extends Forms\Components\RichEditor
@@ -16,5 +17,42 @@ class RichEditor extends Forms\Components\RichEditor
 
         $this->label(__('capell-admin::form.content'))
             ->textColors([]);
+    }
+
+    /**
+     * The tools writers reach for stay on the bar; everything else Filament
+     * offers sits under More.
+     *
+     * @return array<array<string | ToolbarButtonGroup>>
+     */
+    #[Override]
+    public function getDefaultToolbarButtons(): array
+    {
+        return [
+            ['bold', 'italic', 'link'],
+            ['h2', 'h3'],
+            ['bulletList', 'orderedList'],
+            [
+                MoreToolbarButtonGroup::make((string) __('capell-admin::button.more'), [
+                    'underline',
+                    'strike',
+                    'subscript',
+                    'superscript',
+                    'alignStart',
+                    'alignCenter',
+                    'alignEnd',
+                    'blockquote',
+                    'codeBlock',
+                    'table',
+                    ...($this->hasFileAttachments(default: true) ? ['attachFiles'] : []),
+                    ...(filled($this->getCustomBlocks()) ? ['customBlocks'] : []),
+                    ...(filled($this->getMergeTags()) ? ['mergeTags'] : []),
+                    'undo',
+                    'redo',
+                ])
+                    ->textualButtons()
+                    ->icon('heroicon-m-ellipsis-horizontal'),
+            ],
+        ];
     }
 }

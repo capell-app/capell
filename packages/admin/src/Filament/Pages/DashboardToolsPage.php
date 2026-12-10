@@ -10,6 +10,8 @@ use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
+use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -19,6 +21,8 @@ use Override;
 
 final class DashboardToolsPage extends CapellDashboard
 {
+    use ResolvesShieldPermission;
+
     protected static string $routePath = 'dashboard-tools';
 
     protected static ?int $navigationSort = 80;
@@ -37,9 +41,17 @@ final class DashboardToolsPage extends CapellDashboard
         return NavigationGroupEnum::Website;
     }
 
+    /**
+     * Site-wide figures are for the people who run the site, so a role needs
+     * this page's own permission; editors do not get it by default.
+     */
     #[Override]
     public static function canAccess(): bool
     {
+        if (! CapellAbility::allows(self::permission('view', class_basename(self::class)))) {
+            return false;
+        }
+
         foreach ((new self)->getWidgets() as $widget) {
             $class = $widget instanceof WidgetConfiguration ? $widget->widget : $widget;
             if ($class::canView()) {

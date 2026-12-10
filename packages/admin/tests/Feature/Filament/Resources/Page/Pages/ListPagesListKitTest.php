@@ -8,6 +8,7 @@ use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -89,6 +90,8 @@ it('counts pages needing attention and lists exactly those when the tile is foll
 });
 
 it('keeps New page as the one primary action and puts contributed actions in the More actions menu', function (): void {
+    // New page shows only when there is a page type to create.
+    Blueprint::factory()->page()->default()->createOne();
     app()->bind('test-pages-header-extender', fn (): ResourceHeaderActionExtender => new class implements ResourceHeaderActionExtender
     {
         public function supports(string $pageClass): bool

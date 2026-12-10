@@ -66,24 +66,20 @@ it('marks a page with a Critical publishing-readiness finding as Blocked on the 
         ->assertTableColumnStateSet('publish_status', [blockedBadgeStatus($ready)], $ready);
 });
 
-it('shows the Blocked badge in the page editor naming each blocker, and none on a ready page', function (): void {
+it('shows one status in the page editor and lists each blocker with its fix', function (): void {
     [$ready, $blocked, $welsh] = blockedBadgePages();
 
-    $panel = Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $blocked->getKey()])
-        ->assertSeeHtml('data-publish-blocked')
-        ->assertSee(__('capell-admin::publish_panel.blocked'))
+    Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $blocked->getKey()])
+        ->assertDontSeeHtml('data-publish-blocked')
+        ->assertDontSee('Blocked')
         ->assertSeeHtml('data-publish-blockers')
+        ->assertSee(__('capell-admin::reports.publishing_readiness_missing_translation_title', ['language' => $welsh->name]))
+        ->assertSee('Add a ' . $welsh->name . ' translation in the page editor.')
         ->assertSee(__('capell-admin::reports.publishing_readiness_missing_url_title', ['language' => $welsh->name]))
-        ->assertDontSee(__('capell-admin::publish_panel.readiness_ready'));
-
-    expect($panel->instance()->blockers())->toContain(
-        __('capell-admin::reports.publishing_readiness_missing_translation_title', ['language' => $welsh->name]),
-        __('capell-admin::reports.publishing_readiness_missing_url_title', ['language' => $welsh->name]),
-    );
+        ->assertSee('Add a ' . $welsh->name . ' URL in the SEO settings tab.');
 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $ready->getKey()])
-        ->assertDontSeeHtml('data-publish-blocked')
-        ->assertSee(__('capell-admin::publish_panel.readiness_ready'));
+        ->assertDontSeeHtml('data-publish-blockers');
 });
 
 it('reads the Blocked badges for a whole list page in the same number of queries for 10 rows as for 25', function (): void {

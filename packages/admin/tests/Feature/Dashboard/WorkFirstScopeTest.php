@@ -13,17 +13,21 @@ use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
 
-it('restores personal scope and does not save a tampered site filter', function (): void {
+it('follows the header site rather than a saved or tampered site filter', function (): void {
     test()->actingAsAdmin();
     $site = Site::factory()->createOne();
+    $other = Site::factory()->createOne();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
-    $store->saveDashboardScope($user, new DashboardScopePreferenceData($site->id, null));
+    $store->saveDashboardScope($user, new DashboardScopePreferenceData($other->id, null));
+
+    session()->put('capell.current_site_id', $site->id);
 
     Livewire::test(CapellDashboard::class)
         ->assertSet('filters.site_id', $site->id)
-        ->set('filters.site_id', 'invalid');
+        ->set('filters.site_id', 'invalid')
+        ->assertSet('filters.site_id', $site->id);
     expect($store->dashboardScope($user)?->siteId)->toBe($site->id);
 });
 
