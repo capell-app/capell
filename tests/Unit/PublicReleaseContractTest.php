@@ -395,6 +395,21 @@ it('installs with composer require and capell:install in the README, with no sta
         ->not->toContain('new-project-from-the-starter-kit');
 });
 
+it('teaches only the composer require and capell:install route in the getting-started guides', function (): void {
+    $guides = Finder::create()->files()->in(dirname(__DIR__, 2) . '/docs/getting-started')->name('*.md');
+    $starterKitGuides = [];
+
+    foreach ($guides as $guide) {
+        if (preg_match('/starter[ -]kit|SeedStarterSiteAction|StudioRenderDataContributor|starter\\.css/i', $guide->getContents()) === 1) {
+            $starterKitGuides[] = $guide->getRelativePathname();
+        }
+    }
+
+    sort($starterKitGuides);
+
+    expect($starterKitGuides)->toBe([]);
+});
+
 it('documents one public distribution and commercial licensing story', function (): void {
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');
