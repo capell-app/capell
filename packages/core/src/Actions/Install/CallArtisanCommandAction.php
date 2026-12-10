@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Data\Install\ArtisanCommandResultData;
 use Capell\Core\Exceptions\ArtisanCommandNotFoundException;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
+use Capell\Core\Support\Process\ArtisanCommandList;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
@@ -58,7 +59,7 @@ final class CallArtisanCommandAction
 
         $commandList = $probe->isSuccessful() ? $probe->getOutput() : '';
 
-        throw_if($this->commandIsMissing($command, $commandList), ArtisanCommandNotFoundException::class, $command);
+        throw_if(ArtisanCommandList::isMissing($command, $commandList), ArtisanCommandNotFoundException::class, $command);
 
         // A failed or malformed probe is a boot failure, not proof that the
         // command is missing. Run it so its actual output and status survive.
@@ -80,43 +81,6 @@ final class CallArtisanCommandAction
             $captureOutput ? $process->getOutput() : '',
             $captureOutput ? $process->getErrorOutput() : '',
         );
-    }
-
-    private function commandIsMissing(string $command, string $output): bool
-    {
-        $decoded = json_decode($output, true);
-
-        if (! is_array($decoded) || ! is_array($decoded['commands'] ?? null)) {
-            return false;
-        }
-
-        // The JSON descriptor includes hidden commands. Namespace command
-        // lists also include aliases, which are valid Artisan command names.
-        $names = [];
-
-        foreach ($decoded['commands'] as $entry) {
-            if (! is_array($entry) || ! is_string($entry['name'] ?? null)) {
-                return false;
-            }
-
-            $names[] = $entry['name'];
-        }
-
-        $namespaces = $decoded['namespaces'] ?? [];
-
-        if (! is_array($namespaces)) {
-            return false;
-        }
-
-        foreach ($namespaces as $namespace) {
-            if (! is_array($namespace) || ! is_array($namespace['commands'] ?? null)) {
-                return false;
-            }
-
-            $names = [...$names, ...$namespace['commands']];
-        }
-
-        return ! in_array($command, $names, true);
     }
 
     /**
