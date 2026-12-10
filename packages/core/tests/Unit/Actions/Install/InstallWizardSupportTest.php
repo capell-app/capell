@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\Install\BuildInstallFrontendAssetsAction;
 use Capell\Core\Actions\Install\ReportInstallFailureAction;
-use Capell\Core\Actions\Install\SaveInstallProfileAction;
 use Capell\Core\Actions\Install\UpdateInstallAppUrlAction;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Support\Install\InstallPlan;
-use Capell\Core\Support\Install\InstallProfileRepository;
 use Capell\Core\Tests\Support\Fixtures\Autoload\InstallSupportActionReporter;
 use Capell\Tests\Support\Fakes\FakeConsoleKernel;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
@@ -19,29 +17,6 @@ function wizardInput(): InstallInputData
 {
     return new InstallInputData(siteUrl: 'https://operator:secret@example.test:8443/blog?token=private#fragment', packages: ['capell-app/frontend'], languages: ['en'], demoContent: false, cachesToClear: [], generateSitemap: false, generateStaticSite: false, newUser: new NewUserData(name: 'Operator', email: 'private@example.test', password: 'secret-password'), selectedThemeKey: 'default');
 }
-
-it('exports a reusable profile without credentials and keeps configured profiles available', function (): void {
-    $path = base_path('capell-install-profiles.json');
-    $before = is_file($path) ? file_get_contents($path) : null;
-    config(['capell.install_profiles' => ['existing' => ['packages' => ['vendor/existing']]]]);
-    try {
-        SaveInstallProfileAction::run(wizardInput(), 'owned-wizard-test', buildAssets: true);
-        $profile = resolve(InstallProfileRepository::class)->find('owned-wizard-test');
-        expect($profile?->siteUrl)->toBe('https://example.test:8443/blog')
-            ->and($profile?->packages)->toBe(['capell-app/frontend'])
-            ->and($profile?->buildAssets)->toBeTrue()
-            ->and($profile?->seedDatabase)->toBeFalse()
-            ->and(resolve(InstallProfileRepository::class)->find('existing')?->packages)->toBe(['vendor/existing']);
-        expect(file_get_contents($path))->not->toContain('secret')->not->toContain('private@example.test')->not->toContain('token=')->not->toContain('password')->not->toContain('userId');
-        expect(fn (): mixed => SaveInstallProfileAction::run(wizardInput(), 'owned-wizard-test'))->toThrow(RuntimeException::class, 'already exists');
-    } finally {
-        if ($before === null) {
-            unlink($path);
-        } else {
-            file_put_contents($path, $before);
-        }
-    }
-});
 
 it('delegates dependency installation and builds to the existing frontend package manager workflow', function (): void {
     $completed = false;

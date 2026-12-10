@@ -500,7 +500,7 @@ return [
         // Install suites, offered as "What are you building?" in the CLI installer.
         // `packages` always install; `recommended` entries are pre-ticked and `optional`
         // entries are offered unticked, each with a one-line reason (package => reason).
-        // `description` is shown by the browser installer and `--recommendation`, which install only
+        // `description` is shown by the browser installer, which installs only
         // `packages`, so it must not promise extensions; `suite_description` is the CLI suite line.
         // Downloads the catalogue does not mark free are never pre-ticked: they may need a licence.
         // Hosts may override these in their own config or capell-install-recommendations.php/json.

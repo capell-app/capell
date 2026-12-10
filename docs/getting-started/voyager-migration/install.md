@@ -84,13 +84,13 @@ Continue with the saved table configuration. The rehearsal's downloaded package
 set contained only its approved migration dependencies, so its continuation was:
 
 ```sh
-php artisan capell:install --all-packages --user=fakeadmin@example.test --no-interaction
+php artisan capell:install --packages=all --user=fakeadmin@example.test --no-interaction
 ```
 
 This exited 0 and passed the install health summary: required tables, seed data,
 default theme and layouts, homepage resolution, runtime isolation and admin access.
 Do not use `--fresh` to resume a partial installation. Review the installed package
-set before using `--all-packages`.
+set before using `--packages=all`.
 
 A legacy Mix application needs a Vite configuration and a frontend CSS entry for
 Capell. Keep its existing build pipeline available. The rehearsal added a

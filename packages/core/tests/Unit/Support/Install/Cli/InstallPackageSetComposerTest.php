@@ -21,29 +21,21 @@ it('preserves console package option precedence for demo and install-time packag
     expect($composer->shouldIncludeDemoPackagesAfterSelection(
         interactive: false,
         packagesOption: null,
-        packageModeOption: null,
-        allPackages: false,
         useFreshDemoPackageDefaults: false,
     ))->toBeTrue()
         ->and($composer->shouldIncludeDemoPackagesAfterSelection(
             interactive: true,
             packagesOption: null,
-            packageModeOption: null,
-            allPackages: false,
             useFreshDemoPackageDefaults: false,
         ))->toBeFalse()
         ->and($composer->shouldIncludeDemoPackagesAfterSelection(
             interactive: true,
             packagesOption: '',
-            packageModeOption: null,
-            allPackages: false,
             useFreshDemoPackageDefaults: false,
         ))->toBeTrue()
         ->and($composer->installTimePackageNames(
             selectedPackageNames: ['vendor/not-trusted'],
-            packageMode: 'all',
-            allPackages: false,
-            useFreshDemoPackageDefaults: false,
+            installAllPackages: true,
         ))->toBe([
             'capell-app/admin',
             'capell-app/frontend',

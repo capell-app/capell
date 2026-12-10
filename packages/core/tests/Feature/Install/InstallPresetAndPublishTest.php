@@ -126,7 +126,6 @@ function presetScenarioOptions(User $author): array
         '--no-frontend-build' => true,
         '--preset' => 'site',
         '--publish' => true,
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core',
         '--user' => $author->email,
     ];

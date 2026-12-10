@@ -22,7 +22,7 @@ php artisan capell:install \
   --no-interaction \
   --url="${APP_URL}" \
   --user=admin@example.com \
-  --all-packages \
+  --packages=all \
   --developer-tooling
 ```
 
@@ -33,7 +33,7 @@ php artisan capell:install \
   --no-interaction \
   --url="${APP_URL}" \
   --user=admin@example.com \
-  --all-packages \
+  --packages=all \
   --developer-tooling \
   --no-boost-install
 ```
@@ -45,10 +45,8 @@ In non-interactive mode, always pass `--url`. If the app already has users, pass
 | `--demo`                               | Seed demo content during install                                                |
 | `--plan`                               | Print the install plan and exit without mutation                                |
 | `--fresh` / `--fresh=force`            | Refresh the database before installing; `force` skips confirmation              |
-| `--profile=`                           | Deprecated: use `--preset`                                                      |
-| `--package-mode=core\|all\|custom`     | Deprecated: use `--packages`                                                    |
 | `--packages=`                          | Comma-separated package names for custom installs                               |
-| `--all-packages`                       | Deprecated: use `--packages`                                                    |
+| `--packages=all`                       | Install every catalogue-visible Capell package                                  |
 | `--theme=`                             | Activate a theme key when themes are available                                  |
 | `--remove-installer`                   | Remove `capell-app/installer` after a successful install                        |
 | `--languages=`                         | Comma-separated demo language codes                                             |
@@ -531,8 +529,8 @@ php artisan capell:admin-sync-permissions --mode=upgrade
 php artisan capell:admin-sync-permissions --mode=extension
 ```
 
-| Option    | Use it for                                                                                                                                                                 |
-| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Option    | Use it for                                                                                                                                                                    |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--mode=` | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records and grant them to the super admin only |
 
 ## Deployment And Maintenance
