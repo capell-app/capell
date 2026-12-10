@@ -38,6 +38,7 @@ it('passes for a scaffolded theme package', function (): void {
         '--package' => 'app/doctor-scaffold-theme',
         '--path' => $packagesDirectory,
         '--local' => true,
+        '--scaffold-only' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     artisanCommand('capell:theme:doctor', [
@@ -57,6 +58,7 @@ it('fails the public-output rule when a scaffolded theme prints a page id, and p
         '--package' => 'app/leaky-theme',
         '--path' => $packagesDirectory,
         '--local' => true,
+        '--scaffold-only' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     $themeDirectory = $packagesDirectory . '/leaky-theme';

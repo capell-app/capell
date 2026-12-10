@@ -6,6 +6,7 @@ use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageRole;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Plugins\PluginPackagesFetcher;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Capell\Core\Tests\CoreTestCase;
@@ -469,4 +470,15 @@ function capellManifestV3Array(
     }
 
     return array_replace_recursive($manifest, $overrides);
+}
+
+/**
+ * Replaces the install site types for one test. The list is code, not configuration, so tests
+ * bind their own instance instead of setting config.
+ *
+ * @param  array<string, array<string, mixed>>  $siteTypes
+ */
+function useInstallSiteTypes(array $siteTypes): void
+{
+    app()->instance(InstallSiteTypes::class, new InstallSiteTypes($siteTypes));
 }

@@ -42,12 +42,6 @@ class SiblingsRelationManager extends AbstractPagesRelationManager
     }
 
     #[Override]
-    protected function getEmptyStateDescription(): string
-    {
-        return __('capell-admin::generic.no_sibling_pages_description');
-    }
-
-    #[Override]
     protected function modifyQuery(Builder $query): Builder
     {
         $query = parent::modifyQuery($query);

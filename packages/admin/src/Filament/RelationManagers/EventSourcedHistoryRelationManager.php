@@ -134,9 +134,7 @@ final class EventSourcedHistoryRelationManager extends RelationManager
                     ->color('success'),
             ])
             ->defaultSort('version', 'desc')
-            ->emptyStateIcon(Heroicon::OutlinedClock)
             ->emptyStateHeading(__('capell-admin::event-sourcing.empty_heading'))
-            ->emptyStateDescription(__('capell-admin::event-sourcing.empty_description'))
             ->recordActions([
                 $this->compareAction(),
                 $this->rollbackAction($headVersion, $activeContentVersion),
