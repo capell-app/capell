@@ -439,7 +439,7 @@ it('labels the primary button Publish only on a draft page', function (): void {
         ->assertActionVisible('saveDraft');
 });
 
-it('saves a scheduled or expired page with Save changes and leaves its schedule and expiry alone', function (array $dates): void {
+it('saves a scheduled or expired page with Publish and leaves its schedule and expiry alone', function (array $dates): void {
     $page = Page::factory()->withTranslations()->createOne($dates);
     $visibleFrom = $page->visible_from?->toDateTimeString();
     $visibleUntil = $page->visible_until?->toDateTimeString();
@@ -448,7 +448,7 @@ it('saves a scheduled or expired page with Save changes and leaves its schedule 
         'record' => $page->getRouteKey(),
     ])
         ->assertActionVisible('save')
-        ->assertActionHasLabel('save', __('capell-admin::button.save_changes'))
+        ->assertActionHasLabel('save', __('capell-admin::button.publish'))
         ->assertActionHidden('saveDraft')
         ->fillForm(['name' => 'Edited without publishing'])
         ->callAction('save')

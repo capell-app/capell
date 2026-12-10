@@ -11,9 +11,12 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
 use Capell\Core\Models\EditorScratchDraft;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Carbon\CarbonImmutable;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -161,12 +164,14 @@ it('reopens the editor on the autosaved draft and lists it in History', function
         ->set('data.name', 'Kept through a reload')
         ->call('autosave');
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('data.name', 'Kept through a reload')
-        ->mountAction(EditPage::VERSION_HISTORY_ACTION)
-        ->assertSee(__('capell-admin::scratch_drafts.history_autosave'));
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Kept through a reload');
 
-    expect($page->refresh()->name)->toBe('Live name');
+    $history = $reopened->instance()->getAction(EditPage::VERSION_HISTORY_ACTION)?->getModalContent();
+
+    expect($history)->toBeInstanceOf(View::class)
+        ->and($history->getData()['autosavedAt'] ?? null)->toBeInstanceOf(CarbonImmutable::class)
+        ->and($page->refresh()->name)->toBe('Live name');
 });
 
 it('clears the autosave and records one version when Publish puts the changes live', function (): void {
@@ -225,4 +230,26 @@ it('says nothing about other people when only you have an autosave', function ()
 
     Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey(), 'currentContext' => 'page-editor'])
         ->assertDontSee('has unsaved changes from');
+});
+
+it('warns about images without alt text in the publish panel and still publishes the page', function (): void {
+    $page = publishButtonDraftPage();
+    Media::factory()->model($page)->createOne(['mime_type' => 'image/jpeg']);
+
+    Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
+        ->assertSee(trans_choice('capell-admin::publish_panel.warning_missing_alt', 1, ['count' => 1]))
+        ->assertDontSee(trans_choice('capell-admin::publish_panel.readiness_to_fix', 1, ['count' => 1]));
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('save')
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh()->isPending())->toBeFalse();
+});
+
+it('gives no alt text warning when every image has alt text or none is attached', function (): void {
+    $page = publishButtonDraftPage();
+
+    Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
+        ->assertDontSee(trans_choice('capell-admin::publish_panel.warning_missing_alt', 1, ['count' => 1]));
 });

@@ -21,8 +21,10 @@ use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
+use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Contracts\Statusable;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -142,6 +144,36 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         }
 
         return $blockers;
+    }
+
+    /**
+     * How many images on a page have no alt text and are not marked decorative.
+     * It is a warning, never a blocker: alt text is asked for, not required, so
+     * the page can still be published.
+     */
+    #[Computed]
+    public function imagesMissingAlt(): int
+    {
+        $record = $this->record();
+
+        if (! $record instanceof Page) {
+            return 0;
+        }
+
+        $attachedIds = AssetAttachment::query()
+            ->where('related_type', $record->getMorphClass())
+            ->where('related_id', $record->getKey())
+            ->where('asset_type', (new Media)->getMorphClass())
+            ->pluck('asset_id');
+
+        return SiteAccess::current()->query(Media::class)
+            ->where(fn (Builder $query) => $query
+                ->where(fn (Builder $own) => $own->where('model_type', $record->getMorphClass())->where('model_id', $record->getKey()))
+                ->orWhereIn('id', $attachedIds))
+            ->with('translations')
+            ->get()
+            ->filter(fn (Media $media): bool => $media->isImage() && ! $media->isDecorative() && blank($media->getAltText()))
+            ->count();
     }
 
     /**
@@ -534,7 +566,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
     private function invalidateComputedState(): void
     {
-        unset($this->viewData, $this->readiness, $this->extensions, $this->blockers);
+        unset($this->viewData, $this->readiness, $this->extensions, $this->blockers, $this->imagesMissingAlt);
     }
 
     private function afterChange(
