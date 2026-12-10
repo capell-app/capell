@@ -12,6 +12,7 @@ use Capell\Core\Support\Extensions\ExtensionLifecycleRepository;
 use Capell\Core\Support\Filesystem\AbsolutePath;
 use Capell\Core\Support\Manifest\ManifestLoader;
 use Capell\Core\Support\Marketplace\ExtensionCommercialPolicy;
+use Capell\Core\Support\Security\PublicOutputRules;
 use Capell\Core\Support\Themes\ThemeAssetUrlInspector;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Illuminate\Support\Collection;
@@ -40,6 +41,7 @@ final class BuildThemeDoctorReportAction
             $this->identified($this->checkComposerJson($themePath), 'theme.composer.present', DoctorCheckSeverity::Critical),
             $this->identified($this->checkViewsDirectory($themePath), 'theme.views.present', DoctorCheckSeverity::Critical),
             $this->identified($this->checkSafeAssetUrls($themePath), 'theme.asset-urls.safe', DoctorCheckSeverity::Critical),
+            ...$this->checkPublicOutputRules($themePath),
             $this->identified($this->checkRuntimeRegistry($theme, $themePath), 'theme.runtime.registered', DoctorCheckSeverity::Critical),
         ]);
 
@@ -153,6 +155,29 @@ final class BuildThemeDoctorReportAction
         }
 
         return new DoctorCheckResultData('Theme asset URLs', true, 'No root-relative asset URLs found in Blade views.');
+    }
+
+    /**
+     * One check per public-output rule, so the report lists all four with pass or fail.
+     *
+     * @return list<DoctorCheckResultData>
+     */
+    private function checkPublicOutputRules(string $themePath): array
+    {
+        return array_map(fn (array $rule): DoctorCheckResultData => $this->identified(
+            new DoctorCheckResultData(
+                label: $rule['label'],
+                passed: $rule['violations'] === [],
+                message: $rule['violations'] === []
+                    ? 'No public view breaks this rule.'
+                    : implode('; ', $rule['violations']) . '.',
+                remediation: $rule['violations'] === []
+                    ? null
+                    : 'Pass only public render data to the view. See ' . PublicOutputRules::DOCS_URL,
+            ),
+            'theme.public-output.' . $rule['id'],
+            DoctorCheckSeverity::Critical,
+        ), new PublicOutputRules()->check($themePath));
     }
 
     private function checkRuntimeRegistry(string $theme, string $themePath): DoctorCheckResultData

@@ -2,6 +2,8 @@
 
 Use this section if you build or test the public site with Blade, Livewire, or Inertia.
 
+> **Before you publish a theme or widget**, check it against the [public output rules](public-output-rules.md): `php artisan capell:theme:doctor <theme>` lists all four with pass or fail.
+
 Not sure which way to build it? Start with [Choose your frontend](choose-your-frontend.md), which compares a Capell theme, your own Blade, Livewire, Inertia, a hybrid site and a separate frontend, and says where themes, widgets and your own views each belong.
 
 ## Render Pages Safely
@@ -9,6 +11,7 @@ Not sure which way to build it? Start with [Choose your frontend](choose-your-fr
 | I need to...                               | Read                                                                       |
 | ------------------------------------------ | -------------------------------------------------------------------------- |
 | Protect anonymous public output            | [Public HTML safety](public-html-safety.md)                                |
+| Check a theme or widget before publishing  | [Public output rules](public-output-rules.md)                              |
 | Understand the render pipeline             | [Frontend guide](guide.md)                                                 |
 | Resolve site, page, and language loading   | [Page and site loading](../../packages/frontend/docs/page-site-loading.md) |
 | Configure server fallback and static cache | [Server config](../../packages/frontend/docs/server-config.md)             |

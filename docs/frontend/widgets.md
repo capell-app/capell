@@ -2,6 +2,8 @@
 
 Frontend widgets are registered public components that Capell can render in normal content, lazy interaction targets, and package-owned experiences. A widget definition answers four questions:
 
+> **Before you publish a theme or widget**, check it against the [public output rules](public-output-rules.md): `php artisan capell:theme:doctor <theme>` lists all four with pass or fail.
+
 | Question                                                         | Defined by                                                     |
 | ---------------------------------------------------------------- | -------------------------------------------------------------- |
 | Which widget key can editors choose?                             | `LayoutWidgetDefinitionData::$key`                             |
