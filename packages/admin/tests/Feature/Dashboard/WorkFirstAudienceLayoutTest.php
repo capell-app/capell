@@ -89,14 +89,17 @@ function audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum $availability,
     return audienceLayoutChildren($content);
 }
 
-it('puts Needs approval and Recent changes side by side, half the width each on large screens', function (): void {
+it('gives Recent changes a full-width row of its own, so its columns are not squeezed beside another list', function (): void {
     $regions = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
-    $pair = array_values(array_filter($regions, static fn (Component $region): bool => $region instanceof Grid
-        && audienceLayoutWidgets($region) === [DashboardApprovalsTable::class, DashboardRecentChangesTable::class]));
+    $grids = array_values(array_filter($regions, static fn (Component $region): bool => $region instanceof Grid));
+    $recent = array_values(array_filter($grids, static fn (Grid $grid): bool => in_array(DashboardRecentChangesTable::class, audienceLayoutWidgets($grid), true)));
+    $approvals = array_values(array_filter($grids, static fn (Grid $grid): bool => in_array(DashboardApprovalsTable::class, audienceLayoutWidgets($grid), true)));
 
-    expect($pair)->toHaveCount(1)
-        ->and($pair[0]->getColumns('lg'))->toBe(2)
-        ->and($pair[0]->getColumns('default'))->toBe(1);
+    expect($recent)->toHaveCount(1)
+        ->and(audienceLayoutWidgets($recent[0]))->toBe([DashboardRecentChangesTable::class])
+        ->and($recent[0]->getColumns('lg'))->toBe(1)
+        ->and($approvals)->toHaveCount(1)
+        ->and($approvals[0])->not->toBe($recent[0]);
 });
 
 it('groups the audience figures in one section with the period beside its heading, and draws the chart before any visit is recorded', function (): void {

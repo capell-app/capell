@@ -739,7 +739,7 @@ class CapellDashboard extends Dashboard
         return $schema->components([
             ...$this->statusComponents(),
             ...$this->filtersContent(),
-            ...($work === [] ? [$this->nothingWaitingSection()] : [Grid::make(count($work) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($work))->columnSpanFull()]),
+            ...($work === [] ? [$this->nothingWaitingSection()] : $this->workListRows($work)),
             ...($other === [] ? [] : [Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($other))->columnSpanFull()]),
             ...($audience === [] && (! $readsSite || ! $this->workFirstShowsPerformance()) ? [] : [
                 Section::make(__('capell-admin::dashboard.audience_heading'))
@@ -824,6 +824,25 @@ class CapellDashboard extends Dashboard
             DashboardRecentChangesTable::class => resolve(BuildRecentlyUpdatedAction::class)->handle($actor, $siteId, $language, 1)->items !== [],
             default => true,
         };
+    }
+
+    /**
+     * Drafts, reviews and scheduled pages share rows, two to a row on large screens. Recent changes
+     * is a five-column table, so it always takes a row of its own at full width; beside another list
+     * its page names wrapped and its last column was cut off.
+     *
+     * @param  list<class-string<Widget>|WidgetConfiguration>  $work
+     * @return list<Grid>
+     */
+    private function workListRows(array $work): array
+    {
+        $recent = array_values(array_filter($work, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === DashboardRecentChangesTable::class));
+        $lists = array_values(array_filter($work, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) !== DashboardRecentChangesTable::class));
+
+        return array_values(array_filter([
+            $lists === [] ? null : Grid::make(count($lists) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($lists))->columnSpanFull(),
+            $recent === [] ? null : Grid::make(1)->schema($this->getWidgetsSchemaComponents($recent))->columnSpanFull(),
+        ]));
     }
 
     /** Shown in place of the four lists when none has anything in it; New page, the header's primary action, is the first step. */
