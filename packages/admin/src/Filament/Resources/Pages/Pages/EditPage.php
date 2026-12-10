@@ -51,6 +51,7 @@ use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
+use Capell\Admin\Filament\RelationManagers\ActivityHistoryRelationManager;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Actions\PreviewDraftPageHeaderAction;
 use Capell\Admin\Filament\Resources\Pages\Actions\ReviewAiContentHeaderAction;
@@ -125,7 +126,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     use PageValidation;
     use RestoresRecoveredFormState;
 
-    /** The edit page action that opens the Version history drawer: ?action=versionHistory */
+    /** The edit page action that opens the History drawer: ?action=versionHistory */
     public const string VERSION_HISTORY_ACTION = 'versionHistory';
 
     private const string SLOT_PREVIEW = 'preview';
@@ -654,7 +655,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Opens the Version history drawer. The publish panel dispatches this, so
+     * Opens the History drawer. The publish panel dispatches this, so
      * the drawer opens without leaving the editor or losing unsaved changes.
      */
     #[On('open-version-history')]
@@ -742,7 +743,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Restoring a version from the Version history drawer replaces the page's
+     * Restoring a version from the History drawer replaces the page's
      * content, so the editor reloads rather than keep the old content in its
      * form, where a later save would write it back over the restored version.
      */
@@ -1141,6 +1142,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 return view($view, [
                     'record' => $this->record,
                     'pageClass' => static::class,
+                    'showsActivity' => ActivityHistoryRelationManager::canViewForRecord($this->record, static::class),
                 ]);
             })
             ->modalSubmitAction(false)
