@@ -112,7 +112,7 @@ if (! is_string($updated) || $replacements !== 1 || file_put_contents($path, $up
 }
 ' "${consumer_root}/.env.production"
 
-for package in admin core frontend installer marketplace; do
+for package in admin core frontend marketplace; do
     cp -R "${repository_root}/packages/${package}" "${consumer_root}/packages/capell/${package}"
 done
 
@@ -131,9 +131,8 @@ docker compose --env-file .env.production -f compose.production.yaml config --qu
     composer config repositories.capell-core --json '\''{"type":"path","url":"packages/capell/core","options":{"symlink":false,"versions":{"capell-app/core":"1.x-dev"}}}'\''
     composer config repositories.capell-admin --json '\''{"type":"path","url":"packages/capell/admin","options":{"symlink":false,"versions":{"capell-app/admin":"1.x-dev"}}}'\''
     composer config repositories.capell-frontend --json '\''{"type":"path","url":"packages/capell/frontend","options":{"symlink":false,"versions":{"capell-app/frontend":"1.x-dev"}}}'\''
-    composer config repositories.capell-installer --json '\''{"type":"path","url":"packages/capell/installer","options":{"symlink":false,"versions":{"capell-app/installer":"1.x-dev"}}}'\''
     composer config repositories.capell-marketplace --json '\''{"type":"path","url":"packages/capell/marketplace","options":{"symlink":false,"versions":{"capell-app/marketplace":"1.x-dev"}}}'\''
-    composer require --no-interaction --no-progress --with-all-dependencies capell-app/installer:@dev
+    composer require --no-interaction --no-progress --with-all-dependencies capell-app/core:@dev
 '
 
 "${compose[@]}" run --rm app npm install --package-lock-only --no-audit --no-fund

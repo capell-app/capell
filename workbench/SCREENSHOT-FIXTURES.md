@@ -6,8 +6,6 @@ The pre-capture hook checks production mode, disabled debug output, file-backed 
 
 Frontend entries seed a published editorial page with navigation, article content, a locally stored media illustration and a footer. Its image is editorial artwork, not a product screenshot. The seed rejects placeholder CSS. The admin media-rendering entry uses the same page and media. The ordinary frontend request pipeline renders the page; there is no synthetic screenshot HTML route.
 
-Installer guide entries create the generated host's `.env` only when it is absent. Real environment patches then show an applicable queue setting and an already-applied settings-cache setting. Existing incompatible configuration causes a clear failure rather than being overwritten. The pre-install wizard remains unavailable in this post-install workbench; its optional manifest entry requires a separate pre-install capture phase.
-
 Marketplace gallery entries require two inputs:
 
 - `CAPELL_SCREENSHOT_GALLERY_ROOT`: the read-only source repository containing genuine SEO Suite PNGs.

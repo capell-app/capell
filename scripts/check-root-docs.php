@@ -19,12 +19,11 @@ $composer = json_decode((string) file_get_contents($root . '/composer.json'), tr
 if (! is_array($composer)) {
     $failures[] = 'composer.json must contain valid JSON.';
 } else {
-    $expectedDescription = 'The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend, Installer, and Marketplace.';
+    $expectedDescription = 'The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend and Marketplace.';
     $expectedReplacements = [
         'capell-app/admin',
         'capell-app/core',
         'capell-app/frontend',
-        'capell-app/installer',
         'capell-app/marketplace',
     ];
 

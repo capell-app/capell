@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       package:
-        description: 'Optional manifest package to capture, such as documentation, admin, core, frontend, installer, or marketplace'
+        description: 'Optional manifest package to capture, such as documentation, admin, core, frontend or marketplace'
         required: false
         type: string
       dry_run:

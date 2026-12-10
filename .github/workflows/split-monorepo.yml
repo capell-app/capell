@@ -83,7 +83,7 @@ jobs:
           app-id: ${{ secrets.SPLIT_APP_ID }}
           private-key: ${{ secrets.SPLIT_APP_PRIVATE_KEY }}
           owner: capell-app
-          repositories: admin,core,frontend,installer,marketplace
+          repositories: admin,core,frontend,marketplace
           permission-contents: write
           permission-workflows: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
