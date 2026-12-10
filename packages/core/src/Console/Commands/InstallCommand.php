@@ -2242,6 +2242,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                     $lines[] = trim($line);
                 },
                 timeout: 60,
+                // This process loaded APP_URL at boot, and the child would inherit that value over the
+                // address the install has just written to .env, so the link would point at the wrong host.
+                environment: ['APP_URL' => (string) config('app.url')],
             );
         } catch (Throwable $throwable) {
             $this->logInstallDebug('sign-in link failed', ['message' => $throwable->getMessage()]);

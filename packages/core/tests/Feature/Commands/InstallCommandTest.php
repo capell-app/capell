@@ -3393,6 +3393,9 @@ function bindInstallCommandSignInLink(int $exitCode = 0): object
     {
         /** @var list<string> */
         public array $emails = [];
+
+        /** @var list<string|false|null> */
+        public array $appUrls = [];
     };
 
     app()->instance(ArtisanSubprocessRunner::class, new ArtisanSubprocessRunner(new readonly class($issued, $exitCode) implements ProcessFactoryInterface
@@ -3409,6 +3412,7 @@ function bindInstallCommandSignInLink(int $exitCode = 0): object
             }
 
             $this->issued->emails[] = (string) ($argv[$position + 1] ?? '');
+            $this->issued->appUrls[] = $environment['APP_URL'] ?? null;
 
             return new FakeProcess($argv, $this->exitCode, "Sign-in link created. It works once and expires in 15 minutes.\nhttps://hartley.test/admin/sign-in-link?user=1&signature=one-time\n");
         }
@@ -3519,17 +3523,18 @@ it('uses the php artisan serve address and writes it to APP_URL when the applica
     config()->set('app.url', $stockUrl);
     $fake = bindFakeRunInstallAction();
     bindInstallCommandFrontendBuild();
-    $existing = createTestUser();
+    $signIn = bindInstallCommandSignInLink();
     $envPath = base_path('.env');
     $envBefore = is_file($envPath) ? file_get_contents($envPath) : null;
     $backups = glob($envPath . '.*') ?: [];
     file_put_contents($envPath, "APP_NAME=Hartley\nAPP_URL={$stockUrl}\n");
 
     try {
-        artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--user' => $existing->email, '--no-interaction' => true])
+        artisanCommand('capell:install', ['--packages' => 'capell-app/admin,capell-app/frontend', '--email' => 'ben@example.test', '--no-interaction' => true])
             ->assertSuccessful();
 
         expect($fake->capturedInput->siteUrl)->toBe('http://localhost:8000')
+            ->and($signIn->appUrls)->toBe(['http://localhost:8000'])
             ->and(config('app.url'))->toBe('http://localhost:8000')
             ->and(file_get_contents($envPath))->toContain('APP_URL=http://localhost:8000');
     } finally {
