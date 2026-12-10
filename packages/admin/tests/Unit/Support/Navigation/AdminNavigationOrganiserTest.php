@@ -135,6 +135,7 @@ it('shows developer tools in their own group, only to developers and super admin
     ];
     $labelsFor = fn (): array => organisedLabels(resolve(AdminNavigationOrganiser::class)->organise($items()));
 
+    Role::findOrCreate('editor', 'web');
     test()->actingAsRole('editor');
     $editor = $labelsFor();
 
