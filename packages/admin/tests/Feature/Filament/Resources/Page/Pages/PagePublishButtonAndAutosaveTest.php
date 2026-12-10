@@ -13,6 +13,7 @@ use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
@@ -247,9 +248,133 @@ it('warns about images without alt text in the publish panel and still publishes
     expect($page->refresh()->isPending())->toBeFalse();
 });
 
-it('gives no alt text warning when every image has alt text or none is attached', function (): void {
+it('gives no alt text warning when no image is attached', function (): void {
     $page = publishButtonDraftPage();
 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
         ->assertDontSee(trans_choice('capell-admin::publish_panel.warning_missing_alt', 1, ['count' => 1]));
+});
+
+it('gives no alt text warning for an image with alt text or one marked decorative', function (array $meta): void {
+    $page = publishButtonDraftPage();
+    $media = Media::factory()->model($page)->createOne(['mime_type' => 'image/jpeg']);
+    Translation::factory()->translatable($media)->createOne(['meta' => $meta]);
+
+    expect($media->refresh()->isImage())->toBeTrue();
+
+    Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
+        ->assertDontSee(trans_choice('capell-admin::publish_panel.warning_missing_alt', 1, ['count' => 1]));
+})->with([
+    'alt text' => [['alt' => 'A harbour at dawn']],
+    'decorative' => [['decorative' => true]],
+]);
+
+it('makes Save version the primary button for someone who cannot publish when nothing offers review, saving one version without publishing', function (): void {
+    $page = publishButtonDraftPage();
+    signInPublishButtonContributor($page);
+    $versions = publishButtonVersions($page);
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHidden('save')
+        ->assertActionVisible('saveDraft');
+
+    expect($editor->instance()->getAction('saveDraft')?->getColor())->toBe('primary');
+
+    $editor->set('data.name', 'Author version')
+        ->callAction('saveDraft')
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh()->name)->toBe('Author version')
+        ->and($page->isPending())->toBeTrue()
+        ->and(publishButtonVersions($page))->toBe($versions + 1);
+});
+
+it('asks before reopening on an autosave older than the page, losing nothing until the editor chooses', function (): void {
+    $page = publishButtonLivePage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'My older autosave')
+        ->call('autosave');
+
+    $this->travel(5)->minutes();
+    $page->update(['name' => 'Published since']);
+
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Published since')
+        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'))
+        ->set('data.name', 'Typed before choosing')
+        ->call('autosave');
+
+    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('My older autosave');
+
+    $reopened->dispatch('page-autosave-keep-mine', pageId: $page->getKey())
+        ->assertSet('data.name', 'My older autosave');
+
+    expect($page->refresh()->name)->toBe('Published since');
+});
+
+it('drops an older autosave when the editor uses the published version', function (): void {
+    $page = publishButtonLivePage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'My older autosave')
+        ->call('autosave');
+
+    $this->travel(5)->minutes();
+    $page->update(['name' => 'Published since']);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->dispatch('page-autosave-use-published', pageId: $page->getKey())
+        ->assertSet('data.name', 'Published since');
+
+    expect(publishButtonAutosaves($page))->toBe(0);
+});
+
+it('asks before restoring an autosave made against an older copy of the page, even when written after the page changed', function (): void {
+    $page = publishButtonLivePage();
+    $mine = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
+
+    $this->travel(1)->minutes();
+    $page->update(['name' => 'Published by a colleague']);
+    $this->travel(1)->minutes();
+
+    $mine->set('data.name', 'Typed on the older copy')->call('autosave');
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Published by a colleague')
+        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'));
+});
+
+it('keeps the autosave when the page is unpublished from the Publish menu', function (): void {
+    $page = publishButtonLivePage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Unsaved before unpublishing')
+        ->call('autosave')
+        ->callAction('unpublishPage')
+        ->assertHasNoActionErrors();
+
+    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('Unsaved before unpublishing');
+});
+
+it('records one version when Schedule saves a draft and sets its date', function (): void {
+    $page = publishButtonDraftPage();
+    $versions = publishButtonVersions($page);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Scheduled name')
+        ->callAction('schedulePublish', ['publish_at' => now()->addDays(2)->startOfMinute()->toDateTimeString()])
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh()->name)->toBe('Scheduled name')
+        ->and(publishButtonVersions($page))->toBe($versions + 1);
+});
+
+it('hides Unpublish and the unpublish date from someone who cannot publish a live page', function (): void {
+    $page = publishButtonLivePage();
+    signInPublishButtonContributor($page);
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHidden('unpublishPage')
+        ->assertActionHidden('scheduleUnpublish');
 });

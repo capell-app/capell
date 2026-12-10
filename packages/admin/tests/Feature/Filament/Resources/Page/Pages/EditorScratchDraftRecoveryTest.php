@@ -15,6 +15,7 @@ use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleComponents\Checksum;
@@ -140,7 +141,7 @@ it('saves updated edit data and dispatches the panel refresh event', function ()
         ->forEditor($editor, $page, app()->getLocale(), $component->instance()->scratchDraftContext)
         ->sole();
 
-    expect($draft->payload)->toBe($payload)
+    expect(Arr::except($draft->payload, '_capell_page_saved_at'))->toBe($payload)
         ->and($page->refresh()->name)->toBe('Saved page');
 });
 
@@ -185,7 +186,7 @@ it('refreshes the panel when a recovery changes after the panel dispatched a res
     $panel->dispatch('page-scratch-draft-updated', pageId: $page->getKey())->assertSee($newDraft->revision);
 });
 
-it('clears the autosave when the page is published', function (): void {
+it('preserves the autosave when the matching page publish event is received', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $editor = test()->authenticatedUser();
 
@@ -199,7 +200,7 @@ it('clears the autosave when the page is published', function (): void {
 
     expect(EditorScratchDraft::query()
         ->forEditor($editor, $page, app()->getLocale(), 'page-editor')
-        ->exists())->toBeFalse();
+        ->exists())->toBeTrue();
 });
 
 it('reopens an interrupted editor on its autosave and keeps the new changes in it', function (): void {

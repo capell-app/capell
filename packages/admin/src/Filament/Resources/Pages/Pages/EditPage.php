@@ -91,6 +91,7 @@ use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\PublishAbility;
 use Carbon\CarbonImmutable;
 use Closure;
+use DateTimeInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
@@ -164,11 +165,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private const string AUTOSAVE_CONTEXT = 'page-editor';
 
+    /** Stored with each autosave: the page's saved time when the form was loaded. Never part of the form. */
+    private const string AUTOSAVE_PAGE_SAVED_AT_KEY = '_capell_page_saved_at';
+
     /**
      * The first visible of these is the header's only coloured button, and the
      * save buttons read left to right in this order, so it always comes first.
      */
-    private const array PRIMARY_PRIORITY = ['restore', 'save', 'publish', 'submitPageForReview'];
+    private const array PRIMARY_PRIORITY = ['restore', 'save', 'publish', 'submitPageForReview', 'saveDraft'];
 
     public static bool $formActionsAreSticky = false;
 
@@ -189,6 +193,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** When this person's autosaved draft of the page was last saved, for the header's quiet "Saved". */
     #[Locked]
     public ?string $autosavedAt = null;
+
+    /** Set while an autosave older than the page waits for Keep mine or Use the published version. */
+    #[Locked]
+    public bool $autosaveIsStale = false;
+
+    /** The page's saved time when this form was loaded from it, stored with each autosave. */
+    #[Locked]
+    public ?string $pageSavedAtOpen = null;
 
     protected bool $wasSavedInThisRequest = false;
 
@@ -222,6 +234,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         parent::mount($record);
 
         $this->acquirePageLock();
+        $this->pageSavedAtOpen = $this->pageSavedAt();
         $this->runInRecordContext(fn () => $this->restoreOwnAutosave());
     }
 
@@ -603,7 +616,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             }
         }
 
-        if (! $this->restoreRecoveredFormState($data)) {
+        if (! $this->restoreRecoveredFormState($this->withoutAutosaveMeta($data))) {
             return;
         }
 
@@ -613,11 +626,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->send();
     }
 
+    /**
+     * Publishing, scheduling or unpublishing changes the page's status, not this
+     * person's unsaved edits, so the autosave stays. Publish and Save version
+     * clear it themselves, through the save.
+     */
     #[On('page-publish-state-changed')]
     public function discardPublishedEditorScratchDraft(int $pageId): void
     {
         if ($pageId === (int) $this->record->getKey()) {
-            $this->discardEditorScratchDraft();
+            $this->dispatch('page-scratch-draft-updated', pageId: $pageId);
         }
     }
 
@@ -806,6 +824,39 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
+     * "Keep mine": puts this person's older autosave back in the form. The page
+     * itself still changes only when they publish.
+     */
+    #[On('page-autosave-keep-mine')]
+    public function keepOwnAutosave(int $pageId): void
+    {
+        if ($pageId !== (int) $this->record->getKey() || ! $this->autosaveIsStale) {
+            return;
+        }
+
+        $draft = $this->ownAutosave();
+        $this->autosaveIsStale = false;
+        // They have seen the newer page and kept their changes, so later autosaves are against it.
+        $this->pageSavedAtOpen = $this->pageSavedAt();
+
+        if ($draft instanceof EditorScratchDraft && is_array($draft->payload)) {
+            $this->applyOwnAutosave($draft);
+        }
+    }
+
+    /** "Use the published version": drops the older autosave and keeps the page as it is. */
+    #[On('page-autosave-use-published')]
+    public function useSavedPageOverAutosave(int $pageId): void
+    {
+        if ($pageId !== (int) $this->record->getKey() || ! $this->autosaveIsStale) {
+            return;
+        }
+
+        $this->autosaveIsStale = false;
+        $this->discardEditorScratchDraft();
+    }
+
+    /**
      * A staged copy's translations and addresses live in its workspace, so the
      * form reads them there.
      */
@@ -848,6 +899,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->wasSavedInThisRequest = true;
         $this->publishViewData = null;
+        $this->pageSavedAtOpen = $this->pageSavedAt();
 
         /** @var Pageable<Model> $page */
         $page = $this->record;
@@ -1007,8 +1059,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($action, self::SLOT_PRIMARY);
         }
 
+        // Someone who cannot publish keeps Save version beside the primary button,
+        // where it is the primary button when no review workflow offers Send for review.
+        $actions[] = $this->place($this->saveDraftAction(), $this->canPublishRecord() ? self::SLOT_PUBLISH_MENU : self::SLOT_PRIMARY);
+
         foreach ([
-            $this->saveDraftAction(),
             $this->schedulePublishAction(),
             $this->cancelScheduleAction(),
             $this->scheduleUnpublishAction(),
@@ -1180,7 +1235,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 : __('capell-admin::button.schedule'))
             ->icon('heroicon-m-calendar')
             ->visible(fn (): bool => $this->canChangePublication()
-                && $this->canPublishRecord()
                 && ! $this->publishView()->isLive()
                 && ! $this->publishView()->isExpired())
             ->fillForm(fn (): array => ['publish_at' => $this->publishView()->goesLiveAt?->toDateTimeString()])
@@ -1192,10 +1246,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     ->minDate(now())
                     ->rules(['after:now']),
             ])
-            ->action(function (array $data): void {
+            ->action(fn (array $data) => $this->recordingOneVersion(function () use ($data): void {
                 if ($this->isDraftRecord() && ! $this->saveFormOnly()) {
                     return;
                 }
+
+                // The batch keeps the schedule's recording when the draft did not need saving.
+                $this->wasSavedInThisRequest = true;
 
                 $this->changePublication(
                     fn (Model&Publishable $record, User $actor): PublicationTransitionResultData => ScheduleRecordPublishAction::run(
@@ -1205,7 +1262,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     ),
                     __('capell-admin::message.scheduled_publish_notification'),
                 );
-            });
+            }));
     }
 
     /** Takes a scheduled page back to draft, so it does not go live. */
@@ -1263,7 +1320,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ));
     }
 
-    /** Takes a live page off the site. Unsaved edits stay in the autosave. */
+    /** Takes a live page off the site. The editor's unsaved edits stay in their autosave. */
     protected function unpublishPageAction(): Action
     {
         return Action::make('unpublishPage')
@@ -1435,7 +1492,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function saveScratchDraft(): void
     {
-        if (! is_array($this->data)) {
+        // An older autosave waits for Keep mine or Use the published version, so
+        // nothing written now may replace it.
+        if (! is_array($this->data) || $this->autosaveIsStale) {
             return;
         }
 
@@ -1443,7 +1502,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             page: $this->record,
             user: $this->currentUser(),
             locale: app()->getLocale(),
-            payload: $this->data,
+            payload: [...$this->data, self::AUTOSAVE_PAGE_SAVED_AT_KEY => $this->pageSavedAtOpen],
             context: $this->scratchDraftContext,
             expectedRevision: $this->scratchDraftRevision,
         ));
@@ -1944,7 +2003,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             && ! $this->isWorkspaceRow()
             && ! $this->editsNeedReview()
             && ! PageReviewGuard::refusesPublicationChange($user, $this->record)
-            && Gate::forUser($user)->allows('update', $this->record);
+            && Gate::forUser($user)->allows('update', $this->record)
+            && $this->canPublishRecord();
     }
 
     /**
@@ -1963,6 +2023,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $changed = $result instanceof PublicationTransitionResultData ? $result->changed() : $result->changed;
 
         if (! $changed) {
+            Notification::make('page-publication-change-refused')
+                ->warning()
+                ->title(__('capell-admin::message.publication_change_refused'))
+                ->send();
+
             return;
         }
 
@@ -2174,10 +2239,94 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function restoreOwnAutosave(): void
     {
+        $draft = $this->ownAutosave();
+
+        if (! $draft instanceof EditorScratchDraft || ! is_array($draft->payload)) {
+            return;
+        }
+
+        // The page was saved after this autosave: ask rather than put the older
+        // changes back over it. Until they choose, nothing overwrites the autosave.
+        if ($this->autosaveIsOlderThanPage($draft)) {
+            $this->autosaveIsStale = true;
+
+            Notification::make('page-autosave-stale')
+                ->warning()
+                ->title(__('capell-admin::scratch_drafts.stale_title'))
+                ->body(__('capell-admin::scratch_drafts.stale_body', ['time' => $draft->saved_at->diffForHumans()]))
+                ->persistent()
+                ->actions([
+                    Action::make('keepMine')
+                        ->label(__('capell-admin::scratch_drafts.stale_keep_mine'))
+                        ->button()
+                        ->dispatch('page-autosave-keep-mine', ['pageId' => (int) $this->record->getKey()])
+                        ->close(),
+                    Action::make('usePublished')
+                        ->label(__('capell-admin::scratch_drafts.stale_use_published'))
+                        ->color('gray')
+                        ->dispatch('page-autosave-use-published', ['pageId' => (int) $this->record->getKey()])
+                        ->close(),
+                ])
+                ->send();
+
+            return;
+        }
+
+        $this->applyOwnAutosave($draft);
+    }
+
+    /**
+     * Whether the page was saved after the form this autosave came from was loaded.
+     * An autosave from before the page's saved time was stored falls back to when
+     * it was written.
+     */
+    private function autosaveIsOlderThanPage(EditorScratchDraft $draft): bool
+    {
+        $base = is_array($draft->payload) ? ($draft->payload[self::AUTOSAVE_PAGE_SAVED_AT_KEY] ?? null) : null;
+
+        if (is_string($base)) {
+            return $base !== $this->pageSavedAt();
+        }
+
+        $pageSavedAt = $this->record->getAttribute('updated_at');
+
+        return $pageSavedAt instanceof DateTimeInterface && $draft->saved_at !== null && $pageSavedAt > $draft->saved_at;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function withoutAutosaveMeta(array $payload): array
+    {
+        unset($payload[self::AUTOSAVE_PAGE_SAVED_AT_KEY]);
+
+        return $payload;
+    }
+
+    private function pageSavedAt(): ?string
+    {
+        $savedAt = $this->record->getAttribute('updated_at');
+
+        return $savedAt instanceof DateTimeInterface ? CarbonImmutable::instance($savedAt)->utc()->format('Y-m-d\\TH:i:s.uP') : null;
+    }
+
+    private function applyOwnAutosave(EditorScratchDraft $draft): void
+    {
+        if (! is_array($draft->payload) || ! $this->restoreRecoveredFormState($this->withoutAutosaveMeta($draft->payload))) {
+            return;
+        }
+
+        $this->scratchDraftRevision = $draft->revision;
+        $this->autosavedAt = $draft->saved_at?->toIso8601String();
+    }
+
+    private function ownAutosave(): ?EditorScratchDraft
+    {
         $user = $this->currentUser();
 
         if ($this->isTrashedRecord() || ! $user instanceof Authenticatable || ! Gate::forUser($user)->allows('update', $this->record)) {
-            return;
+            return null;
         }
 
         $draft = SiteAccess::current()->query(EditorScratchDraft::class)
@@ -2190,12 +2339,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->where('expires_at', '>', now())
             ->first();
 
-        if (! $draft instanceof EditorScratchDraft || ! is_array($draft->payload) || ! $this->restoreRecoveredFormState($draft->payload)) {
-            return;
-        }
-
-        $this->scratchDraftRevision = $draft->revision;
-        $this->autosavedAt = $draft->saved_at?->toIso8601String();
+        return $draft instanceof EditorScratchDraft ? $draft : null;
     }
 
     private function discardEditorScratchDraft(): void
