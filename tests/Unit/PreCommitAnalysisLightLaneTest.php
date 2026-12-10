@@ -42,3 +42,24 @@ it('scopes the light-lane static lock to its checkout and keeps other static wor
     expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
         ->and($process->getOutput())->toContain('PROOF: light-lane static locks are per checkout');
 });
+
+it('takes the heavy slot before the static lock, so a lock holder never queues behind slots waiting for it', function (): void {
+    $finder = new ExecutableFinder;
+
+    if (PHP_OS_FAMILY === 'Windows' || $finder->find('bash') === null || $finder->find('python3') === null) {
+        test()->markTestSkipped('The lock-order fixture requires Unix, Bash and Python 3.');
+    }
+
+    $root = dirname(__DIR__, 2);
+    $process = new Process(
+        ['bash', $root . '/tests/Shell/with-lock-heavy-order.sh'],
+        $root,
+        ['PATH' => dirname(PHP_BINARY) . PATH_SEPARATOR . (getenv('PATH') ?: '')],
+    );
+    // Hang ceiling only: a busy host must slow this down, never fail it.
+    $process->setTimeout(300);
+    $process->run();
+
+    expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
+        ->and($process->getOutput())->toContain('PROOF: with-lock.php takes the heavy slot before the static lock');
+});

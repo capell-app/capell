@@ -174,9 +174,6 @@ class PagesTable implements TableConfigurator
                     ->after(self::afterBulkDelete(...)),
             ])
             ->emptyStateHeading(self::getEmptyStateHeading(...))
-            ->emptyStateDescription(self::getEmptyStateDescription(...))
-            ->emptyStateActions([self::clearSearchAndFiltersAction()])
-            ->emptyStateIcon('heroicon-o-document-text')
             ->recordUrl(self::getJourneyRecordUrl(...));
     }
 
@@ -201,7 +198,8 @@ class PagesTable implements TableConfigurator
                     name: 'site',
                     titleAttribute: 'name',
                     modifyQueryUsing: self::applySiteFilterQuery(...),
-                ),
+                )
+                ->hidden(self::hasOneSite(...)),
 
             SelectFilter::make('blueprint_id')
                 ->label(__('capell-admin::form.page_type'))
@@ -230,7 +228,8 @@ class PagesTable implements TableConfigurator
                         ->getSearchResultsUsing(self::getLanguageSearchResults(...)),
                 ])
                 ->query(self::applyFilterQuery(...))
-                ->indicateUsing(self::indicateFilter(...)),
+                ->indicateUsing(self::indicateFilter(...))
+                ->hidden(self::hasOneLanguagePerSite(...)),
 
             SelectFilter::make('missing_translation')
                 ->label(__('capell-admin::filter.missing_translation'))
@@ -238,7 +237,8 @@ class PagesTable implements TableConfigurator
                 ->options(self::getLanguageOptions(...))
                 ->getSearchResultsUsing(self::getLanguageSearchResults(...))
                 ->query(self::applyMissingTranslationFilterQuery(...))
-                ->indicateUsing(self::indicateMissingTranslationFilter(...)),
+                ->indicateUsing(self::indicateMissingTranslationFilter(...))
+                ->hidden(self::hasOneLanguagePerSite(...)),
 
             DateFilter::make('visible_from')
                 ->label(__('capell-admin::form.publish_date')),
@@ -320,7 +320,8 @@ class PagesTable implements TableConfigurator
                 ->searchable(query: self::applyUrlSearch(...))
                 ->getStateUsing(self::getUrlColumnState(...))
                 ->toggleable(isToggledHiddenByDefault: true),
-            LanguagesColumn::make('translations.language'),
+            LanguagesColumn::make('translations.language')
+                ->hidden(self::hasOneLanguagePerSite(...)),
             TextColumn::make('layout.name')
                 ->label(__('capell-admin::table.layout'))
                 ->sortable()
@@ -357,85 +358,14 @@ class PagesTable implements TableConfigurator
     }
 
     /**
-     * An empty result behind a search term or a non-default filter is not an empty site, so
-     * the heading, description and clear action say which situation the editor is in.
+     * A search or filter that hides every page is handled by the shared empty state,
+     * which offers to clear it; this heading covers an editor with no site and an empty site.
      */
-    protected static function getEmptyStateHeading(HasTable $livewire): string
+    protected static function getEmptyStateHeading(): string
     {
-        if (self::hasNoAssignedSite()) {
-            return __('capell-admin::generic.no_site_assigned');
-        }
-
-        return self::isTableNarrowed($livewire)
-            ? __('capell-admin::generic.no_pages_found')
+        return self::hasNoAssignedSite()
+            ? __('capell-admin::generic.no_site_assigned')
             : __('capell-admin::generic.no_pages_yet');
-    }
-
-    protected static function getEmptyStateDescription(HasTable $livewire): string
-    {
-        if (self::hasNoAssignedSite()) {
-            return __('capell-admin::generic.no_site_assigned_description');
-        }
-
-        return self::isTableNarrowed($livewire)
-            ? __('capell-admin::generic.no_pages_found_description')
-            : __('capell-admin::generic.no_pages_description');
-    }
-
-    protected static function clearSearchAndFiltersAction(): Action
-    {
-        return Action::make('clear_search_and_filters')
-            ->label(__('capell-admin::button.clear_search_and_filters'))
-            ->color('gray')
-            ->visible(static fn (HasTable $livewire): bool => self::isTableNarrowed($livewire))
-            ->action(static function (HasTable $livewire): void {
-                $livewire->resetTableSearch();
-
-                if ($livewire instanceof ListRecords) {
-                    $livewire->resetTableColumnSearches();
-                    $livewire->resetTableFiltersForm();
-
-                    return;
-                }
-
-                $livewire->getTableFiltersForm()->fill();
-            });
-    }
-
-    /**
-     * A filter sitting at its default, such as the current site, does not narrow the table:
-     * resetting it would change nothing, so only searches and changed filters count.
-     */
-    protected static function isTableNarrowed(HasTable $livewire): bool
-    {
-        if ($livewire->hasTableSearch()) {
-            return true;
-        }
-
-        if ($livewire->getTableColumnSearchIndicators() !== []) {
-            return true;
-        }
-
-        return array_any($livewire->getTable()->getFilters(), fn (BaseFilter $filter): bool => $filter->getIndicators() !== [] && ! self::isFilterAtDefault($filter));
-    }
-
-    protected static function isFilterAtDefault(BaseFilter $filter): bool
-    {
-        $default = $filter->getDefaultState();
-
-        if ($default === null) {
-            return false;
-        }
-
-        $state = $filter->getState();
-
-        if (is_array($default)) {
-            return $state === $default;
-        }
-
-        $value = $state['value'] ?? null;
-
-        return is_scalar($value) && (string) $value === (string) $default;
     }
 
     protected static function recordClasses(PageModel $record): ?string
@@ -883,6 +813,18 @@ class PagesTable implements TableConfigurator
         return $record->layout instanceof Layout && auth()->user()?->can('update', $record->layout) === true
             ? AdminSurfaceLookup::resource(ResourceEnum::Layout)::getUrl('edit', ['record' => $record->layout])
             : null;
+    }
+
+    /** Site choices stay hidden until there is a second site. */
+    protected static function hasOneSite(): bool
+    {
+        return SiteLoader::getTotalSites() <= 1;
+    }
+
+    /** Language choices stay hidden until a site has a second language. */
+    protected static function hasOneLanguagePerSite(): bool
+    {
+        return ! SiteAccess::current()->query(Site::class)->has('languages', '>', 1)->exists();
     }
 
     protected static function shouldHideSiteColumn(HasTable $livewire): bool

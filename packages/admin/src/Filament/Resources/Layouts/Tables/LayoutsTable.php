@@ -87,9 +87,7 @@ class LayoutsTable implements TableConfigurator
                         });
                     }),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_layouts'))
-            ->emptyStateDescription(__('capell-admin::generic.no_layouts_description'))
-            ->emptyStateIcon('heroicon-o-rectangle-group');
+            ->emptyStateHeading(__('capell-admin::generic.no_layouts'));
     }
 
     /** @param Builder<Layout> $query */
@@ -273,12 +271,12 @@ class LayoutsTable implements TableConfigurator
             Filter::make('disabled')
                 ->label(__('capell-admin::form.disabled'))
                 ->query(fn (Builder $query): Builder => $query->where('status', false))
-                ->indicateUsing(fn (): string => (string) __('capell-admin::form.disabled')),
+                ->indicator(__('capell-admin::form.disabled')),
             Filter::make('unused')
                 ->label(__('capell-admin::table.unused'))
                 ->visible(self::canFilterUnusedLayouts(...))
                 ->query(fn (Builder $query): Builder => $query->where(self::getUsesCountSelect($query), 0))
-                ->indicateUsing(fn (): string => (string) __('capell-admin::table.unused')),
+                ->indicator(__('capell-admin::table.unused')),
             TrashedFilter::make(),
         ];
     }

@@ -6,12 +6,15 @@ namespace Capell\Admin\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
+use Capell\Admin\Actions\Extensions\InstallExtensionBundleAction;
+use Capell\Admin\Actions\Extensions\ResolveExtensionBundlesAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Extenders\ExtensionsPageExtender;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
 use Capell\Admin\Data\AdminZoneContextData;
+use Capell\Admin\Data\Extensions\ExtensionBundleData;
 use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\CustomisesExtensionsDashboard;
@@ -37,6 +40,7 @@ use Filament\Resources\Concerns\HasTabs;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\RenderHook;
 use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
@@ -160,6 +164,8 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                     AdminZone::ExtensionsDashboardContentBefore,
                     AdminZoneContextData::extensionsDashboard($this, AdminZone::ExtensionsDashboardContentBefore),
                 ),
+                View::make('capell-admin::filament.pages.extensions.bundles')
+                    ->viewData(fn (): array => ['bundles' => ResolveExtensionBundlesAction::run(), 'canManage' => self::canManageExtensions()]),
                 ...($this->showsExtensionTiles() ? [] : [$this->getTabsContentComponent()]),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
                 EmbeddedTable::make(),
@@ -243,6 +249,46 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     public function showsExtensionTiles(): bool
     {
         return ExtensionStatsOverviewFilamentWidget::canView();
+    }
+
+    /**
+     * Installs every package of one bundle that this site already has, then reloads the screen.
+     * Packages Composer has to add first are listed with the command to run instead.
+     */
+    public function installBundleAction(): Action
+    {
+        return Action::make('installBundle')
+            ->label(__('capell-admin::generic.extension_bundles_install'))
+            ->requiresConfirmation()
+            ->modalHeading(fn (array $arguments): string => __('capell-admin::generic.extension_bundles_install_heading', [
+                'bundle' => ResolveExtensionBundlesAction::make()->find((string) ($arguments['bundle'] ?? ''))->label ?? '',
+            ]))
+            ->authorize(fn (): bool => self::canManageExtensions())
+            ->action(function (array $arguments): void {
+                abort_unless(self::canManageExtensions(), 403);
+
+                $bundle = ResolveExtensionBundlesAction::make()->find((string) ($arguments['bundle'] ?? ''));
+                if (! $bundle instanceof ExtensionBundleData) {
+                    return;
+                }
+
+                $installed = InstallExtensionBundleAction::run($bundle);
+
+                $notification = Notification::make('extension-bundle-installed')
+                    ->title(trans_choice('capell-admin::generic.extension_bundles_installed', $installed, ['bundle' => $bundle->label, 'count' => $installed]))
+                    ->success();
+
+                // Packages Composer still has to add keep the notification open with the command to run.
+                if ($bundle->downloadCommand() !== null) {
+                    $notification
+                        ->body(__('capell-admin::generic.extension_bundles_download_body', ['command' => $bundle->downloadCommand()]))
+                        ->persistent();
+                }
+
+                $notification->send();
+
+                $this->redirect(self::getUrl(), navigate: false);
+            });
     }
 
     public function manageExtensionAction(): Action

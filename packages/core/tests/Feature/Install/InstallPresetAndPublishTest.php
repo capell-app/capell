@@ -15,6 +15,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Publishing\PublishSentinel;
@@ -90,14 +91,14 @@ beforeEach(function (): void {
     Site::query()->delete();
     CapellCore::clearExtensionCache();
     InstallRunState::clearStoppedStep();
-    config(['capell.install.recommendations' => [
+    useInstallSiteTypes([
         'site' => [
             'label' => 'Hartley site',
             'description' => 'A site for testing.',
             'packages' => ['capell-app/core'],
             'order' => 10,
         ],
-    ]]);
+    ]);
     GetPluginsAction::mock()->shouldReceive('handle')->andReturn(collect());
     // The Composer dry-run needs the network and the host project's lock file.
     app()->instance(ProcessFactoryInterface::class, new class implements ProcessFactoryInterface
@@ -126,7 +127,6 @@ function presetScenarioOptions(User $author): array
         '--no-frontend-build' => true,
         '--preset' => 'site',
         '--publish' => true,
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core',
         '--user' => $author->email,
     ];
@@ -248,9 +248,9 @@ it('prints a resume command that replays the preset and publish when the install
 it('names a preselected package the public channel cannot supply instead of skipping it silently', function (): void {
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
-    config(['capell.install.recommendations.site.recommended' => [
-        'capell-app/preview-only-extension' => 'Only in the preview channel.',
-    ]]);
+    $siteTypes = resolve(InstallSiteTypes::class)->siteTypes();
+    $siteTypes['site']['recommended'] = ['capell-app/preview-only-extension' => 'Only in the preview channel.'];
+    useInstallSiteTypes($siteTypes);
 
     [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
 
@@ -264,7 +264,9 @@ it('names a preselected package the public channel cannot supply instead of skip
 it('says nothing about skipped packages when every recommended package is installable', function (): void {
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
-    config(['capell.install.recommendations.site.recommended' => ['capell-app/core' => 'Always available.']]);
+    $siteTypes = resolve(InstallSiteTypes::class)->siteTypes();
+    $siteTypes['site']['recommended'] = ['capell-app/core' => 'Always available.'];
+    useInstallSiteTypes($siteTypes);
 
     [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
 

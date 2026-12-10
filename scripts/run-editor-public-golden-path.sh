@@ -232,7 +232,7 @@ php artisan migrate --force --ansi
 php artisan capell:install \
     --no-interaction \
     --url="${base_url}" \
-    --all-packages \
+    --packages=all \
     --theme=default \
     --name="${admin_name}" \
     --email="${admin_email}" \

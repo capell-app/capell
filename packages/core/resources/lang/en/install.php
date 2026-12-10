@@ -48,13 +48,10 @@ return [
         'administrator' => 'Change the administrator',
         'customise' => 'Customise settings',
         'app_url' => 'Change whether APP_URL is updated',
-        'profile' => 'Save these settings as a reusable profile',
         'cancel' => 'Cancel',
         'hint' => 'Enter accepts the reviewed settings. Customise to change packages, assets or application settings.',
         'app_url_change' => 'Set APP_URL=:url after confirmation',
         'app_url_keep' => 'Keep APP_URL unchanged; customise if the application URL should match this site',
-        'profile_change' => 'Save non-secret settings as profile :name after confirmation',
-        'profile_name' => 'Name this installation profile',
     ],
     'failure' => [
         'title' => 'Capell installation failed.',
@@ -124,11 +121,6 @@ return [
         'url_hint' => 'Include http:// or https:// and any port or path. For local development use http://localhost:8000; with Docker use the published host port, e.g. http://localhost:8080.',
         'url_invalid' => 'Enter an absolute HTTP or HTTPS site URL, including any port and path.',
     ],
-    'deprecated_option' => ':option is deprecated. Use :replacement instead.',
-    'minimal' => [
-        'conflict' => 'The --minimal option installs a fixed set of packages, so it cannot be combined with options that choose packages, content or tooling.',
-        'remove' => 'Remove :options, or drop --minimal to choose your own packages.',
-    ],
     'skipped' => [
         'not_in_public_channel' => ':package was not installed: it is not available from the public package channel yet. Everything else is installing. When it is released, add it with php artisan capell:extension-install :package.',
         'may_need_licence' => ':package was not installed: it may need a licence this install cannot check. Everything else is installing. To add it later, confirm your licence, then run php artisan capell:extension-install :package.',
@@ -136,9 +128,7 @@ return [
     'preset' => [
         'unknown' => 'Unknown install preset ":preset".',
         'valid' => 'Choose one of: :presets. Run capell:install without --preset to be asked instead.',
-        'none_available' => 'No install presets are configured. Run capell:install without --preset to be asked instead.',
-        'conflict' => 'The --preset option picks the packages, so it cannot be combined with :options.',
-        'conflict_remove' => 'Remove :options, or drop --preset to choose the packages another way.',
+        'none_available' => 'No site types are available. Run capell:install without --preset to be asked instead.',
     ],
     'publish' => [
         'no_user' => 'Capell could not find the administrator to publish as. Publish the pages from the admin instead.',

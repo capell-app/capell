@@ -99,8 +99,6 @@ abstract class AbstractPagesRelationManager extends RelationManager
             ])
             ->description(fn (self $livewire, Table $table): ?string => $livewire->getDescription($table))
             ->emptyStateHeading(fn (self $livewire): string => $livewire->getEmptyStateHeading())
-            ->emptyStateDescription(fn (self $livewire): string => $livewire->getEmptyStateDescription())
-            ->emptyStateIcon('heroicon-o-document-text')
             ->columns([
                 IdentifierColumn::make('id'),
                 PageNameColumn::make('name')
@@ -162,11 +160,6 @@ abstract class AbstractPagesRelationManager extends RelationManager
     protected function getEmptyStateHeading(): string
     {
         return __('capell-admin::generic.no_pages_found');
-    }
-
-    protected function getEmptyStateDescription(): string
-    {
-        return __('capell-admin::generic.no_pages_description');
     }
 
     private function isSiteColumnHidden(): bool

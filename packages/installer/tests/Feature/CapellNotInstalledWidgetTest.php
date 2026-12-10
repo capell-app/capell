@@ -313,4 +313,4 @@ it('shows editors and other people who cannot remove the installer no warning', 
         ->assertDontSee(__('capell-installer::widgets.delete_installer_action'))
         ->assertDontSee('composer remove capell-app/installer')
         ->assertDontSee('fi-callout', false);
-})->with(['editor', 'admin']);
+})->with(['author', 'editor', 'administrator']);

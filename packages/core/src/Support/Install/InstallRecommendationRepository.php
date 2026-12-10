@@ -10,25 +10,20 @@ use Capell\Core\Data\Install\InstallRecommendationData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\InstallPackageLicenceState;
 use Capell\Core\Facades\CapellCore;
-use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\File;
 use Throwable;
 
 /**
- * Reads deterministic, host-overridable install bundles.
- *
- * Recommendations are deliberately data, not package heuristics. A host can
- * provide them through `capell.install.recommendations`, a PHP config file, or
- * a JSON file. Unknown package names are discarded so a stale recommendation
+ * Resolves the fixed install site types (InstallSiteTypes) against the packages this
+ * application can install. Unknown package names are discarded so a stale entry
  * can never make Composer require an unregistered package.
  */
 final class InstallRecommendationRepository
 {
     /**
      * Suites without their extension lists. Cheap: no marketplace lookup, so the browser installer
-     * and `--recommendation` can call it on every request.
+     * can call it on every request.
      *
      * @return list<InstallRecommendationData>
      */
@@ -232,45 +227,11 @@ final class InstallRecommendationRepository
     /** @return array<string, array<string, mixed>> */
     private function configuredRecommendations(): array
     {
-        $configured = config('capell.install.recommendations');
-        if (is_array($configured)) {
-            return $this->normaliseConfiguredRecommendations($configured);
-        }
-
-        $phpPath = base_path('config/capell-install-recommendations.php');
-        if (File::exists($phpPath)) {
-            $recommendations = require $phpPath;
-            if (is_array($recommendations)) {
-                return $this->normaliseConfiguredRecommendations($recommendations);
-            }
-        }
-
-        $jsonPath = base_path('capell-install-recommendations.json');
-        if (! File::exists($jsonPath)) {
-            return [];
-        }
-
-        try {
-            return $this->normaliseConfiguredRecommendations(JsonCodec::decodeArray((string) File::get($jsonPath)));
-        } catch (Throwable) {
-            return [];
-        }
-    }
-
-    /**
-     * @param  array<string|int, mixed>  $recommendations
-     * @return array<string, array<string, mixed>>
-     */
-    private function normaliseConfiguredRecommendations(array $recommendations): array
-    {
-        $normalised = [];
-        foreach ($recommendations as $key => $recommendation) {
-            if (is_string($key) && is_array($recommendation)) {
-                $normalised[$key] = $recommendation;
-            }
-        }
-
-        return $normalised;
+        return array_filter(
+            resolve(InstallSiteTypes::class)->siteTypes(),
+            static fn (mixed $siteType, int|string $key): bool => is_string($key) && is_array($siteType),
+            ARRAY_FILTER_USE_BOTH,
+        );
     }
 
     /** @return list<string> */

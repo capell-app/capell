@@ -80,6 +80,30 @@ final class InviteUserAction
     }
 
     /**
+     * Whether the actor could hand out at least one preset, without writing anything: a preset
+     * whose role is not created yet is skipped, where grantablePresets() would create it.
+     * For read-only callers such as the admin search box.
+     */
+    public static function hasGrantablePreset(Authenticatable $actor): bool
+    {
+        if (! self::canInvite($actor)) {
+            return false;
+        }
+
+        if (resolve(UserAccess::class)->isGlobalAdministrator($actor)) {
+            return true;
+        }
+
+        $guardName = (string) config('auth.defaults.guard', 'web');
+        $roles = Role::query()
+            ->whereIn('name', array_map(static fn (RolePreset $preset): string => $preset->roleName(), RolePreset::cases()))
+            ->where('guard_name', $guardName)
+            ->get();
+
+        return $roles->contains(static fn (Role $role): bool => resolve(RoleGrantGuard::class)->canGrant($actor, $role));
+    }
+
+    /**
      * Matches sign-in, which treats addresses that differ only in case as the
      * same person.
      *

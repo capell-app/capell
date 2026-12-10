@@ -5,9 +5,12 @@ declare(strict_types=1);
 use Capell\Admin\Actions\AssignPermissionsToRole;
 use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
+use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
+use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Notifications\UserInvitationNotification;
 use Capell\Tests\Fixtures\Models\User;
@@ -25,7 +28,7 @@ uses(CreatesAdminUser::class);
 beforeEach(function (): void {
     // Real installs admit people to the panel through Shield's panel user role.
     config()->set('filament-shield.panel_user.enabled', true);
-    AssignPermissionsToRole::run(resources: ResourceEnum::cases());
+    AssignPermissionsToRole::run(resources: ResourceEnum::cases(), pages: PageEnum::cases());
     EnsureCapellPermissionsAction::run();
     SeedDefaultRolesAction::run();
     Notification::fake();
@@ -68,6 +71,20 @@ it('invites a client editor from the users list and lets them sign in after choo
         ->assertRedirect();
 
     expect(Filament::auth()->id())->toBe($invitee->getKey());
+});
+
+it('shows an invited client editor the Recently deleted link and page, since the invitation says they can bring pages back', function (): void {
+    pendingInvitationQuery();
+    $invitee = User::query()->where('email', 'client@example.test')->firstOrFail();
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    test()->actingAs($invitee);
+
+    test()->get(PageResource::getUrl())
+        ->assertSuccessful()
+        ->assertSee(RecentlyDeletedPage::getUrl(), escape: false);
+
+    test()->get(RecentlyDeletedPage::getUrl())->assertSuccessful();
 });
 
 it('rejects an invitation page without a valid signature', function (): void {

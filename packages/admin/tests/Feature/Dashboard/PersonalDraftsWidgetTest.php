@@ -14,6 +14,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -107,6 +108,9 @@ it('opens the owned drafts queue with matching site and language filters', funct
     $otherLanguage = Language::factory()->createOne();
     $site = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
+    // The language filter only shows once a site has a second language.
+    Translation::factory()->translatable($site)->language($language)->createOne();
+    Translation::factory()->translatable($site)->language($otherLanguage)->createOne();
     $own = Page::factory()->recycle($site)->withTranslations($language)->createOne(['visible_from' => PublishSentinel::draftValue()]);
     $otherLang = Page::factory()->recycle($site)->withTranslations($otherLanguage)->createOne(['visible_from' => PublishSentinel::draftValue()]);
     $otherSitePage = Page::factory()->recycle($otherSite)->withTranslations($language)->createOne(['visible_from' => PublishSentinel::draftValue()]);

@@ -58,8 +58,6 @@ final class InstallPackageSetComposer
     public function shouldIncludeDemoPackagesAfterSelection(
         bool $interactive,
         mixed $packagesOption,
-        mixed $packageModeOption,
-        bool $allPackages,
         bool $useFreshDemoPackageDefaults,
     ): bool {
         if (! $interactive) {
@@ -67,14 +65,6 @@ final class InstallPackageSetComposer
         }
 
         if ($packagesOption !== null) {
-            return true;
-        }
-
-        if ($packageModeOption !== null) {
-            return true;
-        }
-
-        if ($allPackages) {
             return true;
         }
 
@@ -87,13 +77,11 @@ final class InstallPackageSetComposer
      */
     public function installTimePackageNames(
         array $selectedPackageNames,
-        mixed $packageMode,
-        bool $allPackages,
-        bool $useFreshDemoPackageDefaults,
+        bool $installAllPackages,
     ): array {
         $packageNames = collect($selectedPackageNames);
 
-        if ($packageMode === 'all' || $allPackages || $useFreshDemoPackageDefaults) {
+        if ($installAllPackages) {
             $packageNames = $packageNames->merge(TrustedCorePackages::defaultInstallSelectionNames());
         }
 
@@ -135,7 +123,8 @@ final class InstallPackageSetComposer
             return [$normalisedThemeOption, null];
         }
 
-        $defaultThemeKey = $this->themePromptDefault($themeCandidates, $preferredThemeKey);
+        // The default is never a theme that needs a licence; choosing one stays a deliberate answer.
+        $defaultThemeKey = $this->themePromptDefault($this->installableThemeCandidates(), $preferredThemeKey);
 
         if ($interactive && ! $useFreshDemoDefaults) {
             return [
@@ -162,6 +151,19 @@ final class InstallPackageSetComposer
         return $preferredThemeKey !== null && array_key_exists($preferredThemeKey, $themeCandidates)
             ? $preferredThemeKey
             : $this->themePackageCandidates->defaultThemeKeyForCatalogue();
+    }
+
+    /**
+     * The themes an install may pick by itself: free downloads and themes already in the
+     * application. A theme the catalogue sells is used only when it is named with --theme.
+     *
+     * @return array<string, string>
+     */
+    public function installableThemeCandidates(): array
+    {
+        return collect($this->themePackageCandidates->optionDataForCatalogue(installableOnly: true))
+            ->mapWithKeys(fn (ThemeInstallOptionData $option): array => [$option->key => $option->consoleLabel()])
+            ->all();
     }
 
     /** @return array<string, string> */
