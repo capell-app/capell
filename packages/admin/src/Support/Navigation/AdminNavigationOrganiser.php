@@ -139,7 +139,11 @@ final class AdminNavigationOrganiser
         // are only valid alongside item icons when the rail is in use.
         $railIcons = Filament::getCurrentOrDefaultPanel()?->isSidebarCollapsibleOnDesktop() ?? false;
 
-        foreach (NavigationGroupEnum::sidebar() as $case) {
+        // Developers get a fifth, collapsed group of their own so their tools never
+        // push Settings past its item limit; nobody else is shown it.
+        $sidebar = $showDeveloperTools ? [...NavigationGroupEnum::sidebar(), NavigationGroupEnum::Developer] : NavigationGroupEnum::sidebar();
+
+        foreach ($sidebar as $case) {
             $items = $this->prepare($grouped[$case->value] ?? [], $replaced);
             if ($items === []) {
                 continue;
@@ -160,10 +164,17 @@ final class AdminNavigationOrganiser
         $actor = auth()->user();
         $role = config('capell.roles.developer', 'developer');
 
-        return $actor instanceof Model
-            && is_string($role)
-            && $role !== ''
-            && resolve(UserAccess::class)->holdsAnyRole($actor, $role);
+        if (! $actor instanceof Model) {
+            return false;
+        }
+
+        $access = resolve(UserAccess::class);
+        // A fresh install has no developer role yet, so the super admin must see the tools too.
+        if ($access->isGlobalAdministrator($actor)) {
+            return true;
+        }
+
+        return is_string($role) && $role !== '' && $access->holdsAnyRole($actor, $role);
     }
 
     /**

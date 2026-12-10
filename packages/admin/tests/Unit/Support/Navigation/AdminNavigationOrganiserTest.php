@@ -124,8 +124,8 @@ it('folds the other groups into the four sidebar groups', function (): void {
     ]);
 });
 
-it('shows developer tools only to someone holding the developer role', function (): void {
-    Role::findOrCreate(config('capell.roles.developer', 'developer'));
+it('shows developer tools in their own group, only to developers and super admins', function (): void {
+    $developerRole = Role::findOrCreate((string) config('capell.roles.developer', 'developer'), 'web');
     $items = fn (): array => [
         NavigationGroup::make()->items([
             NavigationItem::make('Mail log')->group(NavigationGroupEnum::Developer)->url('/admin/mail-log'),
@@ -133,15 +133,21 @@ it('shows developer tools only to someone holding the developer role', function 
             NavigationItem::make('Settings tool')->group(NavigationGroupEnum::Settings)->url('/admin/tool'),
         ]),
     ];
+    $labelsFor = fn (): array => organisedLabels(resolve(AdminNavigationOrganiser::class)->organise($items()));
 
+    test()->actingAsRole('editor');
+    $editor = $labelsFor();
+
+    // A fresh install has no developer role yet; the super admin must still see the tools.
     test()->actingAsAdmin();
-    $editor = organisedLabels(resolve(AdminNavigationOrganiser::class)->organise($items()));
+    $superAdmin = $labelsFor();
 
-    $this->actingAsDeveloper();
-    $developer = organisedLabels(resolve(AdminNavigationOrganiser::class)->organise($items()));
+    test()->actingAsRole($developerRole->name);
+    $developer = $labelsFor();
 
     expect($editor)->toBe(['Settings' => ['Settings tool']])
-        ->and($developer['Settings'])->toContain('Mail log', 'Settings tool');
+        ->and($superAdmin)->toBe(['Settings' => ['Settings tool'], 'Developer' => ['Mail log']])
+        ->and($developer)->toBe(['Settings' => ['Settings tool'], 'Developer' => ['Mail log']]);
 });
 
 it('produces no headings when nothing is visible', function (): void {

@@ -80,7 +80,8 @@ enum NavigationGroupEnum: string implements HasLabel
             self::Website => self::Website,
             self::Design => self::Design,
             self::Marketing, self::Business, self::Reports => self::Marketing,
-            self::Users, self::Settings, self::Developer => self::Settings,
+            self::Users, self::Settings => self::Settings,
+            self::Developer => self::Developer,
         };
     }
 

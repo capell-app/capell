@@ -416,7 +416,8 @@ Marketplace connection UI should stay action-oriented:
 ## Navigation
 
 The sidebar shows four groups, in this order: the Dashboard (ungrouped, at
-the top), then Website, Design, Grow and Settings. Packages still choose from
+the top), then Website, Design, Grow and Settings. Developers and super admins
+also get a fifth, collapsed Developer group after them. Packages still choose from
 the cases of `Capell\Admin\Enums\NavigationGroupEnum`; each case is folded into
 one of the four groups when the sidebar is built. Packages choose a case; they
 cannot add a group. If a package needs an area that none of the cases fits,
@@ -424,11 +425,11 @@ propose a new case in a pull request to Core.
 
 | Case you choose                       | Shown in | What belongs there                                                             |
 | ------------------------------------- | -------- | ------------------------------------------------------------------------------ |
-| `Website`                             | Website  | Pages, articles, media, menus, redirects, events and publishing tools          |
+| `Website`                             | Website  | Pages, articles, media, menus, events and publishing tools; Redirects for people who may delete them |
 | `Design`                              | Design   | Sections, layouts, themes, block templates and blueprints                      |
 | `Marketing`, `Business`, `Reports`    | Grow     | Forms, contacts, newsletters, campaigns, SEO, bookings, payments, shops, reports |
 | `Users`, `Settings`                   | Settings | Users, roles, settings, sites, languages, site health, security, extensions    |
-| `Developer`                           | Settings | Webhook and mail logs, deployments, demo content and developer reference tools |
+| `Developer`                           | Developer | Webhook and mail logs, deployments, demo content and developer reference tools |
 
 The Settings group's case is `NavigationGroupEnum::Settings` (key `settings`),
 and the Grow group's is `NavigationGroupEnum::Marketing` (key `marketing`), so
@@ -436,8 +437,8 @@ packages written for earlier releases keep working.
 
 Choose the case by who uses the screen. A site owner with no developer must be
 able to run their site from Settings: settings, sites, languages, health and
-extensions. Items in the `Developer` case show only to someone holding the
-developer role; they hold logs and integration plumbing that only someone
+extensions. Items in the `Developer` case show only to the super admin or someone
+holding the developer role, in their own group, so they never crowd Settings; they hold logs and integration plumbing that only someone
 debugging needs. Any other label does not hide anything: every item still
 checks its own permission, so a role without a screen's permission never sees
 it.
