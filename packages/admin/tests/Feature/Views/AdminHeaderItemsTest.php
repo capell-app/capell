@@ -77,7 +77,7 @@ it('shows preview site, search, tools and the user menu in the header, with the 
 
     expect(headerItemCount($xpath, TOPBAR . '//*[@data-capell-site-preview]'))->toBe(1)
         ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-global-search-ctn")]'))->toBe(1)
-        ->and(headerItemCount($xpath, TOPBAR . '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
+        ->and(headerItemCount($xpath, TOPBAR . '//button[@data-capell-tools-trigger]'))->toBe(1)
         ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-user-menu-trigger")]'))->toBe(1)
         // Moved into Tools: the apps grid and package entries are rows of the Tools menu, not header buttons.
         ->and(headerItemCount($xpath, TOOLS_MENU . '//*[@data-capell-apps-trigger]'))->toBe(1)
@@ -123,7 +123,7 @@ it('gives a signed-in non-administrator the header with a Tools menu holding the
 
     // In the topbar: Tools and the user menu. This user has no site, so no Preview site, and no searchable
     // resource, so Filament shows no Search box.
-    expect(headerItemCount($xpath, $tools . '//button[@title="' . __('capell-admin::button.site_tools') . '"]'))->toBe(1)
+    expect(headerItemCount($xpath, $tools . '//button[@data-capell-tools-trigger]'))->toBe(1)
         ->and(headerItemCount($xpath, $tools . '//button[@title="' . __('capell-admin::button.disable_lockdown_tooltip') . '"]'))->toBe(0)
         ->and(headerItemCount($xpath, TOPBAR . '//*[contains(@class, "fi-user-menu-trigger")]'))->toBe(1)
         // In Tools: the apps grid and the package entry.

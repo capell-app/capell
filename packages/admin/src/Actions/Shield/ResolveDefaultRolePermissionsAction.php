@@ -69,6 +69,7 @@ class ResolveDefaultRolePermissionsAction
             ], $guardName),
             'admin' => $this->existing([
                 ...ResolveDefaultGlobalResourcePermissionsAction::run(),
+                self::permission('view', 'DashboardToolsPage'),
                 self::permission('view_any', 'Page'),
                 self::permission('view', 'Page'),
                 self::permission('create', 'Page'),
