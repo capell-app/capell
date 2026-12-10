@@ -54,8 +54,10 @@ final class NewPageAction extends Action
 
         $this->label(__('capell-admin::button.new_page'))
             ->icon('heroicon-o-document-plus')
-            // An account with no assigned site has nowhere to put a new page.
-            ->visible(fn (): bool => $this->getPageResource()::canCreate() && SiteAccess::current()->allowedSiteIds() !== [])
+            // With no assigned site or no page type to create, there is nothing a new page could be.
+            ->visible(fn (): bool => $this->getPageResource()::canCreate()
+                && SiteAccess::current()->allowedSiteIds() !== []
+                && $this->pageTypeOptions() !== [])
             ->modalWidth(Width::Medium)
             ->modalHeading(__('capell-admin::button.new_page'))
             ->modalDescription(__('capell-admin::generic.quick_create_page_description'))

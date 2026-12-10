@@ -19,6 +19,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PublishingHealthWidget;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
@@ -236,6 +237,7 @@ it('leaves publishing health out of a new dashboard but keeps it on offer in Edi
 it('keeps Edit dashboard, the reports and package actions in one More actions menu instead of header buttons', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
+    Blueprint::factory()->page()->default()->createOne();
     config()->set('capell-admin.dashboard.work_first.enabled', true);
     resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
         zone: AdminZone::DashboardMoreActions,

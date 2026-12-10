@@ -25,6 +25,7 @@ beforeEach(function (): void {
 
 it('replaces empty lists with one line pointing at New page, the header primary action', function (): void {
     test()->actingAsAdmin();
+    Blueprint::factory()->page()->default()->createOne();
     Site::factory()->withTranslations()->createOne(['default' => true]);
 
     Livewire::test(CapellDashboard::class)
@@ -92,4 +93,11 @@ it('creates a draft page from the dashboard and opens the editor', function (): 
     expect($page->site_id)->toBe($site->id)
         ->and($page->blueprint_id)->toBe($type->id)
         ->and(PagePublishSentinel::isDraftValue($page->visible_from))->toBeTrue();
+});
+
+it('hides New page when there is no page type to create', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->withTranslations()->createOne(['default' => true]);
+
+    Livewire::test(CapellDashboard::class)->assertActionHidden('create');
 });
