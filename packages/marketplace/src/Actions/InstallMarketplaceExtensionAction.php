@@ -639,7 +639,6 @@ final class InstallMarketplaceExtensionAction
                     publishedComposerChange: $publishedComposerChange,
                 ))
                 ->success()
-                ->persistent()
                 ->actions($this->installOperationNotificationActions($installAttempt))
                 ->send();
 
