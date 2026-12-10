@@ -106,6 +106,7 @@ use Capell\Admin\Filament\Settings\Contributors\AdminDashboardSettingsContributo
 use Capell\Admin\Filament\Settings\CoreSettingsSchema;
 use Capell\Admin\Filament\Settings\Schemas\DashboardSettingsSchema;
 use Capell\Admin\Filament\Settings\ThemeStudioSettingsSchema;
+use Capell\Admin\Filament\Support\Tables\OneActionEmptyState;
 use Capell\Admin\Filament\Widgets\CardsFilamentWidget;
 use Capell\Admin\Filament\Widgets\ContentFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsInsightsFilamentWidget;
@@ -231,6 +232,7 @@ use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
+use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Enums\CoreEnumPresentationContributor;
 use Capell\Admin\Support\Enums\EnumPresentationRegistry;
 use Capell\Admin\Support\Extensions\AdminContributionReceiptPreparer;
@@ -354,6 +356,7 @@ use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Icons\Heroicon;
 use Filament\Support\Livewire\Partials\DataStoreOverride;
 use Filament\Tables\Columns\Column;
+use Filament\Tables\Table;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Console\Scheduling\Schedule;
@@ -798,6 +801,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // A lazy page runs its mount() as a call, after hydration; reapply once each call finishes.
         on('call', static fn (mixed $component): Closure => static function () use ($component): void {
             ReplaceResourcePageView::apply($component);
+        });
+
+        // Every Capell table, including those of installed packages and those inside a host's
+        // own panel, gets the one-sentence, one-button empty state. Registered here rather than
+        // in the panel plugin so it holds wherever the table is built.
+        Table::configureUsing(static function (Table $table): void {
+            if (CapellScreen::isCapellObject($table->getLivewire())) {
+                OneActionEmptyState::configure($table);
+            }
         });
 
         BaseFileUpload::configureUsing(

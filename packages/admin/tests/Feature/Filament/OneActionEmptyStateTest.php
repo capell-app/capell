@@ -10,11 +10,13 @@ use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Filament\Actions\Testing\TestAction;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Spatie\Activitylog\Models\Activity;
 use Spatie\Permission\Models\Permission;
 
 /** The text of the shared empty state block, so assertions cannot match the page header. */
@@ -34,6 +36,10 @@ it('shows one sentence and one button on an empty list', function (string $page,
     $this->actingAsAdmin();
     $site = Site::factory()->createOne();
     session()->put('capell.current_site_id', $site->getKey());
+    // A page type to create, so New page has something to offer.
+    Blueprint::factory()->page()->createOne();
+    // Creating the site above logs activity; the list under test must start empty.
+    Activity::query()->delete();
 
     $component = Livewire::test($page)->assertSuccessful();
     $sentence = (string) __($heading);
