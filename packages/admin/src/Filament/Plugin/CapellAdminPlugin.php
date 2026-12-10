@@ -17,6 +17,7 @@ use Capell\Admin\Exceptions\PanelTopologyRefreshRequiredException;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Actions\CreateAction;
 use Capell\Admin\Filament\AvatarProviders\InlineSvgAvatarProvider;
+use Capell\Admin\Filament\GlobalSearch\CapellGlobalSearchProvider;
 use Capell\Admin\Filament\Pages\AbstractPackageSettingsPage;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Filament\Pages\Auth\ChangeTemporaryPassword;
@@ -59,6 +60,7 @@ use Filament\Clusters\Cluster;
 use Filament\Contracts\Plugin;
 use Filament\Facades\Filament as FilamentFacade;
 use Filament\FilamentManager;
+use Filament\GlobalSearch\Providers\DefaultGlobalSearchProvider;
 use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
@@ -234,6 +236,13 @@ class CapellAdminPlugin implements Plugin
         $panel->authMiddleware(self::authMiddleware());
         // Persistent, so Livewire update requests from a page rendered earlier are held back too.
         $panel->authMiddleware([RequireTemporaryPasswordChange::class], isPersistent: true);
+        // One search box finds records, settings and actions. A panel given its own provider keeps it.
+        // The configured values are read as set, so a position left to Filament's default stays lazy.
+        [$searchProvider, $searchPosition] = (fn (): array => [$this->globalSearchProvider, $this->globalSearchPosition])->call($panel);
+        if (in_array($searchProvider, [true, DefaultGlobalSearchProvider::class], true)) {
+            $panel->globalSearch(CapellGlobalSearchProvider::class, $searchPosition);
+        }
+
         // The search box is panel configuration, so its site-wide switch is applied per request.
         $panel->authMiddleware([ApplyAdminHeaderSettings::class], isPersistent: true);
         // Filament's global export and import downloads are served through the panel they were started in.

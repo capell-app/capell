@@ -2,9 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\GlobalSearch\CapellGlobalSearchProvider;
+use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
+use Capell\Admin\Filament\Resources\Media\MediaResource;
+use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
@@ -16,6 +21,7 @@ use Filament\GlobalSearch\GlobalSearchResult;
 use Filament\Livewire\GlobalSearch;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 
 uses(CreatesAdminUser::class)
     ->group('global-search');
@@ -262,4 +268,91 @@ it('renders search results in the global search component', function (): void {
     Livewire::test(GlobalSearch::class)
         ->set('search', 'capell-admin-component-search')
         ->assertSee('capell-admin-component-search');
+});
+
+/** @return array<string, string> result title => url, for one group of the admin search */
+function adminSearchGroup(string $search, string $group): array
+{
+    $results = expectPresent(Filament::getGlobalSearchProvider())->getResults($search)?->getCategories()->get($group) ?? [];
+
+    return collect($results)->mapWithKeys(fn (GlobalSearchResult $result): array => [$result->title instanceof Htmlable ? $result->title->toHtml() : $result->title => $result->url])->all();
+}
+
+it('finds a settings tab and opens the Settings screen on that tab', function (): void {
+    // Catches: settings being missing from the search box, or a result that opens the wrong tab.
+    expect(Filament::getGlobalSearchProvider())->toBeInstanceOf(CapellGlobalSearchProvider::class);
+
+    $settings = adminSearchGroup('dashboard', 'Settings');
+
+    expect($settings)->toHaveKey('Dashboard')
+        ->and($settings['Dashboard'])->toBe(SettingsPage::getUrl(['tab' => 'dashboard']));
+
+    Livewire::withQueryParams(['tab' => 'dashboard'])
+        ->test(SettingsPage::class)
+        ->assertOk()
+        ->assertSeeHtml('data-tab-key="dashboard"');
+});
+
+it('lists every settings tab for "settings" and keeps the group short', function (): void {
+    $settings = adminSearchGroup('settings', 'Settings');
+
+    expect($settings)->toHaveKey('General')
+        ->and($settings['General'])->toBe(SettingsPage::getUrl(['tab' => 'core']))
+        ->and(count($settings))->toBeLessThanOrEqual(CapellGlobalSearchProvider::GROUP_LIMIT);
+});
+
+it('finds actions that open their form straight away', function (): void {
+    // Catches: actions missing from the search box, or a link that lands on the list without opening the form.
+    Site::factory()->createOne();
+    $newPage = adminSearchGroup('new page', 'Actions');
+    $upload = adminSearchGroup('upload', 'Actions');
+    $media = adminSearchGroup('images', 'Actions');
+
+    expect($newPage)->toHaveKey('New page')
+        ->and($newPage['New page'])->toBe(PageResource::getUrl('index', ['action' => 'create']))
+        ->and($upload)->toHaveKey('Upload files')
+        ->and($upload['Upload files'])->toBe(MediaResource::getUrl('index', ['action' => 'upload-files']))
+        ->and($media)->toHaveKey('Upload files');
+
+    // The browser asks the page to open the action named in the address once it has loaded.
+    Livewire::withQueryParams(['action' => 'create'])->test(ListPages::class)
+        ->assertSeeHtml('wire:init="mountDefaultActions"')
+        ->call('mountDefaultActions')
+        ->assertSet('mountedActions.0.name', 'create');
+    Livewire::withQueryParams(['action' => 'upload-files'])->test(ListMedia::class)
+        ->call('mountDefaultActions')
+        ->assertSet('mountedActions.0.name', 'upload-files');
+});
+
+it('includes command palette entries registered by packages, once each', function (): void {
+    $actions = adminSearchGroup('themes', 'Actions');
+
+    expect($actions)->toHaveKey((string) __('capell-admin::palette.themes'));
+});
+
+it('never offers a setting or action the person cannot open', function (): void {
+    // Catches: search leaking settings tabs or create actions to someone who may only view pages.
+    Permission::findOrCreate('ViewAny:Page', 'web');
+    test()->actingAs(test()->createUserWithPermission(['ViewAny:Page']));
+
+    expect(adminSearchGroup('settings', 'Settings'))->toBe([])
+        ->and(adminSearchGroup('general', 'Settings'))->toBe([])
+        ->and(adminSearchGroup('new page', 'Actions'))->toBe([])
+        ->and(adminSearchGroup('upload', 'Actions'))->toBe([])
+        ->and(adminSearchGroup('invite', 'Actions'))->toBe([]);
+});
+
+it('offers no upload until there is a site to upload to', function (): void {
+    expect(adminSearchGroup('upload', 'Actions'))->not->toHaveKey('Upload files');
+
+    Site::factory()->createOne();
+
+    expect(adminSearchGroup('upload', 'Actions'))->toHaveKey('Upload files');
+});
+
+it('shows settings and actions in the search box', function (): void {
+    Livewire::test(GlobalSearch::class)
+        ->set('search', 'new page')
+        ->assertSee('Actions')
+        ->assertSee('New page');
 });
