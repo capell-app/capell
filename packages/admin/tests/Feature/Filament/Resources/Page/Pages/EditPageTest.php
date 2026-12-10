@@ -2131,6 +2131,11 @@ it("shows a site editor with the activity permission this page's activity and no
     expect(historyDrawerHtml($page))->toContain(livewireNameMarker(ActivityHistoryRelationManager::class))
         ->toContain('Activity on this site')
         ->not->toContain('Activity on another site');
+
+    // The drawer's list is scoped to the editor's sites, not only to its own page.
+    Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $otherSitePage, 'pageClass' => EditPage::class, 'inEditorDrawer' => true])
+        ->assertSuccessful()
+        ->assertCountTableRecords(0);
 });
 
 it('leaves activity out of the History drawer for an editor who cannot view activity', function (): void {
