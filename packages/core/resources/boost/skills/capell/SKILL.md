@@ -59,9 +59,9 @@ Use this skill for Capell-specific architecture in your application. Keep contex
 
 ## Fresh Demo Install
 
-- To verify a fresh demo setup, run `php artisan capell:install --fresh=force --demo`.
-- `--fresh` without `=force` prompts for destructive confirmation and defaults to no in non-TTY runs.
-- For prompt-free agent runs, include required prompt options: `--url=<url>`, `--packages=all` or `--packages=...`, `--theme=default`, `--name=...`, `--email=...`, `--password=...`, `--clear-cache`, and `--install-welcome-route`.
+- To verify a fresh demo setup, run `php artisan capell:install --force --demo`. `--force` deletes all tables and data without asking and is refused when `APP_ENV` is `production`.
+- Without `--force`, an unattended install where Capell is already installed stops without changing anything.
+- For prompt-free agent runs, include required prompt options: `--url=<url>`, `--packages=all` or `--packages=...`, `--theme=default` and `--admin-email=...`. Sign in with `php artisan capell:admin-login-link <email>`.
 - Full details and option mapping live in `references/commands.md`.
 
 ## Marketplace Operations

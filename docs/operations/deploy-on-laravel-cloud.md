@@ -133,12 +133,12 @@ Do not add `queue:restart`, `optimize:clear` or `storage:link`. Laravel Cloud re
 The repository already contains Capell's code and migrations, but the Cloud database is empty after the first deploy. Run the installer once from Laravel Cloud's command runner to create the site and the first administrator:
 
 ```bash
-php artisan capell:install --no-interaction --packages=capell-app/admin,capell-app/frontend --theme=foundation --clear-cache --install-welcome-route --url=https://your-domain.example --name="Your Name" --email=you@example.com --password=change-me
+php artisan capell:install --no-interaction --packages=capell-app/admin,capell-app/frontend --theme=foundation --url=https://your-domain.example --admin-email=you@example.com
 ```
 
-Use the same `--packages` and `--theme` you chose when you installed locally. `--install-welcome-route` removes Laravel's default welcome route so Capell serves the home page.
+Use the same `--packages` and `--theme` you chose when you installed locally. The installer removes Laravel's default welcome route so Capell serves the home page.
 
-Sign in, then change the password straight away. The command, including the password, stays in the command runner's history, so a changed password is the only safe one.
+The administrator gets a generated password, so no password appears in the command runner's history. The install ends with a one-time sign-in link; if it expires before you use it, run `php artisan capell:admin-login-link you@example.com` from the command runner for a fresh one.
 
 **Verified on a live Cloud project:** the installer finished in about 80 seconds from the command runner on an immutable release, created the administrator, and the site still worked after a redeploy. The proof used the public skeleton, which does not commit Capell's migrations, so the installer ran its migration-publishing steps at runtime and the database changes persisted. `believed:` the published files do not survive a deploy, because Cloud discards deploy-phase filesystem changes; a redeploy would confirm it. Commit the migrations as described above.
 
@@ -199,6 +199,6 @@ Capell supports Octane, and Laravel Cloud can run Octane on FrankenPHP. Capell d
 - `QUEUE_CONNECTION` is `sync` in production;
 - the scheduler has not recorded a heartbeat in the last 15 minutes, in production.
 
-The heartbeat is kept in the cache, so the warning is expected for up to five minutes after you turn the scheduler on, and after anything that clears the cache, such as `php artisan cache:clear` or `capell:install --clear-cache`.
+The heartbeat is kept in the cache, so the warning is expected for up to five minutes after you turn the scheduler on, and after anything that clears the cache, such as `php artisan cache:clear` or `capell:install`, which clears caches when it finishes.
 
 **Verified in Capell:** the hosting check detects Laravel Cloud from the `LARAVEL_CLOUD` variable that the framework's `laravel_cloud()` helper reads, and reports each hazard above, including when the cache store returns the heartbeat as a numeric string (`HostingPlatformCheckTest`).

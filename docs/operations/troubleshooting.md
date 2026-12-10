@@ -28,7 +28,7 @@ Start with the symptom you can see:
 
 If Composer installed the theme and its dependencies but the health summary says `No sites found; No languages found`, check the numbered install log for `Install Capell Admin`, `Set up Capell Admin`, and `Install Capell Frontend`. Composer availability alone does not establish that these lifecycles ran. The installer expands downloaded theme dependencies into the remaining plan, prepares their required host patches, and creates the Filament panel before Admin setup.
 
-To recover an interrupted installation, rerun `php artisan capell:install`, keep Capell Admin and Capell Frontend selected, and reuse the existing administrator. Keep default content setup enabled. Do not use `--fresh`: it deletes existing data and is unnecessary for this recovery. Then run `php artisan capell:doctor --install-summary --skip-package-doctors` and build the frontend with `npm run build`.
+To recover an interrupted installation, rerun `php artisan capell:install`, keep Capell Admin and Capell Frontend selected, and reuse the existing administrator. Keep default content setup enabled. Do not use `--force`: it deletes existing data and is unnecessary for this recovery. Then run `php artisan capell:doctor --install-summary --skip-package-doctors` and build the frontend with `npm run build`.
 
 Regression coverage must start with only `capell-app/installer` installed and discover Admin and Frontend during the theme download. A consumer that preinstalls every package, or tests using only `vendor/*` dependency fixtures, bypasses this path. The public release smoke workflow covers both starting states.
 
@@ -159,16 +159,17 @@ composer require capell-app/installer
 
 **Why:** The user exists, but Filament access or Capell roles were not assigned.
 
-**Before you run anything:** decide whether this person should be a global administrator. `capell:install --user=<email>` looks the account up by its email address (an unknown address stops with `User not found`) and assigns the global `super_admin` role, which grants access to every site and every setting. Use it for the person who owns the installation. Do not use it to fix a 403 for an invited editor or a site-scoped role: that would silently promote them. For an editor, check the role and site assignment their invitation gave them in **Users** and **Roles**, and correct that instead.
+**Before you run anything:** decide whether this person should be a global administrator. `shield:super-admin` assigns the global `super_admin` role, which grants access to every site and every setting. Use it for the person who owns the installation. Do not use it to fix a 403 for an invited editor or a site-scoped role: that would silently promote them. For an editor, check the role and site assignment their invitation gave them in **Users** and **Roles**, and correct that instead. Do not rerun `capell:install` on an installed site to fix access: it offers to delete everything and install again.
 
 **Run (installation owner only):**
 
 ```bash
-php artisan capell:install --user=you@example.com
+php artisan tinker --execute='echo config("auth.providers.users.model")::query()->where("email", "you@example.com")->value("id"), PHP_EOL;'
+php artisan shield:super-admin --user=<id>
 php artisan optimize:clear
 ```
 
-Replace `you@example.com` with the owner's email address. `optimize:clear` is safe here because no install is in progress.
+Replace `you@example.com` with the owner's email address and `<id>` with the ID the first command prints. `optimize:clear` is safe here because no install is in progress.
 
 **You should see:** The user can open `/admin` and reach the dashboard.
 
@@ -297,13 +298,7 @@ php artisan optimize:clear
 
 **Why:** A Capell command asked for interactive input while running in CI, Docker, or `--no-interaction`.
 
-**Fix:** Pass every prompted decision as a flag. `--user` can select an account that already exists, found by its email address. It grants that account the global administrator role, and it does not create the account or set its login credentials:
-
-```bash
-php artisan capell:install --no-interaction --url=https://example.com --user=admin@example.com
-```
-
-For a fresh app with no users yet, supply the complete first-user and install decisions:
+**Fix:** Pass every prompted decision as a flag. `--admin-email` names the administrator: an account that already exists with that address is used as it is and granted the global administrator role, and otherwise a new account is created with a generated password and the install ends with a one-time sign-in link:
 
 ```bash
 php artisan capell:install \
@@ -311,11 +306,7 @@ php artisan capell:install \
   --url=https://example.com \
   --packages=all \
   --theme=default \
-  --name="Admin User" \
-  --email=admin@example.com \
-  --password="change-this-password" \
-  --clear-cache \
-  --install-welcome-route
+  --admin-email=admin@example.com
 ```
 
 **You should see:** The command either completes or prints the next missing option explicitly.
@@ -399,9 +390,9 @@ php artisan config:clear
 
 **You should see:** `/install` opens the setup form again only in that controlled environment.
 
-### `capell:install --developer-tooling` fails while cloning a Capell GitHub repository
+### Installing developer tooling fails while cloning a Capell GitHub repository
 
-**Why:** The installer reached Composer, but Composer cannot access one of the configured Capell repositories. This is separate from installer option validation. It usually means the app is configured with private `vcs` repositories but the current machine does not have valid GitHub credentials, or local path repositories were removed from `composer.json`.
+**Why:** Composer cannot access one of the configured Capell repositories while it requires `capell-app/agent-bridge`. It usually means the app is configured with private `vcs` repositories but the current machine does not have valid GitHub credentials, or local path repositories were removed from `composer.json`.
 
 **Check:**
 
@@ -414,15 +405,11 @@ composer show capell-app/agent-bridge --available
 For local Capell development, prefer path repositories for locally checked-out packages. For production or CI installs from VCS, make sure Composer auth can access the private repositories before running:
 
 ```bash
-php artisan capell:install \
-  --no-interaction \
-  --url=https://example.com \
-  --user=admin@example.com \
-  --packages=all \
-  --developer-tooling
+composer require --dev laravel/boost capell-app/agent-bridge
+php artisan boost:install
 ```
 
-**You should see:** Composer installs `capell-app/agent-bridge` and then the installer continues to package setup.
+**You should see:** Composer installs `capell-app/agent-bridge`, then Boost writes its guidelines and skills.
 
 ## Marketplace
 

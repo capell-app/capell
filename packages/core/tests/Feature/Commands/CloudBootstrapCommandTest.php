@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Actions\Install\BuildAndAnnounceInstallSpecAction;
 use Capell\Core\Console\Commands\CloudBootstrapCommand;
 use Capell\Core\Models\Site;
 use Capell\Core\Testing\Http\FakeHostAddressResolver;
@@ -38,29 +39,56 @@ afterEach(function (): void {
     }
 });
 
-it('passes a securely created temporary site spec to install and removes it after failure', function (): void {
+it('imports a securely created temporary site spec after install and removes it afterwards', function (): void {
     $specPath = null;
     $specPermissions = null;
+    $specContents = null;
     config()->set('capell.cloud.install_packages', '');
     config()->set('capell.cloud.install_theme', 'default');
     config()->set('capell.cloud.admin_user.email', 'admin@example.com');
 
-    $command = Mockery::mock(CloudBootstrapCommand::class)->makePartial()->shouldAllowMockingProtectedMethods();
-    $command->shouldReceive('call')->once()->with('capell:install', Mockery::on(function (array $arguments) use (&$specPath, &$specPermissions): bool {
-        $specPath = $arguments['--spec'] ?? null;
-        $specPermissions = is_string($specPath) ? fileperms($specPath) : false;
+    BuildAndAnnounceInstallSpecAction::mock()
+        ->shouldReceive('handle')
+        ->once()
+        ->andReturnUsing(function (?string $path, bool $seededDefaults) use (&$specPath, &$specPermissions, &$specContents): void {
+            $specPath = $path;
+            $specPermissions = is_string($path) ? fileperms($path) : false;
+            $specContents = is_string($path) ? json_decode((string) file_get_contents($path), true) : null;
 
-        return is_string($specPath) && is_file($specPath) && json_decode((string) file_get_contents($specPath), true) === ['site' => ['name' => 'Acme']];
-    }))->andReturn(Command::FAILURE);
+            throw new RuntimeException('Spec import failed.');
+        });
+
+    $command = Mockery::mock(CloudBootstrapCommand::class)->makePartial()->shouldAllowMockingProtectedMethods();
+    $command->shouldReceive('call')->once()->with('capell:install', Mockery::on(
+        fn (array $arguments): bool => ! array_key_exists('--spec', $arguments),
+    ))->andReturn(Command::SUCCESS);
 
     $method = new ReflectionMethod(CloudBootstrapCommand::class, 'installCapell');
 
     expect(fn (): mixed => $method->invoke($command, 'https://acme.test', [
         'name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret', '_site_spec' => ['site' => ['name' => 'Acme']],
-    ]))->toThrow(RuntimeException::class)
+    ]))->toThrow(RuntimeException::class, 'Spec import failed.')
         ->and($specPath)->toBeString()
         ->and($specPermissions & 0777)->toBe(0600)
+        ->and($specContents)->toBe(['site' => ['name' => 'Acme']])
         ->and(is_file((string) $specPath))->toBeFalse();
+});
+
+it('does not import the site spec when the install fails', function (): void {
+    config()->set('capell.cloud.install_packages', '');
+    config()->set('capell.cloud.install_theme', 'default');
+    config()->set('capell.cloud.admin_user.email', 'admin@example.com');
+
+    BuildAndAnnounceInstallSpecAction::mock()->shouldNotReceive('handle');
+
+    $command = Mockery::mock(CloudBootstrapCommand::class)->makePartial()->shouldAllowMockingProtectedMethods();
+    $command->shouldReceive('call')->once()->with('capell:install', Mockery::type('array'))->andReturn(Command::FAILURE);
+
+    $method = new ReflectionMethod(CloudBootstrapCommand::class, 'installCapell');
+
+    expect(fn (): mixed => $method->invoke($command, 'https://acme.test', [
+        'name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret', '_site_spec' => ['site' => ['name' => 'Acme']],
+    ]))->toThrow(RuntimeException::class, 'Capell installer failed during cloud bootstrap.');
 });
 
 it('installs a new cloud site from bootstrap data before registering its healthy instance', function (): void {
@@ -72,16 +100,22 @@ it('installs a new cloud site from bootstrap data before registering its healthy
     cloudBootstrapEnv('CAPELL_INSTALL_THEME', 'foundation');
 
     $installOptions = null;
+    $installAdmins = null;
     $installSpec = null;
+    BuildAndAnnounceInstallSpecAction::mock()
+        ->shouldReceive('handle')
+        ->once()
+        ->andReturnUsing(function (?string $path) use (&$installSpec): void {
+            $installSpec = is_string($path) && is_file($path)
+                ? json_decode((string) file_get_contents($path), true, 512, JSON_THROW_ON_ERROR)
+                : null;
+        });
 
     Artisan::command(
-        'capell:install {--url=} {--theme=} {--name=} {--email=} {--password=} {--clear-cache} {--install-welcome-route} {--packages=} {--spec=}',
-        function () use (&$installOptions, &$installSpec): int {
+        'capell:install {--url=} {--theme=} {--packages=}',
+        function () use (&$installOptions, &$installAdmins): int {
             $installOptions = $this->options();
-            $specPath = $installOptions['spec'] ?? null;
-            $installSpec = is_string($specPath) && is_file($specPath)
-                ? json_decode((string) file_get_contents($specPath), true, 512, JSON_THROW_ON_ERROR)
-                : null;
+            $installAdmins = [config('capell-installer.admin_user'), config('capell.install.admin_user')];
 
             Site::factory()->create();
 
@@ -116,14 +150,15 @@ it('installs a new cloud site from bootstrap data before registering its healthy
     expect($installOptions)->toMatchArray([
         'url' => 'https://acme.laravel.cloud',
         'theme' => 'foundation',
-        'name' => 'Cloud Admin',
-        'email' => 'admin@acme.test',
-        'password' => 'generated-password',
-        'clear-cache' => true,
-        'install-welcome-route' => true,
         'no-interaction' => true,
         'packages' => 'capell-app/admin,capell-app/frontend',
     ])
+        ->and($installAdmins)->toBe(array_fill(0, 2, [
+            'name' => 'Cloud Admin',
+            'email' => 'admin@acme.test',
+            'password' => 'generated-password',
+        ]))
+        ->and(config('capell-installer.admin_user'))->not->toBe($installAdmins[0] ?? null)
         ->and($installSpec)->toBe(['site' => ['name' => 'Acme']])
         ->and(Site::query()->count())->toBe(1)
         ->and($registrationRequests)->toHaveCount(2)
@@ -491,11 +526,10 @@ it('flags a freshly installed admin with a generated password for a change at fi
     cloudBootstrapEnv('CAPELL_SITE_URL', 'https://acme.laravel.cloud');
 
     Artisan::command(
-        'capell:install {--url=} {--theme=} {--name=} {--email=} {--password=} {--clear-cache} {--install-welcome-route} {--packages=} {--spec=}',
+        'capell:install {--url=} {--theme=} {--packages=}',
         function (): int {
-            $email = $this->option('email');
-            $password = $this->option('password');
-            User::factory()->create(['email' => is_string($email) ? $email : '', 'password' => is_string($password) ? $password : '']);
+            $admin = config('capell.install.admin_user');
+            User::factory()->create(['email' => (string) ($admin['email'] ?? ''), 'password' => (string) ($admin['password'] ?? '')]);
             Site::factory()->create();
 
             return Command::SUCCESS;

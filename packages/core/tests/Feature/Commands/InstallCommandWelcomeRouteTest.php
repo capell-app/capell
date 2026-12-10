@@ -97,23 +97,19 @@ PHP);
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
         '--url' => 'https://demo.capell.app',
-        '--name' => 'Demo Admin',
-        '--email' => 'demo@example.com',
-        '--password' => 'password123',
-        '--clear-cache' => true,
+        '--admin-email' => 'demo@example.com',
         '--theme' => 'none',
     ])
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Build production frontend assets now?', 'no')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
 
+    // The install step leaves a replaced root route in place; the WelcomeRouteInstaller tests below cover that.
     expect($fake->callCount)->toBe(1)
-        ->and(file_get_contents(welcomeRouteTestEnvPath()))->toContain('CAPELL_FRONTEND_REGISTER_HOME_ROUTE=false');
+        ->and($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
-it('does not ask to remove a home route when the application has no root route', function (): void {
+it('does not ask about the homepage when the application has no root route', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
@@ -129,59 +125,9 @@ it('does not ask to remove a home route when the application has no root route',
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
         '--url' => 'https://demo.capell.app',
-        '--name' => 'Demo Admin',
-        '--email' => 'demo@example.com',
-        '--password' => 'password123',
-        '--clear-cache' => true,
+        '--admin-email' => 'demo@example.com',
         '--theme' => 'none',
     ])
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Build production frontend assets now?', 'no')
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
-        ->assertExitCode(Command::SUCCESS);
-
-    expect($fake->capturedInput->installWelcomeRoute)->toBeFalse();
-});
-
-it('asks to remove the stock Laravel welcome route when it exists', function (): void {
-    Storage::fake();
-    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
-
-    CapellCore::registerPackage(
-        name: 'capell-app/frontend',
-        path: realpath(__DIR__ . '/../../../../../tests/fixtures/install-package'),
-    );
-    CapellCore::getPackage('capell-app/frontend')->scopes = [PackageScopeEnum::Frontend];
-
-    $routesPath = welcomeRouteTestRoutesPath();
-    if (! is_dir(dirname($routesPath))) {
-        mkdir(dirname($routesPath), 0755, true);
-    }
-
-    file_put_contents($routesPath, <<<'PHP'
-<?php
-
-use Illuminate\Support\Facades\Route;
-
-Route::get('/', fn () => view('welcome'));
-PHP);
-
-    $fake = new FakeRunInstallAction;
-    app()->instance(RunInstallAction::class, $fake);
-
-    artisanCommand('capell:install', [
-        '--packages' => 'capell-app/frontend',
-        '--url' => 'https://demo.capell.app',
-        '--name' => 'Demo Admin',
-        '--email' => 'demo@example.com',
-        '--password' => 'password123',
-        '--clear-cache' => true,
-        '--theme' => 'none',
-    ])
-        ->expectsConfirmation('Let Capell handle the homepage?', 'yes')
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Build production frontend assets now?', 'no')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
@@ -189,7 +135,7 @@ PHP);
     expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
-it('leaves the stock Laravel welcome route when removal is declined', function (): void {
+it('removes the stock Laravel welcome route without asking when a frontend is installed', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
@@ -218,28 +164,17 @@ PHP);
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
         '--url' => 'https://demo.capell.app',
-        '--name' => 'Demo Admin',
-        '--email' => 'demo@example.com',
-        '--password' => 'password123',
-        '--clear-cache' => true,
+        '--admin-email' => 'demo@example.com',
         '--theme' => 'none',
     ])
-        ->expectsConfirmation('Let Capell handle the homepage?', 'no')
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Build production frontend assets now?', 'no')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
 
-    expect($fake->capturedInput->installWelcomeRoute)->toBeFalse();
-
-    require $routesPath;
-    $route = Route::getRoutes()->match(Request::create('/'));
-    expect($route->run()->name())->toBe('welcome')
-        ->and(file_get_contents(welcomeRouteTestEnvPath()))->toContain('CAPELL_FRONTEND_REGISTER_HOME_ROUTE=false');
+    expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
-it('passes the explicit welcome route install flag in non-interactive mode', function (): void {
+it('removes the welcome route in non-interactive mode', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
@@ -255,20 +190,15 @@ it('passes the explicit welcome route install flag in non-interactive mode', fun
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
         '--url' => 'https://demo.capell.app',
-        '--name' => 'Demo Admin',
-        '--email' => 'demo@example.com',
-        '--password' => 'password123',
-        '--clear-cache' => true,
+        '--admin-email' => 'demo@example.com',
         '--theme' => 'none',
-        '--install-welcome-route' => true,
         '--no-interaction' => true,
-        '--no-frontend-build' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
-it('passes the welcome route flag when a custom root route exists in non-interactive mode', function (): void {
+it('hands the welcome route step to the install when a custom root route exists in non-interactive mode', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
@@ -297,20 +227,15 @@ PHP);
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
         '--url' => 'https://demo.capell.app',
-        '--name' => 'Demo Admin',
-        '--email' => 'demo@example.com',
-        '--password' => 'password123',
-        '--clear-cache' => true,
+        '--admin-email' => 'demo@example.com',
         '--theme' => 'none',
-        '--install-welcome-route' => true,
         '--no-interaction' => true,
-        '--no-frontend-build' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();
 });
 
-it('passes the welcome route flag when the capell home route already exists in non-interactive mode', function (): void {
+it('hands the welcome route step to the install when the capell home route already exists in non-interactive mode', function (): void {
     Storage::fake();
     app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
 
@@ -340,14 +265,9 @@ PHP);
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/frontend',
         '--url' => 'https://demo.capell.app',
-        '--name' => 'Demo Admin',
-        '--email' => 'demo@example.com',
-        '--password' => 'password123',
-        '--clear-cache' => true,
+        '--admin-email' => 'demo@example.com',
         '--theme' => 'none',
-        '--install-welcome-route' => true,
         '--no-interaction' => true,
-        '--no-frontend-build' => true,
     ])->assertExitCode(Command::SUCCESS);
 
     expect($fake->capturedInput->installWelcomeRoute)->toBeTrue();

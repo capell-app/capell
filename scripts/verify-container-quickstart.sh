@@ -139,18 +139,14 @@ docker compose --env-file .env.production -f compose.production.yaml config --qu
 "${compose[@]}" run --rm app npm install --package-lock-only --no-audit --no-fund
 
 "${compose[@]}" run --rm app php artisan capell:install \
-    --fresh=force \
+    --force \
     --demo \
     --packages=all \
     --theme=default \
-    --seed \
     --url=http://localhost:8000 \
-    --name="Capell owner" \
-    --email=owner@example.test \
-    --password=replace-this-local-password \
-    --clear-cache \
-    --install-welcome-route \
+    --admin-email=owner@example.test \
     --no-interaction
+"${compose[@]}" run --rm app php artisan db:seed --force
 
 docker build \
     --quiet \
@@ -213,15 +209,10 @@ fi
 
 "${production_compose[@]}" run --rm app php artisan migrate --force
 "${production_compose[@]}" run --rm --user root app php artisan capell:install \
-    --production \
     --packages=all \
     --theme=default \
     --url="http://127.0.0.1:${production_port}" \
-    --name="Capell owner" \
-    --email=owner@example.test \
-    --password=replace-this-production-password \
-    --clear-cache \
-    --install-welcome-route \
+    --admin-email=owner@example.test \
     --no-interaction
 "${production_compose[@]}" run --rm app php artisan capell:doctor
 "${production_compose[@]}" up -d app web

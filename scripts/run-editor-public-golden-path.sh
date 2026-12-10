@@ -234,11 +234,15 @@ php artisan capell:install \
     --url="${base_url}" \
     --packages=all \
     --theme=default \
-    --name="${admin_name}" \
-    --email="${admin_email}" \
-    --password="${admin_password}" \
-    --clear-cache \
-    --install-welcome-route
+    --admin-email="${admin_email}"
+# capell:install gives the account a generated password. The browser test signs in through the
+# login form, so set the fixture's name and password here. Both pass through the environment,
+# never the command line.
+# shellcheck disable=SC2016 # PHP code, expanded by PHP
+GOLDEN_PATH_ADMIN_EMAIL="${admin_email}" \
+GOLDEN_PATH_ADMIN_NAME="${admin_name}" \
+GOLDEN_PATH_ADMIN_PASSWORD="${admin_password}" \
+    php artisan tinker --execute='$model = config("auth.providers.users.model"); $user = $model::query()->where("email", getenv("GOLDEN_PATH_ADMIN_EMAIL"))->firstOrFail(); $user->forceFill(["name" => getenv("GOLDEN_PATH_ADMIN_NAME"), "password" => Illuminate\Support\Facades\Hash::make(getenv("GOLDEN_PATH_ADMIN_PASSWORD"))])->save();'
 php artisan migrate --force --ansi
 php artisan filament:assets --ansi
 

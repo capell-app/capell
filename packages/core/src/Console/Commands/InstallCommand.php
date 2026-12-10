@@ -4,20 +4,17 @@ declare(strict_types=1);
 
 namespace Capell\Core\Console\Commands;
 
-use Capell\Core\Actions\Install\BuildAndAnnounceInstallSpecAction;
 use Capell\Core\Actions\Install\BuildInstallFrontendAssetsAction;
 use Capell\Core\Actions\Install\BuildInstallHandoffAction;
 use Capell\Core\Actions\Install\BuildInstallResumeCommandAction;
 use Capell\Core\Actions\Install\BuildInstallReviewAction;
 use Capell\Core\Actions\Install\CanCreateInstallAdministratorAction;
-use Capell\Core\Actions\Install\DetectInitialInstallationAction;
 use Capell\Core\Actions\Install\EnsureDatabaseExistsAction;
 use Capell\Core\Actions\Install\FindTableCollisionsAction;
-use Capell\Core\Actions\Install\IsPrivateSiteSpecFileAction;
+use Capell\Core\Actions\Install\GenerateSitemapAction;
 use Capell\Core\Actions\Install\MakeInstallProgressReporterAction;
 use Capell\Core\Actions\Install\OrchestrateInstallAction;
 use Capell\Core\Actions\Install\PrepareInstallApplicationAction;
-use Capell\Core\Actions\Install\PublishInstalledSiteAction;
 use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
 use Capell\Core\Actions\Install\ResolveInstallPresetAction;
 use Capell\Core\Actions\Install\ResolveTableCollisionsAction;
@@ -43,12 +40,10 @@ use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\InstallSkipReason;
-use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Exceptions\UnknownInstallPreset;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Filesystem\AbsolutePath;
 use Capell\Core\Support\Install\Cli\DisplayWidthWrapper;
 use Capell\Core\Support\Install\Cli\FilamentAdminInstallPreflight;
 use Capell\Core\Support\Install\Cli\FreshInstallDefaults;
@@ -75,7 +70,6 @@ use Capell\Core\Support\Packages\TrustedCorePackages;
 use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Env;
@@ -106,52 +100,25 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private const string SIGN_IN_LINK_COMMAND = 'capell:admin-login-link';
 
-    private const string ADMIN_PACKAGE = 'capell-app/admin';
-
     private const string SERVE_URL = 'http://localhost:8000';
 
     private const string SAIL_URL = 'http://localhost';
+
+    private const string HANDOFF_PATH = 'app/capell/install-handoff.json';
 
     private const string INSTALL_PERMISSIONS_DOC_URL = 'https://docs.capell.app/getting-started/install/#install-time-write-permissions';
 
     /** @var string */
     protected $signature = 'capell:install
         {--preset= : Site type to start from: its packages, theme and sample content (for example marketing, blog or docs)}
-        {--site-name= : Name of the site (defaults to APP_NAME)}
-        {--email= : Your email. Install creates your account and ends with a one-time sign-in link}
-        {--demo : Add sample content: one site in the application language. Add --sites or --languages for more}
         {--packages= : Comma-separated package names to install instead of a site type, or all for every catalogue-visible package}
+        {--theme= : Theme key to activate when more than one theme is available}
+        {--site-name= : Name of the site (defaults to APP_NAME)}
+        {--url= : Site address, when APP_URL is not the right one. APP_URL is updated to match}
+        {--admin-email= : Administrator email. A new account gets a generated password and a one-time sign-in link; an existing account is used as it is}
+        {--demo : Add sample content: one site in the application language}
+        {--force : Delete all tables and data, then install, without asking. Refused when APP_ENV is production}
         {--plan : Print the install plan and exit without changing anything}
-        {--customise : Answer the detailed questions instead of the defaults}
-        {--fresh= : Delete all tables and data, then install; pass force to skip the confirmation}
-        {--url= : Advanced: site address, when APP_URL is not the right one}
-        {--theme= : Advanced: theme key to activate when more than one theme is available}
-        {--name= : Advanced: name for the first user (use with --email and --password)}
-        {--password= : Advanced: password for the first user (use with --name and --email)}
-        {--user= : Advanced: existing user email or ID to own the generated content}
-        {--sites= : Advanced: comma-separated demo site names}
-        {--languages= : Advanced: comma-separated demo language codes}
-        {--spec= : Advanced: path to a site spec requiring site, theme.key, and at least one page}
-        {--publish : Advanced: publish the new site\'s draft pages at the end of the install}
-        {--production : Advanced: unattended production-safe mode; forces --no-interaction and refuses --fresh}
-        {--handoff-json= : Advanced: write the redacted install handoff to a JSON file}
-        {--update-app-url : Advanced: set APP_URL to the site address}
-        {--build-assets : Advanced: install frontend dependencies and build assets after confirmation}
-        {--no-frontend-build : Advanced: skip the frontend build at the end of the install}
-        {--allow-demo-credentials : Advanced: allow the known demo administrator credentials in production}
-        {--table-prefix= : Advanced: prefix for Capell database tables}
-        {--table-alias=* : Advanced: map a table to a new name as name=alias}
-        {--remove-installer : Advanced: remove capell-app/installer after a successful install}
-        {--seed : Advanced: run the application database seeder after installing}
-        {--no-seed-default-data : Advanced: skip default site, language, content type and page setup}
-        {--role-users : Advanced: create example users for common admin roles}
-        {--role-user-password= : Advanced: password for the example role users}
-        {--no-side-effects : Advanced: skip all real sub-commands and side effects}
-        {--clear-cache : Advanced: clear caches without asking}
-        {--generate-sitemap : Advanced: generate sitemaps}
-        {--install-welcome-route : Advanced: remove the Laravel welcome route so Capell serves the homepage}
-        {--developer-tooling : Advanced: install Laravel Boost and Capell Agent Bridge developer tooling}
-        {--no-boost-install : Advanced: install developer tooling packages without running boost:install}
     ';
 
     /** @var string */
@@ -159,8 +126,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     /** @var array<int, string> */
     private array $manualInstallChanges = [];
-
-    private bool $orchestratedSeedDefaultData = true;
 
     private int $pagesBeforeInstall = 0;
 
@@ -175,8 +140,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
      * @var array<int, array{patch: RemembersInstallPatchDecision, accepted: bool}>
      */
     private array $promptedPatchDecisions = [];
-
-    private bool $configureHomepage = false;
 
     /** @var list<string> Suite extensions that are not installed yet and must be downloaded with Composer. */
     private array $suiteDownloadPackages = [];
@@ -198,19 +161,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** Whether the chosen suite starts with sample content; null when it has no preference. */
     private ?bool $sampleContentDefault = null;
 
-    private bool $restartReview = false;
-
     private bool $wizardBooted = false;
 
     private bool $freshConfirmed = false;
 
-    private bool $editAdministrator = false;
-
     private ?DeveloperToolingChoiceData $toolingChoice = null;
-
-    private ?bool $buildAssetsChoice = null;
-
-    private ?bool $removeInstallerChoice = null;
 
     private ?bool $homepageChoice = null;
 
@@ -224,22 +179,20 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** The new administrator whose password the install generated, so the summary ends with a one-time sign-in link. */
     private ?string $signInLinkEmail = null;
 
-    private bool $adminInstalledByThisRun = false;
+    /** Whether APP_URL is rewritten to the site address: --url names a different one, or the served local address. */
+    private bool $writeAppUrl = false;
 
     public function handle(): int
     {
         $this->failureExplained = false;
         $this->installReporter = null;
         $this->toolingChoice = null;
-        $this->buildAssetsChoice = null;
-        $this->removeInstallerChoice = null;
         $this->homepageChoice = null;
         $this->cacheChoices = null;
         $this->reviewedPatchChoices = [];
         $this->promptedPatchDecisions = [];
         $this->wizardBooted = false;
         $this->freshConfirmed = false;
-        $this->editAdministrator = false;
         $this->basicInstall = $this->usesBasicInstall();
         $this->suiteDownloadPackages = [];
         $this->suiteThemeKey = null;
@@ -249,12 +202,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->sampleContentDefault = null;
         $this->manualInstallChanges = [];
         $this->signInLinkEmail = null;
-        $this->adminInstalledByThisRun = false;
+        $this->writeAppUrl = false;
 
-        do {
-            $this->restartReview = false;
-            $result = $this->runWizard();
-        } while ($this->restartReview);
+        $result = $this->runWizard();
 
         if ($result !== CommandAlias::SUCCESS && ! $this->failureExplained) {
             $this->newLine();
@@ -324,7 +274,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function prepareApplication(InstallInputData $inputData, ProgressReporter $reporter): void
     {
-        if ($this->option('update-app-url')) {
+        if ($this->writeAppUrl) {
             UpdateInstallAppUrlAction::run($inputData->siteUrl);
         }
 
@@ -383,17 +333,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->processStarRepo();
         }
 
-        $specOption = $this->option('spec');
-
-        BuildAndAnnounceInstallSpecAction::run(
-            is_string($specOption) ? $specOption : null,
-            $this->orchestratedSeedDefaultData,
-        );
-
-        if ($inputData->publish) {
-            $this->publishInstalledSite($inputData);
-        }
-
         $frontendSelected = in_array('capell-app/frontend', $result->selectedPackages, true)
             || in_array(InstallPlan::packageAfterInstallStepKey('capell-app/frontend'), $result->completedSteps, true);
         $this->orchestratedFrontendExpected = $frontendSelected;
@@ -411,17 +350,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             adminEmail: $inputData->newUser?->email,
             addedPages: $this->countPages() > $this->pagesBeforeInstall,
         );
-        $handoffJson = $this->option('handoff-json');
-
-        if (is_string($handoffJson) && trim($handoffJson) !== '') {
-            $handoffPath = AbsolutePath::is($handoffJson)
-                ? $handoffJson
-                : base_path($handoffJson);
-
-            WriteInstallHandoffAction::run($handoff, $handoffPath);
-        }
-
-        $wroteJson = is_string($handoffJson) && trim($handoffJson) !== '';
+        // Scripts read the redacted handoff from a fixed place instead of naming a file.
+        WriteInstallHandoffAction::run($handoff, storage_path(self::HANDOFF_PATH));
+        $wroteJson = true;
 
         if ($this->output->isVerbose()) {
             resolve(InstallCommandPresenter::class)->outputHandoff($handoff, $wroteJson, $this->getOutput(), $this->outputComponents());
@@ -469,7 +400,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     protected function runWizard(): int
     {
         $this->resolvedSiteUrl = null;
-        $this->configureHomepage = false;
         if (! $this->wizardBooted) {
             $bootExitCode = $this->bootInstallCommand();
             if ($bootExitCode !== null) {
@@ -480,14 +410,16 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         $planOnly = $this->option('plan');
-        $noSideEffects = $this->option('no-side-effects');
         [$freshInstall, $forceFreshInstall] = $this->freshInstallOptions();
         $demo = $this->shouldInstallDemoContent();
-        $userEmailOption = $this->option('user');
-        $clearCache = $this->option('clear-cache');
-        $generateSitemap = $this->option('generate-sitemap');
-        $seedDatabase = (bool) $this->option('seed');
-        $seedDefaultData = ! $this->option('no-seed-default-data');
+        $userEmailOption = $this->existingAdministratorEmail();
+        // Caches are always cleared at the end, the sitemap is generated whenever its package is
+        // installed, and default site setup always runs. The application seeder is the host's own:
+        // run php artisan db:seed after install.
+        $clearCache = true;
+        $generateSitemap = $this->getApplication()?->has(GenerateSitemapAction::COMMAND) === true;
+        $seedDatabase = false;
+        $seedDefaultData = true;
 
         $this->writeCommandIntro(
             'install Capell',
@@ -496,19 +428,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 $forceFreshInstall,
                 $demo,
                 $planOnly,
-                $noSideEffects,
+                false,
             ),
         );
 
         // A fresh SQLite project has no database file until the installer creates it, and the wizard reads from it.
-        if (! $planOnly && ! $noSideEffects) {
+        if (! $planOnly) {
             EnsureDatabaseExistsAction::run($this->installReporter());
-        }
-
-        if ($noSideEffects && ! $planOnly) {
-            $this->info('Skipping all side effects (--no-side-effects).');
-
-            return CommandAlias::SUCCESS;
         }
 
         if ($freshInstall
@@ -528,11 +454,26 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             'demo' => $demo,
         ]);
 
-        if (! $this->basicInstall && ! $this->option('customise') && ! $planOnly && $this->input->isInteractive() && $this->isInstalled()
-            && ! $freshInstall
-            && confirm(__('capell-core::install.review.reinstall_label'), false)
-        ) {
+        // The installer sets up new sites. Over existing data it asks before deleting it, and an
+        // unattended run refuses unless --force says to delete it; capell:upgrade updates a site.
+        if (! $planOnly && ! $freshInstall && $this->holdsExistingSite()) {
+            if (! $this->input->isInteractive()) {
+                $this->failureExplained = true;
+                $this->error((string) __('capell-core::install.existing.refused'));
+                $this->line((string) __('capell-core::install.existing.next'));
+
+                return CommandAlias::FAILURE;
+            }
+
+            if (! confirm(__('capell-core::install.review.reinstall_label'), false)) {
+                $this->failureExplained = true;
+                $this->line((string) __('capell-core::install.existing.next'));
+
+                return CommandAlias::FAILURE;
+            }
+
             $freshInstall = true;
+            $forceFreshInstall = true;
             $this->logInstallDebug('existing install converted to fresh install');
         }
 
@@ -546,7 +487,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return CommandAlias::FAILURE;
         }
 
-        if ($this->basicInstall || $this->option('customise')) {
+        if ($this->basicInstall) {
             RunInstallPreflightChecksAction::run(new InstallInputData(
                 siteUrl: 'http://localhost',
                 packages: [],
@@ -601,21 +542,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         [$packages, $themeExtraPackages] = $this->includeSelectedThemePackage($packages, $selectedThemeKey, $freshInstall);
         $installTimePackageNames = $this->installTimePackageNamesFromSelection();
-        // On a fresh application Admin, and its sign-in link command, arrive during this install,
-        // so whether a link can end the install depends on what this run installs.
-        $this->adminInstalledByThisRun = in_array(self::ADMIN_PACKAGE, [
-            ...$packages->keys()->all(),
-            ...$installTimePackageNames,
-            ...$themeExtraPackages,
-            ...$this->suiteDownloadPackages,
-        ], true);
         // The person's own answers decide the administrator only once the packages are known.
         $userPrompter = $this->userPrompter();
-        $newUser = $this->editAdministrator ? null : $userPrompter->newUserFromOptions(
-            $this->option('name'),
-            $this->option('email'),
-            $this->option('password'),
-        );
+        $newUser = $userEmailOption !== null ? null : $userPrompter->newUserFromAdminEmail($this->option('admin-email'));
 
         if ($packages->isEmpty() && $installTimePackageNames === [] && $themeExtraPackages === []) {
             $this->warn('No packages selected.');
@@ -636,14 +565,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         $hasFrontend = $packages->filter(fn (PackageData $package): bool => $package->hasFrontendScope())->isNotEmpty()
             || $themeExtraPackages !== [];
-        $this->configureHomepage = ! $planOnly && $hasFrontend && ! $this->option('install-welcome-route')
-            && ! $this->basicInstall && $this->input->isInteractive() && resolve(WelcomeRouteInstaller::class)->canInstall();
+        // Laravel's stock welcome route is always removed when a frontend is installed, so Capell serves the homepage.
         $installWelcomeRoute = $planOnly
-            ? $hasFrontend && $this->option('install-welcome-route')
+            ? $hasFrontend
             : ($this->homepageChoice ??= resolve(InstallPostInstallOptionResolver::class)->resolveWelcomeRoute(
                 hasFrontend: $hasFrontend,
-                installWelcomeRouteOption: (bool) $this->option('install-welcome-route'),
-                interactive: $this->promptsForExtras(),
+                installWelcomeRouteOption: true,
+                interactive: false,
                 welcomeRouteInstaller: resolve(WelcomeRouteInstaller::class),
             ));
         $this->logInstallDebug('resolved welcome route option', [
@@ -654,8 +582,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         if ($planOnly) {
             $this->logInstallDebug('building plan-only input');
             $developerToolingChoice = resolve(InstallPostInstallOptionResolver::class)->resolveDeveloperToolingChoiceForPlan(
-                developerToolingRequested: (bool) $this->option('developer-tooling'),
-                skipBoostInstall: (bool) $this->option('no-boost-install'),
+                developerToolingRequested: false,
+                skipBoostInstall: false,
                 developerToolingInstalled: resolve(DeveloperToolingInstallationState::class)->isInstalled(),
             );
 
@@ -672,9 +600,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 }
             }
 
-            $planAdditionalUsers = $this->option('role-users')
-                ? resolve(InstallInputFactory::class)->exampleRoleUsers((string) ($this->option('role-user-password') ?? ''))
-                : [];
+            $planAdditionalUsers = [];
 
             $inputData = $this->buildInstallInput(
                 siteUrl: $siteUrl,
@@ -697,11 +623,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
             $this->outputInstallReview(
                 $inputData,
-                $hasFrontend && (bool) $this->option('build-assets'),
-                (bool) $this->option('remove-installer'),
-                $clearCache || $freshInstall ? ['all'] : resolve(InstallCacheOptionResolver::class)->defaultKeys(
-                    resolve(InstallCacheOptionResolver::class)->availableOptions(fn (string $command): bool => $this->getApplication()?->has($command) === true),
-                ),
+                $hasFrontend,
+                false,
+                ['all'],
             );
 
             $this->info(__('capell-core::install.review.plan_hint'));
@@ -711,19 +635,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         $this->logInstallDebug('resolving admin user');
 
-        try {
-            [$userId, $resolvedNewUser, $exitCode] = $userPrompter->resolveUserInput(
-                $userEmailOption,
-                $newUser,
-                $freshInstall,
-                $this->shouldUseFreshDemoDefaults(),
-            );
-        } catch (NonInteractiveInputRequiredException $nonInteractiveInputRequiredException) {
-            // Name every missing option in one run instead of failing again at the role-user step.
-            throw $this->roleUserPasswordIsMissing()
-                ? $nonInteractiveInputRequiredException->withAlsoRequired('Pass --role-user-password=<password> when using --role-users.')
-                : $nonInteractiveInputRequiredException;
-        }
+        [$userId, $resolvedNewUser, $exitCode] = $userPrompter->resolveUserInput(
+            $userEmailOption,
+            $newUser,
+            $freshInstall,
+            $this->shouldUseFreshDemoDefaults(),
+        );
 
         if ($exitCode !== null) {
             $this->logInstallDebug('admin user resolution failed', [
@@ -737,35 +654,20 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return CommandAlias::FAILURE;
         }
 
-        $this->editAdministrator = false;
         $this->signInLinkEmail = $userPrompter->generatedPasswordEmailFor($resolvedNewUser);
         $this->logInstallDebug('resolved admin user', [
             'user_id' => $userId,
             'new_user_email' => $resolvedNewUser?->email,
         ]);
 
-        [$additionalUsers, $additionalUsersExitCode] = $userPrompter->resolveAdditionalUsersInput(
-            (bool) $this->option('role-users'),
-            $this->option('role-user-password'),
-            resolve(InstallInputFactory::class),
-        );
-        if ($additionalUsersExitCode !== null) {
-            $this->logInstallDebug('additional user resolution failed', [
-                'exit_code' => $additionalUsersExitCode,
-            ]);
+        $additionalUsers = [];
 
-            return $additionalUsersExitCode;
-        }
-
-        $this->logInstallDebug('resolved additional users', [
-            'count' => count($additionalUsers),
-        ]);
-
+        // Developer tooling is installed with Composer and boost:install, as the install guide describes.
         $developerToolingChoice = $this->toolingChoice ??= resolve(InstallPostInstallOptionResolver::class)->resolveDeveloperToolingChoice(
-            developerToolingRequested: (bool) $this->option('developer-tooling'),
-            skipBoostInstall: (bool) $this->option('no-boost-install'),
+            developerToolingRequested: false,
+            skipBoostInstall: false,
             developerToolingInstalled: resolve(DeveloperToolingInstallationState::class)->isInstalled(),
-            interactive: $this->promptsForExtras(),
+            interactive: false,
             useFreshDemoDefaults: $this->shouldUseFreshDemoDefaults(),
         );
         $this->logInstallDebug('resolved developer tooling', [
@@ -773,30 +675,21 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             'configure_boost_developer_tooling' => $developerToolingChoice->configureBoostDeveloperTooling,
         ]);
 
-        $runNpmBuild = ! $this->option('no-frontend-build') && ($hasFrontend && ($this->option('build-assets') || $this->buildsFrontendByDefault()) || ($this->buildAssetsChoice ??= resolve(InstallPostInstallOptionResolver::class)->shouldRunNpmBuild(
-            hasFrontend: $hasFrontend,
-            interactive: $this->promptsForExtras(),
-            useFreshDemoDefaults: $this->shouldUseFreshDemoDefaults(),
-        )));
-        $removeInstallerPackage = $this->removeInstallerChoice ??= resolve(InstallPostInstallOptionResolver::class)->shouldRemoveInstallerPackage(
-            installerPackageInstalled: CapellCore::hasPackage($this->installerPackageName()),
-            removeInstallerOption: (bool) $this->option('remove-installer'),
-            interactive: $this->promptsForExtras(),
-            useFreshDemoDefaults: $this->shouldUseFreshDemoDefaults(),
-        );
+        // The frontend is always built when a frontend package is installed. The installer package
+        // stays until composer remove capell-app/installer removes it.
+        $runNpmBuild = $hasFrontend;
+        $removeInstallerPackage = false;
         $this->logInstallDebug('resolved post-install side effects', [
             'run_npm_build' => $runNpmBuild,
             'remove_installer_package' => $removeInstallerPackage,
         ]);
 
         $cacheOptions = resolve(InstallCacheOptionResolver::class);
-        $cachesToClear = $this->cacheChoices ??= ($this->basicInstall || (! $this->input->isInteractive() && ! $clearCache && ! $freshInstall))
-            ? $cacheOptions->defaultKeys($cacheOptions->availableOptions(fn (string $command): bool => $this->getApplication()?->has($command) === true))
-            : array_values($cacheOptions->resolve(
-                (bool) $clearCache,
-                $freshInstall,
-                fn (string $command): bool => $this->getApplication()?->has($command) === true,
-            ));
+        $cachesToClear = $this->cacheChoices ??= array_values($cacheOptions->resolve(
+            $clearCache,
+            $freshInstall,
+            fn (string $command): bool => $this->getApplication()?->has($command) === true,
+        ));
 
         try {
             $tableChanges = $this->chooseCollisionTableNames(array_values(array_unique([...$packages->keys()->all(), ...$installTimePackageNames, ...$themeExtraPackages])));
@@ -845,20 +738,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->outputPlan($inputData, collapse: true);
         $this->outputFreshInstallWarning($inputData);
 
-        if (! $this->reviewInstallation($inputData)) {
+        if (! $this->reviewInstallation()) {
             foreach ($originalTableConfig as $key => $value) {
                 config()->set($key, $value);
             }
 
             $this->info(__('capell-core::install.review.cancelled'));
-
-            return CommandAlias::SUCCESS;
-        }
-
-        if ($this->restartReview) {
-            foreach ($originalTableConfig as $key => $value) {
-                config()->set($key, $value);
-            }
 
             return CommandAlias::SUCCESS;
         }
@@ -881,36 +766,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         WriteTableConfigurationAction::run($tableChanges);
 
-        if ($this->configureHomepage) {
-            resolve(InstallPostInstallOptionResolver::class)->configureWelcomeRoute(
-                resolve(WelcomeRouteInstaller::class),
-                $installWelcomeRoute,
-                function (string $message): void {
-                    $this->recordManualInstallChange($message);
-                },
-                function (string $message): void {
-                    $this->warn($message);
-                },
-            );
-        }
-
         return $this->runInstallOrchestration(
             inputData: $inputData,
             reporter: $reporter,
-            seedDefaultData: $seedDefaultData,
             runNpmBuild: $runNpmBuild,
             removeInstallerPackage: $removeInstallerPackage,
             cachesToClear: $cachesToClear,
         );
-    }
-
-    private function roleUserPasswordIsMissing(): bool
-    {
-        $password = $this->option('role-user-password');
-
-        return ! $this->input->isInteractive()
-            && (bool) $this->option('role-users')
-            && (! is_string($password) || $password === '');
     }
 
     /**
@@ -920,16 +782,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private function chooseCollisionTableNames(array $packages): array
     {
         $collisions = FindTableCollisionsAction::run($packages);
-        $prefixOption = $this->option('table-prefix');
-        $prefix = is_string($prefixOption) && $prefixOption !== '' ? $prefixOption : null;
+        // Table prefixes and aliases are configuration (capell.database); an interactive install asks on a collision.
+        $prefix = null;
         $aliases = [];
-        foreach ((array) $this->option('table-alias') as $option) {
-            $parts = explode('=', (string) $option, 2);
-            throw_unless(count($parts) === 2 && $parts[0] !== '' && $parts[1] !== '', RuntimeException::class, (string) __('capell-core::install.tables.invalid_option'));
-            $aliases[$parts[0]] = $parts[1];
-        }
 
-        if ($collisions !== [] && $prefix === null && $aliases === [] && $this->input->isInteractive()) {
+        if ($collisions !== [] && $this->input->isInteractive()) {
             $choice = select(
                 label: (string) __('capell-core::install.tables.choice_label'),
                 options: ['prefix' => (string) __('capell-core::install.tables.prefix_choice'), 'aliases' => (string) __('capell-core::install.tables.aliases_choice')],
@@ -973,15 +830,12 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private function outputInstallReview(InstallInputData $inputData, bool $runNpmBuild, bool $removeInstaller, array $cachesToClear): void
     {
         $patchLabels = [];
-        if ($this->option('update-app-url')) {
+        if ($this->writeAppUrl) {
             $patchLabels[] = __('capell-core::install.simple.app_url_change', ['url' => InstallSiteUrl::publicUrl($inputData->siteUrl)]);
         } elseif ($inputData->siteUrl !== $this->defaultSiteUrl()) {
             $patchLabels[] = __('capell-core::install.simple.app_url_keep');
         }
 
-        $patchLabels = [...$patchLabels, ...($this->configureHomepage
-            ? [__('capell-core::install.review.homepage_env', ['value' => $inputData->installWelcomeRoute ? 'true' : 'false'])]
-            : [])];
         $hasPanel = resolve(FilamentAdminInstallPreflight::class)->hasInstalledPanelProvider();
         $creatingPanel = ! $hasPanel && in_array('capell-app/admin', $inputData->packages, true);
         $context = new InstallPatchContext(
@@ -1025,27 +879,10 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->newLine();
     }
 
-    /** Only the detailed flow asks about tooling, the homepage, the installer package and the frontend build. */
+    /** Only the GitHub star question remains outside the basic questions, and only when someone is at the terminal. */
     private function promptsForExtras(): bool
     {
         return $this->input->isInteractive() && ! $this->basicInstall;
-    }
-
-    /**
-     * The default and flag-driven or non-interactive installs end with a built frontend, so serving
-     * the site needs no second command. Only the detailed --customise flow asks instead.
-     */
-    private function buildsFrontendByDefault(): bool
-    {
-        if ($this->option('no-frontend-build')) {
-            return false;
-        }
-
-        if ($this->basicInstall) {
-            return true;
-        }
-
-        return ! $this->promptsForExtras();
     }
 
     private function resolveSiteName(): ?string
@@ -1053,9 +890,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $siteName = $this->option('site-name');
 
         if (! is_string($siteName) || trim($siteName) === '') {
-            $asksForSiteName = $this->basicInstall || (bool) $this->option('customise');
-
-            if (! $asksForSiteName || ! $this->input->isInteractive() || $this->option('plan')) {
+            if (! $this->basicInstall || ! $this->input->isInteractive() || $this->option('plan')) {
                 return null;
             }
 
@@ -1105,13 +940,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return false;
         }
 
-        foreach (['customise', 'plan', 'demo', 'fresh', 'packages', 'seed', 'role-users', 'clear-cache', 'remove-installer', 'install-welcome-route', 'developer-tooling', 'production'] as $option) {
-            if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
-                return false;
-            }
-        }
-
-        return ! $this->input->hasParameterOption('--fresh');
+        return array_all(['plan', 'demo', 'force', 'packages'], fn (string $option): bool => ! $this->option($option) && ! $this->optionWasProvidedOnCommandLine($option));
     }
 
     private function persistPromptedPatchDecisions(): void
@@ -1123,87 +952,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->promptedPatchDecisions = [];
     }
 
-    private function reviewInstallation(InstallInputData $input): bool
+    private function reviewInstallation(): bool
     {
-        if (! $this->input->isInteractive() || ! $this->option('customise')) {
-            return $this->confirmInstallReview();
-        }
-
-        $choice = select(label: __('capell-core::install.simple.continue'), options: [
-            'install' => __('capell-core::install.simple.install_custom'),
-            'site' => __('capell-core::install.simple.site'),
-            'packages' => __('capell-core::install.simple.packages'),
-            'administrator' => __('capell-core::install.simple.administrator'),
-            'customise' => __('capell-core::install.simple.customise'),
-            'app-url' => __('capell-core::install.simple.app_url'),
-            'cancel' => __('capell-core::install.simple.cancel'),
-        ], default: 'install', hint: __('capell-core::install.simple.hint'));
-
-        if ($choice === 'cancel') {
-            return false;
-        }
-
-        if ($choice === 'install') {
-            return true;
-        }
-
-        $this->input->setOption('url', $input->siteUrl);
-        $this->input->setOption('site-name', $input->siteName);
-        $this->input->setOption('packages', implode(',', array_unique([...$input->packages, ...$input->extraPackages])));
-        $this->input->setOption('theme', $input->selectedThemeKey);
-        if ($input->newUser instanceof NewUserData) {
-            $this->input->setOption('email', $input->newUser->email);
-
-            // A generated password is never carried as if the person chose it, so the
-            // edited install still ends with a sign-in link for the account.
-            if ($this->signInLinkEmail !== $input->newUser->email) {
-                $this->input->setOption('name', $input->newUser->name);
-                $this->input->setOption('password', $input->newUser->password);
-            }
-        }
-
-        if ($input->userId !== null) {
-            $userClass = config('auth.providers.users.model');
-            $this->input->setOption('user', $userClass::findOrFail($input->userId)->email);
-        }
-
-        if ($choice === 'site') {
-            $this->input->setOption('url', text(label: __('capell-core::install.site.url_label'), default: $input->siteUrl, required: true, validate: InstallSiteUrl::validationError(...), hint: __('capell-core::install.site.url_hint')));
-        } elseif ($choice === 'app-url') {
-            $this->input->setOption('update-app-url', ! $this->option('update-app-url'));
-        } else {
-            if ($choice !== 'administrator') {
-                $this->input->setOption('customise', true);
-            }
-
-            if ($choice === 'customise') {
-                $this->toolingChoice = null;
-                $this->buildAssetsChoice = null;
-                $this->removeInstallerChoice = null;
-                $this->homepageChoice = null;
-                $this->cacheChoices = null;
-                $this->reviewedPatchChoices = [];
-                $this->promptedPatchDecisions = [];
-            }
-
-            if ($choice === 'packages' || $choice === 'customise') {
-                $this->suiteDownloadPackages = [];
-                $this->suiteThemeKey = null;
-                $this->input->setOption('packages', null);
-                $this->input->setOption('theme', null);
-            }
-
-            if ($choice === 'administrator') {
-                $this->editAdministrator = true;
-                foreach (['user', 'name', 'email', 'password'] as $option) {
-                    $this->input->setOption($option, null);
-                }
-            }
-        }
-
-        $this->restartReview = true;
-
-        return true;
+        return $this->confirmInstallReview();
     }
 
     private function confirmInstallReview(): bool
@@ -1354,12 +1105,10 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private function runInstallOrchestration(
         InstallInputData $inputData,
         ProgressReporter $reporter,
-        bool $seedDefaultData,
         bool $runNpmBuild,
         bool $removeInstallerPackage,
         array $cachesToClear,
     ): int {
-        $this->orchestratedSeedDefaultData = $seedDefaultData;
         // A fresh install starts from an empty database, whatever it holds now.
         $this->pagesBeforeInstall = $inputData->freshInstall ? 0 : $this->countPages();
         $this->orchestratedFrontendExpected = in_array('capell-app/frontend', [...$inputData->packages, ...$inputData->extraPackages], true);
@@ -1374,7 +1123,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                     removeInstaller: $removeInstallerPackage,
                     cachesToClear: $cachesToClear,
                     resumeCommand: BuildInstallResumeCommandAction::run($inputData, $this->options()),
-                    passwordOmitted: $this->option('password') !== null,
+                    passwordOmitted: false,
                 ),
                 $reporter,
                 $this,
@@ -1449,7 +1198,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             extraPackages: $extraPackages,
             siteName: $this->siteName,
             presetKey: $this->presetKey,
-            publish: (bool) $this->option('publish'),
+            publish: false,
             suiteKey: $this->suiteKey,
         );
     }
@@ -1460,44 +1209,26 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             'interactive' => $this->input->isInteractive(),
         ]);
 
-        if ($this->option('production')) {
-            if ($this->input->hasParameterOption('--fresh')) {
-                $this->error('Refusing --fresh in --production mode (data-destructive). Drop --fresh or rerun without --production.');
-                $this->logInstallDebug('production mode rejected --fresh');
+        // A production application installs unattended, and never deletes data on request.
+        if (app()->isProduction()) {
+            if ((bool) $this->option('force')) {
+                $this->failureExplained = true;
+                $this->error((string) __('capell-core::install.force.production_refused'));
+                $this->logInstallDebug('production refused --force');
 
                 return CommandAlias::FAILURE;
             }
 
             $this->input->setInteractive(false);
-            $this->logInstallDebug('production mode enabled', [
+            $this->basicInstall = false;
+            $this->logInstallDebug('production install runs unattended', [
                 'interactive' => false,
             ]);
         }
 
         $this->applyDefaultSiteTypeForEmailOnlyInstall();
 
-        $presetExitCode = $this->applyInstallPresetDefaults();
-        if ($presetExitCode !== null) {
-            return $presetExitCode;
-        }
-
-        $publishExitCode = $this->validatePublishOption();
-        if ($publishExitCode !== null) {
-            return $publishExitCode;
-        }
-
-        // --email alone asks install to choose the password and sign the person in with a link, which is
-        // never a known credential; whether a link is possible is decided once the packages are known.
-        if ($this->option('name') === null && $this->option('password') === null && filled($this->option('email'))) {
-            return null;
-        }
-
-        $newUser = $this->userPrompter()->newUserFromOptions($this->option('name'), $this->option('email'), $this->option('password'));
-        if (! $newUser instanceof NewUserData && $this->shouldUseFreshDemoDefaults()) {
-            $newUser = FreshInstallDefaults::adminUser();
-        }
-
-        return $this->administratorCredentialsAreSafe($newUser) ? null : CommandAlias::FAILURE;
+        return $this->applyInstallPresetDefaults();
     }
 
     private function resolveSiteUrl(): string
@@ -1533,7 +1264,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             && $siteUrl === $this->localServedUrl()
             && $siteUrl !== rtrim($this->stringConfigValue(config('app.url')), '/')
             && ! $this->option('plan')) {
-            $this->input->setOption('update-app-url', true);
+            $this->writeAppUrl = true;
+        }
+
+        // A site address named with --url becomes APP_URL too, so links and the sign-in link use it.
+        if (filled($this->option('url'))
+            && InstallSiteUrl::publicUrl($siteUrl) !== rtrim($this->stringConfigValue(config('app.url')), '/')
+            && ! $this->option('plan')) {
+            $this->writeAppUrl = true;
         }
 
         $this->logInstallDebug('resolved site url', [
@@ -1581,25 +1319,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
      */
     private function freshInstallOptions(): array
     {
-        $freshOption = $this->option('fresh');
+        $force = (bool) $this->option('force');
 
-        if ($freshOption === null || $freshOption === false) {
-            if ($this->input->hasParameterOption('--fresh')) {
-                return [true, false];
-            }
-
-            return [false, false];
-        }
-
-        if (in_array($freshOption, [true, '', '1', 'true'], true)) {
-            return [true, false];
-        }
-
-        if ($freshOption === 'force') {
-            return [true, true];
-        }
-
-        throw new InvalidArgumentException('The --fresh option only accepts "force" when a value is supplied.');
+        return [$force, $force];
     }
 
     private function confirmFreshInstall(bool $forceFreshInstall): bool
@@ -1608,8 +1330,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return true;
         }
 
-        if ((bool) $this->option('no-interaction')) {
-            $this->warn('Fresh install requires confirmation. Use --fresh=force for non-interactive runs.');
+        if (! $this->input->isInteractive()) {
+            $this->warn((string) __('capell-core::install.existing.refused'));
 
             return false;
         }
@@ -1625,9 +1347,38 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         return false;
     }
 
+    /**
+     * A site already set up here, as opposed to one whose first install stopped part way: rerunning the
+     * install finishes that one, so it is not treated as existing data.
+     */
+    private function holdsExistingSite(): bool
+    {
+        return $this->siteAlreadyInstalled() && ! InstallRunState::hasPendingInitialInstallation();
+    }
+
+    /** The account named with --admin-email, when it already exists: it is used as it is. */
+    private function existingAdministratorEmail(): ?string
+    {
+        $email = $this->option('admin-email');
+
+        if (! is_string($email) || trim($email) === '') {
+            return null;
+        }
+
+        try {
+            /** @var class-string<Model> $userModel */
+            $userModel = config('auth.providers.users.model');
+            $table = (new $userModel)->getTable();
+
+            return Schema::hasTable($table) && $userModel::query()->where('email', trim($email))->exists() ? trim($email) : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     private function administratorCredentialsAreSafe(?NewUserData $user): bool
     {
-        if (CanCreateInstallAdministratorAction::run($user, (bool) $this->option('allow-demo-credentials'))) {
+        if (CanCreateInstallAdministratorAction::run($user, false)) {
             return true;
         }
 
@@ -1644,10 +1395,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             && (bool) $this->option('demo')
             && ! FreshInstallDefaults::hasExplicitDemoInput([
                 'url' => $this->input->getOption('url'),
-                'user' => $this->input->getOption('user'),
-                'name' => $this->input->getOption('name'),
-                'email' => $this->input->getOption('email'),
-                'password' => $this->input->getOption('password'),
+                'admin-email' => $this->input->getOption('admin-email'),
                 'theme' => $this->input->getOption('theme'),
             ]);
 
@@ -1767,40 +1515,18 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     }
 
     /** Runs after the optional spec import, so the imported site's draft pages go live with the rest. */
-    private function publishInstalledSite(InstallInputData $inputData): void
-    {
-        /** @var class-string<Model&Authenticatable> $userModel */
-        $userModel = config('auth.providers.users.model');
-        $actor = $inputData->userId !== null
-            ? $userModel::query()->find($inputData->userId)
-            : $userModel::query()->where('email', $inputData->newUser?->email)->first();
-
-        throw_unless($actor instanceof Authenticatable, RuntimeException::class, (string) __('capell-core::install.publish.no_user'));
-
-        $result = PublishInstalledSiteAction::run($actor);
-        $this->line(match (true) {
-            $result->published > 0 => trans_choice('capell-core::install.publish.done', $result->published, ['count' => $result->published]),
-            $result->alreadyPublished > 0 => trans_choice('capell-core::install.publish.none_needed', $result->alreadyPublished, ['count' => $result->alreadyPublished]),
-            default => (string) __('capell-core::install.publish.none_found'),
-        });
-    }
-
     /**
-     * An unattended install given only --email asks for an account to sign in to, which needs Admin. When
+     * An unattended install given only --admin-email asks for an account to sign in to, which needs Admin. When
      * nothing else chose the packages, it starts from the default site type, as the interactive question does,
      * so a fresh application gets Admin and Frontend instead of a site nobody can sign in to.
      */
     private function applyDefaultSiteTypeForEmailOnlyInstall(): void
     {
-        if ($this->input->isInteractive()
-            || blank($this->option('email'))
-            || $this->option('name') !== null
-            || $this->option('password') !== null
-        ) {
+        if ($this->input->isInteractive() || blank($this->option('admin-email'))) {
             return;
         }
 
-        foreach (['preset', 'packages', 'spec'] as $option) {
+        foreach (['preset', 'packages'] as $option) {
             if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
                 return;
             }
@@ -1809,26 +1535,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         if (resolve(InstallRecommendationRepository::class)->find(InstallSuitePrompter::DEFAULT_SUITE_KEY) !== null) {
             $this->input->setOption('preset', InstallSuitePrompter::DEFAULT_SUITE_KEY);
         }
-    }
-
-    /** A private site spec holds its first page back, so publishing it would only reveal "Coming soon". */
-    private function validatePublishOption(): ?int
-    {
-        if ($this->option('publish') && ! DetectInitialInstallationAction::run() && ! InstallRunState::hasPendingInitialInstallation()) {
-            $this->error(__('capell-core::install.publish.already_installed'));
-
-            return CommandAlias::FAILURE;
-        }
-
-        $spec = $this->option('spec');
-
-        if (! $this->option('publish') || ! is_string($spec) || $spec === '' || ! IsPrivateSiteSpecFileAction::run($spec)) {
-            return null;
-        }
-
-        $this->error(__('capell-core::install.publish.private_spec'));
-
-        return CommandAlias::FAILURE;
     }
 
     private function optionWasProvidedOnCommandLine(string $option): bool
@@ -1868,13 +1574,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
      */
     private function resolveLanguages(): array
     {
-        $languages = $this->parseListOption('languages');
-
-        if ($languages !== null) {
-            return $languages;
-        }
-
-        // Sample content is one site in the application's language. More languages are opt-in with --languages.
+        // Sample content is one site in the application's language. Add languages after install.
         return [config('app.locale', 'en')];
     }
 
@@ -1883,13 +1583,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
      */
     private function resolveSites(): array
     {
-        $sites = $this->parseListOption('sites');
-
-        if ($sites !== null) {
-            return $sites;
-        }
-
-        // Sample content is one site. More sites are opt-in with --sites.
+        // Sample content is one site. Add sites after install.
         return [$this->siteName ?? config('app.name', 'Capell Application')];
     }
 
@@ -1946,12 +1640,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     private function userPrompter(): InstallUserPrompter
     {
         return new InstallUserPrompter(
-            interactive: $this->input->isInteractive(),
             writeError: function (string $message): void {
                 $this->error($message);
-            },
-            writeLine: function (string $message): void {
-                $this->line($message);
             },
             logDebug: function (string $message, array $context): void {
                 $this->logInstallDebug($message, $context);
@@ -1959,8 +1649,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             requireInteractiveOrFail: function (string $requirement, string $hint): void {
                 $this->requireInteractiveOrFail($requirement, $hint);
             },
-            askEmailOnly: $this->basicInstall,
-            signInLinksAvailable: fn (): bool => $this->adminInstalledByThisRun || $this->getApplication()?->has(self::SIGN_IN_LINK_COMMAND) === true,
         );
     }
 
@@ -2100,8 +1788,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         Log::debug('capell.install: ' . $event, [
             ...$context,
-            'fresh_option' => $this->input->hasOption('fresh')
-                ? $this->input->getOption('fresh')
+            'force_option' => $this->input->hasOption('force')
+                ? $this->input->getOption('force')
                 : null,
             'demo_option' => $this->input->hasOption('demo')
                 ? $this->input->getOption('demo')

@@ -104,7 +104,7 @@ jobs:
           touch database/database.sqlite
           php artisan package:discover --ansi
           php artisan migrate --force --ansi
-          php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --packages=all --theme=none --name='Release Smoke' --email=release@example.test --password='release-smoke-password' --clear-cache --install-welcome-route
+          php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --packages=all --theme=none --admin-email=release@example.test
           npm install --ignore-scripts --no-audit --no-fund
           npm run build
           php artisan serve --no-reload --host=127.0.0.1 --port=8000 > "${RUNNER_TEMP}/capell.log" 2>&1 &
@@ -135,7 +135,7 @@ jobs:
               }
           }
           PHP
-          php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --name='Installer Smoke' --email=installer@example.test --password='installer-smoke-password' --install-welcome-route
+          php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --admin-email=installer@example.test
           php artisan capell:doctor --install-summary --skip-package-doctors --json > "${RUNNER_TEMP}/installer-only-health.json"
           jq -e '.status == "passed"' "${RUNNER_TEMP}/installer-only-health.json"
           npm install --ignore-scripts --no-audit --no-fund
@@ -206,7 +206,12 @@ jobs:
           touch database/database.sqlite
           php artisan package:discover --ansi
           php artisan migrate --force --ansi
-          php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --packages=all --theme=none --name='N-1 Upgrade Smoke' --email=upgrade@example.test --password='n-minus-one-upgrade-password' --clear-cache --install-welcome-route
+          # The N-1 install runs the previous release, which may still take the older options.
+          if php artisan capell:install --help | grep -q -- '--admin-email'; then
+            php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --packages=all --theme=none --admin-email=upgrade@example.test
+          else
+            php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --packages=all --theme=none --name='N-1 Upgrade Smoke' --email=upgrade@example.test --password='n-minus-one-upgrade-password' --clear-cache --install-welcome-route
+          fi
 
           while IFS=$'\t' read -r package version; do
             composer require --no-interaction --no-update "${package}:${version}"

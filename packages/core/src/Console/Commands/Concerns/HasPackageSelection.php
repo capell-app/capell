@@ -124,6 +124,11 @@ trait HasPackageSelection
 
     private function shouldIncludeInstalledPackageRequirements(): bool
     {
+        // capell:install --force starts from an empty database, so installed requirements are installed again.
+        if ($this->getName() === 'capell:install') {
+            return $this->input->hasOption('force') && $this->input->getOption('force') === true;
+        }
+
         if (! $this->input->hasOption('fresh')) {
             return false;
         }

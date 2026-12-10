@@ -59,10 +59,8 @@ function progressScenarioOptions(): array
         '--no-interaction' => true,
         '--url' => 'https://progress.example.test',
         '--site-name' => 'Progress Site',
-        '--no-seed-default-data' => true,
-        '--no-frontend-build' => true,
         '--packages' => 'capell-app/core',
-        '--user' => $author->email,
+        '--admin-email' => $author->email,
     ];
 }
 

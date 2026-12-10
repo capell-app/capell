@@ -12,11 +12,11 @@ Capell ships agent skills with its packages, so an AI coding assistant working i
 
 ### Install the skills
 
-They install through [Laravel Boost](https://laravel.com/docs/boost). Run the installer with developer tooling enabled, or run Boost yourself:
+They install through [Laravel Boost](https://laravel.com/docs/boost). Add Boost and Capell Agent Bridge as development dependencies, then run Boost:
 
 ```bash
-php artisan capell:install --developer-tooling
-php artisan boost:install --skills
+composer require --dev laravel/boost capell-app/agent-bridge
+php artisan boost:install
 ```
 
 Boost lists the installed Capell packages in `boost.json` and copies each package's skills into your application's agent directory. Run `php artisan boost:update` after a package upgrade to refresh them.
