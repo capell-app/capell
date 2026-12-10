@@ -43,8 +43,8 @@ it('describes every capell:install option in its help so none is a bare flag', f
     expect($undescribed)->toBe([]);
 });
 
-it('warns in the --demo help that it sets up several sites and languages unless they are overridden', function (): void {
+it('says in the --demo help that the demo is one site and more sites or languages are opt-in', function (): void {
     $description = Artisan::all()['capell:install']->getDefinition()->getOption('demo')->getDescription();
 
-    expect($description)->toContain('three sites')->toContain('--sites')->toContain('--languages');
+    expect($description)->toContain('one site')->toContain('--sites')->toContain('--languages');
 });

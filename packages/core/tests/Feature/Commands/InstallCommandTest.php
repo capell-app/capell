@@ -3538,9 +3538,10 @@ it('installs only Core, Admin, Frontend and the default theme with --minimal and
     $build = bindInstallCommandFrontendBuild();
     $existing = createTestUser();
 
+    config()->set('app.url', 'https://hartley.test');
+
     artisanCommand('capell:install', ['--minimal' => true, '--user' => $existing->email])
         ->expectsQuestion('What is the site called?', 'Hartley Dental')
-        ->expectsQuestion("What is the site's address?", 'https://hartley.test')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->doesntExpectOutputToContain('What are you building?')
         ->doesntExpectOutputToContain('sample content')

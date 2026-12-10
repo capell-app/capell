@@ -256,6 +256,7 @@ return [
             'installed' => 'Installed',
             'site' => 'Site',
             'admin' => 'Sign in',
+            'sign_in_link_missing' => 'No sign-in link could be issued. Run php artisan capell:admin-login-link :email to get one',
             'sign_in_link_note' => 'The link works once. For a new one, run php artisan capell:admin-login-link :email',
             'home_page' => 'Home page',
             'checks' => 'Checks',
