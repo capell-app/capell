@@ -6,6 +6,7 @@ namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Contracts\UpgradeReporter;
 use Capell\Core\Contracts\UpgradeStepContract;
+use Capell\Core\Contracts\UpgradeTaskContract;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Data\UpgradePlanData;
 use Capell\Core\Data\UpgradeRunOptions;
@@ -22,6 +23,7 @@ use Illuminate\Support\Facades\File;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
+use Throwable;
 
 final class RunCapellUpgradeAction
 {
@@ -98,8 +100,15 @@ final class RunCapellUpgradeAction
             return Command::FAILURE;
         }
 
-        if (! $options->dryRun && ! $options->onlyMigrations && ! $options->onlySteps
-            && ! $this->runPerPackageUpgradeCommandsPhase($io)) {
+        $completeRun = ! $options->dryRun && ! $options->onlyMigrations && ! $options->onlySteps;
+
+        if ($completeRun && ! $this->runUpgradeTasksPhase($plan, $io)) {
+            $io->error('One or more upgrade tasks failed.');
+
+            return Command::FAILURE;
+        }
+
+        if ($completeRun && ! $this->runPerPackageUpgradeCommandsPhase($io)) {
             $io->error('One or more per-package upgrade commands failed.');
 
             return Command::FAILURE;
@@ -366,10 +375,52 @@ final class RunCapellUpgradeAction
         return true;
     }
 
+    private function runUpgradeTasksPhase(UpgradePlanData $plan, UpgradePipelineIo $io): bool
+    {
+        $started = false;
+
+        foreach (app()->tagged('capell.upgrade-tasks') as $task) {
+            if (! $task instanceof UpgradeTaskContract) {
+                continue;
+            }
+
+            if (! $started) {
+                $io->stage(UpgradeStage::UpgradeTasks, 'Upgrade tasks phase started.');
+                $io->line('<fg=blue;options=bold>Phase 3: Upgrade tasks</>');
+                $started = true;
+            }
+
+            $io->line(sprintf('  Running: %s', $task->label()));
+
+            try {
+                $passed = $task->run($plan->context);
+                $failure = '';
+            } catch (Throwable $throwable) {
+                $passed = false;
+                $failure = $throwable->getMessage();
+            }
+
+            if (! $passed) {
+                $io->error(trim(sprintf('  %s failed. %s', $task->label(), $failure)));
+                $io->newLine();
+
+                return false;
+            }
+
+            $io->line('    <fg=green>✓ Done</>');
+        }
+
+        if ($started) {
+            $io->newLine();
+        }
+
+        return true;
+    }
+
     private function runPerPackageUpgradeCommandsPhase(UpgradePipelineIo $io): bool
     {
         $io->stage(UpgradeStage::LegacyPackageCommands, 'Legacy per-package command phase started.');
-        $io->line('<fg=blue;options=bold>Phase 3: Per-package commands</>');
+        $io->line('<fg=blue;options=bold>Phase 4: Per-package commands</>');
 
         $passed = true;
 
@@ -416,7 +467,7 @@ final class RunCapellUpgradeAction
     private function recordVersions(UpgradePlanData $plan, bool $dryRun, UpgradePipelineIo $io): void
     {
         $io->stage(UpgradeStage::VersionLedger, 'Version ledger phase started.');
-        $io->line('<fg=blue;options=bold>Phase 4: Record versions</>');
+        $io->line('<fg=blue;options=bold>Phase 5: Record versions</>');
 
         $composerVersions = $plan->context->composerVersions;
 
@@ -456,7 +507,7 @@ final class RunCapellUpgradeAction
     private function skipVersionLedger(string $reason, UpgradePipelineIo $io): void
     {
         $io->stage(UpgradeStage::VersionLedger, 'Version ledger phase skipped.');
-        $io->line('<fg=blue;options=bold>Phase 4: Record versions</>');
+        $io->line('<fg=blue;options=bold>Phase 5: Record versions</>');
         $io->line(sprintf('  %s', $reason));
         $io->newLine();
     }
