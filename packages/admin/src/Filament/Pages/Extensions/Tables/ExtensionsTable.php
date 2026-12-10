@@ -63,10 +63,6 @@ class ExtensionsTable implements TableConfigurator
             ))
             ->defaultSortOptionLabel(__('capell-admin::filter.sort_latest_activity'))
             ->recordClasses('capell-extension-row-record')
-            ->contentGrid([
-                'md' => 2,
-                'xl' => 3,
-            ])
             ->columns(resolve(AdminZoneRegistry::class)->resolve(
                 AdminZone::ExtensionsDashboardTableColumns,
                 AdminZoneContextData::extensionsTable($livewire, AdminZone::ExtensionsDashboardTableColumns),
@@ -298,7 +294,7 @@ class ExtensionsTable implements TableConfigurator
 
     private static function activeTab(ExtensionTableDataSource $livewire): string
     {
-        return method_exists($livewire, 'activeExtensionTab') ? $livewire->activeExtensionTab() : 'all';
+        return method_exists($livewire, 'activeExtensionTab') ? $livewire->activeExtensionTab() : 'installed';
     }
 
     /**

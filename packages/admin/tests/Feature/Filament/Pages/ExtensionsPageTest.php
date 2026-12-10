@@ -299,21 +299,21 @@ it('keeps the Extensions sidebar item free of a count badge even when an extensi
     expect(ExtensionsPage::getNavigationBadge())->toBeNull()
         ->and(ExtensionsPage::getNavigationBadgeColor())->toBeNull();
 
-    // The page itself still flags the problem, through the Needs attention tile beside the three filter tiles.
+    // The page itself still flags the problem: Needs attention and Update available are the only counts.
     $stats = domXPath(Livewire::test(ExtensionStatsOverviewFilamentWidget::class)
         ->assertSuccessful()
         ->assertSee(__('capell-admin::generic.extension_operations_tab_needs_attention'))
         ->html());
 
-    expect($stats->query('//*[contains(concat(" ", normalize-space(@class), " "), " capell-extension-stat ")]'))->toHaveCount(4)
+    expect($stats->query('//*[contains(concat(" ", normalize-space(@class), " "), " capell-extension-stat ")]'))->toHaveCount(2)
         ->and(trim(domElement($stats, '//*[@data-extension-tile="updates"]')->textContent))->toContain('1');
 
-    // Two tiles a row on phones, all four side by side from medium screens.
+    // Two tiles a row on phones, side by side from medium screens.
     $grid = domElement($stats, '//*[contains(concat(" ", normalize-space(@class), " "), " fi-section-content " )]');
     preg_match_all('/(--cols-[a-z]+)\s*:\s*repeat\((\d+),\s*minmax\(0,\s*1fr\)\)/', domAttribute($grid, 'style'), $matches, PREG_SET_ORDER);
 
     expect(collect($matches)->mapWithKeys(fn (array $match): array => [$match[1] => (int) $match[2]])->all())
-        ->toMatchArray(['--cols-default' => 2, '--cols-md' => 4]);
+        ->toMatchArray(['--cols-default' => 2, '--cols-md' => 2]);
 });
 
 it('hides the extension health widget when there are no critical or warning alerts', function (): void {
@@ -444,8 +444,7 @@ it('preserves a disabled extension statistics widget when rendering the dashboar
     $editor = Livewire::test(ExtensionsPage::class)
         ->assertSuccessful()
         ->assertSee(__('capell-admin::generic.extensions_tab_installed'))
-        ->assertSee(__('capell-admin::generic.extensions_tab_uninstalled'))
-        ->assertSee(__('capell-admin::generic.extensions_tab_updates'));
+        ->assertSee(__('capell-admin::generic.extensions_tab_uninstalled'));
     $widgetName = Livewire::new(ExtensionStatsOverviewFilamentWidget::class)->getName();
 
     expect(domElements(domXPath($editor->html()), '//*[@*[name()="wire:name"] = "' . $widgetName . '"]'))->toBe([])
@@ -465,40 +464,42 @@ it('says everything is up to date when the Update available list is empty', func
         ->and($emptyHeading('installed'))->toBe(__('capell-admin::generic.no_extensions_available_heading'));
 });
 
-it('shows the tile counts the Extensions page passes in without listing the extensions again', function (): void {
+it('shows the update count the Extensions page passes in without listing the extensions again', function (): void {
     grantExtensionsPageAccess();
     $listing = bindFakeAction(ListExtensionManagementEntriesAction::class, []);
 
     $tiles = domXPath(Livewire::test(ExtensionStatsOverviewFilamentWidget::class, [
-        'activeTab' => 'installed',
+        'activeTab' => 'updates',
         'tileCounts' => ['installed' => 7, 'uninstalled' => 5, 'updates' => 3],
     ])->assertSuccessful()->html());
 
-    foreach (['installed' => '7', 'uninstalled' => '5', 'updates' => '3'] as $tab => $count) {
-        expect(trim(domElement($tiles, '//*[@data-extension-tile="' . $tab . '"]')->textContent))->toContain($count);
-    }
-
-    expect(domAttribute(domElement($tiles, '//*[@data-extension-tile="installed"]'), 'aria-current'))->toBe('true')
+    expect(trim(domElement($tiles, '//*[@data-extension-tile="updates"]')->textContent))->toContain('3')
+        ->and($tiles->query('//*[@data-extension-tile="installed"] | //*[@data-extension-tile="uninstalled"]'))->toHaveCount(0)
+        ->and(domAttribute(domElement($tiles, '//*[@data-extension-tile="updates"]'), 'aria-current'))->toBe('true')
         ->and($listing->called)->toBeFalse();
 });
 
-it('shows only the filter tiles, none selected, when nothing needs the owner to act', function (): void {
+it('shows no counts at all when nothing needs the owner to act', function (): void {
     grantExtensionsPageAccess();
+    bindFakeAction(ListExtensionManagementEntriesAction::class, []);
+
     $page = domXPath(Livewire::test(ExtensionStatsOverviewFilamentWidget::class)
         ->assertSuccessful()
         ->assertDontSee(__('capell-admin::generic.extension_operations_tab_needs_attention'))
         ->html());
 
-    expect($page->query('//*[contains(concat(" ", normalize-space(@class), " "), " capell-extension-stat ")]'))->toHaveCount(3)
-        ->and($page->query('//*[@aria-current="true"]'))->toHaveCount(0);
+    expect($page->query('//*[contains(concat(" ", normalize-space(@class), " "), " capell-extension-stat ")]'))->toHaveCount(0);
 });
 
-it('lays the extensions out as a card grid', function (): void {
+it('lists the extensions plainly, opening on the ones you added', function (): void {
     grantExtensionsPageAccess();
 
-    $table = Livewire::test(ExtensionsPage::class)->instance()->getTable();
+    $page = Livewire::test(ExtensionsPage::class)->instance();
+    $table = $page->getTable();
 
-    expect($table->getContentGrid())->toBe(['md' => 2, 'xl' => 3])
+    expect($table->getContentGrid())->toBeNull()
+        ->and($page->activeExtensionTab())->toBe('installed')
+        ->and(array_keys($page->getTabs()))->not->toContain('all')
         ->and($table->getPaginationPageOptions())->toBe([24, 48, 96, 'all']);
 });
 
@@ -809,20 +810,14 @@ it('filters extensions from the Installed, Available and Update available tiles,
     $tiles = domXPath(Livewire::withQueryParams(['tab' => 'updates'])->test(ExtensionStatsOverviewFilamentWidget::class)->assertSuccessful()->html());
     $tile = fn (string $tab): DOMElement => domElement($tiles, '//*[@data-extension-tile="' . $tab . '"]');
 
-    foreach (['installed', 'uninstalled', 'updates'] as $tab) {
-        expect(trim($tile($tab)->textContent))->toContain((string) count($listed($tab)));
-    }
-
-    expect(domAttribute($tile('installed'), 'href'))->toBe(ExtensionsPage::getUrl(['tab' => 'installed']))
-        ->and(domAttribute($tile('uninstalled'), 'href'))->toBe(ExtensionsPage::getUrl(['tab' => 'uninstalled']))
-        ->and(domAttribute($tile('uninstalled'), 'aria-current'))->toBe('')
+    expect(trim($tile('updates')->textContent))->toContain((string) count($listed('updates')))
+        ->and($tiles->query('//*[@data-extension-tile="installed"] | //*[@data-extension-tile="uninstalled"]'))->toHaveCount(0)
         ->and(domAttribute($tile('updates'), 'aria-current'))->toBe('true')
         ->and(trim($tile('updates')->textContent))->toContain(__('capell-admin::generic.extension_tiles.selected'))
         ->and(domAttribute($tile('updates'), 'href'))->toBe(ExtensionsPage::getUrl());
 
     Livewire::withQueryParams(['tab' => 'updates'])
         ->test(ExtensionsPage::class)
-        ->assertDontSee(__('capell-admin::generic.extensions_tab_uninstalled'))
         ->assertCanSeeTableRecords(['vendor/update-extension'])
         ->assertCanNotSeeTableRecords(['vendor/enabled-extension', 'vendor/disabled-extension', 'vendor/uninstalled-extension'])
         ->set('activeTab', 'installed')
