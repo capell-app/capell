@@ -25,11 +25,14 @@
             x-on:close-dropdown="if ($event.detail.id === 'admin-tools-dropdown') close();"
         >
             <x-slot name="trigger">
+                {{-- On a phone the account menu opens Tools by name. This button stays in the page, unseen and over the account icon, because the menu opens from it. --}}
                 <button
                     @class([
                         'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full',
+                        'max-sm:pointer-events-none max-sm:invisible max-sm:fixed max-sm:end-3 max-sm:top-2 max-sm:size-10',
                         'text-danger-600 ring-danger-500/70 dark:text-danger-400 ring-2' => $showsLockdown,
                     ])
+                    data-capell-tools-trigger
                     type="button"
                     title="{{ $showsLockdown ? __('capell-admin::button.disable_lockdown_tooltip') : __('capell-admin::button.site_tools') }}"
                     aria-label="{{ $showsLockdown ? __('capell-admin::button.disable_lockdown_tooltip') : __('capell-admin::button.site_tools') }}"
