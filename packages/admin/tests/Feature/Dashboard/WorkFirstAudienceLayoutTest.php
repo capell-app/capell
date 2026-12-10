@@ -37,7 +37,6 @@ use Spatie\Permission\PermissionRegistrar;
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     test()->actingAsAdmin();
     $site = Site::factory()->createOne();
     // Empty lists are left out, so give Recent changes a page and the reviewer one page waiting.
@@ -229,17 +228,9 @@ it('keeps Recent changes full width and the chart at its own height on the class
         ->and(Livewire::test(DashboardTrafficChart::class)->html())->not->toContain('max-height: 18rem')
         ->and(Livewire::test(DashboardTrafficChart::class, ['workFirstLayout' => true])->html())->toContain('max-height: 18rem');
 
-    // Widget data is worked out when it is read, so read the work-first values before switching layouts.
     $workFirst = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
     expect(audienceLayoutWidgetProperty($workFirst, DashboardRecentChangesTable::class, 'workFirstLayout'))->toBeTrue()
         ->and(audienceLayoutWidgetProperty($workFirst, DashboardTrafficChart::class, 'workFirstLayout'))->toBeTrue();
-
-    config()->set('capell-admin.dashboard.work_first.enabled', false);
-    $classic = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
-
-    expect(audienceLayoutWidgetProperty($classic, DashboardRecentChangesTable::class, 'pageFilters'))->not->toBeNull('Expected Recent changes on the classic dashboard')
-        ->and(audienceLayoutWidgetProperty($classic, DashboardRecentChangesTable::class, 'workFirstLayout'))->toBeNull()
-        ->and(audienceLayoutWidgetProperty($classic, DashboardTrafficChart::class, 'workFirstLayout'))->toBeNull();
 });
 
 /**

@@ -22,9 +22,9 @@ Prefer overview stats for small package counters. Use a standalone dashboard Fil
 
 ## Dashboard Composition
 
-While a site is being set up, the main dashboard holds only work: the **Get your
-site ready** checklist, recently updated pages and **Needs attention**. Filters,
-performance and package panels wait until there can be something to show. First run
+While a site is being set up, the main dashboard leads with the **Get your site
+ready** checklist above the person's own widgets; visit panels wait until there can
+be something to show. First run
 is per site: the checklist covers the first site the person can access that has a
 home page and has never gone live, or the site the work-first dashboard is scoped
 to. A site goes live the first time its home page is published and not hidden from
@@ -71,26 +71,21 @@ untouched is left. A site whose pages were created before setup kept its spec ca
 published by setup; the dashboard settles it once and says to publish its pages from the
 Pages list.
 
-The dashboard holds only setup work while no site the person can access is live. Once
-any accessible site is live, a second site still being set up gets the checklist above
-the normal dashboard, with the site named in its heading, instead of replacing it.
+Once any accessible site is live, a second site still being set up gets the checklist
+above the normal dashboard, with the site named in its heading.
 
-After that, the dashboard shows filters, a brief Needs attention summary and site
-performance. `Pulse` metrics precede the `Trends` and `Insights` panels, which sit
-side by side on desktop and stack on mobile. Visit panels appear only when the
-analytics source has counted a view or search in the selected period. Otherwise the performance section shows one sentence that
-matches the source: nothing recorded in this period yet, analytics could not be
-loaded, or no analytics provider is configured. Content `Activity` follows the
-performance section. The Filament account and information cards are not shown on
+After that, each person's dashboard starts with the widgets fixed for their role
+(see [the work-first dashboard](../../../docs/admin/dashboard-work-first-implementation.md#role-defaults)):
+their own drafts and recent changes, pages waiting for review and scheduled pages
+for people who may publish, and the site health strip for people who may open Site
+health. A widget a package registers on `DashboardEnum::Main` is off until a person
+picks it from **Add widget**; their choice is saved for them alone, and **Reset to
+default** clears it. The Filament account and information cards are not shown on
 the dashboard; signing out stays in the account menu.
 
-Register a compact overview panel with
-`CapellAdmin::registerDashboardPanel(DashboardRegionEnum::Trends, YourWidget::class, DashboardEnum::Main)`.
-Widgets without an explicit overview region remain available in **Reports →
-Dashboard tools**, rather than expanding the home page. Dashboard tools needs the
-`View:DashboardToolsPage` permission, which the admin role has by default and
-editors do not. **Explore analytics** opens the specialist analytics dashboard
-with the current filter context.
+Dashboard tools needs the `View:DashboardToolsPage` permission, which the admin
+role has by default and editors do not. The analytics dashboard shows the visit
+panels with their own site, language and period filters.
 
 ### Add a getting-started task
 
@@ -120,9 +115,8 @@ Needs attention checks up to three pages missing basic publishing requirements i
 the actor's accessible site scope. Its clear state is not a full health or readiness
 assessment; links lead to the existing specialist views for those checks.
 
-Visibility is evaluated before composition: empty regions are omitted and a lone
-lead panel fills the row. Configured Filament widgets retain their properties.
-The Reports menu reads the report registry and respects each page's access and
+Visibility is evaluated before composition: a list with nothing in it is left out.
+Configured Filament widgets retain their properties. The Reports menu reads the report registry and respects each page's access and
 navigation visibility checks; extensions do not need to add a separate menu link.
 
 ## Dashboard Buckets

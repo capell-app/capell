@@ -50,7 +50,6 @@ it('ranks scoped pages by meaningful growth and distinguishes genuinely new page
     expect(array_map(static fn (DashboardPageRankingItemData $item): string => $item->title, $results->items))->toBe(['New page', 'Rising']);
     $popular = $action->handle(test()->authenticatedUser(), $site->id, null, 30, false);
     expect(array_map(static fn (DashboardPageRankingItemData $item): string => $item->title, $popular->items))->toBe(['Rising', 'New page', 'Small change']);
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     Livewire::test(RisingPagesWidget::class, ['pageFilters' => ['site_id' => $site->id, 'date_range' => 'last_30_days']])
         ->assertSee('Rising')->assertSee('10 previously')->assertSee('+5 (50.0%)')->assertSee('New page')
         ->assertDontSee('Other site');
@@ -168,7 +167,6 @@ it('retains only the scoped last-successful ranking when a fetch fails', functio
     expect($stale->status)->toBe('stale')->and($stale->items[0]->title)->toBe('Cached page')
         ->and($stale->items[0]->current)->toBe(15)->and($stale->items[0]->editUrl)->toBeNull()
         ->and($stale->periodStart)->toBe('2026-09-28')->and($stale->periodEnd)->toBe('2026-10-28');
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     Livewire::test(RisingPagesWidget::class, ['pageFilters' => ['site_id' => $site->id, 'date_range' => 'last_30_days']])
         ->assertSee('2026-09-28')->assertSee('2026-10-27')->assertSee('UTC');
     expect($action->handle(test()->authenticatedUser(), $otherSite->id, null, 30, true)->status)->toBe('failed');

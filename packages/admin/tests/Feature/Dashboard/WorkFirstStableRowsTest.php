@@ -18,7 +18,6 @@ uses(CreatesAdminUser::class);
 
 it('offers new work before changing the displayed order', function (): void {
     test()->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $provider = new class implements DashboardWorkDataProvider
     {
         /** @var list<DashboardWorkItemData> */
@@ -49,7 +48,6 @@ it('offers new work before changing the displayed order', function (): void {
 
 it('offers new approvals before changing the displayed order', function (): void {
     test()->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $provider = new class implements DashboardApprovalsDataProvider
     {
         /** @var list<DashboardApprovalItemData> */
@@ -80,7 +78,6 @@ it('offers new approvals before changing the displayed order', function (): void
 
 it('reveals more work rows in the wider size without internal scrolling', function (): void {
     test()->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $provider = new class implements DashboardWorkDataProvider
     {
         #[Override]

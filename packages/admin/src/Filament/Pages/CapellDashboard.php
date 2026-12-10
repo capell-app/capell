@@ -17,10 +17,10 @@ use Capell\Admin\Data\Dashboard\DashboardAnalyticsSnapshotData;
 use Capell\Admin\Data\Dashboard\DashboardFilterStateData;
 use Capell\Admin\Data\Dashboard\DashboardScopePreferenceData;
 use Capell\Admin\Enums\AdminZone;
+use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Enums\DashboardDateRangeEnum;
 use Capell\Admin\Enums\DashboardEnum;
-use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Actions\Page\NewPageAction;
 use Capell\Admin\Filament\Components\Forms\SiteSelect;
@@ -58,6 +58,7 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
 use Capell\Core\Actions\FirstRun\SettleStrandedGuidedSetupAction;
@@ -66,14 +67,12 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Permissions\SiteAccess;
-use Closure;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard;
@@ -125,8 +124,6 @@ class CapellDashboard extends Dashboard
     /** @var list<string>|null */
     private ?array $layoutWidgetKeysCache = null;
 
-    private bool $deferWidgetLoading = false;
-
     /**
      * Restoring a hidden checklist comes first and ends in one redirect to the plain
      * dashboard address. A site nobody has set up yet then opens guided setup instead
@@ -176,31 +173,31 @@ class CapellDashboard extends Dashboard
 
     public function filtersForm(Schema $schema): Schema
     {
-        if ($this->workFirstEnabled()) {
+        if ($this->isHomeDashboard()) {
             $schema->columns(['default' => 1, 'md' => 3, 'xl' => 4]);
         }
 
         return $schema->components([
             // On the work-first dashboard the site comes from the header site switcher, as on every other screen.
-            ...($this->workFirstEnabled() ? [] : [SiteSelect::make('site_id')
+            ...($this->isHomeDashboard() ? [] : [SiteSelect::make('site_id')
                 ->label(__('capell-admin::form.site'))
                 ->default(null)
                 ->placeholder(__('capell-admin::dashboard.filter_all_sites'))
                 ->selectablePlaceholder()]),
             Select::make('language')
                 ->label(__('capell-admin::form.language'))
-                ->options(fn (): array => $this->workFirstEnabled() ? $this->workFirstLanguages() : Language::query()
+                ->options(fn (): array => $this->isHomeDashboard() ? $this->workFirstLanguages() : Language::query()
                     ->enabled()
                     ->orderByDesc('default')
                     ->orderBy('name')
                     ->pluck('name', 'code')
                     ->all())
-                ->visible(fn (): bool => ! $this->workFirstEnabled() || count($this->workFirstLanguages()) > 1)
+                ->visible(fn (): bool => ! $this->isHomeDashboard() || count($this->workFirstLanguages()) > 1)
                 ->default(null)
                 ->placeholder(__('capell-admin::dashboard.filter_all_languages'))
                 ->selectablePlaceholder(),
             // The work-first period sits beside the panels it changes (periodFilterForm).
-            ...($this->workFirstEnabled() ? [] : [$this->periodSelect()]),
+            ...($this->isHomeDashboard() ? [] : [$this->periodSelect()]),
         ]);
     }
 
@@ -220,7 +217,7 @@ class CapellDashboard extends Dashboard
     public function mountHasFilters(): void
     {
         $actor = auth()->user();
-        if ($this->workFirstEnabled() && $this->filters === null && $actor instanceof Model) {
+        if ($this->isHomeDashboard() && $this->filters === null && $actor instanceof Model) {
             $scope = resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor);
             if ($scope !== null) {
                 $this->filters = ['language' => $scope->language, 'date_range' => DashboardDateRangeEnum::Last30Days->value];
@@ -231,7 +228,7 @@ class CapellDashboard extends Dashboard
         $this->followHeaderSite();
 
         // The top bar no longer holds the period, so its own form supplies the default.
-        if ($this->workFirstEnabled()) {
+        if ($this->isHomeDashboard()) {
             $filters = is_array($this->filters) ? $this->filters : [];
             $filters['date_range'] ??= $this->defaultDashboardPeriod();
             $this->filters = $filters;
@@ -244,7 +241,7 @@ class CapellDashboard extends Dashboard
         $this->layoutWidgetKeysCache = null;
         $this->cacheSchema('content', null);
         $actor = auth()->user();
-        if ($this->workFirstEnabled() && $actor instanceof Model && is_array($this->filters)) {
+        if ($this->isHomeDashboard() && $actor instanceof Model && is_array($this->filters)) {
             $language = $this->filters['language'] ?? null;
             if (is_string($language) && ! array_key_exists($language, $this->workFirstLanguages())) {
                 $this->filters['language'] = null;
@@ -263,7 +260,7 @@ class CapellDashboard extends Dashboard
         $this->dispatch(
             'dashboardFilterChanged',
             period: $state->period->value,
-            siteId: $this->workFirstEnabled() ? $this->workFirstSiteFilter() : $state->siteId,
+            siteId: $this->isHomeDashboard() ? $this->workFirstSiteFilter() : $state->siteId,
             language: $state->language,
             refresh: $state->refresh,
         );
@@ -298,124 +295,7 @@ class CapellDashboard extends Dashboard
             ]);
         }
 
-        if ($this->workFirstEnabled()) {
-            return $this->workFirstContent($schema, $widgets);
-        }
-
-        if ($this->isFirstRun()) {
-            return $schema->components($this->firstRunRegions($widgets));
-        }
-
-        $components = [];
-        // A person with a live site and a second site still being set up keeps the full dashboard, led by the list.
-        $checklist = $this->getWidgetsSchemaComponents(in_array(FirstRunChecklistFilamentWidget::class, array_map($this->normalizeWidgetClass(...), $widgets), true) ? [FirstRunChecklistFilamentWidget::class] : []);
-        if ($checklist !== []) {
-            $components[] = Grid::make(1)->schema($checklist)->columnSpanFull();
-        }
-
-        array_push($components, ...$this->statusComponents(), ...$this->filtersContent());
-        $components[] = $this->getWidgetsContentComponent();
-
-        return $schema->components($components);
-    }
-
-    #[Override]
-    public function getWidgetsContentComponent(): Grid
-    {
-        $widgets = array_values(array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget)::canView()
-            && ! $this->isWelcomeWidget($widget)
-            && ! in_array($this->normalizeWidgetClass($widget), [NeedsAttentionFilamentWidget::class, FirstRunChecklistFilamentWidget::class, DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class], true)
-            && (! $this->isAnalyticsWidget($widget) || (! $this->isFirstRun() && $this->analyticsReportsData()))));
-        $regions = [];
-
-        // Under the status tiles, what needs someone leads (the getting-started list beside Needs attention), then the
-        // audience chart, then recent activity.
-        $setupClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Setup);
-        // Needs attention sits in the same row and takes its place from the saved or default widget order.
-        $work = $this->getWidgetsSchemaComponents(array_values(array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === NeedsAttentionFilamentWidget::class
-            || (in_array($widget, $widgets, true) && in_array($this->normalizeWidgetClass($widget), $setupClasses, true)))));
-        if ($work !== []) {
-            $regions[] = Grid::make(['default' => 1, 'lg' => min(2, count($work))])
-                ->schema(array_map(fn (Component|Action|ActionGroup $component): Grid => Grid::make(1)
-                    ->schema([$component])->columnSpan(1), $work))
-                ->columnSpanFull();
-        }
-
-        foreach ([DashboardRegionEnum::Pulse, DashboardRegionEnum::Trends, DashboardRegionEnum::Insights] as $region) {
-            $classes = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), $region);
-            $byRegion[$region->value] = array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $classes, true)));
-        }
-
-        $performance = [];
-        if ($byRegion[DashboardRegionEnum::Pulse->value] !== []) {
-            $performance[] = Grid::make($this->getColumns())
-                ->schema($this->getWidgetsSchemaComponents($byRegion[DashboardRegionEnum::Pulse->value]))
-                ->columnSpanFull();
-        }
-
-        $lead = [...$byRegion[DashboardRegionEnum::Trends->value], ...$byRegion[DashboardRegionEnum::Insights->value]];
-        if ($lead !== []) {
-            $performance[] = Grid::make(['default' => 1, 'lg' => min(2, count($lead))])
-                ->schema(array_map(fn (Component|Action|ActionGroup $component): Grid => Grid::make(1)
-                    ->schema([$component])->columnSpan(1), $this->getWidgetsSchemaComponents($lead)))
-                ->columnSpanFull();
-        }
-
-        $analyticsNotice = $performance === [] && ! $this->isFirstRun() && $this->hasViewableAnalyticsWidget()
-            ? $this->analyticsNotice()
-            : null;
-        if ($analyticsNotice !== null) {
-            $performance[] = Text::make($analyticsNotice);
-        }
-
-        if ($performance !== []) {
-            $regions[] = Section::make(__('capell-admin::dashboard.performance_heading'))
-                ->description(__('capell-admin::dashboard.performance_description'))
-                ->headerActions(AnalyticsDashboard::canAccess() ? [Action::make('exploreAnalytics')
-                    ->label(__('capell-admin::dashboard.explore_analytics'))
-                    ->url(fn (): string => AnalyticsDashboard::getUrl(['filters' => $this->filters ?? []]))] : [])
-                ->collapsible()
-                ->persistCollapsed()
-                ->id('dashboard-performance')
-                ->schema($performance)->columnSpanFull();
-        }
-
-        $activityClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Activity);
-        $activity = array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $activityClasses, true)
-            && $this->normalizeWidgetClass($widget) !== AnalyticsRecentActivityFilamentWidget::class));
-        if ($activity !== []) {
-            $regions[] = Grid::make($this->getColumns())->schema($this->getWidgetsSchemaComponents($activity))->columnSpanFull();
-        }
-
-        // Page counts are reference figures, so they follow the panels that ask for something.
-        $overviewClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Overview);
-        $overview = $this->getWidgetsSchemaComponents(array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $overviewClasses, true))));
-        if ($overview !== []) {
-            $regions[] = Grid::make($this->getColumns())->schema($overview)->columnSpanFull();
-        }
-
-        $additionalClasses = CapellAdmin::getDashboardFilamentWidgetsByRegion($this->dashboardEnum(), DashboardRegionEnum::Additional);
-        $additional = array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $additionalClasses, true)));
-        if ($additional !== []) {
-            $regions[] = Section::make(__('capell-admin::dashboard.region_additional'))
-                ->description(__('capell-admin::dashboard.additional_description'))
-                ->collapsible()
-                ->collapsed()
-                ->persistCollapsed()
-                ->id('dashboard-more-panels')
-                ->schema([
-                    Grid::make($this->getColumns())->schema($this->withDeferredWidgetLoading(fn (): array => $this->getWidgetsSchemaComponents($additional)))->columnSpanFull(),
-                ])
-                ->columnSpanFull();
-        }
-
-        if ($regions === []) {
-            $regions[] = Section::make(__('capell-admin::dashboard.empty_heading'))
-                ->schema([Text::make(__('capell-admin::dashboard.overview_empty_description'))])
-                ->columnSpanFull();
-        }
-
-        return Grid::make(1)->schema($regions)->columnSpanFull();
+        return $this->workFirstContent($schema, $widgets);
     }
 
     /**
@@ -449,9 +329,9 @@ class CapellDashboard extends Dashboard
                         ] : $widget::getDefaultProperties()),
                         ...$this->widgetLoadingProperties($widget),
                         ...(property_exists($widgetClass, 'pageFilters') ? ['pageFilters' => $this->filters] : []),
-                        ...($this->workFirstEnabled() && property_exists($widgetClass, 'dashboardSize') ? ['dashboardSize' => $this->dashboardWidgetOptions()['sizes'][$widgetClass] ?? 'standard'] : []),
-                        ...($this->workFirstEnabled() && property_exists($widgetClass, 'attentionVisible') ? ['attentionVisible' => $this->isWorkFirstAttentionVisible()] : []),
-                        ...($this->workFirstEnabled() && property_exists($widgetClass, 'workFirstLayout') ? ['workFirstLayout' => true] : []),
+                        ...($this->isHomeDashboard() && property_exists($widgetClass, 'dashboardSize') ? ['dashboardSize' => $this->dashboardWidgetOptions()['sizes'][$widgetClass] ?? 'standard'] : []),
+                        ...($this->isHomeDashboard() && property_exists($widgetClass, 'attentionVisible') ? ['attentionVisible' => $this->isWorkFirstAttentionVisible()] : []),
+                        ...($this->isHomeDashboard() && property_exists($widgetClass, 'workFirstLayout') ? ['workFirstLayout' => true] : []),
                     ],
                 )->key(sprintf('%s-%d%s', $widgetClass, $widgetKey, property_exists($widgetClass, 'pageFilters') ? '-' . hash('xxh128', json_encode($this->filters, JSON_THROW_ON_ERROR)) : ''))->liberatedFromContainerGrid();
             })
@@ -472,52 +352,15 @@ class CapellDashboard extends Dashboard
 
         // The account and framework cards repeat the user menu and add nothing for editors.
         return array_values(array_filter($this->configuredDashboardFilamentWidgets(array_values(array_unique([
-            ...($this->workFirstEnabled() ? [...$this->defaultWorkFirstWidgets(), UrgentSummaryWidget::class, PersonalDraftsWidget::class, ApprovalsWidget::class, AttentionWidget::class, PageViewsWidget::class, PopularPagesWidget::class, RisingPagesWidget::class, TeamActivityWidget::class, PublishingHealthWidget::class, ContentStatusWidget::class, RecentlyUpdatedWidget::class] : []),
-            // While a site is being set up the standard dashboard leads with recent updates too.
-            ...(! $this->workFirstEnabled() && $this->isFirstRun() ? [RecentlyUpdatedWidget::class] : []),
+            ...($this->isHomeDashboard() ? [...$this->defaultWorkFirstWidgets(), UrgentSummaryWidget::class, PersonalDraftsWidget::class, ApprovalsWidget::class, AttentionWidget::class, PageViewsWidget::class, PopularPagesWidget::class, RisingPagesWidget::class, TeamActivityWidget::class, PublishingHealthWidget::class, ContentStatusWidget::class, RecentlyUpdatedWidget::class] : []),
             ...CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main),
-            ...($this->workFirstEnabled() ? [] : CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::MarketingStudio)),
+            ...($this->isHomeDashboard() ? [] : CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::MarketingStudio)),
         ], SORT_REGULAR))), fn (string|WidgetConfiguration $widget): bool => ! $this->isWelcomeWidget($widget)));
     }
 
     protected function isFirstRun(): bool
     {
         return $this->dashboardEnum() === DashboardEnum::Main && FirstRunChecklistFilamentWidget::replacesDashboard();
-    }
-
-    /**
-     * Until the site is public the dashboard holds only work: the getting-started
-     * list, recently updated pages and what needs attention. Analytics and
-     * package panels wait until there can be something to show.
-     *
-     * @param  array<class-string<Widget>|WidgetConfiguration>  $widgets
-     * @return list<Component>
-     */
-    protected function firstRunRegions(array $widgets): array
-    {
-        $present = array_map($this->normalizeWidgetClass(...), $widgets);
-        $regions = [];
-
-        $pulse = $this->getWidgetsSchemaComponents(in_array(FirstRunChecklistFilamentWidget::class, $present, true) ? [FirstRunChecklistFilamentWidget::class] : []);
-        if ($pulse !== []) {
-            $regions[] = Grid::make(1)->schema($pulse)->columnSpanFull();
-        }
-
-        $work = [
-            ...$this->getWidgetsSchemaComponents(in_array(RecentlyUpdatedWidget::class, $present, true) ? [RecentlyUpdatedWidget::class] : [], ['dashboardSize' => 'wide']),
-            ...$this->getWidgetsSchemaComponents(in_array(NeedsAttentionFilamentWidget::class, $present, true) ? [NeedsAttentionFilamentWidget::class] : []),
-        ];
-        if ($work !== []) {
-            $regions[] = Grid::make($this->getColumns())->schema($work)->columnSpanFull();
-        }
-
-        if ($regions === []) {
-            $regions[] = Section::make(__('capell-admin::dashboard.empty_heading'))
-                ->schema([Text::make(__('capell-admin::dashboard.empty_description'))])
-                ->columnSpanFull();
-        }
-
-        return $regions;
     }
 
     /**
@@ -558,24 +401,6 @@ class CapellDashboard extends Dashboard
             ->analyticsSnapshot($actor, $filters->period->value, $filters->siteId, $filters->language);
     }
 
-    protected function hasViewableAnalyticsWidget(): bool
-    {
-        return array_any($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->isAnalyticsWidget($widget)
-            && $this->normalizeWidgetClass($widget) !== AnalyticsRecentActivityFilamentWidget::class
-            && $this->normalizeWidgetClass($widget)::canView());
-    }
-
-    /** @param class-string<Widget>|WidgetConfiguration $widget */
-    protected function isAnalyticsWidget(string|WidgetConfiguration $widget): bool
-    {
-        return in_array($this->normalizeWidgetClass($widget), [
-            AnalyticsOverviewFilamentWidget::class,
-            AnalyticsTrendFilamentWidget::class,
-            AnalyticsInsightsFilamentWidget::class,
-            AnalyticsRecentActivityFilamentWidget::class,
-        ], true);
-    }
-
     /** @param class-string<Widget>|WidgetConfiguration $widget */
     protected function isWorkFirstAnalyticsWidget(string|WidgetConfiguration $widget): bool
     {
@@ -596,7 +421,7 @@ class CapellDashboard extends Dashboard
 
     protected function periodFilterLabel(): string
     {
-        return (string) ($this->workFirstEnabled() ? __('capell-admin::dashboard.work_first_analytics_period') : __('capell-admin::dashboard.performance_period'));
+        return (string) ($this->isHomeDashboard() ? __('capell-admin::dashboard.work_first_analytics_period') : __('capell-admin::dashboard.performance_period'));
     }
 
     /**
@@ -609,7 +434,7 @@ class CapellDashboard extends Dashboard
 
         return array_values(array_filter([
             $this->upgradeAction(),
-            $this->workFirstEnabled() && $this->dashboardEnum() === DashboardEnum::Main ? $this->newPageAction() : null,
+            $this->isHomeDashboard() && $this->dashboardEnum() === DashboardEnum::Main ? $this->newPageAction() : null,
             $overflow === [] ? null : ActionGroup::make($overflow)
                 ->label(__('capell-admin::list_kit.more_actions'))
                 ->icon(Heroicon::OutlinedEllipsisVertical)
@@ -638,33 +463,16 @@ class CapellDashboard extends Dashboard
         )) : [];
 
         return array_values(array_filter([
-            $this->workFirstEnabled() && $this->dashboardEnum() === DashboardEnum::Main ? ActionGroup::make([$this->editWorkFirstLayoutAction()])->dropdown(false) : null,
+            $this->isHomeDashboard() && $this->dashboardEnum() === DashboardEnum::Main ? ActionGroup::make([$this->addWidgetAction(), $this->editWorkFirstLayoutAction(), $this->resetDashboardAction()])->dropdown(false) : null,
             $this->reportsAction()?->dropdown(false),
             $contributed === [] ? null : ActionGroup::make($contributed)->dropdown(false),
         ]));
     }
 
     /**
-     * @param  Closure(): array<Component | Action | ActionGroup>  $build
-     * @return array<Component | Action | ActionGroup>
-     */
-    private function withDeferredWidgetLoading(Closure $build): array
-    {
-        $previous = $this->deferWidgetLoading;
-        $this->deferWidgetLoading = true;
-
-        try {
-            return $build();
-        } finally {
-            $this->deferWidgetLoading = $previous;
-        }
-    }
-
-    /**
      * Filament widgets lazy-load when they scroll into view, which never fires for a widget whose
      * placeholder is empty or already off-screen, leaving a blank bordered box. Panels the visitor
-     * can see load as soon as the page does; only widgets inside a collapsed section wait to be
-     * revealed.
+     * can see load as soon as the page does.
      *
      * @param  class-string<Widget>|WidgetConfiguration  $widget
      * @return array<string, mixed>
@@ -673,7 +481,7 @@ class CapellDashboard extends Dashboard
     {
         $widgetClass = $this->normalizeWidgetClass($widget);
 
-        if ($this->deferWidgetLoading || ! $widgetClass::isLazy()) {
+        if (! $widgetClass::isLazy()) {
             return [];
         }
 
@@ -686,7 +494,9 @@ class CapellDashboard extends Dashboard
     private function workFirstContent(Schema $schema, array $widgets): Schema
     {
         if ($this->isFirstRun()) {
-            $work = array_values(array_filter($this->workFirstOrderedWidgets($widgets), fn (string|WidgetConfiguration $widget): bool => ! $this->isWorkFirstAnalyticsWidget($widget)));
+            // The status strip and headline figures wait until the site is live, as the visit panels do.
+            $work = array_values(array_filter($this->workFirstOrderedWidgets($widgets), fn (string|WidgetConfiguration $widget): bool => ! $this->isWorkFirstAnalyticsWidget($widget)
+                && ! in_array($this->normalizeWidgetClass($widget), [DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class], true)));
 
             return $schema->components([
                 Grid::make(1)->schema($this->getWidgetsSchemaComponents([FirstRunChecklistFilamentWidget::class]))->columnSpanFull(),
@@ -698,7 +508,7 @@ class CapellDashboard extends Dashboard
         $ordered = $this->workFirstOrderedWidgets($widgets);
         $actor = auth()->user();
         $state = DashboardFilterStateData::fromFilters(is_array($this->filters) ? $this->filters : []);
-        $siteId = $this->workFirstEnabled() ? $this->workFirstSiteFilter() : $state->siteId;
+        $siteId = $this->isHomeDashboard() ? $this->workFirstSiteFilter() : $state->siteId;
         // Your drafts, waiting reviews, scheduled pages and recent edits, in the person's order. A list with
         // nothing in it is left out, so the dashboard holds only what has something to act on.
         $work = array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), self::WORK_LISTS, true)
@@ -744,7 +554,7 @@ class CapellDashboard extends Dashboard
             ...($audience === [] && (! $readsSite || ! $this->workFirstShowsPerformance()) ? [] : [
                 Section::make(__('capell-admin::dashboard.audience_heading'))
                     ->contained(false)
-                    ->afterHeader($this->workFirstEnabled() ? [EmbeddedSchema::make('periodFilterForm')] : [])
+                    ->afterHeader($this->isHomeDashboard() ? [EmbeddedSchema::make('periodFilterForm')] : [])
                     ->schema($audience === []
                         ? [Text::make($snapshot?->isAvailable() === true && ! $snapshot->collecting ? (string) __('capell-admin::dashboard.work_first_analytics_disconnected') : $this->analyticsNotice())->color('gray')]
                         : [Grid::make(count($audience) > 1 ? $this->getColumns() : 1)->schema($this->getWidgetsSchemaComponents($audience))])
@@ -754,8 +564,8 @@ class CapellDashboard extends Dashboard
     }
 
     /**
-     * The status strip and KPI row lead the dashboard on both layouts, once the site is past first run,
-     * so whether anything needs someone is the first thing read under the filters.
+     * The status strip and KPI row lead the dashboard when they are in the person's layout, once the site is
+     * past first run, so whether anything needs someone is the first thing read under the filters.
      *
      * @return list<Component>
      */
@@ -765,7 +575,7 @@ class CapellDashboard extends Dashboard
             return [];
         }
 
-        $registered = array_map($this->normalizeWidgetClass(...), $this->getWidgets());
+        $registered = array_map($this->normalizeWidgetClass(...), $this->workFirstOrderedWidgets($this->getWidgets()));
         $status = array_values(array_filter(
             [DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class],
             static fn (string $class): bool => in_array($class, $registered, true) && $class::canView(),
@@ -783,8 +593,8 @@ class CapellDashboard extends Dashboard
             ->label($this->periodFilterLabel())
             ->visible(fn (): bool => ! $this->isFirstRun())
             // Beside the Audience heading, the select is read as that section's period, so its label is for screen readers only.
-            ->hiddenLabel(fn (): bool => $this->workFirstEnabled())
-            ->options(fn (): array => $this->workFirstEnabled() ? [
+            ->hiddenLabel(fn (): bool => $this->isHomeDashboard())
+            ->options(fn (): array => $this->isHomeDashboard() ? [
                 DashboardDateRangeEnum::Today->value => __('capell-admin::dashboard.work_first_period_1'),
                 DashboardDateRangeEnum::ThisWeek->value => __('capell-admin::dashboard.work_first_period_7'),
                 DashboardDateRangeEnum::Last30Days->value => __('capell-admin::dashboard.work_first_period_30'),
@@ -803,7 +613,7 @@ class CapellDashboard extends Dashboard
      */
     private function filtersContent(): array
     {
-        if ($this->workFirstEnabled() && count($this->workFirstLanguages()) <= 1) {
+        if ($this->isHomeDashboard() && count($this->workFirstLanguages()) <= 1) {
             return [];
         }
 
@@ -866,7 +676,7 @@ class CapellDashboard extends Dashboard
      */
     private function followHeaderSite(): void
     {
-        if (! $this->workFirstEnabled()) {
+        if (! $this->isHomeDashboard()) {
             return;
         }
 
@@ -914,18 +724,18 @@ class CapellDashboard extends Dashboard
 
         $remaining = array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => ! in_array($this->normalizeWidgetClass($widget), $priority, true)));
         $hidden = $this->dashboardWidgetOptions()['hidden'];
-        $ordered = array_values(array_filter([...$leading, ...$remaining], fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === UrgentSummaryWidget::class || ! in_array($this->normalizeWidgetClass($widget), $hidden, true)));
+        $ordered = array_values(array_filter([...$leading, ...$remaining], fn (string|WidgetConfiguration $widget): bool => ! in_array($this->normalizeWidgetClass($widget), $hidden, true)));
         $actor = auth()->user();
         $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
         if ($saved === null) {
             $ordered = array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $this->defaultWorkFirstWidgets(), true)));
         } else {
-            $ordered = array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) === UrgentSummaryWidget::class || in_array($this->normalizeWidgetClass($widget), $saved, true)));
+            $ordered = array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $saved, true)));
             $positions = array_flip($saved);
             $indexed = [];
             foreach ($ordered as $index => $widget) {
                 $class = $this->normalizeWidgetClass($widget);
-                $indexed[] = ['widget' => $widget, 'position' => $class === UrgentSummaryWidget::class ? -1 : ($positions[$class] ?? count($saved) + $index)];
+                $indexed[] = ['widget' => $widget, 'position' => $positions[$class] ?? count($saved) + $index];
             }
 
             usort($indexed, static fn (array $left, array $right): int => $left['position'] <=> $right['position']);
@@ -944,12 +754,8 @@ class CapellDashboard extends Dashboard
             ->modalHeading(__('capell-admin::dashboard.work_first_edit_layout'))
             ->modalSubmitActionLabel(__('capell-admin::button.save'))
             ->schema([
-                Toggle::make('restore_defaults')
-                    ->label(__('capell-admin::dashboard.work_first_reset_layout'))
-                    ->helperText(__('capell-admin::dashboard.work_first_reset_help'))
-                    ->live(),
                 ...array_map(fn (string $group): Section => Section::make($this->dashboardWidgetGroupLabel($group))
-                    ->visible(fn (Get $get): bool => ! $get('restore_defaults') && $this->groupWidgetKeys($group) !== [])
+                    ->visible(fn (): bool => $this->groupWidgetKeys($group) !== [])
                     ->schema([
                         CheckboxList::make('selected_' . $group)
                             ->hiddenLabel()
@@ -959,7 +765,6 @@ class CapellDashboard extends Dashboard
                 Repeater::make('widgets')
                     ->label(__('capell-admin::dashboard.work_first_widget_order'))
                     ->helperText(__('capell-admin::dashboard.work_first_order_help'))
-                    ->visible(fn (Get $get): bool => ! $get('restore_defaults'))
                     ->schema([
                         Hidden::make('key'),
                         TextEntry::make('name')->hiddenLabel()->state(fn (Get $get): string => $this->dashboardWidgetLabel((string) $get('key'))),
@@ -975,14 +780,7 @@ class CapellDashboard extends Dashboard
             ->fillForm(fn (): array => $this->layoutFormData())
             ->action(function (array $data): void {
                 $actor = auth()->user();
-                if (! $this->workFirstEnabled() || ! $actor instanceof Model) {
-                    return;
-                }
-
-                if (($data['restore_defaults'] ?? false) === true) {
-                    resolve(AdminWorkspacePreferenceStore::class)->resetDashboardLayout($actor, $this->allSitesSelected());
-                    $this->redirect(static::getUrl(parameters: ['filters' => $this->filters]));
-
+                if (! $this->isHomeDashboard() || ! $actor instanceof Model) {
                     return;
                 }
 
@@ -1033,6 +831,98 @@ class CapellDashboard extends Dashboard
             });
     }
 
+    /**
+     * Adds widgets the person does not have yet, package widgets included, to the end of their dashboard. The
+     * choice is saved for them alone and for the site scope they are looking at.
+     */
+    private function addWidgetAction(): Action
+    {
+        return Action::make('addDashboardWidget')
+            ->label(__('capell-admin::dashboard.add_widget'))
+            ->icon(Heroicon::OutlinedPlus)
+            ->modalHeading(__('capell-admin::dashboard.add_widget'))
+            ->modalSubmitActionLabel(__('capell-admin::dashboard.add_widget_submit'))
+            ->visible(fn (): bool => $this->addableWidgetKeys() !== [])
+            ->schema([
+                CheckboxList::make('widgets')
+                    ->hiddenLabel()
+                    ->allowHtml()
+                    ->required()
+                    ->options(fn (): array => array_combine(
+                        $this->addableWidgetKeys(),
+                        array_map(fn (string $key): string => $this->dashboardWidgetPreview($key, false)->toHtml(), $this->addableWidgetKeys()),
+                    )),
+            ])
+            ->action(function (array $data): void {
+                $actor = auth()->user();
+                $chosen = is_array($data['widgets'] ?? null) ? array_values(array_intersect($this->addableWidgetKeys(), $data['widgets'])) : [];
+                if (! $actor instanceof Model || $chosen === []) {
+                    return;
+                }
+
+                $store = resolve(AdminWorkspacePreferenceStore::class);
+                $allSites = $this->allSitesSelected();
+                $options = $store->dashboardOptions($actor, $allSites);
+                $layout = $store->dashboardLayout($actor, $allSites) ?? $this->defaultWorkFirstWidgets();
+
+                $store->saveDashboardPreferences(
+                    $actor,
+                    $allSites,
+                    [...array_values(array_diff($layout, $chosen)), ...$chosen],
+                    array_values(array_diff($options['hidden'], $chosen)),
+                    $options['sizes'],
+                );
+                $this->redirect(static::getUrl(parameters: ['filters' => $this->filters]));
+            });
+    }
+
+    /** Puts back the widgets the person's role starts with, dropping everything they added, hid or resized. */
+    private function resetDashboardAction(): Action
+    {
+        return Action::make('resetDashboard')
+            ->label(__('capell-admin::dashboard.reset_to_default'))
+            ->icon(Heroicon::OutlinedArrowUturnLeft)
+            ->requiresConfirmation()
+            ->modalHeading(__('capell-admin::dashboard.reset_to_default'))
+            ->modalDescription(__('capell-admin::dashboard.reset_to_default_description'))
+            ->modalSubmitActionLabel(__('capell-admin::dashboard.reset_to_default'))
+            ->visible(fn (): bool => $this->hasPersonalLayout())
+            ->action(function (): void {
+                $actor = auth()->user();
+                if (! $actor instanceof Model) {
+                    return;
+                }
+
+                resolve(AdminWorkspacePreferenceStore::class)->resetDashboardLayout($actor, $this->allSitesSelected());
+                $this->redirect(static::getUrl(parameters: ['filters' => $this->filters]));
+            });
+    }
+
+    private function hasPersonalLayout(): bool
+    {
+        $actor = auth()->user();
+        if (! $actor instanceof Model) {
+            return false;
+        }
+
+        $store = resolve(AdminWorkspacePreferenceStore::class);
+
+        return $store->dashboardLayout($actor, $this->allSitesSelected()) !== null
+            || $store->dashboardOptions($actor, $this->allSitesSelected()) !== ['hidden' => [], 'sizes' => []];
+    }
+
+    /**
+     * Widgets the person may see that are not on their dashboard now.
+     *
+     * @return list<string>
+     */
+    private function addableWidgetKeys(): array
+    {
+        $visible = array_column(array_filter($this->layoutFormState(), static fn (array $item): bool => $item['visible']), 'key');
+
+        return array_values(array_diff($this->layoutWidgetKeys(), $visible));
+    }
+
     /** @return list<string> */
     private function layoutWidgetKeys(): array
     {
@@ -1042,7 +932,7 @@ class CapellDashboard extends Dashboard
 
         $keys = array_values(array_map(
             $this->normalizeWidgetClass(...),
-            array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => ! in_array($this->normalizeWidgetClass($widget), [UrgentSummaryWidget::class, DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class], true) && $this->normalizeWidgetClass($widget)::canView()),
+            array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) !== FirstRunChecklistFilamentWidget::class && $this->normalizeWidgetClass($widget)::canView()),
         ));
         $actor = auth()->user();
         $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
@@ -1078,7 +968,7 @@ class CapellDashboard extends Dashboard
     private function layoutFormData(): array
     {
         $items = $this->layoutFormState();
-        $data = ['restore_defaults' => false, 'widgets' => $items];
+        $data = ['widgets' => $items];
         foreach (['work', 'content', 'performance', 'system', 'extensions'] as $group) {
             $data['selected_' . $group] = array_values(array_map(
                 static fn (array $item): string => $item['key'],
@@ -1119,7 +1009,9 @@ class CapellDashboard extends Dashboard
         }
 
         return match ($key) {
-            PersonalDraftsWidget::class, ApprovalsWidget::class, PublishingHealthWidget::class, TeamActivityWidget::class, DashboardScheduledPublishingTable::class, DashboardApprovalsTable::class => 'work',
+            DashboardAlertsFilamentWidget::class => 'system',
+            DashboardKpisFilamentWidget::class => 'performance',
+            UrgentSummaryWidget::class, PersonalDraftsWidget::class, ApprovalsWidget::class, PublishingHealthWidget::class, TeamActivityWidget::class, DashboardScheduledPublishingTable::class, DashboardApprovalsTable::class => 'work',
             PageViewsWidget::class, PopularPagesWidget::class, RisingPagesWidget::class => 'performance',
             AttentionWidget::class => 'system',
             ContentStatusWidget::class, RecentlyUpdatedWidget::class, DashboardRecentChangesTable::class => 'content',
@@ -1139,7 +1031,7 @@ class CapellDashboard extends Dashboard
     private function workFirstClassEnabled(string $widgetClass): bool
     {
         $switches = config('capell-admin.dashboard.work_first.widgets', []);
-        if (! $this->workFirstEnabled()) {
+        if (! $this->isHomeDashboard()) {
             return true;
         }
 
@@ -1159,7 +1051,7 @@ class CapellDashboard extends Dashboard
         $actor = auth()->user();
         $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
 
-        return $saved === null || in_array(AttentionWidget::class, $saved, true);
+        return in_array(AttentionWidget::class, $saved ?? $this->defaultWorkFirstWidgets(), true);
     }
 
     private function supportsDashboardSize(mixed $key): bool
@@ -1175,6 +1067,8 @@ class CapellDashboard extends Dashboard
         }
 
         return match ($key) {
+            DashboardAlertsFilamentWidget::class => (string) __('capell-admin::dashboard.alerts.heading'),
+            DashboardKpisFilamentWidget::class => (string) __('capell-admin::dashboard.kpis.heading'),
             DashboardScheduledPublishingTable::class => (string) __('capell-admin::dashboard.scheduled_publishing'),
             DashboardApprovalsTable::class => (string) __('capell-admin::dashboard.approval_queue'),
             DashboardRecentChangesTable::class => (string) __('capell-admin::dashboard.recent_changes'),
@@ -1283,28 +1177,33 @@ class CapellDashboard extends Dashboard
         return $this->workFirstSiteFilter() === null;
     }
 
-    /** @return list<class-string<Widget>> */
+    /**
+     * The widgets a person starts with, fixed by what they may do: everyone has their own drafts and recent
+     * edits; people who may publish also get pages waiting for review and scheduled pages; people who may open
+     * Site health also get the status strip. Everything else, package widgets included, is added by the person.
+     *
+     * @return list<class-string<Widget>>
+     */
     private function defaultWorkFirstWidgets(): array
     {
-        if ($this->isFirstRun()) {
-            return [UrgentSummaryWidget::class, PersonalDraftsWidget::class, ApprovalsWidget::class, AttentionWidget::class, PageViewsWidget::class, PopularPagesWidget::class, RisingPagesWidget::class, TeamActivityWidget::class];
-        }
-
-        $audience = array_values(array_filter([
-            ...CapellAdmin::getDashboardFilamentWidgetsByRegion(DashboardEnum::Main, DashboardRegionEnum::Trends),
-            ...CapellAdmin::getDashboardFilamentWidgetsByRegion(DashboardEnum::Main, DashboardRegionEnum::Insights),
-        ], static fn (string $class): bool => ! in_array($class, [AnalyticsTrendFilamentWidget::class, DashboardTrafficChart::class, DashboardTopPagesTable::class], true) && is_a($class, DashboardAudienceWidget::class, true) && $class::canView()));
+        $actor = auth()->user();
+        $editor = $actor !== null && CapellAbility::allowsFor($actor, CapellPermission::PublishPage->name());
 
         return [
-            ...self::WORK_LISTS,
-            ...($audience === [] ? [DashboardTrafficChart::class, DashboardTopPagesTable::class] : $audience),
+            ...(SiteHealthPage::canAccess() ? [DashboardAlertsFilamentWidget::class] : []),
+            PersonalDraftsWidget::class,
+            ...($editor ? [DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class] : []),
+            DashboardRecentChangesTable::class,
         ];
     }
 
-    private function workFirstEnabled(): bool
+    /**
+     * Analytics and Dashboard tools extend this page with their own filter bar and widget grid;
+     * only the home dashboard itself is the work-first one.
+     */
+    private function isHomeDashboard(): bool
     {
-        return static::class === self::class
-            && config('capell-admin.dashboard.work_first.enabled', false) === true;
+        return static::class === self::class;
     }
 
     private function reportsAction(): ?ActionGroup
@@ -1351,7 +1250,7 @@ class CapellDashboard extends Dashboard
 
     private function defaultDashboardPeriod(): string
     {
-        if ($this->workFirstEnabled()) {
+        if ($this->isHomeDashboard()) {
             return DashboardDateRangeEnum::Last30Days->value;
         }
 
@@ -1387,12 +1286,12 @@ class CapellDashboard extends Dashboard
                     return false;
                 }
 
-                if ($this->workFirstEnabled() && in_array($widgetClass, [NeedsAttentionFilamentWidget::class, RecentlyPublishedFilamentWidget::class, RecentActivityFilamentWidget::class, CapellAccountFilamentWidget::class, CapellInfoFilamentWidget::class, ListPagesFilamentWidget::class, AnalyticsOverviewFilamentWidget::class, AnalyticsTrendFilamentWidget::class, AnalyticsInsightsFilamentWidget::class, AnalyticsRecentActivityFilamentWidget::class], true)) {
+                if ($this->isHomeDashboard() && in_array($widgetClass, [NeedsAttentionFilamentWidget::class, RecentlyPublishedFilamentWidget::class, RecentActivityFilamentWidget::class, CapellAccountFilamentWidget::class, CapellInfoFilamentWidget::class, ListPagesFilamentWidget::class, AnalyticsOverviewFilamentWidget::class, AnalyticsTrendFilamentWidget::class, AnalyticsInsightsFilamentWidget::class, AnalyticsRecentActivityFilamentWidget::class], true)) {
                     return false;
                 }
 
                 $widgetSwitches = config('capell-admin.dashboard.work_first.widgets', []);
-                if ($this->workFirstEnabled() && is_array($widgetSwitches)
+                if ($this->isHomeDashboard() && is_array($widgetSwitches)
                     && (($widgetClass === PersonalDraftsWidget::class && ($widgetSwitches['your_work'] ?? true) === false)
                         || ($widgetClass === ApprovalsWidget::class && ($widgetSwitches['approvals'] ?? true) === false)
                         || ($widgetClass === UrgentSummaryWidget::class && ($widgetSwitches['urgent_summary'] ?? true) === false)
@@ -1413,7 +1312,7 @@ class CapellDashboard extends Dashboard
 
                 $settingsKey = $widgetClass::settingsKey();
 
-                if ($this->workFirstEnabled() && is_string($settingsKey) && is_array($widgetSwitches) && ($widgetSwitches[$settingsKey] ?? true) === false) {
+                if ($this->isHomeDashboard() && is_string($settingsKey) && is_array($widgetSwitches) && ($widgetSwitches[$settingsKey] ?? true) === false) {
                     return false;
                 }
 

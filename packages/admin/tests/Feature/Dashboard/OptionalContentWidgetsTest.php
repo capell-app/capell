@@ -33,7 +33,6 @@ it('counts and lists only pages within the selected site', function (): void {
 
 it('disables optional widget requests when switched off', function (): void {
     test()->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.work_first.widgets', ['content_status' => false, 'recently_updated' => false]);
     expect(ContentStatusWidget::canView())->toBeFalse()->and(RecentlyUpdatedWidget::canView())->toBeFalse()
         ->and((new ContentStatusWidget)->counts())->toBe([])->and((new RecentlyUpdatedWidget)->data()->items)->toBe([]);
@@ -42,7 +41,6 @@ it('disables optional widget requests when switched off', function (): void {
 it('offers optional content widgets without adding them to the default layout', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $dashboard = new CapellDashboard;
     $items = new ReflectionMethod($dashboard, 'layoutFormState')->invoke($dashboard);
     $byKey = collect($items)->keyBy('key');

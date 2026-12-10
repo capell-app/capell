@@ -159,7 +159,6 @@ it('rejects creating pages with a layout owned by another site', function (): vo
 });
 
 it('ignores a parent smuggled into New page and creates a top-level draft in the assigned site', function (string $surface): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.guided_setup.redirect', false);
 
     $assignedSite = Site::factory()->withTranslations()->create();
@@ -184,7 +183,6 @@ it('ignores a parent smuggled into New page and creates a top-level draft in the
 })->with(['pages list' => ListPages::class, 'dashboard' => CapellDashboard::class]);
 
 it('refuses a New page site the editor is not assigned to', function (string $surface): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.guided_setup.redirect', false);
 
     $assignedSite = Site::factory()->withTranslations()->create();

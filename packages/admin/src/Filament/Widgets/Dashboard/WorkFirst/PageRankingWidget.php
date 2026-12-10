@@ -40,8 +40,7 @@ abstract class PageRankingWidget extends Widget implements CapellFilamentWidgetC
         $actor = auth()->user();
         $switches = config('capell-admin.dashboard.work_first.widgets', []);
 
-        return config('capell-admin.dashboard.work_first.enabled', false) === true
-            && (! is_array($switches) || (($switches[static::widgetKey()] ?? true) !== false && ($switches[static::class] ?? true) !== false))
+        return (! is_array($switches) || (($switches[static::widgetKey()] ?? true) !== false && ($switches[static::class] ?? true) !== false))
             && $actor !== null
             && resolve(CanViewWorkFirstAnalyticsAction::class)->handle($actor);
     }

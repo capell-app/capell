@@ -39,7 +39,6 @@ it('retains the activity group key when another matching change arrives', functi
 
 it('orders combined work by deadline and requested changes', function (): void {
     $this->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     app()->instance(DashboardWorkDataProvider::class, new class implements DashboardWorkDataProvider
     {
         #[Override]
@@ -69,7 +68,6 @@ it('retains displayed activity while more than a hundred newer groups await conf
     $this->actingAsAdmin();
     // Team activity is shown once someone other than the viewer has changed a page.
     $teammate = $this->createUserWithRole(['super_admin']);
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $page = Page::withoutEvents(fn () => Page::factory()->create());
     Activity::query()->delete();
     $attributes = [

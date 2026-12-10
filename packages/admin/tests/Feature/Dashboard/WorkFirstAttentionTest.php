@@ -54,7 +54,6 @@ it('separates live publishing blockers from draft improvements without using con
 
 it('lets a person dismiss an improvement but cannot dismiss an urgent issue', function (): void {
     $this->actingAsDeveloper();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $draft = Page::withoutEvents(fn () => Page::factory()->create([
         'visible_from' => PublishSentinel::draftValue(),
     ]));
@@ -73,21 +72,16 @@ it('lets a person dismiss an improvement but cannot dismiss an urgent issue', fu
 
 it('keeps urgent notices working when the personal attention detail is disabled', function (): void {
     $this->actingAsDeveloper();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.work_first.widgets.attention', false);
     Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => now()->subDay()]));
 
     expect(AttentionWidget::canView())->toBeFalse()
         ->and(UrgentSummaryWidget::canView())->toBeTrue()
         ->and((new UrgentSummaryWidget)->items())->toHaveCount(1);
-
-    config()->set('capell-admin.dashboard.work_first.enabled', false);
-    expect((new UrgentSummaryWidget)->items())->toBe([]);
 });
 
 it('makes snoozed improvements visible again after the reminder expires', function (): void {
     $this->actingAsDeveloper();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $draft = Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => PublishSentinel::draftValue()]));
     $widget = Livewire::test(AttentionWidget::class, ['pageFilters' => ['site_id' => $draft->site_id]]);
     $widget->call('snooze', 'page-setup-' . $draft->id);
@@ -129,7 +123,6 @@ it('shares attention retrieval within a request and refreshes it on the next req
 it('retains verified recovery after reload and preserves other personal preferences', function (): void {
     $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $page = Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => PublishSentinel::draftValue()]));
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $store->saveDashboardLayout($actor, false, ['kept-widget']);
@@ -191,7 +184,6 @@ it('retains verified recovery after reload and preserves other personal preferen
 it('does not infer recovery from absence or a change of scope, and rechecks history permissions', function (): void {
     $this->actingAsDeveloper();
     $actor = $this->authenticatedUser();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $page = Page::withoutEvents(fn () => Page::factory()->create(['visible_from' => PublishSentinel::draftValue()]));
     $otherSite = Site::factory()->create();
     $contributor = new class($page) implements DashboardAttentionContributor, DashboardAttentionRecoveryContributor
@@ -239,9 +231,6 @@ it('does not infer recovery from absence or a change of scope, and rechecks hist
     $unavailable = Livewire::test(AttentionWidget::class, ['pageFilters' => ['site_id' => $page->site_id]]);
     expect($unavailable->get('issueResolved'))->toBeFalse()->and($unavailable->get('recoveryHistory'))->toBe([]);
     $contributor->throws = false;
-    config()->set('capell-admin.dashboard.work_first.enabled', false);
-    expect((new AttentionWidget)->currentItems())->toBe([]);
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $this->app->instance('request', Request::create('/other-site'));
     $other = Livewire::test(AttentionWidget::class, ['pageFilters' => ['site_id' => $otherSite->id]]);
     expect($other->get('issueResolved'))->toBeFalse()->and($other->get('recoveryHistory'))->toBe([]);
@@ -263,7 +252,6 @@ it('does not infer recovery from absence or a change of scope, and rechecks hist
 
 it('records page recovery only after the actual blockers are cleared', function (): void {
     $this->actingAsDeveloper();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $language = Language::factory()->createOne();
     $site = Site::factory()->language($language)->createOne();
     config()->set('capell-admin.dashboard.work_first.site_timezones', [$site->uuid => 'Europe/London']);
@@ -299,7 +287,6 @@ it('retains recovery for an authorised same-site replacement page', function ():
     Schema::table('pages', static function (Blueprint $table): void {
         $table->unsignedBigInteger('workspace_id')->default(0);
     });
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $language = Language::factory()->createOne();
     $site = Site::factory()->language($language)->createOne();
     $page = Page::withoutEvents(fn () => Page::factory()->site($site)->withTranslations($language)->createOne(['name' => 'Replacement', 'uuid' => 'a715f0e9-2746-46c7-8ea8-0a61a22bd230', 'visible_from' => PublishSentinel::draftValue()]));
@@ -439,7 +426,6 @@ it('does not write preferences for an empty or unchanged attention snapshot', fu
 });
 
 it('shows site checks only to people with the developer role, leaving the sidebar badge for everyone else', function (): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
 
     $this->actingAsAdmin();
     expect(AttentionWidget::canView())->toBeFalse();

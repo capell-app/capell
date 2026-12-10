@@ -19,7 +19,6 @@ use Livewire\Livewire;
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.guided_setup.redirect', false);
 });
 

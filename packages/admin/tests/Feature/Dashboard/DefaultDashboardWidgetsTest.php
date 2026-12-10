@@ -37,12 +37,10 @@ use Capell\Admin\Filament\Widgets\Dashboard\SecurityAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\SiteStatsOverviewFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\UpdateAdvisoryFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ApprovalsWidget;
-use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PopularPagesWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RisingPagesWidget;
-use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\UrgentSummaryWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionActionsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionHealthFilamentWidget;
 use Capell\Admin\Filament\Widgets\Extensions\ExtensionStatsOverviewFilamentWidget;
@@ -493,17 +491,10 @@ function assertOptionalDashboardFilamentWidgetsKeepNativeColumnSpan(array $widge
     }
 }
 
-it('opts existing dashboards into the work-first layout only when enabled, while every dashboard keeps personal work', function (): void {
+it('gives every dashboard the work-first widgets and none of the classic panels', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
 
-    // The standard dashboard carries a person's own drafts and reviews but none of the work-first-only panels.
-    config()->set('capell-admin.dashboard.work_first.enabled', false);
-    expect((new CapellDashboard)->getWidgets())->toContain(PersonalDraftsWidget::class)
-        ->not->toContain(UrgentSummaryWidget::class)
-        ->not->toContain(AttentionWidget::class);
-
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     expect((new CapellDashboard)->getWidgets())->toContain(PersonalDraftsWidget::class)
         ->not->toContain(AnalyticsOverviewFilamentWidget::class)
         ->not->toContain(AnalyticsTrendFilamentWidget::class)
@@ -518,7 +509,6 @@ it('opts existing dashboards into the work-first layout only when enabled, while
 it('stops mounted analytics reads when their class switch is disabled', function (string $widgetClass): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $widget = match ($widgetClass) {
         PageViewsWidget::class => new PageViewsWidget,
         PopularPagesWidget::class => new PopularPagesWidget,

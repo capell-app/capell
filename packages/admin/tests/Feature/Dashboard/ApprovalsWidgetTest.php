@@ -34,7 +34,6 @@ it('does not call the approvals provider when disabled and passes selected scope
         }
     };
     app()->instance(DashboardApprovalsDataProvider::class, $provider);
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.work_first.widgets', ['approvals' => false]);
 
     $widget = new ApprovalsWidget;
@@ -50,7 +49,6 @@ it('does not call the approvals provider when disabled and passes selected scope
 
 it('shows assigned review details', function (): void {
     test()->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     app()->instance(DashboardApprovalsDataProvider::class, new class implements DashboardApprovalsDataProvider
     {
         #[Override]
@@ -72,13 +70,11 @@ it('shows assigned review details', function (): void {
 
 it('denies direct widget access when reviews are unavailable', function (): void {
     test()->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     Livewire::test(ApprovalsWidget::class)->assertForbidden();
 });
 
 it('stops a mounted approvals provider including capability probes when disabled by class', function (): void {
     $this->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $provider = new class implements DashboardApprovalsDataProvider
     {
         public int $calls = 0;
