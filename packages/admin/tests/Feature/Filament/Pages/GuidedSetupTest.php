@@ -776,7 +776,7 @@ function tryItFinishDisabled(string $html): ?bool
     return $button instanceof DOMElement ? ($button->hasAttribute('disabled') || $button->getAttribute('aria-disabled') === 'true') : null;
 }
 
-/** The person's own save, or a restore from Version history, as the history index records it. */
+/** The person's own save, or a restore from History, as the history index records it. */
 function guidedSetupHistoryRow(Page $page, int $actorId, bool $rollback = false): void
 {
     // A second later, as a person's save would be: the step counts changes from the second after publishing.
