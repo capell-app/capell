@@ -28,7 +28,7 @@ final class InstallRecommendationRepository
 {
     /**
      * Suites without their extension lists. Cheap: no marketplace lookup, so the browser installer
-     * and `--recommendation` can call it on every request.
+     * can call it on every request.
      *
      * @return list<InstallRecommendationData>
      */

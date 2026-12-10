@@ -175,7 +175,7 @@ Run the same complete, non-interactive first-user flow used by release smoke. `-
 docker compose -f compose.sqlite.yaml run --rm app php artisan capell:install \
   --fresh=force \
   --demo \
-  --package-mode=all \
+  --packages=all \
   --theme=default \
   --seed \
   --url="http://localhost:${CAPELL_HTTP_PORT:-8000}" \
@@ -187,6 +187,8 @@ docker compose -f compose.sqlite.yaml run --rm app php artisan capell:install \
   --install-welcome-route \
   --no-interaction
 ```
+
+`--packages=all` installs every catalogue-visible Capell package. To install only some, pass their names instead, for example `--packages=capell-app/admin,capell-app/frontend`.
 
 Start the app and prove the install rather than treating a running container as success:
 
@@ -340,7 +342,7 @@ docker compose --env-file .env.production -f compose.production.yaml build app w
 docker compose --env-file .env.production -f compose.production.yaml run --rm app php artisan migrate --force
 docker compose --env-file .env.production -f compose.production.yaml run --rm --user root app php artisan capell:install \
   --production \
-  --package-mode=all \
+  --packages=all \
   --theme=default \
   --url=https://cms.example.com \
   --name="Capell owner" \

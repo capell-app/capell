@@ -98,7 +98,6 @@ it('lets the doctor resume a stopped install with the options the first run used
         '--site-name' => 'Resume Site',
         '--no-seed-default-data' => true,
         '--no-frontend-build' => true,
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core',
         '--user' => $author->email,
     ];
@@ -146,7 +145,6 @@ it('records the parsed password omission for stopped installs', function (string
         '--site-name' => 'Resume Site',
         '--no-seed-default-data' => true,
         '--no-frontend-build' => true,
-        '--package-mode' => 'custom',
         '--packages' => 'capell-app/core',
         '--name' => 'Resume Admin',
         '--email' => 'resume-admin@example.test',
@@ -211,7 +209,6 @@ it('is not affected by a panel provider another test left in the shared skeleton
             '--site-name' => 'Resume Site',
             '--no-seed-default-data' => true,
             '--no-frontend-build' => true,
-            '--package-mode' => 'custom',
             '--packages' => 'capell-app/core',
             '--user' => User::factory()->createOne()->email,
         ]);
