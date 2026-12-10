@@ -7,19 +7,21 @@ use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Actions\Users\SeedRolePresetRolesAction;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\Gate;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
-    AssignPermissionsToRole::run(resources: ResourceEnum::cases());
+    AssignPermissionsToRole::run(resources: ResourceEnum::cases(), pages: PageEnum::cases());
     EnsureCapellPermissionsAction::run();
 });
 
@@ -84,4 +86,28 @@ it("creates a missing preset on upgrade but keeps an owner's changes to an exist
     SeedRolePresetRolesAction::run(syncExisting: false);
 
     expect(Role::findByName(RolePreset::ClientEditor->roleName())->hasPermissionTo(ResourceEnum::Media->permission('delete')))->toBeTrue();
+});
+
+it('gives every role that can restore pages the Recently deleted page on upgrade', function (): void {
+    SeedDefaultRolesAction::run();
+    $viewName = 'View:RecentlyDeletedPage';
+    $client = Role::findByName(RolePreset::ClientEditor->roleName());
+    $admin = Role::findByName('admin');
+    $editor = Role::findByName('editor');
+
+    expect($client->hasPermissionTo($viewName))->toBeTrue()
+        ->and($admin->hasPermissionTo($viewName))->toBeTrue();
+
+    // A role seeded before the grant existed.
+    $client->revokePermissionTo($viewName);
+    $admin->revokePermissionTo($viewName);
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $migration = require dirname(__DIR__, 4) . '/database/migrations/2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php';
+    $migration->up();
+
+    expect($client->fresh()?->hasPermissionTo($viewName))->toBeTrue()
+        ->and($admin->fresh()?->hasPermissionTo($viewName))->toBeTrue()
+        ->and($editor->fresh()?->hasPermissionTo($viewName))->toBeFalse()
+        ->and(Permission::query()->where('name', $viewName)->count())->toBe(1);
 });
