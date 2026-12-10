@@ -47,9 +47,20 @@ maintained contract.
 | Upgrades           | Maintain project-specific migration notes, health checks and recovery steps.                    | Run repeatable install and upgrade commands with durable logs, diagnostics and declared rollback rules.     |
 | Extension          | Accumulate application glue or patch the CMS whenever the project grows.                        | Add Composer packages through typed extension points instead of changing core.                              |
 
-## Start here
+## Install
 
-Start a new Laravel project with the [starter kit](docs/getting-started/install.md#new-project-from-the-starter-kit):
+Add Capell to a Laravel 13 application:
+
+```bash
+composer require capell-app/capell
+php artisan capell:install
+```
+
+The install asks for the site name, the site type and your email, then sets up everything else. It ends with the site link and a sign-in link. It needs PHP 8.4+ and a database Laravel can reach. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install.md#existing-laravel-applications).
+
+### Starting a new project
+
+The [starter kit](docs/getting-started/install.md#new-project-from-the-starter-kit) is a new Laravel application with Capell already installed:
 
 ```bash
 laravel new my-studio --using=capell-app/starter-kit
@@ -57,9 +68,7 @@ cd my-studio
 php artisan serve
 ```
 
-This path needs PHP 8.4+, Composer, SQLite and the Laravel installer. It includes Core, Admin and Frontend, with no Node build or queue worker. Follow the [starter kit sign-in instructions](docs/getting-started/install.md#new-project-from-the-starter-kit) for the local administrator password.
-
-Adding Capell to an existing application? Use the [Installer workflow](docs/getting-started/install.md#existing-laravel-applications), starting with `composer require capell-app/installer` and `php artisan capell:install --plan`. Review routes, authentication and backups before applying the install.
+It needs PHP 8.4+, Composer, SQLite and the Laravel installer, with no Node build or queue worker. Follow the [starter kit sign-in instructions](docs/getting-started/install.md#new-project-from-the-starter-kit) for the local administrator password.
 
 [Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
 
