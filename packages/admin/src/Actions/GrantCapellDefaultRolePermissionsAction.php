@@ -6,8 +6,10 @@ namespace Capell\Admin\Actions;
 
 use Capell\Admin\Actions\Shield\ResolveDefaultGlobalResourcePermissionsAction;
 use Capell\Admin\Enums\CapellPermission;
+use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\Models\Permission;
@@ -18,6 +20,7 @@ class GrantCapellDefaultRolePermissionsAction
 {
     use AsFake;
     use AsObject;
+    use ResolvesShieldPermission;
 
     public function handle(PermissionSyncMode $mode): void
     {
@@ -25,6 +28,7 @@ class GrantCapellDefaultRolePermissionsAction
 
         AssignPermissionsToRole::run(
             resources: [ResourceEnum::PageUrl, ResourceEnum::Theme, ResourceEnum::Blueprint, ResourceEnum::Language, ResourceEnum::Activity, ResourceEnum::BlockTemplate],
+            pages: [PageEnum::DashboardTools],
             guardName: $guard,
         );
 
@@ -65,6 +69,8 @@ class GrantCapellDefaultRolePermissionsAction
         $rolePermissionMap['admin'] = [
             ...$rolePermissionMap['admin'],
             ...ResolveDefaultGlobalResourcePermissionsAction::run(),
+            // Site-wide figures are for the people who run the site, not editors.
+            self::permission('view', class_basename(PageEnum::DashboardTools->value)),
         ];
 
         $pageUrlPermissions = [

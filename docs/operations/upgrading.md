@@ -143,6 +143,16 @@ when updating custom roles; do not grant every permission to restore old UI acce
 Explicit host policies for a model or its ancestors take precedence over Capell's
 default policies.
 
+Dashboard tools now needs `View:DashboardToolsPage`. The upgrade gives it to the
+built-in admin role (and the Site admin and Developer templates on an embedded
+install); grant it to any custom role that should keep the page.
+
+Menus are site structure and now start at Site admin. On an embedded install the
+Editor and Publisher templates lose Menus on upgrade, because templates are not
+stored per install. To give it back, assign those people the Site admin template,
+or on a standalone install grant `ViewAny:Navigation` and `View:Navigation` to the
+role. Standalone installs keep any menus permission their editor role already has.
+
 Run the Core migrations before accepting domain writes or site restorations. The
 `site_domain_claim_locks` table contains a seeded mutex row used by domain saves,
 individual restores and site cascade restores in the same database transaction.

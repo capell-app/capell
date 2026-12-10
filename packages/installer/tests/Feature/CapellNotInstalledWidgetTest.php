@@ -16,12 +16,13 @@ use Capell\Installer\Livewire\InstallerWarning;
 use Capell\Installer\Providers\InstallerServiceProvider;
 use Capell\Tests\Support\ClipboardScriptRunner;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Lazy;
 use Livewire\Livewire;
 
 use function Pest\Laravel\get;
+
+use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class)->group('installer');
 
@@ -155,26 +156,24 @@ it('offers one working delete button when the site can change its own packages',
 
     $html = Livewire::test(InstallerWarning::class)
         ->assertSee(__('capell-installer::widgets.installer_installed_heading'))
-        ->assertSee(__('capell-installer::widgets.installer_installed_message'))
         ->assertActionVisible('deleteInstaller')
         ->assertActionEnabled('deleteInstaller')
         ->assertDontSee('composer remove capell-app/installer')
-        ->assertDontSee('Reinstall Capell')
         ->html();
 
-    // Warning tone, not a danger panel, and nothing squeezed into the side controls column.
+    // One line in warning tone: no second paragraph, no reinstall link, nothing squeezed into the side controls column.
     expect($html)->toContain('fi-color-warning')
         ->not->toContain('fi-color-danger')
-        ->not->toContain('fi-callout-controls');
+        ->not->toContain('fi-callout-controls')
+        ->not->toContain('fi-callout-description')
+        ->not->toContain(route('capell-installer.show'))
+        ->not->toContain('reinstall');
 
     $deleteInstallerAction = (new InstallerWarning)->deleteInstallerAction();
-    $modalContent = $deleteInstallerAction->getModalContent();
-    $modalContentHtml = $modalContent instanceof View ? $modalContent->render() : filamentText($modalContent);
 
-    // Reinstalling lives behind the delete confirmation, not beside the delete button.
     expect($deleteInstallerAction->isConfirmationRequired())->toBeTrue()
         ->and($deleteInstallerAction->getModalHeading())->toBe(__('capell-installer::widgets.delete_installer_modal_heading'))
-        ->and($modalContentHtml)->toContain(__('capell-installer::widgets.delete_installer_reinstall_link'));
+        ->and($deleteInstallerAction->getModalContent())->toBeNull();
 });
 
 it('lazy loads the installer warning component', function (): void {
@@ -276,12 +275,11 @@ it('shows the removal command instead of a disabled button when the site cannot 
     Livewire::withoutLazyLoading();
 
     Livewire::test(InstallerWarning::class)
-        ->assertSee(__('capell-installer::widgets.installer_installed_message'))
+        ->assertSee(__('capell-installer::widgets.installer_installed_heading'))
         ->assertSee('composer remove capell-app/installer')
         ->assertSee(__('capell-installer::widgets.delete_installer_copy'))
-        ->assertSee(__('capell-installer::widgets.delete_installer_manual_steps'))
         ->assertDontSee(__('capell-installer::widgets.delete_installer_action'))
-        ->assertDontSee('Reinstall Capell');
+        ->assertDontSee(route('capell-installer.show'));
 });
 
 it('copies the removal command on a plain-HTTP host, where the browser has no Clipboard API', function (): void {
@@ -303,14 +301,16 @@ it('copies the removal command on a plain-HTTP host, where the browser has no Cl
         ->and($outcome['focusReturned'])->toBeTrue();
 });
 
-it('asks a non-global user to fetch a global administrator instead of showing a disabled button', function (): void {
-    test()->actingAsUser();
+it('shows editors and other people who cannot remove the installer no warning', function (string $role): void {
+    Role::findOrCreate($role, 'web');
+    test()->actingAsRole($role);
     Site::factory()->createOne();
     config(['capell.server_side_tooling' => true]);
     Livewire::withoutLazyLoading();
 
     Livewire::test(InstallerWarning::class)
-        ->assertSee(__('capell-installer::widgets.delete_installer_global_access_required'))
+        ->assertDontSee(__('capell-installer::widgets.installer_installed_heading'))
         ->assertDontSee(__('capell-installer::widgets.delete_installer_action'))
-        ->assertDontSee('composer remove capell-app/installer');
-});
+        ->assertDontSee('composer remove capell-app/installer')
+        ->assertDontSee('fi-callout', false);
+})->with(['editor', 'admin']);

@@ -8,6 +8,7 @@ use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\Reports\AbstractReportPage;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
@@ -314,6 +315,34 @@ it('keeps the health screen and security from every site role', function (): voi
 
     $this->actingAs(templateUser(RoleTemplate::Editor, $this->site));
     expect(SiteHealthPage::canAccess())->toBeFalse();
+});
+
+it('starts menus at Site admin: Editor and Publisher do not see them', function (): void {
+    $templates = new AdminRoleTemplatePermissions;
+
+    foreach ([RoleTemplate::Editor, RoleTemplate::Publisher] as $template) {
+        expect($templates->permissionsFor($template))->not->toContain('ViewAny:Navigation')->not->toContain('View:Navigation');
+    }
+
+    expect($templates->permissionsFor(RoleTemplate::SiteAdmin))->toContain('ViewAny:Navigation', 'View:Navigation', 'Update:Navigation');
+});
+
+it('opens Dashboard tools to Site admin and Developer, never to Editor or Publisher', function (): void {
+    $templates = new AdminRoleTemplatePermissions;
+
+    foreach ([RoleTemplate::SiteAdmin, RoleTemplate::Developer] as $template) {
+        expect($templates->permissionsFor($template))->toContain('View:DashboardToolsPage');
+    }
+
+    foreach ([RoleTemplate::Editor, RoleTemplate::Publisher] as $template) {
+        expect($templates->permissionsFor($template))->not->toContain('View:DashboardToolsPage');
+    }
+
+    $this->actingAs(templateUser(RoleTemplate::SiteAdmin, $this->site));
+    expect(onPageSite($this->site, fn (): bool => DashboardToolsPage::canAccess()))->toBeTrue();
+
+    $this->actingAs(templateUser(RoleTemplate::Editor, $this->site));
+    expect(onPageSite($this->site, fn (): bool => DashboardToolsPage::canAccess()))->toBeFalse();
 });
 
 it('opens security, upgrades and every report to the Developer role and to no site template', function (): void {

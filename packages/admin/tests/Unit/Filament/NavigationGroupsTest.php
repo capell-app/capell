@@ -84,7 +84,7 @@ it('builds the administrator sidebar with the dashboard first and the fixed grou
         ->and(array_values(array_intersect($expectedOrder, $labels)))->toBe(array_values(array_filter($labels)))
         ->and(collect($groups->firstWhere(fn (NavigationGroup $group): bool => $group->getLabel() === 'Website')?->getItems())
             ->map(fn (NavigationItem $item): string => $item->getKey())->take(2)->all())
-        ->toBe([PageResource::class, RedirectResource::class]);
+        ->toBe([PageResource::class, MediaResource::class]);
 });
 
 it('nests roles under users in the settings group', function (): void {
