@@ -11,37 +11,6 @@
     $valueClass = 'ml-auto font-medium text-gray-800 dark:text-gray-200';
 @endphp
 
-{{-- Status (Active / Inactive) — only for Statusable records --}}
-@if ($view->isStatusable())
-    <div class="flex items-center gap-2">
-        @svg(Heroicon::OutlinedBolt->getIconForSize(IconSize::Small), $iconClass, ['aria-hidden' => 'true'])
-        <span class="{{ $labelClass }}">
-            {{ __('capell-admin::publish_panel.status') }}
-        </span>
-        <span class="ml-auto inline-flex items-center gap-2">
-            <span
-                @class([
-                'inline-flex items-center gap-1.5 font-medium',
-                'text-success-600 dark:text-success-400' => $view->isEnabled(),
-                'text-gray-400 dark:text-gray-500' => ! $view->isEnabled(),
-            ])
-            >
-                <span
-                    @class([
-                        'h-1.5 w-1.5 rounded-full',
-                        'bg-success-500' => $view->isEnabled(),
-                        'bg-gray-300 dark:bg-gray-600' => ! $view->isEnabled(),
-                    ])
-                ></span>
-                {{ $view->isEnabled() ? __('capell-admin::publish_panel.status_active') : __('capell-admin::publish_panel.status_inactive') }}
-            </span>
-            @if ($this->canManage())
-                <span class="-my-1">{{ $this->toggleStatusAction }}</span>
-            @endif
-        </span>
-    </div>
-@endif
-
 @if ($view->isPublishable())
     {{-- Last published: only when a real date was recorded. A page that was never published is
          described by the summary line above, and a live page with no recorded date shows nothing

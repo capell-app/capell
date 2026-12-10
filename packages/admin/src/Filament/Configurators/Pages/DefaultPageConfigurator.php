@@ -74,7 +74,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      */
     public const string LAYOUT_SECTION_KEY_PREFIX = 'layout-section-';
 
-    /** Other extension tabs, Sub-pages and Siblings show as sections of this tab. */
+    /** Other extension tabs and Sub-pages show as sections of this tab. */
     public const string ADVANCED_TAB_KEY = 'page-advanced';
 
     protected static ConfiguratorTypeEnumInterface $configuratorType = ConfiguratorTypeEnum::Page;
@@ -85,7 +85,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     #[Override]
     public static function relationManagers(Model $record): array
     {
-        // Sub-pages and Siblings render as tabs below the page's content (see
+        // Sub-pages renders as a section below the page's content (see
         // relationSections()), so only managers extensions add are listed here.
         return resolve(AdminSchemaExtensionPipeline::class)
             ->pageRelationManagers($record, []);
@@ -300,7 +300,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
      * The tabs below the page's content: Layout, SEO settings and Advanced. An
      * extension's own Layout tab keeps its content and gains the layout select;
      * an extension tab keyed with LAYOUT_SECTION_KEY_PREFIX becomes a section of
-     * Layout. Every other extension tab, then Sub-pages and Siblings, becomes a
+     * Layout. Every other extension tab, then Sub-pages, becomes a
      * section of Advanced, so the row never grows past these three.
      *
      * Each language's search and sharing fields open the SEO settings tab, and
@@ -409,9 +409,8 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     }
 
     /**
-     * Sub-pages and Siblings, as the last sections of the Advanced tab. Sub-pages
-     * shows on every page, with Add sub-page when it has none; Siblings shows
-     * when the page has a parent.
+     * Sub-pages, as the last section of the Advanced tab. It shows on every page,
+     * with Add sub-page when it has none.
      *
      * @return array<int, Section>
      */

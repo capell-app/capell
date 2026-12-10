@@ -3,8 +3,11 @@
     use Filament\Support\Icons\Heroicon;
 
     $view = $this->viewData;
-    $readiness = $view->isPublishable() ? $this->readiness : null;
     $status = $view->status;
+    // One badge: the lifecycle status, unless the record is switched off, which overrides it.
+    $showsLifecycle = $view->isPublishable() && (! $view->isStatusable() || $view->isEnabled());
+    $showsRows = $view->isPublishable()
+        && (! $view->isLive() || $view->publishedAt !== null || ($view->hasScheduledUnpublish() && $view->expiresAt !== null));
     $titleFormat = 'l j F Y, H:i';
 @endphp
 
@@ -24,17 +27,7 @@
         </h3>
 
         <div class="flex flex-wrap items-center justify-end gap-1.5">
-            @if ($this->blockers !== [])
-                <x-filament::badge
-                    color="danger"
-                    icon="heroicon-m-no-symbol"
-                    :tooltip="__('capell-admin::publish_panel.blocked_tooltip', ['reasons' => implode('; ', $this->blockers)])"
-                    data-publish-blocked
-                >
-                    {{ __('capell-admin::publish_panel.blocked') }}
-                </x-filament::badge>
-            @endif
-            @if ($view->isPublishable())
+            @if ($showsLifecycle)
                 <x-filament::badge
                     :color="$status->getColor()"
                     :icon="$status->getIcon()"
@@ -52,129 +45,52 @@
         </div>
     </div>
 
-    {{-- Summary rows --}}
-    <div
-        class="space-y-2.5 border-t border-gray-100 px-4 py-3 text-sm dark:border-white/10"
-    >
-        {{-- A live page needs no sentence: the badge and the date rows already say it. --}}
-        @if ($view->isPublishable() && ! $view->isLive())
-            <p
-                class="text-gray-950 dark:text-white"
-                data-publish-summary
-            >
-                @if ($view->isScheduled() && $view->goesLiveAt !== null)
-                    {{ __('capell-admin::publish_panel.summary_scheduled', ['date' => $view->goesLiveAt->translatedFormat('j M Y, H:i')]) }}
-                @else
-                    {{ __('capell-admin::publish_panel.summary_not_live') }}
-                @endif
-            </p>
-        @endif
-
-        @include('capell-admin::livewire.partials.publish-status-rows', ['view' => $view])
-
-        @if ($readiness !== null)
-            <details
-                class="group border-t border-gray-100 pt-2.5 dark:border-white/10"
-                data-publish-checks
-                @if ($readiness->blockingCheckIds !== [] || $this->blockers !== []) open @endif
-            >
-                <summary
-                    class="flex cursor-pointer list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden"
+    {{-- Summary rows, then anything stopping publication. Passing checks say nothing. --}}
+    @if ($showsRows || $this->blockers !== [])
+        <div
+            class="space-y-2.5 border-t border-gray-100 px-4 py-3 text-sm dark:border-white/10"
+        >
+            {{-- A live page needs no sentence: the badge and the date rows already say it. --}}
+            @if ($view->isPublishable() && ! $view->isLive())
+                <p
+                    class="text-gray-950 dark:text-white"
+                    data-publish-summary
                 >
-                    @if ($readiness->blockingCheckIds === [] && $this->blockers === [])
-                        @svg(Heroicon::CheckCircle->getIconForSize(IconSize::Small), 'text-success-600 dark:text-success-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
-                        <span class="text-gray-950 dark:text-white">
-                            {{ __('capell-admin::publish_panel.readiness_ready') }}
-                        </span>
-                    @elseif ($readiness->blockingCheckIds === [])
-                        {{-- The editor's own checks pass, but the publishing readiness report has Critical findings. --}}
-                        @svg(Heroicon::ExclamationTriangle->getIconForSize(IconSize::Small), 'text-danger-600 dark:text-danger-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
-                        <span class="text-danger-600 dark:text-danger-400">
-                            {{ trans_choice('capell-admin::publish_panel.readiness_to_fix', count($this->blockers), ['count' => count($this->blockers)]) }}
-                        </span>
+                    @if ($view->isScheduled() && $view->goesLiveAt !== null)
+                        {{ __('capell-admin::publish_panel.summary_scheduled', ['date' => $view->goesLiveAt->translatedFormat('j M Y, H:i')]) }}
                     @else
-                        @svg(Heroicon::ExclamationTriangle->getIconForSize(IconSize::Small), 'text-danger-600 dark:text-danger-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
-                        <span class="text-danger-600 dark:text-danger-400">
-                            {{ trans_choice('capell-admin::publish_panel.readiness_to_fix', count($readiness->blockingCheckIds), ['count' => count($readiness->blockingCheckIds)]) }}
-                        </span>
+                        {{ __('capell-admin::publish_panel.summary_not_live') }}
                     @endif
-                    @svg(Heroicon::ChevronDown->getIconForSize(IconSize::Small), 'ml-auto h-4 w-4 shrink-0 text-gray-400 transition group-open:rotate-180', ['aria-hidden' => 'true'])
-                </summary>
+                </p>
+            @endif
 
-                <div class="mt-2 text-gray-700 dark:text-gray-300">
-                    @if ($readiness->blockingCheckIds === [] && $this->blockers !== [])
-                        <ul
-                            class="list-disc space-y-2 pl-5 text-gray-700 dark:text-gray-300"
-                            data-publish-blockers
-                        >
-                            @foreach ($this->blockers as $blocker)
-                                <li>{{ $blocker }}</li>
-                            @endforeach
-                        </ul>
-                    @elseif ($readiness->blockingCheckIds === [])
-                        <ul class="space-y-1.5">
-                            <li class="flex items-center gap-1.5">
-                                @svg(Heroicon::Check->getIconForSize(IconSize::Small), 'text-success-600 dark:text-success-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
-                                {{ __('capell-admin::publish_panel.check_page_type') }}
+            @include('capell-admin::livewire.partials.publish-status-rows', ['view' => $view])
+
+            @if ($this->blockers !== [])
+                <div data-publish-blockers>
+                    <p
+                        class="text-danger-600 dark:text-danger-400 flex items-center gap-2 font-medium"
+                    >
+                        @svg(Heroicon::ExclamationTriangle->getIconForSize(IconSize::Small), 'h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
+                        {{ trans_choice('capell-admin::publish_panel.readiness_to_fix', count($this->blockers), ['count' => count($this->blockers)]) }}
+                    </p>
+                    <ul
+                        class="mt-2 list-disc space-y-2 pl-5 text-gray-700 dark:text-gray-300"
+                    >
+                        @foreach ($this->blockers as $blocker)
+                            <li>
+                                {{ $blocker['message'] }}
+                                <span
+                                    class="block text-xs"
+                                    >{{ $blocker['fix'] }}</span
+                                >
                             </li>
-                            <li class="flex items-center gap-1.5">
-                                @svg(Heroicon::Check->getIconForSize(IconSize::Small), 'text-success-600 dark:text-success-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
-                                {{ __('capell-admin::publish_panel.check_layout') }}
-                            </li>
-                            <li class="flex items-center gap-1.5">
-                                @svg(Heroicon::Check->getIconForSize(IconSize::Small), 'text-success-600 dark:text-success-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
-                                {{ __('capell-admin::publish_panel.check_translation') }}
-                            </li>
-                            <li class="flex items-center gap-1.5">
-                                @svg(Heroicon::Check->getIconForSize(IconSize::Small), 'text-success-600 dark:text-success-400 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
-                                {{ __('capell-admin::publish_panel.check_address') }}
-                            </li>
-                            <li class="text-gray-500 dark:text-gray-400">
-                                {{ __('capell-admin::publish_panel.check_live_not_verified') }}
-                            </li>
-                        </ul>
-                    @else
-                        <ul
-                            class="list-disc space-y-2 pl-5 text-gray-700 dark:text-gray-300"
-                        >
-                            @foreach ($readiness->blockingCheckIds as $checkId)
-                                <li>
-                                    {{ match ($checkId) {
-                                                'publishing.blueprint.missing' => __('capell-admin::publish_panel.blocker_blueprint_missing'),
-                                                'publishing.layout.missing' => __('capell-admin::publish_panel.blocker_layout_missing'),
-                                                'publishing.translation.missing' => __('capell-admin::publish_panel.blocker_translation_missing'),
-                                                'publishing.url.active-missing' => __('capell-admin::publish_panel.blocker_url_active_missing'),
-                                                default => __('capell-admin::publish_panel.blocker_unknown'),
-                                            } }}
-                                    @if ($checkId === 'publishing.url.active-missing')
-                                        <span
-                                            class="block text-xs"
-                                            >{{ $this->pageUrlRecoveryInstruction() }}</span
-                                        >
-                                    @elseif ($this->canManage())
-                                        <span
-                                            class="block text-xs"
-                                            >{{ match ($checkId) {
-                                                        'publishing.blueprint.missing' => __('capell-admin::publish_panel.blocker_next_blueprint_missing'),
-                                                        'publishing.layout.missing' => __('capell-admin::publish_panel.blocker_next_layout_missing'),
-                                                        'publishing.translation.missing' => __('capell-admin::publish_panel.blocker_next_translation_missing'),
-                                                        default => __('capell-admin::publish_panel.blocker_ask_editor'),
-                                                    } }}</span
-                                        >
-                                    @else
-                                        <span
-                                            class="block text-xs"
-                                            >{{ __('capell-admin::publish_panel.blocker_ask_editor') }}</span
-                                        >
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    @endif
+                        @endforeach
+                    </ul>
                 </div>
-            </details>
-        @endif
-    </div>
+            @endif
+        </div>
+    @endif
 
     {{-- Extension slots injected by PublishPanelExtender implementations --}}
     @foreach ($this->extensions as $extension)
@@ -183,16 +99,24 @@
         </div>
     @endforeach
 
-    {{-- Footer action bar: compact dropdown for narrow sidebar panels --}}
-    @if ($this->canManage() && $view->isPublishable())
+    {{-- Footer action bar: compact dropdown for narrow sidebar panels, or the single
+         activate/deactivate button on a record with no publish lifecycle. --}}
+    @if ($this->canManage())
         <div
             class="border-t border-gray-100 bg-gray-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/5"
         >
-            @if ($this->publishNowAction->isVisible()
-                 || $this->unpublishAction->isVisible()
-                 || $this->revertToDraftAction->isVisible()
-                 || $this->scheduleUnpublishAction->isVisible()
-                 || $this->cancelScheduledUnpublishAction->isVisible())
+            @if (! $view->isPublishable())
+                <div
+                    class="w-full [&_.fi-btn]:w-full [&_.fi-btn]:justify-center"
+                >
+                    {{ $this->toggleStatusAction }}
+                </div>
+            @elseif ($this->publishNowAction->isVisible()
+                     || $this->unpublishAction->isVisible()
+                     || $this->revertToDraftAction->isVisible()
+                     || $this->scheduleUnpublishAction->isVisible()
+                     || $this->cancelScheduledUnpublishAction->isVisible()
+                     || $this->toggleStatusAction->isVisible())
                 <div
                     class="w-full [&_.fi-btn]:w-full [&_.fi-btn]:justify-center"
                 >
@@ -204,6 +128,7 @@
                                 $this->revertToDraftAction,
                                 $this->scheduleUnpublishAction,
                                 $this->cancelScheduledUnpublishAction,
+                                $this->toggleStatusAction,
                             ]
                         "
                         :label="__('capell-admin::publish_panel.publishing_actions')"

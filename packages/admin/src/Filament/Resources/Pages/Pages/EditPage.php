@@ -937,6 +937,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 ->redirectAfterCreate(),
             ReplicatePageAction::make(),
             $this->versionHistoryAction(),
+            $this->convertContentToHtmlAction(),
         ] as $action) {
             $actions[] = $this->place($action, self::SLOT_MENU_PAGE);
         }
@@ -1099,6 +1100,29 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     $this->keepsPublishDates = false;
                 }
             });
+    }
+
+    /**
+     * Blocks to HTML is destructive: only the text survives, and block types are
+     * dropped. A revision is recorded first, but the editor must still choose it
+     * deliberately, so it sits under More behind a confirmation.
+     */
+    protected function convertContentToHtmlAction(): Action
+    {
+        return Action::make('convertContentToHtml')
+            ->label(__('capell-admin::button.convert_content_to_html'))
+            ->icon('heroicon-m-document-text')
+            ->visible(fn (): bool => $this->record->content_structure === ContentStructure::Blocks
+                && ! $this->isTrashedRecord()
+                && ! $this->editsNeedReview())
+            ->requiresConfirmation()
+            ->modalIcon('heroicon-o-exclamation-triangle')
+            ->modalIconColor('danger')
+            ->modalHeading(__('capell-admin::button.convert_content_to_html_confirm_heading'))
+            ->modalDescription(__('capell-admin::button.convert_content_to_html_confirm_body'))
+            ->modalSubmitActionLabel(__('capell-admin::button.convert_content_to_html_confirm_submit'))
+            ->modalSubmitAction(fn (Action $action): Action => $action->color('danger'))
+            ->action(fn () => $this->pageTypeContentStructureUpdated(ContentStructure::Html));
     }
 
     protected function versionHistoryAction(): Action
