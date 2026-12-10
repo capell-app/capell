@@ -50,11 +50,19 @@ People join by invitation, so nobody sets or shares a password for someone else.
 
 ### The first person, and getting back in
 
-`capell:user` is a developer tool for the command line. It creates an administrator when nobody has the address yet, then prints a one-time sign-in link. Run it for an existing person to sign them back in, for example after a lost password:
+`capell:user` is a developer tool for the command line. For an existing person it prints a one-time sign-in link, for example after a lost password:
 
 ```bash
-php artisan capell:user you@example.com --name="Your Name"
+php artisan capell:user you@example.com
 ```
+
+An address nobody uses is refused, so a typo cannot create an account. To add the first person, pass `--create`: the command creates an administrator with full access, then prints their link. In production it asks you to confirm first; add `--no-interaction` as well to skip that question in a script.
+
+```bash
+php artisan capell:user you@example.com --create --name="Your Name"
+```
+
+If the new account cannot be given admin access, it is not kept.
 
 Treat the printed link like a password. It needs sign-in links to be on (`CAPELL_ADMIN_LOGIN_LINKS_ENABLED`), and it refuses someone with two-factor authentication turned on.
 

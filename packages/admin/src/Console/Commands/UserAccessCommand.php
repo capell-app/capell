@@ -9,15 +9,19 @@ use Capell\Admin\Enums\AdminLoginLinkRefusal;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
 use Capell\Core\Support\Install\NullProgressReporter;
+use Filament\Models\Contracts\FilamentUser;
 use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
- * A developer tool for the first person in, and for getting back in: it creates an
- * administrator when nobody has the address yet, then prints a one-time sign-in link.
+ * A developer tool for the first person in, and for getting back in: it prints a one-time
+ * sign-in link for an existing person, and with --create first adds an administrator
+ * when nobody has the address yet.
  * Everyone else joins through "Invite someone" in the admin. The link is written to
  * standard output only, never logged.
  */
@@ -27,6 +31,7 @@ final class UserAccessCommand extends Command
 
     protected $signature = 'capell:user
         {email : The email address of the person}
+        {--create : Add them as an administrator with full access when nobody has the address}
         {--name= : Their name, when the command creates them}';
 
     public function handle(): int
@@ -50,14 +55,34 @@ final class UserAccessCommand extends Command
         $user = $provider->retrieveByCredentials(['email' => $email]);
 
         if (! $user instanceof Authenticatable) {
+            if (! $this->option('create')) {
+                $this->components->error((string) __('capell-admin::login_links.command.not_found', ['email' => $email]));
+
+                return self::FAILURE;
+            }
+
             if (! $provider instanceof EloquentUserProvider) {
                 $this->components->error((string) __('capell-admin::login_links.command.cannot_create', ['email' => $email]));
 
                 return self::FAILURE;
             }
 
+            // A mistyped address must not become an administrator in production without a second look.
+            if (app()->isProduction() && $this->input->isInteractive()
+                && ! $this->confirm((string) __('capell-admin::login_links.command.confirm_create', ['email' => $email]), false)) {
+                $this->components->warn((string) __('capell-admin::login_links.command.not_created'));
+
+                return self::FAILURE;
+            }
+
             $user = $this->createAdministrator($provider->createModel(), $email);
-            GrantInstallUserAdminAccessAction::run($user, new NullProgressReporter);
+
+            if (! $user instanceof Authenticatable) {
+                $this->components->error((string) __('capell-admin::login_links.command.create_failed', ['email' => $email]));
+
+                return self::FAILURE;
+            }
+
             $this->components->info((string) __('capell-admin::login_links.command.user_created', ['email' => $email]));
         }
 
@@ -80,19 +105,39 @@ final class UserAccessCommand extends Command
         return self::SUCCESS;
     }
 
-    private function createAdministrator(Model $model, string $email): Model&Authenticatable
+    /**
+     * Create the account and give it admin access together: if the access cannot be given,
+     * the account is not kept.
+     */
+    private function createAdministrator(Model $model, string $email): ?Authenticatable
     {
         $name = $this->option('name');
+        $panel = AdminLoginLinks::panel();
 
-        $model->forceFill([
-            'name' => is_string($name) && trim($name) !== '' ? trim($name) : Str::of($email)->before('@')->headline()->toString(),
-            'email' => $email,
-            // Nobody knows this password; they sign in with the link and may set their own.
-            'password' => Str::password(48),
-        ])->save();
+        try {
+            return DB::connection($model->getConnectionName())->transaction(static function () use ($model, $email, $name, $panel): Authenticatable {
+                $model->forceFill([
+                    'name' => is_string($name) && trim($name) !== '' ? trim($name) : Str::of($email)->before('@')->headline()->toString(),
+                    'email' => $email,
+                    // Nobody knows this password; they sign in with the link and may set their own.
+                    'password' => Str::password(48),
+                ])->save();
 
-        assert($model instanceof Authenticatable);
+                GrantInstallUserAdminAccessAction::run($model, new NullProgressReporter);
 
-        return $model;
+                $model->refresh();
+
+                // The grant reports its own failures quietly, so check the result before keeping the account.
+                throw_unless(
+                    $model instanceof Authenticatable && $model instanceof FilamentUser && $model->canAccessPanel($panel),
+                    LogicException::class,
+                    'The new account did not get admin access.',
+                );
+
+                return $model;
+            });
+        } catch (LogicException) {
+            return null;
+        }
     }
 }

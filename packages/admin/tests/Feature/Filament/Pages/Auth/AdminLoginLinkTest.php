@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Notifications\AdminLoginLinkNotification;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Auth\MultiFactor\Contracts\MultiFactorAuthenticationProvider;
@@ -264,7 +265,7 @@ it('refuses to print a link for someone without panel access or for something th
 });
 
 it('creates the first administrator from the command and signs them in with the printed link', function (): void {
-    expect(Artisan::call('capell:user', ['email' => 'first@example.test', '--name' => 'First Person']))->toBe(0);
+    expect(Artisan::call('capell:user', ['email' => 'first@example.test', '--create' => true, '--name' => 'First Person']))->toBe(0);
     preg_match('/https?:\/\/\S+/', Artisan::output(), $matches);
     $link = $matches[0] ?? '';
 
@@ -280,6 +281,41 @@ it('creates the first administrator from the command and signs them in with the 
         ->call('signIn');
 
     expect(Filament::auth()->id())->toBe($created->getKey());
+});
+
+it('refuses an address nobody uses unless asked to create it', function (): void {
+    expect(Artisan::call('capell:user', ['email' => 'typo@exmaple.test']))->toBe(1)
+        ->and(Artisan::output())->toContain(__('capell-admin::login_links.command.not_found', ['email' => 'typo@exmaple.test']))
+        ->and(User::query()->where('email', 'typo@exmaple.test')->exists())->toBeFalse()
+        ->and(DB::table(AdminLoginLinks::table())->count())->toBe(0);
+});
+
+it('asks before creating an administrator in production, and creates nothing on no', function (): void {
+    app()->detectEnvironment(static fn (): string => 'production');
+
+    artisanCommand('capell:user', ['email' => 'new@example.test', '--create' => true])
+        ->expectsConfirmation(__('capell-admin::login_links.command.confirm_create', ['email' => 'new@example.test']), 'no')
+        ->assertFailed();
+
+    expect(User::query()->where('email', 'new@example.test')->exists())->toBeFalse();
+
+    // A script that passes --create with --no-interaction is not asked.
+    artisanCommand('capell:user', ['email' => 'new@example.test', '--create' => true, '--no-interaction' => true])
+        ->assertSuccessful();
+
+    expect(User::query()->where('email', 'new@example.test')->sole()->hasRole('super_admin'))->toBeTrue();
+});
+
+it('keeps no account when the new administrator cannot be given admin access', function (): void {
+    $access = Mockery::mock(UserAccess::class);
+    $access->shouldReceive('managesRoles')->andReturnTrue();
+    $access->shouldReceive('assignGlobally')->andThrow(new RuntimeException('Role table locked.'));
+    app()->instance(UserAccess::class, $access);
+
+    expect(Artisan::call('capell:user', ['email' => 'half@example.test', '--create' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain(__('capell-admin::login_links.command.create_failed', ['email' => 'half@example.test']))
+        ->and(User::query()->where('email', 'half@example.test')->exists())->toBeFalse()
+        ->and(DB::table(AdminLoginLinks::table())->count())->toBe(0);
 });
 
 it('signs an existing person back in without changing their roles', function (): void {
