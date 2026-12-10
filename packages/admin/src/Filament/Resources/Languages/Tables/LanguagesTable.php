@@ -96,9 +96,7 @@ class LanguagesTable implements TableConfigurator
                 ForceDeleteBulkAction::make(),
             ])
             ->reorderable('order')
-            ->emptyStateHeading(__('capell-admin::generic.no_languages'))
-            ->emptyStateDescription(__('capell-admin::generic.no_languages_description'))
-            ->emptyStateIcon('heroicon-o-language');
+            ->emptyStateHeading(__('capell-admin::generic.no_languages'));
     }
 
     /** @return array<int, mixed> */

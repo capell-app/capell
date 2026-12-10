@@ -74,8 +74,6 @@ class SiteDomainsTable implements TableConfigurator
                 ForceDeleteBulkAction::make(),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_site_domains'))
-            ->emptyStateDescription(__('capell-admin::generic.no_site_domains_description'))
-            ->emptyStateIcon('heroicon-o-globe-alt')
             ->recordActions([
                 EditAction::make()
                     ->modalHeading(__('capell-admin::generic.edit_site_domain'))

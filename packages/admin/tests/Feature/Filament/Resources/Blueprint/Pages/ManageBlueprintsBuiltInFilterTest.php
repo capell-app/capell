@@ -30,3 +30,14 @@ it('opens Types on the types people added and keeps built-in types behind a filt
         ->filterTable('built_in', null)
         ->assertCanSeeTableRecords([$builtIn, $added]);
 });
+
+it('says where the built-in types are when nobody has added one yet', function (): void {
+    Auth::logout();
+    Blueprint::factory()->createOne(['name' => 'Shipped with Capell']);
+    test()->actingAsAdmin();
+
+    Livewire::test(ManageBlueprints::class)
+        ->assertSee(__('capell-admin::generic.no_added_blueprints'))
+        ->filterTable('built_in', true)
+        ->assertDontSee(__('capell-admin::generic.no_added_blueprints'));
+});

@@ -173,11 +173,10 @@ class BlueprintsTable implements TableConfigurator
                 RestoreBulkAction::make()
                     ->authorizeIndividualRecords('restore'),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_blueprints'))
-            ->emptyStateDescription(fn (HasTable $livewire): string => self::hidesBuiltInTypes($livewire)
-                ? __('capell-admin::generic.no_added_blueprints_description')
-                : __('capell-admin::generic.no_blueprints_description'))
-            ->emptyStateIcon('heroicon-o-squares-2x2');
+            // One sentence, as every empty list has; with built-in types hidden it says where they are.
+            ->emptyStateHeading(fn (HasTable $livewire): string => self::hidesBuiltInTypes($livewire)
+                ? __('capell-admin::generic.no_added_blueprints')
+                : __('capell-admin::generic.no_blueprints'));
     }
 
     /** @param array<string, mixed> $data */
