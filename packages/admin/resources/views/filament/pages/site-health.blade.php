@@ -47,7 +47,7 @@
             </div>
         </div>
 
-        @if ($security = $this->securityAttention())
+        @if (($security = $this->securityAttention()) && $security['count'] > 0)
             <x-filament::section :heading="__('capell-admin::security.title')">
                 <p>{{ trans_choice('capell-admin::security.health_attention', $security['count'], ['count' => $security['count']]) }}</p>
                 <x-filament::button
@@ -58,6 +58,14 @@
                     {{ __('capell-admin::security.open_security') }}
                 </x-filament::button>
             </x-filament::section>
+        @elseif ($security)
+            <p class="text-sm text-gray-600 dark:text-gray-400">
+                <a
+                    href="{{ $security['url'] }}"
+                    class="underline"
+                    >{{ __('capell-admin::security.health_quiet_link') }}</a
+                >
+            </p>
         @endif
 
         <div

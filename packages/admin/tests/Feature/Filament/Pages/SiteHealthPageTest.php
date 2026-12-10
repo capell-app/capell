@@ -179,14 +179,16 @@ it('lists failing checks first with a Fix it link and counts every check', funct
         ->and($after[$passing])->toBe($before[$passing] + 1);
 });
 
-it('shows no security section on a site with no open security findings', function (): void {
+it('shows only a quiet security link on a site with no open security findings', function (): void {
     grantSiteHealthPageAccess();
     fakeOptimizerRuntimeProcesses();
     Site::factory()->createOne();
 
     Livewire::test(SiteHealthPage::class)
         ->assertSuccessful()
-        ->assertDontSee(__('capell-admin::security.open_security'));
+        ->assertDontSee(__('capell-admin::security.open_security'))
+        ->assertSee(__('capell-admin::security.health_quiet_link'))
+        ->assertSee(SecurityPage::getUrl());
 });
 
 it('links to the security findings only for people who can open them', function (): void {
@@ -203,7 +205,9 @@ it('links to the security findings only for people who can open them', function 
         'evidence' => [], 'evidence_hash' => SecurityEvidence::hash([]),
     ]);
 
-    Livewire::test(SiteHealthPage::class)->assertDontSee(__('capell-admin::security.open_security'));
+    Livewire::test(SiteHealthPage::class)
+        ->assertDontSee(__('capell-admin::security.open_security'))
+        ->assertDontSee(__('capell-admin::security.health_quiet_link'));
 
     Permission::create(['name' => 'View:SecurityPage', 'guard_name' => 'web']);
     test()->authenticatedUser()->givePermissionTo('View:SecurityPage');

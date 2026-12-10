@@ -122,8 +122,8 @@ final class SiteHealthPage extends Page
     }
 
     /**
-     * Security problems for people allowed to open the Security page; null when there are none,
-     * so a healthy site shows no Security section at all.
+     * Open security findings for people allowed to open the Security page; null for everyone else.
+     * With no findings the screen shows only a quiet link, so scans, approvals and history stay reachable.
      *
      * @return array{count: int, url: string}|null
      */
@@ -137,7 +137,7 @@ final class SiteHealthPage extends Page
             ->where('status', SecurityFindingStatus::Open->value)
             ->count();
 
-        return $count === 0 ? null : ['count' => $count, 'url' => SecurityPage::getUrl()];
+        return ['count' => $count, 'url' => SecurityPage::getUrl()];
     }
 
     /**
