@@ -233,7 +233,6 @@ it('can not create page url', function (): void {
     Livewire::test(ManagePageUrls::class)
         ->assertSuccessful()
         ->assertSee(__('capell-admin::generic.no_page_urls'))
-        ->assertSee(__('capell-admin::generic.no_page_urls_description'))
         ->callAction(CreateAction::class)
         ->assertHasFormErrors([
             'url' => ['required'],

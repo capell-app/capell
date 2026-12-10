@@ -6,6 +6,7 @@ namespace Capell\Admin\Http\Responses;
 
 use Capell\Admin\Filament\Pages\AdminProblemPage;
 use Capell\Admin\Support\AdminPanelEntrypoint;
+use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -18,6 +19,8 @@ use Throwable;
  * Renders "access denied" and "not found" inside the admin, keeping the sidebar and
  * search, for a signed-in person on an admin screen. Anything else (Livewire updates,
  * JSON, guests, other panels, the public site) falls through to the stock error page.
+ * An embedded install keeps the host's own error pages: the admin panel there is the
+ * host's, and Capell does not read the host's roles or name its accounts.
  */
 final class RenderAdminProblemPage
 {
@@ -25,7 +28,7 @@ final class RenderAdminProblemPage
     {
         $status = $exception->getStatusCode();
 
-        if (! in_array($status, [403, 404], true) || ! $this->isAdminScreenRequest($request)) {
+        if (InstallMode::isEmbedded() || ! in_array($status, [403, 404], true) || ! $this->isAdminScreenRequest($request)) {
             return null;
         }
 

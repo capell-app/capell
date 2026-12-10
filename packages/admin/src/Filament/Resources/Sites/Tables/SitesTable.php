@@ -157,9 +157,7 @@ class SitesTable implements TableConfigurator
                     ->using(static::restoreBulk(...)),
                 ForceDeleteBulkAction::make(),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_sites'))
-            ->emptyStateDescription(__('capell-admin::generic.no_sites_description'))
-            ->emptyStateIcon('heroicon-o-globe-alt');
+            ->emptyStateHeading(__('capell-admin::generic.no_sites'));
     }
 
     protected static function deletionImpactDescription(Site $site): string

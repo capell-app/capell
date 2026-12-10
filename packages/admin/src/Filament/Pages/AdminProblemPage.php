@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Pages;
 use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteUserVisibility;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Filament\Facades\Filament;
 use Filament\Pages\Page as FilamentPage;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -85,12 +86,13 @@ final class AdminProblemPage extends FilamentPage
     {
         $user = Filament::auth()->user();
 
-        if (! $user instanceof Model || ! method_exists($user, 'getRoleNames')) {
+        if (! $user instanceof Authenticatable) {
             return null;
         }
 
         // The panel-user role only lets someone in; it says nothing about what they do.
-        $roleName = $user->getRoleNames()->first(static fn (string $name): bool => $name !== Utils::getPanelUserRoleName());
+        $roleName = collect(resolve(UserAccess::class)->roleNames($user))
+            ->first(static fn (string $name): bool => $name !== Utils::getPanelUserRoleName());
 
         return is_string($roleName) && $roleName !== '' ? RoleLabel::label($roleName) : null;
     }

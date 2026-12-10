@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Install;
 
 use Capell\Core\Actions\GetPluginsAction;
+use Capell\Core\Actions\Install\ResolveInstallPackageLicenceAction;
 use Capell\Core\Data\Install\ThemeInstallOptionData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\InstallPackageLicenceState;
 use Capell\Core\Enums\PackageRole;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\PackageRoleResolver;
@@ -104,10 +106,20 @@ final class ThemePackageCandidates
      * @param  Collection<int, array<string, mixed>>|null  $remote
      * @return array<string, ThemeInstallOptionData>
      */
-    public function optionDataForCatalogue(?Collection $remote = null): array
+    public function optionDataForCatalogue(?Collection $remote = null, bool $installableOnly = false): array
     {
         $registeredPackages = CapellCore::getPackages(sortByDependencies: true);
         $downloadablePackages = $this->downloadablePackages($remote);
+
+        // A theme the catalogue sells cannot be downloaded without a licence, so an install that
+        // picks a theme by itself chooses only from free downloads and themes already in the app.
+        if ($installableOnly) {
+            $downloadablePackages = $downloadablePackages->filter(fn (PackageData $package): bool => in_array(
+                ResolveInstallPackageLicenceAction::run($package),
+                [InstallPackageLicenceState::Free, InstallPackageLicenceState::Included],
+                true,
+            ));
+        }
 
         return array_replace(
             $this->staticOptions($registeredPackages->merge($downloadablePackages)),

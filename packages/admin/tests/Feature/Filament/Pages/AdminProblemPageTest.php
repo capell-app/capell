@@ -92,6 +92,21 @@ it('gives someone without admin access the stock page, with no sidebar or admini
     }
 });
 
+it('leaves an embedded install with the host error pages, naming none of its accounts', function (): void {
+    test()->createUserWithRole('super_admin', ['name' => 'Ada Admin']);
+    actingAsPagesOnlyEditor();
+    config(['capell.install.mode' => 'embedded']);
+
+    try {
+        test()->get(UserResource::getUrl('index'))
+            ->assertForbidden()
+            ->assertDontSee('data-admin-problem', escape: false)
+            ->assertDontSee('Ada Admin');
+    } finally {
+        config(['capell.install.mode' => 'standalone']);
+    }
+});
+
 it('leaves Livewire requests to the stock error response', function (): void {
     actingAsPagesOnlyEditor();
 

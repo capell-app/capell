@@ -63,8 +63,6 @@ class ThemesTable implements TableConfigurator
                 'xl' => 3,
             ])
             ->emptyStateHeading((string) __('capell-admin::table.theme_empty_heading'))
-            ->emptyStateDescription((string) __('capell-admin::table.theme_empty_description'))
-            ->emptyStateIcon('heroicon-o-swatch')
             ->filters([
                 SelectFilter::make('blueprint_id')
                     ->label(__('capell-admin::form.theme_type'))

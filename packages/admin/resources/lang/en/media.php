@@ -31,8 +31,6 @@ return [
     'crop_presets_helper' => 'These sizes are recreated around your chosen point when you save.',
     'decorative' => 'Decorative image',
     'decorative_helper' => 'Turn this on if the image is only decoration. Screen readers will skip it.',
-    'empty_description_read_only' => 'Files will appear here once someone uploads them.',
-    'empty_description' => 'Upload or attach files before selecting media for pages, layouts, themes, or content.',
     'empty_heading' => 'No media yet',
     'derivatives_failed' => 'The image could not be processed, so none of your changes were saved and the previous crops are unchanged. Check that the file is a valid image and that storage is writable, then save again.',
     'file_name_copied' => 'File name copied.',

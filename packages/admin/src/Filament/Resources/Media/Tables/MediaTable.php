@@ -155,10 +155,6 @@ class MediaTable implements TableConfigurator
             ])
             ->recordUrl(fn (Media $record): string => AdminSurfaceLookup::resource(ResourceEnum::Media)::getUrl('edit', ['record' => $record]))
             ->emptyStateHeading(__('capell-admin::media.empty_heading'))
-            ->emptyStateDescription(static fn (): string => AdminSurfaceLookup::resource(ResourceEnum::Media)::canCreate()
-                ? __('capell-admin::media.empty_description')
-                : __('capell-admin::media.empty_description_read_only'))
-            ->emptyStateIcon(Heroicon::OutlinedPhoto)
             ->recordActions([
                 self::previewAction(),
                 EditAction::make()
