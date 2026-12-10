@@ -411,8 +411,7 @@ return [
     'no_pages_found' => 'No pages found.',
     'no_pages_found_description' => 'No pages match the current search or filters. Clear them to see every page you can access.',
     'no_pages_yet' => 'No pages yet',
-    'no_site_assigned' => 'No site assigned to you yet',
-    'no_site_assigned_description' => 'Ask an owner to assign you one, and its pages will appear here.',
+    'no_site_assigned' => 'You have no site yet, so ask an Administrator to give you one',
     'no_pages_description' => 'Use New page to create the first one. A page needs a site, language, page type and layout, which setup already provides.',
     'no_publishing-studio' => 'No workspaces yet',
     'no_publishing-studio_description' => 'Workspaces let you draft changes in private before publishing them live. Create one to get started.',
@@ -842,4 +841,6 @@ return [
     'marketplace_setup_worker' => '5. Keep a queue worker running for installs, for example under Supervisor. Restart any worker that is already running.',
     'no_reports' => 'No reports are available to you.',
     'open_report' => 'Open report',
+    'empty_list' => 'No :label yet',
+    'empty_list_narrowed' => 'Nothing matches your search or filters',
 ];

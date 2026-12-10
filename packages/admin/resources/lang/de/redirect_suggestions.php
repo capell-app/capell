@@ -15,5 +15,4 @@ return [
     'create_selected_description' => 'Jede ausgewählte Adresse leitet Besucher dauerhaft (301) auf ihr vorgeschlagenes Ziel weiter. Adressen, die eine Schleife oder Kette bilden oder mit einem vorhandenen Eintrag kollidieren würden, werden ausgelassen und anschließend aufgeführt.',
     'created' => '{0} Es wurden keine Weiterleitungen erstellt|{1} 1 Weiterleitung erstellt|[2,*] :count Weiterleitungen erstellt',
     'empty_heading' => 'Keine vorgeschlagenen Weiterleitungen',
-    'empty_description' => 'In den letzten 30 Tagen wurde keine gelöschte Adresse Ihrer Websites aufgerufen, oder alle haben bereits eine Weiterleitung.',
 ];
