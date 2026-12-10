@@ -46,7 +46,7 @@ BINARY);
 
         expect($process->run())->toBe(0, $process->getErrorOutput());
         $install = json_decode(file_get_contents($fixture->root . '/install.json'), true, flags: JSON_THROW_ON_ERROR);
-        expect($install['options']['--package-mode'])->toBe('core')
+        expect($install['options'])->not->toHaveKey('--package-mode')
             ->and($install['options']['--theme'])->toBe('none')
             ->and($install['connection'])->toBe('sqlite')
             ->and($install['database'])->toBe($fixture->root . '/workbench/database/screenshots.sqlite')

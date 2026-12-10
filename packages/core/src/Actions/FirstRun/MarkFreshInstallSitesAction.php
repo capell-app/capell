@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\FirstRun;
 
-use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
@@ -24,8 +23,7 @@ final class MarkFreshInstallSitesAction
     use AsFake;
     use AsObject;
 
-    /** @param  GuidedSetupTrack|null  $track  The track guided setup opens on; null lets the person choose. */
-    public function handle(?GuidedSetupTrack $track = null): void
+    public function handle(): void
     {
         $milestones = resolve(SitePublicationMilestones::class);
 
@@ -61,7 +59,6 @@ final class MarkFreshInstallSitesAction
                 'at' => now()->toIso8601String(),
                 'home_uuid' => (string) $home->uuid,
                 'home_copy' => $copy,
-                ...($track instanceof GuidedSetupTrack ? ['track' => $track->value] : []),
             ]);
             $site->forceFill(['meta' => $meta])->save();
         }

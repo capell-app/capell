@@ -23,7 +23,6 @@ use Capell\Core\Actions\Install\ResolveInstallPresetAction;
 use Capell\Core\Actions\Install\ResolveTableCollisionsAction;
 use Capell\Core\Actions\Install\RunArtisanCommandAction;
 use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
-use Capell\Core\Actions\Install\SaveInstallProfileAction;
 use Capell\Core\Actions\Install\UpdateInstallAppUrlAction;
 use Capell\Core\Actions\Install\WriteInstallHandoffAction;
 use Capell\Core\Actions\Install\WriteTableConfigurationAction;
@@ -37,14 +36,12 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Contracts\StepProgressReporter;
 use Capell\Core\Data\Install\DeveloperToolingChoiceData;
 use Capell\Core\Data\Install\InstallOrchestrationData;
-use Capell\Core\Data\Install\InstallProfileData;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\Install\InstallSuiteSelectionData;
 use Capell\Core\Data\Install\TableCollisionData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
-use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Exceptions\NonInteractiveInputRequiredException;
 use Capell\Core\Exceptions\UnknownInstallPreset;
@@ -67,7 +64,6 @@ use Capell\Core\Support\Install\InstallPatchConfirmation;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
-use Capell\Core\Support\Install\InstallProfileRepository;
 use Capell\Core\Support\Install\InstallRecommendationRepository;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallSiteName;
@@ -118,27 +114,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private const string INSTALL_PERMISSIONS_DOC_URL = 'https://docs.capell.app/getting-started/install/#install-time-write-permissions';
 
-    /**
-     * Options kept working for scripts written before --preset and --packages covered them.
-     *
-     * @var array<string, string>
-     */
-    private const array DEPRECATED_OPTIONS = [
-        'minimal' => '--packages=capell-app/admin,capell-app/frontend',
-        'profile' => '--preset',
-        'recommendation' => '--preset',
-        'recommendation-action' => '--preset or --packages',
-        'package-mode' => '--packages',
-        'all-packages' => '--packages',
-    ];
-
     /** @var string */
     protected $signature = 'capell:install
         {--preset= : Site type to start from: its packages, theme and sample content (for example marketing, blog or docs)}
         {--site-name= : Name of the site (defaults to APP_NAME)}
         {--email= : Your email. Install creates your account and ends with a one-time sign-in link}
         {--demo : Add sample content: one site in the application language. Add --sites or --languages for more}
-        {--packages= : Comma-separated package names to install instead of a site type}
+        {--packages= : Comma-separated package names to install instead of a site type, or all for every registered package}
         {--plan : Print the install plan and exit without changing anything}
         {--customise : Answer the detailed questions instead of the defaults}
         {--fresh= : Delete all tables and data, then install; pass force to skip the confirmation}
@@ -156,7 +138,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--update-app-url : Advanced: set APP_URL to the site address}
         {--build-assets : Advanced: install frontend dependencies and build assets after confirmation}
         {--no-frontend-build : Advanced: skip the frontend build at the end of the install}
-        {--save-profile= : Advanced: save the reviewed non-secret settings to a named profile}
         {--allow-demo-credentials : Advanced: allow the known demo administrator credentials in production}
         {--table-prefix= : Advanced: prefix for Capell database tables}
         {--table-alias=* : Advanced: map a table to a new name as name=alias}
@@ -171,12 +152,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--install-welcome-route : Advanced: remove the Laravel welcome route so Capell serves the homepage}
         {--developer-tooling : Advanced: install Laravel Boost and Capell Agent Bridge developer tooling}
         {--no-boost-install : Advanced: install developer tooling packages without running boost:install}
-        {--minimal : Deprecated: use --packages=capell-app/admin,capell-app/frontend}
-        {--profile= : Deprecated: use --preset}
-        {--recommendation= : Deprecated: use --preset}
-        {--recommendation-action= : Deprecated: use --preset or --packages}
-        {--package-mode= : Deprecated: use --packages}
-        {--all-packages : Deprecated: use --packages}
     ';
 
     /** @var string */
@@ -185,13 +160,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** @var array<int, string> */
     private array $manualInstallChanges = [];
 
-    private ?InstallProfileData $installProfile = null;
-
     private bool $orchestratedSeedDefaultData = true;
 
     private int $pagesBeforeInstall = 0;
-
-    private bool $orchestratedBuildAssets = false;
 
     private bool $orchestratedFrontendExpected = false;
 
@@ -280,29 +251,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->signInLinkEmail = null;
         $this->adminInstalledByThisRun = false;
 
-        foreach (self::DEPRECATED_OPTIONS as $option => $replacement) {
-            if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
-                $this->warn(__('capell-core::install.deprecated_option', ['option' => '--' . $option, 'replacement' => $replacement]));
-            }
-        }
-
-        if ($this->option('minimal')) {
-            $conflicts = $this->minimalConflicts();
-
-            if ($conflicts !== []) {
-                $this->error(__('capell-core::install.minimal.conflict'));
-                $this->line(__('capell-core::install.minimal.remove', ['options' => implode(', ', $conflicts)]));
-
-                return CommandAlias::FAILURE;
-            }
-
-            $this->input->setOption('packages', 'capell-app/admin,capell-app/frontend');
-
-            if (blank($this->option('theme'))) {
-                $this->input->setOption('theme', ThemePackageCandidates::FOUNDATION_KEY);
-            }
-        }
-
         do {
             $this->restartReview = false;
             $result = $this->runWizard();
@@ -376,10 +324,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function prepareApplication(InstallInputData $inputData, ProgressReporter $reporter): void
     {
-        if (filled($this->option('save-profile'))) {
-            SaveInstallProfileAction::run($inputData, (string) $this->option('save-profile'), $this->orchestratedBuildAssets);
-        }
-
         if ($this->option('update-app-url')) {
             UpdateInstallAppUrlAction::run($inputData->siteUrl);
         }
@@ -496,7 +440,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     protected function shouldInstallAllPackages(): bool
     {
-        if ($this->option('all-packages')) {
+        $packages = $this->option('packages');
+
+        if (is_string($packages) && trim($packages) === self::PACKAGE_MODE_ALL) {
             return true;
         }
 
@@ -844,7 +790,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         ]);
 
         $cacheOptions = resolve(InstallCacheOptionResolver::class);
-        $cachesToClear = $this->cacheChoices ??= ($this->basicInstall || $this->option('minimal') || (! $this->input->isInteractive() && ! $clearCache && ! $freshInstall))
+        $cachesToClear = $this->cacheChoices ??= ($this->basicInstall || (! $this->input->isInteractive() && ! $clearCache && ! $freshInstall))
             ? $cacheOptions->defaultKeys($cacheOptions->availableOptions(fn (string $command): bool => $this->getApplication()?->has($command) === true))
             : array_values($cacheOptions->resolve(
                 (bool) $clearCache,
@@ -1033,10 +979,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $patchLabels[] = __('capell-core::install.simple.app_url_keep');
         }
 
-        if (filled($this->option('save-profile'))) {
-            $patchLabels[] = __('capell-core::install.simple.profile_change', ['name' => (string) $this->option('save-profile')]);
-        }
-
         $patchLabels = [...$patchLabels, ...($this->configureHomepage
             ? [__('capell-core::install.review.homepage_env', ['value' => $inputData->installWelcomeRoute ? 'true' : 'false'])]
             : [])];
@@ -1057,7 +999,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $accepted = true;
             if ($confirmation !== null) {
                 $reviewed = $this->reviewedPatchChoices[spl_object_id($confirmation)] ?? null;
-                $prompted = $reviewed === null && ! ($this->basicInstall || $this->option('minimal') || ! $this->input->isInteractive() || $this->shouldUseFreshDemoDefaults() || $this->option('plan'));
+                $prompted = $reviewed === null && ! ($this->basicInstall || ! $this->input->isInteractive() || $this->shouldUseFreshDemoDefaults() || $this->option('plan'));
                 $accepted = $reviewed ?? ($prompted
                     ? confirm(label: $confirmation->label, default: $confirmation->default, hint: $confirmation->hint ?? '')
                     : $confirmation->default);
@@ -1083,32 +1025,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->newLine();
     }
 
-    /**
-     * The options that name packages, content or tooling by hand, which a fixed --minimal install refuses.
-     *
-     * @return list<string>
-     */
-    private function minimalConflicts(): array
-    {
-        $conflicts = [];
-
-        foreach (['customise', 'demo', 'packages', 'package-mode', 'all-packages', 'profile', 'preset', 'recommendation', 'recommendation-action', 'developer-tooling', 'install-welcome-route'] as $option) {
-            if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
-                $conflicts[] = '--' . $option;
-            }
-        }
-
-        return $conflicts;
-    }
-
     /** Only the detailed flow asks about tooling, the homepage, the installer package and the frontend build. */
     private function promptsForExtras(): bool
     {
-        return $this->input->isInteractive() && ! $this->basicInstall && ! $this->option('minimal');
+        return $this->input->isInteractive() && ! $this->basicInstall;
     }
 
     /**
-     * The default, --minimal and flag-driven or non-interactive installs end with a built frontend, so serving
+     * The default and flag-driven or non-interactive installs end with a built frontend, so serving
      * the site needs no second command. Only the detailed --customise flow asks instead.
      */
     private function buildsFrontendByDefault(): bool
@@ -1118,10 +1042,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         if ($this->basicInstall) {
-            return true;
-        }
-
-        if ($this->option('minimal')) {
             return true;
         }
 
@@ -1162,7 +1082,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
      */
     private function askSampleContent(): void
     {
-        if (! $this->basicInstall || ! $this->input->isInteractive() || $this->option('minimal') || $this->siteAlreadyInstalled()) {
+        if (! $this->basicInstall || ! $this->input->isInteractive() || $this->siteAlreadyInstalled()) {
             return;
         }
 
@@ -1185,7 +1105,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return false;
         }
 
-        foreach (['customise', 'plan', 'demo', 'fresh', 'profile', 'recommendation', 'recommendation-action', 'packages', 'package-mode', 'all-packages', 'seed', 'role-users', 'clear-cache', 'remove-installer', 'install-welcome-route', 'developer-tooling', 'production'] as $option) {
+        foreach (['customise', 'plan', 'demo', 'fresh', 'packages', 'seed', 'role-users', 'clear-cache', 'remove-installer', 'install-welcome-route', 'developer-tooling', 'production'] as $option) {
             if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
                 return false;
             }
@@ -1216,7 +1136,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             'administrator' => __('capell-core::install.simple.administrator'),
             'customise' => __('capell-core::install.simple.customise'),
             'app-url' => __('capell-core::install.simple.app_url'),
-            'profile' => __('capell-core::install.simple.profile'),
             'cancel' => __('capell-core::install.simple.cancel'),
         ], default: 'install', hint: __('capell-core::install.simple.hint'));
 
@@ -1252,8 +1171,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->input->setOption('url', text(label: __('capell-core::install.site.url_label'), default: $input->siteUrl, required: true, validate: InstallSiteUrl::validationError(...), hint: __('capell-core::install.site.url_hint')));
         } elseif ($choice === 'app-url') {
             $this->input->setOption('update-app-url', ! $this->option('update-app-url'));
-        } elseif ($choice === 'profile') {
-            $this->input->setOption('save-profile', text(label: __('capell-core::install.simple.profile_name'), required: true, validate: ['name' => 'regex:/^[a-z0-9][a-z0-9-]*$/']));
         } else {
             if ($choice !== 'administrator') {
                 $this->input->setOption('customise', true);
@@ -1445,7 +1362,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->orchestratedSeedDefaultData = $seedDefaultData;
         // A fresh install starts from an empty database, whatever it holds now.
         $this->pagesBeforeInstall = $inputData->freshInstall ? 0 : $this->countPages();
-        $this->orchestratedBuildAssets = $runNpmBuild;
         $this->orchestratedFrontendExpected = in_array('capell-app/frontend', [...$inputData->packages, ...$inputData->extraPackages], true);
 
         try {
@@ -1535,8 +1451,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             presetKey: $this->presetKey,
             publish: (bool) $this->option('publish'),
             suiteKey: $this->suiteKey,
-            // A minimal install is a developer building the site in code, so guided setup opens on the developer track.
-            guidedSetupTrack: $this->option('minimal') ? GuidedSetupTrack::Developer : null,
         );
     }
 
@@ -1558,19 +1472,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->logInstallDebug('production mode enabled', [
                 'interactive' => false,
             ]);
-        }
-
-        [$installProfile, $installProfileExitCode] = $this->resolveInstallProfile();
-        if ($installProfileExitCode !== null) {
-            return $installProfileExitCode;
-        }
-
-        $this->installProfile = $installProfile;
-        $this->applyInstallProfileDefaults();
-
-        $recommendationExitCode = $this->applyInstallRecommendationDefaults();
-        if ($recommendationExitCode !== null) {
-            return $recommendationExitCode;
         }
 
         $this->applyDefaultSiteTypeForEmailOnlyInstall();
@@ -1765,155 +1666,16 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     }
 
     /**
-     * @return array{?InstallProfileData, ?int}
-     */
-    private function resolveInstallProfile(): array
-    {
-        $profileKey = $this->option('profile');
-
-        if (! is_string($profileKey) || $profileKey === '') {
-            return [null, null];
-        }
-
-        $profile = resolve(InstallProfileRepository::class)->find($profileKey);
-
-        if (! $profile instanceof InstallProfileData) {
-            $this->error(sprintf('Unknown install profile [%s].', $profileKey));
-
-            return [null, CommandAlias::FAILURE];
-        }
-
-        return [$profile, null];
-    }
-
-    private function applyInstallProfileDefaults(): void
-    {
-        if (! $this->installProfile instanceof InstallProfileData) {
-            return;
-        }
-
-        if ($this->installProfile->packages !== []
-            && ! $this->optionWasProvidedOnCommandLine('packages')
-            && ! $this->optionWasProvidedOnCommandLine('package-mode')
-            && ! $this->optionWasProvidedOnCommandLine('all-packages')
-        ) {
-            $available = fn (string $name): bool => CapellCore::hasPackage($name) || TrustedCorePackages::contains($name);
-            $this->suiteDownloadPackages = array_values(array_filter($this->installProfile->packages, fn (string $name): bool => ! $available($name)));
-            $this->input->setOption('packages', implode(',', array_filter($this->installProfile->packages, $available)));
-        }
-
-        if ($this->installProfile->theme !== null && ! $this->optionWasProvidedOnCommandLine('theme')) {
-            $this->input->setOption('theme', $this->installProfile->theme);
-        }
-
-        if ($this->installProfile->languages !== [] && ! $this->optionWasProvidedOnCommandLine('languages')) {
-            $this->input->setOption('languages', implode(',', $this->installProfile->languages));
-        }
-
-        if ($this->installProfile->seedDefaultData !== null && ! $this->optionWasProvidedOnCommandLine('no-seed-default-data')) {
-            $this->input->setOption('no-seed-default-data', ! $this->installProfile->seedDefaultData);
-        }
-
-        if ($this->installProfile->seedDatabase !== null && ! $this->optionWasProvidedOnCommandLine('seed')) {
-            $this->input->setOption('seed', $this->installProfile->seedDatabase);
-        }
-
-        if ($this->installProfile->buildAssets !== null && ! $this->optionWasProvidedOnCommandLine('build-assets')) {
-            $this->input->setOption('build-assets', $this->installProfile->buildAssets);
-        }
-
-        if ($this->installProfile->siteUrl !== null && ! $this->optionWasProvidedOnCommandLine('url')) {
-            $this->input->setOption('url', $this->installProfile->siteUrl);
-        }
-
-        if ($this->installProfile->sites !== [] && ! $this->optionWasProvidedOnCommandLine('sites')) {
-            $this->input->setOption('sites', implode(',', $this->installProfile->sites));
-        }
-
-        if ($this->installProfile->demo !== null && ! $this->optionWasProvidedOnCommandLine('demo')) {
-            $this->input->setOption('demo', $this->installProfile->demo);
-        }
-    }
-
-    private function applyInstallRecommendationDefaults(): ?int
-    {
-        $key = $this->option('recommendation');
-        $action = $this->option('recommendation-action');
-
-        if ((! is_string($key) || trim($key) === '') && (! is_string($action) || trim($action) === '')) {
-            return null;
-        }
-
-        $actionValue = is_string($action) && trim($action) !== ''
-            ? trim($action)
-            : 'confirm';
-        if (! in_array($actionValue, ['select', 'confirm', 'custom', 'skip'], true)) {
-            $this->error('The --recommendation-action option must be select, confirm, custom, or skip.');
-
-            return CommandAlias::FAILURE;
-        }
-
-        if ($actionValue === 'skip') {
-            if (! $this->optionWasProvidedOnCommandLine('packages') && ! $this->optionWasProvidedOnCommandLine('package-mode')) {
-                $this->input->setOption('packages', '');
-            }
-
-            return null;
-        }
-
-        if ($actionValue === 'custom') {
-            if (! $this->optionWasProvidedOnCommandLine('packages')) {
-                $this->error('Custom recommendations require --packages=<package-name,package-name>.');
-
-                return CommandAlias::FAILURE;
-            }
-
-            return null;
-        }
-
-        if (! is_string($key) || trim($key) === '') {
-            $this->error('Pass --recommendation=<key> for a selected or confirmed recommendation.');
-
-            return CommandAlias::FAILURE;
-        }
-
-        $recommendation = resolve(InstallRecommendationRepository::class)->find(trim($key));
-        if ($recommendation === null) {
-            $this->error(sprintf('Unknown install recommendation [%s].', $key));
-
-            return CommandAlias::FAILURE;
-        }
-
-        if (! $this->optionWasProvidedOnCommandLine('packages')) {
-            $this->input->setOption('packages', implode(',', $recommendation->packages));
-        }
-
-        if ($recommendation->theme !== null && ! $this->optionWasProvidedOnCommandLine('theme')) {
-            $this->input->setOption('theme', $recommendation->theme);
-        }
-
-        if ($recommendation->demo !== null && ! $this->optionWasProvidedOnCommandLine('demo')) {
-            $this->input->setOption('demo', $recommendation->demo);
-        }
-
-        return null;
-    }
-
-    /**
      * Ask "What are you building?" only when nothing on the command line already decided the package list.
      * Unregistered, non-core extensions cannot go through --packages, so they join the Composer downloads.
      */
     private function applyInteractiveSuiteSelection(): void
     {
-        $alreadyDecided = filled($this->option('packages')) || $this->installProfile instanceof InstallProfileData
+        $alreadyDecided = filled($this->option('packages'))
             || $this->option('plan')
             || $this->shouldUseFreshDemoDefaults()
             || filled($this->option('preset'))
-            || filled($this->option('recommendation'))
-            || filled($this->option('recommendation-action'))
-            || $this->optionWasProvidedOnCommandLine('packages')
-            || $this->optionWasProvidedOnCommandLine('package-mode')
-            || $this->optionWasProvidedOnCommandLine('all-packages');
+            || $this->optionWasProvidedOnCommandLine('packages');
 
         if ($alreadyDecided || ! $this->input->isInteractive()) {
             return;
@@ -1971,8 +1733,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     /**
      * --preset=<name> answers "What are you building?" without asking. It supplies the same
-     * packages, theme and sample-content default as that answer; --packages, --package-mode,
-     * --all-packages, --theme and --demo given on the command line still win.
+     * packages, theme and sample-content default as that answer; --packages, --theme and --demo
+     * given on the command line still win.
      */
     private function applyInstallPresetDefaults(): ?int
     {
@@ -1980,19 +1742,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         if (! is_string($key) || trim($key) === '') {
             return null;
-        }
-
-        $conflicts = array_values(array_filter(
-            ['profile', 'recommendation', 'recommendation-action'],
-            fn (string $option): bool => $this->option($option) || $this->optionWasProvidedOnCommandLine($option),
-        ));
-
-        if ($conflicts !== []) {
-            $options = implode(', ', array_map(fn (string $option): string => '--' . $option, $conflicts));
-            $this->error(__('capell-core::install.preset.conflict', ['options' => $options]));
-            $this->line(__('capell-core::install.preset.conflict_remove', ['options' => $options]));
-
-            return CommandAlias::FAILURE;
         }
 
         try {
@@ -2011,9 +1760,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->applySuiteSelection(
             $preset->selection(),
             $freshInstall,
-            withPackages: ! ($this->optionWasProvidedOnCommandLine('packages')
-                || $this->optionWasProvidedOnCommandLine('package-mode')
-                || $this->optionWasProvidedOnCommandLine('all-packages')),
+            withPackages: ! $this->optionWasProvidedOnCommandLine('packages'),
         );
 
         return null;
@@ -2053,7 +1800,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return;
         }
 
-        foreach (['preset', 'packages', 'profile', 'recommendation', 'recommendation-action', 'package-mode', 'all-packages', 'minimal', 'spec'] as $option) {
+        foreach (['preset', 'packages', 'spec'] as $option) {
             if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
                 return;
             }
@@ -2107,27 +1854,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         return $this->packageSetComposer()->shouldIncludeDemoPackagesAfterSelection(
             interactive: $this->input->isInteractive(),
             packagesOption: $this->option('packages'),
-            packageModeOption: $this->option('package-mode'),
-            allPackages: (bool) $this->option('all-packages'),
             useFreshDemoPackageDefaults: $this->shouldUseFreshDemoPackageDefaults(),
         );
     }
 
     private function shouldUseFreshDemoPackageDefaults(): bool
     {
-        if (! $this->shouldUseFreshDemoDefaults()) {
-            return false;
-        }
-
-        if (! $this->input->isInteractive()) {
-            return true;
-        }
-
-        $packageMode = $this->input->hasOption('package-mode')
-            ? $this->input->getOption('package-mode')
-            : null;
-
-        return $packageMode === 'all';
+        return $this->shouldUseFreshDemoDefaults() && ! $this->input->isInteractive();
     }
 
     /**
@@ -2199,9 +1932,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         return array_values(array_unique([
             ...$this->packageSetComposer()->installTimePackageNames(
                 selectedPackageNames: $this->parseListOption('packages') ?? [],
-                packageMode: $this->option('package-mode'),
-                allPackages: (bool) $this->option('all-packages'),
-                useFreshDemoPackageDefaults: $this->shouldUseFreshDemoPackageDefaults(),
+                installAllPackages: $this->shouldInstallAllPackages(),
             ),
             ...$this->suiteDownloadPackages,
         ]));
@@ -2374,9 +2105,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 : null,
             'demo_option' => $this->input->hasOption('demo')
                 ? $this->input->getOption('demo')
-                : null,
-            'package_mode_option' => $this->input->hasOption('package-mode')
-                ? $this->input->getOption('package-mode')
                 : null,
             'packages_option' => $this->input->hasOption('packages')
                 ? $this->input->getOption('packages')
