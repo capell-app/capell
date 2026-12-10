@@ -9,7 +9,7 @@
 
 ## When to use this
 
-The Admin Tool Registry is for adding custom dropdown items to the admin header's tools menu (wrench icon, top-right). Use it when you want to:
+The Admin Tool Registry is for adding custom dropdown items to the admin Tools menu (open it from the account menu, top-right). Use it when you want to:
 
 - Add a quick-action button (e.g., "Flush cache", "Open dashboard")
 - Contribute a custom tool alongside core actions (rebuild site, upgrade, etc.)
