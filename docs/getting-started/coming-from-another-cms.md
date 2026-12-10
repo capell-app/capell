@@ -38,7 +38,7 @@ For a site with a **Service** post type, a `price` custom field and posts at add
    ```
 
    Imported pages get an address from their title, so `/services/logo-design/` becomes `/logo-design`, and URL Manager adds a 301 from the old address.
-4. The import does not copy custom fields. Open each imported service in Admin and enter its **Price**, because the public page shows an empty price until you do. The starter layout shows each page's title and summary, so add the imported body text to the layout when you convert it.
+4. The import does not copy custom fields. Open each imported service in Admin and enter its **Price**, because the public page shows an empty price until you do.
 5. Replace each shortcode with a widget or Blade component.
 6. Request each old address anonymously and check it redirects to the new page:
 

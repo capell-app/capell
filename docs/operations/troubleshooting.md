@@ -272,7 +272,7 @@ npm install
 npm run build
 ```
 
-`capell:frontend-tailwind-assets` is provided by `capell-app/frontend`; check `php artisan list capell` if the command is not present.
+`capell:frontend-tailwind-assets` is provided by `capell-app/frontend`; it is hidden from the command list, so run `php artisan help capell:frontend-tailwind-assets` to check it is there.
 
 If it still fails, add Vite aliases as described in [Tailwind vendor CSS](../frontend/tailwind-vendor-css.md).
 

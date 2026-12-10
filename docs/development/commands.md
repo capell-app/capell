@@ -88,7 +88,7 @@ Do not use older schema publishing commands unless the installed package version
 | `capell:frontend-upgrade`         | Run frontend package upgrade work              |
 | `capell:frontend-tailwind-assets` | Aggregate package Tailwind sources and plugins |
 
-Static-site generation, sitemap generation, and demo commands are supplied by optional packages in a consuming app. `capell:frontend-tailwind-assets` (Tailwind aggregation) ships in `capell-app/frontend`. Treat `php artisan list capell` as the source of truth for that install.
+Static-site generation, sitemap generation, and demo commands are supplied by optional packages in a consuming app. `capell:frontend-tailwind-assets` (Tailwind aggregation) ships in `capell-app/frontend`. `php artisan list capell` shows only the everyday commands. Hidden commands still run; confirm one with `php artisan help <command>`.
 
 Common optional owners:
 
@@ -138,7 +138,7 @@ The formatting, Rector and analysis script names mean the same thing in capell-4
 
 - Host commands use `capell:<name>` or `capell:<package>-<verb>`.
 - Optional add-ons may add their own `capell:<package>-<verb>` commands.
-- Do not copy command names from old planning notes; check the source or run `php artisan list capell` so command documentation reflects shipped behaviour.
+- Do not copy command names from old planning notes; check the source or run `php artisan help <command>` so command documentation reflects shipped behaviour.
 
 The docs command gate discovers fenced `php artisan capell:*` examples across the Markdown tree. Put `<!-- capell-docs-commands: optional-package -->` immediately before a fence only when its command is registered by a separately installed companion package; the gate rejects that marker for commands already registered by Foundation.
 

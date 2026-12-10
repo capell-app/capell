@@ -12,8 +12,6 @@ php artisan capell:admin-login-link admin@example.test
 
 The link works once and expires after 15 minutes.
 
-The starter kit's layout prints the page title and **Summary** only, so there put your text in those fields rather than in the body.
-
 ## Guided setup (new sites)
 
 On a new site that nobody has set up yet, Capell offers **Set up your site**. Use it or skip to [Create the page](#create-the-page). To use it, say what the site is for, name the site and Capell creates the starting pages for you to edit.

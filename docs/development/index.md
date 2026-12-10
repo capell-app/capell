@@ -48,11 +48,7 @@ To test only what a change touches, run [`tooling/turbo-test`](../testing/turbo-
 
 ## Capell Artisan Commands
 
-Check the installed app first:
-
-```bash
-php artisan list capell
-```
+`php artisan list capell` shows only the everyday commands. Hidden commands still run; confirm one with `php artisan help <command>`.
 
 Common host commands:
 
