@@ -95,3 +95,55 @@ it('creates a video from a link pasted into the upload modal and refuses a link 
         ->and($video->externalVideo()?->provider)->toBe('file')
         ->and(Translation::query()->where('translatable_id', $video->getKey())->where('translatable_type', $video->getMorphClass())->sole()->meta['credit'] ?? null)->toBe('Capell studio');
 });
+
+it('uploads to the site picked in the header without asking for one', function (): void {
+    $chosen = Site::factory()->createOne();
+    Site::factory()->createOne();
+    session()->put('capell.current_site_id', $chosen->getKey());
+
+    Livewire::test(ListMedia::class)
+        ->callAction('upload-files', ['files' => [UploadedFile::fake()->image('beach.jpg')]])
+        ->assertHasNoActionErrors();
+
+    expect(CapellMedia::query()->sole()->model_id)->toBe($chosen->getKey());
+});
+
+it('asks which site to upload to while viewing all sites', function (): void {
+    Site::factory()->count(2)->create();
+
+    Livewire::test(ListMedia::class)
+        ->callAction('upload-files', ['files' => [UploadedFile::fake()->image('beach.jpg')]])
+        ->assertHasActionErrors(['site_id']);
+
+    expect(CapellMedia::query()->count())->toBe(0);
+});
+
+it('uploads dropped files to the current site at once', function (): void {
+    $site = Site::factory()->createOne();
+    Site::factory()->createOne();
+    session()->put('capell.current_site_id', $site->getKey());
+
+    Livewire::test(ListMedia::class)
+        ->assertSeeHtml('data-media-drop-upload')
+        ->set('droppedFiles', [UploadedFile::fake()->image('dropped-a.jpg'), UploadedFile::fake()->image('dropped-b.jpg')])
+        ->call('uploadDroppedFiles')
+        ->assertHasNoErrors()
+        ->assertNotified()
+        ->assertSet('droppedFiles', []);
+
+    $uploads = CapellMedia::query()->orderBy('file_name')->get();
+    expect($uploads)->toHaveCount(2)
+        ->and($uploads->pluck('model_id')->unique()->all())->toBe([$site->getKey()]);
+});
+
+it('offers no drop upload while viewing all sites', function (): void {
+    Site::factory()->count(2)->create();
+
+    Livewire::test(ListMedia::class)
+        ->assertDontSeeHtml('data-media-drop-upload')
+        ->set('droppedFiles', [UploadedFile::fake()->image('dropped.jpg')])
+        ->call('uploadDroppedFiles')
+        ->assertForbidden();
+
+    expect(CapellMedia::query()->count())->toBe(0);
+});

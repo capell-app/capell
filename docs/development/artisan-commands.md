@@ -510,14 +510,13 @@ php artisan capell:admin-publish-resources --resource=PageResource
 
 `capell:admin-publish-resources` is an advanced escape hatch. Most package work should use resources, extenders, configurators, bridges, and settings schemas instead of publishing host resources.
 
-### Admin upgrades
+### Upgrade summary email
 
 ```bash
-php artisan capell:admin-upgrade
 php artisan capell:admin-upgrade-summary-email
 ```
 
-Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`.
+Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`. To upgrade Admin, run `php artisan capell:upgrade`: it refreshes Admin permissions and cached components on every upgrade.
 
 ### `capell:admin-sync-permissions`
 

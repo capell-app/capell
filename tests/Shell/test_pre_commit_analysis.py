@@ -59,6 +59,9 @@ elif args[0] == 'show':
 else:
     raise RuntimeError(args)
 ''')
+        # The clean-tree ledger the hook records into after a clean run needs a real Git directory
+        # and is not under test; without it every hook run expected to pass exited 127.
+        self.executable("scripts/guards/analysed-trees.sh", "#!/usr/bin/env bash\nexit 0\n")
         shutil.copyfile(REPOSITORY / "scripts/with-lock.php", self.root / "scripts/with-lock.php")
         shutil.copyfile(REPOSITORY / "scripts/heavy-admission.php", self.root / "scripts/heavy-admission.php")
 
@@ -283,6 +286,45 @@ class ExportedBaselineAutoloadTest(unittest.TestCase):
             self.assertEqual((export / "src/Pages/List.php").read_text(), "<?php\nclass ListPage {}\n")
             # The export is its own directory, so writing HEAD's copy never restores the deleted file.
             self.assertFalse((root / "src/Pages/Create.php").exists())
+
+    def test_baseline_keeps_a_directory_the_commit_deletes_whole(self):
+        # git rm -r src/Gone: nothing is left in the tree to mirror, so the export must create the directory.
+        specification = importlib.util.spec_from_file_location(
+            "pre_commit_analysis", REPOSITORY / "scripts/guards/pre-commit-analysis.py"
+        )
+        guard = importlib.util.module_from_spec(specification)
+        specification.loader.exec_module(guard)
+
+        with tempfile.TemporaryDirectory(prefix="core-deleted-dir-") as directory:
+            root = Path(directory).resolve() / "tree"
+            (root / "src/Pages").mkdir(parents=True)
+            (root / "src/Gone").mkdir(parents=True)
+            (root / "var/phpstan/pre-commit-head").mkdir(parents=True)
+            (root / "src/Pages/List.php").write_text("<?php\nclass ListPage {}\n")
+            (root / "src/Gone/Create.php").write_text("<?php\nclass CreatePage {}\n")
+            git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+            subprocess.run([*git[:1], "init", "-q"], cwd=root, check=True)
+            subprocess.run([*git, "add", "src"], cwd=root, check=True)
+            subprocess.run([*git, "commit", "-q", "-m", "head"], cwd=root, check=True)
+            shutil.rmtree(root / "src/Gone")
+            (root / "src/Pages/List.php").write_text("<?php\nclass ListPage { public int $changed = 1; }\n")
+            head_commit = subprocess.run(
+                ["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True
+            ).stdout.strip()
+
+            existing, deleted = guard.head_export_files(
+                root, ["src/Pages/List.php"], {"src/Pages/List.php", "src/Gone/Create.php", ""}
+            )
+            self.assertEqual(deleted, ["src/Gone/Create.php"])
+
+            export = Path(directory).resolve() / "export"
+            export.mkdir()
+            guard.export_head(root, export, existing + deleted, head_commit)
+
+            self.assertEqual((export / "src/Gone/Create.php").read_text(), "<?php\nclass CreatePage {}\n")
+            # A real directory in the export, never a link back into the tree being committed.
+            self.assertFalse((export / "src/Gone").is_symlink())
+            self.assertFalse((root / "src/Gone").exists())
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)

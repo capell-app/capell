@@ -56,7 +56,7 @@ The migration uses short explicit index names and a composite unique key on two
 derived-table subquery, avoiding engine-specific `DELETE ... LIMIT` syntax. These
 shapes support MySQL, MariaDB, PostgreSQL and SQLite.
 
-`capell:admin-install` and `capell:admin-upgrade` both publish and migrate the
+`capell:admin-install` and `capell:upgrade` both publish and migrate the
 Admin schema, stopping if either step fails. `vendor:publish
 --tag=capell-admin-migrations` and Capell package publication preserve the same
 canonical migration filename, so a later `capell:upgrade --force` does not create
