@@ -352,8 +352,18 @@ class PagesTable implements TableConfigurator
      * An empty result behind a search term or a non-default filter is not an empty site, so
      * the heading, description and clear action say which situation the editor is in.
      */
+    /** An account with no assigned site sees no records at all; say why instead of offering to create the first one. */
+    protected static function hasNoAssignedSite(): bool
+    {
+        return SiteAccess::current()->allowedSiteIds() === [];
+    }
+
     protected static function getEmptyStateHeading(HasTable $livewire): string
     {
+        if (self::hasNoAssignedSite()) {
+            return __('capell-admin::generic.no_site_assigned');
+        }
+
         return self::isTableNarrowed($livewire)
             ? __('capell-admin::generic.no_pages_found')
             : __('capell-admin::generic.no_pages_yet');
@@ -361,6 +371,10 @@ class PagesTable implements TableConfigurator
 
     protected static function getEmptyStateDescription(HasTable $livewire): string
     {
+        if (self::hasNoAssignedSite()) {
+            return __('capell-admin::generic.no_site_assigned_description');
+        }
+
         return self::isTableNarrowed($livewire)
             ? __('capell-admin::generic.no_pages_found_description')
             : __('capell-admin::generic.no_pages_description');

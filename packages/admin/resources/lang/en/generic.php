@@ -411,6 +411,8 @@ return [
     'no_pages_found' => 'No pages found.',
     'no_pages_found_description' => 'No pages match the current search or filters. Clear them to see every page you can access.',
     'no_pages_yet' => 'No pages yet',
+    'no_site_assigned' => 'No site assigned to you yet',
+    'no_site_assigned_description' => 'You have not been given a site yet. Ask an owner to assign you one, and its pages will appear here.',
     'no_pages_description' => 'Use New page to create the first one. A page needs a site, language, page type and layout, which setup already provides.',
     'no_publishing-studio' => 'No workspaces yet',
     'no_publishing-studio_description' => 'Workspaces let you draft changes in private before publishing them live. Create one to get started.',
