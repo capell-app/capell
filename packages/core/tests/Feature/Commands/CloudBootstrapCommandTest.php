@@ -75,7 +75,7 @@ it('installs a new cloud site from bootstrap data before registering its healthy
     $installSpec = null;
 
     Artisan::command(
-        'capell:install {--url=} {--package-mode=} {--theme=} {--name=} {--email=} {--password=} {--clear-cache} {--install-welcome-route} {--packages=} {--spec=}',
+        'capell:install {--url=} {--theme=} {--name=} {--email=} {--password=} {--clear-cache} {--install-welcome-route} {--packages=} {--spec=}',
         function () use (&$installOptions, &$installSpec): int {
             $installOptions = $this->options();
             $specPath = $installOptions['spec'] ?? null;
@@ -115,7 +115,6 @@ it('installs a new cloud site from bootstrap data before registering its healthy
 
     expect($installOptions)->toMatchArray([
         'url' => 'https://acme.laravel.cloud',
-        'package-mode' => 'custom',
         'theme' => 'foundation',
         'name' => 'Cloud Admin',
         'email' => 'admin@acme.test',
@@ -492,7 +491,7 @@ it('flags a freshly installed admin with a generated password for a change at fi
     cloudBootstrapEnv('CAPELL_SITE_URL', 'https://acme.laravel.cloud');
 
     Artisan::command(
-        'capell:install {--url=} {--package-mode=} {--theme=} {--name=} {--email=} {--password=} {--clear-cache} {--install-welcome-route} {--packages=} {--spec=}',
+        'capell:install {--url=} {--theme=} {--name=} {--email=} {--password=} {--clear-cache} {--install-welcome-route} {--packages=} {--spec=}',
         function (): int {
             $email = $this->option('email');
             $password = $this->option('password');

@@ -436,8 +436,8 @@ function validateDocumentedInstallUserOptions(array $example, string $location):
         $missingPromptOptions[] = '--url';
     }
 
-    if (array_intersect(['package-mode', 'packages', 'all-packages'], $options) === []) {
-        $missingPromptOptions[] = '--package-mode or --packages or --all-packages';
+    if (! in_array('packages', $options, true)) {
+        $missingPromptOptions[] = '--packages';
     }
 
     foreach (['theme', 'clear-cache', 'install-welcome-route'] as $requiredOption) {

@@ -69,6 +69,30 @@ class SettingsPage extends AbstractAdminSettingsPage
         return NavigationGroupEnum::Settings;
     }
 
+    /**
+     * The label of each settings tab, keyed by the value that opens it from the address (`?tab=`).
+     *
+     * @return array<string, string>
+     */
+    public static function tabLabels(): array
+    {
+        $registry = resolve(SettingsSchemaRegistry::class);
+        $labels = ['core' => (string) __('capell-admin::form.settings_tab_general')];
+
+        foreach ($registry->getFirstPartyGroups() as $group) {
+            if ($group === 'core') {
+                continue;
+            }
+
+            $labels[$group] = $registry->getMetadata($group)?->getLabel() ?? Str::headline($group);
+        }
+
+        $labels['dashboard'] = (string) __('capell-admin::form.settings_tab_dashboard');
+        $labels['reports'] = (string) __('capell-admin::reports.settings_tab');
+
+        return $labels;
+    }
+
     #[Override]
     public function getTitle(): string|Htmlable
     {
@@ -90,6 +114,8 @@ class SettingsPage extends AbstractAdminSettingsPage
                     ->viewData(fn (): array => ['groups' => BuildSettingsHubAction::run()])
                     ->columnSpanFull(),
                 Tabs::make()
+                    // The open tab is kept in the address so admin search can link straight to it.
+                    ->persistTabInQueryString()
                     // General settings come first; each package group, the dashboard and reports follow.
                     ->tabs([
                         $this->coreSettingsTab($schema),
@@ -378,7 +404,7 @@ class SettingsPage extends AbstractAdminSettingsPage
 
     private function dashboardSettingsTab(Schema $schema): Tab
     {
-        return Tab::make(__('capell-admin::form.settings_tab_dashboard'))
+        return Tab::make(self::tabLabels()['dashboard'])
             ->key('dashboard')
             ->icon(Heroicon::OutlinedSquares2x2)
             ->statePath('admin')
@@ -387,7 +413,7 @@ class SettingsPage extends AbstractAdminSettingsPage
 
     private function reportsSettingsTab(Schema $schema): Tab
     {
-        return Tab::make(__('capell-admin::reports.settings_tab'))
+        return Tab::make(self::tabLabels()['reports'])
             ->key('reports')
             ->icon(Heroicon::OutlinedDocumentText)
             ->statePath('admin')
@@ -400,6 +426,7 @@ class SettingsPage extends AbstractAdminSettingsPage
     private function packageSettingsTabs(Schema $schema): array
     {
         $registry = resolve(SettingsSchemaRegistry::class);
+        $labels = self::tabLabels();
         $tabs = [];
 
         foreach ($registry->getFirstPartyGroups() as $group) {
@@ -407,10 +434,8 @@ class SettingsPage extends AbstractAdminSettingsPage
                 continue;
             }
 
-            $metadata = $registry->getMetadata($group);
-
-            $tabs[] = Tab::make($metadata?->getLabel() ?? Str::headline($group))
-                ->icon($metadata?->icon)
+            $tabs[] = Tab::make($labels[$group])
+                ->icon($registry->getMetadata($group)?->icon)
                 ->statePath($group)
                 ->columns()
                 ->schema($this->getSettingsFormSchema($group, $schema));
@@ -421,7 +446,7 @@ class SettingsPage extends AbstractAdminSettingsPage
 
     private function coreSettingsTab(Schema $schema): Tab
     {
-        return Tab::make(__('capell-admin::form.settings_tab_general'))
+        return Tab::make(self::tabLabels()['core'])
             ->icon(Heroicon::OutlinedCog6Tooth)
             ->statePath('core')
             ->columns()
