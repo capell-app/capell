@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\Install\ClearCachesAction;
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\Cli\InstallCacheOptionCatalog;
 use Capell\Core\Support\Install\NullProgressReporter;
@@ -58,11 +60,13 @@ function withOptimizeClearEnabled(Closure $callback): void
     }
 }
 
-/** Answers the installed check for the HTML cache package and leaves the rest of the registry real. */
+/** Registers the HTML cache package, answers its installed check and leaves the rest of the registry real. */
 function htmlCachePackageInstalled(bool $installed): void
 {
-    CapellCore::partialMock()
-        ->shouldReceive('isPackageInstalled')
+    $mock = CapellCore::partialMock();
+    $mock->shouldReceive('getPackages')
+        ->andReturn(collect(['capell-app/html-cache' => new PackageData(name: 'capell-app/html-cache', type: PackageTypeEnum::Plugin)]));
+    $mock->shouldReceive('isPackageInstalled')
         ->with('capell-app/html-cache')
         ->andReturn($installed);
 }

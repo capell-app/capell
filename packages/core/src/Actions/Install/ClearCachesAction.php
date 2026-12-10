@@ -8,6 +8,7 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
@@ -22,18 +23,17 @@ class ClearCachesAction
     /**
      * @pest-mutate-ignore
      *
-     * An optional command that names a package runs only once that package is installed:
+     * An optional `capell:<package>:` command runs only once its registered package is installed:
      * a package that arrived as a Composer dependency registers its commands before its
      * migrations have run, so its cache command would fail on its missing tables.
      *
-     * @var array<string, array{command: string, message: string, optional: bool, package?: string}>
+     * @var array<string, array{command: string, message: string, optional: bool}>
      */
     private const array CACHE_COMMANDS = [
         'page' => [
             'command' => 'capell:html-cache:clear',
             'message' => '✓ HTML cache cleared',
             'optional' => true,
-            'package' => 'capell-app/html-cache',
         ],
         'config' => [
             'command' => 'config:clear',
@@ -165,7 +165,7 @@ class ClearCachesAction
         $this->callCacheCommand($cacheCommand, $reporter);
     }
 
-    /** @param array{command: string, message: string, optional: bool, package?: string} $cacheCommand */
+    /** @param array{command: string, message: string, optional: bool} $cacheCommand */
     private function skipReason(array $cacheCommand): ?string
     {
         if (! $cacheCommand['optional']) {
@@ -176,7 +176,7 @@ class ClearCachesAction
             return sprintf('Skipped %s; command is not available', $cacheCommand['command']);
         }
 
-        $package = $cacheCommand['package'] ?? null;
+        $package = $this->registeredPackageFor($cacheCommand['command']);
         if ($package !== null && ! CapellCore::isPackageInstalled($package)) {
             return sprintf('Skipped %s; %s is not installed', $cacheCommand['command'], $package);
         }
@@ -184,7 +184,7 @@ class ClearCachesAction
         return null;
     }
 
-    /** @param array{command: string, message: string, optional: bool, package?: string} $cacheCommand */
+    /** @param array{command: string, message: string, optional: bool} $cacheCommand */
     private function callCacheCommand(array $cacheCommand, ProgressReporter $reporter): void
     {
         try {
@@ -248,6 +248,21 @@ class ClearCachesAction
 
             throw new RuntimeException($message);
         }
+    }
+
+    /**
+     * The registered package a `capell:<package>:` command belongs to, found by the last part of
+     * its Composer name, so Core never names an optional package itself.
+     */
+    private function registeredPackageFor(string $command): ?string
+    {
+        if (preg_match('/^capell:([a-z0-9-]+):/', $command, $matches) !== 1) {
+            return null;
+        }
+
+        return CapellCore::getPackages()
+            ->keys()
+            ->first(fn (string $name): bool => Str::afterLast($name, '/') === $matches[1]);
     }
 
     private function commandExists(string $command): bool
