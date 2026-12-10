@@ -38,12 +38,11 @@ Set `APP_URL=http://localhost:8000`, `DB_CONNECTION=sqlite` and `QUEUE_CONNECTIO
 
 ```bash
 composer require capell-app/installer
-php artisan capell:install --demo --package-mode=all --theme=default --url=http://localhost:8000 --update-app-url
-php artisan capell:frontend-after-install --apply --no-interaction
+php artisan capell:install
 php artisan serve
 ```
 
-Create an administrator, accept the cache clearing, let Capell handle the homepage and confirm. Leave read-only demo records alone and [create your own page](create-your-first-page.md).
+The install asks for the site name, the site type and your email, then sets up everything else, including the frontend build. It reads the site address from `APP_URL` and asks only when that is not a usable address. It ends with the site link and a one-time sign-in link for your account. Leave read-only sample records alone and [create your own page](create-your-first-page.md).
 
 ## Requirements
 
@@ -398,7 +397,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 
 | Option                             | Purpose                                                           |
 | ---------------------------------- | ----------------------------------------------------------------- |
-| `--minimal`                        | Install Core, Admin, Frontend and the default theme only          |
+| `--minimal`                        | Deprecated: use `--packages=capell-app/admin,capell-app/frontend` |
 | `--preset=name`                    | Install a site type's packages, theme and sample content          |
 | `--publish`                        | Publish the new site's draft pages at the end of the install      |
 | `--site-name=name`                 | Name the first site without a prompt (defaults to `APP_NAME`)     |
@@ -407,15 +406,15 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 | `--build-assets`                   | Install frontend dependencies and build with the detected manager |
 | `--update-app-url`                 | Update APP_URL to the reviewed site URL after confirmation        |
 | `--save-profile=name`              | Save reusable settings without administrator credentials          |
-| `--profile=name`                   | Reuse a saved or configured installation profile                  |
+| `--profile=name`                   | Deprecated: use `--preset`                                        |
 | `--recommendation=key`             | Select a deterministic install bundle (for example `blog`)        |
 | `--recommendation-action=...`      | Answer the bundle prompt: `select`, `confirm`, `custom` or `skip` |
 | `--spec=path`                      | Install from a site spec file                                     |
 | `--plan`                           | Print the resolved install plan without changing the application  |
 | `--demo`                           | Seed the verified evaluation content                              |
-| `--package-mode=core\|all\|custom` | Select the distribution scope                                     |
+| `--package-mode=core\|all\|custom` | Deprecated: use `--packages`                                      |
 | `--packages=...`                   | Select installed Capell package names explicitly                  |
-| `--all-packages`                   | Run lifecycle setup for every Composer-installed Capell package   |
+| `--all-packages`                   | Deprecated: use `--packages`                                      |
 | `--theme=default`                  | Use the verified default theme                                    |
 | `--theme=none`                     | Install without activating a theme                                |
 | `--url=https://...`                | Set the site URL without a prompt                                 |
