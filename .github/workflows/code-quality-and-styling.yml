@@ -223,7 +223,7 @@ jobs:
         run: composer run check:test-weak-assertions
 
       - name: Check language key drift
-        run: composer run check:lang-keys
+        run: composer run check:lang-keys -- --no-external
 
       - name: Check documented Artisan commands
         run: composer run check:docs-commands

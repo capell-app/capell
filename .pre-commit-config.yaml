@@ -67,9 +67,10 @@ repos:
         stages: [pre-commit]
       # CI's check:lang-keys gate, before the commit: a key built at runtime ('...' . $value) or a new missing or unused
       # key otherwise first fails PHP Quality after the push (2026-12-08: #1697, #1713 and #1710). About two seconds.
+      # --no-external as CI runs it: CI has no Packages checkout, so a key only Packages uses is unused there (#1830).
       - id: language-key-drift
         name: Translation keys against the drift baseline
-        entry: php scripts/check-language-key-drift.php
+        entry: php scripts/check-language-key-drift.php --no-external
         language: system
         files: ^packages/[^/]+/(src/.+\.php|resources/lang/.+|resources/views/.+\.php)$
         pass_filenames: false
