@@ -22,7 +22,7 @@ $git = static function (string ...$arguments): array {
     return $output;
 };
 
-$packages = ['admin', 'core', 'frontend', 'installer', 'marketplace'];
+$packages = ['admin', 'core', 'frontend', 'marketplace'];
 $references = $git('tag', '--list');
 
 foreach ($packages as $package) {

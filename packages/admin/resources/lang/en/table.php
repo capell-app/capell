@@ -125,7 +125,6 @@ return [
     'theme' => 'Theme',
     'health_state' => 'Health state',
     'field' => 'Field',
-    'theme_empty_description' => 'Create or activate a theme to use it here.',
     'theme_empty_heading' => 'No themes available',
     'theme_no_description' => 'No description provided.',
     'title' => 'Title',
@@ -156,4 +155,8 @@ return [
     'version' => 'Version',
     'layout_switch_to_grid' => 'Show as grid',
     'layout_switch_to_list' => 'Show as list',
+    'built_in_types' => 'Built-in types',
+    'built_in_types_all' => 'Show all',
+    'built_in_types_only' => 'Only built-in',
+    'built_in_types_hidden' => 'Hide built-in',
 ];

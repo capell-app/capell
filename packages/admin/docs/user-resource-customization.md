@@ -47,7 +47,6 @@ declare(strict_types=1);
 
 namespace Vendor\Package\Admin\Bridges;
 
-use Capell\Admin\Actions\Bridges\ShouldLoadAdminBridgeAction;
 use Capell\Admin\Data\Schemas\UserSchemaContextData;
 use Capell\Admin\Support\Bridges\AbstractUserResourceBridge;
 
@@ -55,18 +54,13 @@ final class PackageUserResourceBridge extends AbstractUserResourceBridge
 {
     public function supports(UserSchemaContextData $context): bool
     {
-        return $context->isSchemaType('security')
-            && ShouldLoadAdminBridgeAction::run(
-                adminSetting: 'enable_security_access_user_bridge',
-                packageEnabled: true,
-                packageName: 'vendor/package',
-            );
+        return $context->isSchemaType('security');
     }
 }
 ```
 
-Use `ShouldLoadAdminBridgeAction` when availability depends on an admin setting and an
-installed package. Use the context directly for page mode, roles, or schema type.
+A bridge shows whenever its package is installed and `supports()` returns true. Use the
+context for page mode, roles, or schema type; permissions decide who sees what.
 
 ## Add form components
 

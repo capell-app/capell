@@ -54,9 +54,11 @@ final class DashboardRecentChangesTable extends TableWidget implements CapellFil
             ->recordUrl(fn (array $record): ?string => $record['url'])
             ->columns([
                 TextColumn::make('title')->label(__('capell-admin::dashboard.recent_changes_page'))->wrap(),
+                // Phones keep the page, who changed it and when; the rest pushed those off the right edge.
                 TextColumn::make('status')->label(__('capell-admin::dashboard.recent_changes_status'))->badge()
-                    ->color(fn (array $record): string => $record['approval'] ? 'warning' : 'gray'),
-                TextColumn::make('site')->label(__('capell-admin::form.site')),
+                    ->color(fn (array $record): string => $record['approval'] ? 'warning' : 'gray')
+                    ->visibleFrom('md'),
+                TextColumn::make('site')->label(__('capell-admin::form.site'))->visibleFrom('md'),
                 TextColumn::make('actor')->label(__('capell-admin::dashboard.recent_changes_actor')),
                 TextColumn::make('at')->label(__('capell-admin::dashboard.recent_changes_when'))->since(),
             ]);

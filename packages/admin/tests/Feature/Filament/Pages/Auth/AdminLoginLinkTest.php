@@ -12,10 +12,14 @@ use Capell\Admin\Filament\Pages\Auth\SignInWithLink;
 use Capell\Admin\Notifications\AdminLoginLinkNotification;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Auth\MultiFactor\Contracts\MultiFactorAuthenticationProvider;
 use Filament\Facades\Filament;
+use Filament\Notifications\Livewire\Notifications as NotificationInbox;
+use Filament\Notifications\Notification as FilamentNotification;
+use Filament\Notifications\NotificationMailbox;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +62,7 @@ function loginLinkQuery(string $url): array
 /** @return array{exitCode: int, output: string} */
 function loginLinkCommand(string $email): array
 {
-    $exitCode = Artisan::call('capell:admin-login-link', ['email' => $email]);
+    $exitCode = Artisan::call('capell:user', ['email' => $email]);
 
     return ['exitCode' => $exitCode, 'output' => Artisan::output()];
 }
@@ -117,7 +121,7 @@ function enableTwoFactorFor(User $user): void
 it('prints a link from the command that signs the user in once and only once', function (): void {
     $user = loginLinkAdmin();
 
-    expect(Artisan::call('capell:admin-login-link', ['email' => 'operator@example.test']))->toBe(0);
+    expect(Artisan::call('capell:user', ['email' => 'operator@example.test']))->toBe(0);
     $output = Artisan::output();
     preg_match('/https?:\/\/\S+/', $output, $matches);
     $url = $matches[0] ?? '';
@@ -250,16 +254,80 @@ it('does not let a link bypass two-factor authentication', function (): void {
         ->and($result['output'])->toContain(__('capell-admin::login_links.refusals.two_factor_enabled'));
 });
 
-it('refuses to print a link for someone without panel access or an unknown address', function (): void {
+it('refuses to print a link for someone without panel access or for something that is not an email address', function (): void {
     test()->createUser(['email' => 'visitor@example.test'])->syncRoles([]);
 
     $result = loginLinkCommand('visitor@example.test');
     expect($result['exitCode'])->not->toBe(0)
         ->and($result['output'])->toContain(__('capell-admin::login_links.refusals.no_panel_access'));
 
-    expect(loginLinkCommand('nobody@example.test')['exitCode'])->not->toBe(0);
+    expect(loginLinkCommand('not-an-address')['exitCode'])->not->toBe(0)
+        ->and(User::query()->where('email', 'not-an-address')->exists())->toBeFalse();
 
     expect(DB::table(AdminLoginLinks::table())->count())->toBe(0);
+});
+
+it('creates the first administrator from the command and signs them in with the printed link', function (): void {
+    expect(Artisan::call('capell:user', ['email' => 'first@example.test', '--create' => true, '--name' => 'First Person']))->toBe(0);
+    preg_match('/https?:\/\/\S+/', Artisan::output(), $matches);
+    $link = $matches[0] ?? '';
+
+    $created = User::query()->where('email', 'first@example.test')->sole();
+
+    expect($created->name)->toBe('First Person')
+        ->and($created->hasRole('super_admin'))->toBeTrue()
+        ->and($link)->toContain('/sign-in-link?');
+
+    $this->get($link)->assertSuccessful();
+    Livewire::withQueryParams(loginLinkQuery($link))
+        ->test(SignInWithLink::class)
+        ->call('signIn');
+
+    expect(Filament::auth()->id())->toBe($created->getKey());
+});
+
+it('refuses an address nobody uses unless asked to create it', function (): void {
+    expect(Artisan::call('capell:user', ['email' => 'typo@exmaple.test']))->toBe(1)
+        ->and(Artisan::output())->toContain(__('capell-admin::login_links.command.not_found', ['email' => 'typo@exmaple.test']))
+        ->and(User::query()->where('email', 'typo@exmaple.test')->exists())->toBeFalse()
+        ->and(DB::table(AdminLoginLinks::table())->count())->toBe(0);
+});
+
+it('asks before creating an administrator in production, and creates nothing on no', function (): void {
+    app()->detectEnvironment(static fn (): string => 'production');
+
+    artisanCommand('capell:user', ['email' => 'new@example.test', '--create' => true])
+        ->expectsConfirmation(__('capell-admin::login_links.command.confirm_create', ['email' => 'new@example.test']), 'no')
+        ->assertFailed();
+
+    expect(User::query()->where('email', 'new@example.test')->exists())->toBeFalse();
+
+    // A script that passes --create with --no-interaction is not asked.
+    artisanCommand('capell:user', ['email' => 'new@example.test', '--create' => true, '--no-interaction' => true])
+        ->assertSuccessful();
+
+    expect(User::query()->where('email', 'new@example.test')->sole()->hasRole('super_admin'))->toBeTrue();
+});
+
+it('keeps no account when the new administrator cannot be given admin access', function (): void {
+    $access = Mockery::mock(UserAccess::class);
+    $access->shouldReceive('managesRoles')->andReturnTrue();
+    $access->shouldReceive('assignGlobally')->andThrow(new RuntimeException('Role table locked.'));
+    app()->instance(UserAccess::class, $access);
+
+    expect(Artisan::call('capell:user', ['email' => 'half@example.test', '--create' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain(__('capell-admin::login_links.command.create_failed', ['email' => 'half@example.test']))
+        ->and(User::query()->where('email', 'half@example.test')->exists())->toBeFalse()
+        ->and(DB::table(AdminLoginLinks::table())->count())->toBe(0);
+});
+
+it('signs an existing person back in without changing their roles', function (): void {
+    $editor = test()->createUserWithRole('editor', ['email' => 'editor@example.test']);
+    $editor->assignRole('panel_user');
+
+    expect(Artisan::call('capell:user', ['email' => 'editor@example.test']))->toBe(0)
+        ->and(User::query()->where('email', 'editor@example.test')->count())->toBe(1)
+        ->and($editor->fresh()->hasRole('super_admin'))->toBeFalse();
 });
 
 it('refuses links entirely when they are turned off', function (): void {
@@ -274,6 +342,26 @@ it('refuses links entirely when they are turned off', function (): void {
 
     expect(Filament::auth()->guest())->toBeTrue();
     $this->get(adminLoginUrl())->assertDontSee(__('capell-admin::login_links.login_page.link'));
+});
+
+it('confirms a sent link with a message that goes away on its own', function (): void {
+    enableEmailRequests();
+    loginLinkAdmin();
+
+    Livewire::test(RequestLoginLink::class)
+        ->fillForm(['email' => 'operator@example.test'])
+        ->call('request')
+        ->assertHasNoFormErrors();
+
+    resolve(NotificationMailbox::class)->flush();
+    $inbox = new NotificationInbox;
+    $inbox->mount();
+    $inbox->pullNotifications();
+
+    $sent = $inbox->notifications->first(fn (FilamentNotification $notification): bool => $notification->getTitle() === __('capell-admin::login_links.request.sent_title'));
+
+    expect($sent)->not->toBeNull()
+        ->and($sent?->getDuration())->not->toBe('persistent');
 });
 
 it('emails a working link from the login page', function (): void {

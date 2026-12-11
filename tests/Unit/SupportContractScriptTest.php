@@ -15,7 +15,7 @@ it('passes when manifests docs docker and workflows share the supported runtime 
             'illuminate/database' => '^13.0',
             'illuminate/support' => '^13.0',
         ]);
-        supportContractWriteComposer($fixture['root'] . '/packages/installer/composer.json', 'capell-app/installer', [
+        supportContractWriteComposer($fixture['root'] . '/packages/example/composer.json', 'capell-app/example', [
             'php' => '^8.4',
             'capell-app/core' => '^1.0',
         ]);
@@ -38,7 +38,7 @@ it('accepts a package that relies on a patch-level capell-app/core 1.x floor for
             'php' => '^8.4',
             'laravel/framework' => '^13.0',
         ]);
-        supportContractWriteComposer($fixture['root'] . '/packages/installer/composer.json', 'capell-app/installer', [
+        supportContractWriteComposer($fixture['root'] . '/packages/example/composer.json', 'capell-app/example', [
             'php' => '^8.4',
             'capell-app/core' => $constraint,
         ]);
@@ -47,7 +47,7 @@ it('accepts a package that relies on a patch-level capell-app/core 1.x floor for
         [$exitCode, $output] = supportContractRun($fixture['root']);
 
         expect($exitCode)->toBe($accepted ? 0 : 1)
-            ->and(str_contains($output, 'capell-app/installer must declare the Laravel support contract'))->toBe(! $accepted);
+            ->and(str_contains($output, 'capell-app/example must declare the Laravel support contract'))->toBe(! $accepted);
     } finally {
         supportContractDeleteDirectory($fixture['root']);
     }
@@ -88,7 +88,7 @@ function supportContractFixture(): array
     $root = sys_get_temp_dir() . '/capell-support-contract-' . bin2hex(random_bytes(8));
 
     mkdir($root . '/packages/core', 0777, true);
-    mkdir($root . '/packages/installer', 0777, true);
+    mkdir($root . '/packages/example', 0777, true);
 
     return ['root' => $root];
 }

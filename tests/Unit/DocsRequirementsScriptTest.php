@@ -140,7 +140,6 @@ function docsRequirementsFixture(): string
         'core' => ['php' => '^8.4', 'illuminate/support' => '^13.0', 'symfony/process' => '^7.2|^8.0', 'symfony/html-sanitizer' => '^7.0|^8.0'],
         'admin' => ['php' => '^8.4', 'laravel/framework' => '^13.0', 'filament/filament' => $filamentConstraint],
         'frontend' => ['php' => '^8.4', 'laravel/framework' => '^13.0', 'livewire/livewire' => '^3.0|^4.0'],
-        'installer' => ['php' => '^8.4'],
         'marketplace' => ['php' => '^8.4', 'laravel/framework' => '^13.0'],
     ];
 
@@ -161,10 +160,6 @@ function docsRequirementsFixture(): string
             '| PHP      | `^8.4`           |',
             '| Laravel  | `^13.0`          |',
             '| Livewire | `^3.0` or `^4.0` |',
-        ],
-        'installer' => [
-            '| PHP     | `^8.4`                        |',
-            '| Laravel | Host Laravel `^13.0` via Core |',
         ],
         'marketplace' => [
             '| PHP     | `^8.4`  |',

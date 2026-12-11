@@ -10,7 +10,6 @@ Use this page before adding a feature, guide, command, or extension point. Capel
 | Changes sites, pages, layouts, themes, media contracts, package discovery, install/upgrade primitives, or shared settings support       | `capell-4/packages/core`                  |
 | Changes the Filament panel, admin resources, dashboards, permissions, settings UI, admin bridges, or editor workflows                   | `capell-4/packages/admin`                 |
 | Changes public request resolution, page rendering, render hooks, frontend settings, public HTML safety, or frontend package integration | `capell-4/packages/frontend`              |
-| Changes installer screens, install cleanup, or browser installer flow                                                                   | `capell-4/packages/installer`             |
 | Changes Marketplace browsing, account linking, package acquisition, or install authorisation records                                    | `capell-4/packages/marketplace`           |
 | Adds a product feature that can be installed, disabled, versioned, or sold independently                                                | `../capell-packages-4/packages/<package>` |
 | Adds one-off project glue for a client app                                                                                              | the consuming Laravel app                 |
@@ -69,14 +68,13 @@ the `Capell\Core\Support\Patching\Patch` contract with its `PatchStatus` enum, a
 `Capell\Core\Support\Install\InstallPatchRegistry` seam. These exist exactly once — do
 not copy an editor or the patch contract into another package.
 
-The installer owns the installer flow: the install guide UI, its `PatchRegistry`
-catalogue, and the concrete patch classes under
-`Capell\Installer\Support\InstallGuide\Patches`. Patches that must run during
-`capell:install` are contributed through the Core `InstallPatchRegistry` from the
-installer's service provider (a factory per patch, keyed on the install selection
-context, optionally with an interactive confirmation). Core evaluates the registered
-factories and applies the patches without importing any installer class — Core never
-depends on `Capell\Installer`, and the Core arch test enforces this.
+The patches `capell:install` applies to the host application live in
+`Capell\Core\Support\Install\Patches` and are registered by `CoreInstallPatches`.
+A companion package that needs its own install patch registers a factory with the
+Core `InstallPatchRegistry` from its service provider (a factory per patch, keyed on
+the install selection context, optionally with an interactive confirmation). Core
+evaluates the registered factories and applies the patches without importing the
+contributing package's classes.
 
 ## Related guides
 

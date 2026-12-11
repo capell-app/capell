@@ -115,7 +115,7 @@ it('ends with the one-time sign-in link in full, or the command to get one when 
 
     expect($withLink)->toContain('Sign in')
         ->toContain($link)
-        ->toContain('The link works once. For a new one, run php artisan capell:admin-login-link ben@example.test')
+        ->toContain('The link works once. For a new one, run php artisan capell:user ben@example.test')
         ->and($withoutLink)->not->toContain('sign-in-link?')
-        ->toContain('No sign-in link could be issued. Run php artisan capell:admin-login-link ben@example.test to get one');
+        ->toContain('No sign-in link could be issued. Run php artisan capell:user ben@example.test to get one');
 });

@@ -31,7 +31,7 @@ final class BuildInstallReviewAction
      * @param  array<string>  $cachesToClear
      * @param  array<string>  $patchLabels
      */
-    public function handle(InstallInputData $input, bool $runNpmBuild = false, bool $removeInstaller = false, array $cachesToClear = [], array $patchLabels = []): InstallReviewData
+    public function handle(InstallInputData $input, bool $runNpmBuild = false, array $cachesToClear = [], array $patchLabels = []): InstallReviewData
     {
         $none = __('capell-core::install.review.none');
         $available = CapellCore::getPackages();
@@ -118,10 +118,6 @@ final class BuildInstallReviewAction
 
         if ($input->generateSitemap) {
             $after[] = __('capell-core::install.review.sitemap');
-        }
-
-        if ($removeInstaller) {
-            $after[] = __('capell-core::install.review.remove_installer');
         }
 
         $tooling = $input->installDeveloperTooling ? __('capell-core::install.review.tooling_selected') : $none;

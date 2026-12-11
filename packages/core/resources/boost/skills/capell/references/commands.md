@@ -30,7 +30,6 @@
 | ---------------------------------------- | ---------------------------------------------------------------------------------- |
 | `capell:admin-install`                   | Install admin panel (runs migrations, publishes assets)                            |
 | `capell:admin-setup`                     | Interactive setup wizard for admin                                                 |
-| `capell:admin-upgrade`                   | Upgrade admin panel                                                                |
 | `capell:admin-clear-cache`               | Flush Capell core, view-finder, local theme definition and registered admin caches |
 | `capell:admin-cache-configurators`       | Cache all registered admin configurators                                           |
 | `capell:admin-clear-configurators-cache` | Clear cached admin configurators                                                   |
@@ -96,7 +95,7 @@ Scaffold a schema class with the core command `capell:make:schema {name}`; it wr
 ### Import a SiteSpec JSON file:
 
 ```bash
-php artisan capell:site-spec-import storage/app/site-spec.json
+php artisan capell:site-spec-import storage/app/site-spec.json --overwrite-shared
 ```
 
 The import validates the complete contract before writing. Requested extensions
@@ -138,51 +137,48 @@ php artisan capell:install --demo  # optional
 Use the single installer entry point for a full fresh demo setup:
 
 ```bash
-php artisan capell:install --fresh=force --demo
+php artisan capell:install --force --demo
 ```
 
-`--fresh` uses a Laravel Prompts confirmation with a default of "no". In a
-non-TTY command run it exits with `Fresh install cancelled.` unless the prompt is
-answered. Use `--fresh=force` when an automated agent needs to prove the
-fresh install path end to end without an interactive confirmation.
+`--force` deletes all tables and data, then installs, without asking. It is refused
+when `APP_ENV` is `production`. Without it, an interactive run on an installed site
+asks before deleting anything, and an unattended run stops without changing anything.
 
 For prompt-free setup, pass the options that answer required prompts:
 
 ```bash
-php artisan capell:install --fresh=force --demo \
+php artisan capell:install --force --demo \
   --url=http://127.0.0.1:8000 \
   --packages=all \
   --theme=default \
-  --name="Capell Admin" \
-  --email=admin@example.com \
-  --password=password \
-  --clear-cache \
-  --install-welcome-route
+  --admin-email=admin@example.com
+php artisan capell:user admin@example.com
 ```
 
-Relevant installer prompt options:
+`capell:install` takes nine options: `--preset`, `--packages`, `--theme`, `--site-name`,
+`--url`, `--admin-email`, `--demo`, `--force` and `--plan`.
 
-| Prompt / decision              | Option to supply                                                                 |
-| ------------------------------ | -------------------------------------------------------------------------------- |
-| Fresh destructive confirmation | `--fresh=force`                                                                  |
-| Install demo data?             | `--demo` preselects demo mode; interactive runs may still confirm, default `yes` |
-| Site URL                       | `--url=<url>`                                                                    |
-| Package selection              | `--packages=all` or `--packages=vendor/package,...`                              |
-| Theme selection                | `--theme=<theme-key>`; use `default` for the built-in starter theme              |
-| First admin user               | Pass `--name`, `--email`, and `--password` together                              |
-| Example role users             | `--role-users --role-user-password=<password>`                                   |
-| Application database seeder    | `--seed` runs Laravel's `db:seed` after install steps                            |
-| Cache clearing                 | `--clear-cache`                                                                  |
-| Replace Laravel welcome route  | `--install-welcome-route`                                                        |
-| Developer tooling              | `--developer-tooling`; add `--no-boost-install` to skip `boost:install`          |
+| Prompt / decision          | Option to supply                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------- |
+| Delete an existing install | `--force`                                                                         |
+| Install demo data?         | `--demo` adds sample content: one site in the application language                |
+| Site URL                   | `--url=<url>`; `APP_URL` is updated when it differs                               |
+| Package selection          | `--packages=all` or `--packages=vendor/package,...`                               |
+| Theme selection            | `--theme=<theme-key>`; use `default` for the built-in starter theme               |
+| First admin user           | `--admin-email=<email>`: new accounts get a generated password and a sign-in link |
 
-`capell:install` seeds core setup data, including the default site, languages,
-types, theme, and pages, by default. Pass `--no-seed-default-data` to skip
-package setup data. Pass `--seed` when the host application's `DatabaseSeeder`
-should also run after the Capell install plan. Pass `--demo` to preselect available packages whose
-`capell.json` declares `"demo": true` and run selected package demo commands
-after setup data has been seeded. Interactive demo installs ask for confirmation
-before changing the install plan.
+`capell:install` always seeds core setup data, including the default site,
+languages, types, theme, and pages. It clears caches, removes Laravel's welcome
+route when a frontend is installed, and generates sitemaps when the sitemap package
+is installed. `--demo` preselects available packages whose `capell.json` declares
+`"demo": true` and runs selected package demo commands after setup data has been
+seeded.
+
+Follow-up commands for what used to be install options:
+
+- Application seeders: `php artisan db:seed --force` after the install.
+- Site spec: `php artisan capell:site-spec-import <path> --overwrite-shared` after the install.
+- Developer tooling: `composer require --dev laravel/boost capell-app/agent-bridge`, then `php artisan boost:install`.
 
 ### Pre-generate all pages for production:
 

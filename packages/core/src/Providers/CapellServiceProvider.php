@@ -230,6 +230,7 @@ use Capell\Core\Support\HostMonitor\LocalServerSettingsReader;
 use Capell\Core\Support\HostMonitor\SchedulerRunRecorder;
 use Capell\Core\Support\Http\ProcessHostAddressResolver;
 use Capell\Core\Support\Install\InstallPatchRegistry;
+use Capell\Core\Support\Install\Patches\CoreInstallPatches;
 use Capell\Core\Support\Install\UnavailableAdminPanelUrlResolver;
 use Capell\Core\Support\Links\LinkableContentRegistry;
 use Capell\Core\Support\Links\PageLinkableContentProvider;
@@ -308,7 +309,6 @@ use Capell\Core\Support\Scheduling\RunScheduledCommandInProcess;
 use Capell\Core\Support\Security\Checks\AutoUpdatesOffForAdvisoryCheck;
 use Capell\Core\Support\Security\Checks\DebugEnabledCheck;
 use Capell\Core\Support\Security\Checks\InsecureCookieCheck;
-use Capell\Core\Support\Security\Checks\InstallerEnabledCheck;
 use Capell\Core\Support\Security\Checks\KeyMissingCheck;
 use Capell\Core\Support\Security\Checks\SecurityAdvisoryCheck;
 use Capell\Core\Support\Security\Checks\UrlNotHttpsCheck;
@@ -882,7 +882,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->bind(LayoutWidgetHost::class, static fn (Application $app): LayoutWidgetHost => $app->make(CapabilityRegistry::class)->get(LayoutWidgetHost::class));
         $this->app->bindIf(SecurityWeaknessAnalyser::class, NullSecurityWeaknessAnalyser::class);
         $this->app->tag([DebugEnabledCheck::class, UrlNotHttpsCheck::class, KeyMissingCheck::class,
-            InsecureCookieCheck::class, InstallerEnabledCheck::class, SecurityAdvisoryCheck::class,
+            InsecureCookieCheck::class, SecurityAdvisoryCheck::class,
             AutoUpdatesOffForAdvisoryCheck::class], SecurityWeaknessCheck::TAG);
         $this->app->tag([DebugEnabledRemediation::class, InsecureCookieRemediation::class,
             AutoUpdatesForAdvisoryRemediation::class], SecurityWeaknessRemediation::TAG);
@@ -917,6 +917,9 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
                 ? $app->make(RecordsExtensionContributionReceipt::class)
                 : null,
         ));
+        $this->callAfterResolving(InstallPatchRegistry::class, static function (InstallPatchRegistry $registry): void {
+            CoreInstallPatches::register($registry);
+        });
         $this->app->singleton(PublicationReadinessRegistry::class, fn ($app): PublicationReadinessRegistry => new PublicationReadinessRegistry($app));
         $this->app->singleton(PrivacySubjectRegistry::class, fn ($app): PrivacySubjectRegistry => new PrivacySubjectRegistry($app));
         $this->app->bindIf(PrivacyReviewResolutions::class, UnresolvedPrivacyReviewResolutions::class);

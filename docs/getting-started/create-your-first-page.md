@@ -4,10 +4,10 @@ Publish a page, check it as a visitor, then bring back an earlier version. This 
 
 ## Sign in
 
-Open `/admin` and sign in with the account the installer created or selected. On a [starter-kit](install.md#new-project-from-the-starter-kit) project, print a sign-in link instead:
+Open `/admin` and sign in with the account the installer created or selected. Or print a sign-in link:
 
 ```bash
-php artisan capell:admin-login-link admin@example.test
+php artisan capell:user you@example.com
 ```
 
 The link works once and expires after 15 minutes.
@@ -20,7 +20,7 @@ On a new site that nobody has set up yet, Capell offers **Set up your site**. Us
 
 ### Building the site in code
 
-Setup first asks **How are you building this site?** Choose **I am building this site in code** to skip the questions about a business. The screen lists the Capell packages and theme that were installed, where page configurators, a local theme and `config/capell*.php` live, the commands you will use (each with a copy button) and what to read next. **Create a sample page** makes one private draft page and takes you to the same last step, on that page. After `php artisan capell:install --minimal`, setup opens on this screen.
+Setup first asks **How are you building this site?** Choose **I am building this site in code** to skip the questions about a business. The screen lists the Capell packages and theme that were installed, where page configurators, a local theme and `config/capell*.php` live, the commands you will use (each with a copy button) and what to read next. **Create a sample page** makes one private draft page and takes you to the same last step, on that page. After `php artisan capell:install --packages=capell-app/admin,capell-app/frontend --theme=foundation`, setup opens on this screen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-developer-dark.png"><img src="../images/generated/admin/guided-setup-developer.png" alt="The developer screen of guided setup, listing installed packages, paths, commands and links"></picture>
 

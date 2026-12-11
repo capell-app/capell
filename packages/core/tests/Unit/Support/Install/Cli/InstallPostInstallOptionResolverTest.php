@@ -27,9 +27,7 @@ it('resolves explicit and non-interactive post-install decisions without prompts
         ->and($explicitChoice->configureBoostDeveloperTooling)->toBeFalse()
         ->and($nonInteractiveChoice->installDeveloperTooling)->toBeFalse()
         ->and($nonInteractiveChoice->configureBoostDeveloperTooling)->toBeFalse()
-        ->and($resolver->shouldRunNpmBuild(false, true, false))->toBeFalse()
-        ->and($resolver->shouldRemoveInstallerPackage(true, true, false, false))->toBeTrue()
-        ->and($resolver->shouldRemoveInstallerPackage(false, true, true, false))->toBeFalse();
+        ->and($resolver->shouldRunNpmBuild(false, true, false))->toBeFalse();
 });
 
 it('does not resolve welcome-route changes without a frontend package', function (): void {

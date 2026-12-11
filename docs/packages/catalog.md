@@ -11,7 +11,6 @@ Use the generated [Capell Extensions explorer](https://docs.capell.app/packages/
 | Core        | `capell-app/core`        | Sites, pages, languages, blueprints, settings, package registry, install and upgrade actions.  |
 | Admin       | `capell-app/admin`       | Filament panel, resources, dashboards, settings UI, users, page editing, and recovery shell.   |
 | Frontend    | `capell-app/frontend`    | Public rendering, frontend middleware, Tailwind aggregation, Blade helpers, and safety guards. |
-| Installer   | `capell-app/installer`   | Browser installer, install guide patches, setup progress, reports, and installer cleanup.      |
 | Marketplace | `capell-app/marketplace` | Extension browsing, acquisition records, package install operations, and marketplace support.  |
 
 These packages may expose extension points, but they should not absorb optional product features unless the host repo owns a shared contract needed by multiple packages.

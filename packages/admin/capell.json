@@ -35,7 +35,6 @@
     "commands": {
         "install": "capell:admin-install",
         "setup": "capell:admin-setup",
-        "upgrade": "capell:admin-upgrade",
         "setupParams": [
             "url",
             "user",

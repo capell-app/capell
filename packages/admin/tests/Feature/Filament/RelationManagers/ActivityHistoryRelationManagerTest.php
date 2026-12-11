@@ -100,8 +100,7 @@ it('names the two history tabs differently and explains an empty activity tab', 
         'pageClass' => EditPage::class,
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::activity.relation_empty_heading'))
-        ->assertSee(__('capell-admin::activity.relation_empty_description'));
+        ->assertSee(__('capell-admin::activity.relation_empty_heading'));
 });
 
 /** A page name change that the Activity screen would offer to revert. */
@@ -153,4 +152,18 @@ it('leaves the subject column and the subject, person and event filters out of t
         ->assertTableFilterHidden('person')
         ->assertTableFilterHidden('event')
         ->assertTableFilterVisible('source');
+});
+
+it('leaves deleting activity entries out of the History drawer', function (): void {
+    Permission::findOrCreate('activity_log.delete');
+    test()->authenticatedUser()->givePermissionTo('activity_log.delete');
+    $page = Page::factory()->createOne(['name' => 'Tracked page']);
+    $activity = revertablePageActivity($page);
+
+    // The same list outside the drawer still offers it, so the drawer is what removes it.
+    Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $page, 'pageClass' => EditPage::class])
+        ->assertTableActionVisible('deleteActivity', $activity);
+
+    Livewire::test(ActivityHistoryRelationManager::class, ['ownerRecord' => $page, 'pageClass' => EditPage::class, 'inEditorDrawer' => true])
+        ->assertTableActionHidden('deleteActivity', $activity);
 });

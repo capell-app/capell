@@ -360,7 +360,7 @@ PHP);
 
     it('records the bytes of every current foundation create migration', function (): void {
         $root = dirname(__DIR__, 4);
-        foreach (['admin', 'core', 'frontend', 'installer', 'marketplace'] as $package) {
+        foreach (['admin', 'core', 'frontend', 'marketplace'] as $package) {
             foreach (glob($root . '/packages/' . $package . '/database/migrations/*create_*.php') ?: [] as $path) {
                 $history = json_decode((string) file_get_contents($root . '/packages/' . $package . '/database/migration-history.json'), true, flags: JSON_THROW_ON_ERROR);
                 $name = (string) preg_replace('/^\d{4}_\d{2}_\d{2}_\d{6}(?:_\d{2})?_/', '', basename($path, '.php'));

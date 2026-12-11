@@ -48,8 +48,7 @@ it('shows sibling guidance when the page has no siblings', function (): void {
         'pageClass' => EditPage::class,
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::generic.no_sibling_pages'))
-        ->assertSee(__('capell-admin::generic.no_sibling_pages_description'));
+        ->assertSee(__('capell-admin::generic.no_sibling_pages'));
 });
 
 it('can search sibling pages', function (): void {

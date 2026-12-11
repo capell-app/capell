@@ -361,7 +361,7 @@ final class TableShape
             $contents = file_get_contents($aggregate . '/composer.json');
             $manifest = is_string($contents) ? json_decode($contents, true) : null;
             $replacements = is_array($manifest) && is_array($manifest['replace'] ?? null) ? $manifest['replace'] : [];
-            foreach (['core', 'admin', 'frontend', 'installer', 'marketplace'] as $package) {
+            foreach (['core', 'admin', 'frontend', 'marketplace'] as $package) {
                 $path = $aggregate . '/packages/' . $package;
                 if (array_key_exists('capell-app/' . $package, $replacements) && is_dir($path)) {
                     $paths[] = $path;

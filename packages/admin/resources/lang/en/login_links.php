@@ -53,7 +53,13 @@ return [
     ],
     'command' => [
         'disabled' => 'Admin sign-in links are turned off. Set CAPELL_ADMIN_LOGIN_LINKS_ENABLED=true to use this command.',
-        'not_found' => 'No user has the email address :email. Check the address, or create the user first.',
+        'invalid_email' => ':email is not an email address.',
+        'not_found' => 'No one uses :email. Check the address, or add --create to add them as an administrator with full access.',
+        'confirm_create' => 'No one uses :email. Create it as an administrator with full access?',
+        'not_created' => 'Nothing was created.',
+        'create_failed' => ':email could not be given admin access, so the account was not kept.',
+        'user_created' => 'Created :email as an administrator.',
+        'cannot_create' => 'No one uses :email yet, and this sign-in provider cannot add people. Add them first, then run this again.',
         'created' => 'Sign-in link for :email. It works once and expires in :minutes minutes. Treat it like a password.',
     ],
 ];

@@ -70,7 +70,6 @@ it('excludes composer-only core packages from selected workflow packages', funct
     registerWorkflowPackage('capell-app/capell', sort: 5);
     registerWorkflowPackage('capell-app/admin', sort: 10);
     registerWorkflowPackage('capell-app/frontend', sort: 20);
-    registerWorkflowPackage('capell-app/installer', sort: 30);
     registerWorkflowPackage('capell-app/marketplace', sort: 40);
 
     $orderedPackages = resolve(PackageWorkflowPlanner::class)->expandAndOrder(
@@ -80,7 +79,6 @@ it('excludes composer-only core packages from selected workflow packages', funct
             'capell-app/capell',
             'capell-app/admin',
             'capell-app/frontend',
-            'capell-app/installer',
             'capell-app/marketplace',
         ],
     );
@@ -88,7 +86,6 @@ it('excludes composer-only core packages from selected workflow packages', funct
     expect($orderedPackages->keys()->all())->toBe([
         'capell-app/admin',
         'capell-app/frontend',
-        'capell-app/installer',
         'capell-app/marketplace',
     ]);
 });

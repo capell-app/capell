@@ -72,8 +72,7 @@ final class InboundWebhookEventsTable implements TableConfigurator
                     ->options(static fn (): array => InboundWebhookEvent::query()->distinct()->orderBy('provider')->pluck('provider', 'provider')->all()),
             ])
             ->recordActions([self::replayAction()])
-            ->emptyStateHeading(__('capell-admin::inbound_webhooks.empty_heading'))
-            ->emptyStateDescription(__('capell-admin::inbound_webhooks.empty_description'));
+            ->emptyStateHeading(__('capell-admin::inbound_webhooks.empty_heading'));
     }
 
     private static function replayAction(): Action

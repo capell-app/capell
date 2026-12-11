@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
+use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
@@ -54,7 +55,8 @@ class RoleResource extends ShieldRoleResource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        // The panel-user role only lets someone in, so it is not a role anyone chooses or edits here.
+        $query = HiddenRoles::exclude(parent::getEloquentQuery());
         $actor = auth()->user();
 
         if (! config('permission.teams') || ($actor !== null && SiteAccess::forActor($actor)->isGlobal())) {
@@ -189,7 +191,6 @@ class RoleResource extends ShieldRoleResource
                     }),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_roles'))
-            ->emptyStateDescription(__('capell-admin::generic.no_roles_description'))
             ->emptyStateIcon('heroicon-o-shield-check');
     }
 

@@ -9,8 +9,11 @@ use Capell\Core\Console\Commands\Concerns\DeprecatesMakerAliases;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Data\Scaffolding\ThemeScaffoldInputData;
 use Capell\Core\Enums\PackageRole;
+use Capell\Core\Support\Composer\ComposerProcessEnvironment;
 use Capell\Core\Support\Filesystem\AbsolutePath;
 use Capell\Core\Support\Packages\PackageRoleResolver;
+use Capell\Core\Support\Process\ArtisanSubprocessRunner;
+use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\ThemeStudio\Discovery\LocalAppThemeDefinitionRepository;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
@@ -21,6 +24,8 @@ final class MakeThemeCommand extends Command
     use DeprecatesMakerAliases;
     use DescribesCommandOptions;
 
+    private const int STEP_TIMEOUT_SECONDS = 900;
+
     /** @var array<int, string> */
     protected $aliases = ['capell:make-theme'];
 
@@ -30,9 +35,10 @@ final class MakeThemeCommand extends Command
         {--name= : Human-readable display name}
         {--path=packages : Directory to create the theme package inside}
         {--extends=default : Parent theme key}
-        {--local : Scaffold a project-local theme provider without an installed-package runtime gate}';
+        {--local : Scaffold a project-local theme provider without an installed-package runtime gate}
+        {--scaffold-only : Create the files and print the setup commands instead of running them}';
 
-    protected $description = 'Scaffold a Capell theme package for a local app or reusable package.';
+    protected $description = 'Create a theme and set it up: add it to this application, install it, make it the live theme of the default site and check it.';
 
     public function handle(ScaffoldThemePackageAction $scaffoldThemePackage): int
     {
@@ -127,13 +133,78 @@ final class MakeThemeCommand extends Command
         $this->info(sprintf('Created Capell theme: %s', $themeKey));
         $this->line($targetDirectory);
         $this->newLine();
-        $this->line('Next steps:');
 
-        foreach ($input->nextSteps() as $step) {
-            $this->line('  ' . $step);
+        if ($this->option('scaffold-only') === true) {
+            $this->line('Next steps:');
+
+            foreach ($input->nextSteps() as $step) {
+                $this->line('  ' . $step);
+            }
+
+            return CommandAlias::SUCCESS;
         }
 
+        return $this->setUpTheme($input);
+    }
+
+    /**
+     * Runs the setup commands in order, each in its own process so it sees what the one
+     * before it changed. The first failure stops the run and lists the commands still to do.
+     */
+    private function setUpTheme(ThemeScaffoldInputData $input): int
+    {
+        $commands = $input->setupCommands();
+        $printLine = function (string $line): void {
+            $this->line('  ' . $line);
+        };
+
+        foreach ($commands as $index => $command) {
+            $this->line('→ ' . $input->commandLine($command));
+
+            $exitCode = $command['tool'] === 'composer'
+                ? $this->runComposer($command['arguments'], $printLine)
+                : resolve(ArtisanSubprocessRunner::class)->run([...$command['arguments'], '--no-interaction'], $printLine, timeout: self::STEP_TIMEOUT_SECONDS);
+
+            if ($exitCode !== CommandAlias::SUCCESS) {
+                $this->error(sprintf('The theme files are in place, but this step failed: %s', $input->commandLine($command)));
+                $this->line('Fix the problem shown above, then run the remaining steps:');
+
+                foreach (array_slice($commands, $index) as $remaining) {
+                    $this->line('  ' . $input->commandLine($remaining));
+                }
+
+                return CommandAlias::FAILURE;
+            }
+        }
+
+        $this->newLine();
+        $this->info(sprintf('%s is installed and is the live theme of the default site.', $input->displayName));
+        $this->line(sprintf('Edit the templates in %s/resources/views, then reload the site to see your changes.', $input->packageDirectory()));
+
         return CommandAlias::SUCCESS;
+    }
+
+    /**
+     * @param  list<string>  $arguments
+     * @param  callable(string): void  $onLine
+     */
+    private function runComposer(array $arguments, callable $onLine): int
+    {
+        $process = resolve(ProcessFactoryInterface::class)->make(
+            ['composer', ...$arguments, '--no-interaction'],
+            base_path(),
+            ComposerProcessEnvironment::forInstall($_SERVER),
+        );
+        $process->setTimeout(self::STEP_TIMEOUT_SECONDS);
+        $process->run(function (string $type, string $buffer) use ($onLine): void {
+            foreach (explode("\n", trim($buffer)) as $line) {
+                if ($line !== '') {
+                    $onLine($line);
+                }
+            }
+        });
+
+        return $process->getExitCode() ?? CommandAlias::FAILURE;
     }
 
     private function resolveThemeKey(): ?string

@@ -491,7 +491,6 @@ class GuidedSetup extends FilamentPage
                     ->label((string) __('capell-admin::dashboard.first_run_task_site_action'))
                     ->url(SiteResource::getUrl('edit', ['record' => $this->site()])),
             ])
-            ->persistent()
             ->send();
 
         $this->redirect(CapellDashboard::getUrl(), navigate: false);

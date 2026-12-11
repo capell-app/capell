@@ -103,18 +103,6 @@ export function commandsForEntries(entries, frontendOrigin = null) {
         )
     }
 
-    if (
-        entries.some(
-            (entry) =>
-                entry.target === 'InstallGuidePage' ||
-                entry.url === '/install-guide',
-        )
-    ) {
-        commands.push(
-            'Workbench\\App\\Support\\InstallerScreenshotFixture::initialize();',
-        )
-    }
-
     // Setup is refused once a person has edited a page, and the action fixture saves pages.
     if (
         entries.some(

@@ -10,7 +10,6 @@ use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use Capell\Installer\Providers\InstallerServiceProvider;
 use Capell\Marketplace\Providers\MarketplaceServiceProvider;
 use Capell\Tests\Fixtures\RuntimeRole\Filament\AuthoringRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\FrontendPreviewRuntimeRoleProvider;
@@ -104,7 +103,6 @@ it('reduces the first-party public bootstrap graph to Core and Frontend', functi
         CapellServiceProvider::class,
         AdminServiceProvider::class,
         FrontendServiceProvider::class,
-        InstallerServiceProvider::class,
         MarketplaceServiceProvider::class,
         AdminPanelProvider::class,
     ];

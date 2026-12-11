@@ -33,24 +33,38 @@ Each link:
 
 ![The page a used or expired sign-in link opens](../images/generated/admin/action-used-sign-in-link.png)
 
-Operators and automated test harnesses can print a link from the command line instead of emailing one:
-
-```bash
-php artisan capell:admin-login-link editor@example.com
-```
-
-Treat the printed link like a password. The command works whether or not the login-page option is on. Set `CAPELL_ADMIN_LOGIN_LINKS_ENABLED=false` to turn links off entirely, including the command.
+Operators and automated test harnesses can print a link from the command line with `php artisan capell:user editor@example.com` (see [The first person, and getting back in](#the-first-person-and-getting-back-in)). The command works whether or not the login-page option is on. Set `CAPELL_ADMIN_LOGIN_LINKS_ENABLED=false` to turn links off entirely, including the command.
 
 Requests from the login page are rate limited. Each address receives at most `capell-admin.login_links.max_emails_per_address` links (default 3), and each IP address may make `capell-admin.login_links.max_requests_per_ip` requests (default 10), in every `capell-admin.login_links.request_window_minutes` minutes (default 15). Requests over the per-address limit are dropped without a different answer, so the limit does not reveal who has an account.
 
 ## Add a user
 
+People join by invitation, so nobody sets or shares a password for someone else.
+
 1. Open **Users** in the admin sidebar.
-2. Click the create action.
-3. Fill **Name**, **Email**, and set a **Password** (and **Password confirmation**).
-4. Tick the **Roles** the person needs. Each role shows what it allows. These roles apply across the whole account.
-5. Under **Site access**, choose the sites this person can work on and the roles they hold there. Skip this to give access later.
-6. Save. The user can now sign in to the admin panel (`/admin` by default; see [Admin domain and path](admin-domain.md)).
+2. Click **Invite someone**.
+3. Fill **Name** and **Email address**.
+4. Choose what they can do. Each role is one line; **See what they can do** opens the full list.
+5. Optionally choose the sites they can work on.
+6. Click **Send invitation**. They get an email with a link to choose their own password.
+
+### The first person, and getting back in
+
+`capell:user` is a developer tool for the command line. For an existing person it prints a one-time sign-in link, for example after a lost password:
+
+```bash
+php artisan capell:user you@example.com
+```
+
+An address nobody uses is refused, so a typo cannot create an account. To add the first person, pass `--create`: the command creates an administrator with full access, then prints their link. In production it asks you to confirm first; add `--no-interaction` as well to skip that question in a script.
+
+```bash
+php artisan capell:user you@example.com --create --name="Your Name"
+```
+
+If the new account cannot be given admin access, it is not kept.
+
+Treat the printed link like a password. It needs sign-in links to be on (`CAPELL_ADMIN_LOGIN_LINKS_ENABLED`), and it refuses someone with two-factor authentication turned on.
 
 ## Account actions
 

@@ -102,7 +102,7 @@ contains 'the masked failure is marked' "$scratch/masked.md" '| Masked step | fa
 ) >>"$scratch/profile.out" 2>&1
 contains 'default install passes no profile' "$scratch/profile.out" 'default=[]'
 contains '--minimal passes Admin, Frontend and Foundation to capell:install' "$scratch/profile.out" 'minimal=[--packages=capell-app/admin,capell-app/frontend --theme=foundation]'
-contains '--preset and --publish are passed to capell:install' "$scratch/profile.out" 'preset=[--preset=marketing --publish]'
+contains '--preset is passed to capell:install and --publish is not' "$scratch/profile.out" 'preset=[--preset=marketing]'
 
 (
     # shellcheck source=/dev/null

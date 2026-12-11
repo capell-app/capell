@@ -1,6 +1,6 @@
 {
     "name": "capell-app/capell",
-    "description": "The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend, Installer, and Marketplace.",
+    "description": "The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend and Marketplace.",
     "keywords": [
         "laravel",
         "cms",
@@ -247,13 +247,13 @@
         "voku/html-min": "^5.0"
     },
     "conflict": {
+        "capell-app/installer": "*",
         "firebase/php-jwt": "<7.0.0"
     },
     "replace": {
         "capell-app/admin": "self.version",
         "capell-app/core": "self.version",
         "capell-app/frontend": "self.version",
-        "capell-app/installer": "self.version",
         "capell-app/marketplace": "self.version"
     },
     "extra": {
@@ -265,7 +265,6 @@
                 "Capell\\Core\\Providers\\CapellServiceProvider",
                 "Capell\\Admin\\Providers\\AdminServiceProvider",
                 "Capell\\Frontend\\Providers\\FrontendServiceProvider",
-                "Capell\\Installer\\Providers\\InstallerServiceProvider",
                 "Capell\\Marketplace\\Providers\\MarketplaceServiceProvider"
             ]
         }
@@ -309,7 +308,6 @@
             "Capell\\Admin\\": "packages/admin/src",
             "Capell\\Core\\": "packages/core/src",
             "Capell\\Core\\Database\\Factories\\": "packages/core/database/factories",
-            "Capell\\Installer\\": "packages/installer/src",
             "Capell\\Marketplace\\": "packages/marketplace/src",
             "Capell\\Frontend\\": "packages/frontend/src"
         }
@@ -330,7 +328,6 @@
             "Acme\\AnnouncementBar\\": "packages/core/tests/Unit/PHPStan/Fixtures/Tutorial/src/",
             "Acme\\OutboundAlerts\\": "packages/core/tests/fixtures/outbound-messages/acme-alerts/src/",
             "Vendor\\ExtensionConformance\\": "packages/core/tests/Support/ExtensionConformance/",
-            "Capell\\Installer\\Tests\\": "packages/installer/tests/",
             "Capell\\Marketplace\\Tests\\": "packages/marketplace/tests",
             "Capell\\Frontend\\Tests\\": "packages/frontend/tests/",
             "Workbench\\App\\": "workbench/app/"

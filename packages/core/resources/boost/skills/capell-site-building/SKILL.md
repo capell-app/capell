@@ -16,7 +16,7 @@ php artisan list --raw | grep '^capell'
 ```
 
 - Read the installed package's README under `vendor/capell-app/<package>/` when a skill does not cover it. Never edit `vendor/`.
-- If Capell is not installed, run `php artisan capell:install`. Without a terminal, pass every answer: `--no-interaction --preset=<suite> --url=<url> --name=<admin name> --email=<admin email> --password=<password>`.
+- If Capell is not installed, run `php artisan capell:install`. Without a terminal, pass every answer: `--no-interaction --preset=<suite> --url=<url> --admin-email=<admin email>`. The administrator signs in with the one-time link the install prints, or one from `php artisan capell:user <email>`.
 
 ## 1. Settings and branding
 

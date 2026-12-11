@@ -176,7 +176,9 @@ it('keeps property rules, which every site shares, away from site-scoped adminis
 
     test()->actingAs($user);
 
+    // The type was made before anyone signed in, so it counts as built-in: show every type.
     Livewire::test(ManageBlueprints::class)
+        ->filterTable('built_in', null)
         ->assertTableActionHidden('propertyRules', Blueprint::query()->findOrFail($page->blueprint_id));
 });
 

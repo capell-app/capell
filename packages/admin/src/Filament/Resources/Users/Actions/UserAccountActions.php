@@ -9,7 +9,6 @@ use Capell\Admin\Actions\Users\EmailUserSignInLinkAction;
 use Capell\Admin\Actions\Users\RequireUserPasswordResetAction;
 use Capell\Admin\Actions\Users\ResendUserInvitationAction;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
-use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\UserAccountActionGuard;
@@ -54,8 +53,7 @@ final class UserAccountActions
 
         return [
             Impersonate::make()
-                ->label(__('capell-admin::button.act_as_owner'))
-                ->hidden(fn (): bool => ! AdminSettings::instance()->enable_support_actions_user_bridge),
+                ->label(__('capell-admin::button.act_as_owner')),
             self::emailSignInLink(),
             self::copySignInLink(),
             self::requirePasswordReset(),

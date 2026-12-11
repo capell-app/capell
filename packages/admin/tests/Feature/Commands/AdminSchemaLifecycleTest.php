@@ -23,13 +23,17 @@ beforeEach(function (): void {
     bindFakeAction(SyncDashboardFilamentWidgetSettingsAction::class);
 });
 
-it('creates the Admin schema through the advertised lifecycle command', function (string $command): void {
+it('creates the Admin schema through the advertised lifecycle command', function (string $command, array $arguments): void {
+    CapellCore::markPackageInstalled(AdminServiceProvider::$packageName);
     expect(Schema::hasTable('admin_upload_grants'))->toBeFalse();
-    artisanCommand($command)->assertSuccessful();
+    artisanCommand($command, $arguments)->assertSuccessful();
     expect(Schema::hasTable('admin_upload_grants'))->toBeTrue()
         ->and(DB::table('migrations')->where('migration', 'like', '%create_admin_upload_grants_table')->pluck('migration')->all())
         ->toBe(['2026_10_24_000001_create_admin_upload_grants_table']);
-})->with(['capell:admin-install', 'capell:admin-upgrade']);
+})->with([
+    'install' => ['capell:admin-install', []],
+    'upgrade' => ['capell:upgrade', ['--force' => true, '--no-clear-cache' => true]],
+]);
 
 it('keeps one migration identity from vendor publication through a normal upgrade', function (): void {
     CapellCore::markPackageInstalled(AdminServiceProvider::$packageName);

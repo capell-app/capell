@@ -14,7 +14,7 @@ capell/
     capell-packages-4/
 ```
 
-The host repo owns Core, Admin, Frontend, Installer, and Marketplace. Add-on package behaviour belongs in `../capell-packages-4` unless the host repo owns the contract or extension point.
+The host repo owns Core, Admin, Frontend, and Marketplace. Add-on package behaviour belongs in `../capell-packages-4` unless the host repo owns the contract or extension point.
 
 When more than one person or agent session works in this repo at once, use a [git worktree](worktrees.md) and provision it as that page describes (`./capell up` then `./capell composer install` with the Docker harness, or `bash scripts/init-worktree.sh --host-only` when PHP runs on the host) — a fresh worktree has no `vendor/`, and symlinking one by hand silently makes tests run against the primary checkout.
 
@@ -62,7 +62,7 @@ Common host commands:
 | `capell:extensions:repair-composer-drift`                                                                                                                                    | Repair Composer-actionable extension drift outside dashboard requests.               |
 | `capell:package-cache` / `capell:package-cache:clear`                                                                                                                        | Warm or clear package discovery cache.                                               |
 | `capell:make`, `capell:make:action`, `capell:make:data`, `capell:make:extender`, `capell:make:extension`, `capell:make:theme`, `capell:make:schema`, `capell:make:blueprint` | Generate host/app/package scaffolding.                                               |
-| `capell:admin-install`, `capell:admin-setup`, `capell:admin-upgrade`                                                                                                         | Admin package install/setup/upgrade surfaces.                                        |
+| `capell:admin-install`, `capell:admin-setup`                                                                                                                                 | Admin package install and setup surfaces.                                            |
 | `capell:admin-cache-widgets`, `capell:admin-clear-widgets-cache`, `capell:admin-cache-configurators`, `capell:admin-clear-configurators-cache`                               | Warm or clear Admin registries.                                                      |
 | `capell:frontend-install`, `capell:frontend-after-install`, `capell:frontend-upgrade`                                                                                        | Frontend package lifecycle commands.                                                 |
 
@@ -108,7 +108,6 @@ Host config lives in:
 | `packages/core/config/capell.php`                    | Package discovery, cache flags, media backend, install tooling, roles, workspace preview/prune, release windows.             |
 | `packages/admin/config/capell-admin.php`             | Admin settings, update notices, cache refresh, security headers, preview containers.                                         |
 | `packages/frontend/config/capell-frontend.php`       | Asset build tool, home route registration, fallback site behaviour, model-event registration, debug logging, HTML rendering. |
-| `packages/installer/config/capell-installer.php`     | Reinstall guard, Composer/PHP binaries, default install package selection.                                                   |
 | `packages/marketplace/config/capell-marketplace.php` | Marketplace enablement, API/web URLs, identity, webhook URL/secret, catalogue paging.                                        |
 
 After changing config in an app:

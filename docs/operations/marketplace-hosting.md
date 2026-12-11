@@ -44,7 +44,7 @@ Make the PHP CLI executable available to the web and worker users. Set the confi
 
 <a id="open-basedir"></a>
 
-Capell supports hosts that limit PHP with `open_basedir`. Under PHP-FPM that limit usually covers only the site's own directories, so the PHP-FPM binary, the PHP CLI, Composer, system directories and the directories above the site are all outside it. The Marketplace browser, readiness checks, the installer preflight and the release-root check therefore treat a path PHP may not inspect as missing, and fall back as they would for a path that does not exist. They do not fail the request.
+Capell supports hosts that limit PHP with `open_basedir`. Under PHP-FPM that limit usually covers only the site's own directories, so the PHP-FPM binary, the PHP CLI, Composer, system directories and the directories above the site are all outside it. The Marketplace browser, readiness checks and the release-root check therefore treat a path PHP may not inspect as missing, and fall back as they would for a path that does not exist. They do not fail the request.
 
 So on such a host the readiness check may report the PHP or Composer binary as not found even though it is installed. Set `CAPELL_PHP_BINARY` and `CAPELL_COMPOSER_BINARY` to absolute paths inside `open_basedir`, add the binary's directory to `open_basedir`, or use a deployment publisher or the manual commands.
 

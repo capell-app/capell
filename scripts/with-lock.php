@@ -166,6 +166,21 @@ if ($releaseGate) {
     exit($status);
 }
 
+// A stage lock is only ever taken inside a heavy admission: the slot first, then the lock.
+// Taking the lock first and then queueing for a slot deadlocked on 10 December: a Core run held
+// capell-static while it waited eighth in the queue, and the hooks holding the slots it needed
+// sat idle waiting for that lock. So queue now, and take the lock in the admitted re-run.
+$selfCommand = [PHP_BINARY, __FILE__, ...$arguments];
+$heavyLabel = getenv('CAPELL_HEAVY_LABEL');
+$admission = capellHeavyCommand($selfCommand, $heavyWeight, is_string($heavyLabel) && $heavyLabel !== '' ? $heavyLabel : $name);
+
+if ($admission !== $selfCommand) {
+    putenv('CAPELL_HEAVY_ADMITTED=1');
+    passthru(implode(' ', array_map(escapeshellarg(...), $admission)), $status);
+
+    exit($status);
+}
+
 $lockDir = sys_get_temp_dir() . '/capell-locks';
 
 if (! is_dir($lockDir) && ! @mkdir($lockDir, 0o777, true) && ! is_dir($lockDir)) {
@@ -176,11 +191,14 @@ if (! is_dir($lockDir) && ! @mkdir($lockDir, 0o777, true) && ! is_dir($lockDir))
     exit($runCommand($command));
 }
 
-// Light-lane hook work is already bounded host-wide by the heavy queue (at most two
-// jobs). A host-wide lock taken before admission would queue it behind another
-// checkout's full analysis again, so it serialises within its own checkout only,
-// which still keeps that checkout's PHPStan cache to one writer.
-$lockName = getenv('HEAVY_LANE') === 'light'
+// Admitted work is already bounded host-wide by the heavy queue, and light-lane hook work
+// by its own two-slot pool. A host-wide lock on top would only hold admitted slots idle
+// behind another checkout's analysis, so it serialises within its own checkout, which still
+// keeps that checkout's PHPStan cache to one writer. Without a queue (no guard, or the guard
+// switched off) the lock stays host-wide.
+$admitted = getenv('CAPELL_HEAVY_ADMITTED') === '1'
+    || (is_string(getenv('HEAVY_SLOT_OWNER')) && getenv('HEAVY_SLOT_OWNER') !== '');
+$lockName = $admitted || getenv('HEAVY_LANE') === 'light'
     ? $name . '-' . substr(sha1((string) realpath((string) getcwd())), 0, 12)
     : $name;
 $lockFile = $lockDir . '/' . preg_replace('/[^a-z0-9._-]/i', '-', $lockName) . '.lock';

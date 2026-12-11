@@ -2,14 +2,14 @@
 
 Capell installs are split into two responsibilities:
 
-- Install commands own schema state. They publish migration files, remove stale migration records during `--fresh`, run database migrations, publish settings migrations, and run settings migrations before setup code touches models or settings.
+- Install commands own schema state. They publish migration files, remove stale migration records during `--force`, run database migrations, publish settings migrations, and run settings migrations before setup code touches models or settings.
 - Setup commands own data state. They create default languages, sites, themes, layouts, pages, roles, permissions, and package-specific seed data after the required schema exists.
 
 Keep this boundary strict. If a setup command has to work around a missing table, missing settings row, or stale migration record, the install command has already leaked schema responsibility into data setup.
 
 ## Fresh Install Migration State
 
-`php artisan capell:install --fresh` must clean both the published migration files and the matching rows in the `migrations` table for every installer-owned migration.
+`php artisan capell:install --force` must clean both the published migration files and the matching rows in the `migrations` table for every installer-owned migration.
 
 This includes:
 
@@ -37,7 +37,7 @@ When matching migration files or rows:
 - Delete any row whose stripped name matches an installer-owned migration, even if the corresponding published file has already been deleted.
 - Keep unrelated application migrations alone.
 
-This keeps `--fresh` safe for host app migrations while making it robust after a developer manually deletes generated Capell migration files.
+This keeps `--force` safe for host app migrations while making it robust after a developer manually deletes generated Capell migration files.
 
 ## Package Migration Discovery
 
@@ -53,7 +53,7 @@ This matters because package migrations from optional packages must be visible b
 
 ## Fresh Installs
 
-During `--fresh`, Capell delegates the reset to Laravel with `migrate:fresh`. Do not add package-specific truncation or protected-table preservation here; the command is a full database refresh before setup starts.
+During `--force`, Capell delegates the reset to Laravel with `migrate:fresh`. Do not add package-specific truncation or protected-table preservation here; the command is a full database refresh before setup starts.
 
 ## Package Selection Prompts
 
@@ -135,11 +135,11 @@ Demo commands should assume setup completed successfully. If demo content fails 
 
 ## Queues And Serialized Models
 
-Fresh installs can fail because stale queued work still references models from the previous schema/data state. Media conversion jobs and queued Actions can serialize model identifiers such as old `media`, `layouts`, or `pages` IDs. If those jobs are processed while `--fresh` is dropping and rebuilding tables, Laravel may throw missing-table or missing-model exceptions during job unserialization.
+Fresh installs can fail because stale queued work still references models from the previous schema/data state. Media conversion jobs and queued Actions can serialize model identifiers such as old `media`, `layouts`, or `pages` IDs. If those jobs are processed while `--force` is dropping and rebuilding tables, Laravel may throw missing-table or missing-model exceptions during job unserialization.
 
 Treat queue state as install state:
 
-- Stop queue workers before running `capell:install --fresh`.
+- Stop queue workers before running `capell:install --force`.
 - Clear pending jobs for database-backed queues before rebuilding Capell data.
 - Clear failed jobs if they reference stale Capell models.
 - Restart queue workers only after migrations, setup, and demo content have completed.
@@ -154,7 +154,7 @@ When a fresh install fails during demo or setup:
 
 1. Check whether the missing table has a stale row in `migrations`.
 2. Check whether the migration file was deleted or skipped because Laravel thought it had already run.
-3. Confirm `--fresh` removes both the file and migration row for that logical migration name.
+3. Confirm `--force` removes both the file and migration row for that logical migration name.
 4. Confirm install commands run database migrations before resolving package setup commands.
 5. Confirm package settings migrations run before any setup action reads or saves package settings.
 6. Stop queue workers and clear stale queued or failed jobs that serialize old Capell models.
