@@ -62,12 +62,6 @@ it('coordinates the complete console install sequence through a presentation hos
         }
 
         #[Override]
-        public function removeInstaller(): void
-        {
-            $this->calls[] = 'remove';
-        }
-
-        #[Override]
         public function reportManualChanges(): void
         {
             $this->calls[] = 'manual';
@@ -92,7 +86,6 @@ it('coordinates the complete console install sequence through a presentation hos
         new InstallOrchestrationData(
             outputPlan: true,
             runNpmBuild: true,
-            removeInstaller: true,
             cachesToClear: ['all'],
         ),
         $reporter,
@@ -105,7 +98,6 @@ it('coordinates the complete console install sequence through a presentation hos
         'prepare',
         'filament',
         'npm',
-        'remove',
         'manual',
         'finalize',
     ]);
@@ -124,7 +116,7 @@ it('skips optional console operations when they were not requested', function ()
     $reporter = new NullProgressReporter;
     $host = Mockery::mock(InstallOrchestrationHost::class);
     $host->shouldReceive('prepareApplication')->twice()->with($inputData, $reporter);
-    $host->shouldNotReceive('outputPlan', 'buildFrontendAssets', 'removeInstaller');
+    $host->shouldNotReceive('outputPlan', 'buildFrontendAssets');
     $host->shouldReceive('upgradeFilament', 'reportManualChanges')->once();
     $host->shouldReceive('finalizeInstall')
         ->once()
@@ -144,7 +136,6 @@ it('skips optional console operations when they were not requested', function ()
         new InstallOrchestrationData(
             outputPlan: false,
             runNpmBuild: false,
-            removeInstaller: false,
             cachesToClear: [],
         ),
         $reporter,
@@ -170,7 +161,7 @@ it('withholds finalisation when an explicitly requested frontend build fails', f
             OrchestrateInstallAction::class,
             new OrchestrateInstallAction($runInstall, $clearCaches),
             $input,
-            new InstallOrchestrationData(outputPlan: false, runNpmBuild: true, removeInstaller: false, cachesToClear: []),
+            new InstallOrchestrationData(outputPlan: false, runNpmBuild: true, cachesToClear: []),
             $reporter,
             $host,
         );
@@ -217,7 +208,7 @@ it('prepares newly registered panel patches before the final frontend build', fu
         expect($themeApplied)->toBe(! $interactive || $accepted);
     });
     $host->shouldReceive('reportManualChanges', 'finalizeInstall')->once();
-    $host->shouldNotReceive('outputPlan', 'removeInstaller');
+    $host->shouldNotReceive('outputPlan');
     $runInstall = Mockery::mock(RunInstallAction::class);
     $runInstall->shouldReceive('runWithResult')->once()->with($input, $reporter)
         ->andReturnUsing(function () use (&$providerInstalled, $patch, $confirmation): InstallRunResultData {
@@ -237,7 +228,7 @@ it('prepares newly registered panel patches before the final frontend build', fu
         OrchestrateInstallAction::class,
         new OrchestrateInstallAction($runInstall, $clearCaches),
         $input,
-        new InstallOrchestrationData(outputPlan: false, runNpmBuild: true, removeInstaller: false, cachesToClear: []),
+        new InstallOrchestrationData(outputPlan: false, runNpmBuild: true, cachesToClear: []),
         $reporter,
         $host,
     );

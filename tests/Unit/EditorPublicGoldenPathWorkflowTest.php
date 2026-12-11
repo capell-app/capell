@@ -61,7 +61,7 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
         expect($journey['url'])->toBe('http://127.0.0.1:8765')
             ->and($journey['arguments'])->toContain($fixture->files->root . '/tests/Browser/editor-public-golden-path.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output');
         $repositories = array_values(array_filter($fixture->calls('composer'), static fn (array $call): bool => ($call['arguments'][0] ?? '') === 'config' && ($call['arguments'][2] ?? '') === '--json'));
-        expect($repositories)->toHaveCount(11);
+        expect($repositories)->toHaveCount(10);
         foreach ($repositories as $repository) {
             $definition = json_decode($repository['arguments'][3], true, flags: JSON_THROW_ON_ERROR);
             expect($definition['type'])->toBe('path')->and($definition['options']['symlink'])->toBeTrue()
@@ -132,7 +132,7 @@ function goldenPathCommandFixture(): CommandFixture
 
     $fixture->files->copy('package.json');
     $fixture->fake('git', 'if (in_array("rev-parse", $argv, true)) { echo str_repeat("a", 40); }');
-    foreach (['core', 'admin', 'frontend', 'installer', 'marketplace'] as $package) {
+    foreach (['core', 'admin', 'frontend', 'marketplace'] as $package) {
         $fixture->files->write('packages/' . $package . '/composer.json', '{}');
     }
 

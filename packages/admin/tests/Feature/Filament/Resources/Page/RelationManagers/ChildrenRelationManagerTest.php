@@ -40,3 +40,22 @@ it('can search child pages', function (): void {
         ->assertCountTableRecords(1)
         ->assertCanSeeTableRecords([$childPage]);
 });
+
+it('offers to clear a search that hides every child page, even with its own empty-state button', function (): void {
+    // Catches: a list that sets its own empty-state action losing Clear search and filters.
+    test()->actingAsAdmin();
+
+    $parentPage = Page::factory()->children(2)->create();
+
+    Livewire::test(ChildrenRelationManager::class, [
+        'ownerRecord' => $parentPage,
+        'pageClass' => EditPage::class,
+    ])
+        ->searchTable('nothing-is-called-this')
+        ->assertCountTableRecords(0)
+        ->assertSee(__('capell-admin::generic.empty_list_narrowed'))
+        ->assertSee(__('capell-admin::button.clear_search_and_filters'))
+        ->assertSeeHtml('wire:click="removeTableFilters"')
+        ->call('removeTableFilters')
+        ->assertCountTableRecords(2);
+});

@@ -33,7 +33,6 @@ use Capell\Frontend\Support\Locale\FrontendLocaleScope;
 use Capell\Frontend\Support\Render\FrontendResponseRendererRegistry;
 use Capell\Frontend\Support\Render\PublicViewQueryGuard;
 use Capell\Frontend\Support\View\ThemeViewRegistrar;
-use Capell\Installer\Support\Preflight\InstallerPreflight;
 use Capell\Marketplace\Actions\BuildMarketplaceInstallOperationsSummaryAction;
 use Capell\Marketplace\Filament\Support\MarketplaceCatalogueRecordProvider;
 use Capell\Marketplace\Support\MarketplaceInstanceResolver;
@@ -213,7 +212,6 @@ it('runs two operations without leaking classified Capell state', function (): v
         PageListingCache::class,
         PageModelCache::class,
         PublicPageRenderDataCache::class,
-        InstallerPreflight::class,
         MarketplaceCatalogueRecordProvider::class,
         MarketplaceInstanceResolver::class,
         BuildMarketplaceInstallOperationsSummaryAction::class,

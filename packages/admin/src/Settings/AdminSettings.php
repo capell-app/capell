@@ -26,15 +26,11 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
 
     public bool $show_configurator_path_hints = false;
 
-    public bool $hide_info_banner = false;
-
     public bool $enable_import_export = true;
 
     public bool $show_resource_statistics = true;
 
     public bool $show_page_list_urls = true;
-
-    public bool $enable_activity_timeline = true;
 
     public bool $enable_header_navigation_tree = true;
 
@@ -45,18 +41,6 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
      * @var array<string, bool>
      */
     public array $header_items = [];
-
-    public bool $enable_login_audit_user_bridge = true;
-
-    public bool $enable_publishing_studio_user_bridge = true;
-
-    public bool $enable_agent_bridge_user_bridge = true;
-
-    public bool $enable_security_access_user_bridge = true;
-
-    public bool $enable_content_ownership_user_bridge = true;
-
-    public bool $enable_support_actions_user_bridge = true;
 
     /** @var array<string, bool> */
     public array $enabled_widgets = [];

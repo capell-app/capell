@@ -124,9 +124,6 @@ return [
     'lockdown_enabled' => 'Lockdown enabled. Public frontend traffic is now locked down.',
     'invalid_layout_containers' => 'The layout contains an invalid container.',
     'invalid_responsive_colspan' => 'Container :container has an invalid responsive column span.',
-    'installer_present_heading' => 'Installer still present',
-    'installer_present_warning' => 'Remove the installer when setup is complete.',
-    'installer_remove_unavailable' => 'The installer cannot be removed automatically.',
     'language_missing_heading' => 'No languages configured',
     'language_missing_warning' => 'Create a language before publishing content.',
     'language_no_default_heading' => 'No default language',
@@ -314,4 +311,6 @@ return [
     'page_changes_need_review_body' => 'Visitors see this page, and changes to it need review. Use Save draft to keep them in a copy for review, or Submit for review to send them to a reviewer. The page stays as it is until a reviewer publishes them.',
     'staged_page_locked' => 'These changes can no longer be edited',
     'staged_page_locked_body' => 'They are in review, approved or published, so what the reviewer sees is what goes live. If they are sent back to you, you can edit them again.',
+    'not_installed_body' => 'Capell is not set up on this site yet. Run this command on the server from the project folder, then reload this page.',
+    'not_installed_heading' => 'Finish installing Capell',
 ];

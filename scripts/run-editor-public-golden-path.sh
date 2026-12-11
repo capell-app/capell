@@ -166,10 +166,10 @@ process.stdout.write(JSON.stringify({
 }
 
 # Pull-request merge refs are detached. Explicit branch-alias versions make the
-# fresh consumer solve the nine version-aligned split packages from the checked
+# fresh consumer solve the ten version-aligned split packages from the checked
 # out monorepo head. This matches the public release topology and preserves the
 # vendor/capell-app/<package> paths used by install-time asset integration.
-for foundation_package in core admin frontend installer marketplace; do
+for foundation_package in core admin frontend marketplace; do
     composer config "repositories.capell-${foundation_package}" --json \
         "$(path_repository_json "capell-app/${foundation_package}" "${repository_root}/packages/${foundation_package}")"
 done
@@ -193,7 +193,6 @@ composer require \
     capell-app/core:1.x-dev \
     capell-app/admin:1.x-dev \
     capell-app/frontend:1.x-dev \
-    capell-app/installer:1.x-dev \
     capell-app/marketplace:1.x-dev \
     capell-app/discovery-foundation:1.x-dev \
     capell-app/html-cache:1.x-dev \

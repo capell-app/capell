@@ -13,7 +13,6 @@ use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
-use Filament\Actions\Testing\TestAction;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -67,7 +66,7 @@ it('offers to clear a search that matches nothing and clears it on request', fun
     expect(emptyStateText($component))->toBe(__('capell-admin::generic.empty_list_narrowed') . ' ' . __('capell-admin::button.clear_search_and_filters'));
 
     $component
-        ->callAction(TestAction::make('clear_search_and_filters')->table())
+        ->call('removeTableFilters')
         ->assertCanSeeTableRecords([$page]);
 });
 

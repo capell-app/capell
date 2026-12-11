@@ -23,8 +23,6 @@ use Illuminate\Support\Str;
  */
 final class OneActionEmptyState
 {
-    public const string CLEAR_ACTION = 'clear_search_and_filters';
-
     public static function configure(Table $table): void
     {
         // Dashboard cards hide themselves when empty, so they keep their own handling.
@@ -36,31 +34,27 @@ final class OneActionEmptyState
             ->emptyStateHeading(static fn (): string => (string) __('capell-admin::generic.empty_list', [
                 'label' => Str::lower($table->getPluralModelLabel()),
             ]))
-            ->emptyStateActions([self::clearAction()])
             ->emptyState(static fn (): View => view('capell-admin::filament.tables.empty-state', self::viewData($table)));
     }
 
     /**
-     * @return array{heading: string, action: Action|null}
+     * @return array{heading: string, action: Action|null, clears: bool}
      */
     public static function viewData(Table $table): array
     {
         $livewire = $table->getLivewire();
 
         if (self::isNarrowed($table, $livewire)) {
+            // A plain call to the list's own clear-all method, rather than a table action, so it
+            // works on lists that replace their empty-state actions (such as relation managers).
             return [
                 'heading' => (string) __('capell-admin::generic.empty_list_narrowed'),
-                'action' => self::visible(array_filter(
-                    self::flatten($table->getEmptyStateActions()),
-                    static fn (Action $action): bool => $action->getName() === self::CLEAR_ACTION,
-                )),
+                'action' => null,
+                'clears' => true,
             ];
         }
 
-        $action = self::visible(array_filter(
-            self::flatten($table->getEmptyStateActions()),
-            static fn (Action $action): bool => $action->getName() !== self::CLEAR_ACTION,
-        ))
+        $action = self::visible(self::flatten($table->getEmptyStateActions()))
             ?? self::visible(array_filter(self::flatten($table->getHeaderActions()), self::isCreateAction(...)))
             ?? ($livewire instanceof ListRecords
                 ? self::visible(array_filter(self::flatten($livewire->getCachedHeaderActions()), self::isCreateAction(...)))
@@ -71,26 +65,8 @@ final class OneActionEmptyState
         return [
             'heading' => $heading instanceof Htmlable ? $heading->toHtml() : $heading,
             'action' => $action,
+            'clears' => false,
         ];
-    }
-
-    private static function clearAction(): Action
-    {
-        return Action::make(self::CLEAR_ACTION)
-            ->label((string) __('capell-admin::button.clear_search_and_filters'))
-            ->visible(static fn (HasTable $livewire): bool => self::isNarrowed($livewire->getTable(), $livewire))
-            ->action(static function (HasTable $livewire): void {
-                $livewire->resetTableSearch();
-
-                if ($livewire instanceof ListRecords) {
-                    $livewire->resetTableColumnSearches();
-                    $livewire->resetTableFiltersForm();
-
-                    return;
-                }
-
-                $livewire->getTableFiltersForm()->fill();
-            });
     }
 
     private static function isNarrowed(Table $table, HasTable $livewire): bool

@@ -277,7 +277,6 @@ trait HasPackageSelection
             ->reject(fn (PackageData $package): bool => in_array($package->name, [
                 'capell-app/capell',
                 'capell-app/core',
-                'capell-app/installer',
             ], true));
     }
 

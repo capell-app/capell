@@ -21,7 +21,6 @@ use Capell\Frontend\Support\Assets\FrontendAssetsService;
 use Capell\Frontend\Support\Error\ErrorPageFallbackManifestStore;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Security\FrontendUrlSignatureService;
-use Capell\Installer\Support\Preflight\InstallerPreflight;
 use Capell\Marketplace\Actions\PhoneHomeAction;
 
 require_once dirname(__DIR__, 2) . '/Support/Octane/SingletonLifetime.php';
@@ -110,7 +109,7 @@ it('characterizes singletonIf in the abstract package provider outside provider 
 });
 
 it('keeps known process static hazards explicit and request-safe', function (): void {
-    foreach ([PhoneHomeAction::class, InstallerPreflight::class, ErrorPageFallbackManifestStore::class, FrontendLogger::class] as $class) {
+    foreach ([PhoneHomeAction::class, ErrorPageFallbackManifestStore::class, FrontendLogger::class] as $class) {
         expect(collect(new ReflectionClass($class)->getProperties(ReflectionProperty::IS_STATIC))->all())
             ->toBe([], sprintf('Known operation service [%s] must not retain static state', $class));
     }

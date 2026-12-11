@@ -143,7 +143,6 @@ it('uses a cli php executable when the configured binary points at php fpm', fun
 
         File::deleteDirectory($temporaryDirectory);
         config(['capell.process.php_binary' => null]);
-        config(['capell-installer.php_binary' => 'php']);
     }
 });
 
@@ -183,7 +182,7 @@ it('streams admin setup process output to the progress reporter', function (): v
     $fakePhpPath = $temporaryDirectory . '/php';
     File::put($fakePhpPath, "#!/bin/sh\necho \"Admin setup: creating layouts\"\necho \"Admin setup: syncing dashboard Filament widget settings\" >&2\nexit 0\n");
     chmod($fakePhpPath, 0755);
-    config(['capell-installer.php_binary' => $fakePhpPath]);
+    config(['capell.process.php_binary' => $fakePhpPath]);
 
     $reportedLines = [];
     $reporter = new class($reportedLines) implements ProgressReporter
@@ -219,7 +218,7 @@ it('streams admin setup process output to the progress reporter', function (): v
             ->toContain('Admin setup: syncing dashboard Filament widget settings');
     } finally {
         File::deleteDirectory($temporaryDirectory);
-        config(['capell-installer.php_binary' => 'php']);
+        config(['capell.process.php_binary' => null]);
     }
 });
 
@@ -230,7 +229,7 @@ it('throws setup command failure details without reporting them twice', function
     $fakePhpPath = $temporaryDirectory . '/php';
     File::put($fakePhpPath, "#!/bin/sh\necho \"database column missing\" >&2\nexit 2\n");
     chmod($fakePhpPath, 0755);
-    config(['capell-installer.php_binary' => $fakePhpPath]);
+    config(['capell.process.php_binary' => $fakePhpPath]);
 
     $reportedLines = [];
     $reportedErrors = [];
@@ -271,6 +270,6 @@ it('throws setup command failure details without reporting them twice', function
             ->and($reportedErrors)->toBeEmpty();
     } finally {
         File::deleteDirectory($temporaryDirectory);
-        config(['capell-installer.php_binary' => 'php']);
+        config(['capell.process.php_binary' => null]);
     }
 });

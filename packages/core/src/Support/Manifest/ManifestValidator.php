@@ -116,7 +116,6 @@ final class ManifestValidator
         'Capell\\Admin\\',
         'Capell\\Core\\',
         'Capell\\Frontend\\',
-        'Capell\\Installer\\',
         'Capell\\Marketplace\\',
     ];
 

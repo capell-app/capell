@@ -18,7 +18,6 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\Activity\ActivityNotFoundSubject;
 use Capell\Core\Support\Activity\ActivitySource;
-use Capell\Frontend\Settings\FrontendSettings;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -245,18 +244,6 @@ it('counts every not-found request per subject across a bucket boundary', functi
         ->and($buckets->pluck('bucket_started_at')->map(static fn (CarbonImmutable $start): string => $start->toDateTimeString())->unique()->values()->all())
         ->toEqualCanonicalizing(['2026-11-20 10:00:00', '2026-11-20 10:05:00'])
         ->and(notFoundBuckets($site))->toEqualCanonicalizing([ActivitySource::OTHER => 5, '/old-pricing' => 5]);
-});
-
-it('counts a not-found answer exactly once when custom error pages are off', function (): void {
-    $settings = resolve(FrontendSettings::class);
-    $settings->custom_error_page_enabled = false;
-    $settings->save();
-    [$site, $domain, $page] = notFoundActivitySite();
-    notFoundFormerAddress($site, $page, '/old-pricing');
-
-    $this->get($domain->full_url . '/old-pricing')->assertNotFound();
-
-    expect(notFoundBuckets($site))->toBe(['/old-pricing' => 1]);
 });
 
 it('counts nothing for a crawler or a visitor who opted out', function (array $headers): void {

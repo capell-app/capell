@@ -15,8 +15,8 @@ use ReflectionObject;
 use ReflectionReference;
 
 /**
- * Core-owned seam for install-time application patches. Companion packages
- * (for example the installer) register patch factories from their service
+ * Core-owned seam for install-time application patches. Core registers its own
+ * patches and companion packages register patch factories from their service
  * providers; the install command evaluates them against the current install
  * selection without depending on any contributing package's classes.
  */

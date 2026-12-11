@@ -29,7 +29,6 @@ parameters:
         - ../packages/admin/tests
         - ../packages/core/tests
         - ../packages/frontend/tests
-        - ../packages/installer/tests
         - ../packages/marketplace/tests
     # The root suite exercises this script-only class, which lives outside any
     # analysed path; the full config scans it for the same reason.

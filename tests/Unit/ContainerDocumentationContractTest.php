@@ -64,7 +64,7 @@ it('smokes both consumer shapes with bounded requests and locked builds', functi
         $fixture->files->copy('tests/fixtures/container-quickstart/' . $file);
     }
 
-    foreach (['admin', 'core', 'frontend', 'installer', 'marketplace'] as $package) {
+    foreach (['admin', 'core', 'frontend', 'marketplace'] as $package) {
         $fixture->files->write('packages/' . $package . '/composer.json', '{}');
     }
 

@@ -28,7 +28,7 @@ final class BuildInstallResumeCommandAction
 
     private const array FLAG_OPTIONS = [
         '--no-interaction', '--customise', '--build-assets', '--update-app-url', '--demo',
-        '--no-frontend-build', '--publish', '--allow-demo-credentials', '--remove-installer', '--seed',
+        '--no-frontend-build', '--publish', '--allow-demo-credentials', '--seed',
         '--no-seed-default-data', '--role-users', '--clear-cache', '--generate-sitemap', '--install-welcome-route',
         '--developer-tooling', '--no-boost-install', '--production',
     ];

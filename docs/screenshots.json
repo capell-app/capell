@@ -61,28 +61,6 @@
             "notes": "Top-level docs copy of the package-owned localized media metadata screenshot."
         },
         {
-            "id": "docs-install-guide-page",
-            "title": "Install guide page for docs.",
-            "package": "documentation",
-            "surface": "admin",
-            "targetType": "admin-surface",
-            "target": "InstallGuidePage",
-            "scenario": "admin-index",
-            "url": "/install-guide",
-            "waitFor": "input[id='patch-env-settings-cache-patch']:disabled",
-            "docsPage": "docs/getting-started/install.md",
-            "output": "docs/images/generated/package-surfaces/install-guide-page.png",
-            "colorSchemes": ["light"],
-            "required": false,
-            "notes": "Top-level docs copy of the package-owned installer guide screenshot.",
-            "interactions": [
-                {
-                    "type": "scrollIntoView",
-                    "selector": "input[id='patch-env-settings-cache-patch']:disabled"
-                }
-            ]
-        },
-        {
             "id": "docs-marketplace-extension-detail-overview",
             "title": "Marketplace extension detail overview for docs.",
             "package": "documentation",
