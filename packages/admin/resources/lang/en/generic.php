@@ -830,6 +830,8 @@ return [
     'marketplace_setup_worker' => '5. Keep a queue worker running for installs, for example under Supervisor. Restart any worker that is already running.',
     'no_reports' => 'No reports are available to you.',
     'open_report' => 'Open report',
+    'site_health_reports' => 'Reports',
+    'site_health_reports_description' => 'Checks across the whole site. Page reports open from the Pages list.',
     'empty_list' => 'No :label yet',
     'empty_list_narrowed' => 'Nothing matches your search or filters',
 ];

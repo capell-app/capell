@@ -131,6 +131,44 @@
             </x-filament::section>
         </div>
 
+        @if (($reports = $this->reports()) !== [])
+            <x-filament::section
+                :heading="__('capell-admin::generic.site_health_reports')"
+                :description="__('capell-admin::generic.site_health_reports_description')"
+            >
+                <ul class="divide-y divide-gray-200 dark:divide-white/10">
+                    @foreach ($reports as $report)
+                        <li
+                            class="flex items-center justify-between gap-4 py-3"
+                        >
+                            <div>
+                                <div
+                                    class="font-medium text-gray-950 dark:text-white"
+                                >
+                                    {{ $report->resolvedLabel() }}
+                                </div>
+                                @if (filled($report->resolvedDescription()))
+                                    <div
+                                        class="mt-1 text-sm text-gray-600 dark:text-gray-400"
+                                    >
+                                        {{ $report->resolvedDescription() }}
+                                    </div>
+                                @endif
+                            </div>
+                            <x-filament::button
+                                tag="a"
+                                color="gray"
+                                size="sm"
+                                :href="$report->pageClass::getUrl()"
+                            >
+                                {{ __('capell-admin::generic.open_report') }}
+                            </x-filament::button>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-filament::section>
+        @endif
+
         @foreach ($this->siteHealthWidgets() as $widget)
             @livewire(
                 $widget->component(),
