@@ -80,6 +80,12 @@ abstract class AbstractTestCase extends TestCase
     /** @var array<string, mixed> */
     private array $originalCacheConfiguration = [];
 
+    private ?string $skeletonEnvPath = null;
+
+    private ?string $skeletonEnvContents = null;
+
+    private ?string $skeletonAppUrl = null;
+
     #[Override]
     protected function setUp(): void
     {
@@ -102,6 +108,7 @@ abstract class AbstractTestCase extends TestCase
 
         $this->clearTestbenchConfigCacheFile();
         $this->setUpTestbenchApplication();
+        $this->snapshotSkeletonEnvironment();
 
         // Direct mounts leave back-button cache state alive across Testbench application refreshes.
         Livewire::flushState();
@@ -170,6 +177,7 @@ abstract class AbstractTestCase extends TestCase
         }
 
         $this->restoreCacheConfigurationAndServices();
+        $this->restoreSkeletonEnvironment();
 
         parent::tearDown();
     }
@@ -594,6 +602,55 @@ abstract class AbstractTestCase extends TestCase
         $application->forgetInstance('cache.store');
         $application->forgetInstance('cache');
         Facade::clearResolvedInstance('cache');
+    }
+
+    /**
+     * A worker's skeleton is shared by every later test in it. A test that runs `capell:install --url=...`
+     * rewrites APP_URL in the skeleton's .env, and the next application boot then reads that address, so
+     * relative test requests go to the wrong host (4 DomainProofChallengeTest failures, depending on worker order).
+     * Whatever a test leaves in the skeleton .env or APP_URL is put back after it.
+     */
+    private function snapshotSkeletonEnvironment(): void
+    {
+        $this->skeletonEnvPath = base_path('.env');
+        $this->skeletonEnvContents = $this->readSkeletonEnvFile();
+        $this->skeletonAppUrl = Env::get('APP_URL');
+    }
+
+    private function readSkeletonEnvFile(): ?string
+    {
+        $contents = is_file((string) $this->skeletonEnvPath) ? file_get_contents((string) $this->skeletonEnvPath) : false;
+
+        return $contents === false ? null : $contents;
+    }
+
+    private function restoreSkeletonEnvironment(): void
+    {
+        if ($this->skeletonEnvPath === null) {
+            return;
+        }
+
+        $current = $this->readSkeletonEnvFile();
+
+        if ($current !== $this->skeletonEnvContents) {
+            if ($this->skeletonEnvContents === null) {
+                unlink($this->skeletonEnvPath);
+            } else {
+                file_put_contents($this->skeletonEnvPath, $this->skeletonEnvContents);
+            }
+        }
+
+        $url = Env::get('APP_URL');
+
+        if ($url !== $this->skeletonAppUrl) {
+            $repository = Env::getRepository();
+
+            if ($this->skeletonAppUrl === null) {
+                $repository->clear('APP_URL');
+            } else {
+                $repository->set('APP_URL', $this->skeletonAppUrl);
+            }
+        }
     }
 
     /**
