@@ -97,6 +97,44 @@ contains 'the loss is counted under the new name' "$scratch/renamed-lossy.out" '
 compare dropped-table "$scratch/allowed-rename.json"
 check 'a declared rename fails when the new table is missing' 1 $?
 
+# An upgrade deleted one-value settings on purpose, and the check counted only rows, so it could
+# either refuse the whole upgrade or, with the table declared, miss any other setting that went.
+echo '{"tables": {}, "columns": {}, "removed_rows": {"settings": {"key": ["group", "name"], "rows": [
+    {"key": ["admin", "hide_info_banner"], "reason": "fixed in code"},
+    {"key": ["admin", "never_stored"], "reason": "fixed in code"},
+    {"key": ["admin", "retired_empty"], "reason": "fixed in code"},
+    {"key": ["a", "b.c"], "reason": "a name with a dot"}
+]}}}' >"$scratch/allowed-rows.json"
+sqlite "$scratch/settings.sqlite" "
+    CREATE TABLE settings (id INTEGER PRIMARY KEY, \"group\" TEXT, name TEXT, payload TEXT);
+    INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'hide_info_banner', 'false'), ('admin', 'brand_name', '\"Field Office\"'), ('frontend', 'theme', '\"default\"'),
+        ('admin', 'retired_empty', NULL), ('a.b', 'c', 'x'), ('a', 'b.c', 'y');
+"
+php "$database" snapshot "sqlite:$scratch/settings.sqlite" "$scratch/settings-before.json" "$scratch/allowed-rows.json" >/dev/null
+settings_after() { # name, SQL applied to a copy of the settings database
+    cp "$scratch/settings.sqlite" "$scratch/$1.sqlite"
+    sqlite "$scratch/$1.sqlite" "$2"
+    php "$database" snapshot "sqlite:$scratch/$1.sqlite" "$scratch/$1.json" "$scratch/allowed-rows.json" >/dev/null
+    php "$database" compare "$scratch/settings-before.json" "$scratch/$1.json" "$scratch/allowed-rows.json" >"$scratch/$1.out" 2>&1
+}
+settings_after declared-row "DELETE FROM settings WHERE name = 'hide_info_banner'; INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'header_items', '[]');"
+check 'a declared row removal passes' 0 $?
+settings_after undeclared-row "DELETE FROM settings WHERE name IN ('hide_info_banner', 'brand_name'); INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'a', '1'), ('admin', 'b', '1');"
+check 'a row that was not declared fails, although other rows were added' 1 $?
+contains 'the undeclared row is named' "$scratch/undeclared-row.out" 'row admin / brand_name of table settings has gone'
+settings_after blanked-row "DELETE FROM settings WHERE name = 'hide_info_banner'; UPDATE settings SET payload = NULL WHERE name = 'theme';"
+check 'a declared removal does not excuse a blanked value in a kept row' 1 $?
+# A removed row that held no payload took no payload value, so it must not excuse one blanked elsewhere.
+settings_after empty-removal "DELETE FROM settings WHERE name = 'retired_empty'; UPDATE settings SET payload = NULL WHERE name = 'theme';"
+check 'a removed row with an empty column does not excuse a value blanked in that column' 1 $?
+contains 'the blanked column is named' "$scratch/empty-removal.out" 'column settings.payload lost values'
+settings_after collision "DELETE FROM settings WHERE \"group\" = 'a.b' AND name = 'c';"
+check 'a declared key is not matched by another row whose values join to the same text' 1 $?
+contains 'the row with the look-alike key is named' "$scratch/collision.out" 'row a.b / c of table settings has gone'
+settings_after plain-removal "DELETE FROM settings WHERE name = 'hide_info_banner';"
+php "$database" compare "$scratch/settings-before.json" "$scratch/plain-removal.json" "$scratch/none.json" >"$scratch/plain-removal.out" 2>&1
+check 'the same removal fails when the allowed changes do not declare it' 1 $?
+
 php "$database" pick-column "$scratch/before.json" "$scratch/none.json" >"$scratch/pick.out" 2>&1
 check 'a droppable populated column is found for the seeded fault' 'pages summary' "$(cat "$scratch/pick.out")"
 
@@ -152,6 +190,70 @@ contains 'later steps are marked skipped' "$scratch/masked.md" '| Never reached 
 ) >"$scratch/steps-default.out" 2>&1
 contains 'a normal run ends by proving a broken step is caught' "$scratch/steps-default.out" 'step_proof_broken_step'
 contains 'a normal run ends by proving a destructive migration is caught' "$scratch/steps-default.out" 'step_proof_destructive_migration'
+
+# A site made from the published skeleton still requires the installer, which this Core retired.
+# The upgrade must remove it as the upgrade guide says, or Composer cannot install this Core.
+mkdir -p "$scratch/retired-core/packages/core" "$scratch/retired-app/storage/logs" "$scratch/retired-bin"
+echo '{"name": "capell-app/core", "conflict": {"capell-app/installer": "*", "capell-app/legacy": "<1.0"}}' >"$scratch/retired-core/packages/core/composer.json"
+echo '{"require": {"capell-app/core": "1.0.91", "capell-app/installer": "^1.0", "capell-app/legacy": "^1.0"}}' >"$scratch/retired-app/composer.json"
+cat >"$scratch/retired-bin/composer" <<'COMPOSER'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$COMPOSER_CALLS"
+[[ "$1" == "show" ]] && echo '{"versions": ["1.999.0"]}'
+exit 0
+COMPOSER
+chmod +x "$scratch/retired-bin/composer"
+(
+    # shellcheck source=/dev/null
+    source "$script"
+    parse_args --core-path "$root" --workdir "$scratch/retired-work"
+    prepare_workdir
+    APP_DIR="$scratch/retired-app"
+    # shellcheck disable=SC2329 # replaces the real one so the fake Core's conflicts are read
+    retired_requirements() {
+        php "$root/scripts/retired-requirements.php" "$scratch/retired-core" "$APP_DIR/composer.json"
+    }
+    export COMPOSER_CALLS="$scratch/retired-calls.txt"
+    PATH="$scratch/retired-bin:$PATH"
+    step_update_composer
+) >"$scratch/retired.out" 2>&1
+check 'a site that still requires a retired package upgrades' 0 $?
+check 'the retired package is removed before Core is required' 'remove --no-update --no-interaction capell-app/installer' "$(head -n 1 "$scratch/retired-calls.txt")"
+contains 'the removal is reported' "$scratch/retired.out" 'removing what this Core retired, as the upgrade guide says: capell-app/installer'
+if grep -q 'capell-app/legacy' "$scratch/retired-calls.txt"; then
+    printf 'FAIL a package Core conflicts with only below a version was removed\n'
+    failures=$((failures + 1))
+else
+    printf 'ok   a package Core conflicts with only below a version is kept\n'
+fi
+
+# The published site was made from the skeleton's development branch. Once that branch dropped the
+# installer the published release depends on, the published release no longer installed at all.
+(
+    # shellcheck source=/dev/null
+    source "$script"
+    parse_args --core-path "$root" --workdir "$scratch/published-work"
+    prepare_workdir
+    APP_DIR="$scratch/published-app"
+    mkdir -p "$APP_DIR"
+    touch "$APP_DIR/.env.example"
+    # shellcheck disable=SC2329 # replace the network and install steps around create-project
+    resolve_from_version() { FROM=1.0.91; }
+    # shellcheck disable=SC2329
+    configure_database() { :; }
+    # shellcheck disable=SC2329
+    installed_core_version() { echo 1.0.91; }
+    # shellcheck disable=SC2329
+    composer() { printf '%s\n' "$*" >>"$scratch/published-calls.txt"; }
+    step_create_published_app
+) >"$scratch/published.out" 2>&1
+check 'the published site is created' 0 $?
+if grep '^create-project' "$scratch/published-calls.txt" | grep -q -- '--stability=dev'; then
+    printf 'FAIL the published site is created from the development skeleton\n'
+    failures=$((failures + 1))
+else
+    printf 'ok   the published site is created from the released skeleton\n'
+fi
 
 sign_in_case() { # status before the upgrade, status after it
     (

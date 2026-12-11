@@ -491,8 +491,12 @@ step_create_published_app() {
     resolve_from_version
     echo "upgrading from capell-app/core $FROM"
     echo "$FROM" >"$EVIDENCE_DIR/from-version"
+    # The newest released skeleton, which the published release was tagged with, so the site starts
+    # as `composer create-project` made it. The development branch can already be ahead of the
+    # published release: once it dropped the retired installer, the published release no longer
+    # installed from it.
     composer create-project "$SKELETON" "$APP_DIR" \
-        --stability=dev --no-install --no-scripts --no-interaction --no-progress >"$LOG_DIR/create-project.log" 2>&1
+        --no-install --no-scripts --no-interaction --no-progress >"$LOG_DIR/create-project.log" 2>&1
     cd "$APP_DIR"
     while IFS= read -r name; do
         [[ -n "$name" ]] || continue
@@ -581,14 +585,28 @@ step_record_before() {
         echo "only $rendering admin page(s) render on the published release; the check needs an admin to protect"
         return 1
     }
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-before.json"
+    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-before.json" "$HELPERS/allowed-changes.json"
+}
+
+# Packages the site requires that this Core retired. Core conflicts with them, so the upgrade
+# guide's first step is `composer remove`; a site that skips it cannot install this Core.
+retired_requirements() {
+    php "$CORE_PATH/scripts/retired-requirements.php" "$CORE_PATH" "$APP_DIR/composer.json"
 }
 
 step_update_composer() {
+    local retired
     cd "$APP_DIR"
+    : >"$LOG_DIR/composer-upgrade.log"
+    retired="$(retired_requirements)"
+    if [[ -n "$retired" ]]; then
+        echo "removing what this Core retired, as the upgrade guide says: $(echo "$retired" | tr '\n' ' ')"
+        # shellcheck disable=SC2086 # one argument per retired package
+        composer remove --no-update --no-interaction $retired >>"$LOG_DIR/composer-upgrade.log" 2>&1
+    fi
     composer config --json repositories.capell-core "$(path_repository_json)"
     # shellcheck disable=SC2046 # one argument per foundation package
-    composer require --no-update --no-interaction $(foundation_packages | sed 's/$/:^1.0/') >"$LOG_DIR/composer-upgrade.log" 2>&1
+    composer require --no-update --no-interaction $(foundation_packages | sed 's/$/:^1.0/') >>"$LOG_DIR/composer-upgrade.log" 2>&1
     composer update --with-all-dependencies --no-interaction --no-progress >>"$LOG_DIR/composer-upgrade.log" 2>&1
     [[ "$(installed_core_version)" == "$PATH_VERSION" ]] || {
         echo "Composer did not install Core from $CORE_PATH (found $(installed_core_version))"
@@ -632,7 +650,7 @@ step_upgrade_is_settled() {
 }
 
 step_data_survived() {
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after.json"
+    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after.json" "$HELPERS/allowed-changes.json"
     database_tool compare "$EVIDENCE_DIR/database-before.json" "$EVIDENCE_DIR/database-after.json" "$HELPERS/allowed-changes.json"
 }
 
@@ -711,7 +729,7 @@ step_proof_broken_step() {
 
 step_proof_destructive_migration() {
     run_destructive_migration
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after-fault.json" >/dev/null
+    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after-fault.json" "$HELPERS/allowed-changes.json" >/dev/null
     if database_tool compare "$EVIDENCE_DIR/database-before.json" "$EVIDENCE_DIR/database-after-fault.json" "$HELPERS/allowed-changes.json" >"$LOG_DIR/proof-destructive-migration.log" 2>&1; then
         echo "a migration dropped a populated column and the data check still passed"
         return 1

@@ -148,6 +148,29 @@ chmod +x "$scratch/shim/php"
 shim_status=$?
 check 'the sign-in step fails when php exits 0 without reporting the dashboard' 1 $((shim_status > 0 ? 1 : 0))
 
+# The skeleton's development branch kept capell-app/installer after Core retired it, and the run
+# failed on a long Composer resolution trace. The step must fail first and name the package.
+mkdir -p "$scratch/retired-app"
+echo '{"require": {"capell-app/core": "^1.0", "capell-app/installer": "^1.0"}}' >"$scratch/retired-app/composer.json"
+(
+    # shellcheck source=/dev/null
+    source "$script"
+    parse_args --core-path "$root"
+    APP_DIR="$scratch/retired-app"
+    skeleton_requires_nothing_retired
+) >"$scratch/retired.out" 2>&1
+check 'a skeleton that requires a package Core retired fails before Composer runs' 1 $?
+contains 'the retired package is named' "$scratch/retired.out" 'still requires capell-app/installer which this Core retired'
+echo '{"require": {"capell-app/core": "^1.0"}}' >"$scratch/retired-app/composer.json"
+(
+    # shellcheck source=/dev/null
+    source "$script"
+    parse_args --core-path "$root"
+    APP_DIR="$scratch/retired-app"
+    skeleton_requires_nothing_retired
+) >/dev/null 2>&1
+check 'a skeleton without retired packages passes the check' 0 $?
+
 bash "$script" --preset >"$scratch/nopreset.out" 2>&1
 check '--preset without a value exits 2' 2 $?
 
@@ -163,6 +186,16 @@ check '--preset without a value exits 2' 2 $?
 ) >/dev/null 2>&1
 admin_status=$?
 check 'the admin sign-in page step fails when nothing answers' 1 $((admin_status > 0 ? 1 : 0))
+
+# The install step runs PHP that names Core classes. A class removed from Core (the install publish
+# action went with the installer) otherwise fails only after capell:install has already succeeded.
+missing=""
+while IFS= read -r class; do
+    path="${class//\\//}.php"
+    path="${path#Capell/Core/}"
+    [[ -f "$root/packages/core/src/$path" ]] || missing="$missing $class"
+done < <(grep -o 'Capell\\Core\\[A-Za-z\\]*[A-Za-z]' "$script" | sort -u)
+check 'every Core class the script names exists' '' "$missing"
 
 if ((failures > 0)); then
     printf '%d check(s) failed\n' "$failures"
