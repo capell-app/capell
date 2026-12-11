@@ -321,7 +321,7 @@ return [
     'first_run_task_publish_action' => 'Review and publish',
     'first_run_task_restore_title' => 'See an earlier version come back',
     'first_run_task_restore_consequence' => 'Change a line on your page, then restore the version before it from History. Any page can go back this way.',
-    'first_run_task_restore_action' => 'Open History',
+    'first_run_task_restore_action' => 'Open history',
     'first_run_hide' => 'Hide',
     'first_run_hide_help' => 'Hides this list for you. Find it again under Help.',
     'first_run_hidden_title' => 'List hidden for you',
