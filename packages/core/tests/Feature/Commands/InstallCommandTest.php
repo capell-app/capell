@@ -335,7 +335,7 @@ function bindInstallCommandHermeticProcessFactory(): void
     FakeProcessFactory::bind()
         ->expect(static fn (array $argv): bool => array_slice($argv, 0, 3) === ['composer', 'require', '--dry-run'], times: null)
         // A new administrator gets a generated password, so the install ends by issuing a sign-in link.
-        ->expect(static fn (array $argv): bool => in_array('capell:admin-login-link', $argv, true), times: null)
+        ->expect(static fn (array $argv): bool => in_array('capell:user', $argv, true), times: null)
         ->byDefault(output: 'Dry run ok');
 }
 

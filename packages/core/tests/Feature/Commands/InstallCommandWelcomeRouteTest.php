@@ -27,7 +27,7 @@ beforeEach(function (): void {
         ->add(new ClosureCommand('capell:frontend-after-install {--apply}', fn (): int => 0));
     // Admin is already installed here, so a new --admin-email account can be sent a sign-in link.
     new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
-        ->add(new ClosureCommand('capell:admin-login-link {email}', fn (): int => 0));
+        ->add(new ClosureCommand('capell:user {email}', fn (): int => 0));
 
     $testToken = getenv('TEST_TOKEN');
     $testToken = $testToken !== false ? $testToken : (string) getmypid();

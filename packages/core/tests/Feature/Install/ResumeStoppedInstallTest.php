@@ -139,7 +139,7 @@ it('resumes a stopped install for a new administrator without any password in th
     // Admin is already installed here, so the new administrator can be sent a sign-in link.
     $kernel = resolve(Kernel::class);
     new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
-        ->add(new ClosureCommand('capell:admin-login-link {email}', fn (): int => 0));
+        ->add(new ClosureCommand('capell:user {email}', fn (): int => 0));
     CapellExtension::query()->where('composer_name', 'capell-app/core')->delete();
     CapellCore::clearExtensionCache();
     InstallRunState::clearStoppedStep();
