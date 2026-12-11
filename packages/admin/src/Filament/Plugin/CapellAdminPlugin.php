@@ -29,6 +29,7 @@ use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
@@ -324,6 +325,13 @@ class CapellAdminPlugin implements Plugin
         $panel->renderHook(
             name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
             hook: EditRecordAfterHeading::render(...),
+        );
+
+        // The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops.
+        $panel->renderHook(
+            name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
+            hook: fn (): View => view('capell-admin::filament.pages.page-editor-autosave'),
+            scopes: EditPage::class,
         );
 
         $panel->renderHook(

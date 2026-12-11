@@ -56,6 +56,29 @@ function contributeEditPageHeaderActions(array $actions): void
 }
 
 /**
+ * A header entry's name: the action's name, "publish-menu" for the Publish
+ * button's menu, or "more" for the More menu.
+ */
+function headerEntryName(Action|ActionGroup $action): string
+{
+    if (! $action instanceof ActionGroup) {
+        return (string) $action->getName();
+    }
+
+    return ($action->getExtraAttributes()['data-publish-menu'] ?? false) === true ? 'publish-menu' : 'more';
+}
+
+/**
+ * @return list<string>
+ */
+function publishMenuNames(EditPage $component): array
+{
+    $menu = collect($component->getCachedHeaderActions())->first(fn (object $action): bool => $action instanceof ActionGroup && headerEntryName($action) === 'publish-menu');
+
+    return $menu instanceof ActionGroup ? array_keys(array_filter($menu->getFlatActions(), fn (Action $action): bool => $action->isVisible())) : [];
+}
+
+/**
  * Top-level header entries in order: action names, with "more" for the More menu.
  *
  * @return list<string>
@@ -63,7 +86,7 @@ function contributeEditPageHeaderActions(array $actions): void
 function topLevelHeaderNames(EditPage $component): array
 {
     return array_values(array_map(
-        static fn (Action|ActionGroup $action): string => $action instanceof ActionGroup ? 'more' : (string) $action->getName(),
+        headerEntryName(...),
         $component->getCachedHeaderActions(),
     ));
 }
@@ -74,7 +97,7 @@ function topLevelHeaderNames(EditPage $component): array
 function visibleTopLevelHeaderNames(EditPage $component): array
 {
     return array_values(array_map(
-        static fn (Action|ActionGroup $action): string => $action instanceof ActionGroup ? 'more' : (string) $action->getName(),
+        headerEntryName(...),
         array_filter($component->getCachedHeaderActions(), static fn (Action|ActionGroup $action): bool => $action->isVisible()),
     ));
 }
@@ -84,7 +107,7 @@ function visibleTopLevelHeaderNames(EditPage $component): array
  */
 function moreMenuNames(EditPage $component): array
 {
-    $more = collect($component->getCachedHeaderActions())->first(fn (object $action): bool => $action instanceof ActionGroup);
+    $more = collect($component->getCachedHeaderActions())->first(fn (object $action): bool => $action instanceof ActionGroup && headerEntryName($action) === 'more');
 
     return $more instanceof ActionGroup ? array_keys($more->getFlatActions()) : [];
 }
@@ -129,22 +152,24 @@ function editorFor(Page $page, string $class = EditPage::class): EditPage
     return $component;
 }
 
-it('lays out an unpublished page header as Publish, Save draft, Preview and More with one coloured button', function (): void {
+it('lays out an unpublished page header as Publish and its menu, Preview and More with one coloured button', function (): void {
     test()->actingAsAdmin();
 
     $component = editorFor(unpublishedPage());
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'saveDraft', 'previewDraftPage', 'more'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'previewDraftPage', 'more'])
+        ->and(publishMenuNames($component))->toBe(['saveDraft', 'schedulePublish'])
         ->and(colouredHeaderButtons($component))->toBe(['save'])
         ->and(moreMenuNames($component))->toContain('create', 'replicate', EditPage::VERSION_HISTORY_ACTION, 'delete');
 });
 
-it('lays out a live page header with Save changes first, More last and no Save draft', function (): void {
+it('lays out a live page header with Publish and its menu first, More last and no Save version', function (): void {
     test()->actingAsAdmin();
 
     $component = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]));
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'more'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'more'])
+        ->and(publishMenuNames($component))->toBe(['scheduleUnpublish', 'unpublishPage'])
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });
 
@@ -158,7 +183,7 @@ it('publishes the page with its changes from the Publish button', function (): v
         ->assertHasNoFormErrors()
         ->assertNotified(__('capell-admin::message.published_notification'))
         ->assertDispatched('page-publish-state-changed', pageId: (int) $page->getKey())
-        ->assertActionHasLabel('save', __('capell-admin::button.save_changes'));
+        ->assertActionHasLabel('save', __('capell-admin::button.publish'));
 
     $page->refresh();
 
@@ -249,7 +274,7 @@ it('asks for the impact confirmation before publishing a page other content depe
     expect($page->refresh()->isPending())->toBeFalse();
 });
 
-it('puts Submit for review in place of Publish for someone who cannot publish', function (): void {
+it('puts Send for review in place of Publish for someone who cannot publish', function (): void {
     Permission::findOrCreate(CapellPermission::PublishPage->name());
     $permissions = collect(['view_any', 'view', 'update'])
         ->map(fn (string $affix): string => headerPagePermission($affix))
@@ -272,7 +297,8 @@ it('puts Submit for review in place of Publish for someone who cannot publish', 
     expect(visibleTopLevelHeaderNames($component))->toContain('submitPageForReview')
         ->not->toContain('save')
         ->and(moreMenuNames($component))->not->toContain('submitPageForReview')
-        ->and(colouredHeaderButtons($component))->toBe(['submitPageForReview']);
+        ->and(colouredHeaderButtons($component))->toBe(['submitPageForReview'])
+        ->and($component->getAction('submitPageForReview')?->getLabel())->toBe(__('capell-admin::button.send_for_review'));
 });
 
 it('keeps Submit for review under More for someone who can publish', function (): void {
@@ -437,6 +463,6 @@ it('keeps one Preview in the header, preferring a package live preview, and puts
 
     $component = editorFor(unpublishedPage());
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'saveDraft', 'peekPagePreview', 'more'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'peekPagePreview', 'more'])
         ->and(moreMenuNames($component))->toContain('previewDraftPage');
 });
