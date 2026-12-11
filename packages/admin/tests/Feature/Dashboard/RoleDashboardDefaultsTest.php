@@ -14,11 +14,14 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\PageDefaultsDashboard;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\SwitchableDashboardWidget;
 use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
 use Capell\Core\Actions\FirstRun\RecordSitePublishedAction;
 use Capell\Core\Models\Page;
@@ -65,9 +68,9 @@ function actingAsDashboardRole(string $role): User
  *
  * @return list<string>
  */
-function dashboardWidgetsShown(): array
+function dashboardWidgetsShown(string $page = CapellDashboard::class): array
 {
-    $data = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->get('mountedActions.0.data');
+    $data = Livewire::test($page)->mountAction('editWorkFirstLayout')->get('mountedActions.0.data');
 
     return array_values(array_merge(...array_map(
         static fn (string $group): array => $data['selected_' . $group] ?? [],
@@ -136,4 +139,66 @@ it('resets a changed dashboard to the role defaults', function (): void {
 
     expect(dashboardWidgetsShown())->toEqualCanonicalizing([PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
         ->and(resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout(test()->authenticatedUser()->refresh(), true))->toBeNull();
+});
+
+it('keeps the status strip and headline figures on a layout saved before Edit dashboard offered them, until the person hides them', function (): void {
+    $admin = actingAsDashboardRole('super_admin');
+    $store = resolve(AdminWorkspacePreferenceStore::class);
+    // The earlier Edit dashboard saved only the widgets it listed, which never included the strip or the figures.
+    $store->saveDashboardPreferences($admin, true, [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [], []);
+
+    Livewire::test(CapellDashboard::class)->assertOk()
+        ->assertSeeLivewire(DashboardAlertsFilamentWidget::class)
+        ->assertSeeLivewire(DashboardKpisFilamentWidget::class);
+
+    $store->saveDashboardPreferences($admin, true, [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardKpisFilamentWidget::class], []);
+
+    Livewire::test(CapellDashboard::class)->assertOk()
+        ->assertSeeLivewire(DashboardAlertsFilamentWidget::class)
+        ->assertDontSeeLivewire(DashboardKpisFilamentWidget::class);
+});
+
+it('does not bring the headline figures back when someone on the role defaults adds a widget', function (): void {
+    CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
+    actingAsDashboardRole('super_admin');
+
+    Livewire::test(CapellDashboard::class)->callAction('addDashboardWidget', data: ['widgets' => [WorkFirstMetadataFixtureWidget::class]]);
+
+    expect(dashboardWidgetsShown())->toContain(WorkFirstMetadataFixtureWidget::class, DashboardAlertsFilamentWidget::class)
+        ->not->toContain(DashboardKpisFilamentWidget::class);
+    Livewire::test(CapellDashboard::class)->assertDontSeeLivewire(DashboardKpisFilamentWidget::class);
+});
+
+it('stops showing a saved widget once the person may no longer see it', function (): void {
+    CapellAdmin::registerDashboardFilamentWidget(SwitchableDashboardWidget::class, DashboardEnum::Main);
+    actingAsDashboardRole('publisher');
+    SwitchableDashboardWidget::$visible = true;
+
+    try {
+        Livewire::test(CapellDashboard::class)->callAction('addDashboardWidget', data: ['widgets' => [SwitchableDashboardWidget::class]]);
+        Livewire::test(CapellDashboard::class)->assertSeeLivewire(SwitchableDashboardWidget::class);
+
+        SwitchableDashboardWidget::$visible = false;
+
+        Livewire::test(CapellDashboard::class)->assertOk()->assertDontSeeLivewire(SwitchableDashboardWidget::class);
+        expect(dashboardWidgetsShown())->not->toContain(SwitchableDashboardWidget::class)
+            ->and(resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout(test()->authenticatedUser()->refresh(), true))->toContain(SwitchableDashboardWidget::class);
+    } finally {
+        SwitchableDashboardWidget::$visible = true;
+    }
+});
+
+it('starts a dashboard page built on the home dashboard with its own widget, which the home dashboard leaves out', function (): void {
+    CapellAdmin::registerDashboardFilamentWidget(SwitchableDashboardWidget::class, DashboardEnum::Main);
+    CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
+    actingAsDashboardRole('editor');
+
+    expect(dashboardWidgetsShown(PageDefaultsDashboard::class))->toEqualCanonicalizing([SwitchableDashboardWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
+        ->and(dashboardWidgetsShown())->not->toContain(SwitchableDashboardWidget::class);
+
+    // A layout saved on the home dashboard still leaves the page's own widget on that page.
+    Livewire::test(CapellDashboard::class)->callAction('addDashboardWidget', data: ['widgets' => [WorkFirstMetadataFixtureWidget::class]]);
+
+    expect(dashboardWidgetsShown(PageDefaultsDashboard::class))->toContain(SwitchableDashboardWidget::class, WorkFirstMetadataFixtureWidget::class)
+        ->and(dashboardWidgetsShown())->not->toContain(SwitchableDashboardWidget::class);
 });

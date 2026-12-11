@@ -115,6 +115,16 @@ class CapellDashboard extends Dashboard
         DashboardRecentChangesTable::class,
     ];
 
+    /**
+     * Widgets the earlier Edit dashboard never offered, so layouts saved with it never list them.
+     * A saved layout keeps them unless the person hid them; every save now hides the ones left out.
+     */
+    private const array EARLIER_UNLISTED_WIDGETS = [
+        DashboardAlertsFilamentWidget::class,
+        DashboardKpisFilamentWidget::class,
+        UrgentSummaryWidget::class,
+    ];
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
 
     protected static bool $shouldRegisterNavigation = true;
@@ -123,6 +133,9 @@ class CapellDashboard extends Dashboard
 
     /** @var list<string>|null */
     private ?array $layoutWidgetKeysCache = null;
+
+    /** @var list<class-string<Widget>>|null */
+    private ?array $defaultWorkFirstWidgetsCache = null;
 
     /**
      * Restoring a hidden checklist comes first and ends in one redirect to the plain
@@ -239,6 +252,7 @@ class CapellDashboard extends Dashboard
     public function updatedFilters(): void
     {
         $this->layoutWidgetKeysCache = null;
+        $this->defaultWorkFirstWidgetsCache = null;
         $this->cacheSchema('content', null);
         $actor = auth()->user();
         if ($this->isHomeDashboard() && $actor instanceof Model && is_array($this->filters)) {
@@ -441,6 +455,17 @@ class CapellDashboard extends Dashboard
                 ->color('gray')
                 ->button(),
         ]));
+    }
+
+    /**
+     * Widgets a dashboard page built on this one puts on everyone's dashboard there, ahead of the role's own.
+     * The welcome tour uses it for its onboarding checklist. A layout the person saved keeps them unless they hid them.
+     *
+     * @return list<class-string<Widget>>
+     */
+    protected function pageDefaultWidgets(): array
+    {
+        return [];
     }
 
     /**
@@ -729,8 +754,7 @@ class CapellDashboard extends Dashboard
         $remaining = array_values(array_filter($widgets, fn (string|WidgetConfiguration $widget): bool => ! in_array($this->normalizeWidgetClass($widget), $priority, true)));
         $hidden = $this->dashboardWidgetOptions()['hidden'];
         $ordered = array_values(array_filter([...$leading, ...$remaining], fn (string|WidgetConfiguration $widget): bool => ! in_array($this->normalizeWidgetClass($widget), $hidden, true)));
-        $actor = auth()->user();
-        $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
+        $saved = $this->savedDashboardLayout();
         if ($saved === null) {
             $ordered = array_values(array_filter($ordered, fn (string|WidgetConfiguration $widget): bool => in_array($this->normalizeWidgetClass($widget), $this->defaultWorkFirstWidgets(), true)));
         } else {
@@ -819,7 +843,7 @@ class CapellDashboard extends Dashboard
                 }
 
                 $store = resolve(AdminWorkspacePreferenceStore::class);
-                $old = $store->dashboardLayout($actor, $this->allSitesSelected()) ?? [];
+                $old = $this->savedDashboardLayout() ?? [];
                 $options = $store->dashboardOptions($actor, $this->allSitesSelected());
                 $hidden = [...array_values(array_diff($options['hidden'], $allowed)), ...array_values(array_diff($allowed, $selected))];
                 $sizes = array_diff_key($options['sizes'], array_flip($allowed));
@@ -830,7 +854,8 @@ class CapellDashboard extends Dashboard
                     }
                 }
 
-                $store->saveDashboardPreferences($actor, $this->allSitesSelected(), [...$submitted, ...array_values(array_diff($old, $allowed))], $hidden, $sizes);
+                $layout = [...$submitted, ...array_values(array_diff($old, $allowed))];
+                $store->saveDashboardPreferences($actor, $this->allSitesSelected(), $layout, $this->withEarlierUnlistedHidden($layout, $hidden), $sizes);
                 $this->redirect(static::getUrl(parameters: ['filters' => $this->filters]));
             });
     }
@@ -867,13 +892,14 @@ class CapellDashboard extends Dashboard
                 $store = resolve(AdminWorkspacePreferenceStore::class);
                 $allSites = $this->allSitesSelected();
                 $options = $store->dashboardOptions($actor, $allSites);
-                $layout = $store->dashboardLayout($actor, $allSites) ?? $this->defaultWorkFirstWidgets();
+                $layout = $this->savedDashboardLayout() ?? $this->defaultWorkFirstWidgets();
+                $layout = [...array_values(array_diff($layout, $chosen)), ...$chosen];
 
                 $store->saveDashboardPreferences(
                     $actor,
                     $allSites,
-                    [...array_values(array_diff($layout, $chosen)), ...$chosen],
-                    array_values(array_diff($options['hidden'], $chosen)),
+                    $layout,
+                    $this->withEarlierUnlistedHidden($layout, array_values(array_diff($options['hidden'], $chosen))),
                     $options['sizes'],
                 );
                 $this->redirect(static::getUrl(parameters: ['filters' => $this->filters]));
@@ -940,8 +966,7 @@ class CapellDashboard extends Dashboard
             $this->normalizeWidgetClass(...),
             array_filter($this->getWidgets(), fn (string|WidgetConfiguration $widget): bool => $this->normalizeWidgetClass($widget) !== FirstRunChecklistFilamentWidget::class && $this->normalizeWidgetClass($widget)::canView()),
         ));
-        $actor = auth()->user();
-        $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
+        $saved = $this->savedDashboardLayout();
 
         return $this->layoutWidgetKeysCache = $saved === null ? $keys : [...array_values(array_intersect($saved, $keys)), ...array_values(array_diff($keys, $saved))];
     }
@@ -960,8 +985,7 @@ class CapellDashboard extends Dashboard
     private function layoutFormState(): array
     {
         $options = $this->dashboardWidgetOptions();
-        $actor = auth()->user();
-        $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
+        $saved = $this->savedDashboardLayout();
 
         return array_map(fn (string $key): array => [
             'key' => $key,
@@ -1054,8 +1078,7 @@ class CapellDashboard extends Dashboard
             return false;
         }
 
-        $actor = auth()->user();
-        $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
+        $saved = $this->savedDashboardLayout();
 
         return in_array(AttentionWidget::class, $saved ?? $this->defaultWorkFirstWidgets(), true);
     }
@@ -1192,10 +1215,15 @@ class CapellDashboard extends Dashboard
      */
     private function defaultWorkFirstWidgets(): array
     {
+        if ($this->defaultWorkFirstWidgetsCache !== null) {
+            return $this->defaultWorkFirstWidgetsCache;
+        }
+
         $actor = auth()->user();
         $editor = $actor !== null && CapellAbility::allowsFor($actor, CapellPermission::PublishPage->name());
 
-        return [
+        return $this->defaultWorkFirstWidgetsCache = [
+            ...$this->pageDefaultWidgets(),
             ...(SiteHealthPage::canAccess() ? [DashboardAlertsFilamentWidget::class] : []),
             PersonalDraftsWidget::class,
             ...($editor ? [DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class] : []),
@@ -1204,12 +1232,37 @@ class CapellDashboard extends Dashboard
     }
 
     /**
-     * Analytics and Dashboard tools extend this page with their own filter bar and widget grid;
-     * only the home dashboard itself is the work-first one.
+     * The person's saved layout for the site scope in view, or null when they have not saved one. A layout saved
+     * with the earlier Edit dashboard keeps the widgets that editor never offered, and this page's own defaults,
+     * ahead of the rest; the person's hidden list still removes them.
+     *
+     * @return list<string>|null
+     */
+    private function savedDashboardLayout(): ?array
+    {
+        $actor = auth()->user();
+        $saved = $actor instanceof Model ? resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout($actor, $this->allSitesSelected()) : null;
+
+        return $saved === null ? null : [...array_values(array_diff([...$this->pageDefaultWidgets(), ...self::EARLIER_UNLISTED_WIDGETS], $saved)), ...$saved];
+    }
+
+    /**
+     * @param  list<string>  $layout
+     * @param  list<string>  $hidden
+     * @return list<string>
+     */
+    private function withEarlierUnlistedHidden(array $layout, array $hidden): array
+    {
+        return array_values(array_unique([...$hidden, ...array_diff(self::EARLIER_UNLISTED_WIDGETS, $layout)]));
+    }
+
+    /**
+     * Analytics and Dashboard tools extend this page with their own filter bar and widget grid; every
+     * other page built on it, such as the welcome tour dashboard, is the work-first one.
      */
     private function isHomeDashboard(): bool
     {
-        return static::class === self::class;
+        return ! $this instanceof AnalyticsDashboard && ! $this instanceof DashboardToolsPage;
     }
 
     private function reportsAction(): ?ActionGroup
