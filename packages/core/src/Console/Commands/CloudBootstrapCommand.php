@@ -266,26 +266,20 @@ class CloudBootstrapCommand extends Command
             $arguments['--packages'] = $packages;
         }
 
-        // The customer's account is the installer's configured administrator, so the install creates it
+        // The customer's account is the install's configured administrator, so the install creates it
         // with the password Capell holds and prints no sign-in link into the deploy log.
         $admin = [
             'name' => (string) ($bootstrap['name'] ?? $this->cloudConfigString('admin_user.name', 'Admin')),
             'email' => (string) ($bootstrap['email'] ?? $this->cloudConfigString('admin_user.email')),
             'password' => (string) ($bootstrap['password'] ?? ''),
         ];
-        $adminKeys = ['capell-installer.admin_user', 'capell.install.admin_user'];
-        $previousAdmins = [];
-        foreach ($adminKeys as $key) {
-            $previousAdmins[$key] = config($key);
-            config()->set($key, $admin);
-        }
+        $previousAdmin = config('capell.install.admin_user');
+        config()->set('capell.install.admin_user', $admin);
 
         try {
             $exitCode = $this->call('capell:install', $arguments);
         } finally {
-            foreach ($previousAdmins as $key => $value) {
-                config()->set($key, $value);
-            }
+            config()->set('capell.install.admin_user', $previousAdmin);
         }
 
         throw_if($exitCode !== CommandAlias::SUCCESS, RuntimeException::class, 'Capell installer failed during cloud bootstrap.');

@@ -99,7 +99,7 @@ it('installs a new cloud site from bootstrap data before registering its healthy
     cloudBootstrapEnv('CAPELL_INSTALL_THEME', 'foundation');
 
     $installOptions = null;
-    $installAdmins = null;
+    $installAdmin = null;
     $installSpec = null;
     $import = bindCloudBootstrapSpecImport(function (?string $path) use (&$installSpec): void {
         $installSpec = is_string($path) && is_file($path)
@@ -109,9 +109,9 @@ it('installs a new cloud site from bootstrap data before registering its healthy
 
     Artisan::command(
         'capell:install {--url=} {--theme=} {--packages=}',
-        function () use (&$installOptions, &$installAdmins): int {
+        function () use (&$installOptions, &$installAdmin): int {
             $installOptions = $this->options();
-            $installAdmins = [config('capell-installer.admin_user'), config('capell.install.admin_user')];
+            $installAdmin = config('capell.install.admin_user');
 
             Site::factory()->create();
 
@@ -149,12 +149,12 @@ it('installs a new cloud site from bootstrap data before registering its healthy
         'no-interaction' => true,
         'packages' => 'capell-app/admin,capell-app/frontend',
     ])
-        ->and($installAdmins)->toBe(array_fill(0, 2, [
+        ->and($installAdmin)->toBe([
             'name' => 'Cloud Admin',
             'email' => 'admin@acme.test',
             'password' => 'generated-password',
-        ]))
-        ->and(config('capell-installer.admin_user'))->not->toBe($installAdmins[0] ?? null)
+        ])
+        ->and(config('capell.install.admin_user'))->not->toBe($installAdmin)
         ->and($installSpec)->toBe(['site' => ['name' => 'Acme']])
         ->and($import->calls)->toBe(1)
         ->and(Site::query()->count())->toBe(1)
