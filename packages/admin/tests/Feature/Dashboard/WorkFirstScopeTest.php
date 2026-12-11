@@ -17,7 +17,6 @@ it('follows the header site rather than a saved or tampered site filter', functi
     test()->actingAsAdmin();
     $site = Site::factory()->createOne();
     $other = Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $store->saveDashboardScope($user, new DashboardScopePreferenceData($other->id, null));
@@ -33,7 +32,6 @@ it('follows the header site rather than a saved or tampered site filter', functi
 
 it('offers only languages belonging to the selected site', function (): void {
     test()->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $english = Language::factory()->createOne(['code' => 'en', 'name' => 'English', 'status' => true]);
     $french = Language::factory()->createOne(['code' => 'fr', 'name' => 'French', 'status' => true]);
     $site = Site::factory()->createOne(['language_id' => $english->id]);

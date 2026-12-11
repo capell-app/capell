@@ -42,7 +42,6 @@ it('requires a configured matching single-site visitor measure and preserves zer
     expect($action->handle(test()->authenticatedUser(), null, null, 30))->toBeNull()->and($provider->calls)->toBe(0);
     $data = $action->handle(test()->authenticatedUser(), $site->id, null, 30);
     expect($data?->current)->toBe(0)->and($data?->previous)->toBe(12)->and($data?->timezone)->toBe('Europe/London');
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     Livewire::test(PageViewsWidget::class, ['pageFilters' => ['site_id' => $site->id, 'date_range' => 'last_30_days']])
         ->assertSee('Visitors')->assertSee('Example')->assertSee('Europe/London');
     $calls = $provider->calls;

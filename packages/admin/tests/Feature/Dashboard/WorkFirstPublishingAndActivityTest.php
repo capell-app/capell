@@ -29,7 +29,6 @@ uses(CreatesAdminUser::class);
 it('shows scoped upcoming readiness with exact site times and a seven day window', function (): void {
     $this->actingAsAdmin();
     $site = Site::factory()->create();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.work_first.site_timezones', [$site->uuid => 'Europe/London']);
 
     $ready = Page::withoutEvents(fn () => Page::factory()->create(['site_id' => $site->id, 'visible_from' => now()->addDays(2)]));
@@ -84,7 +83,6 @@ it('groups repeated human content changes while excluding system and irrelevant 
     ]));
     expect(BuildWorkFirstActivityAction::run($actor, $page->site_id, $language->code))->toHaveCount(1)
         ->and(BuildWorkFirstActivityAction::run($actor, $page->site_id, 'missing-language'))->toBe([]);
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     recordTeammatePageChange($other);
     Livewire::test(TeamActivityWidget::class, ['pageFilters' => ['site_id' => $page->site_id]])
         ->assertOk()->assertSee($page->name)->assertSee('2 changes grouped');
@@ -104,7 +102,6 @@ function recordTeammatePageChange(Page $page): void
 
 it('leaves team activity off the dashboard until someone else has changed a page', function (): void {
     $this->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $actor = $this->authenticatedUser();
     $page = Page::withoutEvents(fn () => Page::factory()->create());
     Activity::query()->delete();
@@ -126,7 +123,6 @@ it('leaves team activity off the dashboard until someone else has changed a page
 
 it('does not fetch publishing or activity data when their widget switches are off', function (): void {
     $this->actingAsAdmin();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.work_first.widgets', ['publishing_health' => false, 'team_activity' => false]);
 
     expect((new PublishingHealthWidget)->items())->toBe([])

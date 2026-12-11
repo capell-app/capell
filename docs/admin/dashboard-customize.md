@@ -1,13 +1,20 @@
 # Customise your dashboard
 
-The dashboard shows role-aware widgets. To change which widgets appear and their order:
+Each person's dashboard starts with the widgets fixed for what they may do:
 
-1. Open **Settings** and find the **Dashboard Filament widgets** section.
-2. Toggle **Enabled** for each widget.
-3. Set each widget's **Order**.
-4. Save. The dashboard reflects the change on next load.
+- An author, who edits pages but does not publish them, sees **My drafts** and **Recent changes**.
+- An editor, who may publish, also sees pages waiting for review and **Scheduled publishing**.
+- An administrator, who may open Site health, also sees the site health strip.
 
-Some widgets only appear for users with the matching role or permission, so a teammate may see a different set.
+Everyone can change their own dashboard from the **More actions** menu:
+
+1. **Add widget** lists the widgets you can see that are not on your dashboard, including those packages add. Tick one or more and choose **Add**.
+2. **Edit dashboard** hides, orders and resizes the widgets you have.
+3. **Reset to default** puts back your role's widgets and clears what you added, hid or resized.
+
+Your choices are saved for you alone. Package widgets stay off until someone adds them.
+
+To switch a widget off for everyone, open **Settings**, find the **Dashboard Filament widgets** section and turn off **Enabled** for it.
 
 Marketing Studio and Extensions also expose dashboard customisation from their own pages when the current user can access settings.
 

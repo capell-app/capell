@@ -13,12 +13,14 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsInsightsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsOverviewFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\AnalyticsTrendFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\ListPagesFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\NeedsAttentionFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PopularPagesWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RecentlyUpdatedWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RisingPagesWidget;
@@ -41,7 +43,7 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Schema;
-use Illuminate\Support\Env;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -86,8 +88,7 @@ function refuseDashboardDatabaseWrites(): void
     });
 }
 
-it('opens the dashboard on a database that refuses writes', function (bool $workFirst, bool $homeIsPublic): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', $workFirst);
+it('opens the dashboard on a database that refuses writes', function (bool $homeIsPublic): void {
     $this->actingAsAdmin();
     [$site, $home] = unpublishedDashboardSite();
     if ($homeIsPublic) {
@@ -104,13 +105,11 @@ it('opens the dashboard on a database that refuses writes', function (bool $work
     expect(str_contains((string) $html, firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class)))->toBe(! $homeIsPublic)
         ->and(resolve(SitePublicationMilestones::class)->hasPublished($site->id))->toBeFalse();
 })->with([
-    'a live site with no go-live date' => [false, true],
-    'a site still being set up' => [false, false],
-    'the work-first dashboard, live site with no go-live date' => [true, true],
-    'the work-first dashboard, site still being set up' => [true, false],
+    'a live site with no go-live date' => [true],
+    'a site still being set up' => [false],
 ]);
 
-it('opens a new site on the checklist, recent updates and what needs attention only', function (): void {
+it("opens a new site on the checklist and the person's own lists only", function (): void {
     $this->actingAsAdmin();
     unpublishedDashboardSite();
 
@@ -121,11 +120,11 @@ it('opens a new site on the checklist, recent updates and what needs attention o
         ->assertDontSee(__('filament::components/loading-section.label'))
         ->html();
 
-    foreach ([FirstRunChecklistFilamentWidget::class, RecentlyUpdatedWidget::class, NeedsAttentionFilamentWidget::class] as $shown) {
+    foreach ([FirstRunChecklistFilamentWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class] as $shown) {
         expect($html)->toContain(firstRunWidgetMarker($shown));
     }
 
-    foreach ([AnalyticsOverviewFilamentWidget::class, AnalyticsTrendFilamentWidget::class, AnalyticsInsightsFilamentWidget::class, ListPagesFilamentWidget::class] as $held) {
+    foreach ([AnalyticsOverviewFilamentWidget::class, AnalyticsTrendFilamentWidget::class, AnalyticsInsightsFilamentWidget::class, ListPagesFilamentWidget::class, DashboardAlertsFilamentWidget::class] as $held) {
         expect($html)->not->toContain(firstRunWidgetMarker($held));
     }
 });
@@ -159,8 +158,7 @@ it('hides the checklist only for the person who chose Hide', function (): void {
 
     $html = Livewire::test(CapellDashboard::class)->html();
 
-    expect($html)->not->toContain(firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class))
-        ->and($html)->toContain(e(__('capell-admin::dashboard.performance_heading')));
+    expect($html)->not->toContain(firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class));
 
     $this->actingAs($colleague);
     nextDashboardRequest();
@@ -287,7 +285,6 @@ it('keeps showing the checklist for an unpublished site when another site is alr
 });
 
 it('follows the site the work-first dashboard is scoped to', function (): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $this->actingAsAdmin();
     $user = $this->authenticatedUser();
     $live = Site::factory()->createOne();
@@ -304,26 +301,7 @@ it('follows the site the work-first dashboard is scoped to', function (): void {
     expect(ResolveFirstRunStateAction::run($user->refresh())->isFirstRun)->toBeTrue();
 });
 
-it('places recent updates only when the dashboard is configured with them', function (): void {
-    $this->actingAsAdmin();
-    unpublishedDashboardSite();
-    $dashboard = new CapellDashboard;
-
-    expect($dashboard->getWidgets())->toContain(RecentlyUpdatedWidget::class);
-
-    $regions = new ReflectionMethod(CapellDashboard::class, 'firstRunRegions')->invoke($dashboard, [FirstRunChecklistFilamentWidget::class, NeedsAttentionFilamentWidget::class]);
-    throw_unless(is_array($regions), LogicException::class);
-    $classes = [];
-    foreach ($regions as $region) {
-        $classes = [...$classes, ...firstRunRegionClasses($region)];
-    }
-
-    expect($classes)->toContain(FirstRunChecklistFilamentWidget::class)
-        ->and($classes)->toContain(NeedsAttentionFilamentWidget::class)
-        ->and($classes)->not->toContain(RecentlyUpdatedWidget::class);
-});
-
-it('keeps recent updates on the work-first layout once the site is live', function (): void {
+it('keeps recent updates available while the site is set up and once it is live', function (): void {
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
 
@@ -331,10 +309,6 @@ it('keeps recent updates on the work-first layout once the site is live', functi
 
     RecordSitePublishedAction::run($site->id);
     nextDashboardRequest();
-
-    expect(RecentlyUpdatedWidget::canView())->toBeFalse();
-
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
 
     expect(RecentlyUpdatedWidget::canView())->toBeTrue();
 });
@@ -392,20 +366,7 @@ it('reports a failing task contributor and still shows the checklist', function 
     Exceptions::assertReported(RuntimeException::class);
 });
 
-it('leads the work-first dashboard a fresh install gets with the checklist until the site goes live', function (): void {
-    // capell:install writes CAPELL_WORK_FIRST_DASHBOARD=true; read the config the way a fresh install does.
-    $environment = Env::getRepository();
-    $environment->set('CAPELL_WORK_FIRST_DASHBOARD', 'true');
-
-    try {
-        $adminConfig = require dirname(__DIR__, 3) . '/config/capell-admin.php';
-        config()->set('capell-admin.dashboard.work_first.enabled', data_get($adminConfig, 'dashboard.work_first.enabled'));
-    } finally {
-        $environment->clear('CAPELL_WORK_FIRST_DASHBOARD');
-    }
-
-    expect(config('capell-admin.dashboard.work_first.enabled'))->toBeTrue();
-
+it('leads the dashboard with the checklist until the site goes live', function (): void {
     $this->actingAsAdmin();
     [$site] = unpublishedDashboardSite();
 
@@ -449,14 +410,13 @@ it('keeps a live install on its normal dashboard when a second site is still bei
 
     $html = Livewire::test(CapellDashboard::class)
         ->assertOk()
-        ->assertSee(__('capell-admin::dashboard.performance_heading'))
         ->assertSee(__('capell-admin::dashboard.first_run_heading_site', ['site' => 'Client launch']))
         ->html();
 
-    expect($html)->toContain(firstRunWidgetMarker(AnalyticsOverviewFilamentWidget::class))
+    expect($html)->toContain(firstRunWidgetMarker(DashboardAlertsFilamentWidget::class))
         ->and($html)->toContain(firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class))
-        // The list leads the page.
-        ->and((int) strpos($html, firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class)))->toBeLessThan((int) strpos($html, firstRunWidgetMarker(AnalyticsOverviewFilamentWidget::class)));
+        // The list leads the page, above the status strip of the live install.
+        ->and((int) strpos($html, firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class)))->toBeLessThan((int) strpos($html, firstRunWidgetMarker(DashboardAlertsFilamentWidget::class)));
 });
 
 it('names no site in the checklist heading when the person has only one', function (): void {
@@ -471,8 +431,15 @@ it('names no site in the checklist heading when the person has only one', functi
 
 function workFirstFreshInstall(): void
 {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     SyncDashboardFilamentWidgetSettingsAction::run();
+}
+
+/** The signed-in person adds the traffic chart, which no role starts with. */
+function addTrafficChartToDashboard(): void
+{
+    $user = auth()->user();
+    throw_unless($user instanceof Model, LogicException::class);
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($user, true, [PersonalDraftsWidget::class, DashboardRecentChangesTable::class, DashboardTrafficChart::class], [], []);
 }
 
 it('holds the work-first visit panels back while the site is being set up', function (): void {
@@ -493,6 +460,7 @@ it('holds the work-first visit panels back while the site is being set up', func
 it('draws the traffic chart after go-live before any visit is recorded, and holds the other visit panels back until one is', function (): void {
     workFirstFreshInstall();
     $this->actingAsAdmin();
+    addTrafficChartToDashboard();
     [$site] = unpublishedDashboardSite();
     RecordSitePublishedAction::run($site->id);
     app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available, collecting: true));
@@ -519,6 +487,7 @@ it('draws the traffic chart after go-live before any visit is recorded, and hold
 it('keeps the period filter above the traffic chart when analytics is connected but nothing is recorded, so a longer period can be chosen', function (): void {
     workFirstFreshInstall();
     $this->actingAsAdmin();
+    addTrafficChartToDashboard();
     [$site] = unpublishedDashboardSite();
     RecordSitePublishedAction::run($site->id);
     app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider(DashboardAnalyticsAvailabilityEnum::Available, collecting: true));
@@ -535,6 +504,7 @@ it('keeps the period filter above the traffic chart when analytics is connected 
 it('puts the period filter directly above the visit panels, after the work panels', function (): void {
     workFirstFreshInstall();
     $this->actingAsAdmin();
+    addTrafficChartToDashboard();
     [$site] = unpublishedDashboardSite();
     RecordSitePublishedAction::run($site->id);
     ActivityBucket::query()->create(['site_id' => $site->id, 'language' => $site->language->code, 'subject_type' => ActivityBucketSubjectEnum::PageView, 'subject_key' => 'native-chart-fixture', 'bucket_started_at' => CarbonImmutable::yesterday('UTC')->addHour(), 'count' => 3]);
@@ -665,7 +635,7 @@ it('returns a person who hides the checklist to the normal dashboard, and the re
 
     expect(resolve(SitePublicationMilestones::class)->hasPublished($site->id))->toBeFalse();
 
-    $html = Livewire::test(CapellDashboard::class)->assertOk()->assertDontSee(__('capell-admin::dashboard.performance_heading'))->html();
+    $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
 
     expect($html)->toContain(firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class))
         ->and($html)->not->toContain(firstRunWidgetMarker(AnalyticsOverviewFilamentWidget::class));
@@ -673,17 +643,16 @@ it('returns a person who hides the checklist to the normal dashboard, and the re
     resolve(AdminWorkspacePreferenceStore::class)->setFirstRunChecklistHidden($user, true);
     nextDashboardRequest();
 
-    $html = Livewire::test(CapellDashboard::class)->assertOk()->assertSee(__('capell-admin::dashboard.performance_heading'))->html();
+    $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
 
     expect($html)->not->toContain(firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class))
-        ->and($html)->toContain(firstRunWidgetMarker(AnalyticsOverviewFilamentWidget::class))
-        ->and($html)->toContain('wire:model.live');
+        ->and($html)->toContain(firstRunWidgetMarker(DashboardAlertsFilamentWidget::class));
 
     // Another person who has not hidden the list is unaffected.
     $this->actingAs($colleague);
     nextDashboardRequest();
 
-    $html = Livewire::test(CapellDashboard::class)->assertOk()->assertDontSee(__('capell-admin::dashboard.performance_heading'))->html();
+    $html = Livewire::test(CapellDashboard::class)->assertOk()->html();
 
     expect($html)->toContain(firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class));
 
@@ -696,7 +665,7 @@ it('returns a person who hides the checklist to the normal dashboard, and the re
     nextDashboardRequest();
 
     // The redirect drops the flag, so the next visit is the plain dashboard address.
-    $html = Livewire::withQueryParams([])->test(CapellDashboard::class)->assertOk()->assertDontSee(__('capell-admin::dashboard.performance_heading'))->html();
+    $html = Livewire::withQueryParams([])->test(CapellDashboard::class)->assertOk()->html();
 
     expect($html)->toContain(firstRunWidgetMarker(FirstRunChecklistFilamentWidget::class))
         ->and($html)->not->toContain(firstRunWidgetMarker(AnalyticsOverviewFilamentWidget::class));

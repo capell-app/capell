@@ -59,7 +59,6 @@ function statusStripCard(string $kind, string $key, string $attribute, string $v
 }
 
 beforeEach(function (): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     Site::factory()->createOne();
     MarketplaceUpdateAdvisorySnapshotTable::ensure();
     if (! Schema::hasTable('failed_jobs')) {
@@ -97,7 +96,7 @@ function statusStripHealth(int $failing, int $critical = 0): void
     Cache::put(HealthDashboardAlertContributor::CHECKS_CACHE_KEY, ['failing' => $failing, 'critical' => $critical, 'total' => 6], 300);
 }
 
-it('leads the dashboard with the status strip and KPI row', function (): void {
+it('leads an administrator dashboard with the status strip, and the KPI row once added', function (): void {
     test()->actingAsAdmin();
 
     // Installation reconciles missing widget keys before the first dashboard request.
@@ -108,8 +107,11 @@ it('leads the dashboard with the status strip and KPI row', function (): void {
     $page = Livewire::test(CapellDashboard::class)
         ->assertSuccessful()
         ->assertSeeLivewire(DashboardAlertsFilamentWidget::class)
-        ->assertSeeLivewire(DashboardKpisFilamentWidget::class)
+        ->assertDontSeeLivewire(DashboardKpisFilamentWidget::class)
         ->assertSeeLivewire(DashboardRecentChangesTable::class);
+
+    Livewire::test(CapellDashboard::class)->callAction('addDashboardWidget', data: ['widgets' => [DashboardKpisFilamentWidget::class]]);
+    Livewire::test(CapellDashboard::class)->assertSeeLivewire(DashboardKpisFilamentWidget::class);
 
     // Rendered once, at the top, never again inside the "More panels" section.
     expect(substr_count((string) $page->html(), 'wire:name="capell.admin.filament.widgets.dashboard.dashboard-alerts-filament-widget"'))->toBe(1);

@@ -99,7 +99,8 @@ it('filters marketing dashboard widgets using admin dashboard settings', functio
     ];
     $settings->save();
 
-    $widgets = (new CapellDashboard)->getWidgets();
+    // Marketing widgets sit in Dashboard tools, not on the home dashboard.
+    $widgets = (new DashboardToolsPage)->getWidgets();
 
     expect($widgets)
         ->toContain(MarketingStudioQuickActionsFilamentWidget::class)

@@ -30,7 +30,7 @@ final class DashboardScheduledPublishingTable extends TableWidget implements Cap
     #[Override]
     public static function canView(): bool
     {
-        return self::widgetEnabled('scheduled_publishing', requiresWorkFirst: false);
+        return self::widgetEnabled('scheduled_publishing');
     }
 
     #[Override]

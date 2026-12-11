@@ -34,7 +34,6 @@
     },
     "commands": {
         "install": "capell:admin-install",
-        "installParams": ["initial-installation"],
         "setup": "capell:admin-setup",
         "setupParams": [
             "url",

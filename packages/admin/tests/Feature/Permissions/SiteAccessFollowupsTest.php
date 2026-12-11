@@ -9,6 +9,7 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
 use Capell\Core\Models\Blueprint;
@@ -30,11 +31,10 @@ it('uses installation state for both dashboard paths when an actor has no assign
     $dashboard = new CapellDashboard;
 
     expect(new ReflectionMethod($dashboard, 'dashboardEnum')->invoke($dashboard))->toBe(DashboardEnum::Main)
-        // The account and framework cards repeat the user menu, so the dashboard omits them.
-        ->and($dashboard->getWidgets())->toBe(array_values(array_filter(array_unique([
-            ...CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::Main),
-            ...CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::MarketingStudio),
-        ], SORT_REGULAR), static fn (string $widget): bool => ! is_a($widget, AccountWidget::class, true) && ! is_a($widget, FilamentInfoWidget::class, true))));
+        // An installed site opens the dashboard's own widgets, not the not-installed ones, without the account and framework cards.
+        ->and($dashboard->getWidgets())->toContain(PersonalDraftsWidget::class)
+        ->and(array_filter($dashboard->getWidgets(), static fn (mixed $widget): bool => in_array($widget, CapellAdmin::getDashboardFilamentWidgets(DashboardEnum::NotInstalled), true)))->toBe([])
+        ->and(array_filter($dashboard->getWidgets(), static fn (mixed $widget): bool => is_string($widget) && (is_a($widget, AccountWidget::class, true) || is_a($widget, FilamentInfoWidget::class, true))))->toBe([]);
 });
 
 it('does not send a zero site actor to site installation when creating a page', function (): void {

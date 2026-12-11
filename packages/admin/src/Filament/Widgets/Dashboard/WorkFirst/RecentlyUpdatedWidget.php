@@ -10,7 +10,6 @@ use Capell\Admin\Data\Dashboard\DashboardRecentlyUpdatedData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
-use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\Computed;
 use Override;
@@ -33,7 +32,7 @@ final class RecentlyUpdatedWidget extends Widget implements CapellFilamentWidget
     {
         // The standard dashboard places this only while a site is being set up;
         // otherwise it belongs to the work-first layout, as before.
-        return self::widgetEnabled('recently_updated', requiresWorkFirst: ! FirstRunChecklistFilamentWidget::replacesDashboard());
+        return self::widgetEnabled('recently_updated');
     }
 
     #[Computed]

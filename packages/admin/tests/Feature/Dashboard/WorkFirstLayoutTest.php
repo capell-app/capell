@@ -8,8 +8,6 @@ use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
-use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
-use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
@@ -32,7 +30,6 @@ uses(CreatesAdminUser::class);
 it('saves an allowed personal order and rejects tampered widget keys', function (bool $allSites): void {
     test()->actingAsAdmin(['id' => 4007]);
     $site = Site::factory()->createOne(['id' => 1009]);
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $store->saveDashboardScope($user, new DashboardScopePreferenceData($allSites ? null : $site->id, null));
@@ -45,8 +42,6 @@ it('saves an allowed personal order and rejects tampered widget keys', function 
     $form = $component->get('mountedActions.0.data');
     $classes = array_column($form['widgets'], 'key');
     expect($form['selected_performance'])->toContain(PageViewsWidget::class);
-    expect($classes)->not->toContain(DashboardAlertsFilamentWidget::class)
-        ->not->toContain(DashboardKpisFilamentWidget::class);
     $order = array_reverse($classes);
     $form['widgets'] = array_map(static fn (string $key): array => ['key' => $key, 'size' => $key === PersonalDraftsWidget::class ? 'wide' : 'standard'], $order);
     $form['selected_performance'] = array_values(array_diff($form['selected_performance'], [PageViewsWidget::class]));
@@ -75,7 +70,6 @@ it('saves an allowed personal order and rejects tampered widget keys', function 
 it('renders translated and safely escaped widget names in the layout editor', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => [
         'label' => '<img src=x onerror=alert(1)>',
     ]]);
@@ -103,7 +97,6 @@ it('renders translated and safely escaped widget names in the layout editor', fu
 it('does not save a changed layout when editing is cancelled', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     $component = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
     $component->set('mountedActions.0.data.widgets', [
@@ -118,12 +111,12 @@ it('does not save a changed layout when editing is cancelled', function (): void
 it('keeps publishing blockers self-contained when attention is hidden', function (): void {
     $this->actingAsDeveloper();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $dashboard = new CapellDashboard;
     $visible = new ReflectionMethod($dashboard, 'isWorkFirstAttentionVisible');
-    expect($visible->invoke($dashboard))->toBeTrue();
+    // Attention is not in any role's starting widgets.
+    expect($visible->invoke($dashboard))->toBeFalse();
 
     $attention = AttentionWidget::class;
     $store->saveDashboardPreferences($user, true, [$attention], [$attention], []);
@@ -134,19 +127,17 @@ it('keeps publishing blockers self-contained when attention is hidden', function
     expect($visible->invoke($dashboard))->toBeFalse();
 });
 
-it('restores defaults only when the editor is saved', function (): void {
+it('resets the dashboard only when Reset to default is confirmed', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $store->saveDashboardPreferences($user, true, [PersonalDraftsWidget::class], [], [PersonalDraftsWidget::class => 'wide']);
 
-    $component = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
-    $component->set('mountedActions.0.data.restore_defaults', true)->unmountAction();
+    Livewire::test(CapellDashboard::class)->mountAction('resetDashboard')->unmountAction();
     expect($store->dashboardLayout($user, true))->toBe([PersonalDraftsWidget::class]);
 
-    Livewire::test(CapellDashboard::class)->callAction('editWorkFirstLayout', data: ['restore_defaults' => true]);
+    Livewire::test(CapellDashboard::class)->callAction('resetDashboard');
     expect($store->dashboardLayout($user, true))->toBeNull()
         ->and($store->dashboardOptions($user, true))->toBe(['hidden' => [], 'sizes' => []]);
 });
@@ -154,7 +145,6 @@ it('restores defaults only when the editor is saved', function (): void {
 it('adds an optional content widget from its group and rejects cross-group tampering', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $form = new ReflectionMethod(CapellDashboard::class, 'layoutFormData')->invoke(new CapellDashboard);
@@ -171,7 +161,6 @@ it('adds an optional content widget from its group and rejects cross-group tampe
 it('offers configured extension metadata safely in its group without adding it by default', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
     $dashboard = new CapellDashboard;
     $group = new ReflectionMethod($dashboard, 'dashboardWidgetGroup');
@@ -186,17 +175,16 @@ it('offers configured extension metadata safely in its group without adding it b
     expect($html)->toContain('&lt;img src=x&gt;')->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
         ->toContain('&lt;b&gt;Provider&lt;/b&gt;')->not->toContain('<script>')
         ->and($options[PageViewsWidget::class])->toContain('Preview')->toContain('visitor provider and mapping')
-        ->and($options[DashboardTrafficChart::class])->toContain('Added');
+        ->and($options[DashboardTrafficChart::class])->not->toContain('Added');
     $form = new ReflectionMethod($dashboard, 'layoutFormData')->invoke($dashboard);
     expect($form['selected_performance'])->not->toContain(WorkFirstMetadataFixtureWidget::class)
         ->not->toContain(PageViewsWidget::class)
-        ->toContain(DashboardTrafficChart::class);
+        ->not->toContain(DashboardTrafficChart::class);
 });
 
 it('applies class switches before visibility checks and preserves saved extension preferences', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
@@ -225,7 +213,6 @@ it('applies class switches before visibility checks and preserves saved extensio
 it('leaves publishing health out of a new dashboard but keeps it on offer in Edit dashboard', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $dashboard = new CapellDashboard;
     $ordered = new ReflectionMethod($dashboard, 'workFirstOrderedWidgets')->invoke($dashboard, $dashboard->getWidgets());
     $offered = new ReflectionMethod($dashboard, 'layoutWidgetKeys')->invoke($dashboard);
@@ -238,7 +225,6 @@ it('keeps Edit dashboard, the reports and package actions in one More actions me
     test()->actingAsAdmin();
     Site::factory()->createOne();
     Blueprint::factory()->page()->default()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
         zone: AdminZone::DashboardMoreActions,
         key: 'tests.dashboard.more-action',
@@ -246,6 +232,7 @@ it('keeps Edit dashboard, the reports and package actions in one More actions me
     ));
 
     $component = Livewire::test(CapellDashboard::class)
+        ->assertActionVisible('addDashboardWidget')
         ->assertActionVisible('editWorkFirstLayout')
         ->assertActionVisible('siteHealth')
         ->assertActionVisible('contributedTour')
@@ -256,13 +243,12 @@ it('keeps Edit dashboard, the reports and package actions in one More actions me
     expect($header)->toHaveCount(2)
         ->and($header[0]->getName())->toBe('create')
         ->and($header[1])->toBeInstanceOf(ActionGroup::class)
-        ->and(array_keys($header[1]->getFlatActions()))->toContain('editWorkFirstLayout', 'siteHealth', 'contributedTour');
+        ->and(array_keys($header[1]->getFlatActions()))->toContain('addDashboardWidget', 'editWorkFirstLayout', 'siteHealth', 'contributedTour');
 });
 
 it('keeps a personal dashboard order saved before the More actions menu moved Edit dashboard', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     $user = test()->authenticatedUser();
     // The default order puts Personal drafts before Page views; the saved order reverses them.
     $saved = [PageViewsWidget::class, PersonalDraftsWidget::class];

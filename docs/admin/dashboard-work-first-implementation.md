@@ -12,20 +12,19 @@ and [Publishing Studio PR #1885](https://github.com/capell-app/capell-packages/p
 - Publishing Studio supplies assigned work, approvals, workspace readiness,
   meaningful activity and verified publication recovery. Registration checks
   the available Admin capabilities and preserves the older provider fallback.
-- `capell:install` enables the new dashboard for a verified fresh installation and
-  preserves explicit opt-outs and existing-installation configuration.
-- The existing Capell dashboard remains available through the master switch.
+- Every installation, new or existing, uses this dashboard. The earlier
+  dashboard and its `CAPELL_WORK_FIRST_DASHBOARD` switch have been removed.
 
 ## Acceptance matrix
 
-These statuses describe the work in this branch, not release approval. The
-legacy dashboard remains selected when `capell-admin.dashboard.work_first.enabled`
-is false. The installation marker, companion providers and their independent
-verification are tracked separately by the coordinating checkout.
+These statuses describe the work in this branch, not release approval. Companion
+providers and their independent verification are tracked separately by the
+coordinating checkout.
 
 | Requirement                                        | Evidence and outstanding work                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Master fallback and per-widget switches            | Focused configuration and provider-call tests cover the master fallback, short/class widget switches, mounted reads and preserved preferences. Native browser checks confirm master off/on behaviour.                                                                                                                                                                                                                                                                                                                    |
+| Per-widget switches                                | Focused configuration and provider-call tests cover short/class widget switches, mounted reads and preserved preferences.                                                                                                                                                                                                                                                                                                                                                                                                |
+| Role defaults, Add widget and Reset to default     | `RoleDashboardDefaultsTest.php` covers each role's starting widgets, adding a package widget for one person, ignoring a widget that was not offered, and resetting to the role's widgets.                                                                                                                                                                                                                                                                                                                                |
 | Personal layouts and scope                         | Order, hide/show, sizes, Save/Cancel, reset, separate site/All-sites storage and remembered scope have focused tests in `WorkFirstLayoutTest.php`, `WorkFirstScopeTest.php` and `AdminWorkspaceTest.php`. `WorkFirstStableRowsTest.php` covers update prompts and removal of unavailable rows. The chooser has grouped previews and keyboard move/resize controls. Native browser checks cover Save/Cancel/restore, keyboard interaction and 390px stacking; shared-runner captures cover the default light/dark layout. |
 | Personal work and approvals                        | Native own-draft tests and Publishing Studio assignment/deadline/review tests cover scope and separate direct/shared counts. A real optional-provider browser fixture renders the inherited English approval and opens its comparison page; the fixture retains unrelated installation-health failures.                                                                                                                                                                                                                  |
 | Urgent summary, attention, publishing and activity | Purpose-designed widgets separate urgency and improvements, publishing readiness and meaningful activity. Verified recovery persists in bounded actor preferences, rechecks current permissions and contributor access, follows an authorised live UUID replacement, shows a 60-second confirmation and retains an accessible site/timezone history. Optional content status and recently updated widgets remain hidden by default.                                                                                      |
@@ -64,18 +63,30 @@ Retention is subject to the configured cache store retaining permanent entries. 
 
 ## Configuration keys
 
-`capell-admin.dashboard.work_first.enabled` is the master switch. Its package
-configuration reads `CAPELL_WORK_FIRST_DASHBOARD`; existing installations stay
-on the legacy dashboard unless explicitly enabled. Fresh-install enablement and
-explicit opt-out handling has focused installer coverage. Canonical fresh-install verification also checks that separately registered user migrations precede the preference-column migration; a corrective migration preserves preferences on installations affected by the earlier ordering.
+## Role defaults
+
+What a person starts with is fixed in code by what they may do, not by a setting:
+
+| Person                               | Starts with                                                             |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| Author (may edit, may not publish)   | My drafts and recent changes                                            |
+| Editor (may publish pages)           | The author's widgets, plus pages waiting for review and scheduled pages |
+| Administrator (may open Site health) | The editor's widgets, plus the site health status strip                 |
+
+Pages waiting for review shows only where a review workflow is installed.
+Everything else, including package widgets, page views and the headline figures,
+is off until the person picks it from **Add widget** in the dashboard's More
+actions menu. **Edit dashboard** hides, orders and resizes what is shown, and
+**Reset to default** clears the person's choices so the dashboard goes back to
+their role's widgets. Choices are saved per person.
 
 `capell-admin.dashboard.work_first.widgets` is a map of widget keys to booleans.
 Setting a key to `false` overrides personal layouts and prevents that widget's
 dedicated reads. The built-in keys are `urgent_summary`, `your_work`,
 `approvals`, `attention`, `page_views`, `visitors`, `publishing_health`,
 `popular_pages`, `rising_pages`, `team_activity`, `content_status` and
-`recently_updated`. Unspecified keys default to enabled; the last two widgets
-are offered in the chooser but hidden in a default layout. Hiding a widget
+`recently_updated`. Unspecified keys default to enabled; a switched-on widget
+outside the person's role defaults is offered under **Add widget**. Hiding a widget
 personally preserves its preferences and does not disable shared checks needed
 by another widget.
 
@@ -105,28 +116,14 @@ under `capell-admin.dashboard.work_first.analytics.visitors` and
 provider's labels. Unsupported engagement and conversion measures are omitted.
 
 Site and language choices, personal layouts and advisory decisions are stored
-per user in the existing `admin_workspace_preferences` JSON column. Recovery observations and history use the same actor-owned storage, bounded to 20 scopes, 100 observations per scope and 50 history records; disabling the feature preserves that state. Site-specific
+per user in the existing `admin_workspace_preferences` JSON column. Recovery observations and history use the same actor-owned storage, bounded to 20 scopes, 100 observations per scope and 50 history records. Site-specific
 layouts are shared across individual sites; the All-sites layout is separate.
 The dashboard has no site filter of its own: it follows the site chosen in the
 header site switcher, and an unreachable site falls back to all the person's
-sites. It opens with four lists (your drafts, pages waiting for review,
-scheduled pages and recent edits); a list with nothing in it is left out, and
-when all four are empty one line points to **New page**, the header's primary
-action. Edit dashboard sits in the More actions menu.
-
-## Installation recovery boundary
-
-A normal new installation enables the dashboard once, and an explicit environment
-or configuration opt-out is preserved. Saved installer inputs and caught step
-failures preserve the verified origin. The pending origin is bound to the current
-database configuration and its site/extension records; attaching a different
-established database cannot turn an upgrade into a new installation.
-
-If the installer process is terminated between a database write and its origin
-checkpoint, the retry conservatively uses the existing dashboard. Set
-`CAPELL_WORK_FIRST_DASHBOARD=true` to opt in after completing recovery. This
-feature does not add a database identity table or claim recovery from every
-uncatchable installation interruption.
+sites. It opens with the lists the person's role starts with; a list with nothing in
+it is left out, and when all of them are empty one line points to **New page**,
+the header's primary action. Add widget, Edit dashboard and Reset to default sit
+in the More actions menu.
 
 ## Guided setup redirect
 

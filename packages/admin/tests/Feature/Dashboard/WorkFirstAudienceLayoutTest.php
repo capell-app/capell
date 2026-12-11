@@ -9,9 +9,13 @@ use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
 use Capell\Admin\Enums\DashboardDateRangeEnum;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardApprovalsTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
+use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Enums\ActivityBucketSubjectEnum;
@@ -37,7 +41,6 @@ use Spatie\Permission\PermissionRegistrar;
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
-    config()->set('capell-admin.dashboard.work_first.enabled', true);
     test()->actingAsAdmin();
     $site = Site::factory()->createOne();
     // Empty lists are left out, so give Recent changes a page and the reviewer one page waiting.
@@ -49,6 +52,10 @@ beforeEach(function (): void {
             return new DashboardApprovalsData(true, true, false, 1, 0, null, [new DashboardApprovalItemData(1, 1, 'Site', 'Waiting page', 'Editor', null, null, 'https://example.test/review')]);
         }
     });
+    // No role starts with the traffic chart, so this person has added it.
+    resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences(test()->authenticatedUser(), true, [
+        DashboardAlertsFilamentWidget::class, PersonalDraftsWidget::class, DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class, DashboardTrafficChart::class,
+    ], [], []);
 });
 
 /** @return list<Component> */
@@ -204,6 +211,9 @@ it('draws no chart for a selected site whose analytics the person cannot read', 
         $actor->assignRoleForSite($hidden, $editor);
         $registrar->setPermissionsTeamId($readable->id);
         test()->actingAs($actor);
+        foreach ([true, false] as $allSites) {
+            resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($actor, $allSites, [PersonalDraftsWidget::class, DashboardRecentChangesTable::class, DashboardTrafficChart::class], [], []);
+        }
 
         expect(audienceLayoutSection(audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available, siteId: $hidden->id)))->toBeNull();
 
@@ -220,7 +230,7 @@ it('draws no chart for a selected site whose analytics the person cannot read', 
     }
 });
 
-it('keeps Recent changes full width and the chart at its own height on the classic dashboard', function (): void {
+it('hands Recent changes and the chart their work-first sizes on the dashboard', function (): void {
     // The widget's own root element carries its grid span; tags inside the table have spans of their own.
     $rootTag = static fn (string $html): string => Str::before($html, '>');
 
@@ -229,17 +239,9 @@ it('keeps Recent changes full width and the chart at its own height on the class
         ->and(Livewire::test(DashboardTrafficChart::class)->html())->not->toContain('max-height: 18rem')
         ->and(Livewire::test(DashboardTrafficChart::class, ['workFirstLayout' => true])->html())->toContain('max-height: 18rem');
 
-    // Widget data is worked out when it is read, so read the work-first values before switching layouts.
     $workFirst = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
     expect(audienceLayoutWidgetProperty($workFirst, DashboardRecentChangesTable::class, 'workFirstLayout'))->toBeTrue()
         ->and(audienceLayoutWidgetProperty($workFirst, DashboardTrafficChart::class, 'workFirstLayout'))->toBeTrue();
-
-    config()->set('capell-admin.dashboard.work_first.enabled', false);
-    $classic = audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available);
-
-    expect(audienceLayoutWidgetProperty($classic, DashboardRecentChangesTable::class, 'pageFilters'))->not->toBeNull('Expected Recent changes on the classic dashboard')
-        ->and(audienceLayoutWidgetProperty($classic, DashboardRecentChangesTable::class, 'workFirstLayout'))->toBeNull()
-        ->and(audienceLayoutWidgetProperty($classic, DashboardTrafficChart::class, 'workFirstLayout'))->toBeNull();
 });
 
 /**

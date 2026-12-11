@@ -33,7 +33,7 @@ final class DashboardRecentChangesTable extends TableWidget implements CapellFil
     #[Override]
     public static function canView(): bool
     {
-        return self::widgetEnabled('recent_changes', requiresWorkFirst: false);
+        return self::widgetEnabled('recent_changes');
     }
 
     /** @return int|string|array<string, int|string|null> */

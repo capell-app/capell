@@ -180,8 +180,8 @@ final class ResolveFirstRunStateAction
 
     private function scopedSiteId(Authenticatable $actor): ?int
     {
-        // Only the work-first dashboard has a site picker, so only its saved scope names a current site.
-        return $actor instanceof Model && config('capell-admin.dashboard.work_first.enabled', false) === true
+        // The dashboard's saved scope names the current site.
+        return $actor instanceof Model
             ? resolve(AdminWorkspacePreferenceStore::class)->dashboardScope($actor)?->siteId
             : null;
     }

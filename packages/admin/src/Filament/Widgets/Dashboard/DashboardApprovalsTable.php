@@ -28,7 +28,7 @@ final class DashboardApprovalsTable extends TableWidget implements CapellFilamen
     public static function canView(): bool
     {
         $actor = auth()->user();
-        if ($actor === null || ! self::widgetEnabled('approval_queue', requiresWorkFirst: false)) {
+        if ($actor === null || ! self::widgetEnabled('approval_queue')) {
             return false;
         }
 
