@@ -68,7 +68,6 @@ it('discovers the current monorepo package manifests by package name', function 
             'capell-app/admin',
             'capell-app/core',
             'capell-app/frontend',
-            'capell-app/installer',
             'capell-app/marketplace',
         ])
         ->and($manifests['capell-app/core']->manifestVersion)->toBe(3)

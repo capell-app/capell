@@ -100,7 +100,7 @@ abstract class MarketplaceTestCase extends AbstractTestCase
         $app->make(Repository::class)->set('capell.server_side_tooling', true);
         $app->make(Repository::class)->set('capell.release_root_mode', 'mutable');
 
-        foreach (['installer', 'marketplace'] as $packageDirectory) {
+        foreach (['marketplace'] as $packageDirectory) {
             $manifest = json_decode(
                 (string) file_get_contents(dirname(__DIR__, 2) . '/' . $packageDirectory . '/capell.json'),
                 true,

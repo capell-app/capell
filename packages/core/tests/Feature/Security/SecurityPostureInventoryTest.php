@@ -10,10 +10,9 @@ use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Enums\Security\SecurityWeaknessSeverity;
 use Capell\Core\Models\CapellExtension;
 
-it('reports package trust, policies, absent installer and independent advisory sources', function (): void {
+it('reports package trust, policies and independent advisory sources', function (): void {
     CapellExtension::query()->create(['composer_name' => 'capell-app/core', 'name' => 'Core', 'status' => ExtensionStatusEnum::Enabled, 'auto_update_policy' => ExtensionAutoUpdatePolicyEnum::Security]);
     CapellExtension::query()->create(['composer_name' => 'example/plugin', 'name' => 'Plugin', 'status' => ExtensionStatusEnum::Enabled, 'auto_update_policy' => ExtensionAutoUpdatePolicyEnum::Patch]);
-    config()->offsetUnset('capell-installer');
     $first = Mockery::mock(SecurityAdvisorySource::class);
     $first->shouldReceive('advisories')->once()->andReturn([new SecurityAdvisoryData('CVE-1', 'capell-app/core', SecurityWeaknessSeverity::High, 'First')]);
     $second = Mockery::mock(SecurityAdvisorySource::class);
@@ -30,7 +29,6 @@ it('reports package trust, policies, absent installer and independent advisory s
         ->and($inventory->package('capell-app/core')->autoUpdatePolicy)->toBe('security')
         ->and($inventory->package('example/plugin')->trusted)->toBeFalse()
         ->and($inventory->package('example/plugin')->autoUpdatePolicy)->toBe('patch')
-        ->and($inventory->flag('installer.enabled'))->toBeNull()
         ->and(array_map(fn (SecurityAdvisoryData $advisory): string => $advisory->identifier, $inventory->advisories))->toContain('CVE-1', 'CVE-2')
         ->and($inventory->failures)->toContain('advisory source: ' . $broken::class)
         ->and($inventory->advisorySourcesRun)->toBeGreaterThanOrEqual(3);

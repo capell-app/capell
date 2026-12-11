@@ -43,7 +43,6 @@ const coreScreenshotManifests = [
     'packages/admin/docs/screenshots.json',
     'packages/core/docs/screenshots.json',
     'packages/frontend/docs/screenshots.json',
-    'packages/installer/docs/screenshots.json',
     'packages/marketplace/docs/screenshots.json',
 ]
 

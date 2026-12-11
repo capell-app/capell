@@ -59,7 +59,6 @@ it('capell:package-cache writes package and theme chain cache files', function (
 
     expect(array_values(array_intersect(array_keys($publicPackages), [
         'capell-app/admin',
-        'capell-app/installer',
         'capell-app/marketplace',
     ])))->toBe([])
         ->and(array_filter(

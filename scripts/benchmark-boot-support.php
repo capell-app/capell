@@ -13,7 +13,6 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use Capell\Installer\Providers\InstallerServiceProvider;
 use Capell\Marketplace\Providers\MarketplaceServiceProvider;
 use Capell\Tests\Support\RuntimeRoleBenchmarkProvider;
 use CodeWithDennis\FilamentSelectTree\FilamentSelectTreeServiceProvider;
@@ -246,7 +245,7 @@ final class BootProfiles
             LaravelGoogleTranslateServiceProvider::class,
         ];
 
-        $combined = [...$runtime, ...$filament, CapellServiceProvider::class, AdminServiceProvider::class, FrontendServiceProvider::class, InstallerServiceProvider::class, MarketplaceServiceProvider::class, AdminPanelProvider::class];
+        $combined = [...$runtime, ...$filament, CapellServiceProvider::class, AdminServiceProvider::class, FrontendServiceProvider::class, MarketplaceServiceProvider::class, AdminPanelProvider::class];
 
         return match ($profile) {
             'public' => [...$runtime, CapellServiceProvider::class, FrontendServiceProvider::class],

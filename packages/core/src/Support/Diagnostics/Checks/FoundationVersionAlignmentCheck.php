@@ -15,7 +15,6 @@ final class FoundationVersionAlignmentCheck extends AbstractDoctorCheck
         'capell-app/core',
         'capell-app/admin',
         'capell-app/frontend',
-        'capell-app/installer',
         'capell-app/marketplace',
     ];
 

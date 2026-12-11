@@ -8,7 +8,6 @@ Capell scans the installation daily at 04:10 in the scheduler's timezone. Run La
 | `app.url_not_https` | High in production | No |
 | `app.key_missing` | Critical | No |
 | `session.insecure_cookie` | High | Enable secure and HTTP-only cookies when the URL uses HTTPS |
-| `installer.still_enabled` | High | No |
 | `extension.security_advisory` | Advisory severity | No |
 | `extension.auto_updates_off_for_advisory` | Medium | Allow security releases automatically |
 

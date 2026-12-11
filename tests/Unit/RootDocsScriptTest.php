@@ -97,12 +97,11 @@ function rootDocsFixture(): string
 
     file_put_contents($root . '/composer.json', json_encode([
         'name' => 'capell-app/capell',
-        'description' => 'The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend, Installer, and Marketplace.',
+        'description' => 'The supported, version-aligned Capell foundation aggregate for Core, Admin, Frontend and Marketplace.',
         'replace' => [
             'capell-app/admin' => 'self.version',
             'capell-app/core' => 'self.version',
             'capell-app/frontend' => 'self.version',
-            'capell-app/installer' => 'self.version',
             'capell-app/marketplace' => 'self.version',
         ],
     ], JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT));

@@ -96,7 +96,7 @@ it('routes first-party table references through the resolver', function (): void
     ];
     // New literal create calls must not evade the audit merely because the
     // table has not yet been added to the established inventory.
-    foreach (['core', 'admin', 'frontend', 'installer', 'marketplace'] as $package) {
+    foreach (['core', 'admin', 'frontend', 'marketplace'] as $package) {
         $directory = dirname(__DIR__, 4) . '/packages/' . $package . '/database/migrations';
         foreach (glob($directory . '/*.php') ?: [] as $migration) {
             $source = file_get_contents($migration);
@@ -114,7 +114,7 @@ it('routes first-party table references through the resolver', function (): void
     $tables = array_values(array_unique($tables));
     $violations = [];
     $checkedFiles = 0;
-    foreach (['core', 'admin', 'frontend', 'installer', 'marketplace'] as $package) {
+    foreach (['core', 'admin', 'frontend', 'marketplace'] as $package) {
         foreach (['src', 'database/migrations'] as $directory) {
             $root = dirname(__DIR__, 4) . '/packages/' . $package . '/' . $directory;
             if (! is_dir($root)) {

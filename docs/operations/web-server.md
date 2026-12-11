@@ -183,9 +183,7 @@ Before scaling out, account for these operating constraints:
 
 - **Use a shared cache store.** Redis or Memcached reachable by every node. The `file`
   and `array` drivers make each node's cache — and every lock built on it — private to
-  that node. This is a correctness requirement, not a performance tip. The web installer
-  refuses to start when `CAPELL_MULTI_NODE=true` and its progress state would use a
-  node-local cache store.
+  that node. This is a correctness requirement, not a performance tip.
 - **The static HTML cache must be on shared storage.** `public/page-cache` lives on each
   node's own disk by default, and publishing a page invalidates only the node that
   handled the request. Mount one `page_cache` directory on every web and queue node and

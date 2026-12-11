@@ -62,10 +62,6 @@ final class OrchestrateInstallAction
             );
         }
 
-        if ($orchestration->removeInstaller) {
-            $host->removeInstaller();
-        }
-
         $cachesToClear = in_array('all', $orchestration->cachesToClear, true)
             ? $orchestration->cachesToClear
             : array_values(array_unique([...$orchestration->cachesToClear, 'packages']));
