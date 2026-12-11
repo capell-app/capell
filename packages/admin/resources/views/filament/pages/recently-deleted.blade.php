@@ -71,18 +71,20 @@
                                         />
                                         {{ __('capell-admin::button.restore') }}
                                     </button>
-                                    <button
-                                        type="button"
-                                        wire:click="forceDeleteRecord('{{ $group['resource'] }}', {{ $item->id }})"
-                                        wire:confirm="{{ __('capell-admin::generic.recently_deleted_force_confirm') }}"
-                                        class="bg-danger-50 text-danger-700 hover:bg-danger-100 dark:bg-danger-500/10 dark:text-danger-300 dark:hover:bg-danger-500/20 inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium"
-                                    >
-                                        <x-filament::icon
-                                            icon="heroicon-m-trash"
-                                            class="h-3.5 w-3.5"
-                                        />
-                                        {{ __('capell-admin::button.delete_permanently') }}
-                                    </button>
+                                    @can('forceDelete', $item)
+                                        <button
+                                            type="button"
+                                            wire:click="forceDeleteRecord('{{ $group['resource'] }}', {{ $item->id }})"
+                                            wire:confirm="{{ __('capell-admin::generic.recently_deleted_force_confirm') }}"
+                                            class="bg-danger-50 text-danger-700 hover:bg-danger-100 dark:bg-danger-500/10 dark:text-danger-300 dark:hover:bg-danger-500/20 inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium"
+                                        >
+                                            <x-filament::icon
+                                                icon="heroicon-m-trash"
+                                                class="h-3.5 w-3.5"
+                                            />
+                                            {{ __('capell-admin::button.delete_permanently') }}
+                                        </button>
+                                    @endcan
                                 </div>
                             </li>
                         @endforeach
