@@ -9,6 +9,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Frontend\Actions\ResolveSystemPageAction;
 use Capell\Frontend\Settings\FrontendSettings;
+use Illuminate\Support\Facades\DB;
 
 it('auto creates a missing 404 page when configured', function (): void {
     config()->set('capell-frontend.system_pages.auto_create_missing', true);
@@ -44,6 +45,13 @@ it('always serves Capell error and maintenance pages, with no setting to turn th
     // a stale stored false must not switch the pages off.
     expect(property_exists(FrontendSettings::class, 'custom_error_page_enabled'))->toBeFalse()
         ->and(property_exists(FrontendSettings::class, 'custom_maintenance_page_enabled'))->toBeFalse();
+
+    foreach (['custom_error_page_enabled', 'custom_maintenance_page_enabled'] as $retired) {
+        DB::table('settings')->updateOrInsert(
+            ['group' => 'frontend', 'name' => $retired],
+            ['locked' => false, 'payload' => json_encode(false)],
+        );
+    }
 
     $language = Language::factory()->createOne();
     $site = Site::factory()
