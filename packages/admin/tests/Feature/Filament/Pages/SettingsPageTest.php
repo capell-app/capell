@@ -359,8 +359,7 @@ it('shows every admin setting description as visible text, even with helper tool
         ->assertSuccessful()
         ->assertSee(__('capell-admin::form.html_editor_helper'))
         ->assertSee(__('capell-admin::form.sidebar_collapsible_helper'))
-        ->assertSee(__('capell-admin::form.hide_info_banner_helper'))
-        ->assertSee(__('capell-admin::form.enable_support_actions_user_bridge_helper'));
+        ->assertSee(__('capell-admin::form.show_page_list_urls_helper'));
 });
 
 it('saves the dashboard widget order from the dragged position, not a typed number', function (): void {

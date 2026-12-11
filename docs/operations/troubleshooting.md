@@ -17,7 +17,6 @@ Start with the symptom you can see:
 
 | Symptom                                      | Start here                                          |
 | -------------------------------------------- | --------------------------------------------------- |
-| Browser installation times out               | [Browser install timeout](#browser-install-timeout) |
 | An install or other job remains queued       | [Queue worker](#queue-worker)                       |
 | Scheduled work never runs                    | [Scheduler](#scheduler)                             |
 | You need the useful error rather than the UI | [Installation logs](#installation-logs)             |
@@ -26,33 +25,11 @@ Start with the symptom you can see:
 
 ### Health summary reports missing sites, languages, theme and admin access
 
-If Composer installed the theme and its dependencies but the health summary says `No sites found; No languages found`, check the numbered install log for `Install Capell Admin`, `Set up Capell Admin`, and `Install Capell Frontend`. Composer availability alone does not establish that these lifecycles ran. The installer expands downloaded theme dependencies into the remaining plan, prepares their required host patches, and creates the Filament panel before Admin setup.
+If Composer installed the theme and its dependencies but the health summary says `No sites found; No languages found`, check the detailed install output (`php artisan capell:install -v`) for `Install Capell Admin`, `Set up Capell Admin`, and `Install Capell Frontend`. Composer availability alone does not establish that these lifecycles ran. The installer expands downloaded theme dependencies into the remaining plan, prepares their required host patches, and creates the Filament panel before Admin setup.
 
-To recover an interrupted installation, rerun `php artisan capell:install`, keep Capell Admin and Capell Frontend selected, and reuse the existing administrator. Keep default content setup enabled. Do not use `--fresh`: it deletes existing data and is unnecessary for this recovery. Then run `php artisan capell:doctor --install-summary --skip-package-doctors` and build the frontend with `npm run build`.
+To recover an interrupted installation, rerun `php artisan capell:install`, keep Capell Admin and Capell Frontend selected, and reuse the existing administrator. Keep default content setup enabled. Do not use `--force`: it deletes existing data and is unnecessary for this recovery. Then run `php artisan capell:doctor --install-summary --skip-package-doctors` and build the frontend with `npm run build`.
 
-Regression coverage must start with only `capell-app/installer` installed and discover Admin and Frontend during the theme download. A consumer that preinstalls every package, or tests using only `vendor/*` dependency fixtures, bypasses this path. The public release smoke workflow covers both starting states.
-
-<a id="browser-install-timeout"></a>
-
-### The browser installer times out during a step
-
-The installer shows this exact message when the web server ends a long request:
-
-```text
-The web server timed out before the installer could finish this step. Use the command installer from the terminal so long-running package setup is not limited by the browser request timeout.
-```
-
-**Why:** PHP, PHP-FPM, a proxy, or the hosting platform stopped the request before Composer, migrations, package setup, or the frontend build completed.
-
-**Fix:** Use the CLI installer from the application directory. Increasing a public web timeout is not required when installation can run safely during deployment:
-
-```bash
-php artisan capell:install
-```
-
-Reopening the browser installer resumes from the last completed step. If a step genuinely exhausts the host's available memory, report that step as a defect so it can be isolated or batched; changing PHP's configured memory limit is not a Capell installation requirement.
-
-**You should see:** The installer resumes at the interrupted step and finishes with the Capell health summary or a specific actionable failure.
+Regression coverage must start with only `capell-app/core` installed and discover Admin and Frontend during the theme download. A consumer that preinstalls every package, or tests using only `vendor/*` dependency fixtures, bypasses this path. The public release smoke workflow covers both starting states.
 
 <a id="queue-worker"></a>
 
@@ -108,13 +85,7 @@ In production, configure one cron or hosting-panel scheduled task to run Laravel
 
 ### Find the installation error and logs
 
-Start with the browser installer's **Download log** report. It records the environment, preflight checks, selected plan, progress lines, and safe remediation text.
-
-The step-by-step browser installer also writes `storage/logs/capell-install-<install-id>.log`. Find recent install logs with:
-
-```bash
-find storage/logs -name 'capell-install-*.log' -type f -print
-```
+Start with the `php artisan capell:install` output. A failed step is named, with the command that resumes the install. Rerun with `-v` for the detailed install log and the full handoff.
 
 Laravel exceptions normally appear in `storage/logs/laravel.log`. Capell frontend diagnostics use `storage/logs/capell.log` when the `capell` Monolog channel is configured. A fatal memory error or web timeout can happen before Laravel writes either file, so also inspect the host's PHP-FPM, Apache, Nginx, or platform error log.
 
@@ -133,7 +104,7 @@ chmod -R u+rwX storage bootstrap/cache
 
 **You should see:** `php artisan about` prints the Laravel environment summary.
 
-### `composer require capell-app/installer` cannot find the package
+### `composer require capell-app/capell` cannot find the package
 
 **Why:** Composer cannot resolve the package from Packagist. The foundation packages are public and need no credentials, so the usual causes are a stale Composer cache, a custom `repositories` entry shadowing Packagist, or a PHP platform requirement the application does not meet.
 
@@ -141,17 +112,17 @@ chmod -R u+rwX storage bootstrap/cache
 
 ```bash
 composer config repositories
-composer show capell-app/installer --available
+composer show capell-app/capell --available
 ```
 
-Confirm the package name is spelled `capell-app/installer`, that no custom repository entry overrides Packagist, and that the application meets the [install requirements](../getting-started/install.md#requirements). Then run:
+Confirm the package name is spelled `capell-app/capell`, that no custom repository entry overrides Packagist, and that the application meets the [install requirements](../getting-started/install.md#requirements). Then run:
 
 ```bash
 composer clear-cache
-composer require capell-app/installer
+composer require capell-app/capell
 ```
 
-**You should see:** Composer resolves `capell-app/installer` and its `capell-app/core` dependency. The admin and frontend packages are added later by `php artisan capell:install`.
+**You should see:** Composer resolves `capell-app/capell`, which brings Core, Admin, Frontend and Marketplace.
 
 ## Admin access
 
@@ -159,16 +130,17 @@ composer require capell-app/installer
 
 **Why:** The user exists, but Filament access or Capell roles were not assigned.
 
-**Before you run anything:** decide whether this person should be a global administrator. `capell:install --user=<email>` looks the account up by its email address (an unknown address stops with `User not found`) and assigns the global `super_admin` role, which grants access to every site and every setting. Use it for the person who owns the installation. Do not use it to fix a 403 for an invited editor or a site-scoped role: that would silently promote them. For an editor, check the role and site assignment their invitation gave them in **Users** and **Roles**, and correct that instead.
+**Before you run anything:** decide whether this person should be a global administrator. `shield:super-admin` assigns the global `super_admin` role, which grants access to every site and every setting. Use it for the person who owns the installation. Do not use it to fix a 403 for an invited editor or a site-scoped role: that would silently promote them. For an editor, check the role and site assignment their invitation gave them in **Users** and **Roles**, and correct that instead. Do not rerun `capell:install` on an installed site to fix access: it offers to delete everything and install again.
 
 **Run (installation owner only):**
 
 ```bash
-php artisan capell:install --user=you@example.com
+php artisan tinker --execute='echo config("auth.providers.users.model")::query()->where("email", "you@example.com")->value("id"), PHP_EOL;'
+php artisan shield:super-admin --user=<id>
 php artisan optimize:clear
 ```
 
-Replace `you@example.com` with the owner's email address. `optimize:clear` is safe here because no install is in progress.
+Replace `you@example.com` with the owner's email address and `<id>` with the ID the first command prints. `optimize:clear` is safe here because no install is in progress.
 
 **You should see:** The user can open `/admin` and reach the dashboard.
 
@@ -297,13 +269,7 @@ php artisan optimize:clear
 
 **Why:** A Capell command asked for interactive input while running in CI, Docker, or `--no-interaction`.
 
-**Fix:** Pass every prompted decision as a flag. `--user` can select an account that already exists, found by its email address. It grants that account the global administrator role, and it does not create the account or set its login credentials:
-
-```bash
-php artisan capell:install --no-interaction --url=https://example.com --user=admin@example.com
-```
-
-For a fresh app with no users yet, supply the complete first-user and install decisions:
+**Fix:** Pass every prompted decision as a flag. `--admin-email` names the administrator: an account that already exists with that address is used as it is and granted the global administrator role, and otherwise a new account is created with a generated password and the install ends with a one-time sign-in link:
 
 ```bash
 php artisan capell:install \
@@ -311,97 +277,14 @@ php artisan capell:install \
   --url=https://example.com \
   --packages=all \
   --theme=default \
-  --name="Admin User" \
-  --email=admin@example.com \
-  --password="change-this-password" \
-  --clear-cache \
-  --install-welcome-route
+  --admin-email=admin@example.com
 ```
 
 **You should see:** The command either completes or prints the next missing option explicitly.
 
-### Browser installer reports `Preflight checks failed.`
+### Installing developer tooling fails while cloning a Capell GitHub repository
 
-**Why:** The `/install` browser flow runs `InstallerPreflight` before install steps. Blocking failures usually mean the web PHP runtime cannot do something the CLI can: load a required extension, run subprocesses, write to `storage` or `bootstrap/cache`, connect to the database, store cache state, or resolve selected Composer packages.
-
-**Check the installer report first.** It includes the failed check key and remediation text. Then compare the configured binaries:
-
-```bash
-php artisan config:show capell-installer.php_binary
-php artisan config:show capell-installer.composer_binary
-php artisan config:show cache.default
-php artisan config:show queue.default
-```
-
-If optional packages were selected, run the Composer checks from the same app:
-
-```bash
-composer show capell-app/filamentors --available
-composer config repositories
-```
-
-**Fix:** Set `CAPELL_SETUP_PHP_BINARY` to CLI PHP, set `CAPELL_SETUP_COMPOSER_BINARY` when Composer is not on the web user's path, fix permissions, or repair Composer repository/auth access. For a fresh app using database cache before migrations exist, temporarily use file cache or create the cache table before retrying.
-
-**You should see:** The preflight status changes from `fail` to `pass` or `warning`, and the browser installer can advance to install steps.
-
-### Browser installer progress says the install session expired
-
-**Why:** The browser installer stores progress under cache keys named `capell.install.{installId}.*` and protects concurrent installs with `capell.install.lock`. If cache is cleared, a volatile cache store restarts, or the install takes longer than the lock TTL, the progress route no longer has enough state to continue.
-
-**Check without changing anything:**
-
-```bash
-php artisan config:show cache.default
-php artisan config:show session.driver
-```
-
-Do not run `php artisan optimize:clear` or `php artisan cache:clear` while diagnosing this. Both flush the default cache store, which is where the installer keeps its progress, so they erase the state you are trying to inspect and turn an interrupted install into a lost one. If `cache.default` is `array`, the progress never survives between requests; use `file`, `database` or `redis`.
-
-If this happened after a long queued install, check that a worker is running:
-
-```bash
-php artisan queue:work
-```
-
-**Fix:** Open the browser installer again. Starting a new run cancels the stale one, so you do not need to clear the lock by hand. For repeat failures, use a persistent cache store, avoid clearing cache mid-install, and keep the queue worker alive.
-
-**You should see:** A new install ID and fresh progress page.
-
-### `/install` says Capell is already installed
-
-**Why:** `EnsureNotInstalled` treats Capell as installed when the Admin package is installed, the `sites` table exists, and at least one site row exists. This protects real sites from exposing setup forms.
-
-**Check:**
-
-```bash
-php artisan route:list --name=capell-installer
-php artisan tinker
-```
-
-In Tinker:
-
-```php
-Capell\Installer\Support\InstallerInstallationState::capellIsInstalled();
-```
-
-**Fix:** Use the admin panel for a normal installed app. For a controlled local reinstall only, set:
-
-```env
-APP_DEBUG=true
-CAPELL_SETUP_ALLOW_REINSTALL=true
-```
-
-Then clear cached config:
-
-```bash
-php artisan config:clear
-```
-
-**You should see:** `/install` opens the setup form again only in that controlled environment.
-
-### `capell:install --developer-tooling` fails while cloning a Capell GitHub repository
-
-**Why:** The installer reached Composer, but Composer cannot access one of the configured Capell repositories. This is separate from installer option validation. It usually means the app is configured with private `vcs` repositories but the current machine does not have valid GitHub credentials, or local path repositories were removed from `composer.json`.
+**Why:** Composer cannot access one of the configured Capell repositories while it requires `capell-app/agent-bridge`. It usually means the app is configured with private `vcs` repositories but the current machine does not have valid GitHub credentials, or local path repositories were removed from `composer.json`.
 
 **Check:**
 
@@ -414,15 +297,11 @@ composer show capell-app/agent-bridge --available
 For local Capell development, prefer path repositories for locally checked-out packages. For production or CI installs from VCS, make sure Composer auth can access the private repositories before running:
 
 ```bash
-php artisan capell:install \
-  --no-interaction \
-  --url=https://example.com \
-  --user=admin@example.com \
-  --packages=all \
-  --developer-tooling
+composer require --dev laravel/boost capell-app/agent-bridge
+php artisan boost:install
 ```
 
-**You should see:** Composer installs `capell-app/agent-bridge` and then the installer continues to package setup.
+**You should see:** Composer installs `capell-app/agent-bridge`, then Boost writes its guidelines and skills.
 
 ## Marketplace
 
@@ -650,4 +529,4 @@ Use this shape:
 
 **Why:** Installer theme metadata stores Vite source entry paths. Those entries must resolve through the build manifest; treating them as public files requests the unbuilt source path even after `npm run build` succeeds.
 
-**Fix:** Use the release containing the theme metadata Vite resolver fix, install the frontend dependencies, and run `npm run build`. Verify that the homepage stylesheet URLs point into `/build/assets/` and return HTTP 200. Public theme assets under `vendor/` remain ordinary public files. The installer-only release smoke test checks linked local stylesheets as well as page responses.
+**Fix:** Use the release containing the theme metadata Vite resolver fix, install the frontend dependencies, and run `npm run build`. Verify that the homepage stylesheet URLs point into `/build/assets/` and return HTTP 200. Public theme assets under `vendor/` remain ordinary public files. The public release smoke test checks linked local stylesheets as well as page responses.

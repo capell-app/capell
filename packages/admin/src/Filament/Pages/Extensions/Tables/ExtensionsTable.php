@@ -63,10 +63,6 @@ class ExtensionsTable implements TableConfigurator
             ))
             ->defaultSortOptionLabel(__('capell-admin::filter.sort_latest_activity'))
             ->recordClasses('capell-extension-row-record')
-            ->contentGrid([
-                'md' => 2,
-                'xl' => 3,
-            ])
             ->columns(resolve(AdminZoneRegistry::class)->resolve(
                 AdminZone::ExtensionsDashboardTableColumns,
                 AdminZoneContextData::extensionsTable($livewire, AdminZone::ExtensionsDashboardTableColumns),
@@ -85,12 +81,6 @@ class ExtensionsTable implements TableConfigurator
             ->emptyStateHeading(fn (ExtensionTableDataSource $livewire): string => self::activeTab($livewire) === 'updates'
                 ? __('capell-admin::generic.extensions_up_to_date_heading')
                 : __('capell-admin::generic.no_extensions_available_heading'))
-            ->emptyStateDescription(fn (ExtensionTableDataSource $livewire): string => self::activeTab($livewire) === 'updates'
-                ? __('capell-admin::generic.extensions_up_to_date_description')
-                : __('capell-admin::generic.no_extensions_available_description'))
-            ->emptyStateIcon(fn (ExtensionTableDataSource $livewire): Heroicon => self::activeTab($livewire) === 'updates'
-                ? Heroicon::OutlinedCheckCircle
-                : Heroicon::OutlinedPuzzlePiece)
             ->emptyStateActions(resolve(ExtensionsPageActionRegistry::class)->tableActions(resolve(ExtensionsPage::class)))
             ->selectable(false)
             ->columnManager(false)

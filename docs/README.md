@@ -63,14 +63,13 @@ Published URLs are durable. Capell creates redirect Page URLs when a published p
 
 ## Host Packages
 
-The host repo owns these five packages. Optional add-on behaviour belongs to the package that provides it.
+The host repo owns these four packages. Optional add-on behaviour belongs to the package that provides it.
 
 | Package     | Composer name            | Package documentation                                            |
 | ----------- | ------------------------ | ---------------------------------------------------------------- |
 | Core        | `capell-app/core`        | [Core overview](../packages/core/docs/overview.md)               |
 | Admin       | `capell-app/admin`       | [Admin overview](../packages/admin/docs/overview.md)             |
 | Frontend    | `capell-app/frontend`    | [Frontend overview](../packages/frontend/docs/overview.md)       |
-| Installer   | `capell-app/installer`   | [Installer overview](../packages/installer/docs/overview.md)     |
 | Marketplace | `capell-app/marketplace` | [Marketplace overview](../packages/marketplace/docs/overview.md) |
 
 Use [Packages and extensions](packages/catalog.md) for add-on boundaries and authoring entry points.

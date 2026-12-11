@@ -28,7 +28,6 @@ function capellModelClasses(): array
         'admin' => 'Capell\\Admin\\Models\\',
         'marketplace' => 'Capell\\Marketplace\\Models\\',
         'frontend' => 'Capell\\Frontend\\Models\\',
-        'installer' => 'Capell\\Installer\\Models\\',
     ];
 
     $classes = [];

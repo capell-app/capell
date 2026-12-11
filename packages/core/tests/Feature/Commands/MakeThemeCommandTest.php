@@ -10,6 +10,7 @@ use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\BundledFoundationCatalogue;
 use Capell\Core\Testing\ExtensionTestHarness;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
+use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Capell\Tests\Support\OwnedApplicationPaths;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Blade;
@@ -32,6 +33,7 @@ it('creates a project-local theme package scaffold', function (): void {
 
     artisanCommand('capell:make-theme', [
         'theme' => 'equidynamics',
+        '--scaffold-only' => true,
         '--package' => 'app/equidynamics-theme',
         '--name' => 'Ben\'s "Launch" Theme',
         '--path' => $packagesDirectory,
@@ -98,9 +100,41 @@ it('creates a project-local theme package scaffold', function (): void {
     ExtensionTestHarness::forPath($themeDirectory)
         ->assertManifestValid()
         ->assertThemeManifest('equidynamics')
-        ->assertThemeUsesSafeAssetUrls();
+        ->assertThemeUsesSafeAssetUrls()
+        ->assertPublicOutputRules();
 
     expect(AuditExtensionContractsAction::run($themeDirectory))->toBe([]);
+});
+
+it('gives a scaffolded theme a test that fails when its layout prints a page id', function (): void {
+    $packagesDirectory = sys_get_temp_dir() . '/capell-make-theme-' . bin2hex(random_bytes(6));
+    mkdir($packagesDirectory, 0755, true);
+
+    artisanCommand('capell:make-theme', [
+        'theme' => 'leaky',
+        '--package' => 'app/leaky-theme',
+        '--path' => $packagesDirectory,
+        '--local' => true,
+        '--scaffold-only' => true,
+    ])->assertExitCode(Command::SUCCESS);
+
+    $themeDirectory = $packagesDirectory . '/leaky-theme';
+    $layout = $themeDirectory . '/resources/views/page.blade.php';
+    $original = (string) file_get_contents($layout);
+
+    expect((string) file_get_contents($themeDirectory . '/tests/Feature/ThemeContractTest.php'))
+        ->toContain('->assertPublicOutputRules();')
+        ->toContain('https://docs.capell.app/core/frontend/public-output-rules/');
+
+    file_put_contents($layout, $original . '<span>{{ $page->id }}</span>' . PHP_EOL);
+
+    expect(fn (): ExtensionTestHarness => ExtensionTestHarness::forPath($themeDirectory)->assertPublicOutputRules())
+        ->toThrow(AssertionError::class, 'record-details: resources/views/page.blade.php prints a record key: {{ $page->id }}');
+
+    file_put_contents($layout, $original);
+
+    ExtensionTestHarness::forPath($themeDirectory)->assertPublicOutputRules();
+    $this->addToAssertionCount(1);
 });
 
 it('supports the colon-namespaced theme generator alias', function (): void {
@@ -109,6 +143,7 @@ it('supports the colon-namespaced theme generator alias', function (): void {
 
     artisanCommand('capell:make:theme', [
         'theme' => 'alias-theme',
+        '--scaffold-only' => true,
         '--path' => $packagesDirectory,
     ])->assertExitCode(Command::SUCCESS);
 
@@ -121,6 +156,7 @@ it('rejects unsafe parent theme keys', function (): void {
 
     artisanCommand('capell:make-theme', [
         'theme' => 'equidynamics',
+        '--scaffold-only' => true,
         '--path' => $packagesDirectory,
         '--extends' => 'Default Theme',
     ])
@@ -135,10 +171,12 @@ it('rejects unsafe theme keys and target paths', function (array $arguments, str
 })->with([
     'bad theme key' => [[
         'theme' => 'EquiDynamics',
+        '--scaffold-only' => true,
         '--path' => sys_get_temp_dir(),
     ], 'lowercase letters'],
     'bad path' => [[
         'theme' => 'equidynamics',
+        '--scaffold-only' => true,
         '--path' => '../outside',
     ], 'Missing or unsafe path'],
 ]);
@@ -154,7 +192,7 @@ function themeScaffoldReadme(array $arguments, ?string $projectRoot = null): str
     app()->setBasePath($projectRoot);
 
     try {
-        artisanCommand('capell:make-theme', $arguments)->assertExitCode(Command::SUCCESS);
+        artisanCommand('capell:make-theme', [...$arguments, '--scaffold-only' => true])->assertExitCode(Command::SUCCESS);
     } finally {
         app()->setBasePath($originalBase);
         chdir($originalDirectory);
@@ -222,6 +260,7 @@ it('builds a scaffolded theme on the package that declares the default-theme rol
 
     artisanCommand('capell:make-theme', [
         'theme' => 'rolebased',
+        '--scaffold-only' => true,
         '--package' => 'app/rolebased-theme',
         '--path' => $packagesDirectory,
         '--local' => true,
@@ -246,6 +285,7 @@ it('builds a scaffolded theme on the bundled foundation default theme when no ca
 
     artisanCommand('capell:make-theme', [
         'theme' => 'offline',
+        '--scaffold-only' => true,
         '--package' => 'app/offline-theme',
         '--path' => $packagesDirectory,
         '--local' => true,
@@ -262,6 +302,7 @@ it('prints the commands that take a new theme from files to a usable theme', fun
 
     artisanCommand('capell:make:theme', [
         'theme' => 'equidynamics',
+        '--scaffold-only' => true,
         '--path' => $workbench,
         '--local' => true,
     ])
@@ -269,7 +310,7 @@ it('prints the commands that take a new theme from files to a usable theme', fun
         ->expectsOutputToContain('composer config repositories.equidynamics-theme path ' . $workbench . '/equidynamics-theme')
         ->expectsOutputToContain('composer require app/equidynamics-theme:@dev')
         ->expectsOutputToContain('php artisan capell:theme:doctor equidynamics --path=' . $workbench . '/equidynamics-theme')
-        ->expectsOutputToContain('php artisan capell:install --theme=equidynamics')
+        ->expectsOutputToContain('php artisan capell:extension-install app/equidynamics-theme')
         ->assertExitCode(Command::SUCCESS);
 });
 
@@ -289,10 +330,10 @@ it("lists a package theme's steps so it is installed before its stylesheet is ge
     // generated or a doctor run before the install cannot see it.
     $workbench = sys_get_temp_dir() . '/capell-make-theme-order-' . bin2hex(random_bytes(6));
     mkdir($workbench, 0755, true);
-    Artisan::call('capell:make:theme', ['theme' => 'equidynamics', '--path' => $workbench]);
+    Artisan::call('capell:make:theme', ['theme' => 'equidynamics', '--path' => $workbench, '--scaffold-only' => true]);
     $printed = Artisan::output();
     $readme = (string) file_get_contents($workbench . '/equidynamics-theme/README.md');
-    $order = ['capell:package-cache:clear', 'capell:install --theme=equidynamics', 'capell:frontend-tailwind-assets', 'capell:theme:doctor equidynamics'];
+    $order = ['capell:package-cache:clear', 'capell:extension-install app/equidynamics-theme', 'capell:frontend-tailwind-assets', 'capell:theme:doctor equidynamics'];
 
     foreach (['printed steps' => $printed, 'README' => $readme] as $source => $text) {
         $positions = themeStepPositions($text, $order);
@@ -305,4 +346,48 @@ it("lists a package theme's steps so it is installed before its stylesheet is ge
 
     expect($printed)->toContain('composer require app/equidynamics-theme:@dev')
         ->and($readme)->toContain('"app/equidynamics-theme": "@dev"');
+});
+
+it('sets the new theme up in one command: adds it, installs it, builds its styles and checks it', function (): void {
+    $workbench = sys_get_temp_dir() . '/capell-make-theme-setup-' . bin2hex(random_bytes(6));
+    mkdir($workbench, 0755, true);
+    $directory = $workbench . '/launch-theme';
+    $processes = FakeProcessFactory::bind();
+
+    artisanCommand('capell:make:theme', ['theme' => 'launch', '--path' => $workbench])
+        ->expectsOutputToContain('Launch is installed and is the live theme of the default site.')
+        ->expectsOutputToContain('Edit the templates in ' . $directory . '/resources/views')
+        ->assertExitCode(Command::SUCCESS);
+
+    $commands = array_map(
+        static fn (array $argv): string => implode(' ', $argv[0] === 'composer' ? $argv : array_slice($argv, (int) array_search('artisan', $argv, true) + 1)),
+        $processes->commands(),
+    );
+
+    expect($commands)->toBe([
+        'composer config repositories.launch-theme path ' . $directory . ' --no-interaction',
+        'composer require app/launch-theme:@dev --no-interaction',
+        'capell:package-cache:clear --no-interaction',
+        'capell:extension-install app/launch-theme --no-interaction',
+        'capell:theme:activate launch --default-site --default --no-interaction',
+        'capell:frontend-tailwind-assets --no-interaction',
+        'capell:frontend-after-install --apply --no-interaction',
+        'capell:theme:doctor launch --path=' . $directory . ' --no-interaction',
+    ]);
+});
+
+it('stops at the first failed setup step and lists the steps still to run', function (): void {
+    $workbench = sys_get_temp_dir() . '/capell-make-theme-setup-fail-' . bin2hex(random_bytes(6));
+    mkdir($workbench, 0755, true);
+    $processes = FakeProcessFactory::bind();
+    $processes->push(exitCode: 0);
+    $processes->push(exitCode: 1, output: 'Could not find package app/launch-theme.');
+
+    artisanCommand('capell:make:theme', ['theme' => 'launch', '--path' => $workbench])
+        ->expectsOutputToContain('this step failed: composer require app/launch-theme:@dev')
+        ->expectsOutputToContain('php artisan capell:extension-install app/launch-theme')
+        ->doesntExpectOutputToContain('is installed and is the live theme')
+        ->assertExitCode(Command::FAILURE);
+
+    expect($processes->commands())->toHaveCount(2);
 });

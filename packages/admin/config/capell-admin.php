@@ -72,7 +72,7 @@ return [
      * quickly and stops working when the person's password changes. Anyone who
      * uses two-factor authentication must still sign in with their password and
      * code. `enabled` turns links off entirely, including the
-     * capell:admin-login-link command. `email_requests` adds "Email me a sign-in
+     * capell:user command. `email_requests` adds "Email me a sign-in
      * link" to the login page. It is off by default: a site turns it on when it
      * wants people to sign in from their inbox. The command works either way.
      */

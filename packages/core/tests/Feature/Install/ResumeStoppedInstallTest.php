@@ -14,10 +14,10 @@ use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\OwnedApplicationPaths;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
-use Symfony\Component\Console\Input\ArrayInput;
-use Symfony\Component\Console\Output\BufferedOutput;
 
 require_once dirname(__DIR__, 5) . '/tests/Support/InstallFilesystemLock.php';
 
@@ -63,6 +63,10 @@ function artisanOptionsFromCommand(string $command): array
 }
 
 beforeEach(function (): void {
+    // The install always builds the frontend when one is installed; this stands in for the build.
+    $kernel = resolve(Kernel::class);
+    new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
+        ->add(new ClosureCommand('capell:frontend-after-install {--apply}', fn (): int => 0));
     // The install command inspects the application's own files (for example the Filament panel
     // provider), so run against a private tree: the shared Testbench skeleton is written to by
     // other install tests in parallel workers.
@@ -96,10 +100,8 @@ it('lets the doctor resume a stopped install with the options the first run used
         '--no-interaction' => true,
         '--url' => 'https://resume.example.test',
         '--site-name' => 'Resume Site',
-        '--no-seed-default-data' => true,
-        '--no-frontend-build' => true,
         '--packages' => 'capell-app/core',
-        '--user' => $author->email,
+        '--admin-email' => $author->email,
     ];
 
     // 1. The install stops for real at the cache-clearing step.
@@ -130,61 +132,38 @@ it('lets the doctor resume a stopped install with the options the first run used
         ->and(CapellExtension::query()->where('composer_name', 'capell-app/core')->value('status'))->toBe(ExtensionStatusEnum::Enabled)
         ->and($inputs->count())->toBeGreaterThan(0)
         ->and($inputs[0]['siteUrl'])->toBe('https://resume.example.test')
-        ->and($inputs[0]['siteName'])->toBe('Resume Site')
-        ->and($inputs[0]['seedDefaultData'])->toBeFalse();
+        ->and($inputs[0]['siteName'])->toBe('Resume Site');
 });
 
-it('records the parsed password omission for stopped installs', function (string $command, bool $hasPassword): void {
+it('resumes a stopped install for a new administrator without any password in the command', function (): void {
+    // Admin is already installed here, so the new administrator can be sent a sign-in link.
+    $kernel = resolve(Kernel::class);
+    new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel)
+        ->add(new ClosureCommand('capell:user {email}', fn (): int => 0));
     CapellExtension::query()->where('composer_name', 'capell-app/core')->delete();
     CapellCore::clearExtensionCache();
     InstallRunState::clearStoppedStep();
     bindResumeScenarioExecutor(new ArrayObject);
-    $firstRun = [
-        '--no-interaction' => true,
-        '--url' => 'https://resume.example.test',
-        '--site-name' => 'Resume Site',
-        '--no-seed-default-data' => true,
-        '--no-frontend-build' => true,
-        '--packages' => 'capell-app/core',
-        '--name' => 'Resume Admin',
-        '--email' => 'resume-admin@example.test',
-    ];
-    if (! $hasPassword) {
-        unset($firstRun['--name'], $firstRun['--email']);
-        $firstRun['--user'] = User::factory()->createOne()->email;
-    }
 
     ClearCachesAction::mock()->shouldReceive('handle')->andThrow(new RuntimeException('Cache store is unreachable.'));
 
-    $options = [...$firstRun, ...($hasPassword ? ['--password' => 'Sup3r-secret-pw'] : [])];
-    if ($command === 'capell:install') {
-        $exit = Artisan::call($command, $options);
-        $output = Artisan::output();
-    } else {
-        $buffer = new BufferedOutput;
-        $input = new ArrayInput(['command' => $command, ...$options]);
-        $input->setInteractive(false);
-        $exit = Artisan::handle($input, $buffer);
-        $output = $buffer->fetch();
-    }
+    $exit = Artisan::call('capell:install', [
+        '--no-interaction' => true,
+        '--url' => 'https://resume.example.test',
+        '--site-name' => 'Resume Site',
+        '--packages' => 'capell-app/core',
+        '--admin-email' => 'resume-admin@example.test',
+    ]);
+    $output = Artisan::output();
 
     $check = resolve(InstallLifecycleCheck::class)->check();
 
     expect($exit)->not->toBe(0)
-        ->and(InstallRunState::stoppedStep()?->passwordOmitted)->toBe($hasPassword)
-        ->and(str_contains((string) $check->remediation, '--password=<value>'))->toBe($hasPassword)
-        ->and(str_contains($output, '--password=<value>'))->toBe($hasPassword)
-        ->and(str_contains((string) $check->remediation, 'never saved'))->toBe($hasPassword)
-        ->and($output)->not->toContain('Sup3r-secret-pw')
-        ->and((string) $check->remediation)->not->toContain('Sup3r-secret-pw')
-        ->and(json_encode($check->evidence))->not->toContain('Sup3r-secret-pw')
-        ->and(json_encode(InstallRunState::stoppedStep()?->toArray()))->not->toContain('Sup3r-secret-pw');
-})->with([
-    'Artisan call with password' => ['capell:install', true],
-    'Artisan call without password' => ['capell:install', false],
-    'abbreviated command with password' => ['capell:inst', true],
-    'abbreviated command without password' => ['capell:inst', false],
-]);
+        ->and(InstallRunState::stoppedStep()?->passwordOmitted)->toBeFalse()
+        ->and((string) $check->remediation)->toContain('--admin-email=resume-admin@example.test')
+        ->and((string) $check->remediation)->not->toContain('--password')
+        ->and($output)->not->toContain('--password');
+});
 
 it('is not affected by a panel provider another test left in the shared skeleton', function (): void {
     // A unique name never collides with the fixtures other tests write (the preflight globs *PanelProvider.php).
@@ -207,10 +186,8 @@ it('is not affected by a panel provider another test left in the shared skeleton
             '--no-interaction' => true,
             '--url' => 'https://resume.example.test',
             '--site-name' => 'Resume Site',
-            '--no-seed-default-data' => true,
-            '--no-frontend-build' => true,
             '--packages' => 'capell-app/core',
-            '--user' => User::factory()->createOne()->email,
+            '--admin-email' => User::factory()->createOne()->email,
         ]);
 
         expect($exit)->not->toBe(0)

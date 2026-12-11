@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Actions\Page;
 use Capell\Admin\Actions\Pages\QuickCreatePageAction;
 use Capell\Admin\Actions\Pages\ResolvePageCreationSiteAction;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
+use Capell\Admin\Contracts\Extenders\NewPageFormExtender;
 use Capell\Admin\Data\Pages\QuickCreatePageData;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -26,6 +27,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Enums\Width;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component as LivewireComponent;
 use Override;
@@ -33,7 +35,8 @@ use Override;
 /**
  * New page: the person gives a title and picks a page type, the page is saved as a draft and the
  * editor opens. Site and language are asked only when there is a choice; where the page sits and
- * everything else is set in the editor. Used by the pages list and the dashboard.
+ * everything else is set in the editor. Installed packages may add optional choices, such as a
+ * ready-made layout or a menu, through NewPageFormExtender. Used by the pages list and the dashboard.
  */
 final class NewPageAction extends Action
 {
@@ -145,15 +148,37 @@ final class NewPageAction extends Action
 
         // The title doubles as the address; both can be changed in the editor, which opens straight
         // after, and the page stays a draft until it is published there.
-        return QuickCreatePageAction::run(new QuickCreatePageData(
-            title: (string) $data['name'],
-            slug: null,
-            siteId: (int) $data['site_id'],
-            languageId: (int) $data['language_id'],
-            blueprintId: $blueprintId,
-            parentId: null,
-            publish: false,
-        ), $this->getPageResource());
+        return DB::transaction(function () use ($data, $blueprintId): Page {
+            $page = QuickCreatePageAction::run(new QuickCreatePageData(
+                title: (string) $data['name'],
+                slug: null,
+                siteId: (int) $data['site_id'],
+                languageId: (int) $data['language_id'],
+                blueprintId: $blueprintId,
+                parentId: null,
+                publish: false,
+            ), $this->getPageResource());
+
+            foreach ($this->extenders() as $extender) {
+                $extender->created($page, $data);
+            }
+
+            return $page;
+        });
+    }
+
+    /** @return list<NewPageFormExtender> */
+    private function extenders(): array
+    {
+        $extenders = [];
+
+        foreach (app()->tagged(NewPageFormExtender::TAG) as $extender) {
+            if ($extender instanceof NewPageFormExtender) {
+                $extenders[] = $extender;
+            }
+        }
+
+        return $extenders;
     }
 
     /** @return array<string, mixed> */
@@ -208,6 +233,7 @@ final class NewPageAction extends Action
                 ->required()
                 ->visible(fn (Get $get): bool => ($sites->firstWhere('id', $get('site_id'))?->languages->count() ?? 0) > 1)
                 ->dehydratedWhenHidden(),
+            ...collect($this->extenders())->flatMap(fn (NewPageFormExtender $extender): array => $extender->fields())->all(),
         ];
     }
 

@@ -38,7 +38,7 @@ class SetSitePermissionScope
 
     public function handle(Request $request, Closure $next): Response
     {
-        // Filament runs persistent middleware before the installer redirect, and an
+        // Filament runs persistent middleware before the install check, and an
         // uninstalled site has no site or permission tables to scope against.
         if (! $this->installState->installed()) {
             return $next($request);

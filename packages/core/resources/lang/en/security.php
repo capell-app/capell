@@ -74,13 +74,6 @@ return [
             'action' => 'Enable secure and HTTP-only cookies after configuring HTTPS.',
         ],
     ],
-    'installer' => [
-        'still_enabled' => [
-            'title' => 'The installer is still enabled',
-            'summary' => 'Installation controls may remain accessible after setup.',
-            'action' => 'Disable or remove the installer after confirming setup is complete.',
-        ],
-    ],
     'extension' => [
         'security_advisory' => [
             'title' => 'A package has a security advisory',

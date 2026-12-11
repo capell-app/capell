@@ -134,28 +134,15 @@ parameters:
           path: ../packages/frontend/*
           reportUnmatched: false
 
-        # Installer patching code relies on parser/runtime checks that static analysis over-narrows.
+        # The install patches rely on parser/runtime checks that static analysis over-narrows.
         - identifier: argument.type
-          path: ../packages/installer/*
-          reportUnmatched: false
-        - identifier: catch.neverThrown
-          path: ../packages/installer/*
-          reportUnmatched: false
-        - identifier: instanceof.alwaysTrue
-          path: ../packages/installer/*
-          reportUnmatched: false
-        - identifier: function.impossibleType
-          path: ../packages/installer/*
-          reportUnmatched: false
+          path: ../packages/core/src/Support/Install/Patches/UserModelPatch.php
         - identifier: identical.alwaysFalse
-          path: ../packages/installer/*
-          reportUnmatched: false
-        - identifier: missingType.iterableValue
-          path: ../packages/installer/*
-          reportUnmatched: false
-        - identifier: missingType.generics
-          path: ../packages/installer/*
-          reportUnmatched: false
+          path: ../packages/core/src/Support/Install/Patches/UserModelPatch.php
+        - identifier: instanceof.alwaysTrue
+          path: ../packages/core/src/Support/Install/Patches/UserModelPatch.php
+        - identifier: catch.neverThrown
+          path: ../packages/core/src/Support/Install/Patches/RuntimeRoleBootstrapPatch.php
 
         # Marketplace still has over-narrowed model/DTO checks outside the core generics pass.
         - identifier: nullsafe.neverNull

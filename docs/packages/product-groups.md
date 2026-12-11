@@ -4,7 +4,7 @@ Capell packages are grouped by customer-facing value, not by internal implementa
 
 ## Free Foundation
 
-The free Capell CMS starts with Core, Admin, Frontend, Installer and Marketplace. The table shows free Capell packages that cover common CMS needs. Each catalogue listing shows its current product group and tier.
+The free Capell CMS starts with Core, Admin, Frontend and Marketplace. The table shows free Capell packages that cover common CMS needs. Each catalogue listing shows its current product group and tier.
 
 | Package            | Composer name                   | Why it is free                                                                                                        |
 | ------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |

@@ -5,12 +5,8 @@ These patterns create upgrade, security, performance, or support problems in Cap
 
 ## Public Output
 
-| Do not                                                                                                     | Why                                                                    | Use instead                                                                    |
-| ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Render authoring controls in public Blade                                                                  | Cached/static HTML would expose editor internals to anonymous visitors | Frontend authoring beacon after authenticated admin response.                  |
-| Include model IDs, field paths, permissions, selectors, package names, or signed admin URLs in public HTML | Leaks admin structure and breaks public cache safety                   | Pass only public render data to views.                                         |
-| Query models or lazy-load relationships in public Blade                                                    | Hidden N+1s and unsafe fallback state                                  | Hydrate data in Actions, controllers, Livewire, composers, or view components. |
-| Let render hooks output diagnostics or admin state                                                         | Hooks run inside public pages                                          | Keep hooks public-only and test anonymous output.                              |
+Public views must not print editing controls, record IDs, permissions or signed admin URLs, run queries, or output diagnostics.
+See [Public output rules](../frontend/public-output-rules.md) for an example of each and the checks that catch them.
 
 ## Package Architecture
 

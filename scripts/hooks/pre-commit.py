@@ -19,7 +19,7 @@ class HookFailure(RuntimeError):
 # Refresh this fingerprint when reviewing a change to the repository hook set.
 # Unknown configurations keep the conservative all-dependencies behaviour.
 KNOWN_HOOK_CONFIG_SHA256 = '4a2884b48252ba73822186b1b94ab3bdf95cc6918de0f110df478d345263ccf5'
-KNOWN_HOOK_IMPLEMENTATION_SHA256 = 'cf5cf59d5d998b35dc0cd341a9eabb621b17d0207e363c553b00e4651b08135c'
+KNOWN_HOOK_IMPLEMENTATION_SHA256 = '81190739dca27c4c00f0887f2c42cdb7e0e204e0ea4e5de768ba600e04280c0d'
 HOOK_IMPLEMENTATIONS = (
     'scripts/guards/index-integrity.sh', 'scripts/guards/pre-commit-analysis.sh',
     'scripts/guards/pre-push-analysis.sh', 'scripts/check-debugging.py',

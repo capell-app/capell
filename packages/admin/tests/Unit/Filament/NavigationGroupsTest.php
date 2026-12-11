@@ -78,9 +78,8 @@ it('builds the administrator sidebar with the dashboard first and the fixed grou
     $expectedOrder = array_map(fn (NavigationGroupEnum $case): string => $case->getLabel(), [...NavigationGroupEnum::sidebar(), NavigationGroupEnum::Developer]);
 
     expect($labels[0])->toBeNull()
-        // Installer pages only appear before Capell is installed, which the test app reports.
         ->and(collect($groups->first()?->getItems())->map(fn (NavigationItem $item): string => $item->getKey())
-            ->reject(fn (string $key): bool => str_starts_with($key, 'Capell\\Installer\\'))->values()->all())->toBe([CapellDashboard::class])
+            ->values()->all())->toBe([CapellDashboard::class])
         ->and(array_values(array_intersect($expectedOrder, $labels)))->toBe(array_values(array_filter($labels)))
         ->and(collect($groups->firstWhere(fn (NavigationGroup $group): bool => $group->getLabel() === 'Website')?->getItems())
             ->map(fn (NavigationItem $item): string => $item->getKey())->take(2)->all())

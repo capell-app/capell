@@ -10,7 +10,6 @@ on:
         type: choice
         options:
           - all
-          - installer
           - demo
           - marketplace
       required:
@@ -18,11 +17,6 @@ on:
         required: true
         default: true
         type: boolean
-      installer_url:
-        description: 'Installer URL for installer smoke'
-        required: false
-        default: 'http://capell-ruby.test/install'
-        type: string
       demo_url:
         description: 'Public demo URL for frontend smoke'
         required: false
@@ -55,8 +49,6 @@ jobs:
     # Playwright has no Chromium for ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04
     env:
-      CAPELL_INSTALLER_URL: ${{ inputs.installer_url }}
-      CAPELL_INSTALLER_SMOKE_REQUIRED: ${{ inputs.required && 'true' || 'false' }}
       CAPELL_SMOKE_URL: ${{ inputs.demo_url }}
       CAPELL_SMOKE_BACKEND_URL: ${{ inputs.demo_backend_url }}
       CAPELL_SMOKE_REQUIRED: ${{ inputs.required && 'true' || 'false' }}
@@ -80,13 +72,6 @@ jobs:
 
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
-
-      - name: Run offline installer module contract
-        run: npm run test:installer-modules
-
-      - name: Run live installer smoke
-        if: inputs.target == 'all' || inputs.target == 'installer'
-        run: npm run test:installer-live
 
       - name: Run frontend demo smoke
         if: inputs.target == 'all' || inputs.target == 'demo'

@@ -129,7 +129,6 @@ use Capell\Frontend\Support\State\FrontendState;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
 use Capell\Frontend\Support\View\ThemeChainResolver;
 use Capell\Frontend\Support\View\ThemeViewRegistrar;
-use Capell\Installer\Support\InstallGuide\PatchRegistry;
 use Capell\Marketplace\Support\ProcessMarketplaceComposerRunner;
 use Capell\Marketplace\Support\ProcessMarketplaceComposerScriptRunner;
 use InvalidArgumentException;
@@ -266,8 +265,7 @@ final class SingletonLifetimeInventory
             ReservedFrontendRequest::class => self::boot('The predicate reads boot-lifetime reserved path and domain registries.'),
             ThemeChainResolver::class => self::boot('Theme-chain inputs are package and theme boot metadata.'),
 
-            // Installer/Marketplace boot process state.
-            PatchRegistry::class => self::boot('Installer patches are registered during provider boot.'),
+            // Marketplace boot process state.
             ProcessMarketplaceComposerRunner::class => self::stateless('The runner retains only readonly collaborators; its one mutable field is the suffix list inside Symfony ExecutableFinder, which Capell never sets.'),
             ProcessMarketplaceComposerScriptRunner::class => self::stateless('The script runner retains only readonly collaborators; its one mutable field is the suffix list inside Symfony ExecutableFinder, which Capell never sets.'),
 

@@ -64,7 +64,7 @@ it('smokes both consumer shapes with bounded requests and locked builds', functi
         $fixture->files->copy('tests/fixtures/container-quickstart/' . $file);
     }
 
-    foreach (['admin', 'core', 'frontend', 'installer', 'marketplace'] as $package) {
+    foreach (['admin', 'core', 'frontend', 'marketplace'] as $package) {
         $fixture->files->write('packages/' . $package . '/composer.json', '{}');
     }
 
@@ -106,7 +106,7 @@ it('smokes both consumer shapes with bounded requests and locked builds', functi
         $commands = array_column($fixture->calls('docker'), 'arguments');
         $installs = array_values(array_filter($commands, static fn (array $arguments): bool => in_array('capell:install', $arguments, true)));
         expect($installs)->toHaveCount(2);
-        expect($installs[1])->toContain('--production', '--user', 'root');
+        expect($installs[1])->toContain('--user', 'root', '--no-interaction', '--admin-email=owner@example.test');
         $lockBuilds = array_values(array_filter($commands, static fn (array $arguments): bool => in_array('--package-lock-only', $arguments, true)));
         expect($lockBuilds)->toHaveCount(1);
         $manifestChecks = array_values(array_filter($commands, static fn (array $arguments): bool => in_array('bootstrap/cache/capell-package-manifests.php', $arguments, true)));
@@ -136,11 +136,10 @@ it('keeps the SQLite and production-shaped compose fixtures operationally distin
         ->and($production['services']['scheduler']['command'])->toContain('schedule:work');
 });
 
-it('describes --user as existing-author selection rather than login credentials', function (): void {
+it('describes --admin-email as using an existing account as it is', function (): void {
     $installGuide = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/getting-started/install.md');
 
     expect($installGuide)
-        ->toContain('`--user=` selects an existing account as the default content author')
-        ->toContain("does not set or change that account's login credentials")
-        ->not->toContain('credentials for the user you passed to `--user=`');
+        ->toContain('An existing account with that address is used as it is')
+        ->not->toContain('`--user=`');
 });

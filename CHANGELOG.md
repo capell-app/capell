@@ -7,6 +7,12 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Settings has a search box that finds any setting by its label or help text, on every tab and package settings screen, and each tab can end with a collapsed **Advanced** section for options few sites change.
+- Eleven settings with only one sensible value are gone, and the upgrade deletes their stored values. Three of them change what an upgraded site does if it had switched them off:
+    - **Act as owner** on the Users list now shows to anyone with the `impersonate_users` permission (and super admins). Turning off `enable_support_actions_user_bridge` used to hide it for everyone.
+    - Capell's own 404 page is always served, and the site's error page is created on its first 404 when `capell-frontend.system_pages.auto_create_missing` is on (the default). Turning off `custom_error_page_enabled` used to show Laravel's 404 page instead.
+    - Capell's maintenance page is always served, including for `artisan down`. While `custom_maintenance_page_enabled` was off, Capell's site and global maintenance switches did nothing; the upgrade switches off any that were left on, and logs which, so those sites stay online.
+- `Capell\Admin\Actions\Bridges\ShouldLoadAdminBridgeAction` is removed with the admin user bridge settings it read. A user resource bridge now decides only in `supports()`.
 - Editors no longer see Dashboard tools. It now needs `View:DashboardToolsPage`, which the upgrade gives to the admin role; grant it to any custom role that should keep the page.
 - Menus now start at Site admin. On an embedded install the Editor and Publisher templates lose Menus on upgrade; give it back with the Site admin template. On a standalone install new editor roles no longer get Menus; grant `ViewAny:Navigation` and `View:Navigation` to a role that needs it.
 - The Users list shows one **More actions** menu on every row (it was missing on rows where nothing applied, and "Act as owner" moved the edit button), and the same menu is now on each person's own page. It adds **Email a sign-in link**, **Copy a sign-in link** and **Force a password reset**, and people who have signed in before are now emailed whenever their password changes.

@@ -7,7 +7,6 @@ namespace Capell\Frontend\Http\Middleware;
 use Capell\Core\Support\Locale\HtmlLanguageAttribute;
 use Capell\Core\Support\Security\LockdownStore;
 use Capell\Frontend\Actions\UpgradeMaintenanceManifestRoutingAction;
-use Capell\Frontend\Contracts\FrontendSettingsReaderInterface;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Static\StaticPageDomainMatcher;
@@ -52,10 +51,6 @@ final class ServeStaticMaintenancePage extends PreventRequestsDuringMaintenance
                 // the database, renderer or manifest publication is unavailable.
                 return $this->lockdownFallbackResponse();
             }
-        }
-
-        if (! $lockdownActive && ! $this->customMaintenancePagesEnabled()) {
-            return $laravelMaintenanceActive ? parent::handle($request, $next) : $next($request);
         }
 
         if ($laravelMaintenanceActive) {
@@ -252,14 +247,5 @@ final class ServeStaticMaintenancePage extends PreventRequestsDuringMaintenance
         }
 
         return '/' . trim($path, '/');
-    }
-
-    private function customMaintenancePagesEnabled(): bool
-    {
-        try {
-            return resolve(FrontendSettingsReaderInterface::class)->settings()->custom_maintenance_page_enabled;
-        } catch (Throwable) {
-            return true;
-        }
     }
 }

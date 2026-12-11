@@ -33,7 +33,9 @@ use Filament\Actions\RestoreBulkAction;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -142,6 +144,19 @@ class BlueprintsTable implements TableConfigurator
                     ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
                         ? $query->where(TableName::resolve('blueprints') . '.type', $data['value'])
                         : $query),
+                // Types that come with Capell or a package were not made by anyone here, so they
+                // stay behind this filter and the list opens on the types people added.
+                TernaryFilter::make('built_in')
+                    ->label(__('capell-admin::table.built_in_types'))
+                    ->placeholder(__('capell-admin::table.built_in_types_all'))
+                    ->trueLabel(__('capell-admin::table.built_in_types_only'))
+                    ->falseLabel(__('capell-admin::table.built_in_types_hidden'))
+                    ->default(false)
+                    ->queries(
+                        true: fn (Builder $query): Builder => $query->whereNull(TableName::resolve('blueprints') . '.created_by'),
+                        false: fn (Builder $query): Builder => $query->whereNotNull(TableName::resolve('blueprints') . '.created_by'),
+                        blank: fn (Builder $query): Builder => $query,
+                    ),
                 TrashedFilter::make(),
             ])
             ->toolbarActions([
@@ -158,9 +173,10 @@ class BlueprintsTable implements TableConfigurator
                 RestoreBulkAction::make()
                     ->authorizeIndividualRecords('restore'),
             ])
-            ->emptyStateHeading(__('capell-admin::generic.no_blueprints'))
-            ->emptyStateDescription(__('capell-admin::generic.no_blueprints_description'))
-            ->emptyStateIcon('heroicon-o-squares-2x2');
+            // One sentence, as every empty list has; with built-in types hidden it says where they are.
+            ->emptyStateHeading(fn (HasTable $livewire): string => self::hidesBuiltInTypes($livewire)
+                ? __('capell-admin::generic.no_added_blueprints')
+                : __('capell-admin::generic.no_blueprints'));
     }
 
     /** @param array<string, mixed> $data */
@@ -288,5 +304,12 @@ class BlueprintsTable implements TableConfigurator
     protected static function applyAdminJsonSearch(Builder $query, string $column, string $search): void
     {
         $query->whereLike($column, sprintf('%%%s%%', $search));
+    }
+
+    private static function hidesBuiltInTypes(HasTable $livewire): bool
+    {
+        $value = $livewire->getTableFilterState('built_in')['value'] ?? null;
+
+        return in_array($value, [false, '0', 0], true);
     }
 }

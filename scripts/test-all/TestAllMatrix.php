@@ -51,7 +51,6 @@ final class TestAllMatrix
                 ['package' => 'Core', 'group' => 'core'],
                 ['package' => 'Admin', 'group' => 'admin'],
                 ['package' => 'Frontend', 'group' => 'frontend'],
-                ['package' => 'Installer', 'group' => 'installer'],
                 ['package' => 'Marketplace', 'group' => 'marketplace', 'max_processes' => '1'],
             ] as $package) {
                 $slug = strtolower($package['package']);
@@ -142,7 +141,6 @@ final class TestAllMatrix
                 ['package' => 'Core', 'group' => 'core'],
                 ['package' => 'Admin', 'group' => 'admin'],
                 ['package' => 'Frontend', 'group' => 'frontend'],
-                ['package' => 'Installer', 'group' => 'installer'],
                 ['package' => 'Marketplace', 'group' => 'marketplace'],
             ] as $package) {
                 $slug = strtolower($package['package']);

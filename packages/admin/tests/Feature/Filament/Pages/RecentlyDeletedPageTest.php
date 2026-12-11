@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\CanRestorePageCascadeAction;
 use Capell\Admin\Actions\ListRecentlyDeletedRecordsAction;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Policies\MediaPolicy;
 use Capell\Admin\Policies\PagePolicy;
 use Capell\Core\Actions\CollectPageRestoreCascadeIdsAction;
@@ -833,3 +835,103 @@ it('rereads persisted ownership after listing before restoring or permanently de
     expect($record->fresh()->trashed())->toBeTrue()
         ->and(ListRecentlyDeletedRecordsAction::run('media', '', 1)->total())->toBe(0);
 })->with(['restoreRecord', 'forceDeleteRecord']);
+
+it('lists a deleted layout and restores it with its containers', function (): void {
+    $containers = [['key' => 'main', 'name' => 'Main', 'widgets' => []]];
+    $layout = Layout::factory()->createOne(['name' => 'Retired landing layout', 'containers' => $containers]);
+
+    $layout->delete();
+
+    Livewire::test(RecentlyDeletedPage::class)
+        ->assertSuccessful()
+        ->assertSee('Retired landing layout')
+        ->call('restoreRecord', 'layout', $layout->getKey())
+        ->assertNotified(__('capell-admin::message.recently_deleted_restored'));
+
+    $restored = $layout->fresh();
+
+    expect($restored)->toBeInstanceOf(Layout::class)
+        ->and($restored->trashed())->toBeFalse()
+        ->and($restored->containers)->toBe($containers);
+});
+
+it('hides deleted layouts from someone who cannot see layouts', function (): void {
+    $layout = Layout::factory()->createOne(['name' => 'Hidden retired layout']);
+    $layout->delete();
+
+    foreach (['ViewAny:Page', 'View:Page', 'Restore:Page', 'View:RecentlyDeletedPage'] as $name) {
+        Permission::findOrCreate($name, 'web');
+    }
+
+    $role = Role::findOrCreate('page_restorer', 'web');
+    $role->syncPermissions(['ViewAny:Page', 'View:Page', 'Restore:Page', 'View:RecentlyDeletedPage']);
+
+    test()->actingAs(test()->createUserWithRole('page_restorer'));
+
+    Livewire::test(RecentlyDeletedPage::class)
+        ->assertSuccessful()
+        ->assertDontSee('Hidden retired layout');
+
+    expect(fn () => (new RecentlyDeletedPage)->restoreRecord('layout', $layout->getKey()))
+        ->toThrow(AuthorizationException::class)
+        ->and($layout->fresh()->trashed())->toBeTrue();
+});
+
+it('shows the Recently deleted sidebar link only to people who can restore', function (): void {
+    foreach (['ViewAny:Page', 'View:Page', 'Restore:Page', 'View:RecentlyDeletedPage'] as $name) {
+        Permission::findOrCreate($name, 'web');
+    }
+
+    Role::findOrCreate('restorer', 'web')->syncPermissions(['ViewAny:Page', 'View:Page', 'Restore:Page', 'View:RecentlyDeletedPage']);
+    Role::findOrCreate('reader', 'web')->syncPermissions(['ViewAny:Page', 'View:Page']);
+
+    // The panel-user role only lets them into the admin; the content roles decide the rest.
+    $panelUser = Role::findOrCreate(Utils::getPanelUserRoleName(), 'web')->name;
+
+    test()->actingAs(test()->createUserWithRole(['restorer', $panelUser]))
+        ->get(PageResource::getUrl('index'))
+        ->assertOk()
+        ->assertSee('fi-sidebar-footer-recently-deleted', escape: false);
+
+    test()->actingAs(test()->createUserWithRole(['reader', $panelUser]))
+        ->get(PageResource::getUrl('index'))
+        ->assertOk()
+        ->assertDontSee('fi-sidebar-footer-recently-deleted', escape: false);
+});
+
+it('offers permanent deletion only to someone who may permanently delete the record', function (bool $canForceDelete): void {
+    // Catches: "Delete permanently" shown beside every deleted record, to people the server then refuses.
+    $page = Page::factory()->createOne(['name' => 'Retired page']);
+    $page->delete();
+
+    test()->actingAsUser();
+    $actor = test()->authenticatedUser();
+    $actor->assignedSiteIds = collect([$page->site_id]);
+
+    $permissions = ['ViewAny:Page', 'View:Page', 'Restore:Page', 'View:RecentlyDeletedPage', ...($canForceDelete ? ['ForceDelete:Page'] : [])];
+    foreach ($permissions as $name) {
+        Permission::findOrCreate($name, 'web');
+    }
+
+    $actor->givePermissionTo($permissions);
+
+    $component = Livewire::test(RecentlyDeletedPage::class)
+        ->assertSuccessful()
+        ->assertSee('Retired page')
+        ->assertSee(__('capell-admin::button.restore'));
+
+    if ($canForceDelete) {
+        $component->assertSee(__('capell-admin::button.delete_permanently'))
+            ->call('forceDeleteRecord', 'page', $page->getKey());
+
+        expect(Page::withTrashed()->find($page->getKey()))->toBeNull();
+
+        return;
+    }
+
+    $component->assertDontSee(__('capell-admin::button.delete_permanently'));
+
+    expect(fn () => (new RecentlyDeletedPage)->forceDeleteRecord('page', (int) $page->getKey()))
+        ->toThrow(AuthorizationException::class)
+        ->and($page->fresh()?->trashed())->toBeTrue();
+})->with(['without permanent delete' => false, 'with permanent delete' => true]);

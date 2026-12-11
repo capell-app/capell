@@ -22,7 +22,6 @@ use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Schemas\Components\Component as SchemaComponent;
 use Filament\Schemas\Schema;
-use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\Filter;
@@ -187,9 +186,7 @@ it('builds extension filter indicators and product group options from table stat
             'Analytics' => 'Analytics',
         ])
         ->and($tagOptionsMethod->invoke(null, new ExtensionTableBehaviorLivewireWithoutGroups))->toBe([])
-        ->and($table->getEmptyStateHeading())->toBe(__('capell-admin::generic.no_extensions_available_heading'))
-        ->and($table->getEmptyStateDescription())->toBe(__('capell-admin::generic.no_extensions_available_description'))
-        ->and($table->getEmptyStateIcon())->toBe(Heroicon::OutlinedPuzzlePiece);
+        ->and($table->getEmptyStateHeading())->toBe(__('capell-admin::generic.no_extensions_available_heading'));
 });
 
 it('keeps extension install failures on the current table card without refreshing operations', function (): void {

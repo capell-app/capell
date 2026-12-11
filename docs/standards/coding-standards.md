@@ -201,7 +201,6 @@ Project-authored CSS is limited to these established homes:
 - `packages/admin/resources/css/capell-admin.css` for Filament/vendor selectors and admin-wide integration;
 - `packages/frontend/resources/css/base/*.css` for public base tokens, typography, links, interactions, and the default theme;
 - `packages/frontend/resources/css/capell-frontend.css` as the frontend source entry point;
-- `packages/installer/resources/css/installer.css` for the standalone pre-install UI;
 - `packages/frontend/publishes/build/capell-frontend.css` as a generated/published artifact, never a hand-edited source.
 
 Custom CSS is justified for vendor DOM that Capell cannot decorate, pseudo-elements, keyframes, complex selectors, CSS variables/tokens, or generated public assets. A new utility-shaped selector is not an exception. Critical CSS is produced by the frontend resource/optimiser pipeline; do not add hand-authored Blade critical-CSS partials.

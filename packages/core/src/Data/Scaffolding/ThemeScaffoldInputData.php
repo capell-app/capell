@@ -73,25 +73,47 @@ final readonly class ThemeScaffoldInputData
 
     /**
      * The commands that take a freshly scaffolded theme from files on disk to a theme the
-     * site can use, in the order to run them.
+     * site can use, in the order to run them. `capell:make:theme` runs them itself unless
+     * it is given --scaffold-only.
+     *
+     * @return list<array{tool: 'composer'|'artisan', arguments: list<string>}>
+     */
+    public function setupCommands(): array
+    {
+        $directory = $this->packageDirectory();
+
+        return [
+            ['tool' => 'composer', 'arguments' => ['config', 'repositories.' . $this->slug, 'path', $directory]],
+            // A path repository outside a Git checkout has no 1.x branch; Composer versions it as dev-main, which @dev accepts.
+            ['tool' => 'composer', 'arguments' => ['require', $this->packageName . ':@dev']],
+            ['tool' => 'artisan', 'arguments' => ['capell:package-cache:clear']],
+            // capell:install sets up new sites only; an installed site adds a package with capell:extension-install.
+            ['tool' => 'artisan', 'arguments' => ['capell:extension-install', $this->packageName]],
+            // Only the default site switches; the other sites of a multi-site app keep their theme.
+            ['tool' => 'artisan', 'arguments' => ['capell:theme:activate', $this->themeKey, '--default-site', '--default']],
+            // A package theme registers its stylesheet only once it is installed, so the
+            // assets are generated after the install, in a process that sees the install record.
+            ['tool' => 'artisan', 'arguments' => ['capell:frontend-tailwind-assets']],
+            ['tool' => 'artisan', 'arguments' => ['capell:frontend-after-install', '--apply']],
+            ['tool' => 'artisan', 'arguments' => ['capell:theme:doctor', $this->themeKey, '--path=' . $directory]],
+        ];
+    }
+
+    /**
+     * The setup commands as a person would type them.
      *
      * @return array<int, string>
      */
     public function nextSteps(): array
     {
-        $directory = $this->shellArgument($this->packageDirectory());
+        return array_map($this->commandLine(...), $this->setupCommands());
+    }
 
-        return [
-            sprintf('composer config repositories.%s path %s', $this->slug, $directory),
-            // A path repository outside a Git checkout has no 1.x branch; Composer versions it as dev-main, which @dev accepts.
-            sprintf('composer require %s:@dev', $this->packageName),
-            'php artisan capell:package-cache:clear',
-            sprintf('php artisan capell:install --theme=%s', $this->themeKey),
-            // A package theme registers its stylesheet only once it is installed, so the
-            // assets are generated after the install, in a process that sees the install record.
-            'php artisan capell:frontend-tailwind-assets',
-            sprintf('php artisan capell:theme:doctor %s --path=%s', $this->themeKey, $directory),
-        ];
+    /** @param  array{tool: 'composer'|'artisan', arguments: list<string>}  $command */
+    public function commandLine(array $command): string
+    {
+        return ($command['tool'] === 'composer' ? 'composer' : 'php artisan') . ' '
+            . implode(' ', array_map($this->shellArgumentWithOption(...), $command['arguments']));
     }
 
     public function isOutsideProject(): bool
@@ -109,9 +131,20 @@ final readonly class ThemeScaffoldInputData
         return rtrim(str_replace('\\', '/', $path), '/');
     }
 
+    private function shellArgumentWithOption(string $value): string
+    {
+        if (str_starts_with($value, '--') && str_contains($value, '=')) {
+            [$option, $optionValue] = explode('=', $value, 2);
+
+            return $option . '=' . $this->shellArgument($optionValue);
+        }
+
+        return $this->shellArgument($value);
+    }
+
     private function shellArgument(string $value): string
     {
-        return preg_match('/\A[A-Za-z0-9._\/-]+\z/', $value) === 1 ? $value : escapeshellarg($value);
+        return preg_match('/\A[A-Za-z0-9._\/:@-]+\z/', $value) === 1 ? $value : escapeshellarg($value);
     }
 
     private function jsonStringValue(string $value): string

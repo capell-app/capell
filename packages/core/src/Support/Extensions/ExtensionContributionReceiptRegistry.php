@@ -324,7 +324,6 @@ final class ExtensionContributionReceiptRegistry implements BootsExtensionContri
             'Capell\\Core\\' => ['capell-app/core', 'runtime'],
             'Capell\\Admin\\' => ['capell-app/admin', 'admin'],
             'Capell\\Frontend\\' => ['capell-app/frontend', 'frontend'],
-            'Capell\\Installer\\' => ['capell-app/installer', 'install'],
             'Capell\\Marketplace\\' => ['capell-app/marketplace', 'admin'],
         ] as $namespace => [$package, $bucket]) {
             if (str_starts_with($sourceClass, $namespace)) {

@@ -125,7 +125,7 @@ Declare the bootstrap provider **here only**, and leave the `capell.json` provid
 
 Listing the same class in both places defeats the gating you want: Laravel's package discovery boots a composer-declared provider unconditionally, while the manifest buckets are gated on the extension being enabled. A provider named in both runs even when the extension is disabled.
 
-Installer and Marketplace do declare buckets, and both name a class that also appears in their `extra.laravel.providers`. They are deliberate exceptions: the installer must be reachable before anything is enabled, and both packages are part of the platform rather than optional extensions. Do not copy that shape into a new package.
+Marketplace does declare buckets, and names a class that also appears in its `extra.laravel.providers`. It is a deliberate exception: it is part of the platform rather than an optional extension. Do not copy that shape into a new package.
 
 Use the manifest buckets only for _additional_ providers that must be gated — an install-only provider in `install`, or a second admin provider in `admin`. The bucket a provider sits in controls whether it loads at all; it does not filter by request context, so an `admin` provider still loads on frontend requests once the package is enabled. Keep admin-only work out of constructors and guard it inside the provider.
 
@@ -295,7 +295,7 @@ Capell\Core\Contracts\PackageLifecycleAction.
 
 So a `commands`-only package installs from the CLI but fails in the admin Marketplace flow. That is the single most common reason a package works locally and cannot be installed by a site owner.
 
-The five Foundation packages still ship `commands` because they predate the Action contract and are only ever installed by the CLI installer. Do not copy that pattern into a new package.
+The Foundation packages still ship `commands` because they predate the Action contract and are only ever installed by the CLI installer. Do not copy that pattern into a new package.
 
 A class-string that does not resolve fails the lifecycle loudly rather than being skipped:
 

@@ -9,8 +9,6 @@ use Symfony\Component\Process\Process;
 beforeEach(function (): void {
     config()->set('capell.process.php_binary');
     config()->set('capell.process.composer_binary');
-    config()->set('capell-installer.php_binary');
-    config()->set('capell-installer.composer_binary');
     putenv(RuntimeBinaryResolver::PHP_ENVIRONMENT_KEY);
     putenv(RuntimeBinaryResolver::COMPOSER_ENVIRONMENT_KEY);
 });
@@ -69,39 +67,20 @@ function runtimeBinaryResolverFinderReturningNothing(): ExecutableFinder
 
 it('prefers the capell process config over every other tier', function (): void {
     $configuredPhp = runtimeBinaryResolverFixture('php');
-    $legacyPhp = runtimeBinaryResolverFixture('php');
+    $environmentPhp = runtimeBinaryResolverFixture('php');
 
     config()->set('capell.process.php_binary', $configuredPhp);
-    config()->set('capell-installer.php_binary', $legacyPhp);
-    putenv(RuntimeBinaryResolver::PHP_ENVIRONMENT_KEY . '=' . $legacyPhp);
+    putenv(RuntimeBinaryResolver::PHP_ENVIRONMENT_KEY . '=' . $environmentPhp);
 
     expect(new RuntimeBinaryResolver()->php())->toBe([$configuredPhp]);
 });
 
 it('falls back to the environment variable when no capell process config is set', function (): void {
     $environmentPhp = runtimeBinaryResolverFixture('php');
-    $legacyPhp = runtimeBinaryResolverFixture('php');
 
     putenv(RuntimeBinaryResolver::PHP_ENVIRONMENT_KEY . '=' . $environmentPhp);
-    config()->set('capell-installer.php_binary', $legacyPhp);
 
     expect(new RuntimeBinaryResolver()->php())->toBe([$environmentPhp]);
-});
-
-it('still honours the legacy installer php binary key', function (): void {
-    $legacyPhp = runtimeBinaryResolverFixture('php');
-
-    config()->set('capell-installer.php_binary', $legacyPhp);
-
-    expect(new RuntimeBinaryResolver()->php())->toBe([$legacyPhp]);
-});
-
-it('still honours the legacy installer composer binary key', function (): void {
-    $legacyComposer = runtimeBinaryResolverFixture('composer');
-
-    config()->set('capell-installer.composer_binary', $legacyComposer);
-
-    expect(new RuntimeBinaryResolver()->composer())->toBe([$legacyComposer]);
 });
 
 it('falls back to PHP_BINARY when nothing is configured and no php is on PATH', function (): void {
@@ -180,16 +159,6 @@ it('names a configured php binary that points at php-fpm', function (): void {
 
     expect(new RuntimeBinaryResolver()->misconfiguredPhpBinary())
         ->toBe(['binary' => $phpFpm, 'reason' => RuntimeBinaryResolver::REASON_NOT_CLI]);
-});
-
-it('reports no misconfiguration when the legacy installer keys resolve', function (): void {
-    config()->set('capell-installer.php_binary', runtimeBinaryResolverFixture('php'));
-    config()->set('capell-installer.composer_binary', runtimeBinaryResolverFixture('composer'));
-
-    $resolver = new RuntimeBinaryResolver;
-
-    expect($resolver->misconfiguredPhpBinary())->toBeNull()
-        ->and($resolver->misconfiguredComposerBinary())->toBeNull();
 });
 
 it('falls back past a configured path that does not exist, and says so', function (): void {

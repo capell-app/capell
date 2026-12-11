@@ -25,7 +25,7 @@ class BuildSecurityPostureInventoryAction
     use AsObject;
 
     /** Prefixes Core owns in the inventory; contributors must use their own. */
-    private const array CORE_PREFIXES = ['app', 'session', 'installer', 'installation', 'queue', 'cache', 'capell'];
+    private const array CORE_PREFIXES = ['app', 'session', 'installation', 'queue', 'cache', 'capell'];
 
     public function handle(): SecurityPostureInventoryData
     {
@@ -66,7 +66,6 @@ class BuildSecurityPostureInventoryAction
             'session.secure_cookie' => config('session.secure') === true,
             'session.http_only' => config('session.http_only') === true,
             'session.same_site' => (string) config('session.same_site', ''),
-            'installer.enabled' => config('capell-installer.enabled') === null ? null : config('capell-installer.enabled') === true,
             'installation.complete' => ResolveCapellInstallationStateAction::run() === CapellInstallationState::Installed,
             'queue.default' => (string) config('queue.default', ''),
             'cache.default' => (string) config('cache.default', ''),

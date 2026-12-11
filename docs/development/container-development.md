@@ -152,15 +152,15 @@ services:
       - .:/var/www/html
 ```
 
-Choose and export the published host port so Compose, the installer and the
+Choose and export the published host port so Compose, `capell:install` and the
 verification commands use the same value. Then create the database file, build
-the PHP 8.4 image, and require the public Installer package:
+the PHP 8.4 image, and require Capell Core:
 
 ```bash
 export CAPELL_HTTP_PORT=8000
 touch database/database.sqlite
 docker compose -f compose.sqlite.yaml build app
-docker compose -f compose.sqlite.yaml run --rm app composer require capell-app/installer
+docker compose -f compose.sqlite.yaml run --rm app composer require capell-app/capell
 ```
 
 Fresh Laravel application archives do not include `package-lock.json`. Generate it once with the same containerised Node toolchain and commit it with the application; the production target deliberately uses `npm ci` and fails when the lockfile is absent:
@@ -169,23 +169,18 @@ Fresh Laravel application archives do not include `package-lock.json`. Generate 
 docker compose -f compose.sqlite.yaml run --rm app npm install --package-lock-only --no-audit --no-fund
 ```
 
-Run the same complete, non-interactive first-user flow used by release smoke. `--fresh=force` deletes the selected database, so use this only for the disposable SQLite application:
+Run the same complete, non-interactive first-user flow used by release smoke. `--force` deletes every table in the selected database, so use this only for the disposable SQLite application. `--url` also writes `APP_URL`, and the run ends with a one-time sign-in link for the administrator account. Run `db:seed` afterwards only if your application has seeders of its own:
 
 ```bash
 docker compose -f compose.sqlite.yaml run --rm app php artisan capell:install \
-  --fresh=force \
+  --force \
   --demo \
   --packages=all \
   --theme=default \
-  --seed \
   --url="http://localhost:${CAPELL_HTTP_PORT:-8000}" \
-  --update-app-url \
-  --name="Capell owner" \
-  --email=owner@example.test \
-  --password='replace-this-local-password' \
-  --clear-cache \
-  --install-welcome-route \
+  --admin-email=owner@example.test \
   --no-interaction
+docker compose -f compose.sqlite.yaml run --rm app php artisan db:seed --force
 ```
 
 `--packages=all` installs every catalogue-visible Capell package. To install only some, pass their names instead, for example `--packages=capell-app/admin,capell-app/frontend`.
@@ -200,7 +195,7 @@ curl --fail --location --show-error "http://localhost:${CAPELL_HTTP_PORT:-8000}/
 ```
 
 Open `http://localhost:8000/admin/login` (or the host port selected with
-`CAPELL_HTTP_PORT`) and sign in with `owner@example.test` and the password supplied through `--password`. The `--name`, `--email`, and `--password` options create this first account together.
+`CAPELL_HTTP_PORT`) with the one-time sign-in link the install printed for `owner@example.test`. For a new link, run `docker compose -f compose.sqlite.yaml exec -T app php artisan capell:user owner@example.test`.
 
 ## Production-shaped topology
 
@@ -334,22 +329,16 @@ volumes:
   mysql-data:
 ```
 
-Run the guided installer once in a writable checkout before building this image, review its changes, and commit the application-owned files it creates. The image then contains that reviewed source and its locked dependencies. On the first deployment, run migrations and the unattended install as one release task against the production database. Supply `CAPELL_ADMIN_PASSWORD` from the release runner's secret store; the shell guard below fails before installation if it is absent. `CAPELL_RELEASE_ROOT_MODE=immutable` makes any unprepared source mutation fail instead of disappearing with the one-off container:
+Run the guided installer once in a writable checkout before building this image, review its changes, and commit the application-owned files it creates. The image then contains that reviewed source and its locked dependencies. On the first deployment, run migrations and the unattended install as one release task against the production database. With `APP_ENV=production` the install runs unattended. `--admin-email` creates the administrator with a generated password, and the run ends with a one-time sign-in link; run `php artisan capell:user owner@example.com` later for a fresh one. `CAPELL_RELEASE_ROOT_MODE=immutable` makes any unprepared source mutation fail instead of disappearing with the one-off container:
 
 ```bash
-: "${CAPELL_ADMIN_PASSWORD:?Set CAPELL_ADMIN_PASSWORD in the release runner secret store}"
 docker compose --env-file .env.production -f compose.production.yaml build app web
 docker compose --env-file .env.production -f compose.production.yaml run --rm app php artisan migrate --force
 docker compose --env-file .env.production -f compose.production.yaml run --rm --user root app php artisan capell:install \
-  --production \
   --packages=all \
   --theme=default \
   --url=https://cms.example.com \
-  --name="Capell owner" \
-  --email=owner@example.com \
-  --password="${CAPELL_ADMIN_PASSWORD}" \
-  --clear-cache \
-  --install-welcome-route \
+  --admin-email=owner@example.com \
   --no-interaction
 docker compose --env-file .env.production -f compose.production.yaml run --rm app php artisan capell:doctor
 docker compose --env-file .env.production -f compose.production.yaml up -d app web worker scheduler
@@ -363,9 +352,9 @@ On later deployments, replace `capell:install` with the normal migration and `ca
 
 The example publishes Nginx only on loopback port `8080`; the external proxy should be the only public listener. Scale `app` and `worker` independently. Run one scheduler process, not one per web replica.
 
-## Existing users and `--user`
+## The administrator account
 
-`--user=<email>` looks up an existing account by email address, makes it the default author for generated content and grants it the global administrator role. It does not create an account, set a password, or provide login credentials. A fresh database therefore needs `--name`, `--email`, and `--password` together. Use `--user` only when the account already exists in the selected database.
+`--admin-email=<email>` names the first administrator. When an account with that address exists, the install uses it as it is: it becomes the default author for generated content and gets the global administrator role, and its password is not changed. Otherwise the install creates the account with a generated password and prints a one-time sign-in link. `--force` deletes every account first, so the account is created again.
 
 ## Filesystem and lifecycle checks
 

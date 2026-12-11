@@ -4,7 +4,7 @@ This page is the short command map for the host packages in this repository.
 
 `php artisan list capell` shows the everyday commands:
 
-- set up and maintain: `capell:install`, `capell:upgrade`, `capell:doctor`, `capell:backup:create`, `capell:admin-login-link`, `capell:package-cache:clear`;
+- set up and maintain: `capell:install`, `capell:upgrade`, `capell:doctor`, `capell:backup:create`, `capell:user`, `capell:package-cache:clear`;
 - extend and style: `capell:extension-install`, `capell:extension-uninstall`, `capell:make:extension`, `capell:make:page-type`, `capell:make:theme`, `capell:theme:activate`, `capell:frontend-after-install`.
 
 The host packages' other commands are hidden from the list but run by name, and `php artisan help <command>` still describes them. Optional add-on packages decide what their own commands show.
@@ -68,7 +68,6 @@ These are development helpers. Do not run them against production data.
 | ---------------------------------------- | --------------------------------------------------------------------- |
 | `capell:admin-install`                   | Install admin package requirements and optionally integrate a panel   |
 | `capell:admin-setup`                     | Create initial admin data and wire Capell into a Filament panel       |
-| `capell:admin-upgrade`                   | Run admin package upgrade work                                        |
 | `capell:admin-upgrade-summary-email`     | Send the configured upgrade summary notification                      |
 | `capell:admin-clear-cache`               | Clear Capell admin cache and package cache                            |
 | `capell:admin-cache-widgets`             | Cache discoverable admin widgets                                      |

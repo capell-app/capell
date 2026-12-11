@@ -57,10 +57,9 @@ it('creates a video file link from a pasted path with its own file type, name an
         ->and($media->name)->toBe('Capell Visual Overview');
 
     Livewire::test(EditMedia::class, ['record' => $media->getRouteKey()])
-        ->assertSee(__('capell-admin::media.external_video_heading'))
         ->assertSee(__('capell-admin::media.external_video_url'))
         ->assertSee(__('capell-admin::media.external_video_url_helper'))
-        ->assertSchemaStateSet(['mime_type' => 'Video file link', 'file_name' => 'capell-visual-overview.mp4'])
+        ->assertSee('Video file link · capell-visual-overview.mp4')
         ->assertDontSee('video/youtube');
 });
 
@@ -88,7 +87,7 @@ it('labels YouTube items as YouTube videos and shows their id instead of a fake 
     $video = CreateExternalVideoMediaAction::run($site, 'Product tour', expectPresent(ExternalVideoUrl::parse('https://youtu.be/FgalLC99jzY')));
 
     Livewire::test(EditMedia::class, ['record' => $video->getRouteKey()])
-        ->assertSchemaStateSet(['mime_type' => 'YouTube video', 'file_name' => 'FgalLC99jzY']);
+        ->assertSee('YouTube video · FgalLC99jzY');
 });
 
 it('shows a dash with a reason for linked videos of unknown size and the real size of a public file link', function (): void {

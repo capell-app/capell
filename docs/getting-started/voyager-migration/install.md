@@ -19,13 +19,12 @@ root on disposable data using released Admin, Frontend and Installer v1.0.76,
 Laravel 13 and PHP 8.4. Both the source and receiving application used MariaDB
 10.11.19. Installation subsequently passed with the unreleased ownership and package-table naming fixes. Rollback is **not yet verified**.
 
-First add the three packages to the application's Composer requirements at the
-compatible release you have selected. The rehearsal used `^1.0.76`. With that
-manifest change in place, the following command installed the dependencies
-successfully (exit 0):
+First add `capell-app/admin` and `capell-app/frontend` to the application's Composer
+requirements at the compatible release you have selected. The rehearsal used
+`^1.0.76`. With that manifest change in place, install the dependencies:
 
 ```sh
-composer update capell-app/admin capell-app/frontend capell-app/installer --with-all-dependencies --no-scripts --prefer-dist --no-interaction --no-progress
+composer update capell-app/admin capell-app/frontend --with-all-dependencies --no-scripts --prefer-dist --no-interaction --no-progress
 ```
 
 Review the lockfile before committing it. Additional dependencies are expected;
@@ -33,7 +32,7 @@ check changes to existing packages separately. If resolution stops at an old VCS
 repository that no required package or application caller uses, remove that
 unused repository entry. Do not change authentication permissions to access an
 unused repository. `--no-scripts` defers application boot hooks; it does not
-complete the installer.
+run `capell:install`.
 
 Publish Capell Admin's configuration before using the new user model on the web:
 
@@ -48,11 +47,13 @@ password hashes; give legacy role relationships a distinct name before adding
 Spatie's `HasRoles` trait. Review the installer's user-model and runtime-bootstrap
 patches against the actual application instead of overwriting custom code.
 
-Preview installation with an existing seeded administrator account. The address
-below belongs to the disposable fixture; use your own seeded account:
+Set `capell.database.table_prefix` to `capell_` in the published `config/capell.php`
+first, so Capell's tables do not collide with Voyager's. Then preview installation
+with an existing seeded administrator account. The address below belongs to the
+disposable fixture; use your own seeded account:
 
 ```sh
-php artisan capell:install --packages=capell-app/admin,capell-app/frontend --table-prefix=capell_ --theme=none --user=fakeadmin@example.test --no-seed-default-data --no-interaction --plan
+php artisan capell:install --packages=capell-app/admin,capell-app/frontend --theme=none --admin-email=fakeadmin@example.test --no-interaction --plan
 ```
 
 The preview exited 0 and printed `Capell Install Plan`, the selected existing
@@ -84,12 +85,12 @@ Continue with the saved table configuration. The rehearsal's downloaded package
 set contained only its approved migration dependencies, so its continuation was:
 
 ```sh
-php artisan capell:install --packages=all --user=fakeadmin@example.test --no-interaction
+php artisan capell:install --packages=all --admin-email=fakeadmin@example.test --no-interaction
 ```
 
 This exited 0 and passed the install health summary: required tables, seed data,
 default theme and layouts, homepage resolution, runtime isolation and admin access.
-Do not use `--fresh` to resume a partial installation. Review the installed package
+Do not use `--force` to resume a partial installation. Review the installed package
 set before using `--packages=all`.
 
 A legacy Mix application needs a Vite configuration and a frontend CSS entry for

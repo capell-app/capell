@@ -4,7 +4,7 @@
 
 **Available. Foundation package.**
 
-Capell Core provides the shared domain layer for the package-based CMS foundation. It owns the records and contracts that Admin, Frontend, Installer, Marketplace, and optional Capell packages build on.
+Capell Core provides the shared domain layer for the package-based CMS foundation. It owns the records and contracts that Admin, Frontend, Marketplace, and optional Capell packages build on.
 
 After install, developers have the models, migrations, settings support, package registry, extension contracts, install actions, upgrade actions, cache helpers, and console tooling needed to run a Capell application. Admin and editor screens are contributed by `capell-app/admin`; Core supplies the records and extension points those screens use.
 

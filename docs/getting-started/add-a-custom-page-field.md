@@ -32,7 +32,7 @@ In **Blueprints**, create a page blueprint named **Case study**, with key `case-
 
 Keep the built-in `page` subject: `case-study` is this blueprint's key, not a new subject type. This walkthrough needs no subject registration. For a separate model, use the [blueprint subject registry](../packages/custom-page-fields.md#a-new-subject-is-more-than-a-field).
 
-The starter kit already includes a case-study configurator and a client field. If you are using it, inspect its [existing implementation](https://github.com/capell-app/starter-kit/blob/main/app/Filament/Configurators/Pages/CaseStudyPageConfigurator.php), then choose one implementation rather than adding a second client input. The walkthrough below uses a namespaced metadata key so the storage contract is explicit. Because the new field is required, adding it to the starter's `case-study` blueprint means its existing case study cannot be saved until you enter a client name. Enter a client name for that page when you test the field.
+The walkthrough below uses a namespaced metadata key so the storage contract is explicit. If the `case-study` blueprint already has pages, the new field is required, so each of them cannot be saved until you enter a client name.
 
 ## 1. Define the editor field
 
@@ -131,13 +131,13 @@ Open **Pages → Field Notes → Case study**. Enter `Field Notes Studio`, save,
 
 The editor and public output are independent. Pass only the client name to Blade, rather than exposing the Page model or the whole metadata object.
 
-If your layout already receives an application-owned display object, extend its existing contributor instead of registering a second one. For example, the starter kit's `StudioRenderDataContributor` can read the namespaced value into its existing client output:
+If your layout already receives an application-owned display object, extend its existing contributor instead of registering a second one. For example, add the namespaced value to its contribution:
 
 ```php
 'client' => data_get($context->page->meta, 'case_study.client_name', ''),
 ```
 
-Its layout already displays `$studio->client`. Keep the contributor's cache declarations aligned with the data it reads. The complete implementation below is for an application that needs a new contribution.
+Keep the contributor's cache declarations aligned with the data it reads. The complete implementation below is for an application that needs a new contribution.
 
 The current Frontend package provides `PublicRenderDataContributor`. This API is marked experimental: check its interface against your installed version when upgrading. [The contract](../../packages/frontend/src/Contracts/PublicRenderDataContributor.php) separates the display value from its cache dependencies.
 

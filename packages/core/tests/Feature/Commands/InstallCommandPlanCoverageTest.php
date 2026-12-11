@@ -8,28 +8,16 @@ use Symfony\Component\Console\Input\InputOption;
 it('prints a non-interactive fresh demo install plan without mutating the application', function (): void {
     artisanCommand('capell:install', [
         '--plan' => true,
-        '--fresh' => 'force',
+        '--force' => true,
         '--demo' => true,
         '--url' => 'https://example.test',
-        '--name' => 'Capell Admin',
-        '--email' => 'admin@example.test',
-        '--password' => 'password',
-        '--no-boost-install' => true,
+        '--admin-email' => 'admin@example.test',
         '--no-interaction' => true,
     ])
         ->expectsOutputToContain('You are about to install Capell with a forced fresh database refresh, demo content and a plan-only preview.')
         ->expectsOutputToContain('Capell Install Plan')
         ->expectsOutputToContain('Run preflight checks')
         ->expectsOutputToContain('Mark Capell core installed')
-        ->assertSuccessful();
-});
-
-it('can explicitly skip all install side effects', function (): void {
-    artisanCommand('capell:install', [
-        '--no-side-effects' => true,
-        '--no-interaction' => true,
-    ])
-        ->expectsOutputToContain('Skipping all side effects (--no-side-effects).')
         ->assertSuccessful();
 });
 
@@ -42,8 +30,9 @@ it('describes every capell:install option in its help so none is a bare flag', f
     expect($undescribed)->toBe([]);
 });
 
-it('says in the --demo help that the demo is one site and more sites or languages are opt-in', function (): void {
+it('says in the --demo help that the demo is one site in the application language', function (): void {
     $description = Artisan::all()['capell:install']->getDefinition()->getOption('demo')->getDescription();
 
-    expect($description)->toContain('one site')->toContain('--sites')->toContain('--languages');
+    expect($description)->toContain('one site')->toContain('application language')
+        ->not->toContain('--sites')->not->toContain('--languages');
 });
