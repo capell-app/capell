@@ -28,6 +28,7 @@ use Capell\Core\Actions\Install\RequireExtraPackagesAction;
 use Capell\Core\Actions\Install\ResolveInstallUserAction;
 use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
 use Capell\Core\Actions\Install\RunMigrationsAction;
+use Capell\Core\Actions\RecordImportedPageVersionsAction;
 use Capell\Core\Contracts\AdminPermissionSynchronizer;
 use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Data\PackageData;
@@ -671,6 +672,12 @@ final class InstallStepExecutor
         );
 
         RecordInstallSuiteAction::run($state->inputData->suiteKey);
+
+        // Pages seeded during install are written before their translations, so no save recorded a version. Give each
+        // one its first version, so Version history is not empty for a page the dashboard lists as changed.
+        Site::query()->each(static function (Site $site): void {
+            RecordImportedPageVersionsAction::run($site);
+        });
 
         Event::dispatch(new CapellInstallationCompleted);
 

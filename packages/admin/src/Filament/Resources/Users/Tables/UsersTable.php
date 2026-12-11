@@ -201,7 +201,6 @@ class UsersTable implements TableConfigurator
                     }),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
-            ->emptyStateDescription(__('capell-admin::generic.no_users_description'))
             ->emptyStateIcon('heroicon-o-users');
     }
 

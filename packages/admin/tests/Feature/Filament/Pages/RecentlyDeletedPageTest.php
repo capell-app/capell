@@ -898,3 +898,40 @@ it('shows the Recently deleted sidebar link only to people who can restore', fun
         ->assertOk()
         ->assertDontSee('fi-sidebar-footer-recently-deleted', escape: false);
 });
+
+it('offers permanent deletion only to someone who may permanently delete the record', function (bool $canForceDelete): void {
+    // Catches: "Delete permanently" shown beside every deleted record, to people the server then refuses.
+    $page = Page::factory()->createOne(['name' => 'Retired page']);
+    $page->delete();
+
+    test()->actingAsUser();
+    $actor = test()->authenticatedUser();
+    $actor->assignedSiteIds = collect([$page->site_id]);
+
+    $permissions = ['ViewAny:Page', 'View:Page', 'Restore:Page', 'View:RecentlyDeletedPage', ...($canForceDelete ? ['ForceDelete:Page'] : [])];
+    foreach ($permissions as $name) {
+        Permission::findOrCreate($name, 'web');
+    }
+
+    $actor->givePermissionTo($permissions);
+
+    $component = Livewire::test(RecentlyDeletedPage::class)
+        ->assertSuccessful()
+        ->assertSee('Retired page')
+        ->assertSee(__('capell-admin::button.restore'));
+
+    if ($canForceDelete) {
+        $component->assertSee(__('capell-admin::button.delete_permanently'))
+            ->call('forceDeleteRecord', 'page', $page->getKey());
+
+        expect(Page::withTrashed()->find($page->getKey()))->toBeNull();
+
+        return;
+    }
+
+    $component->assertDontSee(__('capell-admin::button.delete_permanently'));
+
+    expect(fn () => (new RecentlyDeletedPage)->forceDeleteRecord('page', (int) $page->getKey()))
+        ->toThrow(AuthorizationException::class)
+        ->and($page->fresh()?->trashed())->toBeTrue();
+})->with(['without permanent delete' => false, 'with permanent delete' => true]);

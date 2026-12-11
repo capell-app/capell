@@ -68,6 +68,7 @@ use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Pages\SettingsPage as FilamentSettingsPage;
 use Filament\Panel;
+use Filament\Resources\Pages\ListRecords;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Support\Assets\Css;
@@ -89,6 +90,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View;
 use LaraZeus\SpatieTranslatable\SpatieTranslatablePlugin;
+use Livewire\Livewire;
 use LogicException;
 use Override;
 use ReflectionClass;
@@ -335,6 +337,8 @@ class CapellAdminPlugin implements Plugin
             ->brandName('Capell')
             ->brandLogo(fn (): View => view($logoView))
             ->brandLogoHeight('2.2rem')
+            // List screens are the top of their section, so a trail back to themselves adds nothing.
+            ->breadcrumbs(static fn (): bool => ! (Livewire::current() instanceof ListRecords))
             ->defaultAvatarProvider(InlineSvgAvatarProvider::class)
             ->userMenuItems($this->getUserMenuItems())
             // The header holds the site preview or switcher, the search box, then Tools, before the user menu.
