@@ -10,6 +10,7 @@ use Capell\Core\Support\Install\WelcomeRouteInstaller;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeRunInstallAction;
+use Capell\Tests\Support\OwnedApplicationPaths;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Console\ClosureCommand;
 use Illuminate\Http\Request;
@@ -20,6 +21,12 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 beforeEach(function (): void {
+    // The install rewrites APP_URL in base_path('.env') when --url differs, and a worker's skeleton is shared by every
+    // later test: a leaked demo address made unrelated tests build requests for the wrong host. Run in an owned copy.
+    $this->skeletonEnvFile = base_path('.env');
+    $this->skeletonEnvContents = is_file($this->skeletonEnvFile) ? file_get_contents($this->skeletonEnvFile) : null;
+    $this->workspace = new OwnedApplicationPaths(app());
+
     CapellCore::clearPackages();
     // The install always builds the frontend when one is installed; this stands in for the build.
     $kernel = resolve(Kernel::class);
@@ -62,6 +69,9 @@ afterEach(function (): void {
             rmdir($routesDirectory);
         }
     }
+
+    $this->workspace->restore();
+    expect(is_file($this->skeletonEnvFile) ? file_get_contents($this->skeletonEnvFile) : null)->toBe($this->skeletonEnvContents);
 });
 
 function welcomeRouteTestRoutesPath(): string
