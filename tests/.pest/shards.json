@@ -333,7 +333,6 @@
         "Packages\\admin\\tests\\Integration\\Widgets\\WidgetCachingTest": 2.4952,
         "Packages\\admin\\tests\\Integration\\Widgets\\WidgetOptimizeTest": 1.0241,
         "Packages\\admin\\tests\\Integration\\Widgets\\WidgetRegistrationTest": 4.683,
-        "Packages\\admin\\tests\\Unit\\Actions\\Bridges\\ShouldLoadAdminBridgeActionTest": 2.0667,
         "Packages\\admin\\tests\\Unit\\Actions\\BulkMovePagesActionTest": 17.5515,
         "Packages\\admin\\tests\\Unit\\Actions\\BulkPublishPagesActionTest": 0.2753,
         "Packages\\admin\\tests\\Unit\\Actions\\Dashboard\\BuildCompleteAnalyticsPeriodActionTest": 0.6259,
