@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Data\Metrics\MetricScopeData;
 use Capell\Core\Models\Language;
 use Faker\Factory as FakerFactory;
 use Faker\Generator;
@@ -35,6 +36,17 @@ it('keeps drawing unique codes after the private-use range is used up', function
 
     expect(Language::query()->distinct()->count('code'))->toBe(600)
         ->and(Language::query()->whereRaw('length(code) > 12')->exists())->toBeFalse();
+});
+
+it('only hands out codes a metric scope accepts as canonical language tags', function (): void {
+    // Past the 520 private-use codes the old sequence produced codes such as "x1c", which MetricScopeData rejects.
+    $codes = Language::factory()->count(900)->make()->pluck('code');
+
+    expect($codes->unique())->toHaveCount(900);
+
+    foreach ($codes as $code) {
+        expect(MetricScopeData::siteLanguage('0198f6c0-0000-7000-8000-000000000000', $code, 'UTC')->language)->toBe($code);
+    }
 });
 
 it('never builds a language with a generator of its own, which would defeat unique() and seeding', function (): void {

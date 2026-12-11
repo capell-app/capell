@@ -9,6 +9,7 @@ use Capell\Core\Database\Factories\Concerns\HasMeta;
 use Capell\Core\Database\Factories\Concerns\HasStatus;
 use Capell\Core\Models\Language;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use OverflowException;
 
 /**
  * @extends Factory<Language>
@@ -24,8 +25,9 @@ class LanguageFactory extends Factory
     /**
      * Language codes are unique, and a random generator repeats eventually, so every default
      * language takes the next code from a process-wide sequence. The sequence walks the ISO 639-2
-     * private-use range (qaa to qtz) first, which no real language uses, then continues with
-     * x-prefixed codes. It never repeats within a process, whatever seed the run uses.
+     * private-use range (qaa to qtz) first, which no real language uses, then continues with three
+     * letter codes starting x, y and z. Every code is a canonical lowercase language tag, which
+     * MetricScopeData requires, and never repeats within a process, whatever seed the run uses.
      */
     private static int $codeSequence = 0;
 
@@ -112,7 +114,11 @@ class LanguageFactory extends Factory
             return 'q' . chr(ord('a') + intdiv($index, 26)) . chr(ord('a') + $index % 26);
         }
 
-        return 'x' . base_convert((string) $index, 10, 36);
+        $index -= 26 * 20;
+
+        throw_if($index >= 3 * 26 * 26, OverflowException::class, 'The language factory has used every available code.');
+
+        return chr(ord('x') + intdiv($index, 26 * 26)) . chr(ord('a') + intdiv($index % (26 * 26), 26)) . chr(ord('a') + $index % 26);
     }
 
     /** The first language of an install without a default becomes it. */
