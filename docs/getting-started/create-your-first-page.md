@@ -7,7 +7,7 @@ Publish a page, check it as a visitor, then bring back an earlier version. This 
 Open `/admin` and sign in with the account the installer created or selected. Or print a sign-in link:
 
 ```bash
-php artisan capell:admin-login-link you@example.com
+php artisan capell:user you@example.com
 ```
 
 The link works once and expires after 15 minutes.

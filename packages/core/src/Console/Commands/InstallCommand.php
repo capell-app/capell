@@ -98,7 +98,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     use HasPackageSelection;
     use PromptsWithOptionFallback;
 
-    private const string SIGN_IN_LINK_COMMAND = 'capell:admin-login-link';
+    private const string SIGN_IN_LINK_COMMAND = 'capell:user';
 
     private const string SERVE_URL = 'http://localhost:8000';
 

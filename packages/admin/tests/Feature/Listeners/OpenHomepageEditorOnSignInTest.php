@@ -60,7 +60,7 @@ function firstSignInHome(): Page
 /** Signs in through the link `capell:install` prints and returns where the browser is sent. */
 function signInThroughInstallLink(): string
 {
-    expect(Artisan::call('capell:admin-login-link', ['email' => 'owner@example.test']))->toBe(0);
+    expect(Artisan::call('capell:user', ['email' => 'owner@example.test']))->toBe(0);
     preg_match('/https?:\/\/\S+/', Artisan::output(), $matches);
     parse_str((string) parse_url($matches[0] ?? '', PHP_URL_QUERY), $query);
 

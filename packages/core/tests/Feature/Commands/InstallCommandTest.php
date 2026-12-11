@@ -2665,7 +2665,7 @@ function bindInstallCommandSignInLink(int $exitCode = 0): object
         public function make(array|string $command, ?string $cwd = null, ?array $environment = null): FakeProcess
         {
             $argv = is_array($command) ? array_values($command) : [$command];
-            $position = array_search('capell:admin-login-link', $argv, true);
+            $position = array_search('capell:user', $argv, true);
 
             if ($position === false) {
                 return new FakeProcess($argv, 0, '');
@@ -2686,7 +2686,7 @@ function registerInstalledAdminSignInLinkCommand(): void
 {
     $kernel = resolve(Kernel::class);
     $artisan = new ReflectionMethod($kernel, 'getArtisan')->invoke($kernel);
-    $artisan->add(new ClosureCommand('capell:admin-login-link {email}', static fn (): int => 0));
+    $artisan->add(new ClosureCommand('capell:user {email}', static fn (): int => 0));
 }
 
 it('asks only the site name, site type and email on the default path, then ends with the site and a sign-in link', function (): void {
@@ -2819,7 +2819,7 @@ it('asks only for the email on a fresh application where this run adds Admin, an
     bindInstallCommandFrontendBuild();
     $signIn = bindInstallCommandSignInLink();
 
-    expect(Artisan::all())->not->toHaveKey('capell:admin-login-link');
+    expect(Artisan::all())->not->toHaveKey('capell:user');
 
     artisanCommand('capell:install', ['--site-name' => 'Hartley Dental'])
         ->expectsQuestion('What are you building?', 'site')

@@ -10,7 +10,6 @@ use Capell\Admin\Actions\Media\StoreAdminUploadedFilesAction;
 use Capell\Admin\Actions\Media\ValidateAdminUploadStateAction;
 use Capell\Admin\Actions\Notifications\ResolveDefaultPackageOperationRecipientsAction;
 use Capell\Admin\Actions\Users\ListAdminTranslationLocalesAction;
-use Capell\Admin\Console\Commands\AdminLoginLinkCommand;
 use Capell\Admin\Console\Commands\CacheConfiguratorsCommand;
 use Capell\Admin\Console\Commands\CacheWidgetsCommand;
 use Capell\Admin\Console\Commands\ClearCacheCommand;
@@ -24,6 +23,7 @@ use Capell\Admin\Console\Commands\RepairComposerDriftCommand;
 use Capell\Admin\Console\Commands\SendUpgradeSummaryNotificationCommand;
 use Capell\Admin\Console\Commands\SetupCommand;
 use Capell\Admin\Console\Commands\SyncPermissionsCommand;
+use Capell\Admin\Console\Commands\UserAccessCommand;
 use Capell\Admin\Console\Commands\ValidateThemesCommand;
 use Capell\Admin\Contracts\Backup\PageExporter;
 use Capell\Admin\Contracts\Bridges\UserResourceBridge;
@@ -428,7 +428,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 PublishResourcesCommand::class,
                 PruneAdminUploadGrantsCommand::class,
                 RefreshReportFindingsCommand::class,
-                AdminLoginLinkCommand::class,
+                UserAccessCommand::class,
                 RepairComposerDriftCommand::class,
                 SendUpgradeSummaryNotificationCommand::class,
                 SetupCommand::class,

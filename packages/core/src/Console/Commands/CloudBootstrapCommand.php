@@ -29,7 +29,7 @@ use Throwable;
 
 class CloudBootstrapCommand extends Command
 {
-    private const string SIGNED_IN_WARNING = 'The admin has already signed in, so their password was kept. Send them a sign-in link with capell:admin-login-link if they cannot sign in.';
+    private const string SIGNED_IN_WARNING = 'The admin has already signed in, so their password was kept. Send them a sign-in link with capell:user if they cannot sign in.';
 
     protected $hidden = true;
 
