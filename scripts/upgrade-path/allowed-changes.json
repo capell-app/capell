@@ -29,11 +29,14 @@
                 "admin.enable_security_access_user_bridge": "A switch with one sensible value, now fixed in code; the admin settings migration of 10 December 2026 deletes it.",
                 "admin.enable_content_ownership_user_bridge": "A switch with one sensible value, now fixed in code; the admin settings migration of 10 December 2026 deletes it.",
                 "admin.enable_support_actions_user_bridge": "A switch with one sensible value, now fixed in code; the admin settings migration of 10 December 2026 deletes it.",
-                "frontend.enable_static_generation": "Capell always serves its own 404 and maintenance pages, and static generation was never read; the frontend settings migration of 10 December 2026 deletes it.",
-                "frontend.custom_error_page_enabled": "Capell always serves its own 404 and maintenance pages, and static generation was never read; the frontend settings migration of 10 December 2026 deletes it.",
-                "frontend.custom_maintenance_page_enabled": "Capell always serves its own 404 and maintenance pages, and static generation was never read; the frontend settings migration of 10 December 2026 deletes it."
+                "frontend.enable_static_generation": "Static generation was never read; the frontend settings migration of 10 December 2026 deletes the switch.",
+                "frontend.custom_error_page_enabled": "Capell always serves its own 404 and maintenance pages; the frontend settings migration of 10 December 2026 deletes the switch.",
+                "frontend.custom_maintenance_page_enabled": "Capell always serves its own 404 and maintenance pages; the frontend settings migration of 10 December 2026 deletes the switch."
             }
         }
     },
-    "pages": {}
+    "pages": {
+        "/admin/install-guide": "The web installer's guide page; Core removed the web installer and capell:install is the only install route.",
+        "/admin/users/create": "Invite someone is the one way to add a person, so the New user page was removed."
+    }
 }

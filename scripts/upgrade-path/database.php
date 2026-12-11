@@ -46,7 +46,8 @@ function isSqlite(PDO $pdo): bool
 }
 
 /**
- * @return array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>}>
+ * @param  array<string, list<string>>  $keyed  key columns of the tables whose row keys are recorded
+ * @return array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>, keys?: list<string>}>
  */
 function snapshot(PDO $pdo, array $keyed = []): array
 {
