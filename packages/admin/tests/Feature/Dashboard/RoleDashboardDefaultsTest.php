@@ -6,7 +6,6 @@ use Capell\Admin\Actions\AssignPermissionsToRole;
 use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\GrantCapellDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
-use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
@@ -29,8 +28,6 @@ use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Livewire\Livewire;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
 
@@ -44,12 +41,6 @@ beforeEach(function (): void {
     $site = Site::factory()->createOne();
     Page::factory()->home()->site($site)->createOne(['visible_from' => now()->subMonth()]);
     RecordSitePublishedAction::run($site->id);
-
-    // The seeded editor role writes pages but does not publish them (an author); a publisher may publish (an editor).
-    Role::findOrCreate('publisher', 'web')->syncPermissions([
-        ...Role::findByName('editor', 'web')->permissions,
-        Permission::findOrCreate(CapellPermission::PublishPage->name(), 'web'),
-    ]);
 });
 
 /** Signs in someone who holds the role on the site, as an invited editor or author does. */
@@ -86,13 +77,13 @@ it('starts each role on the widgets fixed for it', function (string $role, array
         expect(dashboardWidgetsShown())->not->toContain($class);
     }
 })->with([
-    'author (may not publish): own drafts and recent edits' => ['editor', [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
-    'editor (may publish): adds scheduled pages' => ['publisher', [PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
+    'author (may not publish): own drafts and recent edits' => ['author', [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
+    'editor (may publish): adds scheduled pages' => ['editor', [PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
     'administrator: adds site health' => ['super_admin', [DashboardAlertsFilamentWidget::class, PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardTrafficChart::class]],
 ]);
 
 it('shows the site health strip to an administrator and not to someone who only publishes', function (): void {
-    actingAsDashboardRole('publisher');
+    actingAsDashboardRole('editor');
     Livewire::test(CapellDashboard::class)->assertOk()->assertDontSeeLivewire(DashboardAlertsFilamentWidget::class);
 
     actingAsDashboardRole('super_admin');
@@ -101,8 +92,8 @@ it('shows the site health strip to an administrator and not to someone who only 
 
 it('leaves package widgets off until the person adds one, and keeps it for that person only', function (): void {
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
-    $other = actingAsDashboardRole('publisher');
-    actingAsDashboardRole('publisher');
+    $other = actingAsDashboardRole('editor');
+    actingAsDashboardRole('editor');
 
     expect(dashboardWidgetsShown())->not->toContain(WorkFirstMetadataFixtureWidget::class);
 
@@ -119,7 +110,7 @@ it('leaves package widgets off until the person adds one, and keeps it for that 
 });
 
 it('offers only widgets the person does not have yet and ignores a key it did not offer', function (): void {
-    actingAsDashboardRole('publisher');
+    actingAsDashboardRole('editor');
 
     Livewire::test(CapellDashboard::class)
         ->callAction('addDashboardWidget', data: ['widgets' => ['Not\\A\\Widget', PersonalDraftsWidget::class]]);
@@ -129,7 +120,7 @@ it('offers only widgets the person does not have yet and ignores a key it did no
 
 it('resets a changed dashboard to the role defaults', function (): void {
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
-    actingAsDashboardRole('editor');
+    actingAsDashboardRole('author');
 
     Livewire::test(CapellDashboard::class)->assertActionHidden('resetDashboard')
         ->callAction('addDashboardWidget', data: ['widgets' => [WorkFirstMetadataFixtureWidget::class]]);
@@ -171,7 +162,7 @@ it('does not bring the headline figures back when someone on the role defaults a
 
 it('stops showing a saved widget once the person may no longer see it', function (): void {
     CapellAdmin::registerDashboardFilamentWidget(SwitchableDashboardWidget::class, DashboardEnum::Main);
-    actingAsDashboardRole('publisher');
+    actingAsDashboardRole('editor');
     SwitchableDashboardWidget::$visible = true;
 
     try {
@@ -191,7 +182,7 @@ it('stops showing a saved widget once the person may no longer see it', function
 it('starts a dashboard page built on the home dashboard with its own widget, which the home dashboard leaves out', function (): void {
     CapellAdmin::registerDashboardFilamentWidget(SwitchableDashboardWidget::class, DashboardEnum::Main);
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
-    actingAsDashboardRole('editor');
+    actingAsDashboardRole('author');
 
     expect(dashboardWidgetsShown(PageDefaultsDashboard::class))->toEqualCanonicalizing([SwitchableDashboardWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
         ->and(dashboardWidgetsShown())->not->toContain(SwitchableDashboardWidget::class);

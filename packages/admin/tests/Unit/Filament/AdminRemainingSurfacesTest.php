@@ -69,6 +69,7 @@ it('selects dashboard Filament widgets from install state and available sites', 
         ->andReturn([]);
     // The default widgets ask whether Site health may open, and Site health lists the reports.
     CapellAdmin::shouldReceive('getReports')->andReturn([]);
+    CapellAdmin::shouldReceive('getReport')->andReturnNull();
     CapellCore::shouldReceive('getPackage')
         ->with(AdminServiceProvider::$packageName)
         ->andReturn(
