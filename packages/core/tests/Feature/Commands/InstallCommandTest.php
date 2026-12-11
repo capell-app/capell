@@ -25,7 +25,9 @@ use Capell\Core\Support\Install\DeveloperToolingInstallationState;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
+use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallSiteTypes;
+use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
@@ -837,7 +839,9 @@ it('prompts for packages when no --packages option is given', function (): void 
 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->userId)->toBe($user->id)
+        // --force deletes every account first, so the administrator is created again.
+        ->and($fake->capturedInput->userId)->toBeNull()
+        ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->freshInstall)->toBeTrue()
         ->and($fake->capturedInput->demoContent)->toBeFalse()
         ->and($fake->capturedInput->packages)->toBe([
@@ -3467,4 +3471,57 @@ it('installs with --url on an application that has no .env file and asks for APP
         ->assertExitCode(Command::SUCCESS);
 
     expect($fake->callCount)->toBe(1);
+});
+
+it('reinstalls with --force over the current administrator by creating the account again', function (): void {
+    setupInstallTest(['capell-app/core', 'capell-app/admin']);
+    $existing = createTestUser();
+    $signIn = bindInstallCommandSignInLink();
+    // The real install runs with every step a no-op except the administrator step. The fresh-install
+    // step stands in for db:wipe by deleting the account, as the real wipe would.
+    $real = new InstallStepExecutor;
+    app()->instance(InstallStepExecutor::class, new readonly class($real)
+    {
+        public function __construct(private InstallStepExecutor $real) {}
+
+        public function execute(string $stepKey, InstallRunState $state): InstallRunState
+        {
+            if ($stepKey === InstallPlan::STEP_PREPARE_FRESH_INSTALL) {
+                User::query()->delete();
+            }
+
+            return $stepKey === InstallPlan::STEP_RESOLVE_USER ? $this->real->execute($stepKey, $state) : $state;
+        }
+    });
+
+    artisanCommand('capell:install', [
+        '--force' => true,
+        '--packages' => 'capell-app/admin',
+        '--theme' => 'none',
+        '--url' => 'https://example.test',
+        '--admin-email' => $existing->email,
+        '--no-interaction' => true,
+    ])->assertSuccessful();
+
+    $administrator = User::query()->where('email', $existing->email)->sole();
+
+    expect($administrator->getKey())->not->toBe($existing->getKey())
+        ->and($signIn->emails)->toBe([$existing->email]);
+});
+
+it('refuses a new --admin-email account when the install adds no Admin to issue its sign-in link', function (): void {
+    setupInstallTest(['test']);
+    $fake = bindFakeRunInstallAction();
+
+    artisanCommand('capell:install', [
+        '--packages' => 'test',
+        '--theme' => 'none',
+        '--url' => 'https://example.test',
+        '--admin-email' => 'new@example.test',
+        '--no-interaction' => true,
+    ])
+        ->expectsOutputToContain('Add capell-app/admin to --packages')
+        ->assertFailed();
+
+    expect($fake->callCount)->toBe(0);
 });

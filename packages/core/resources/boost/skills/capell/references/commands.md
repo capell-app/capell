@@ -95,7 +95,7 @@ Scaffold a schema class with the core command `capell:make:schema {name}`; it wr
 ### Import a SiteSpec JSON file:
 
 ```bash
-php artisan capell:site-spec-import storage/app/site-spec.json
+php artisan capell:site-spec-import storage/app/site-spec.json --overwrite-shared
 ```
 
 The import validates the complete contract before writing. Requested extensions
@@ -177,7 +177,7 @@ seeded.
 Follow-up commands for what used to be install options:
 
 - Application seeders: `php artisan db:seed --force` after the install.
-- Site spec: `php artisan capell:site-spec-import <path>` after the install.
+- Site spec: `php artisan capell:site-spec-import <path> --overwrite-shared` after the install.
 - Developer tooling: `composer require --dev laravel/boost capell-app/agent-bridge`, then `php artisan boost:install`.
 
 ### Pre-generate all pages for production:

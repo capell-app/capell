@@ -415,7 +415,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $planOnly = $this->option('plan');
         [$freshInstall, $forceFreshInstall] = $this->freshInstallOptions();
         $demo = $this->shouldInstallDemoContent();
-        $userEmailOption = $this->existingAdministratorEmail();
         // Caches are always cleared at the end, the sitemap is generated whenever its package is
         // installed, and default site setup always runs. The application seeder is the host's own:
         // run php artisan db:seed after install.
@@ -542,7 +541,24 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $installTimePackageNames = $this->installTimePackageNamesFromSelection();
         // The person's own answers decide the administrator only once the packages are known.
         $userPrompter = $this->userPrompter();
+        // A fresh install deletes every account before the administrator step, so an account
+        // that exists now is created again rather than looked up by an id that will be gone.
+        $userEmailOption = $freshInstall ? null : $this->existingAdministratorEmail();
         $newUser = $userEmailOption !== null ? null : $userPrompter->newUserFromAdminEmail($this->option('admin-email'));
+
+        // A new administrator gets a generated password and signs in with a one-time link, which
+        // only Admin can issue. Without Admin the account could never be signed in to.
+        if ($newUser instanceof NewUserData
+            && is_string($this->option('admin-email'))
+            && ! $packages->has('capell-app/admin')
+            && ! in_array('capell-app/admin', $installTimePackageNames, true)
+            && $this->getApplication()?->has(self::SIGN_IN_LINK_COMMAND) !== true
+        ) {
+            $this->failureExplained = true;
+            $this->error((string) __('capell-core::install.admin_email.needs_admin'));
+
+            return CommandAlias::FAILURE;
+        }
 
         if ($packages->isEmpty() && $installTimePackageNames === [] && $themeExtraPackages === []) {
             $this->warn('No packages selected.');

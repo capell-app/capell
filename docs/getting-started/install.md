@@ -104,7 +104,7 @@ composer require capell-app/capell
 
 Paid packages are served from `https://capell.app/composer` with a short-lived bearer credential that Capell issues for a purchase. The customer account does not reveal one: its **Packages** page lists the credentials already issued to an organisation (package, creation date, last use, expiry) and lets you revoke them. That section is shown to Owners, Billing members, and members with private Composer access. Credentials are issued by one of two flows:
 
-- **Site builder handoff.** After purchase, the handoff for the site build lists the commands to run in order: `composer config repositories.capell composer <repository-url>`, `composer config bearer.<host> <token>`, `composer require` for the purchased packages at exact versions, then `php artisan capell:install --theme=<theme>` followed by `php artisan capell:site-spec-import <file>`. Run those commands as given rather than assembling repository credentials by hand.
+- **Site builder handoff.** After purchase, the handoff for the site build lists the commands to run in order: `composer config repositories.capell composer <repository-url>`, `composer config bearer.<host> <token>`, `composer require` for the purchased packages at exact versions, then `php artisan capell:install --theme=<theme>` followed by `php artisan capell:site-spec-import <file> --overwrite-shared`. Run those commands as given rather than assembling repository credentials by hand.
 - **Marketplace in Admin.** Installing a paid package from Marketplace requests a credential for that installation and passes it to Composer for you, so there is nothing to copy.
 
 To install a purchased package by hand, require that package, not the root package, then run its install step:
@@ -173,7 +173,7 @@ ready. To build a site from a site spec file, install first, then import the spe
 
 ```bash
 php artisan capell:install --preset=marketing
-php artisan capell:site-spec-import site-spec.json
+php artisan capell:site-spec-import site-spec.json --overwrite-shared
 ```
 
 When `--url` names a different address from `APP_URL`, the install updates `APP_URL` to
@@ -185,7 +185,7 @@ report completed work and a read-only inspection command. An asset failure gives
 frontend-only retry command, without repeating package or demo setup. Where Frontend
 is unavailable, the existing npm build fallback retains its npm recovery command.
 
-Interactive installation asks for the first site's full URL when `--url` is omitted,
+When `--url` is omitted and `APP_URL` is not a usable address, interactive installation asks for the first site's full URL,
 using `APP_URL` as the default, or `http://localhost:8000` when `APP_URL` is empty in the `local` environment (`http://localhost` under Laravel Sail). Include any port and mount path, for example
 `https://example.test:8443/blog`; site creation stores the scheme, hostname, port and
 path separately. Plan previews and unattended installs use that same default without a prompt. Outside `local`, an unattended install with an empty `APP_URL` stops and asks you to set `APP_URL` or pass `--url`.
@@ -391,7 +391,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 Other steps that used to be install options are separate commands now:
 
 - Run the application's own seeders with `php artisan db:seed --force` after the install.
-- Import a site spec with `php artisan capell:site-spec-import <path>` after the install.
+- Import a site spec with `php artisan capell:site-spec-import <path> --overwrite-shared` after the install, so the spec's language and theme replace the defaults the install created.
 - Remove the Installer with `composer remove capell-app/installer`.
 - Add developer tooling with `composer require --dev laravel/boost capell-app/agent-bridge`, then `php artisan boost:install`.
 - Set table name prefixes or aliases in the `capell.database` configuration before installing.

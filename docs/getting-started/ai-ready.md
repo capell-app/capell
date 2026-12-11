@@ -55,7 +55,7 @@ Core provides one canonical SiteSpec contract for local imports and hosted provi
 Import a generated contract locally with:
 
 ```bash
-php artisan capell:site-spec-import storage/app/site-spec.json
+php artisan capell:site-spec-import storage/app/site-spec.json --overwrite-shared
 ```
 
 The importer validates the complete contract before writing, sanitises section HTML, requires requested extensions to be installed, and treats the normalised spec as idempotent. Remote media is accepted only from the declared public HTTPS origin, with redirect, size, aggregate-budget, and image-type controls.

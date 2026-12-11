@@ -51,7 +51,7 @@ return [
         'unexplained' => 'Capell installation stopped before it finished.',
         'next_action' => 'Run `php artisan capell:doctor` to see which install step is incomplete, then fix it and rerun `php artisan capell:install`. For step-by-step detail, rerun with CAPELL_INSTALL_DEBUG=1.',
         'cancelled' => 'Your data has not been changed.',
-        'cancelled_next' => 'To keep your existing data, rerun `php artisan capell:install` and decline the fresh install or reinstall prompt.',
+        'cancelled_next' => 'Nothing was changed. To update an installed site instead, run `php artisan capell:upgrade`.',
         'panel_declined_next' => 'Nothing was installed. Install Filament with `php artisan filament:install --panels`, then rerun `php artisan capell:install`.',
         'preflight_no_detail' => 'The Filament admin panel could not be prepared. Run `php artisan filament:install --panels`, then rerun `php artisan capell:install`.',
         'package_selection_no_detail' => 'The packages to install could not be resolved. Check the --packages option and that each package is installed with Composer, then rerun `php artisan capell:install`.',
@@ -122,15 +122,15 @@ return [
         'valid' => 'Choose one of: :presets. Run capell:install without --preset to be asked instead.',
         'none_available' => 'No site types are available. Run capell:install without --preset to be asked instead.',
     ],
+    'admin_email' => [
+        'needs_admin' => 'A new administrator signs in with a one-time link that Capell Admin issues. Add capell-app/admin to --packages, or pass --admin-email for an account that already exists.',
+    ],
     'existing' => [
         'refused' => 'Capell is already installed here. Pass --force to delete all tables and data and install again.',
         'next' => 'To update an installed site instead, run php artisan capell:upgrade.',
     ],
     'force' => [
         'production_refused' => 'Refusing --force: APP_ENV is production, and --force deletes all tables and data. Run capell:upgrade to update the site instead.',
-    ],
-    'publish' => [
-        'refused' => 'These pages could not be published: :pages. Capell is installed. Fix them in the admin and publish them there.',
     ],
     'suites' => [
         'goal_label' => 'What are you building?',

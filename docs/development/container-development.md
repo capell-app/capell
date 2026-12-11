@@ -195,7 +195,7 @@ curl --fail --location --show-error "http://localhost:${CAPELL_HTTP_PORT:-8000}/
 ```
 
 Open `http://localhost:8000/admin/login` (or the host port selected with
-`CAPELL_HTTP_PORT`) and sign in with `owner@example.test` and the password supplied through `--password`. The `--name`, `--email`, and `--password` options create this first account together.
+`CAPELL_HTTP_PORT`) with the one-time sign-in link the install printed for `owner@example.test`. For a new link, run `docker compose -f compose.sqlite.yaml exec -T app php artisan capell:user owner@example.test`.
 
 ## Production-shaped topology
 
@@ -352,9 +352,9 @@ On later deployments, replace `capell:install` with the normal migration and `ca
 
 The example publishes Nginx only on loopback port `8080`; the external proxy should be the only public listener. Scale `app` and `worker` independently. Run one scheduler process, not one per web replica.
 
-## Existing users and `--user`
+## The administrator account
 
-`--user=<email>` looks up an existing account by email address, makes it the default author for generated content and grants it the global administrator role. It does not create an account, set a password, or provide login credentials. A fresh database therefore needs `--name`, `--email`, and `--password` together. Use `--user` only when the account already exists in the selected database.
+`--admin-email=<email>` names the first administrator. When an account with that address exists, the install uses it as it is: it becomes the default author for generated content and gets the global administrator role, and its password is not changed. Otherwise the install creates the account with a generated password and prints a one-time sign-in link. `--force` deletes every account first, so the account is created again.
 
 ## Filesystem and lifecycle checks
 
