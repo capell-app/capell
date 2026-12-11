@@ -387,6 +387,7 @@ return [
     'recent_changes_updated' => 'Updated',
     'kpis' => [
         'heading' => 'Last 30 days',
+        'picker_label' => 'Headline figures (last 30 days)',
         'caption' => 'Across the sites you can access: the last 30 full days against the 30 days before.',
         'up' => ':percent% up on :comparison',
         'down' => ':percent% down on :comparison',

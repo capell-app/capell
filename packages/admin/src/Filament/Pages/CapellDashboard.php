@@ -1097,7 +1097,7 @@ class CapellDashboard extends Dashboard
 
         return match ($key) {
             DashboardAlertsFilamentWidget::class => (string) __('capell-admin::dashboard.alerts.heading'),
-            DashboardKpisFilamentWidget::class => (string) __('capell-admin::dashboard.kpis.heading'),
+            DashboardKpisFilamentWidget::class => (string) __('capell-admin::dashboard.kpis.picker_label'),
             DashboardScheduledPublishingTable::class => (string) __('capell-admin::dashboard.scheduled_publishing'),
             DashboardApprovalsTable::class => (string) __('capell-admin::dashboard.approval_queue'),
             DashboardRecentChangesTable::class => (string) __('capell-admin::dashboard.recent_changes'),
