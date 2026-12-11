@@ -27,16 +27,24 @@ function reloadCapellConfig(array $environment = []): array
 
 it('exposes default role names under capell.roles', function (): void {
     $config = reloadCapellConfig();
-    expect($config['roles']['admin'])->toBe('admin');
-    expect($config['roles']['editor'])->toBe('editor');
+    expect($config['roles'])->toBe([
+        'super_admin' => 'super_admin',
+        'administrator' => 'administrator',
+        'editor' => 'editor',
+        'author' => 'author',
+    ]);
 });
 
 it('exposes a toggle for the developer dashboard page defaulting to true', function (): void {
     expect(reloadCapellConfig()['dashboard']['developer_page_enabled'])->toBeTrue();
 });
 
-it('resolves admin role from CAPELL_ADMIN_ROLE env', function (): void {
-    expect(reloadCapellConfig(['CAPELL_ADMIN_ROLE' => 'site-admin'])['roles']['admin'])->toBe('site-admin');
+it('resolves administrator role from CAPELL_ADMINISTRATOR_ROLE env', function (): void {
+    expect(reloadCapellConfig(['CAPELL_ADMINISTRATOR_ROLE' => 'site-admin'])['roles']['administrator'])->toBe('site-admin');
+});
+
+it('resolves author role from CAPELL_AUTHOR_ROLE env', function (): void {
+    expect(reloadCapellConfig(['CAPELL_AUTHOR_ROLE' => 'writer'])['roles']['author'])->toBe('writer');
 });
 
 it('resolves editor role from CAPELL_EDITOR_ROLE env', function (): void {

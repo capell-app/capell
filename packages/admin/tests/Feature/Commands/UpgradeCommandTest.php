@@ -15,13 +15,13 @@ it('offers capell:upgrade as the only upgrade command', function (): void {
 
 it('refreshes admin permissions and Filament caches on every capell:upgrade', function (): void {
     Permission::findOrCreate('custom.client.permission');
-    Role::findOrCreate('admin')->givePermissionTo('custom.client.permission');
+    Role::findOrCreate('administrator')->givePermissionTo('custom.client.permission');
 
     $commands = recordAdminRefreshCommands();
 
     artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])->assertSuccessful();
 
-    $adminRole = Role::findByName('admin');
+    $adminRole = Role::findByName('administrator');
 
     expect($commands->getArrayCopy())->toBe([
         'shield:generate',
@@ -45,7 +45,7 @@ it('refreshes admin permissions and Filament caches on every capell:upgrade', fu
     artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])->assertSuccessful();
 
     expect($commands->getArrayCopy())->toHaveCount(4)
-        ->and(Role::findByName('admin')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue();
+        ->and(Role::findByName('administrator')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue();
 });
 
 it('fails capell:upgrade at the first admin refresh command that fails', function (): void {

@@ -44,7 +44,7 @@ acceptance checklist across slices; partial implementation is not completion.
 | Urgent summary       | One compact summary ordered by impact, visible until resolved, collapsible detail, survives hiding detailed widgets.                                      |
 | Your work            | Assigned work, requested changes and own unfinished drafts; reason labelled; deadlines and requested changes prioritised; no approvals.                   |
 | Needs your approval  | Direct assignments first; separate team-review count/link; page, submitter, waiting time, deadline where relevant; inspect changes before deciding.       |
-| Site needs attention | Shown only to the configured developer role (`capell.roles.developer`); others rely on the sidebar badge. Urgent problems separate from improvements.     |
+| Site needs attention | Shown only to people with "Show developer tools" switched on; others rely on the sidebar badge. Urgent problems separate from improvements.               |
 | Audience figures     | Visitors/page views where supported, accurately labelled counts and valid previous-period comparisons.                                                    |
 | Traffic trend        | Restrained chart, complete comparable periods, accurate source time zone and freshness.                                                                   |
 | Publishing health    | Compact healthy status plus next scheduled items with Ready/Needs approval/Blocked states; link blockers to attention rather than duplicate action lists. |

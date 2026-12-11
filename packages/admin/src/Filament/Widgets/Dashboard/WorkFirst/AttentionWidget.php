@@ -15,7 +15,7 @@ use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasStableDashboardOrder;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
-use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Carbon\CarbonImmutable;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Model;
@@ -138,13 +138,7 @@ final class AttentionWidget extends Widget implements CapellFilamentWidgetContra
      */
     private static function actorIsDeveloper(): bool
     {
-        $actor = auth()->user();
-        $role = config('capell.roles.developer', 'developer');
-
-        return $actor instanceof Model
-            && is_string($role)
-            && $role !== ''
-            && resolve(UserAccess::class)->holdsAnyRole($actor, $role);
+        return DeveloperTools::switchedOnFor(auth()->user());
     }
 
     private function saveDecision(string $key, ?string $until): void

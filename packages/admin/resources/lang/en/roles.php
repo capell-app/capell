@@ -11,19 +11,7 @@ declare(strict_types=1);
 return [
     'super_admin' => [
         'label' => 'Super admin',
-        'description' => 'Full access to every site, setting and user.',
-    ],
-    'admin' => [
-        'label' => 'Administrator',
-        'description' => 'Manages content and most settings on the sites they can access.',
-    ],
-    'editor' => [
-        'label' => 'Editor',
-        'description' => 'Writes, edits and publishes pages and media.',
-    ],
-    'client_editor' => [
-        'label' => 'Client editor',
-        'description' => 'Keeps pages, images and menus up to date, but cannot change how the site is set up.',
+        'description' => 'Full access to every site, setting and user, and to billing and the licence.',
     ],
     'panel_user' => [
         'label' => 'Admin sign-in',

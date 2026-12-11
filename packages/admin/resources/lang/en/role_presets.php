@@ -2,25 +2,70 @@
 
 declare(strict_types=1);
 
+/*
+ * The three default roles in plain words: what each lets a person do on the
+ * site it is given on, and what it leaves out. Each role adds to the one before it.
+ */
 return [
-    'client_editor' => [
-        'label' => 'Client editor',
-        'description' => 'For the person who looks after the website day to day. They keep pages, images and menus up to date, but cannot change how the site is set up.',
+    'page_title' => 'What each role can do',
+    'page_intro' => 'Every site has these three roles. Give someone a role on a site from their user page. Each role includes everything in the one before it. For anything else, make a custom role.',
+    'one_site' => 'Given on one site at a time.',
+
+    'author' => [
+        'label' => 'Author',
+        'description' => 'Writes and edits pages and adds images and files. Someone else puts them live.',
         'can' => [
-            'publish_pages' => 'Add, edit and publish pages',
-            'bin_pages' => 'Move pages to the bin and bring them back',
-            'page_addresses' => 'Change the web address of a page',
-            'roll_back' => 'Restore an earlier version of a page',
-            'media' => 'Upload, replace and remove images and files',
-            'menus' => 'Add menu links, rename them and change their order',
+            'write' => 'Write, edit and preview pages',
+            'addresses' => 'Change page addresses',
+            'media' => 'Add and edit images and files',
         ],
         'cannot' => [
-            'design' => 'Change the page layout or design',
-            'settings' => 'Change site settings, domains or languages',
-            'users' => 'Invite, edit or remove users',
-            'extensions' => 'Install or switch off extensions',
+            'publish' => 'Publish pages or bring back deleted ones',
+            'site' => 'Change menus, redirects or site settings',
         ],
     ],
+    'editor' => [
+        'label' => 'Editor',
+        'description' => 'Everything an Author does, and puts pages live.',
+        'can' => [
+            'author' => 'Everything an Author can do',
+            'publish' => 'Publish pages and roll them back to an earlier version',
+            'restore' => 'Bring back deleted pages',
+        ],
+        'cannot' => [
+            'delete' => 'Delete pages for good',
+            'site' => 'Change menus, redirects or site settings',
+        ],
+    ],
+    'administrator' => [
+        'label' => 'Administrator',
+        'description' => 'Everything an Editor does, and runs the site and the people on it.',
+        'can' => [
+            'editor' => 'Everything an Editor can do',
+            'delete' => 'Delete pages, images and files',
+            'site' => "Change menus, redirects and the site's settings",
+            'people' => 'Add people to the site and give them a role',
+            'restrictions' => 'Choose who can see restricted pages',
+            'figures' => "See the sitemap and the site's figures",
+        ],
+        'cannot' => [
+            'other_sites' => 'Change anything on another site',
+            'shared' => 'Change blueprints, layouts, themes or extensions',
+        ],
+    ],
+
     'can_heading' => 'They can',
     'cannot_heading' => 'They cannot',
+    'custom_hint' => 'Every site has this role and what it can do is fixed. For a different set of permissions, make a custom role.',
+
+    'action' => [
+        'label' => 'Give a role',
+        'heading' => 'Give :name a role',
+        'description' => 'Pick a role and the site it applies to. The person keeps any roles they already have.',
+        'role' => 'Role',
+        'site' => 'Site',
+        'see_all' => 'What each role can do',
+        'given' => 'Role given',
+        'refused' => 'The role was not given',
+    ],
 ];

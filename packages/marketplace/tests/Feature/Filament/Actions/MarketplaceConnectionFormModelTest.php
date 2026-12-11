@@ -17,9 +17,9 @@ use Spatie\Permission\Models\Role;
 uses(CreatesAdminUser::class);
 
 it('restricts marketplace connection details to the configured global superadmin role', function (): void {
-    Role::findOrCreate('admin');
+    Role::findOrCreate('administrator');
     Role::findOrCreate('super_admin');
-    $manager = test()->createUserWithRole('admin');
+    $manager = test()->createUserWithRole('administrator');
     $superAdmin = test()->createUserWithRole('super_admin');
 
     $this->actingAs($manager);

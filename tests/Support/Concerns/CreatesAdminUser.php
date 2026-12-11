@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Tests\Support\Concerns;
 
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Tests\AbstractTestCase;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable as UserContract;
@@ -12,7 +13,6 @@ use Illuminate\Support\Collection;
 use RuntimeException;
 use Spatie\Permission\Contracts\Permission;
 use Spatie\Permission\Contracts\Role;
-use Spatie\Permission\PermissionRegistrar;
 
 /**
  * @property-read Application $app
@@ -47,9 +47,10 @@ trait CreatesAdminUser
     /** A super admin who also holds the configured developer role, which site checks are shown to. */
     public function actingAsDeveloper(array $attributes = []): static
     {
-        $developer = resolve(PermissionRegistrar::class)->getRoleClass()::findOrCreate((string) config('capell.roles.developer', 'developer'), 'web');
+        $user = $this->createUserWithRole(['super_admin'], $attributes);
+        $user->forceFill([DeveloperTools::COLUMN => true])->save();
 
-        return $this->actingAs($this->createUserWithRole(['super_admin', $developer], $attributes));
+        return $this->actingAs($user);
     }
 
     public function createUser(array $attributes = []): User

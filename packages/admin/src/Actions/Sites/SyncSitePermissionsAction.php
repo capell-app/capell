@@ -9,8 +9,10 @@ use Capell\Admin\Data\SitePermissions\SitePermissionsReviewData;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Data\SitePermissions\UserSiteRoleAssignmentData;
 use Capell\Admin\Support\Users\AccountWideRoles;
+use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -46,6 +48,8 @@ final class SyncSitePermissionsAction
      */
     public function grant(User $actor, Site $site, User $user, array $roleIds): void
     {
+        $this->refuseRolesBeyondTheActor($actor, $site, $roleIds);
+
         $userId = (int) $user->getKey();
 
         // Current roles are read after the site lock is taken: reading them first would let a
@@ -163,6 +167,26 @@ final class SyncSitePermissionsAction
     public function baseline(Site $site): string
     {
         return Crypt::encryptString($this->fingerprint($this->currentRows($site)));
+    }
+
+    /**
+     * Nobody hands out more than they hold on this site: each role given must carry only
+     * permissions the giver holds here (see RoleGrantGuard).
+     *
+     * @param  list<int>  $roleIds
+     */
+    private function refuseRolesBeyondTheActor(User $actor, Site $site, array $roleIds): void
+    {
+        $guard = resolve(RoleGrantGuard::class);
+        $roles = Role::query()->whereKey($roleIds)->get();
+
+        $allowed = PermissionTeamContext::run(
+            $site->getKey(),
+            static fn (): bool => $roles->every(static fn (Role $role): bool => $guard->canGrant($actor, $role)),
+            $actor,
+        );
+
+        throw_unless($allowed, AuthorizationException::class);
     }
 
     /** @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments. */

@@ -14,9 +14,9 @@ use Spatie\LaravelData\DataCollection;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function (): void {
+    Role::findOrCreate(config('capell.roles.author', 'author'));
     Role::findOrCreate(config('capell.roles.editor', 'editor'));
-    Role::findOrCreate(config('capell.roles.admin', 'admin'));
-    Role::findOrCreate(config('capell.roles.developer', 'developer'));
+    Role::findOrCreate(config('capell.roles.administrator', 'administrator'));
 });
 
 afterEach(function (): void {
@@ -27,28 +27,28 @@ it('is hidden when unauthenticated', function (): void {
     expect(RecentlyPublishedFilamentWidget::canView())->toBeFalse();
 });
 
-it('is hidden for users without editor, admin or developer role', function (): void {
+it('is hidden for users without the author, editor or administrator role', function (): void {
     $user = User::factory()->createOne();
     $this->actingAs($user);
 
     expect(RecentlyPublishedFilamentWidget::canView())->toBeFalse();
 });
 
-it('is visible for editor role', function (): void {
+it('is visible for the author and editor roles', function (string $roleKey): void {
     app()->instance(RecentlyPublishedDataProvider::class, recentlyPublishedProviderWithItems());
 
     $user = User::factory()->createOne();
-    $user->assignRole(config('capell.roles.editor', 'editor'));
+    $user->assignRole(config('capell.roles.' . $roleKey, $roleKey));
     $this->actingAs($user);
 
     expect(RecentlyPublishedFilamentWidget::canView())->toBeTrue();
-});
+})->with(['author', 'editor']);
 
-it('is visible for admin role', function (): void {
+it('is visible for administrator role', function (): void {
     app()->instance(RecentlyPublishedDataProvider::class, recentlyPublishedProviderWithItems());
 
     $user = User::factory()->createOne();
-    $user->assignRole(config('capell.roles.admin', 'admin'));
+    $user->assignRole(config('capell.roles.administrator', 'administrator'));
     $this->actingAs($user);
 
     expect(RecentlyPublishedFilamentWidget::canView())->toBeTrue();

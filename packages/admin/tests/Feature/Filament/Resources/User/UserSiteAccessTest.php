@@ -147,13 +147,13 @@ it('limits an invited person to the chosen sites instead of giving an account-wi
         ->callAction('inviteUser', [
             'name' => 'Site Client',
             'email' => 'site-client@example.test',
-            'preset' => RolePreset::ClientEditor->value,
+            'preset' => RolePreset::Editor->value,
             'site_ids' => [$site->getKey()],
         ])
         ->assertHasNoActionErrors();
 
     $invitee = User::query()->where('email', 'site-client@example.test')->firstOrFail();
-    $role = InviteUserAction::roleFor(RolePreset::ClientEditor);
+    $role = InviteUserAction::roleFor(RolePreset::Editor);
 
     expect(siteRoleRows($invitee, $site))->toBe([(int) $role->getKey()])
         ->and(siteRoleRows($invitee, $other))->toBe([])
@@ -167,11 +167,11 @@ it('still gives an invited person the role on every site when no sites are chose
     Livewire::test(ListUsers::class)->callAction('inviteUser', [
         'name' => 'Everywhere Client',
         'email' => 'everywhere@example.test',
-        'preset' => RolePreset::ClientEditor->value,
+        'preset' => RolePreset::Editor->value,
     ])->assertHasNoActionErrors();
 
     $invitee = User::query()->where('email', 'everywhere@example.test')->firstOrFail();
-    $role = InviteUserAction::roleFor(RolePreset::ClientEditor);
+    $role = InviteUserAction::roleFor(RolePreset::Editor);
 
     expect(DB::table('model_has_roles')->where('model_id', $invitee->getKey())->where('role_id', $role->getKey())->whereNull('team_id')->exists())->toBeTrue();
 });

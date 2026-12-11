@@ -453,13 +453,13 @@
             "contractTestId": "core.reporting-dispatch"
         },
         {
-            "id": "core.config.roles-admin",
+            "id": "core.config.roles-administrator",
             "kind": "config",
-            "identifier": "capell.roles.admin",
+            "identifier": "capell.roles.administrator",
             "ownerPackage": "capell-app/core",
             "stability": "experimental",
             "introducedVersion": "1.0.0",
-            "summary": "Configured administrator role name.",
+            "summary": "Configured Administrator role name.",
             "contractTestId": null
         },
         {

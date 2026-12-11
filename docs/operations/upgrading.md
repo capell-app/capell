@@ -161,6 +161,15 @@ stored per install. To give it back, assign those people the Site admin template
 or on a standalone install grant `ViewAny:Navigation` and `View:Navigation` to the
 role. Standalone installs keep any menus permission their editor role already has.
 
+Every site now has three default roles: Author, Editor and Administrator. The upgrade
+moves people onto them. On a standalone install the `admin` role becomes
+`administrator`, `editor` stays, and anyone holding `developer` keeps that role as a
+custom role and gets "Show developer tools" switched on. On an embedded install
+the Editor, Publisher and Site admin templates become Author, Editor and
+Administrator, and Developer becomes Administrator on every site with the developer
+tools switched on. A published `config/capell.php` that still lists the old `roles`
+keys should be updated to `super_admin`, `administrator`, `editor` and `author`.
+
 Run the Core migrations before accepting domain writes or site restorations. The
 `site_domain_claim_locks` table contains a seeded mutex row used by domain saves,
 individual restores and site cascade restores in the same database transaction.

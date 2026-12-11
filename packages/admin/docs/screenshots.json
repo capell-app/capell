@@ -434,6 +434,21 @@
             ]
         },
         {
+            "id": "admin-user-give-role",
+            "title": "Give a role action on the user edit page.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "UserResource/EditUser/giveRoleTemplate",
+            "docsPage": "packages/admin/docs/permissions-and-approval.md",
+            "output": "packages/admin/docs/images/screenshots/admin-user-give-role.png",
+            "required": false,
+            "notes": "Shows giving a person Author, Editor or Administrator on a named site in one step.",
+            "covers": [
+                "packages/admin/src/Filament/Resources/Users/Actions/GiveRoleTemplateAction.php"
+            ]
+        },
+        {
             "id": "admin-user-account-actions",
             "title": "More actions menu on the Users list and the user page.",
             "package": "admin",

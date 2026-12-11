@@ -58,7 +58,7 @@ it('syncs submitted user role assignments for a site', function (): void {
     $editor = makeSitePermissionActionTestUser();
     $reviewer = makeSitePermissionActionTestUser();
     $editorRole = Role::findOrCreate('editor');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
 
     $admin->givePermissionTo('ManagePermissions:Site');
     $admin->assignRole(Role::findOrCreate('super_admin'));
@@ -80,7 +80,7 @@ it('syncs submitted user role assignments for a site', function (): void {
     expect(DB::table('model_has_roles')->where('team_id', $site->getKey())->count())->toBe(3)
         ->and($freshEditor->getAssignedSiteIds()->all())->toBe([$site->getKey()])
         ->and($freshReviewer->getRolesForSite($site)->pluck('name')->all())
-        ->toEqualCanonicalizing(['editor', 'admin']);
+        ->toEqualCanonicalizing(['editor', 'administrator']);
 });
 
 it('removes stale assignments for the managed site only', function (): void {
@@ -89,7 +89,7 @@ it('removes stale assignments for the managed site only', function (): void {
     $admin = makeSitePermissionActionTestUser();
     $editor = makeSitePermissionActionTestUser();
     $editorRole = Role::findOrCreate('editor');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
 
     $admin->givePermissionTo('ManagePermissions:Site');
     $admin->assignRole(Role::findOrCreate('super_admin'));
@@ -122,7 +122,7 @@ it('removes stale assignments for the managed site only', function (): void {
 
     expect($freshEditor->getAssignedSiteIds()->all())->toBe([$otherSite->getKey()])
         ->and($freshEditor->getRolesForSite($managedSite))->toHaveCount(0)
-        ->and($freshEditor->getRolesForSite($otherSite)->pluck('name')->all())->toBe(['admin']);
+        ->and($freshEditor->getRolesForSite($otherSite)->pluck('name')->all())->toBe(['administrator']);
 });
 
 it('does not delete global role assignments', function (): void {
@@ -532,7 +532,7 @@ it('lets a global actor attach any account', function (): void {
 it('does not restore a role another admin removes while a grant is waiting for the site lock', function (): void {
     $site = Site::factory()->createOne();
     $editorRole = Role::findOrCreate('editor');
-    $adminRole = Role::findOrCreate('admin');
+    $adminRole = Role::findOrCreate('administrator');
     $reviewerRole = Role::findOrCreate('reviewer');
     $actor = makeSitePermissionActionTestUser();
     $actor->givePermissionTo('ManagePermissions:Site');
@@ -559,4 +559,31 @@ it('does not restore a role another admin removes while a grant is waiting for t
     expect($removed)->toBeTrue()
         ->and(DB::table('model_has_roles')->where('team_id', $site->getKey())->where('model_id', $member->getKey())->pluck('role_id')->map(fn ($id): int => (int) $id)->sort()->values()->all())
         ->toBe(collect([$adminRole->getKey(), $reviewerRole->getKey()])->sort()->values()->all());
+});
+
+it('refuses a site manager giving anyone, themselves included, a role that carries more than they hold', function (): void {
+    $site = Site::factory()->createOne();
+    $editorRole = Role::findOrCreate('editor');
+    $administratorRole = Role::findOrCreate('administrator');
+    $administratorRole->givePermissionTo(Permission::findOrCreate('Update:Site'));
+
+    $manager = makeSitePermissionActionTestUser();
+    $manager->givePermissionTo('ManagePermissions:Site');
+
+    $member = makeSitePermissionActionTestUser();
+    DB::table('model_has_roles')->insert([
+        ['role_id' => $editorRole->getKey(), 'model_type' => $manager->getMorphClass(), 'model_id' => $manager->getKey(), 'team_id' => $site->getKey()],
+        ['role_id' => $editorRole->getKey(), 'model_type' => $member->getMorphClass(), 'model_id' => $member->getKey(), 'team_id' => $site->getKey()],
+    ]);
+    $before = DB::table('model_has_roles')->count();
+    $grant = resolve(SyncSitePermissionsAction::class);
+
+    expect(fn () => $grant->grant($manager, $site, $member, [$administratorRole->getKey()]))->toThrow(AuthorizationException::class)
+        ->and(fn () => $grant->grant($manager, $site, $manager, [$administratorRole->getKey()]))->toThrow(AuthorizationException::class)
+        ->and(DB::table('model_has_roles')->count())->toBe($before);
+
+    // A role carrying nothing beyond what the manager holds is still given.
+    $grant->grant($manager, $site, $member, [Role::findOrCreate('reviewer')->getKey()]);
+
+    expect(DB::table('model_has_roles')->count())->toBe($before + 1);
 });

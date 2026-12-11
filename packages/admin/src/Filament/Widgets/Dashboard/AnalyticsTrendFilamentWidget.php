@@ -27,7 +27,7 @@ final class AnalyticsTrendFilamentWidget extends ChartWidget implements CapellFi
     use HasFiltersSchema;
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
     protected static string $settingsKey = 'analytics_trend';
 

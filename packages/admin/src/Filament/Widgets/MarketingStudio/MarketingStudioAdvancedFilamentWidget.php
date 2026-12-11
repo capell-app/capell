@@ -16,7 +16,7 @@ final class MarketingStudioAdvancedFilamentWidget extends Widget implements Cape
     use GatedByRoleAndSettings;
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
     protected static string $settingsKey = 'marketing_studio.advanced';
 

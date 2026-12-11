@@ -21,7 +21,7 @@ use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 beforeEach(function (): void {
-    config(['permission.teams' => true, 'capell.roles.admin' => 'work-first-analytics-admin']);
+    config(['permission.teams' => true, 'capell.roles.administrator' => 'work-first-analytics-admin']);
     resolve(PermissionRegistrar::class)->teams = true;
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
     CarbonImmutable::setTestNow('2026-10-28 12:00:00 UTC');

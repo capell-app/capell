@@ -23,6 +23,7 @@ use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Security\LockdownStore;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Facades\Filament;
@@ -72,7 +73,7 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->assertSame([], array_values(array_filter($panel->getPages(), static fn (string $page): bool => is_a($page, CapellDashboard::class, true))));
         $this->assertSame([], array_values(array_filter($widgets, static fn (string $widget): bool => str_starts_with($widget, 'Capell\\'))));
 
-        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin))
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator))
             ->get('/backoffice')
             ->assertOk()
             ->assertSee(HostDashboard::HEADING);
@@ -90,7 +91,7 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
 
     public function test_capell_table_defaults_leave_the_host_tables_alone(): void
     {
-        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin));
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
         // Serving a panel page boots the panel and its plugins, as on a real request.
         $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk();
 
@@ -104,7 +105,7 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
 
     public function test_capell_screens_are_listed_under_one_group_and_the_host_navigation_is_unchanged(): void
     {
-        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin, RoleTemplate::Developer));
+        $this->actingAs($this->developer($this->hostUser(RoleTemplate::Administrator)));
         $this->get('/backoffice')->assertOk();
 
         $groups = collect($this->hostPanel()->getNavigation())
@@ -128,7 +129,7 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
             ->get(PageResource::getUrl('index', panel: 'backoffice'))
             ->assertForbidden();
 
-        $this->actingAs($this->hostUser(RoleTemplate::Editor))
+        $this->actingAs($this->hostUser(RoleTemplate::Author))
             ->get(PageResource::getUrl('index', panel: 'backoffice'))
             ->assertOk();
     }
@@ -137,10 +138,10 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
     {
         // A lockdown held by someone else shuts Capell's screens, not the host's.
         $lockdown = resolve(LockdownStore::class);
-        $lockdown->activateFor($this->hostUser(RoleTemplate::SiteAdmin));
+        $lockdown->activateFor($this->hostUser(RoleTemplate::Administrator));
 
         try {
-            $this->actingAs($this->hostUser(RoleTemplate::Editor));
+            $this->actingAs($this->hostUser(RoleTemplate::Author));
 
             $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk();
             $this->get(PageResource::getUrl('index', panel: 'backoffice'))->assertStatus(423);
@@ -152,7 +153,7 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
     public function test_the_site_switcher_shows_on_capell_screens_only(): void
     {
         Site::factory()->count(2)->create();
-        $this->actingAs($this->hostUser(RoleTemplate::SiteAdmin));
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
 
         $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertDontSee('data-capell-site-switcher', false);
         $this->get(PageResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertSee('data-capell-site-switcher', false);
@@ -167,22 +168,21 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
             return FirstRunChecklistFilamentWidget::canViewCheck();
         };
 
-        $this->assertTrue($canSee(RoleTemplate::SiteAdmin));
-        $this->assertTrue($canSee(RoleTemplate::Publisher));
+        $this->assertTrue($canSee(RoleTemplate::Administrator));
         $this->assertTrue($canSee(RoleTemplate::Editor));
-        // Each template adds to the one before it, so Developer holds everything Site admin does.
-        $this->assertTrue($canSee(RoleTemplate::Developer));
+        // Each role adds to the one before it, so Author is the least that sees the checklist.
+        $this->assertTrue($canSee(RoleTemplate::Author));
         $this->assertFalse($canSee(null));
     }
 
-    public function test_admin_widgets_show_to_site_admins_and_developers_only(): void
+    public function test_admin_widgets_show_to_administrators_only(): void
     {
         $adminWidget = new class
         {
             use GatedByRoleAndSettings;
 
             /** @var list<string> */
-            protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+            protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
             protected static string $settingsKey = '';
         };
@@ -193,16 +193,15 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
             return $adminWidget::canViewCheck();
         };
 
-        $this->assertTrue($canSee(RoleTemplate::SiteAdmin));
-        $this->assertTrue($canSee(RoleTemplate::Developer));
-        $this->assertFalse($canSee(RoleTemplate::Publisher));
+        $this->assertTrue($canSee(RoleTemplate::Administrator));
         $this->assertFalse($canSee(RoleTemplate::Editor));
+        $this->assertFalse($canSee(RoleTemplate::Author));
     }
 
     /** Someone given a template on one site sees Capell's group and the checklist on the host's own screens too. */
     public function test_people_with_a_role_on_one_site_see_the_capell_group_on_host_screens(): void
     {
-        $this->actingAs($this->siteUser(RoleTemplate::Editor));
+        $this->actingAs($this->siteUser(RoleTemplate::Author));
         $pages = PageResource::getUrl('index', panel: 'backoffice');
 
         $this->get('/backoffice')->assertOk()->assertSee(HostPanelProvider::GROUP)->assertSee($pages);
@@ -283,6 +282,15 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
     private function text(string|Htmlable|null $label): string
     {
         return $label instanceof Htmlable ? $label->toHtml() : (string) $label;
+    }
+
+    /** The account with "Show developer tools" switched on, which carries the screens every site shares. */
+    private function developer(Authenticatable $user): Authenticatable
+    {
+        $this->assertInstanceOf(User::class, $user);
+        $user->forceFill([DeveloperTools::COLUMN => true])->save();
+
+        return $user;
     }
 
     /** A host account holding the template on one site only, as `assignOnSite()` gives it. */

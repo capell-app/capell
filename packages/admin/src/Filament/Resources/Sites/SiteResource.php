@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Resources\SiteScopedResource;
 use Capell\Admin\Policies\SitePolicy;
 use Capell\Admin\Support\Search\AppliesNameSearchRelevance;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
@@ -146,10 +147,11 @@ class SiteResource extends SiteScopedResource
     #[Override]
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()
+        // An Administrator sees only the site they run; the super admin sees every site.
+        return SiteAccess::current()->scope(parent::getEloquentQuery()
             ->withoutGlobalScopes([
                 SoftDeletingScope::class,
-            ]);
+            ]));
     }
 
     #[Override]

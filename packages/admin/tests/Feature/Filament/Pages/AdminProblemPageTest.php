@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\AdminProblemPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
@@ -37,7 +38,7 @@ it('keeps the sidebar and says in plain words what the role cannot open', functi
         ->assertSee('data-admin-problem="403"', escape: false)
         ->assertSee('fi-sidebar', escape: false)
         ->assertSee(__('capell-admin::problem.denied_title'))
-        ->assertSee(__('capell-admin::problem.denied_message', ['role' => __('capell-admin::roles.editor.label')]))
+        ->assertSee(__('capell-admin::problem.denied_message', ['role' => RolePreset::Editor->label()]))
         ->assertSee(__('capell-admin::problem.ask_one', ['name' => 'Ada Admin']))
         ->assertDontSee('>403<', escape: false);
 });
@@ -116,7 +117,7 @@ it('leaves Livewire requests to the stock error response', function (): void {
 });
 
 it('names the administrator role the install configures', function (): void {
-    config(['capell.roles.admin' => 'site_manager']);
+    config(['capell.roles.administrator' => 'site_manager']);
     Role::findOrCreate('site_manager', 'web');
     test()->createUserWithRole('site_manager', ['name' => 'Sam Manager']);
     actingAsPagesOnlyEditor();

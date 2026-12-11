@@ -8,6 +8,7 @@ use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
@@ -30,11 +31,15 @@ beforeEach(function (): void {
         public function permissionsFor(RoleTemplate $template): array
         {
             return match ($template) {
-                RoleTemplate::Editor => ['Update:Page'],
-                RoleTemplate::Publisher => ['Update:Page', 'Publish:Page'],
-                RoleTemplate::SiteAdmin => ['Update:Page', 'Publish:Page', 'Update:Site'],
-                RoleTemplate::Developer => ['Update:Page', 'Publish:Page', 'Update:Site', 'Update:Blueprint'],
+                RoleTemplate::Author => ['Update:Page'],
+                RoleTemplate::Editor => ['Update:Page', 'Publish:Page'],
+                RoleTemplate::Administrator => ['Update:Page', 'Publish:Page', 'Update:Site'],
             };
+        }
+
+        public function developerToolPermissions(): array
+        {
+            return ['Update:Blueprint'];
         }
 
         public function declaredPermissions(): array
@@ -106,12 +111,12 @@ it('grants a template only on the site it was given on', function (): void {
     $siteA = Site::factory()->create();
     $siteB = Site::factory()->create();
     $user = hostUser();
-    embeddedAccess()->assignOnSite($user, $siteA, RoleTemplate::Editor->value);
+    embeddedAccess()->assignOnSite($user, $siteA, RoleTemplate::Author->value);
 
     onSite($siteA, function () use ($user, $siteA): void {
         expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeTrue()
             ->and(embeddedAccess()->hasPermission($user, 'Publish:Page'))->toBeFalse()
-            ->and(embeddedAccess()->holdsAnyRole($user, 'editor'))->toBeTrue()
+            ->and(embeddedAccess()->holdsAnyRole($user, 'author'))->toBeTrue()
             ->and(embeddedAccess()->assignedSiteIds($user)->all())->toBe([(int) $siteA->getKey()])
             ->and(SiteAccess::forActor($user)->can($siteA))->toBeTrue();
     });
@@ -131,7 +136,7 @@ it('grants a template given without a site on every site', function (): void {
     $siteA = Site::factory()->create();
     $siteB = Site::factory()->create();
     $user = hostUser();
-    embeddedAccess()->assignGlobally($user, RoleTemplate::SiteAdmin->value);
+    embeddedAccess()->assignGlobally($user, RoleTemplate::Administrator->value);
 
     foreach ([$siteA, $siteB] as $site) {
         onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Site'))->toBeTrue()
@@ -143,9 +148,17 @@ it('grants a template given without a site on every site', function (): void {
         ->toBe(Site::query()->orderBy('id')->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
 });
 
-it('never makes anyone a global administrator, even a developer on every site', function (): void {
+it('never makes anyone a global administrator, even an administrator on every site with developer tools on', function (): void {
+    $site = Site::factory()->create();
     $user = hostUser();
-    embeddedAccess()->assignGlobally($user, RoleTemplate::Developer->value);
+    embeddedAccess()->assignGlobally($user, RoleTemplate::Administrator->value);
+
+    onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Blueprint'))->toBeFalse());
+
+    $user->forceFill([DeveloperTools::COLUMN => true])->save();
+
+    // The switch carries the screens every site shares, but still makes nobody a super admin.
+    onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Blueprint'))->toBeTrue());
 
     expect(embeddedAccess()->isGlobalAdministrator($user))->toBeFalse()
         ->and(SiteAccess::forActor($user)->isGlobal())->toBeFalse();
@@ -155,7 +168,7 @@ it("does not share one user's assignment with another user", function (): void {
     $site = Site::factory()->create();
     $editor = hostUser();
     $other = hostUser();
-    embeddedAccess()->assignOnSite($editor, $site, RoleTemplate::Publisher->value);
+    embeddedAccess()->assignOnSite($editor, $site, RoleTemplate::Editor->value);
 
     onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($other, 'Update:Page'))->toBeFalse());
 });
@@ -165,18 +178,18 @@ it('refuses a role that is not a Capell role template and stores nothing', funct
 
     expect(fn () => embeddedAccess()->assignGlobally($user, $role))->toThrow(InvalidArgumentException::class)
         ->and(RoleAssignment::query()->count())->toBe(0);
-})->with(['super_admin', 'admin', 'host-manager']);
+})->with(['super_admin', 'admin', 'developer', 'host-manager']);
 
 it('takes a template away again', function (): void {
     $site = Site::factory()->create();
     $user = hostUser();
     $access = resolve(EmbeddedUserAccess::class);
-    $access->assignOnSite($user, $site, RoleTemplate::Editor->value);
-    $access->assignOnSite($user, $site, RoleTemplate::Editor->value);
+    $access->assignOnSite($user, $site, RoleTemplate::Author->value);
+    $access->assignOnSite($user, $site, RoleTemplate::Author->value);
 
     expect(RoleAssignment::query()->count())->toBe(1);
 
-    $access->revoke($user, RoleTemplate::Editor, $site);
+    $access->revoke($user, RoleTemplate::Author, $site);
 
     onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse());
 });
@@ -192,7 +205,7 @@ it('answers Capell abilities through the Gate and leaves host abilities to the h
 
     $editor = hostUser();
     $stranger = hostUser();
-    embeddedAccess()->assignOnSite($editor, $site, RoleTemplate::Editor->value);
+    embeddedAccess()->assignOnSite($editor, $site, RoleTemplate::Author->value);
 
     onSite($site, function () use ($gate, $editor, $stranger): void {
         expect($gate->forUser($editor)->allows('Update:Page'))->toBeTrue()
@@ -213,12 +226,18 @@ it('leaves every ability to the host when the install is standalone', function (
     expect($gate->forUser(hostUser())->allows('Publish:Page'))->toBeTrue();
 });
 
-it('refuses the Developer role on a single site', function (): void {
+it('gives the Administrator role on a single site, without the screens every site shares', function (): void {
     $site = Site::factory()->create();
+    $other = Site::factory()->create();
+    $user = hostUser();
 
-    expect(fn () => embeddedAccess()->assignOnSite(hostUser(), $site, RoleTemplate::Developer->value))
-        ->toThrow(InvalidArgumentException::class)
-        ->and(RoleAssignment::query()->count())->toBe(0);
+    embeddedAccess()->assignOnSite($user, $site, RoleTemplate::Administrator->value);
+
+    expect(RoleAssignment::query()->count())->toBe(1);
+
+    onSite($site, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Site'))->toBeTrue()
+        ->and(embeddedAccess()->hasPermission($user, 'Update:Blueprint'))->toBeFalse());
+    onSite($other, fn (): Expectation => expect(embeddedAccess()->hasPermission($user, 'Update:Site'))->toBeFalse());
 });
 
 it('reads a mistyped install mode as an error, never as standalone', function (mixed $value, ?InstallMode $expected): void {
