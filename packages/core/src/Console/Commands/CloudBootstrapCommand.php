@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Console\Commands;
 
+use Capell\Core\Actions\Install\BuildAndAnnounceInstallSpecAction;
 use Capell\Core\Actions\Install\VerifyCloudSiteBuildCompatibilityEnvelopeAction;
 use Capell\Core\Exceptions\OutboundRequestRefusedException;
 use Capell\Core\Facades\CapellCore;
@@ -258,11 +259,6 @@ class CloudBootstrapCommand extends Command
         $arguments = [
             '--url' => $appUrl,
             '--theme' => $this->cloudConfigString('install_theme', 'default'),
-            '--name' => (string) ($bootstrap['name'] ?? $this->cloudConfigString('admin_user.name', 'Admin')),
-            '--email' => (string) ($bootstrap['email'] ?? $this->cloudConfigString('admin_user.email')),
-            '--password' => (string) ($bootstrap['password'] ?? ''),
-            '--clear-cache' => true,
-            '--install-welcome-route' => true,
             '--no-interaction' => true,
         ];
 
@@ -270,23 +266,38 @@ class CloudBootstrapCommand extends Command
             $arguments['--packages'] = $packages;
         }
 
-        $siteSpec = $bootstrap['_site_spec'] ?? null;
-        $specPath = null;
+        // The customer's account is the install's configured administrator, so the install creates it
+        // with the password Capell holds and prints no sign-in link into the deploy log.
+        $admin = [
+            'name' => (string) ($bootstrap['name'] ?? $this->cloudConfigString('admin_user.name', 'Admin')),
+            'email' => (string) ($bootstrap['email'] ?? $this->cloudConfigString('admin_user.email')),
+            'password' => (string) ($bootstrap['password'] ?? ''),
+        ];
+        $previousAdmin = config('capell.install.admin_user');
+        config()->set('capell.install.admin_user', $admin);
 
         try {
-            if (is_array($siteSpec)) {
-                $specPath = $this->createTemporarySiteSpec($siteSpec);
-                $arguments['--spec'] = $specPath;
-            }
-
             $exitCode = $this->call('capell:install', $arguments);
         } finally {
-            if (is_string($specPath) && is_file($specPath)) {
-                unlink($specPath);
-            }
+            config()->set('capell.install.admin_user', $previousAdmin);
         }
 
         throw_if($exitCode !== CommandAlias::SUCCESS, RuntimeException::class, 'Capell installer failed during cloud bootstrap.');
+
+        $siteSpec = $bootstrap['_site_spec'] ?? null;
+        if (! is_array($siteSpec)) {
+            return;
+        }
+
+        $specPath = $this->createTemporarySiteSpec($siteSpec);
+
+        try {
+            BuildAndAnnounceInstallSpecAction::run($specPath, true);
+        } finally {
+            if (is_file($specPath)) {
+                unlink($specPath);
+            }
+        }
     }
 
     /** @param array<string, mixed> $siteSpec */

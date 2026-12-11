@@ -47,7 +47,7 @@ final class SeedDataCheck extends AbstractDoctorCheck
         }
 
         return $issues !== []
-            ? new DoctorCheckResultData('Seed data is present', false, implode('; ', $issues) . '.', 'Default content setup has not completed. Run php artisan capell:install with Capell Admin and Capell Frontend selected, reuse the existing administrator, and do not use --no-seed-default-data or --fresh. Composer installing these packages does not run their setup lifecycles.')
+            ? new DoctorCheckResultData('Seed data is present', false, implode('; ', $issues) . '.', 'Default content setup has not completed. Run php artisan capell:install with Capell Admin and Capell Frontend selected and --admin-email set to the existing administrator. Composer installing these packages does not run their setup lifecycles.')
             : new DoctorCheckResultData('Seed data is present', true, 'At least one site and language exist.');
     }
 }

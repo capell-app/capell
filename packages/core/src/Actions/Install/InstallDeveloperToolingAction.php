@@ -91,7 +91,7 @@ class InstallDeveloperToolingAction
             $reporter->report('✓ Laravel Boost and Capell Agent Bridge are already installed.');
 
             if (! $configureBoost) {
-                $reporter->report('✓ Boost configuration skipped. Pass --developer-tooling without --no-boost-install to run boost:install explicitly.');
+                $reporter->report('✓ Boost configuration skipped. Run php artisan boost:install to configure it.');
             }
         } else {
             $toolingPackage = $this->toolingPackage($plannedToolingPackage);

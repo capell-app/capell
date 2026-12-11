@@ -404,7 +404,7 @@ it('skips boost configuration for already installed developer tooling unless req
 
     expect($reporter->messages)
         ->toContain('✓ Laravel Boost and Capell Agent Bridge are already installed.')
-        ->toContain('✓ Boost configuration skipped. Pass --developer-tooling without --no-boost-install to run boost:install explicitly.');
+        ->toContain('✓ Boost configuration skipped. Run php artisan boost:install to configure it.');
 });
 
 it('refuses to install developer tooling when no package declares the developer-tooling role', function (): void {

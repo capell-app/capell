@@ -44,7 +44,7 @@ If your application already runs a Filament panel, you can add Capell's screens 
     | Site admin | Also delete, and manage navigation, its site's settings, redirects and page restrictions              |
     | Developer  | Also blueprints, layouts, themes, block templates, languages and extensions; given on every site only |
 
-    `capell:install --user=<email>` gives that account Site admin on every site. Until the embedded Users screen arrives, give other people a template from code:
+    `capell:install --admin-email=<email>` gives that existing account Site admin on every site. Until the embedded Users screen arrives, give other people a template from code:
 
     ```php
     use Capell\Core\Contracts\Permissions\UserAccess;

@@ -18,7 +18,8 @@
 #   --minimal           Install only Core, Admin, Frontend and the Foundation theme
 #                       (--packages=capell-app/admin,capell-app/frontend --theme=foundation).
 #   --preset NAME       Run capell:install --preset=NAME (a site type such as marketing), as a new user's first install.
-#   --publish           Run capell:install --publish, so the draft pages are live when the install ends.
+#   --publish           Publish the new site's draft pages straight after capell:install, so they are live
+#                       when the install step ends (what Publish in the admin does).
 #   --released-skeleton Create the app from the newest tagged skeleton release, as `composer create-project` resolves it
 #                       for a new user today, instead of the skeleton's development branch. Catches a broken release.
 #   --keep              Keep the generated app after the run.
@@ -222,19 +223,21 @@ step_install_dependencies() {
 }
 
 step_install() {
-    local password email
-    password="$(openssl rand -hex 16)"
+    local email
     email="first-page-$(openssl rand -hex 4)@example.test"
     printf '%s' "$email" >"$WORKDIR/admin.email"
-    printf '%s' "$password" >"$WORKDIR/admin.password"
     (
         cd "$APP_DIR"
+        # --admin-email creates the account with a generated password; the sign-in check uses its email only.
         # shellcheck disable=SC2046 # an empty profile must add no argument
         php artisan capell:install --no-interaction $(install_profile_args) \
             --url="http://127.0.0.1:$PORT" \
-            --name="First Page Check" \
-            --email="$email" \
-            --password="$password" >"$LOG_DIR/install.log" 2>&1
+            --admin-email="$email" >"$LOG_DIR/install.log" 2>&1
+        if ((PUBLISH == 1)); then
+            # capell:install has no publish option; publish the draft pages as the new administrator.
+            # shellcheck disable=SC2016 # PHP code, expanded by PHP
+            ADMIN_EMAIL="$email" php artisan tinker --execute='$model = config("auth.providers.users.model"); Capell\Core\Actions\Install\PublishInstalledSiteAction::run($model::query()->where("email", getenv("ADMIN_EMAIL"))->firstOrFail());' >>"$LOG_DIR/install.log" 2>&1
+        fi
     )
 }
 
@@ -242,7 +245,6 @@ install_profile_args() {
     local args=()
     ((MINIMAL == 1)) && args+=(--packages=capell-app/admin,capell-app/frontend --theme=foundation)
     [[ -z "$PRESET" ]] || args+=("--preset=$PRESET")
-    ((PUBLISH == 1)) && args+=(--publish)
     printf '%s' "${args[*]-}"
     return 0
 }

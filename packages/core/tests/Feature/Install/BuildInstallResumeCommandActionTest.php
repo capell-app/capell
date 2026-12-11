@@ -25,34 +25,32 @@ function resumeInput(): InstallInputData
 
 it('replays the original install options so every earlier choice carries over', function (): void {
     $command = BuildInstallResumeCommandAction::run(resumeInput(), [
-        'theme' => 'bold', 'site-name' => 'My Site', 'no-seed-default-data' => true, 'table-prefix' => 'cms_',
+        'theme' => 'bold', 'site-name' => 'My Site', 'demo' => true, 'admin-email' => 'a@example.com',
+        'url' => 'https://example.com', 'packages' => 'capell-app/admin',
     ]);
 
-    expect($command)->toBe("php artisan capell:install '--no-seed-default-data' '--site-name=My Site' '--table-prefix=cms_' '--theme=bold'");
+    expect($command)->toBe("php artisan capell:install '--demo' '--site-name=My Site' '--url=https://example.com' '--packages=capell-app/admin' '--theme=bold' '--admin-email=a@example.com'");
 });
 
-it('replays the preset and publish choices so a stopped preset install resumes the same way', function (): void {
+it('replays the preset choice so a stopped preset install resumes the same way', function (): void {
     $command = BuildInstallResumeCommandAction::run(resumeInput(), [
-        'preset' => 'marketing', 'publish' => true, 'site-name' => 'My Site', 'no-interaction' => true,
+        'preset' => 'marketing', 'site-name' => 'My Site', 'no-interaction' => true,
     ]);
 
-    expect($command)->toBe("php artisan capell:install '--no-interaction' '--publish' '--site-name=My Site' '--preset=marketing'");
-});
-
-it('replays every parsed table alias', function (): void {
-    expect(BuildInstallResumeCommandAction::run(resumeInput(), ['table-alias' => ['pages=cms_pages', 'sites=cms_sites']]))
-        ->toBe("php artisan capell:install '--table-alias=pages=cms_pages' '--table-alias=sites=cms_sites'");
+    expect($command)->toBe("php artisan capell:install '--no-interaction' '--site-name=My Site' '--preset=marketing'");
 });
 
 it('replays only allowlisted options and never a secret of any kind', function (): void {
     $command = BuildInstallResumeCommandAction::run(resumeInput(), [
-        'fresh' => 'force', 'plan' => true, 'password' => 'hunter2', 'role-user-password' => 'hunter3',
-        'email' => 'a@example.com', 'license-key' => 'LIC-123', 'api-token' => 'tok-456',
+        'force' => true, 'plan' => true, 'password' => 'hunter2', 'role-user-password' => 'hunter3',
+        'admin-email' => 'a@example.com', 'license-key' => 'LIC-123', 'api-token' => 'tok-456',
         'token' => 'tok-789', 'db-password' => 'dbpass', 'database' => 'prod', 'marketplace-key' => 'mk-1',
-        'url' => 'https://user:secret@example.com', 'handoff-json' => '/tmp/h.json', 'theme' => 'bold',
+        'url' => 'https://user:secret@example.com', 'theme' => 'bold',
     ]);
 
-    expect($command)->toBe("php artisan capell:install '--theme=bold' '--email=a@example.com'")
+    expect($command)->toBe("php artisan capell:install '--theme=bold' '--admin-email=a@example.com'")
+        ->and($command)->not->toContain('--force')
+        ->and($command)->not->toContain('--plan')
         ->and($command)->not->toContain('hunter')
         ->and($command)->not->toContain('LIC-')
         ->and($command)->not->toContain('tok-')
