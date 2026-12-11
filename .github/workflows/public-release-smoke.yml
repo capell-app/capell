@@ -135,7 +135,7 @@ jobs:
               }
           }
           PHP
-          php artisan capell:install --no-interaction --url=http://127.0.0.1:8000
+          php artisan capell:install --no-interaction --url=http://127.0.0.1:8000 --admin-email=core-smoke@example.test
           php artisan capell:doctor --install-summary --skip-package-doctors --json > "${RUNNER_TEMP}/core-only-health.json"
           jq -e '.status == "passed"' "${RUNNER_TEMP}/core-only-health.json"
           npm install --ignore-scripts --no-audit --no-fund
