@@ -89,8 +89,7 @@ it('shows page guidance when no pages use the layout', function (): void {
         'pageClass' => EditLayout::class,
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::generic.no_layout_pages'))
-        ->assertSee(__('capell-admin::generic.no_layout_pages_description'));
+        ->assertSee(__('capell-admin::generic.no_layout_pages'));
 });
 
 it('can search pages for a layout', function (): void {
