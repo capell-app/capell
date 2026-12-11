@@ -28,7 +28,7 @@ return [
         'label' => 'Editor',
         'description' => 'Everything an Author does, and puts pages live.',
         'can' => [
-            'author' => 'Everything an Author can do',
+            'author' => 'Everything an author can do',
             'publish' => 'Publish pages and roll them back to an earlier version',
             'restore' => 'Bring back deleted pages',
         ],
@@ -41,7 +41,7 @@ return [
         'label' => 'Administrator',
         'description' => 'Everything an Editor does, and runs the site and the people on it.',
         'can' => [
-            'editor' => 'Everything an Editor can do',
+            'editor' => 'Everything an editor can do',
             'delete' => 'Delete pages, images and files',
             'site' => "Change menus, redirects and the site's settings",
             'people' => 'Add people to the site and give them a role',
