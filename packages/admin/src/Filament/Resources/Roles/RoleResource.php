@@ -202,7 +202,6 @@ class RoleResource extends ShieldRoleResource
                     }),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_roles'))
-            ->emptyStateDescription(__('capell-admin::generic.no_roles_description'))
             ->emptyStateIcon('heroicon-o-shield-check');
     }
 

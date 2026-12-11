@@ -51,8 +51,7 @@ it('shows domain guidance when the site has no domains', function (): void {
         'pageClass' => EditSite::class,
     ])
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::generic.no_site_domains'))
-        ->assertSee(__('capell-admin::generic.no_site_domains_description'));
+        ->assertSee(__('capell-admin::generic.no_site_domains'));
 });
 
 it('can search domains', function (): void {

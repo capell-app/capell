@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\FilamentShieldServiceProvider;
+use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Enums\PermissionSyncMode;
@@ -21,8 +22,13 @@ use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\ExtensionStatusEnum;
 use Capell\Core\Events\CapellInstallationCompleted;
+use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\PageRevision;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstalledPackageManifestDiscovery;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\InstallPlan;
@@ -1295,6 +1301,25 @@ it('records the step an install stopped at with the command that resumes it', fu
         ->and($stopped?->resumeCommand)->toContain("--url='https://example.com'");
 
     InstallRunState::clearStoppedStep();
+});
+
+it('gives every page the install seeded its first version, so its history is not empty', function (): void {
+    // Catches: demo and default pages listed as changed on the dashboard while their Version history says "No saved versions yet".
+    $language = Language::factory()->english()->createOne();
+    $site = Site::factory()->language($language)->withTranslations($language)->createOne();
+    CreateDefaultPagesAction::run($site->refresh(), $site->languages);
+    $home = Page::query()->where('site_id', $site->getKey())->orderBy('id')->firstOrFail();
+
+    expect(PageRevision::query()->where('page_uuid', $home->uuid)->count())->toBe(0);
+
+    $lines = [];
+    resolve(InstallStepExecutor::class)->execute(InstallPlan::STEP_MARK_CORE_INSTALLED, new InstallRunState(installStepExecutorInputData(), installStepExecutorReporter($lines)));
+
+    $revisions = PageRevision::query()->where('page_uuid', $home->uuid)->get();
+
+    expect($revisions)->toHaveCount(1)
+        ->and($revisions->first()?->versionSource())->toBe(PageVersionSource::Import)
+        ->and(Page::query()->where('site_id', $site->getKey())->whereNotIn('uuid', PageRevision::query()->select('page_uuid'))->count())->toBe(0);
 });
 
 it('forgets a stopped step once the core lifecycle is marked installed', function (): void {
