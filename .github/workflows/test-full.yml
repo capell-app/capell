@@ -1,6 +1,12 @@
 name: Test All
 
 on:
+  # Each main commit runs only the Fast PR gate (every other job skips a push), and a newer push cancels the
+  # older run, so the newest commit gets a completed run. merge-pr's --urgent compares a PR's failed shard with
+  # this run on main's last commits; without it every main-side failure blocked every pull request.
+  push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -48,6 +54,7 @@ concurrency:
     ${{ inputs.merge_queue_evidence && format('{0}-phpunit-merge-safety', github.head_ref || github.ref)
       || github.event_name == 'workflow_dispatch' && inputs.cell != ''
       && format('{0}-phpunit-target-{1}', github.ref, inputs.cell)
+      || github.event_name == 'push' && format('{0}-fast-pr-main', github.ref)
       || format('{0}-phpunit-full', github.head_ref || github.ref) }}
   cancel-in-progress: true
 
@@ -61,12 +68,12 @@ env:
 
 jobs:
   fast-pr:
-    if: ${{ github.actor != 'dependabot[bot]' && (github.event_name == 'pull_request' && github.event.pull_request.draft == false) }}
+    if: ${{ github.actor != 'dependabot[bot]' && ((github.event_name == 'pull_request' && github.event.pull_request.draft == false) || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
     name: Fast PR gate
     uses: ./.github/workflows/test-fast-pr.yml
 
   matrix:
-    if: github.actor != 'dependabot[bot]'
+    if: ${{ github.actor != 'dependabot[bot]' && github.event_name != 'push' }}
     name: Resolve repository-owned Test All matrix
     runs-on: ubuntu-latest
     outputs:

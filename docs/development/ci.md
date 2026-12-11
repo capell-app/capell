@@ -110,12 +110,16 @@ A new leaf in any `packages/*/config/*.php` must be documented in `docs/developm
 
 ## Hosted workflow triggers
 
-Test All and PHP Quality run on pull requests to `main`, without duplicate
-post-merge runs. CodeQL runs weekly or by manual dispatch. Coverage runs on tags
+Test All and PHP Quality run on pull requests to `main`. A push to `main` runs
+only Test All's Fast PR gate shards, and a newer push cancels the older run, so
+the newest `main` commit has a completed run. `merge-pr --urgent` compares a
+pull request's failed shard with that run on `main`'s last five commits; with no
+run on `main`, any failure there blocked every pull request.
+`FastPrGateMainRunTest` keeps the trigger and the job conditions in place. CodeQL runs weekly or by manual dispatch. Coverage runs on tags
 or by manual dispatch. Core Screenshots runs by manual dispatch; screenshots
 also run during release deployment. Existing release and dispatch entry points
-remain available. The Test All engineering-metrics job is still push-only and
-has no automatic trigger after the main push trigger is removed.
+remain available. The Test All engineering-metrics job needs the full matrix, which a
+push skips, so it has no automatic trigger.
 
 Pull requests and the merge queue install `composer.lock`, in the Fast PR gate
 and in every Test All cell, so a new upstream release cannot change what an
