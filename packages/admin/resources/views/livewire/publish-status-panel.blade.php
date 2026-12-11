@@ -46,7 +46,7 @@
     </div>
 
     {{-- Summary rows, then anything stopping publication. Passing checks say nothing. --}}
-    @if ($showsRows || $this->blockers !== [])
+    @if ($showsRows || $this->blockers !== [] || $this->imagesMissingAlt > 0)
         <div
             class="space-y-2.5 border-t border-gray-100 px-4 py-3 text-sm dark:border-white/10"
         >
@@ -89,6 +89,19 @@
                     </ul>
                 </div>
             @endif
+
+            {{-- A warning, not a blocker: the page can still be published. --}}
+            @if ($this->imagesMissingAlt > 0)
+                <p
+                    class="text-warning-700 dark:text-warning-400 flex items-start gap-2"
+                    data-publish-warning-missing-alt
+                >
+                    @svg(Heroicon::ExclamationCircle->getIconForSize(IconSize::Small), 'mt-0.5 h-4 w-4 shrink-0', ['aria-hidden' => 'true'])
+                    <span>
+                        {{ trans_choice('capell-admin::publish_panel.warning_missing_alt', $this->imagesMissingAlt, ['count' => $this->imagesMissingAlt]) }}
+                    </span>
+                </p>
+            @endif
         </div>
     @endif
 
@@ -100,8 +113,9 @@
     @endforeach
 
     {{-- Footer action bar: compact dropdown for narrow sidebar panels, or the single
-         activate/deactivate button on a record with no publish lifecycle. --}}
-    @if ($this->canManage())
+         activate/deactivate button on a record with no publish lifecycle. A page's
+         editor has these in its Publish button's menu instead. --}}
+    @if ($this->showsActionBar())
         <div
             class="border-t border-gray-100 bg-gray-50/80 px-4 py-3 dark:border-white/10 dark:bg-white/5"
         >

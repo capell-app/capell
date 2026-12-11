@@ -11,10 +11,13 @@ use Capell\Admin\Contracts\Diagnostics\SiteHealthWidgetWithParameters;
 use Capell\Admin\Data\Diagnostics\DiagnosticCheckData;
 use Capell\Admin\Data\Diagnostics\DiagnosticSectionData;
 use Capell\Admin\Data\Diagnostics\SiteHealthReportData;
+use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Admin\Data\Reports\ReportMetricData;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\ReportHomeEnum;
 use Capell\Admin\Enums\Reports\ReportFindingSeverity;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Enums\Security\SecurityFindingStatus;
@@ -138,6 +141,16 @@ final class SiteHealthPage extends Page
             ->count();
 
         return ['count' => $count, 'url' => SecurityPage::getUrl()];
+    }
+
+    /**
+     * The site reports the person may open, listed on this screen now that reports have no sidebar item.
+     *
+     * @return list<ReportDefinitionData>
+     */
+    public function reports(): array
+    {
+        return CapellAdmin::getReportsForHome(ReportHomeEnum::Health);
     }
 
     /**

@@ -15,6 +15,7 @@ use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Livewire\Mechanisms\HandleComponents\Checksum;
@@ -140,7 +141,7 @@ it('saves updated edit data and dispatches the panel refresh event', function ()
         ->forEditor($editor, $page, app()->getLocale(), $component->instance()->scratchDraftContext)
         ->sole();
 
-    expect($draft->payload)->toBe($payload)
+    expect(Arr::except($draft->payload, '_capell_page_version'))->toBe($payload)
         ->and($page->refresh()->name)->toBe('Saved page');
 });
 
@@ -185,7 +186,7 @@ it('refreshes the panel when a recovery changes after the panel dispatched a res
     $panel->dispatch('page-scratch-draft-updated', pageId: $page->getKey())->assertSee($newDraft->revision);
 });
 
-it('preserves an earlier recovery when the matching page publish event is received', function (): void {
+it('preserves the autosave when the matching page publish event is received', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $editor = test()->authenticatedUser();
 
@@ -202,18 +203,17 @@ it('preserves an earlier recovery when the matching page publish event is receiv
         ->exists())->toBeTrue();
 });
 
-it('retains an interrupted recovery draft when the returning editor changes the form', function (): void {
+it('reopens an interrupted editor on its autosave and keeps the new changes in it', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $editor = test()->authenticatedUser();
-    $interrupted = ['name' => 'Interrupted changes'];
-    saveEditorScratchDraft($page, $editor, app()->getLocale(), $interrupted);
+    saveEditorScratchDraft($page, $editor, app()->getLocale(), ['name' => 'Interrupted changes']);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('data.name', 'Interrupted changes')
         ->set('data.name', 'New unsaved changes');
 
-    Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey()])
-        ->call('restore')
-        ->assertDispatched('page-scratch-draft-restored', pageId: $page->getKey(), data: $interrupted);
+    expect(EditorScratchDraft::query()->forEditor($editor, $page, app()->getLocale(), 'page-editor')->sole()->payload['name'])
+        ->toBe('New unsaved changes');
 });
 
 it('rejects stale session writes and deletes even when content changes back', function (): void {
@@ -269,23 +269,7 @@ it('refreshes and explains when another editor removed the displayed recovery', 
         ->assertDontSee(__('capell-admin::scratch_drafts.discard'));
 })->with(['restore', 'discard']);
 
-it('keeps separate recoveries for two editor sessions and ignores expired snapshots', function (): void {
-    $page = Page::factory()->withTranslations()->createOne();
-    $editor = test()->authenticatedUser();
-    $expired = saveEditorScratchDraft($page, $editor, app()->getLocale(), ['name' => 'Expired']);
-    $expired->update(['expires_at' => now()->subDay()]);
-
-    $first = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'First session');
-    $second = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'Second session');
-    expect($first->instance()->scratchDraftContext)->not->toBe($second->instance()->scratchDraftContext)
-        ->and(EditorScratchDraft::query()->forEditor($editor, $page, app()->getLocale(), $first->instance()->scratchDraftContext)->sole()->payload['name'])->toBe('First session')
-        ->and(EditorScratchDraft::query()->forEditor($editor, $page, app()->getLocale(), $second->instance()->scratchDraftContext)->sole()->payload['name'])->toBe('Second session');
-    Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->getKey(), 'currentContext' => $second->instance()->scratchDraftContext])
-        ->call('restore')
-        ->assertDispatched('page-scratch-draft-restored', fn (string $event, array $params): bool => ($params['data']['name'] ?? null) === 'First session');
-});
-
-it('initialises a session context when hydrating an editor from an older snapshot', function (): void {
+it('initialises the autosave context when hydrating an editor from an older snapshot', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
     $snapshot = $component->snapshot;
@@ -293,7 +277,7 @@ it('initialises a session context when hydrating an editor from an older snapsho
     $snapshot['checksum'] = Checksum::generate($snapshot);
     $component->snapshot = $snapshot;
     $component->set('data.name', 'After upgrade')->assertSuccessful();
-    expect($component->instance()->scratchDraftContext)->toStartWith('page-editor:')
+    expect($component->instance()->scratchDraftContext)->toBe('page-editor')
         ->and($component->instance()->scratchDraftRevision)->not->toBeNull();
 });
 
@@ -321,37 +305,12 @@ it('reconciles a lost response only when the exact editor write already committe
         ->and($retry->revision)->toBe($first->revision)->and($different->wasSaved())->toBeFalse();
 });
 
-it('offers the current editor snapshot after a stale autosave conflict', function (): void {
+it('writes the autosave again after its expired row was pruned', function (): void {
     $page = Page::factory()->withTranslations()->createOne();
     $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'First');
-    $olderSnapshot = $component->snapshot;
-    $component->set('data.name', 'Committed');
-    $context = $component->instance()->scratchDraftContext;
-    $draft = EditorScratchDraft::query()->where('context', $context)->sole();
-    $component->snapshot = $olderSnapshot;
-    $component->set('data.name', 'New unsaved')->assertDispatched('page-scratch-draft-conflict', pageId: $page->getKey());
-    Livewire::test(PageScratchDraftPanel::class, ['pageId' => $page->id, 'currentContext' => $context])
-        ->dispatch('page-scratch-draft-conflict', pageId: $page->id)
-        ->call('restore')
-        ->assertDispatched('page-scratch-draft-restored', fn (string $event, array $params): bool => ($params['data']['name'] ?? null) === 'Committed');
-    expect($draft->refresh()->payload['name'])->toBe('Committed');
-    $newContext = $component->instance()->scratchDraftContext;
-    expect(EditorScratchDraft::query()->where('context', $newContext)->sole()->payload['name'])->toBe('New unsaved');
-    $component->dispatch('page-scratch-draft-restored', pageId: $page->id, data: $draft->payload, draftId: $draft->id, revision: $draft->revision, contentHash: $draft->content_hash)
-        ->set('data.name', 'Continued');
-    expect($draft->refresh()->payload['name'])->toBe('Committed')
-        ->and(EditorScratchDraft::query()->where('context', $newContext)->sole()->payload['name'])->toBe('Continued');
-});
-
-it('starts a new editor recovery after its own expired row was pruned', function (): void {
-    $page = Page::factory()->withTranslations()->createOne();
-    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'First');
-    $oldContext = $component->instance()->scratchDraftContext;
-    EditorScratchDraft::query()->where('context', $oldContext)->delete();
+    EditorScratchDraft::query()->where('context', 'page-editor')->delete();
     $component->set('data.name', 'After pruning');
-    $newContext = $component->instance()->scratchDraftContext;
-    expect($newContext)->not->toBe($oldContext)
-        ->and(EditorScratchDraft::query()->where('context', $newContext)->sole()->payload['name'])->toBe('After pruning');
+    expect(EditorScratchDraft::query()->where('context', 'page-editor')->sole()->payload['name'])->toBe('After pruning');
 });
 
 it('sends the acknowledged form data with the editor saved event', function (): void {

@@ -78,6 +78,8 @@ jobs:
         run: python3 -B tests/Shell/test_prettier_hook_coverage.py
       - name: Test that the Core premerge hint lists the Packages tests a change reaches
         run: python3 -B tests/Shell/test_premerge_hint.py
+      - name: Test that every PHP Quality check also runs before a push
+        run: python3 -B tests/Shell/test_php_quality_local_parity.py
       - name: Test that changed-file Rector runs without PHP_BINARY
         run: bash tests/Shell/rector-changed-php-binary.sh
       - name: Test that a whole-repository Rector run is refused outside heavy and capped at four workers
@@ -221,7 +223,7 @@ jobs:
         run: composer run check:test-weak-assertions
 
       - name: Check language key drift
-        run: composer run check:lang-keys
+        run: composer run check:lang-keys -- --no-external
 
       - name: Check documented Artisan commands
         run: composer run check:docs-commands

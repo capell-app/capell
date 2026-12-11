@@ -6,7 +6,10 @@ namespace Capell\Core\EventSourcing\Listeners;
 
 use Capell\Core\Events\PageSaved;
 use Capell\Core\EventSourcing\Contracts\EventSourced;
+use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Support\EventSourcedRegistry;
+use Capell\Core\EventSourcing\Support\PageRevisionBatch;
+use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Models\Page;
 use Illuminate\Database\Eloquent\Model;
 
@@ -22,6 +25,8 @@ final class RecordPageRevision
 {
     public function __construct(
         private readonly EventSourcedRegistry $registry,
+        private readonly PageRevisionBatch $batch,
+        private readonly PageVersionContext $context,
     ) {}
 
     public function handle(PageSaved $event): void
@@ -52,9 +57,29 @@ final class RecordPageRevision
         }
 
         $aggregateClass = $this->registry->aggregateFor($page);
+        $source = $this->context->source();
+        $label = $this->context->label();
 
-        $aggregateClass::retrieve($page->aggregateUuid())
-            ->recordRevision($this->registry->serializerFor($page)->capture($page))
-            ->persist();
+        $record = function () use ($aggregateClass, $page, $source, $label): void {
+            $persist = function () use ($aggregateClass, $page): void {
+                $aggregateClass::retrieve($page->aggregateUuid())
+                    ->recordRevision($this->registry->serializerFor($page)->capture($page))
+                    ->persist();
+            };
+
+            // A deferred recording runs after the provenance it was made under has ended.
+            if (! $source instanceof PageVersionSource) {
+                $persist();
+
+                return;
+            }
+
+            $this->context->run($source, $label, $persist);
+        };
+
+        // Inside an editor action the page gets one version, of its state when the action ends.
+        if (! $this->batch->defer($page::class . ':' . $page->getKey(), $record)) {
+            $record();
+        }
     }
 }
