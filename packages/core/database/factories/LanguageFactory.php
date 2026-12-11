@@ -19,13 +19,17 @@ class LanguageFactory extends Factory
     use HasMeta;
     use HasStatus;
 
+    /** The private-use codes (qaa to qtz) plus every three letter code starting x, y or z. */
+    private const int CODE_COUNT = 26 * 20 + 3 * 26 * 26;
+
     protected $model = Language::class;
 
     /**
      * Language codes are unique, and a random generator repeats eventually, so every default
      * language takes the next code from a process-wide sequence. The sequence walks the ISO 639-2
-     * private-use range (qaa to qtz) first, which no real language uses, then continues with
-     * x-prefixed codes. It never repeats within a process, whatever seed the run uses.
+     * private-use range (qaa to qtz) first, which no real language uses, then continues with three
+     * letter codes starting x, y and z. Every code is a canonical lowercase language tag, which
+     * MetricScopeData requires, and never repeats within a process, whatever seed the run uses.
      */
     private static int $codeSequence = 0;
 
@@ -106,13 +110,17 @@ class LanguageFactory extends Factory
 
     private function nextCode(): string
     {
-        $index = self::$codeSequence++;
+        // A process creating more languages than there are codes starts the sequence again: earlier
+        // rows are gone by then (each test rolls its database back), so a repeat cannot collide.
+        $index = self::$codeSequence++ % self::CODE_COUNT;
 
         if ($index < 26 * 20) {
             return 'q' . chr(ord('a') + intdiv($index, 26)) . chr(ord('a') + $index % 26);
         }
 
-        return 'x' . base_convert((string) $index, 10, 36);
+        $index -= 26 * 20;
+
+        return chr(ord('x') + intdiv($index, 26 * 26)) . chr(ord('a') + intdiv($index % (26 * 26), 26)) . chr(ord('a') + $index % 26);
     }
 
     /** The first language of an install without a default becomes it. */
