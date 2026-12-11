@@ -212,7 +212,19 @@ create_project_stability_args() {
     return 0
 }
 
+# A skeleton that requires a package this Core retired cannot install this Core: Core conflicts
+# with it, so Composer refuses with a long resolution trace. Name the cause instead.
+skeleton_requires_nothing_retired() {
+    local retired
+    retired="$(php "$CORE_PATH/scripts/retired-requirements.php" "$CORE_PATH" "$APP_DIR/composer.json")"
+    [[ -z "$retired" ]] && return 0
+    echo "the skeleton $SKELETON still requires $(echo "$retired" | tr '\n' ' ')which this Core retired and conflicts with."
+    echo "Remove it from the skeleton's composer.json; a new project cannot install this Core until then."
+    return 1
+}
+
 step_install_dependencies() {
+    skeleton_requires_nothing_retired
     (
         cd "$APP_DIR"
         composer config --json repositories.capell-core "$(path_repository_json)"

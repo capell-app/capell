@@ -153,6 +153,42 @@ contains 'later steps are marked skipped' "$scratch/masked.md" '| Never reached 
 contains 'a normal run ends by proving a broken step is caught' "$scratch/steps-default.out" 'step_proof_broken_step'
 contains 'a normal run ends by proving a destructive migration is caught' "$scratch/steps-default.out" 'step_proof_destructive_migration'
 
+# A site made from the published skeleton still requires the installer, which this Core retired.
+# The upgrade must remove it as the upgrade guide says, or Composer cannot install this Core.
+mkdir -p "$scratch/retired-core/packages/core" "$scratch/retired-app/storage/logs" "$scratch/retired-bin"
+echo '{"name": "capell-app/core", "conflict": {"capell-app/installer": "*", "capell-app/legacy": "<1.0"}}' >"$scratch/retired-core/packages/core/composer.json"
+echo '{"require": {"capell-app/core": "1.0.91", "capell-app/installer": "^1.0", "capell-app/legacy": "^1.0"}}' >"$scratch/retired-app/composer.json"
+cat >"$scratch/retired-bin/composer" <<'COMPOSER'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$COMPOSER_CALLS"
+[[ "$1" == "show" ]] && echo '{"versions": ["1.999.0"]}'
+exit 0
+COMPOSER
+chmod +x "$scratch/retired-bin/composer"
+(
+    # shellcheck source=/dev/null
+    source "$script"
+    parse_args --core-path "$root" --workdir "$scratch/retired-work"
+    prepare_workdir
+    APP_DIR="$scratch/retired-app"
+    # shellcheck disable=SC2329 # replaces the real one so the fake Core's conflicts are read
+    retired_requirements() {
+        php "$root/scripts/retired-requirements.php" "$scratch/retired-core" "$APP_DIR/composer.json"
+    }
+    export COMPOSER_CALLS="$scratch/retired-calls.txt"
+    PATH="$scratch/retired-bin:$PATH"
+    step_update_composer
+) >"$scratch/retired.out" 2>&1
+check 'a site that still requires a retired package upgrades' 0 $?
+check 'the retired package is removed before Core is required' 'remove --no-update --no-interaction capell-app/installer' "$(head -n 1 "$scratch/retired-calls.txt")"
+contains 'the removal is reported' "$scratch/retired.out" 'removing what this Core retired, as the upgrade guide says: capell-app/installer'
+if grep -q 'capell-app/legacy' "$scratch/retired-calls.txt"; then
+    printf 'FAIL a package Core conflicts with only below a version was removed\n'
+    failures=$((failures + 1))
+else
+    printf 'ok   a package Core conflicts with only below a version is kept\n'
+fi
+
 sign_in_case() { # status before the upgrade, status after it
     (
         # shellcheck source=/dev/null

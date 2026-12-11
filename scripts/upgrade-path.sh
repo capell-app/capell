@@ -584,11 +584,25 @@ step_record_before() {
     database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-before.json"
 }
 
+# Packages the site requires that this Core retired. Core conflicts with them, so the upgrade
+# guide's first step is `composer remove`; a site that skips it cannot install this Core.
+retired_requirements() {
+    php "$CORE_PATH/scripts/retired-requirements.php" "$CORE_PATH" "$APP_DIR/composer.json"
+}
+
 step_update_composer() {
+    local retired
     cd "$APP_DIR"
+    : >"$LOG_DIR/composer-upgrade.log"
+    retired="$(retired_requirements)"
+    if [[ -n "$retired" ]]; then
+        echo "removing what this Core retired, as the upgrade guide says: $(echo "$retired" | tr '\n' ' ')"
+        # shellcheck disable=SC2086 # one argument per retired package
+        composer remove --no-update --no-interaction $retired >>"$LOG_DIR/composer-upgrade.log" 2>&1
+    fi
     composer config --json repositories.capell-core "$(path_repository_json)"
     # shellcheck disable=SC2046 # one argument per foundation package
-    composer require --no-update --no-interaction $(foundation_packages | sed 's/$/:^1.0/') >"$LOG_DIR/composer-upgrade.log" 2>&1
+    composer require --no-update --no-interaction $(foundation_packages | sed 's/$/:^1.0/') >>"$LOG_DIR/composer-upgrade.log" 2>&1
     composer update --with-all-dependencies --no-interaction --no-progress >>"$LOG_DIR/composer-upgrade.log" 2>&1
     [[ "$(installed_core_version)" == "$PATH_VERSION" ]] || {
         echo "Composer did not install Core from $CORE_PATH (found $(installed_core_version))"
