@@ -110,6 +110,14 @@ repos:
         always_run: true
         pass_filenames: false
         stages: [pre-push]
+      # The fast check:* scripts of the required PHP Quality (8.4) job; about 15 s, so turbo runs it before the push.
+      - id: pre-push-quality-checks
+        name: PHP Quality job checks before push
+        entry: scripts/guards/pre-push-quality-checks.sh
+        language: script
+        always_run: true
+        pass_filenames: false
+        stages: [pre-push]
       - id: donotcommit
         name: DO NOT COMMIT check
         entry: 'do not commit|DO NOT COMMIT'
