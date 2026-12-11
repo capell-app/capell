@@ -20,7 +20,6 @@ function hostPathProbeGuardedPaths(): array
         'packages/core/src/Support/Diagnostics/Checks/DatabaseBackupBinariesCheck.php',
         'packages/core/src/Support/Backup/DatabaseBackupProcessError.php',
         'packages/core/src/Actions/GenerateThemeImageAction.php',
-        'packages/installer/src/Support/Preflight',
         'packages/marketplace/src/Support/NativeWorkspacePathInspector.php',
     ];
 }

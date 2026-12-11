@@ -103,30 +103,6 @@ final class InstallPostInstallOptionResolver
         return confirm(label: __('capell-core::install.review.build_label'), default: true, hint: __('capell-core::install.review.build_hint'));
     }
 
-    public function shouldRemoveInstallerPackage(
-        bool $installerPackageInstalled,
-        bool $removeInstallerOption,
-        bool $interactive,
-        bool $useFreshDemoDefaults,
-    ): bool {
-        if (! $installerPackageInstalled) {
-            return false;
-        }
-
-        if ($removeInstallerOption) {
-            return true;
-        }
-
-        if (! $interactive || $useFreshDemoDefaults) {
-            return false;
-        }
-
-        return confirm(
-            label: __('capell-core::install.review.remove_label'),
-            hint: __('capell-core::install.review.remove_hint'),
-        );
-    }
-
     /**
      * @param  Closure(string): void  $recordManualInstallChange
      * @param  Closure(string): void  $writeWarning

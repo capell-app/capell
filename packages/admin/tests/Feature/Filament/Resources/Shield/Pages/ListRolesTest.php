@@ -42,8 +42,7 @@ it('uses Capell empty state copy for missing roles', function (): void {
 
     Livewire::test(ListRoles::class)
         ->assertSuccessful()
-        ->assertSee(__('capell-admin::generic.no_roles'))
-        ->assertSee(__('capell-admin::generic.no_roles_description'));
+        ->assertSee(__('capell-admin::generic.no_roles'));
 });
 
 it('hides the update permissions action from users who cannot update roles', function (): void {

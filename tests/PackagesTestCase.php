@@ -8,7 +8,6 @@ use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Facades\CapellCore;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Providers\FrontendServiceProvider;
-use Illuminate\Support\Facades\Route;
 use Override;
 
 class PackagesTestCase extends AdminTestCase
@@ -21,14 +20,6 @@ class PackagesTestCase extends AdminTestCase
             resolve(SettingsMigrationProviderInterface::class)->getSettingMigrations(),
             dirname(__DIR__) . '/packages/frontend/database/settings',
         );
-    }
-
-    #[Override]
-    protected function defineRoutes(mixed $router): void
-    {
-        parent::defineRoutes($router);
-
-        $this->registerInstallRoutes();
     }
 
     #[Override]
@@ -45,15 +36,6 @@ class PackagesTestCase extends AdminTestCase
     {
         parent::getEnvironmentSetUp($app);
 
-        $this->registerInstallRoutes();
-
         CapellCore::forcePackageInstalled(FrontendServiceProvider::$packageName);
-    }
-
-    private function registerInstallRoutes(): void
-    {
-        if (! Route::has('capell-installer.show')) {
-            require dirname(__DIR__) . '/packages/installer/routes/web.php';
-        }
     }
 }

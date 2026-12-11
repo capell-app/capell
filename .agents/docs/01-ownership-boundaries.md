@@ -13,10 +13,10 @@
   HTML caching, static-export behaviour, and public assets. Public Blade receives
   hydrated render data and must not query, lazy-load, resolve models, or expose
   authoring state.
-- `packages/installer` owns the browser installer and concrete install-guide
-  patches. Core owns the patch editors, `Patch` contract, and
-  `InstallPatchRegistry`; Core invokes registered patches without importing an
-  Installer class.
+- Core owns `capell:install`, the patch editors, the `Patch` contract,
+  `InstallPatchRegistry` and the install patches under
+  `packages/core/src/Support/Install/Patches`. Companion packages may register
+  further patches; Core invokes them without importing their classes.
 - `packages/marketplace` owns Marketplace transport, account linking, acquisition,
   entitlement/install coordination, and package-operation UI. Core remains the
   owner of package discovery and lifecycle state.

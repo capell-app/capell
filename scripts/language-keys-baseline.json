@@ -3,7 +3,7 @@
     "auditScript": "scripts/audit-language-keys.sh",
     "root": "packages",
     "unusedCount": 0,
-    "missingCount": 16,
+    "missingCount": 13,
     "unused": [],
     "missing": [
         "capell-admin::bulk_actions.revert_to_draft_reason_",
@@ -14,9 +14,6 @@
         "capell-admin::generic.upgrade_run_status_",
         "capell-admin::generic.upgrade_stage_",
         "capell-admin::reports.accessibility_media_field_",
-        "capell-installer::installer.environment_",
-        "capell-installer::installer.preflight_status_",
-        "capell-installer::installer.status_",
         "capell-marketplace::marketplace.explorer.heading",
         "capell-marketplace::marketplace.marketplace.approve_verify_button",
         "capell-marketplace::marketplace.marketplace.create_challenge_button",
@@ -24,7 +21,7 @@
         "capell-marketplace::marketplace.selection.impact_reason_"
     ],
     "dynamicSiteCount": 98,
-    "externalOnlyCount": 289,
+    "externalOnlyCount": 287,
     "externalOnly": [
         "capell-admin::bulk_actions.discard_drafts",
         "capell-admin::bulk_actions.discard_drafts_confirm",
@@ -37,9 +34,7 @@
         "capell-admin::bulk_actions.request_review_tooltip",
         "capell-admin::button.add_asset",
         "capell-admin::button.add_navigation_item",
-        "capell-admin::button.delete_installer",
         "capell-admin::button.next",
-        "capell-admin::button.open_installer",
         "capell-admin::button.preview",
         "capell-admin::button.previous",
         "capell-admin::button.publish_workspace_n_pages",

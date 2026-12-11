@@ -16,6 +16,8 @@ use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Livewire\Livewire;
 
+require_once dirname(__DIR__, 5) . '/tests/Support/DomQuery.php';
+
 uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
@@ -48,6 +50,22 @@ it('shows a list once it has something in it', function (): void {
         ->assertSuccessful()
         ->assertSeeLivewire(DashboardRecentChangesTable::class)
         ->assertDontSee(__('capell-admin::dashboard.work_first_nothing_waiting'));
+});
+
+it('keeps the page, who changed it and when on a phone, moving status and site to wider screens', function (): void {
+    // Catches: all five columns showing at 390 wide, pushing "Changed by" and "Changed" off the right edge.
+    test()->actingAsAdmin();
+    $site = Site::factory()->withTranslations()->createOne(['default' => true]);
+    Page::factory()->site($site)->createOne(['name' => 'Recently edited']);
+
+    $headers = ['phone' => [], 'wider' => []];
+
+    foreach (domElements(domXPath(Livewire::test(DashboardRecentChangesTable::class)->html()), '//th[contains(@class, "fi-ta-header-cell")]') as $header) {
+        $headers[str_contains($header->getAttribute('class'), ':fi-visible') ? 'wider' : 'phone'][] = trim((string) preg_replace('/\s+/', ' ', $header->textContent));
+    }
+
+    expect($headers['phone'])->toBe(['Page', 'Changed by', 'Changed'])
+        ->and($headers['wider'])->toBe(['Status', 'Site']);
 });
 
 it('takes the site from the header switcher and offers no site filter of its own', function (): void {

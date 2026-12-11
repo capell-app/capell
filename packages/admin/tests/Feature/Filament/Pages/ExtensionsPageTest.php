@@ -708,14 +708,13 @@ it('searches extension management entries by label and package name', function (
         ]);
 });
 
-it('hides installer and marketplace packages from the local extensions list', function (): void {
+it('hides the marketplace package from the local extensions list', function (): void {
     grantExtensionsPageAccess();
 
-    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
     Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
-    test()->authenticatedUser()->givePermissionTo('View:SettingsPage', 'View:UpgradePage');
+    test()->authenticatedUser()->givePermissionTo('View:UpgradePage');
 
-    foreach (['installer', 'marketplace'] as $packageDirectory) {
+    foreach (['marketplace'] as $packageDirectory) {
         $manifest = json_decode(
             (string) file_get_contents(__DIR__ . '/../../../../../' . $packageDirectory . '/capell.json'),
             true,
@@ -728,13 +727,11 @@ it('hides installer and marketplace packages from the local extensions list', fu
         CapellCore::forcePackageInstalled((string) $manifest['name']);
     }
 
-    CapellAdmin::registerExtensionPage('capell-app/installer', SettingsPage::class);
     CapellAdmin::registerExtensionPage('capell-app/marketplace', UpgradePage::class);
 
     Livewire::test(InstalledExtensionsFilamentWidget::class)
         ->assertSuccessful()
         ->assertCanNotSeeTableRecords([
-            'capell-app/installer',
             'capell-app/marketplace',
         ]);
 });

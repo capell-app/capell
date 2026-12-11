@@ -11,7 +11,6 @@ final class InstallOrchestrationData extends Data
     public function __construct(
         public readonly bool $outputPlan,
         public readonly bool $runNpmBuild,
-        public readonly bool $removeInstaller,
         /** @var array<string> */
         public readonly array $cachesToClear,
         public readonly ?string $resumeCommand = null,

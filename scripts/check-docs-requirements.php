@@ -20,7 +20,7 @@ if ($repositoryRoot === false) {
  * constraint (so retired lines cannot linger after a bump), and rows with
  * requireRawConstraint must contain the constraint string verbatim. A row may
  * override the table manifest when its claim comes from another package —
- * e.g. the Core and Installer readmes describe the Filament and Laravel lines
+ * e.g. the Core readme describe the Filament and Laravel lines
  * they support through other packages' constraints.
  */
 $rootRows = [
@@ -47,10 +47,6 @@ $documentedTables = [
         'PHP' => ['package' => 'php', 'requireRawConstraint' => true],
         'Laravel' => ['package' => 'laravel/framework', 'requireRawConstraint' => true],
         'Livewire' => ['package' => 'livewire/livewire', 'requireRawConstraint' => false],
-    ]],
-    ['path' => 'packages/installer/README.md', 'manifest' => 'packages/installer/composer.json', 'rows' => [
-        'PHP' => ['package' => 'php', 'requireRawConstraint' => true],
-        'Laravel' => ['package' => 'illuminate/support', 'requireRawConstraint' => true, 'manifest' => 'packages/core/composer.json'],
     ]],
     ['path' => 'packages/marketplace/README.md', 'manifest' => 'packages/marketplace/composer.json', 'rows' => [
         'PHP' => ['package' => 'php', 'requireRawConstraint' => true],

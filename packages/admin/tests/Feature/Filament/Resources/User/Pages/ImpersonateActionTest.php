@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\InstallImpersonationPermissionAction;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
-use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Support\SiteScopedUserFactory;
 use Capell\Core\Models\Site;
@@ -59,27 +58,6 @@ it('shows the impersonate action when the logged-in user has the permission', fu
             $target,
         )
         ->assertTableActionVisible(impersonateActionName(), $target);
-});
-
-it('hides the impersonate action when support actions are disabled', function (): void {
-    $settings = AdminSettings::instance();
-    $settings->enable_support_actions_user_bridge = false;
-    $settings->save();
-
-    $impersonator = SiteScopedUserFactory::create(
-        test()->site,
-        [
-            InstallImpersonationPermissionAction::PERMISSION_IMPERSONATE,
-            'ViewAny:User',
-        ],
-    );
-    $target = SiteScopedUserFactory::create(test()->site);
-
-    test()->actingAs($impersonator);
-
-    Livewire::test(ListUsers::class)
-        ->assertSuccessful()
-        ->assertTableActionHidden(impersonateActionName(), $target);
 });
 
 it('hides the impersonate action when the logged-in user lacks the permission', function (): void {

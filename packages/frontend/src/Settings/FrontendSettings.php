@@ -18,13 +18,7 @@ class FrontendSettings extends Settings implements SettingsContract, SettingsSch
 
     public bool $minify_html = true;
 
-    public bool $enable_static_generation = true;
-
     public bool $generate_sitemap = true;
-
-    public bool $custom_error_page_enabled = true;
-
-    public bool $custom_maintenance_page_enabled = true;
 
     public ?string $scheduled_publication_invalidation_checkpoint = null;
 

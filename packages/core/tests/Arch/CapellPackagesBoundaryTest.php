@@ -80,7 +80,6 @@ arch('Capell 4 packages do not reference packages monorepo namespaces', function
         'Capell\Admin',
         'Capell\Core',
         'Capell\Frontend',
-        'Capell\Installer',
         'Capell\Marketplace',
     ], capellPackagesNamespaces(), []);
 });
@@ -138,10 +137,6 @@ it('does not reference the sibling package monorepo outside documentation', func
         $repositoryRoot . '/packages/frontend/database',
         $repositoryRoot . '/packages/frontend/resources',
         $repositoryRoot . '/packages/frontend/src',
-        $repositoryRoot . '/packages/installer/config',
-        $repositoryRoot . '/packages/installer/database',
-        $repositoryRoot . '/packages/installer/resources',
-        $repositoryRoot . '/packages/installer/src',
         $repositoryRoot . '/packages/marketplace/config',
         $repositoryRoot . '/packages/marketplace/database',
         $repositoryRoot . '/packages/marketplace/resources',

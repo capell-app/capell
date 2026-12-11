@@ -19,13 +19,12 @@ root on disposable data using released Admin, Frontend and Installer v1.0.76,
 Laravel 13 and PHP 8.4. Both the source and receiving application used MariaDB
 10.11.19. Installation subsequently passed with the unreleased ownership and package-table naming fixes. Rollback is **not yet verified**.
 
-First add the three packages to the application's Composer requirements at the
-compatible release you have selected. The rehearsal used `^1.0.76`. With that
-manifest change in place, the following command installed the dependencies
-successfully (exit 0):
+First add `capell-app/admin` and `capell-app/frontend` to the application's Composer
+requirements at the compatible release you have selected. The rehearsal used
+`^1.0.76`. With that manifest change in place, install the dependencies:
 
 ```sh
-composer update capell-app/admin capell-app/frontend capell-app/installer --with-all-dependencies --no-scripts --prefer-dist --no-interaction --no-progress
+composer update capell-app/admin capell-app/frontend --with-all-dependencies --no-scripts --prefer-dist --no-interaction --no-progress
 ```
 
 Review the lockfile before committing it. Additional dependencies are expected;
@@ -33,7 +32,7 @@ check changes to existing packages separately. If resolution stops at an old VCS
 repository that no required package or application caller uses, remove that
 unused repository entry. Do not change authentication permissions to access an
 unused repository. `--no-scripts` defers application boot hooks; it does not
-complete the installer.
+run `capell:install`.
 
 Publish Capell Admin's configuration before using the new user model on the web:
 

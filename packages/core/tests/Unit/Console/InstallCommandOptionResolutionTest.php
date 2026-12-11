@@ -188,9 +188,9 @@ it('creates an administrator with a generated password from --admin-email and re
         ->toThrow(InvalidArgumentException::class, 'Pass a valid email address with --admin-email.');
 });
 
-it('uses installer configuration for the first user when no --admin-email is given', function (): void {
+it('uses install configuration for the first user when no --admin-email is given', function (): void {
     config([
-        'capell-installer.admin_user' => [
+        'capell.install.admin_user' => [
             'name' => 'Configured Admin',
             'email' => 'configured@example.test',
             'password' => 'configured-password',
@@ -341,14 +341,13 @@ it('resolves the fresh demo administrator without interactive prompts or a known
         ->and($freshDemoUser[2])->toBeNull();
 });
 
-it('normalises list options and exposes installer package options', function (): void {
+it('normalises list options', function (): void {
     $command = installCommandForOptions([
         '--packages' => ' capell-app/admin, ,capell-app/frontend ',
     ]);
 
     expect(callInstallCommandMethod($command, 'parseListOption', 'packages'))->toBe(['capell-app/admin', 'capell-app/frontend'])
         ->and(callInstallCommandMethod(installCommandForOptions(['--packages' => ' , ']), 'parseListOption', 'packages'))->toBeNull()
-        ->and(callInstallCommandMethod($command, 'installerPackageName'))->toBe('capell-app/installer')
         ->and(InstallCacheOptionCatalog::optionalOptions())->toHaveKeys([
             'admin',
             'components',
@@ -382,9 +381,8 @@ it('validates existing admin user selections before install input is built', fun
         ->toBe('The selected user does not exist.');
 });
 
-it('ignores incomplete installer admin user config', function (): void {
+it('ignores incomplete install admin user config', function (): void {
     config([
-        'capell-installer.admin_user' => 'not an array',
         'capell.install.admin_user' => [
             'name' => '  ',
             'email' => 'fallback@example.test',

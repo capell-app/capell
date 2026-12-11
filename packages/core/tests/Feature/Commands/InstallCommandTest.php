@@ -322,24 +322,6 @@ function installCommandFakeProcessResult(bool $wasSuccessful, string $output = '
     return $result;
 }
 
-function bindInstallCommandRemoveInstallerProcessFactory(?Closure $beforeMake = null): void
-{
-    preserveTestbenchPackageManifestFilesDuringPackageRemoval();
-
-    $removal = [...capellComposerArgv(), 'remove', 'capell-app/installer', '--no-interaction', '--no-scripts', '--no-plugins', '--no-audit', '--no-progress'];
-
-    FakeProcessFactory::bind()
-        ->expect(static fn (array $argv, ?string $cwd): bool => $argv === $removal && is_string($cwd))
-        ->push(
-            output: 'Package capell-app/installer removed',
-            onRun: static function (FakeProcess $process): void {
-                expect($process->getEnv())->toMatchArray(['GIT_CONFIG_KEY_0' => 'safe.directory', 'GIT_CONFIG_VALUE_0' => '*'])
-                    ->and($process->getTimeout())->toEqual(capellComposerTimeoutSeconds());
-            },
-            onMake: $beforeMake,
-        );
-}
-
 /** @param array<int, string> $packages */
 /**
  * Install tests must never reach real Composer or npm. Selecting the Foundation
@@ -687,8 +669,8 @@ it('does not dispatch CapellInstalled from the install itself, which imports no 
     Event::assertNotDispatched(CapellInstalled::class);
 });
 
-it('installs filament for the admin package before completing', function (): void {
-    setupInstallTest(['capell-app/admin', 'capell-app/installer'], foundationThemeAvailable: true);
+it('installs filament for the admin package before completing the install', function (): void {
+    setupInstallTest(['capell-app/admin'], foundationThemeAvailable: true);
     unlink(base_path('app/Providers/Filament/AdminPanelProvider.php'));
     createTestUser();
     registerInstallTestFilamentInstallCommand();
@@ -702,7 +684,6 @@ it('installs filament for the admin package before completing', function (): voi
         ->expectsConfirmation('Create the required Filament admin panel during installation?', 'yes')
         ->expectsOutput('Filament panel installed')
         ->expectsConfirmation('Add the Capell Filament Vite theme to AdminPanelProvider?', 'yes')
-        ->doesntExpectOutput('Capell installer package removed successfully.')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
@@ -712,7 +693,7 @@ it('installs filament for the admin package before completing', function (): voi
 });
 
 it('treats a selected but uninstalled admin package as an install-time composer package', function (): void {
-    setupInstallTest(['capell-app/installer']);
+    setupInstallTest([]);
     writeStockInstallTestUserModel();
     $existingUser = createTestUser();
     $fake = bindFakeRunInstallAction();
@@ -755,7 +736,7 @@ it('treats a selected but uninstalled admin package as an install-time composer 
 });
 
 it('fails before running the install when selected install-time packages cannot be composer required', function (): void {
-    setupInstallTest(['capell-app/installer']);
+    setupInstallTest([]);
     createTestUser();
     $fake = bindFakeRunInstallAction();
     bindInstallCommandPreflightProcessFactory(false, '', 'Package capell-app/admin was not found.');
@@ -1750,41 +1731,9 @@ it('creates the first user from --admin-email with a generated password without 
         ->and($fake->capturedInput->userId)->toBeNull();
 });
 
-it('creates the first user from installer admin defaults without prompting', function (): void {
+it('creates the first user from the configured install admin defaults without prompting', function (): void {
     setupInstallTest();
     dropUsersTableForInstallTest();
-    config()->set('capell-installer.admin_user', [
-        'name' => 'Configured Admin',
-        'email' => 'configured-admin@example.test',
-        'password' => 'password123',
-    ]);
-    $fake = bindFakeRunInstallAction();
-
-    artisanCommand('capell:install', [
-        '--force' => true,
-        '--demo' => true,
-        '--packages' => 'test',
-        '--url' => 'https://example.test',
-        '--theme' => 'foundation',
-    ])
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
-        ->assertExitCode(Command::SUCCESS);
-
-    expect($fake->callCount)->toBe(1)
-        ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->newUser?->name)->toBe('Configured Admin')
-        ->and($fake->capturedInput->newUser?->email)->toBe('configured-admin@example.test')
-        ->and($fake->capturedInput->newUser?->password)->toBe('password123')
-        ->and($fake->capturedInput->demoContent)->toBeTrue()
-        ->and($fake->capturedInput->freshInstall)->toBeTrue()
-        ->and($fake->capturedInput->userId)->toBeNull();
-});
-
-it('creates the first user from core setup admin defaults when installer config is unavailable', function (): void {
-    setupInstallTest();
-    dropUsersTableForInstallTest();
-    config()->set('capell-installer.admin_user');
     config()->set('capell.install.admin_user', [
         'name' => 'Setup Admin',
         'email' => 'setup-admin@example.test',
@@ -2637,7 +2586,7 @@ it('lets interactive installs choose no starter theme', function (): void {
 });
 
 it('leaves application files and install actions untouched when the final review is declined', function (): void {
-    setupInstallTest(['capell-app/admin', 'capell-app/frontend', 'capell-app/installer']);
+    setupInstallTest(['capell-app/admin', 'capell-app/frontend']);
     CapellCore::getPackage('capell-app/frontend')->scopes = [PackageScopeEnum::Frontend];
     unlink(base_path('app/Providers/Filament/AdminPanelProvider.php'));
     $fake = bindFakeRunInstallAction();

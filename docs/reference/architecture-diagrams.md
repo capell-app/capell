@@ -64,24 +64,6 @@ sequenceDiagram
     CMS->>App: Heartbeat and install authorization requests
 ```
 
-## Installer Browser Flow
-
-```mermaid
-flowchart TD
-    Open["Open /install"] --> PageData["BuildInstallerPageDataAction"]
-    PageData --> Form["Installer form"]
-    Form --> Validate["InstallController validates input"]
-    Validate --> Preflight["InstallerPreflight"]
-    Preflight --> Decision{"Blocking failure?"}
-    Decision -->|yes| Report["Show remediation and report"]
-    Decision -->|no| Plan["Build install plan"]
-    Plan --> Step["RunInstallStepAction"]
-    Step --> Progress["Cache/File progress reporters"]
-    Progress --> More{"More steps?"}
-    More -->|yes| Step
-    More -->|no| Success["Success page and optional installer removal"]
-```
-
 ## Public Output Safety Boundary
 
 The public and authoring paths are deliberately separate. The canonical source
@@ -98,6 +80,5 @@ The FLUX.2 connector is intended for visual companion diagrams, not exact API re
 | `admin-extender-resolution.png`    | [Admin debugging](../admin/debugging-admin-extensions.md)       |
 | `frontend-public-render-cache.png` | [Frontend debugging](../frontend/debugging-public-output.md)    |
 | `marketplace-trust-flow.png`       | [Marketplace debugging](../operations/debugging-marketplace.md) |
-| `installer-browser-flow.png`       | [Installer overview](../../packages/installer/docs/overview.md) |
 
 Keep generated text minimal. Use the Mermaid diagrams for exact symbols.
