@@ -146,6 +146,7 @@ use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioTimelineFilamen
 use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioWorkQueueFilamentWidget;
 use Capell\Admin\Http\Middleware\AuthorisePeekPreview;
 use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
+use Capell\Admin\Http\Responses\RenderAdminProblemPage;
 use Capell\Admin\Listeners\AdminUploadGrantTransactionListener;
 use Capell\Admin\Listeners\GrantPanelAccessToInstallUser;
 use Capell\Admin\Listeners\OpenHomepageEditorOnSignIn;
@@ -362,6 +363,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Collection;
@@ -371,6 +373,7 @@ use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
@@ -494,6 +497,13 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->bindIf(FileUpload::class, AdminFileUpload::class);
         $this->app->bind(RoleTemplatePermissions::class, AdminRoleTemplatePermissions::class);
         $this->app->bindIf(SpatieMediaLibraryFileUpload::class, AdminSpatieMediaLibraryFileUpload::class);
+
+        // A signed-in person who hits a screen their role lacks, or a deleted record, stays inside the admin.
+        $this->callAfterResolving(ExceptionHandler::class, static function (ExceptionHandler $handler): void {
+            if ($handler instanceof Handler) {
+                $handler->renderable(new RenderAdminProblemPage);
+            }
+        });
 
         $this->registerAdminEventSystem();
         $this->registerShortCircuitingPersistentMiddleware();
