@@ -99,10 +99,16 @@ check 'a declared rename fails when the new table is missing' 1 $?
 
 # An upgrade deleted one-value settings on purpose, and the check counted only rows, so it could
 # either refuse the whole upgrade or, with the table declared, miss any other setting that went.
-echo '{"tables": {}, "columns": {}, "removed_rows": {"settings": {"key": ["group", "name"], "rows": {"admin.hide_info_banner": "fixed in code", "admin.never_stored": "fixed in code"}}}}' >"$scratch/allowed-rows.json"
+echo '{"tables": {}, "columns": {}, "removed_rows": {"settings": {"key": ["group", "name"], "rows": [
+    {"key": ["admin", "hide_info_banner"], "reason": "fixed in code"},
+    {"key": ["admin", "never_stored"], "reason": "fixed in code"},
+    {"key": ["admin", "retired_empty"], "reason": "fixed in code"},
+    {"key": ["a", "b.c"], "reason": "a name with a dot"}
+]}}}' >"$scratch/allowed-rows.json"
 sqlite "$scratch/settings.sqlite" "
     CREATE TABLE settings (id INTEGER PRIMARY KEY, \"group\" TEXT, name TEXT, payload TEXT);
-    INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'hide_info_banner', 'false'), ('admin', 'brand_name', '\"Field Office\"'), ('frontend', 'theme', '\"default\"');
+    INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'hide_info_banner', 'false'), ('admin', 'brand_name', '\"Field Office\"'), ('frontend', 'theme', '\"default\"'),
+        ('admin', 'retired_empty', NULL), ('a.b', 'c', 'x'), ('a', 'b.c', 'y');
 "
 php "$database" snapshot "sqlite:$scratch/settings.sqlite" "$scratch/settings-before.json" "$scratch/allowed-rows.json" >/dev/null
 settings_after() { # name, SQL applied to a copy of the settings database
@@ -115,9 +121,16 @@ settings_after declared-row "DELETE FROM settings WHERE name = 'hide_info_banner
 check 'a declared row removal passes' 0 $?
 settings_after undeclared-row "DELETE FROM settings WHERE name IN ('hide_info_banner', 'brand_name'); INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'a', '1'), ('admin', 'b', '1');"
 check 'a row that was not declared fails, although other rows were added' 1 $?
-contains 'the undeclared row is named' "$scratch/undeclared-row.out" 'row admin.brand_name of table settings has gone'
+contains 'the undeclared row is named' "$scratch/undeclared-row.out" 'row admin / brand_name of table settings has gone'
 settings_after blanked-row "DELETE FROM settings WHERE name = 'hide_info_banner'; UPDATE settings SET payload = NULL WHERE name = 'theme';"
 check 'a declared removal does not excuse a blanked value in a kept row' 1 $?
+# A removed row that held no payload took no payload value, so it must not excuse one blanked elsewhere.
+settings_after empty-removal "DELETE FROM settings WHERE name = 'retired_empty'; UPDATE settings SET payload = NULL WHERE name = 'theme';"
+check 'a removed row with an empty column does not excuse a value blanked in that column' 1 $?
+contains 'the blanked column is named' "$scratch/empty-removal.out" 'column settings.payload lost values'
+settings_after collision "DELETE FROM settings WHERE \"group\" = 'a.b' AND name = 'c';"
+check 'a declared key is not matched by another row whose values join to the same text' 1 $?
+contains 'the row with the look-alike key is named' "$scratch/collision.out" 'row a.b / c of table settings has gone'
 settings_after plain-removal "DELETE FROM settings WHERE name = 'hide_info_banner';"
 php "$database" compare "$scratch/settings-before.json" "$scratch/plain-removal.json" "$scratch/none.json" >"$scratch/plain-removal.out" 2>&1
 check 'the same removal fails when the allowed changes do not declare it' 1 $?
