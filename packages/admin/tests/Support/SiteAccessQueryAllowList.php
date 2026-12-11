@@ -115,6 +115,9 @@ final class SiteAccessQueryAllowList
                 'handle|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->pluck(\'package\', \'permission\')->all()',
                 'handle|' . DB::class . '::table($table)->insert([\'package\' => $package, \'permission\' => $permission->key, \'guard_name\' => $guard, \'granted_at\' => now()])',
                 'grant|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->first()',
+                'handle|' . DB::class . '::table($table)->where(\'guard_name\', $guard)->pluck(\'granted_at\', \'permission\')->all()',
+                'grantToRolesCreatedSince|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->first()',
+                'recordRoleGrant|' . DB::class . '::table($table)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
             ],
             'packages/admin/src/Actions/AssignPermissionsToRole.php' => [
                 'grantSuperAdminPermissions|$permissionModel::query()->where(\'guard_name\', $guardName)->whereIn(\'name\', $permissions)->pluck($this->modelKeyName($permissionModel))->all()',

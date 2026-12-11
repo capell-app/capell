@@ -9,6 +9,7 @@ use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Admin\Tests\Fixtures\Permissions\AuthorWritingPermissions;
 use Capell\Admin\Tests\Fixtures\Permissions\BrokenReportsPermissions;
 use Capell\Admin\Tests\Fixtures\Permissions\DeclaredReportsPermissions;
 use Capell\Admin\Tests\Fixtures\Permissions\HijackingReportsPermissions;
@@ -199,6 +200,36 @@ it('does not give back a declared permission an administrator removed when it up
 
     expect($editor->refresh()->hasPermissionTo('fixture.view-reports', 'web'))->toBeFalse()
         ->and(Role::findByName('administrator', 'web')->hasPermissionTo('fixture.publish-reports', 'web'))->toBeTrue();
+});
+
+it('gives a default role the upgrade creates the package defaults that name it, once', function (): void {
+    // An install from before Author existed: the package permission was granted long ago, to Editor only.
+    registerDeclaredPermissionFixturePackage('vendor/author-writing', AuthorWritingPermissions::class);
+    $editor = Role::findOrCreate('editor', 'web');
+    $editor->forceFill(['created_at' => now()->subDays(2)])->save();
+    $editor->givePermissionTo(Permission::findOrCreate('fixture.write-articles', 'web'));
+    DB::table(TableName::resolve('admin_permission_default_grants'))->insert([
+        'package' => 'vendor/author-writing',
+        'permission' => 'fixture.write-articles',
+        'guard_name' => 'web',
+        'granted_at' => now()->subDay(),
+    ]);
+    $editor->revokePermissionTo('fixture.write-articles');
+
+    // The upgrade creates Author and gives it the default that names it.
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+    $author = Role::findByName('author', 'web');
+
+    expect($author->hasPermissionTo('fixture.write-articles', 'web'))->toBeTrue()
+        // Editor existed at the first grant, so what an owner took from it stays taken.
+        ->and($editor->refresh()->hasPermissionTo('fixture.write-articles', 'web'))->toBeFalse();
+
+    // An owner takes it from Author too; the next upgrade does not hand it back.
+    $author->revokePermissionTo('fixture.write-articles');
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+
+    expect($author->refresh()->hasPermissionTo('fixture.write-articles', 'web'))->toBeFalse()
+        ->and(DB::table(TableName::resolve('admin_permission_default_role_grants'))->where('permission', 'fixture.write-articles')->pluck('role_name')->all())->toBe(['author']);
 });
 
 it('grants the defaults of a key the manifest listed before the package typed it', function (): void {
