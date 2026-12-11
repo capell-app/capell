@@ -91,9 +91,8 @@ composer config "repositories.generated-${full_slug}" --json \
     "{\"type\":\"path\",\"url\":\"${consumer_root}/generated/${full_slug}\",\"options\":{\"symlink\":false,\"versions\":{\"${full_package}\":\"1.0.0\"}}}"
 
 composer require --no-interaction --no-progress --with-all-dependencies capell-app/core:@dev
-admin_password="$(php -r 'echo bin2hex(random_bytes(16));')"
 php artisan capell:install --no-interaction --url=http://generated-consumer.test \
-    --name=Admin --email="${admin_email}" --password="${admin_password}" --clear-cache
+    --admin-email="${admin_email}"
 
 # The generated README's host sequence.
 composer require --no-interaction --no-progress --with-all-dependencies "${full_package}:*"

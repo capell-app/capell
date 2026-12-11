@@ -312,6 +312,34 @@ while not (p / 'continue').exists():
                                 capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 1)
 
+    def test_pint_names_the_command_to_run_when_it_only_reorders_imports(self):
+        (self.root / 'vendor/bin').mkdir(parents=True)
+        pint = self.root / 'vendor/bin/pint'
+        # Real Pint fixes import order and, in agent mode, prints JSON without "FIXED".
+        pint.write_text(
+            '#!/usr/bin/env python3\n'
+            'import json, sys\n'
+            'fixed = []\n'
+            'for name in sys.argv[1:]:\n'
+            '    text = open(name).read()\n'
+            '    lines = text.splitlines(True)\n'
+            '    uses = sorted(line for line in lines if line.startswith("use "))\n'
+            '    rest = [line for line in lines if not line.startswith("use ")]\n'
+            '    ordered = "".join(rest[:1] + uses + rest[1:])\n'
+            '    if ordered != text:\n'
+            '        open(name, "w").write(ordered)\n'
+            '        fixed.append(name)\n'
+            'print(json.dumps({"tool": "pint", "result": "fixed" if fixed else "passed"}))\n'
+        )
+        pint.chmod(0o755)
+        (self.root / 'Unordered.php').write_text('<?php\nuse Zed;\nuse Alpha;\n')
+        (self.root / 'Ordered file.php').write_text('<?php\nuse Alpha;\nuse Zed;\n')
+        result = subprocess.run(['bash', str(self.pint_hook()), 'Unordered.php', 'Ordered file.php'], cwd=self.root,
+                                capture_output=True, text=True, env=BASE_ENV, timeout=300)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn('vendor/bin/pint Unordered.php && git add Unordered.php', result.stdout)
+        self.assertNotIn('Ordered\\ file.php', result.stdout)
+
     def test_staged_snapshot_survives_concurrent_writer_and_partial_staging(self):
         self.assertEqual(self.install().returncode, 0)
         path = self.root / 'file.txt'

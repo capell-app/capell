@@ -310,7 +310,7 @@ it('prints the commands that take a new theme from files to a usable theme', fun
         ->expectsOutputToContain('composer config repositories.equidynamics-theme path ' . $workbench . '/equidynamics-theme')
         ->expectsOutputToContain('composer require app/equidynamics-theme:@dev')
         ->expectsOutputToContain('php artisan capell:theme:doctor equidynamics --path=' . $workbench . '/equidynamics-theme')
-        ->expectsOutputToContain('php artisan capell:install --theme=equidynamics')
+        ->expectsOutputToContain('php artisan capell:extension-install app/equidynamics-theme')
         ->assertExitCode(Command::SUCCESS);
 });
 
@@ -333,7 +333,7 @@ it("lists a package theme's steps so it is installed before its stylesheet is ge
     Artisan::call('capell:make:theme', ['theme' => 'equidynamics', '--path' => $workbench, '--scaffold-only' => true]);
     $printed = Artisan::output();
     $readme = (string) file_get_contents($workbench . '/equidynamics-theme/README.md');
-    $order = ['capell:package-cache:clear', 'capell:install --theme=equidynamics', 'capell:frontend-tailwind-assets', 'capell:theme:doctor equidynamics'];
+    $order = ['capell:package-cache:clear', 'capell:extension-install app/equidynamics-theme', 'capell:frontend-tailwind-assets', 'capell:theme:doctor equidynamics'];
 
     foreach (['printed steps' => $printed, 'README' => $readme] as $source => $text) {
         $positions = themeStepPositions($text, $order);
@@ -368,7 +368,7 @@ it('sets the new theme up in one command: adds it, installs it, builds its style
         'composer config repositories.launch-theme path ' . $directory . ' --no-interaction',
         'composer require app/launch-theme:@dev --no-interaction',
         'capell:package-cache:clear --no-interaction',
-        'capell:install --theme=launch --no-frontend-build --no-interaction',
+        'capell:extension-install app/launch-theme --no-interaction',
         'capell:theme:activate launch --default-site --default --no-interaction',
         'capell:frontend-tailwind-assets --no-interaction',
         'capell:frontend-after-install --apply --no-interaction',
@@ -385,7 +385,7 @@ it('stops at the first failed setup step and lists the steps still to run', func
 
     artisanCommand('capell:make:theme', ['theme' => 'launch', '--path' => $workbench])
         ->expectsOutputToContain('this step failed: composer require app/launch-theme:@dev')
-        ->expectsOutputToContain('php artisan capell:install --theme=launch')
+        ->expectsOutputToContain('php artisan capell:extension-install app/launch-theme')
         ->doesntExpectOutputToContain('is installed and is the live theme')
         ->assertExitCode(Command::FAILURE);
 

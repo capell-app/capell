@@ -99,7 +99,7 @@ s="$FAKE_SCRATCH"
 if [[ "$1" == -r ]]; then cat "$s/clock"; exit 0; fi
 case "$1 $2" in
     "artisan capell:install")
-        [[ "$*" == *--no-interaction* && "$*" == *--email=* ]] || { echo "unattended install needs --email: $*" >&2; exit 9; }
+        [[ "$*" == *--no-interaction* && "$*" == *--admin-email=* ]] || { echo "unattended install needs --admin-email: $*" >&2; exit 9; }
         echo install >>"$s/order"
         "$s/bin/advance" install
         ;;

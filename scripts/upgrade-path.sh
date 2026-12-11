@@ -509,11 +509,19 @@ step_create_published_app() {
 }
 
 step_install_demo_site() {
-    artisan capell:install --no-interaction --demo \
-        --url="http://127.0.0.1:$PORT" \
-        --name="Upgrade Path Check" \
-        --email="$ADMIN_EMAIL" \
-        --password="$(openssl rand -hex 16)" >"$LOG_DIR/install.log" 2>&1
+    # This installs the previous release, which may still take the older administrator options.
+    # The check signs in through its own route, so the generated password is never needed.
+    if [[ "$(artisan capell:install --help)" == *--admin-email* ]]; then
+        artisan capell:install --no-interaction --demo \
+            --url="http://127.0.0.1:$PORT" \
+            --admin-email="$ADMIN_EMAIL" >"$LOG_DIR/install.log" 2>&1
+    else
+        artisan capell:install --no-interaction --demo \
+            --url="http://127.0.0.1:$PORT" \
+            --name="Upgrade Path Check" \
+            --email="$ADMIN_EMAIL" \
+            --password="$(openssl rand -hex 16)" >"$LOG_DIR/install.log" 2>&1
+    fi
     # The scratch app gains two routes that let the check act as this administrator; see the
     # fixture for why. They exist on both sides of the upgrade, so they cannot mask a change.
     cp "$HELPERS/fixtures/sign-in-route.php" "$APP_DIR/routes/upgrade-path-sign-in.php"

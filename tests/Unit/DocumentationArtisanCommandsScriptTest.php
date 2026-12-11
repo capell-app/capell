@@ -76,7 +76,7 @@ it('dispatches the documented command gate from full preflight and CI after depe
     }
 });
 
-it('accepts registered commands and complete non-interactive first-user options', function (): void {
+it('accepts registered commands and a complete unattended install', function (): void {
     $root = documentationArtisanCommandsFixture(<<<'MARKDOWN'
         # Install
 
@@ -86,11 +86,7 @@ it('accepts registered commands and complete non-interactive first-user options'
           --url=https://example.test \
           --packages=all \
           --theme=default \
-          --name="Admin User" \
-          --email=admin@example.test \
-          --password=local-password \
-          --clear-cache \
-          --install-welcome-route
+          --admin-email=admin@example.test
         ```
         MARKDOWN);
 
@@ -211,10 +207,10 @@ it('rejects optional-package markers on registered Foundation commands', functio
     }
 });
 
-it('requires first-user options as a complete set', function (): void {
+it('rejects an install option that capell:install no longer accepts', function (): void {
     $root = documentationArtisanCommandsFixture(<<<'MARKDOWN'
         ```bash
-        php artisan capell:install --no-interaction --name="Admin User" --email=admin@example.test
+        php artisan capell:install --no-interaction --email=admin@example.test
         ```
         MARKDOWN);
 
@@ -222,74 +218,7 @@ it('requires first-user options as a complete set', function (): void {
         [$exitCode, $output] = runDocumentationArtisanCommandsCheck($root);
 
         expect($exitCode)->toBe(2)
-            ->and($output)->toContain('first-user install must pass --name, --email, and --password together')
-            ->and($output)->toContain('missing --password');
-    } finally {
-        deleteDocumentationArtisanCommandsFixture($root);
-    }
-});
-
-it('accepts --email alone, which the install answers with a generated password and a sign-in link', function (): void {
-    $root = documentationArtisanCommandsFixture(<<<'MARKDOWN'
-        ```bash
-        php artisan capell:install --packages=capell-app/blog --email=you@example.com --no-interaction
-        ```
-        MARKDOWN);
-
-    try {
-        [$exitCode, $output] = runDocumentationArtisanCommandsCheck($root);
-
-        expect($output)->not->toContain('first-user install must pass')
-            ->and($exitCode)->toBe(0);
-    } finally {
-        deleteDocumentationArtisanCommandsFixture($root);
-    }
-});
-
-it('requires every prompt decision on a non-interactive first-user install', function (): void {
-    $root = documentationArtisanCommandsFixture(<<<'MARKDOWN'
-        ```bash
-        php artisan capell:install \
-          --no-interaction \
-          --url=https://example.test \
-          --name="Admin User" \
-          --email=admin@example.test \
-          --password=local-password
-        ```
-        MARKDOWN);
-
-    try {
-        [$exitCode, $output] = runDocumentationArtisanCommandsCheck($root);
-
-        expect($exitCode)->toBe(2)
-            ->and($output)->toContain('non-interactive first-user install is missing explicit prompt options')
-            ->and($output)->toContain('--packages')
-            ->and($output)->toContain('--theme')
-            ->and($output)->toContain('--clear-cache')
-            ->and($output)->toContain('--install-welcome-route');
-    } finally {
-        deleteDocumentationArtisanCommandsFixture($root);
-    }
-});
-
-it('keeps existing-user selection separate from account creation', function (): void {
-    $root = documentationArtisanCommandsFixture(<<<'MARKDOWN'
-        ```bash
-        php artisan capell:install \
-          --no-interaction \
-          --user=existing@example.test \
-          --name="Replacement User" \
-          --email=replacement@example.test \
-          --password=local-password
-        ```
-        MARKDOWN);
-
-    try {
-        [$exitCode, $output] = runDocumentationArtisanCommandsCheck($root);
-
-        expect($exitCode)->toBe(2)
-            ->and($output)->toContain('--user selects an existing default author')
-            ->and($output)->toContain('cannot be combined with --name, --email, or --password');
+            ->and($output)->toContain('unknown option [--email] for [capell:install]');
     } finally {
         deleteDocumentationArtisanCommandsFixture($root);
     }
@@ -319,18 +248,15 @@ function documentationArtisanCommandsFixture(string $markdown): string
     file_put_contents($root . '/command-registry.json', json_encode([
         'commands' => [
             documentationArtisanCommandDefinition('capell:install', [
-                'demo',
-                'fresh',
+                'preset',
                 'packages',
                 'theme',
+                'site-name',
                 'url',
-                'user',
-                'name',
-                'email',
-                'password',
-                'clear-cache',
-                'install-welcome-route',
-                'production',
+                'admin-email',
+                'demo',
+                'force',
+                'plan',
                 'no-interaction',
             ]),
             documentationArtisanCommandDefinition(

@@ -49,7 +49,7 @@ final class InstallSuitePrompter
      *
      * The compact form asks only "What are you building?" and installs the suite's foundation plus
      * its recommended extensions that are free or already downloaded. The extension checklists, the
-     * search and the choose-your-own option stay behind `--customise`.
+     * search and the choose-your-own option appear only outside the default flow (with --demo or --force).
      */
     public function prompt(bool $freshInstall = false, ?string $siteUrl = null, bool $compact = false): ?InstallSuiteSelectionData
     {

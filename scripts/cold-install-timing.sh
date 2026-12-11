@@ -21,7 +21,7 @@
 #
 # Steps timed per run follow the install guide: `composer create-project laravel/laravel app`
 # (the new application uses SQLite and a sync queue), `composer require <package>`,
-# `php artisan capell:install --no-interaction --email=...`, which also builds the frontend, then
+# `php artisan capell:install --no-interaction --admin-email=...`, which also builds the frontend, then
 # `php artisan capell:doctor` to prove the install is healthy.
 # The report gives every run, then the median and p90 (nearest rank) of each step and of the total.
 #
@@ -162,7 +162,7 @@ for ((run = 1; run <= RUNS; run++)); do
         "$COMPOSER_BIN" require "$PACKAGE" --no-interaction
     t2="$(now_ms)"
     timed_step "php artisan capell:install" "$app" capell-install.log \
-        "$PHP_BIN" artisan capell:install --no-interaction --email="$INSTALL_EMAIL"
+        "$PHP_BIN" artisan capell:install --no-interaction --admin-email="$INSTALL_EMAIL"
     t3="$(now_ms)"
     timed_step "php artisan capell:doctor" "$app" capell-doctor.log \
         "$PHP_BIN" artisan capell:doctor --no-interaction
