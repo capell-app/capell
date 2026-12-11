@@ -212,7 +212,19 @@ create_project_stability_args() {
     return 0
 }
 
+# A skeleton that requires a package this Core retired cannot install this Core: Core conflicts
+# with it, so Composer refuses with a long resolution trace. Name the cause instead.
+skeleton_requires_nothing_retired() {
+    local retired
+    retired="$(php "$CORE_PATH/scripts/retired-requirements.php" "$CORE_PATH" "$APP_DIR/composer.json")"
+    [[ -z "$retired" ]] && return 0
+    echo "the skeleton $SKELETON still requires $(echo "$retired" | tr '\n' ' ')which this Core retired and conflicts with."
+    echo "Remove it from the skeleton's composer.json; a new project cannot install this Core until then."
+    return 1
+}
+
 step_install_dependencies() {
+    skeleton_requires_nothing_retired
     (
         cd "$APP_DIR"
         composer config --json repositories.capell-core "$(path_repository_json)"
@@ -234,9 +246,10 @@ step_install() {
             --url="http://127.0.0.1:$PORT" \
             --admin-email="$email" >"$LOG_DIR/install.log" 2>&1
         if ((PUBLISH == 1)); then
-            # capell:install has no publish option; publish the draft pages as the new administrator.
+            # capell:install has no publish option; publish the draft pages as the new administrator,
+            # the same transition Publish in the admin makes.
             # shellcheck disable=SC2016 # PHP code, expanded by PHP
-            ADMIN_EMAIL="$email" php artisan tinker --execute='$model = config("auth.providers.users.model"); Capell\Core\Actions\Install\PublishInstalledSiteAction::run($model::query()->where("email", getenv("ADMIN_EMAIL"))->firstOrFail());' >>"$LOG_DIR/install.log" 2>&1
+            ADMIN_EMAIL="$email" php artisan tinker --execute='$model = config("auth.providers.users.model"); $actor = $model::query()->where("email", getenv("ADMIN_EMAIL"))->firstOrFail(); foreach (Capell\Core\Models\Page::query()->draft()->orderBy("id")->get() as $page) { $result = Capell\Core\Actions\Publishing\TransitionPublicationAction::run(new Capell\Core\Data\Publishing\PublicationTransitionRequestData(record: $page, transition: Capell\Core\Enums\Publishing\PublicationTransition::PublishNow, actor: $actor, now: Carbon\CarbonImmutable::now())); if (! in_array($result->outcome, [Capell\Core\Enums\Publishing\PublicationTransitionOutcome::Changed, Capell\Core\Enums\Publishing\PublicationTransitionOutcome::AlreadyCorrect], true)) { throw new RuntimeException("Could not publish ".$page->name); } }' >>"$LOG_DIR/install.log" 2>&1
         fi
     )
 }
