@@ -18,6 +18,14 @@
             "ef33fd804268a333da2703c99b3bf57c2a86bd279795fd392cdc6f9a1129f0d7"
         ]
     },
+    "create_admin_permission_default_role_grants_table": {
+        "names": [
+            "2026_12_11_000001_create_admin_permission_default_role_grants_table"
+        ],
+        "sha256": [
+            "59e7fac151bd168f96e2774897ddae387e3d801c35415ad8c1f952aef436a430"
+        ]
+    },
     "create_admin_transfer_origins_table": {
         "names": [
             "2026_11_04_000001_create_admin_transfer_origins_table"
