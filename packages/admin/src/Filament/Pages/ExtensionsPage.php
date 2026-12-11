@@ -166,7 +166,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                 ),
                 View::make('capell-admin::filament.pages.extensions.bundles')
                     ->viewData(fn (): array => ['bundles' => ResolveExtensionBundlesAction::run(), 'canManage' => self::canManageExtensions()]),
-                ...($this->showsExtensionTiles() ? [] : [$this->getTabsContentComponent()]),
+                $this->getTabsContentComponent(),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_BEFORE),
                 EmbeddedTable::make(),
                 RenderHook::make(PanelsRenderHook::RESOURCE_PAGES_LIST_RECORDS_TABLE_AFTER),
@@ -216,39 +216,27 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
     }
 
     /**
-     * All, Installed, Not installed and Update available, with counts. The tiles above the
-     * list select them through the `tab` query value; the tab bar shows only when someone
-     * has switched the tiles off. The table reads the active tab when it lists records.
+     * What you added, then what you could add. Update available shows only when an
+     * extension has one, and it is the only tab with a count, because it needs acting on.
      *
      * @return array<string, Tab>
      */
     public function getTabs(): array
     {
-        $records = collect($this->getExtensionsData());
-        $installedCount = $records->where('installed', true)->count();
-        $updatesCount = $records->where('installed', true)->where('updateAvailable', true)->count();
+        $updatesCount = collect($this->getExtensionsData())->where('installed', true)->where('updateAvailable', true)->count();
 
-        return [
-            'all' => Tab::make(__('capell-admin::generic.extensions_tab_all'))
-                ->badge((string) $records->count()),
-            'installed' => Tab::make(__('capell-admin::generic.extensions_tab_installed'))
-                ->badge((string) $installedCount),
-            'uninstalled' => Tab::make(__('capell-admin::generic.extensions_tab_uninstalled'))
-                ->badge((string) ($records->count() - $installedCount)),
-            'updates' => Tab::make(__('capell-admin::generic.extensions_tab_updates'))
-                ->badge((string) $updatesCount),
-        ];
+        return array_filter([
+            'installed' => Tab::make(__('capell-admin::generic.extensions_tab_installed')),
+            'uninstalled' => Tab::make(__('capell-admin::generic.extensions_tab_uninstalled')),
+            'updates' => $updatesCount > 0
+                ? Tab::make(__('capell-admin::generic.extensions_tab_updates'))->badge((string) $updatesCount)->badgeColor('warning')
+                : null,
+        ]);
     }
 
     public function activeExtensionTab(): string
     {
-        return in_array($this->activeTab, ExtensionStatsOverviewFilamentWidget::FILTER_TILES, true) ? $this->activeTab : 'all';
-    }
-
-    /** The tiles replace the tab bar unless someone has switched them off in the dashboard settings. */
-    public function showsExtensionTiles(): bool
-    {
-        return ExtensionStatsOverviewFilamentWidget::canView();
+        return in_array($this->activeTab, ExtensionStatsOverviewFilamentWidget::FILTER_TILES, true) ? $this->activeTab : 'installed';
     }
 
     /**
@@ -365,7 +353,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
 
         return ExtensionStatsOverviewFilamentWidget::make([
             ...($widget instanceof WidgetConfiguration ? $widget->getProperties() : []),
-            'activeTab' => $activeTab === 'all' ? null : $activeTab,
+            'activeTab' => $activeTab,
             'tileCounts' => ExtensionStatsOverviewFilamentWidget::countTiles(ListExtensionManagementEntriesAction::run()),
         ]);
     }

@@ -156,4 +156,8 @@ return [
     'version' => 'Version',
     'layout_switch_to_grid' => 'Show as grid',
     'layout_switch_to_list' => 'Show as list',
+    'built_in_types' => 'Built-in types',
+    'built_in_types_all' => 'Show all',
+    'built_in_types_only' => 'Only built-in',
+    'built_in_types_hidden' => 'Hide built-in',
 ];
