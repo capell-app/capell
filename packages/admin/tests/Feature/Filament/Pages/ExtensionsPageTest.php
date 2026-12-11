@@ -2054,7 +2054,7 @@ it('does not suppress core page navigation when registering extension pages', fu
     expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse()
         ->and(CapellDashboard::shouldRegisterNavigation())->toBeTrue()
         ->and(ExtensionsPage::shouldRegisterNavigation())->toBeTrue()
-        ->and(ReportsPage::shouldRegisterNavigation())->toBeTrue()
+        ->and(ReportsPage::shouldRegisterNavigation())->toBeFalse()
         ->and(SecurityPage::shouldRegisterNavigation())->toBeFalse()
         ->and(SiteAdminMetricsPage::shouldRegisterNavigation())->toBeTrue()
         ->and(TranslationBoardPage::shouldRegisterNavigation())->toBeTrue();

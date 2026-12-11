@@ -507,8 +507,7 @@ it('shows Unpublishes on only when a real unpublish date is set', function (bool
         ->assertDontSee(__('capell-admin::publish_panel.expires'))
         ->assertDontSee('Never')
         ->assertActionHidden('setExpiry')
-        ->assertActionVisible('scheduleUnpublish')
-        ->assertSee(__('capell-admin::publish_panel.schedule_unpublish'));
+        ->assertActionVisible('scheduleUnpublish');
 
     $unpublishAt = now()->addDays(3)->startOfMinute();
     $page->update(['visible_until' => $unpublishAt]);

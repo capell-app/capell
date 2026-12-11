@@ -184,6 +184,7 @@ return [
     'deactivated_notification' => 'Deactivated.',
     'published_notification' => 'Published.',
     'publish_not_allowed' => 'You do not have permission to publish this page. Ask someone who can publish it.',
+    'publication_change_refused' => 'The page was not changed. It may already be in that state, or you may not be allowed to make this change.',
     'rebuild_site_no_errors' => 'Site rebuilt with no errors.',
     'reverted_to_draft_notification' => 'Switched to draft. Public cache will be cleared.',
     'scheduled_publish_notification' => 'Publish scheduled.',

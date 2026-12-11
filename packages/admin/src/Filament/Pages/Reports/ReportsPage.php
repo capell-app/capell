@@ -17,8 +17,9 @@ use Filament\Support\Icons\Heroicon;
 use Override;
 
 /**
- * The one sidebar item for reports. It lists each report the signed-in person may open,
- * respecting the per-role report settings, with a link to the report's own page.
+ * Every report the signed-in person may open, respecting the per-role report settings, with a link
+ * to the report's own page. It is not in the sidebar: site reports are listed on Site health, page
+ * reports on the Pages list and traffic under Grow. The address keeps working for saved links.
  */
 final class ReportsPage extends Page
 {
@@ -28,9 +29,9 @@ final class ReportsPage extends Page
 
     protected static ?string $slug = 'reports';
 
-    // Declared here, not inherited, so registering a plain extension page (which silences Filament's
-    // shared flag to hide itself) cannot take this page out of the sidebar.
-    protected static bool $shouldRegisterNavigation = true;
+    // Declared here, not inherited, so registering a plain extension page (which changes Filament's
+    // shared flag) cannot put this page back in the sidebar.
+    protected static bool $shouldRegisterNavigation = false;
 
     protected static ?int $navigationSort = 20;
 

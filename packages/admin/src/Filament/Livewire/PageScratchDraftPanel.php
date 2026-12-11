@@ -14,6 +14,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -71,6 +72,48 @@ final class PageScratchDraftPanel extends Component
             ->where('expires_at', '>', CarbonImmutable::now('UTC'))
             ->oldest('saved_at')->orderBy('id')
             ->first();
+    }
+
+    /**
+     * Other people's autosaved drafts of this page, newest first, so whoever opens
+     * it knows someone has changes that are not on the page yet. The content lock
+     * still decides who may edit.
+     *
+     * @return list<array{name: string, time: string}>
+     */
+    #[Computed]
+    public function othersUnsaved(): array
+    {
+        $user = auth()->user();
+        $page = $this->page();
+
+        if (! $user instanceof Authenticatable || ! $page instanceof Model || ! Gate::forUser($user)->allows('update', $page)) {
+            return [];
+        }
+
+        $provider = Auth::getProvider();
+
+        return array_values(SiteAccess::current()->query(EditorScratchDraft::class)
+            ->where('user_id', '!=', $user->getAuthIdentifier())
+            ->where('site_id', $page->getAttribute('site_id'))
+            ->where('record_type', $page->getMorphClass())
+            ->where('record_id', $page->getKey())
+            ->where('locale', $this->locale)
+            ->where('context', self::CONTEXT)
+            ->where('expires_at', '>', CarbonImmutable::now('UTC'))
+            ->latest('saved_at')
+            ->limit(5)
+            ->get()
+            ->map(function (EditorScratchDraft $draft) use ($provider): array {
+                $owner = $provider->retrieveById($draft->user_id);
+                $name = $owner === null ? null : data_get($owner, 'name');
+
+                return [
+                    'name' => is_string($name) && $name !== '' ? $name : (string) __('capell-admin::scratch_drafts.someone'),
+                    'time' => (string) $draft->saved_at?->diffForHumans(),
+                ];
+            })
+            ->all());
     }
 
     public function restore(?int $draftId = null, ?string $revision = null, ?string $contentHash = null): void

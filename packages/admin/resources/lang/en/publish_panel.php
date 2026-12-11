@@ -15,6 +15,7 @@ return [
     'blocker_next_url_active_missing' => 'Add an active URL in the SEO settings tab.',
     'blocker_next_url_enable' => 'Enable an existing URL in the SEO settings tab.',
     'blocker_ask_editor' => 'Ask an editor with access to resolve this.',
+    'warning_missing_alt' => ':count image has no alt text, so screen readers cannot describe it. You can still publish.|:count images have no alt text, so screen readers cannot describe them. You can still publish.',
     'readiness_to_fix' => ':count thing to fix before publishing|:count things to fix before publishing',
     'summary_scheduled' => 'Scheduled to go live on :date.',
     'summary_not_live' => 'Not live yet. Visitors cannot see this page.',

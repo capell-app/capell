@@ -57,6 +57,18 @@ it('allows viewAny when the user has view_any permission', function (): void {
     expect($this->user->can('viewAny', Site::class))->toBeTrue();
 });
 
+it('shows the Sites screen to someone who runs a site without view_any', function (string $permission): void {
+    $this->user->givePermissionTo($permission);
+
+    expect($this->user->can('viewAny', Site::class))->toBeTrue();
+})->with(['Update:Site', 'UpdateOwn:Site', 'ManagePermissions:Site']);
+
+it('keeps the Sites screen from someone who only exports sites', function (): void {
+    $this->user->givePermissionTo(CapellPermission::ExportSite->name());
+
+    expect($this->user->can('viewAny', Site::class))->toBeFalse();
+});
+
 // ---------------------------------------------------------------------------
 // export
 // ---------------------------------------------------------------------------
