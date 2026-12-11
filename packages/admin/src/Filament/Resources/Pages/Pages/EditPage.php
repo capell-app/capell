@@ -448,7 +448,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // neither may someone whose changes to this page go to review.
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
             return;
         }
 
@@ -497,7 +497,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByContentLock()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock()) {
             return;
         }
 
@@ -521,7 +521,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByContentLock()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock()) {
             return;
         }
 
@@ -826,7 +826,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
-        $this->discardEditorScratchDraft();
+        // An unanswered older autosave is kept: the reloaded editor asks about it again.
+        if (! $this->autosaveIsStale) {
+            $this->discardEditorScratchDraft();
+        }
+
         $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
     }
 
@@ -1821,8 +1825,16 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function prepareContributedAction(Action|ActionGroup $action): Action|ActionGroup
     {
         if (! $action instanceof Action) {
+            foreach ($action->getActions() as $member) {
+                if ($member instanceof Action) {
+                    $this->disableWhileAutosaveQuestionIsOpen($member);
+                }
+            }
+
             return $action;
         }
+
+        $this->disableWhileAutosaveQuestionIsOpen($action);
 
         if ($action->getName() === 'submitPageForReview') {
             $action->label(__('capell-admin::button.send_for_review'));
@@ -1862,6 +1874,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return $action;
+    }
+
+    /**
+     * A package's header button is disabled while the changed-page question is
+     * open, as Publish and Save version are, keeping its own disabled rule.
+     */
+    private function disableWhileAutosaveQuestionIsOpen(Action $action): void
+    {
+        $ownRule = (fn (): bool|Closure => $this->isDisabled)->call($action);
+
+        $action->disabled(fn (Action $action): bool => $this->autosaveIsStale || (bool) $action->evaluate($ownRule));
     }
 
     /**
@@ -2429,6 +2452,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function discardEditorScratchDraft(): void
     {
+        // The older autosave waits for Keep mine or Use the published version; only the answer may remove it.
+        if ($this->autosaveIsStale) {
+            return;
+        }
+
         $result = DiscardPageEditorScratchDraftAction::run(
             page: $this->record,
             user: $this->currentUser(),

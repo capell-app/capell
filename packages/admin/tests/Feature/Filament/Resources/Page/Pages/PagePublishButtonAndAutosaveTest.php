@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use BezhanSalleh\FilamentShield\Facades\FilamentShield;
 use BezhanSalleh\FilamentShield\Support\Utils;
+use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Livewire\PageScratchDraftPanel;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
@@ -21,6 +22,7 @@ use Capell\Core\Models\Translation;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Filament\Actions\Action;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -420,6 +422,74 @@ it('keeps the older autosave untouched and the question open when Keep mine cann
         ->assertSet('autosaveIsStale', false);
 
     expect(publishButtonAutosaves($page))->toBe(0);
+});
+
+it('leaves the older autosave untouched when any other save path runs while the question is open', function (): void {
+    $page = publishButtonLivePage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'My older name')
+        ->call('autosave');
+
+    $this->travel(5)->minutes();
+    $page->update(['name' => 'Published since']);
+
+    // A package's draft handler and header button, as Publishing Studio adds them.
+    $handler = new class
+    {
+        /** @var list<string> */
+        public array $calls = [];
+
+        public function saveAsDraft(mixed $editor): void
+        {
+            $this->calls[] = 'saveAsDraft';
+        }
+
+        /** @param array<string, mixed> $data */
+        public function saveAsDraftWithLocation(mixed $editor, array $data): void
+        {
+            $this->calls[] = 'saveAsDraftWithLocation';
+        }
+    };
+    app()->instance('capell.workspace.page-draft-handler', $handler);
+    app()->instance('tests.autosave-question-extender', new readonly class implements ResourceHeaderActionExtender
+    {
+        public function supports(string $pageClass): bool
+        {
+            return is_a($pageClass, EditPage::class, true);
+        }
+
+        /** @return list<Action> */
+        public function actions(): array
+        {
+            return [Action::make('saveAsDraftAndPublish')->label('Save as draft and publish')->action(fn (): null => null)];
+        }
+    });
+    app()->tag(['tests.autosave-question-extender'], ResourceHeaderActionExtender::TAG);
+
+    $autosave = fn (): array => EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->only(['payload', 'revision', 'saved_at']);
+    $before = $autosave();
+    $structure = $page->refresh()->getAttribute('content_structure_override');
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertSet('autosaveIsStale', true)
+        ->assertActionDisabled('saveAsDraftAndPublish');
+
+    $editor->call('saveAsDraft');
+
+    expect($autosave())->toEqual($before);
+
+    $editor->call('saveAsDraftWithLocation', ['parent_id' => null]);
+    expect($autosave())->toEqual($before);
+
+    $editor->instance()->pageTypeContentStructureUpdated(ContentStructure::Blocks);
+    expect($autosave())->toEqual($before)
+        ->and($page->refresh()->getAttribute('content_structure_override'))->toBe($structure);
+
+    $editor->call('reloadAfterVersionRestore', $page->getKey());
+    expect($autosave())->toEqual($before)
+        ->and($handler->calls)->toBe([])
+        ->and($page->refresh()->name)->toBe('Published since');
 });
 
 it('asks before restoring an autosave made against an older copy of the page, even when written after the page changed', function (): void {
