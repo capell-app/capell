@@ -13,96 +13,43 @@ use Illuminate\Support\Facades\Schema;
  * Every site now has three default roles: Author, Editor and Administrator, and developer
  * tools are a switch on the person's account rather than a role.
  *
- * Standalone roles: admin becomes administrator, editor stays editor, and each person who
- * held developer gets the switch and keeps every other role they held. Embedded role
- * assignments: editor becomes author, publisher becomes editor, site_admin becomes
- * administrator, and developer becomes the switch plus administrator on every site,
- * which is what it gave. Custom roles are left alone.
+ * This moves the role assignments an embedded install keeps in Capell's own table: editor
+ * becomes author, publisher becomes editor, site_admin becomes administrator, and developer
+ * becomes the switch plus administrator on every site, which is what it gave. A standalone
+ * install keeps nothing here; the admin package moves its Spatie roles. down() reverses the
+ * mapping, so a rollback followed by a migrate never moves anyone twice.
  */
 return new class extends Migration
 {
     private const string SWITCH_COLUMN = 'show_developer_tools';
 
     /** @var array<string, string> */
-    private const array EMBEDDED_TEMPLATES = [
+    private const array UP = [
         'editor' => 'author',
         'publisher' => 'editor',
         'site_admin' => 'administrator',
         'developer' => 'administrator',
     ];
 
+    /** @var array<string, string> */
+    private const array DOWN = [
+        'author' => 'editor',
+        'editor' => 'publisher',
+        'administrator' => 'site_admin',
+    ];
+
     public function up(): void
     {
-        DB::transaction(function (): void {
-            $this->moveStandaloneRoles();
-            $this->moveEmbeddedAssignments();
-        });
+        DB::transaction(fn () => $this->remap(self::UP, switchOnDevelopers: true));
     }
 
     public function down(): void
     {
-        // The switch and the renamed roles carry everything the old roles gave, so there is nothing to put back.
+        DB::transaction(fn () => $this->remap(self::DOWN, switchOnDevelopers: false));
     }
 
-    private function moveStandaloneRoles(): void
-    {
-        $roles = (string) config('permission.table_names.roles', 'roles');
-        $modelHasRoles = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
-
-        if (! Schema::hasTable($roles) || ! Schema::hasTable($modelHasRoles)) {
-            return;
-        }
-
-        $roleKey = (string) config('permission.column_names.role_pivot_key', 'role_id') ?: 'role_id';
-
-        foreach (DB::table($roles)->where('name', 'developer')->get() as $developer) {
-            $holders = DB::table($modelHasRoles)->where($roleKey, $developer->id)->get(['model_type', 'model_id']);
-
-            foreach ($holders->groupBy('model_type') as $modelType => $rows) {
-                $this->switchOnDeveloperTools((string) $modelType, $rows->pluck('model_id')->all());
-            }
-
-            DB::table($modelHasRoles)->where($roleKey, $developer->id)->delete();
-            $this->deleteRole($roles, (int) $developer->id);
-        }
-
-        foreach (DB::table($roles)->where('name', 'admin')->get() as $admin) {
-            $administrator = DB::table($roles)
-                ->where('name', 'administrator')
-                ->where('guard_name', $admin->guard_name)
-                ->when($this->teamColumn($roles) !== null, function ($query) use ($admin, $roles) {
-                    $column = (string) $this->teamColumn($roles);
-
-                    return $admin->{$column} === null ? $query->whereNull($column) : $query->where($column, $admin->{$column});
-                })
-                ->first();
-
-            if ($administrator === null) {
-                DB::table($roles)->where('id', $admin->id)->update(['name' => 'administrator']);
-
-                continue;
-            }
-
-            // Both exist: move everyone holding admin onto administrator, then drop admin.
-            // Copy only the key columns: an install may add a generated column to this table.
-            $team = $this->teamColumn($modelHasRoles);
-
-            foreach (DB::table($modelHasRoles)->where($roleKey, $admin->id)->get() as $assignment) {
-                $row = [$roleKey => $administrator->id, 'model_type' => $assignment->model_type, 'model_id' => $assignment->model_id];
-
-                if ($team !== null) {
-                    $row[$team] = $assignment->{$team};
-                }
-
-                DB::table($modelHasRoles)->insertOrIgnore($row);
-            }
-
-            DB::table($modelHasRoles)->where($roleKey, $admin->id)->delete();
-            $this->deleteRole($roles, (int) $admin->id);
-        }
-    }
-
-    private function moveEmbeddedAssignments(): void
+    /** @param  array<string, string>  $mapping */
+    private function remap(array $mapping, bool $switchOnDevelopers): void
     {
         $table = TableName::resolve('capell_role_assignments');
 
@@ -116,17 +63,17 @@ return new class extends Migration
             return;
         }
 
-        $developers = $rows->where('template', 'developer');
-
-        foreach ($developers->groupBy('assignable_type') as $type => $holders) {
-            $this->switchOnDeveloperTools((string) $type, $holders->pluck('assignable_id')->all());
+        if ($switchOnDevelopers) {
+            foreach ($rows->where('template', 'developer')->groupBy('assignable_type') as $type => $holders) {
+                $this->switchOnDeveloperTools((string) $type, $holders->pluck('assignable_id')->all());
+            }
         }
 
         // Work out the whole new set first, so a renamed value is never renamed twice.
         $final = [];
 
         foreach ($rows as $row) {
-            $template = self::EMBEDDED_TEMPLATES[$row->template] ?? $row->template;
+            $template = $mapping[$row->template] ?? $row->template;
             $key = implode('|', [$row->assignable_type, $row->assignable_id, $template, $row->site_id ?? '']);
 
             $final[$key] ??= [
@@ -166,24 +113,5 @@ return new class extends Migration
             ->table($table)
             ->whereIn($model->getKeyName(), $ids)
             ->update([self::SWITCH_COLUMN => true]);
-    }
-
-    private function deleteRole(string $roles, int $id): void
-    {
-        $roleHasPermissions = (string) config('permission.table_names.role_has_permissions', 'role_has_permissions');
-        $roleKey = (string) config('permission.column_names.role_pivot_key', 'role_id') ?: 'role_id';
-
-        if (Schema::hasTable($roleHasPermissions)) {
-            DB::table($roleHasPermissions)->where($roleKey, $id)->delete();
-        }
-
-        DB::table($roles)->where('id', $id)->delete();
-    }
-
-    private function teamColumn(string $table): ?string
-    {
-        $column = (string) config('permission.column_names.team_foreign_key', 'team_id');
-
-        return $column !== '' && Schema::hasColumn($table, $column) ? $column : null;
     }
 };

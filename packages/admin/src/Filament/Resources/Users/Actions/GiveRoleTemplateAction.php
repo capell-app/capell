@@ -9,6 +9,7 @@ use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Users\Pages\RoleTemplates;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
@@ -53,7 +54,7 @@ final class GiveRoleTemplateAction
             ->action(function (array $data, ?Model $record): void {
                 $actor = auth()->user();
                 $role = RolePreset::tryFrom((string) ($data['role'] ?? ''));
-                $site = Site::query()->find((int) ($data['site_id'] ?? 0));
+                $site = SiteAccess::current()->site((int) ($data['site_id'] ?? 0), fallbackToDefault: false);
 
                 if (! $actor instanceof User || ! $record instanceof User || ! $role instanceof RolePreset || ! $site instanceof Site) {
                     return;

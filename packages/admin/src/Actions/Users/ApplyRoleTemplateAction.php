@@ -6,9 +6,11 @@ namespace Capell\Admin\Actions\Users;
 
 use Capell\Admin\Actions\Sites\SyncSitePermissionsAction;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\User;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -33,6 +35,7 @@ final class ApplyRoleTemplateAction
     {
         if (InstallMode::isEmbedded()) {
             throw_unless($actor->can('managePermissions', $site), AuthorizationException::class);
+            throw_unless($this->actorHoldsEverything($actor, $role, $site), AuthorizationException::class);
             resolve(UserAccess::class)->assignOnSite($user, $site, $role->template()->value);
 
             return;
@@ -43,5 +46,18 @@ final class ApplyRoleTemplateAction
 
         // A default role is enough to sign in: nobody has to add the admin sign-in role as well.
         GrantPanelAccessAction::run($user);
+    }
+
+    /** An embedded install has no role rows to compare, so the giver must hold the role's whole list on this site. */
+    private function actorHoldsEverything(User $actor, RolePreset $role, Site $site): bool
+    {
+        $access = resolve(UserAccess::class);
+        $names = resolve(RoleTemplatePermissions::class)->permissionsFor($role->template());
+
+        return PermissionTeamContext::run(
+            $site->getKey(),
+            static fn (): bool => array_diff($names, $access->permissionNames($actor) ?? []) === [],
+            $actor,
+        );
     }
 }

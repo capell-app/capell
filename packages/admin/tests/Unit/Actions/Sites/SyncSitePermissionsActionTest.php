@@ -560,3 +560,30 @@ it('does not restore a role another admin removes while a grant is waiting for t
         ->and(DB::table('model_has_roles')->where('team_id', $site->getKey())->where('model_id', $member->getKey())->pluck('role_id')->map(fn ($id): int => (int) $id)->sort()->values()->all())
         ->toBe(collect([$adminRole->getKey(), $reviewerRole->getKey()])->sort()->values()->all());
 });
+
+it('refuses a site manager giving anyone, themselves included, a role that carries more than they hold', function (): void {
+    $site = Site::factory()->createOne();
+    $editorRole = Role::findOrCreate('editor');
+    $administratorRole = Role::findOrCreate('administrator');
+    $administratorRole->givePermissionTo(Permission::findOrCreate('Update:Site'));
+
+    $manager = makeSitePermissionActionTestUser();
+    $manager->givePermissionTo('ManagePermissions:Site');
+
+    $member = makeSitePermissionActionTestUser();
+    DB::table('model_has_roles')->insert([
+        ['role_id' => $editorRole->getKey(), 'model_type' => $manager->getMorphClass(), 'model_id' => $manager->getKey(), 'team_id' => $site->getKey()],
+        ['role_id' => $editorRole->getKey(), 'model_type' => $member->getMorphClass(), 'model_id' => $member->getKey(), 'team_id' => $site->getKey()],
+    ]);
+    $before = DB::table('model_has_roles')->count();
+    $grant = resolve(SyncSitePermissionsAction::class);
+
+    expect(fn () => $grant->grant($manager, $site, $member, [$administratorRole->getKey()]))->toThrow(AuthorizationException::class)
+        ->and(fn () => $grant->grant($manager, $site, $manager, [$administratorRole->getKey()]))->toThrow(AuthorizationException::class)
+        ->and(DB::table('model_has_roles')->count())->toBe($before);
+
+    // A role carrying nothing beyond what the manager holds is still given.
+    $grant->grant($manager, $site, $member, [Role::findOrCreate('reviewer')->getKey()]);
+
+    expect(DB::table('model_has_roles')->count())->toBe($before + 1);
+});

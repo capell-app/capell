@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Users\ApplyRoleTemplateAction;
+use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\RoleTemplates;
+use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Core\Actions\Install\GrantInstallUserAdminAccessAction;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
@@ -172,6 +174,32 @@ it('refuses an Administrator who gives a role on a site that is not theirs, and 
 
     expect(fn () => ApplyRoleTemplateAction::run($administrator, $person, RolePreset::Author, $this->other))->toThrow(AuthorizationException::class)
         ->and(DB::table('model_has_roles')->where('model_id', $person->getKey())->count())->toBe(0);
+});
+
+it("refuses someone who manages a site's people with a custom role from giving more than they hold", function (): void {
+    $superAdmin = superAdminActor();
+    $peopleManager = Role::findOrCreate('People manager', 'web');
+    $peopleManager->syncPermissions([CapellPermission::ManageSitePermissions->name(), 'ViewAny:User', 'View:User']);
+
+    $manager = User::factory()->createOne();
+    PermissionTeamContext::run($this->site->getKey(), fn () => $manager->assignRole($peopleManager), $manager);
+    $manager = reloaded($manager);
+    $person = User::factory()->createOne();
+
+    expect(canOn($manager, $this->site, 'managePermissions', $this->site))->toBeTrue()
+        ->and(fn () => ApplyRoleTemplateAction::run($manager, $manager, RolePreset::Administrator, $this->site))->toThrow(AuthorizationException::class)
+        ->and(fn () => ApplyRoleTemplateAction::run($manager, $person, RolePreset::Administrator, $this->site))->toThrow(AuthorizationException::class)
+        ->and(fn () => ApplyRoleTemplateAction::run($manager, $person, RolePreset::Author, $this->site))->toThrow(AuthorizationException::class)
+        ->and(heldOn($manager, $this->site))->not->toContain(CapellPermission::UpdateOwnSite->name())
+        ->and(DB::table('model_has_roles')->where('model_id', $person->getKey())->count())->toBe(0);
+
+    // An Administrator holds everything an Editor holds on the site, so passes the same check.
+    $this->actingAs($superAdmin);
+    $administrator = personWithRole(RolePreset::Administrator, $this->site);
+    $guard = resolve(RoleGrantGuard::class);
+
+    expect(PermissionTeamContext::run($this->site->getKey(), fn (): bool => $guard->canGrant($administrator, InviteUserAction::roleFor(RolePreset::Editor)), $administrator))->toBeTrue()
+        ->and(PermissionTeamContext::run($this->site->getKey(), fn (): bool => $guard->canGrant($manager, InviteUserAction::roleFor(RolePreset::Author)), $manager))->toBeFalse();
 });
 
 it('stops an Administrator changing a super admin who shares their site', function (): void {
