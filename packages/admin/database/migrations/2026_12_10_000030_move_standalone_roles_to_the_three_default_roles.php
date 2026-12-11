@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Every site now has three default roles: Author, Editor and Administrator, and developer
@@ -35,6 +36,8 @@ return new class extends Migration
             $this->switchOnForStandaloneDevelopers();
             $this->renameStandaloneRole($this->configuredName('admin', 'admin'), $this->configuredName('administrator', 'administrator'));
         });
+
+        resolve(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     public function down(): void
@@ -44,6 +47,8 @@ return new class extends Migration
         }
 
         DB::transaction(fn () => $this->renameStandaloneRole($this->configuredName('administrator', 'administrator'), $this->configuredName('admin', 'admin')));
+
+        resolve(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
     /**

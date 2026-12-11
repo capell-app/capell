@@ -202,6 +202,31 @@ it("refuses someone who manages a site's people with a custom role from giving m
         ->and(PermissionTeamContext::run($this->site->getKey(), fn (): bool => $guard->canGrant($manager, InviteUserAction::roleFor(RolePreset::Author)), $manager))->toBeFalse();
 });
 
+it('stops an Administrator changing anyone who reaches a site they do not run, so they cannot reset their email or password', function (): void {
+    $superAdmin = superAdminActor();
+    $administrator = personWithRole(RolePreset::Administrator, $this->site);
+
+    // Administrator here and on the other site.
+    $wider = personWithRole(RolePreset::Administrator, $this->site);
+    ApplyRoleTemplateAction::run($superAdmin, $wider, RolePreset::Author, $this->other);
+    $wider = reloaded($wider);
+
+    // An Author here who also holds a role on every site.
+    $accountWide = personWithRole(RolePreset::Author, $this->site);
+    $editorRole = InviteUserAction::roleFor(RolePreset::Editor);
+    PermissionTeamContext::run(null, fn (): User => $accountWide->assignRole($editorRole), $accountWide);
+    $accountWide = reloaded($accountWide);
+
+    $local = personWithRole(RolePreset::Author, $this->site);
+
+    expect($wider->assignedSiteIds->sort()->values()->all())->toBe([(int) $this->site->getKey(), (int) $this->other->getKey()])
+        ->and(canOn($administrator, $this->site, 'update', $wider))->toBeFalse()
+        ->and(canOn($administrator, $this->site, 'delete', $wider))->toBeFalse()
+        ->and(canOn($administrator, $this->site, 'update', $accountWide))->toBeFalse()
+        ->and(canOn($administrator, $this->site, 'update', $local))->toBeTrue()
+        ->and(canOn($administrator, $this->site, 'delete', $local))->toBeFalse();
+});
+
 it('stops an Administrator changing a super admin who shares their site', function (): void {
     $superAdmin = superAdminActor();
     // The super admin also writes on this site, so the two share it.

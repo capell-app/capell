@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -47,7 +50,7 @@ class UserPolicy
             return true;
         }
 
-        return $this->hasPermission($user, 'update') && $this->canAccessRecordSite($user, $record) && ! $this->outranks($record, $user);
+        return $this->hasPermission($user, 'update') && $this->canAccessRecordSite($user, $record) && ! $this->outranks($record, $user, 'update');
     }
 
     public function delete(User $user, Model $record): bool
@@ -55,7 +58,7 @@ class UserPolicy
         return ! $this->isOwnRecord($user, $record)
             && $this->hasPermission($user, 'delete')
             && $this->canAccessRecordSite($user, $record)
-            && ! $this->outranks($record, $user);
+            && ! $this->outranks($record, $user, 'delete');
     }
 
     public function deleteAny(User $user): bool
@@ -78,7 +81,7 @@ class UserPolicy
         return ! $this->isOwnRecord($user, $record)
             && $this->hasPermission($user, 'force_delete')
             && $this->canAccessRecordSite($user, $record)
-            && ! $this->outranks($record, $user);
+            && ! $this->outranks($record, $user, 'force_delete');
     }
 
     public function forceDeleteAny(User $user): bool
@@ -102,16 +105,37 @@ class UserPolicy
     }
 
     /**
-     * A super admin shares every site, so an Administrator would otherwise reach their account.
-     * Only another super admin may change or remove one.
+     * Someone may change or remove another person's account (and so their email and password)
+     * only when that person reaches nowhere the actor does not already run. The person outranks
+     * the actor when they are a super admin, hold a role account-wide, or hold any role on a site
+     * where the actor may not do the same to people. A super admin outranks nobody.
      */
-    private function outranks(Model $record, User $user): bool
+    private function outranks(Model $record, User $user, string $affix): bool
     {
         $access = resolve(UserAccess::class);
 
-        return $record instanceof Authenticatable
-            && $access->isGlobalAdministrator($record)
-            && ! $access->isGlobalAdministrator($user);
+        if (! $record instanceof Authenticatable || $access->isGlobalAdministrator($user)) {
+            return false;
+        }
+
+        if ($access->isGlobalAdministrator($record)) {
+            return true;
+        }
+
+        // Account-wide roles live in the role tables only in a standalone install.
+        if (! InstallMode::isEmbedded() && AccountWideRoles::namesForUser($record) !== []) {
+            return true;
+        }
+
+        $permission = self::permission($affix, self::SUBJECT);
+
+        foreach ($access->assignedSiteIds($record, acrossAllSites: true) as $siteId) {
+            if (! PermissionTeamContext::run($siteId, static fn (): bool => $access->hasPermission($user, $permission), $user)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function isOwnRecord(User $user, Model $record): bool
