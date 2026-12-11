@@ -265,3 +265,15 @@ if [ -s "$FIXTURE_COMPOSER_LOG" ]; then
     exit 1
 fi
 echo 'PASS no install without a lock difference'
+# A primary with no node_modules/ used to leave the new worktree without one (a message told the reader to
+# run npm ci), and the preflight then failed on prettier and eslint. The worktree installs its own.
+cd "$fixture/primary"
+mv node_modules "$fixture/primary-node-modules-aside"
+git worktree add -q "$fixture/nested/no-primary-node" -b fixture-no-primary-node
+cd "$fixture/nested/no-primary-node"
+: > "$FIXTURE_NPM_LOG"
+bash "$script" --host-only >/dev/null 2>&1
+grep -qx 'ci' "$FIXTURE_NPM_LOG"
+test -d node_modules/acorn
+mv "$fixture/primary-node-modules-aside" "$fixture/primary/node_modules"
+echo 'PASS a primary without node_modules/ still gives the worktree its own install'
