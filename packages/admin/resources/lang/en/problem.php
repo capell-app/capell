@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'denied_title' => 'You can’t open this screen',
+    'denied_message' => 'Your role, :role, doesn’t include this screen.',
+    'denied_message_no_role' => 'Your account doesn’t include this screen.',
+    'ask_one' => 'Ask :name if you need it.',
+    'ask_two' => 'Ask :first or :second if you need it.',
+    'ask_an_administrator' => 'Ask whoever runs this site if you need it.',
+    'missing_title' => 'This no longer exists',
+    'missing_message' => 'It may have been deleted or moved. Use the search box or the sidebar to find what you need.',
+    'back_to_dashboard' => 'Back to the dashboard',
+];
