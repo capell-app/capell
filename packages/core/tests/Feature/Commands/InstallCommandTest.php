@@ -82,7 +82,7 @@ afterEach(function (): void {
 });
 
 // Helper to setup the environment and return the fake filesystem
-function setupInstallTest(array $packageNames = ['test'], bool $foundationThemeAvailable = false): array
+function setupInstallTest(array $packageNames = ['test'], bool $foundationThemeAvailable = false, bool $adminAlreadyInstalled = true): array
 {
     Storage::fake();
     // Tests drive the plain package checklist unless they configure install suites themselves.
@@ -96,6 +96,11 @@ function setupInstallTest(array $packageNames = ['test'], bool $foundationThemeA
     Artisan::registerCommand(new TestInstallCommand('test:install'));
     // The install always builds the frontend when a frontend package is installed; tests stand in for the build.
     registerInstallTestFrontendCommand(0);
+    // Most tests run as if Admin were already installed, so a new --admin-email account can be
+    // sent a sign-in link; the tests of a first Admin install pass adminAlreadyInstalled: false.
+    if ($adminAlreadyInstalled) {
+        registerInstalledAdminSignInLinkCommand();
+    }
 
     foreach ($packageNames as $packageName) {
         CapellCore::registerPackage(
@@ -1302,7 +1307,9 @@ it('allows packages to be skipped from the package checklist', function (): void
 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->userId)->toBe($user->id)
+        // --force deletes every account first, so the administrator is created again.
+        ->and($fake->capturedInput->userId)->toBeNull()
+        ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->packages)->toBe([
             'capell-app/admin',
         ]);
@@ -1366,7 +1373,9 @@ it('allows related packages to be selected from the package checklist', function
 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->userId)->toBe($user->id)
+        // --force deletes every account first, so the administrator is created again.
+        ->and($fake->capturedInput->userId)->toBeNull()
+        ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->packages)->toBe([
             'capell-app/admin',
             'capell-app/admin-extra',
@@ -1403,7 +1412,9 @@ it('selects packages from the interactive package checklist', function (): void 
 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->userId)->toBe($user->id)
+        // --force deletes every account first, so the administrator is created again.
+        ->and($fake->capturedInput->userId)->toBeNull()
+        ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->packages)->toBe([
             'capell-app/admin',
             'capell-app/frontend',
@@ -1444,7 +1455,9 @@ it('preselects available packages in the interactive extra package checklist', f
 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->userId)->toBe($user->id)
+        // --force deletes every account first, so the administrator is created again.
+        ->and($fake->capturedInput->userId)->toBeNull()
+        ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->packages)->toBe([
             'capell-app/admin',
             'capell-app/frontend',
@@ -1587,7 +1600,9 @@ it('keeps theme packages out of the interactive package checklist', function ():
 
     expect($fake->callCount)->toBe(1)
         ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->userId)->toBe($user->id)
+        // --force deletes every account first, so the administrator is created again.
+        ->and($fake->capturedInput->userId)->toBeNull()
+        ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->packages)->toContain(
             'capell-app/admin',
             'capell-app/frontend',
@@ -2555,7 +2570,9 @@ it('passes freshInstall=true to InstallInputData when --force and --demo are giv
         ->assertExitCode(Command::SUCCESS);
 
     expect($fake->callCount)->toBe(1)
-        ->and($fake->capturedInput->userId)->toBe($user->id)
+        // --force deletes every account first, so the administrator is created again.
+        ->and($fake->capturedInput->userId)->toBeNull()
+        ->and($fake->capturedInput->newUser?->email)->toBe($user->email)
         ->and($fake->capturedInput->demoContent)->toBeTrue()
         ->and($fake->capturedInput->demoLanguages)->toBe(['en'])
         ->and($fake->capturedInput->demoSites)->toBe([config('app.name', 'Capell Application')])
@@ -2846,7 +2863,7 @@ it("installs the theme named with --theme instead of the site type's theme", fun
 });
 
 it('asks only for the email on a fresh application where this run adds Admin, and issues the link afterwards', function (): void {
-    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true);
+    setupInstallTest(['capell-app/core', 'capell-app/admin', 'capell-app/frontend'], foundationThemeAvailable: true, adminAlreadyInstalled: false);
     configureInstallSuiteForTest(demo: true);
     config()->set('app.url', 'https://hartley.test');
     $fake = bindFakeRunInstallAction();
@@ -3510,7 +3527,7 @@ it('reinstalls with --force over the current administrator by creating the accou
 });
 
 it('refuses a new --admin-email account when the install adds no Admin to issue its sign-in link', function (): void {
-    setupInstallTest(['test']);
+    setupInstallTest(['test'], adminAlreadyInstalled: false);
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
