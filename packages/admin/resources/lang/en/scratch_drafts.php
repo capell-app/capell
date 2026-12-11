@@ -31,7 +31,8 @@ return [
     'history_autosave' => 'Autosaved draft',
     'history_autosave_body' => 'Saved :time. Only you see it until you publish or save a version.',
     'stale_title' => 'This page changed after your autosave',
-    'stale_body' => 'Your autosave is from :time and someone has saved the page since. Keep your changes, or use the published version. Nothing is lost until you choose.',
+    'stale_body' => 'Your autosave is from :time and someone has saved the page since. Keep your changes, or use the published version. Nothing is lost or saved until you choose.',
     'stale_keep_mine' => 'Keep mine',
     'stale_use_published' => 'Use the published version',
+    'stale_unanswered' => 'Choose Keep mine or Use the published version first',
 ];

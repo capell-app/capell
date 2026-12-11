@@ -10,8 +10,11 @@ use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\PageSavedAction;
+use Capell\Core\Enums\ContentStructure;
 use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\EditorScratchDraft;
+use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
@@ -290,11 +293,18 @@ it('makes Save version the primary button for someone who cannot publish when no
         ->and(publishButtonVersions($page))->toBe($versions + 1);
 });
 
-it('asks before reopening on an autosave older than the page, losing nothing until the editor chooses', function (): void {
+function publishButtonTitlePath(Page $page): string
+{
+    return sprintf('data.translations.record-%d.title', $page->translations()->firstOrFail()->getKey());
+}
+
+it('asks before reopening on an autosave older than the page, and keeps both changed fields until the editor chooses', function (): void {
     $page = publishButtonLivePage();
+    $title = publishButtonTitlePath($page);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->set('data.name', 'My older autosave')
+        ->set('data.name', 'My older name')
+        ->set($title, 'My older title')
         ->call('autosave');
 
     $this->travel(5)->minutes();
@@ -302,25 +312,37 @@ it('asks before reopening on an autosave older than the page, losing nothing unt
 
     $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Published since')
-        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'))
-        ->set('data.name', 'Typed before choosing')
-        ->call('autosave');
+        ->assertSet('defaultAction', 'resolveStaleAutosave')
+        ->assertActionDisabled('save')
+        ->assertActionDisabled('saveDraft')
+        ->call('mountDefaultActions');
 
-    // Typing before answering still autosaves, into the same slot and still against the older page.
-    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload['name'])->toBe('Typed before choosing');
+    // The question opens itself on load, as the page's default action.
+    expect(array_column($reopened->instance()->mountedActions, 'name'))->toBe(['resolveStaleAutosave']);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('data.name', 'Published since')
-        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'));
+    // Nothing autosaves or saves while the question is open, whatever reaches the server.
+    $reopened->set('data.name', 'Typed while asked')
+        ->call('autosave')
+        ->call('save')
+        ->assertNotified(__('capell-admin::scratch_drafts.stale_unanswered'));
 
-    $reopened->dispatch('page-autosave-keep-mine', pageId: $page->getKey())
-        ->assertSet('data.name', 'Typed before choosing');
+    $payload = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload;
+
+    expect($payload['name'])->toBe('My older name')
+        ->and(data_get(['data' => $payload], $title))->toBe('My older title')
+        ->and($page->refresh()->name)->toBe('Published since');
+
+    $reopened->call('callMountedAction')
+        ->assertSet('data.name', 'My older name')
+        ->assertSet($title, 'My older title')
+        ->assertSet('autosaveIsStale', false);
 
     expect($page->refresh()->name)->toBe('Published since');
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertSet('data.name', 'Typed before choosing')
-        ->assertNotNotified(__('capell-admin::scratch_drafts.stale_title'));
+        ->assertSet('data.name', 'My older name')
+        ->assertSet($title, 'My older title')
+        ->assertSet('defaultAction', null);
 });
 
 it('asks before reopening on an autosave when a colleague changed only the page content since', function (): void {
@@ -340,7 +362,7 @@ it('asks before reopening on an autosave when a colleague changed only the page 
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Live name')
-        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'));
+        ->assertSet('defaultAction', 'resolveStaleAutosave');
 });
 
 it('drops an older autosave when the editor uses the published version', function (): void {
@@ -354,8 +376,48 @@ it('drops an older autosave when the editor uses the published version', functio
     $page->update(['name' => 'Published since']);
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->dispatch('page-autosave-use-published', pageId: $page->getKey())
+        ->callAction(['resolveStaleAutosave', 'useSavedPage'])
+        ->assertSet('data.name', 'Published since')
+        ->assertSet('autosaveIsStale', false);
+
+    expect(publishButtonAutosaves($page))->toBe(0);
+});
+
+it('keeps the older autosave untouched and the question open when Keep mine cannot restore it', function (): void {
+    $language = Language::factory()->createOne();
+    $type = Blueprint::factory()->page()->contentStructure(ContentStructure::Html)->create();
+    $page = Page::factory()->recycle($language)->type($type)->create(['name' => 'Saved name', 'visible_from' => now()->subDay()]);
+    $translation = Translation::factory()->language($language)->translatable($page)->state(['content' => '<p>Saved</p>'])->create();
+    $path = sprintf('translations.record-%d.content', $translation->getKey());
+
+    // Blocks an HTML editor cannot hold, as after the page's content type changed.
+    $payload = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->instance()->data;
+    $payload['name'] = 'Older name';
+    data_set($payload, $path, [['type' => 'cards', 'data' => ['title' => 'Older card']]]);
+    SaveEditorScratchDraftAction::run(
+        record: $page,
+        user: auth()->user(),
+        locale: app()->getLocale(),
+        context: 'page-editor',
+        payload: $payload,
+    );
+    $stored = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload;
+
+    $this->travel(5)->minutes();
+    $page->update(['name' => 'Published since']);
+
+    $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('resolveStaleAutosave')
+        ->assertNotified(__('capell-admin::scratch_drafts.restore_incompatible'))
+        ->assertActionMounted('resolveStaleAutosave')
+        ->assertSet('autosaveIsStale', true)
         ->assertSet('data.name', 'Published since');
+
+    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload)->toBe($stored);
+
+    // The question is still open, so Use the published version still answers it.
+    $reopened->callAction('useSavedPage')
+        ->assertSet('autosaveIsStale', false);
 
     expect(publishButtonAutosaves($page))->toBe(0);
 });
@@ -372,7 +434,7 @@ it('asks before restoring an autosave made against an older copy of the page, ev
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Published by a colleague')
-        ->assertNotified(__('capell-admin::scratch_drafts.stale_title'));
+        ->assertSet('defaultAction', 'resolveStaleAutosave');
 });
 
 it('reopens on the autosave without asking after its own author unpublishes or sets an unpublish date', function (string $action): void {
@@ -387,7 +449,7 @@ it('reopens on the autosave without asking after its own author unpublishes or s
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Unsaved before the change')
-        ->assertNotNotified(__('capell-admin::scratch_drafts.stale_title'));
+        ->assertSet('defaultAction', null);
 })->with(['unpublishPage', 'scheduleUnpublish']);
 
 it('keeps the autosave when the page is unpublished from the Publish menu', function (): void {
