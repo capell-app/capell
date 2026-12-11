@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and whether all of it is still there afterwards. Works on SQLite and on MySQL or MariaDB.
  *
  * Usage:
- *   database.php snapshot <dsn> <snapshot.json>
+ *   database.php snapshot <dsn> <snapshot.json> [<allowed-changes.json>]
  *   database.php compare <before.json> <after.json> <allowed-changes.json>
  *   database.php pick-column <snapshot.json> <allowed-changes.json>
  *   database.php page-paths <dsn>
@@ -20,6 +20,10 @@ declare(strict_types=1);
  * A snapshot records, for every table, its row count and for every column how many rows hold a
  * value. `compare` fails when a table or column has gone, or when a table has fewer rows or a
  * column fewer values than before, unless allowed-changes.json names it with a reason.
+ * A table under "removed_rows" names the rows an upgrade removes on purpose, each by the values of
+ * its key columns (for settings, group and name) with a reason. Given that file, `snapshot` records
+ * those tables' row keys and which columns each row filled, and `compare` fails on any other row
+ * that went, naming it. A removed row excuses only the values it held.
  * `pick-column` names a populated column that a migration can drop, for the seeded
  * destructive-migration fault. `page-paths` lists the addresses the site's pages are published
  * at, so pages no menu links to are checked too. `ready` exits 0 once the server accepts a
@@ -43,9 +47,10 @@ function isSqlite(PDO $pdo): bool
 }
 
 /**
- * @return array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>}>
+ * @param  array<string, list<string>>  $keyed  key columns of the tables whose row keys are recorded
+ * @return array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>, keys?: array<string, list<string>>}>
  */
-function snapshot(PDO $pdo): array
+function snapshot(PDO $pdo, array $keyed = []): array
 {
     $snapshot = [];
 
@@ -64,9 +69,71 @@ function snapshot(PDO $pdo): array
             'rows' => (int) $pdo->query(sprintf('SELECT COUNT(*) FROM %s', $quotedTable))->fetchColumn(),
             'columns' => $columns,
         ];
+
+        $keyColumns = $keyed[$table] ?? [];
+        if ($keyColumns !== [] && array_diff($keyColumns, array_keys($columns)) === []) {
+            $snapshot[$table]['keys'] = rowKeys($pdo, $quotedTable, $keyColumns);
+        }
     }
 
     return $snapshot;
+}
+
+/**
+ * Each row's key and the columns that hold a value in that row, so a declared row removal can be
+ * told apart from any other row loss in the same table, and the values it took are known per column.
+ * A key is the JSON list of its key column values, so no value can make two keys collide.
+ *
+ * @param  list<string>  $keyColumns
+ * @return array<string, list<string>>
+ */
+function rowKeys(PDO $pdo, string $quotedTable, array $keyColumns): array
+{
+    $keys = [];
+
+    foreach ($pdo->query(sprintf('SELECT * FROM %s', $quotedTable))->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $key = rowKey(array_map(static fn (string $column): mixed => $row[$column], $keyColumns));
+        $keys[$key] = array_keys(array_filter($row, static fn (mixed $value): bool => $value !== null));
+    }
+
+    ksort($keys);
+
+    return $keys;
+}
+
+/**
+ * @param  list<mixed>  $values
+ */
+function rowKey(array $values): string
+{
+    return json_encode(array_map(strval(...), $values), JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+}
+
+/**
+ * The declared rows of a removal, by row key, each with its reason.
+ *
+ * @param  array<mixed>  $rows
+ * @return array<string, string>
+ */
+function declaredRows(array $rows): array
+{
+    $declared = [];
+
+    foreach ($rows as $row) {
+        if (is_array($row) && is_array($row['key'] ?? null) && is_string($row['reason'] ?? null)) {
+            $declared[rowKey(array_values($row['key']))] = $row['reason'];
+        }
+    }
+
+    return $declared;
+}
+
+/**
+ * A row key as people read it: its values separated by slashes.
+ */
+function describeRowKey(string $key): string
+{
+    return implode(' / ', (array) json_decode($key, true, flags: JSON_THROW_ON_ERROR));
 }
 
 /**
@@ -179,7 +246,34 @@ function losses(array $before, array $after, array $allowed): array
             continue;
         }
 
-        if ($after[$target]['rows'] < $tableBefore['rows']) {
+        // Rows removed on purpose are named in the allowed changes. Every other row that went is a
+        // loss, and the counts below are checked against what is left once the named rows go.
+        // A removed row only excuses the values it held: a column it left empty gets no allowance.
+        $removedOnPurpose = 0;
+        $valuesRemovedOnPurpose = [];
+        if (array_key_exists($table, $allowed['removed_rows'])) {
+            if (! isset($tableBefore['keys'], $after[$target]['keys'])) {
+                $losses[] = sprintf('table %s declares removed rows, but a snapshot holds no row keys for it', $table);
+            } else {
+                $declared = $allowed['removed_rows'][$table]['rows'];
+
+                foreach (array_diff_key($tableBefore['keys'], $after[$target]['keys']) as $key => $filledColumns) {
+                    if (! array_key_exists($key, $declared)) {
+                        $losses[] = sprintf('row %s of table %s has gone', describeRowKey($key), $target);
+
+                        continue;
+                    }
+
+                    $removedOnPurpose++;
+                    foreach ($filledColumns as $column) {
+                        $valuesRemovedOnPurpose[$column] = ($valuesRemovedOnPurpose[$column] ?? 0) + 1;
+                    }
+                }
+            }
+        }
+
+        $rowsExpected = $tableBefore['rows'] - $removedOnPurpose;
+        if ($after[$target]['rows'] < $rowsExpected) {
             $losses[] = sprintf('table %s lost rows: %d before, %d after', $target, $tableBefore['rows'], $after[$target]['rows']);
         }
 
@@ -196,7 +290,7 @@ function losses(array $before, array $after, array $allowed): array
 
             $valuesAfter = $after[$target]['columns'][$column]['values'];
 
-            if ($valuesAfter < $columnBefore['values']) {
+            if ($valuesAfter < $columnBefore['values'] - ($valuesRemovedOnPurpose[$column] ?? 0)) {
                 $losses[] = sprintf('column %s.%s lost values: %d before, %d after', $target, $column, $columnBefore['values'], $valuesAfter);
             }
         }
@@ -256,7 +350,7 @@ function readJson(string $path): array
 }
 
 /**
- * @return array{tables: array<string, string>, columns: array<string, string>, renamed_tables: array<string, string>}
+ * @return array{tables: array<string, string>, columns: array<string, string>, renamed_tables: array<string, string>, removed_rows: array<string, array{key: list<string>, rows: array<string, string>}>}
  */
 function readAllowedChanges(string $path): array
 {
@@ -268,10 +362,21 @@ function readAllowedChanges(string $path): array
         }
     }
 
+    $removedRows = [];
+    foreach (is_array($allowed['removed_rows'] ?? null) ? $allowed['removed_rows'] : [] as $table => $removal) {
+        if (is_string($table) && is_array($removal) && is_array($removal['key'] ?? null) && is_array($removal['rows'] ?? null)) {
+            $removedRows[$table] = [
+                'key' => array_values(array_map(strval(...), $removal['key'])),
+                'rows' => declaredRows($removal['rows']),
+            ];
+        }
+    }
+
     return [
         'tables' => is_array($allowed['tables'] ?? null) ? $allowed['tables'] : [],
         'columns' => is_array($allowed['columns'] ?? null) ? $allowed['columns'] : [],
         'renamed_tables' => $renamed,
+        'removed_rows' => $removedRows,
     ];
 }
 
@@ -282,8 +387,9 @@ function main(array $arguments): int
 {
     $command = $arguments[1] ?? '';
 
-    if ($command === 'snapshot' && count($arguments) === 4) {
-        $snapshot = snapshot(connect($arguments[2]));
+    if ($command === 'snapshot' && in_array(count($arguments), [4, 5], true)) {
+        $keyed = isset($arguments[4]) ? array_map(static fn (array $removal): array => $removal['key'], readAllowedChanges($arguments[4])['removed_rows']) : [];
+        $snapshot = snapshot(connect($arguments[2]), $keyed);
         file_put_contents($arguments[3], json_encode($snapshot, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
         printf("%d tables, %d rows\n", count($snapshot), array_sum(array_column($snapshot, 'rows')));
 
