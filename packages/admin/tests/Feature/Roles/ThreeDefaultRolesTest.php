@@ -130,13 +130,16 @@ it('draws the line between the roles: Author cannot publish, Editor cannot run t
     $page = Page::factory()->for($this->site)->createOne();
 
     expect(canOn($author, $this->site, 'update', $page))->toBeTrue()
-        ->and(heldOn($author, $this->site))->not->toContain(CapellPermission::PublishPage->name(), CapellPermission::RollbackPage->name())
+        ->and(heldOn($author, $this->site))->not->toContain(CapellPermission::PublishPage->name())
+        ->not->toContain(CapellPermission::RollbackPage->name())
         ->and(heldOn($editor, $this->site))->toContain(CapellPermission::PublishPage->name(), CapellPermission::RollbackPage->name())
         ->and(canOn($editor, $this->site, 'update', $this->site))->toBeFalse()
         ->and(canOn($administrator, $this->site, 'update', $this->site))->toBeTrue()
         ->and(canOn($administrator, $this->other, 'update', $this->other))->toBeFalse()
         ->and(heldOn($administrator, $this->site))->toContain(CapellPermission::ManageSitePermissions->name())
-        ->not->toContain(CapellPermission::ManageExtensions->name(), CapellPermission::ImpersonateUsers->name(), 'Update:Blueprint');
+        ->not->toContain(CapellPermission::ManageExtensions->name())
+        ->not->toContain(CapellPermission::ImpersonateUsers->name())
+        ->not->toContain('Update:Blueprint');
 });
 
 it('keeps the Sites screen from Authors and Editors and shows an Administrator only their own site', function (): void {
