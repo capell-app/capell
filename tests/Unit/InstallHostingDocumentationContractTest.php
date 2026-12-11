@@ -6,13 +6,8 @@ it('keeps searchable install errors and hosting links aligned with runtime outpu
     $root = dirname(__DIR__, 2);
     $installGuide = (string) file_get_contents($root . '/docs/getting-started/install.md');
     $troubleshooting = (string) file_get_contents($root . '/docs/operations/troubleshooting.md');
-    /** @var array<string, string> $installerMessages */
-    $installerMessages = require $root . '/packages/installer/resources/lang/en/installer.php';
 
     expect($troubleshooting)
-        ->toContain($installerMessages['server_timeout_error'])
-        ->toContain('report that step as a defect')
-        ->toContain('<a id="browser-install-timeout"></a>')
         ->toContain('<a id="queue-worker"></a>')
         ->toContain('<a id="scheduler"></a>')
         ->toContain('<a id="installation-logs"></a>')

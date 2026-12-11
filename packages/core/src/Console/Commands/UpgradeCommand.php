@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Core\Console\Commands;
 
-use Capell\Core\Actions\RemovePackageAction;
 use Capell\Core\Actions\Upgrade\BuildUpgradeReadinessReportAction;
 use Capell\Core\Actions\Upgrade\CreateUpgradeRunAction;
 use Capell\Core\Actions\Upgrade\MarkUpgradeRunFinishedAction;
@@ -13,7 +12,6 @@ use Capell\Core\Actions\Upgrade\RunCapellUpgradeAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Data\UpgradeRunOptions;
 use Capell\Core\Enums\Upgrade\UpgradeRunStatus;
-use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Support\TableName;
 use Capell\Core\Support\Upgrade\AggregateUpgradeReporter;
@@ -22,9 +20,6 @@ use Capell\Core\Support\Upgrade\DatabaseUpgradeReporter;
 use Illuminate\Console\Command;
 use Illuminate\Console\ConfirmableTrait;
 use Illuminate\Support\Facades\Schema;
-
-use function Laravel\Prompts\confirm;
-
 use Throwable;
 
 class UpgradeCommand extends Command
@@ -32,14 +27,12 @@ class UpgradeCommand extends Command
     use ConfirmableTrait;
     use DescribesCommandOptions;
 
-    private const string INSTALLER_PACKAGE = 'capell-app/installer';
-
     protected $description = 'Upgrade Capell: publish+run migrations, execute pending steps, record versions.';
 
     protected $signature = 'capell:upgrade
         {--dry-run : Show the plan without making any changes}
         {--strict : Fail a dry run when actionable findings are detected}
-        {--force : Skip interactive confirmations, including the installer removal prompt}
+        {--force : Skip interactive confirmations}
         {--force-downgrade : Proceed even if Composer version is older than the ledger}
         {--no-clear-cache : Do not clear caches after upgrade}
         {--caches= : Comma-separated list of caches to clear (all, page, config, views)}
@@ -47,8 +40,7 @@ class UpgradeCommand extends Command
         {--skip-steps : Do not run upgrade steps}
         {--only-migrations : Run migration phase only}
         {--only-steps : Run upgrade steps phase only}
-        {--force-step=* : Re-run a specific step id even if already applied}
-        {--remove-installer : Remove capell-app/installer after a successful upgrade}';
+        {--force-step=* : Re-run a specific step id even if already applied}';
 
     public function handle(): int
     {
@@ -100,41 +92,7 @@ class UpgradeCommand extends Command
             );
         }
 
-        if ($exitCode === self::SUCCESS) {
-            $this->offerInstallerRemoval();
-        }
-
         return $exitCode;
-    }
-
-    /** The installer can rerun setup over a live site, so every successful upgrade asks to remove it. */
-    private function offerInstallerRemoval(): void
-    {
-        if (config('capell.install.skip_installer_removal_offer', false) === true || ! CapellCore::hasPackage(self::INSTALLER_PACKAGE)) {
-            return;
-        }
-
-        $removeInstaller = (bool) $this->option('remove-installer')
-            || ($this->input->isInteractive() && ! $this->option('force') && confirm(
-                label: (string) __('capell-core::upgrade.remove_installer_label'),
-                default: true,
-                hint: (string) __('capell-core::upgrade.remove_installer_hint'),
-            ));
-
-        if (! $removeInstaller) {
-            $this->warn((string) __('capell-core::upgrade.installer_still_present', ['command' => 'composer remove ' . self::INSTALLER_PACKAGE]));
-
-            return;
-        }
-
-        try {
-            RemovePackageAction::run(self::INSTALLER_PACKAGE);
-            $this->info((string) __('capell-core::upgrade.installer_removed'));
-        } catch (Throwable $throwable) {
-            // The upgrade itself succeeded; a failed clean-up must not turn it into a failure.
-            $this->error((string) __('capell-core::upgrade.installer_removal_failed', ['command' => 'composer remove ' . self::INSTALLER_PACKAGE]));
-            $this->line($throwable->getMessage());
-        }
     }
 
     /**

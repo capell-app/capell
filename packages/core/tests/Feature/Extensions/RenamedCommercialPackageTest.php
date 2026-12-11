@@ -173,7 +173,7 @@ it('keeps a paid package paid at install, enable and manifest provider loading a
     'unlisted vendor, namespace renamed, provider class still paid' => ['acme/renamed', ['Acme\\Renamed\\' => 'src/']],
     'broader namespace covering the paid one' => ['acme/renamed', ['Vendor\\' => 'src/']],
     'renamed to a listed free package' => ['vendor/listed-free', ['Vendor\\Commercial\\' => 'src/']],
-    'renamed to a trusted Core name' => ['capell-app/installer', ['Vendor\\Commercial\\' => 'src/'], true],
+    'renamed to a trusted Core name' => ['capell-app/marketplace', ['Vendor\\Commercial\\' => 'src/'], true],
 ]);
 
 it('keeps a genuinely third-party package free at every gate', function (): void {

@@ -93,11 +93,12 @@ final class ExtensionStatsOverviewFilamentWidget extends StatsOverviewWidget imp
         $counts = $this->tileCounts ?? self::countTiles(ListExtensionManagementEntriesAction::run());
         $count = static fn (string $status): int => $counts[$status] ?? 0;
 
+        // Counts show only for something to act on; the list below already shows what is there.
         return array_values(array_filter([
             $summary->needsAttentionCount > 0 ? $this->needsAttentionStat($summary) : null,
-            $this->filterStat('installed', __('capell-admin::generic.extension_tiles.installed'), $count('installed'), 'heroicon-o-check-circle', 'success', 'capell-admin::generic.extension_stats.installed'),
-            $this->filterStat('uninstalled', __('capell-admin::generic.extension_tiles.available'), $count('uninstalled'), 'heroicon-o-puzzle-piece', 'primary', 'capell-admin::generic.extension_stats.available'),
-            $this->filterStat('updates', __('capell-admin::generic.extension_tiles.updates'), $count('updates'), 'heroicon-o-arrow-path', 'warning', 'capell-admin::generic.extension_stats.updates'),
+            $count('updates') > 0
+                ? $this->filterStat('updates', __('capell-admin::generic.extension_tiles.updates'), $count('updates'), 'heroicon-o-arrow-path', 'warning', 'capell-admin::generic.extension_stats.updates')
+                : null,
         ]));
     }
 

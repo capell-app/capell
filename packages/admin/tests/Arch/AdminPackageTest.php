@@ -13,7 +13,6 @@ use Spatie\LaravelData\Data;
 arch('keeps the Admin package standalone', function (): void {
     ArchitectureDependencies::assertNoForbiddenUses(['Capell\Admin'], [
         'Capell\Frontend',
-        'Capell\Installer',
         'Capell\Marketplace',
     ], [
         FrontendSettingsSchema::class,

@@ -313,24 +313,6 @@ function installCommandFakeProcessResult(bool $wasSuccessful, string $output = '
     return $result;
 }
 
-function bindInstallCommandRemoveInstallerProcessFactory(?Closure $beforeMake = null): void
-{
-    preserveTestbenchPackageManifestFilesDuringPackageRemoval();
-
-    $removal = [...capellComposerArgv(), 'remove', 'capell-app/installer', '--no-interaction', '--no-scripts', '--no-plugins', '--no-audit', '--no-progress'];
-
-    FakeProcessFactory::bind()
-        ->expect(static fn (array $argv, ?string $cwd): bool => $argv === $removal && is_string($cwd))
-        ->push(
-            output: 'Package capell-app/installer removed',
-            onRun: static function (FakeProcess $process): void {
-                expect($process->getEnv())->toMatchArray(['GIT_CONFIG_KEY_0' => 'safe.directory', 'GIT_CONFIG_VALUE_0' => '*'])
-                    ->and($process->getTimeout())->toEqual(capellComposerTimeoutSeconds());
-            },
-            onMake: $beforeMake,
-        );
-}
-
 /** @param array<int, string> $packages */
 /**
  * Install tests must never reach real Composer or npm. Selecting the Foundation
@@ -791,38 +773,12 @@ it('does not dispatch CapellInstalled when --spec is omitted', function (): void
     Event::assertNotDispatched(CapellInstalled::class);
 });
 
-it('can remove the installer package at the end of an interactive install', function (): void {
-    setupInstallTest(['test', 'capell-app/installer'], foundationThemeAvailable: true);
-    createTestUser();
-    bindInstallCommandRemoveInstallerProcessFactory();
-    $fake = bindFakeRunInstallAction();
-
-    artisanCommand('capell:install', [
-        '--packages' => 'test',
-        '--url' => 'https://example.test',
-        '--user' => 'test@example.com',
-        '--clear-cache' => true,
-        '--theme' => 'foundation',
-    ])
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Remove the browser installer package after a successful install?', 'yes')
-        ->expectsOutput('Capell installer package removed successfully.')
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
-        ->assertExitCode(Command::SUCCESS);
-
-    expect($fake->callCount)->toBe(1);
-});
-
-it('installs filament for the admin package before completing and removing the installer', function (): void {
-    setupInstallTest(['capell-app/admin', 'capell-app/installer'], foundationThemeAvailable: true);
+it('installs filament for the admin package before completing the install', function (): void {
+    setupInstallTest(['capell-app/admin'], foundationThemeAvailable: true);
     unlink(base_path('app/Providers/Filament/AdminPanelProvider.php'));
     createTestUser();
     registerInstallTestFilamentInstallCommand();
     $fake = bindFakeRunInstallAction();
-    bindInstallCommandRemoveInstallerProcessFactory(function () use ($fake): void {
-        expect($fake->callCount)->toBe(1);
-    });
     artisanCommand('capell:install', [
         '--packages' => 'capell-app/admin',
         '--url' => 'https://example.test',
@@ -833,9 +789,7 @@ it('installs filament for the admin package before completing and removing the i
         ->expectsConfirmation('Create the required Filament admin panel during installation?', 'yes')
         ->expectsOutput('Filament panel installed')
         ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Remove the browser installer package after a successful install?', 'yes')
         ->expectsConfirmation('Add the Capell Filament Vite theme to AdminPanelProvider?', 'yes')
-        ->expectsOutput('Capell installer package removed successfully.')
         ->expectsConfirmation('Install Capell with these settings?', 'yes')
         ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
         ->assertExitCode(Command::SUCCESS);
@@ -845,7 +799,7 @@ it('installs filament for the admin package before completing and removing the i
 });
 
 it('treats a selected but uninstalled admin package as an install-time composer package', function (): void {
-    setupInstallTest(['capell-app/installer']);
+    setupInstallTest([]);
     writeStockInstallTestUserModel();
     $existingUser = createTestUser();
     $fake = bindFakeRunInstallAction();
@@ -889,7 +843,7 @@ it('treats a selected but uninstalled admin package as an install-time composer 
 });
 
 it('fails before running the install when selected install-time packages cannot be composer required', function (): void {
-    setupInstallTest(['capell-app/installer']);
+    setupInstallTest([]);
     createTestUser();
     $fake = bindFakeRunInstallAction();
     bindInstallCommandPreflightProcessFactory(false, '', 'Package capell-app/admin was not found.');
@@ -910,49 +864,6 @@ it('fails before running the install when selected install-time packages cannot 
         ->and($output)->toContain('Capell installation failed.')
         ->and($output)->toContain('Selected packages cannot be installed via Composer [capell-app/admin]: Composer could not find a selected package.')
         ->and($output)->toContain('Package capell-app/admin was not found.');
-});
-
-it('does not remove the installer package when the install fails', function (): void {
-    setupInstallTest(['test', 'capell-app/installer'], foundationThemeAvailable: true);
-    createTestUser();
-    FakeProcessFactory::bind()->expect(static fn (): bool => false, times: 0);
-    $fake = bindFakeRunInstallAction();
-    $fake->throwable = new RuntimeException('Package setup failed.');
-
-    artisanCommand('capell:install', [
-        '--packages' => 'test',
-        '--url' => 'https://example.test',
-        '--user' => 'test@example.com',
-        '--clear-cache' => true,
-        '--theme' => 'foundation',
-    ])
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Remove the browser installer package after a successful install?', 'yes')
-        ->expectsOutputToContain('Capell installation failed.')
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->assertExitCode(Command::FAILURE);
-
-    expect($fake->callCount)->toBe(1);
-});
-
-it('can remove the installer package after a successful non-interactive install when requested', function (): void {
-    setupInstallTest(['test', 'capell-app/installer'], foundationThemeAvailable: true);
-    createTestUser();
-    bindInstallCommandRemoveInstallerProcessFactory();
-    $fake = bindFakeRunInstallAction();
-
-    $exitCode = Artisan::call('capell:install', [
-        '--packages' => 'test',
-        '--url' => 'https://example.test',
-        '--user' => 'test@example.com',
-        '--clear-cache' => true,
-        '--theme' => 'foundation',
-        '--remove-installer' => true,
-        '--no-interaction' => true,
-    ]);
-
-    expect($exitCode)->toBe(Command::SUCCESS)
-        ->and($fake->callCount)->toBe(1);
 });
 
 it('emits a redacted install handoff and writes its machine-readable artifact', function (): void {
@@ -992,28 +903,6 @@ it('emits a redacted install handoff and writes its machine-readable artifact', 
             unlink($absolutePath);
         }
     }
-});
-
-it('leaves the installer package installed when removal is declined', function (): void {
-    setupInstallTest(['test', 'capell-app/installer'], foundationThemeAvailable: true);
-    createTestUser();
-    FakeProcessFactory::bind()->expect(static fn (): bool => false, times: 0);
-    $fake = bindFakeRunInstallAction();
-
-    artisanCommand('capell:install', [
-        '--packages' => 'test',
-        '--url' => 'https://example.test',
-        '--user' => 'test@example.com',
-        '--clear-cache' => true,
-        '--theme' => 'foundation',
-    ])
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Remove the browser installer package after a successful install?', 'no')
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
-        ->assertExitCode(Command::SUCCESS);
-
-    expect($fake->callCount)->toBe(1);
 });
 
 it('prompts for packages when no --packages option is given', function (): void {
@@ -2034,45 +1923,9 @@ it('creates the first user from cli options without prompting', function (): voi
         ->and($fake->capturedInput->userId)->toBeNull();
 });
 
-it('creates the first user from installer admin defaults without prompting', function (): void {
+it('creates the first user from the configured install admin defaults without prompting', function (): void {
     setupInstallTest();
     dropUsersTableForInstallTest();
-    config()->set('capell-installer.admin_user', [
-        'name' => 'Configured Admin',
-        'email' => 'configured-admin@example.test',
-        'password' => 'password123',
-    ]);
-    $fake = bindFakeRunInstallAction();
-
-    artisanCommand('capell:install', [
-        '--fresh' => true,
-        '--demo' => true,
-        '--packages' => 'test',
-        '--url' => 'https://example.test',
-        '--clear-cache' => true,
-        '--theme' => 'foundation',
-    ])
-        ->expectsConfirmation('Warning: this will delete all your data. Are you sure?', 'yes')
-        ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
-        ->expectsConfirmation('Build production frontend assets now?', 'no')
-        ->expectsConfirmation('Install Capell with these settings?', 'yes')
-        ->expectsConfirmation('Would you like to star our repo on GitHub?', 'no')
-        ->assertExitCode(Command::SUCCESS);
-
-    expect($fake->callCount)->toBe(1)
-        ->and($fake->capturedInput)->not()->toBeNull()
-        ->and($fake->capturedInput->newUser?->name)->toBe('Configured Admin')
-        ->and($fake->capturedInput->newUser?->email)->toBe('configured-admin@example.test')
-        ->and($fake->capturedInput->newUser?->password)->toBe('password123')
-        ->and($fake->capturedInput->demoContent)->toBeTrue()
-        ->and($fake->capturedInput->freshInstall)->toBeTrue()
-        ->and($fake->capturedInput->userId)->toBeNull();
-});
-
-it('creates the first user from core setup admin defaults when installer config is unavailable', function (): void {
-    setupInstallTest();
-    dropUsersTableForInstallTest();
-    config()->set('capell-installer.admin_user');
     config()->set('capell.install.admin_user', [
         'name' => 'Setup Admin',
         'email' => 'setup-admin@example.test',
@@ -3285,7 +3138,7 @@ it('refuses the production fresh demo shortcut before executing installation', f
 });
 
 it('leaves application files and install actions untouched when the final review is declined', function (): void {
-    setupInstallTest(['capell-app/admin', 'capell-app/frontend', 'capell-app/installer']);
+    setupInstallTest(['capell-app/admin', 'capell-app/frontend']);
     CapellCore::getPackage('capell-app/frontend')->scopes = [PackageScopeEnum::Frontend];
     unlink(base_path('app/Providers/Filament/AdminPanelProvider.php'));
     $fake = bindFakeRunInstallAction();
@@ -3309,7 +3162,6 @@ it('leaves application files and install actions untouched when the final review
             ->expectsConfirmation('Let Capell handle the homepage?', 'yes')
             ->expectsConfirmation('Install AI / Agent Bridge developer tooling?', 'no')
             ->expectsConfirmation('Build production frontend assets now?', 'no')
-            ->expectsConfirmation('Remove the browser installer package after a successful install?', 'no')
             ->expectsConfirmation('Add the Capell Filament Vite theme to AdminPanelProvider?', 'yes')
             ->expectsOutputToContain('Review your installation')
             ->expectsOutputToContain('Create and register a Filament admin panel')
@@ -3774,7 +3626,7 @@ it('skips the frontend build when --no-frontend-build is passed and leaves the b
     bindFakeRunInstallAction();
     $build = bindInstallCommandFrontendBuild();
     $existing = createTestUser();
-    $handoffPath = sys_get_temp_dir() . '/capell-installer-handoff-' . bin2hex(random_bytes(6)) . '.json';
+    $handoffPath = sys_get_temp_dir() . '/capell-install-handoff-' . bin2hex(random_bytes(6)) . '.json';
 
     try {
         artisanCommand('capell:install', [

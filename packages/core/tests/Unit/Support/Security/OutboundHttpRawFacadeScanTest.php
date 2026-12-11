@@ -91,4 +91,4 @@ it('keeps every raw Http facade request in the foundation packages declared', fu
     $root = dirname(__DIR__, 6) . '/packages/' . $package;
 
     expect((new OutboundHttpSourceScanner)->rawFacadeRequests($root))->toBe([]);
-})->with(['core', 'admin', 'frontend', 'installer', 'marketplace']);
+})->with(['core', 'admin', 'frontend', 'marketplace']);

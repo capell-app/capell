@@ -172,16 +172,11 @@ it('renders extension operation stats from the summary action', function (): voi
     $stats = $method->invoke(new ExtensionStatsOverviewFilamentWidget);
 
     expect($spy->called)->toBeTrue()
-        ->and($stats)->toHaveCount(4)
+        // Only what needs acting on gets a count: no installed or available tiles, and no updates tile at zero.
+        ->and($stats)->toHaveCount(1)
         ->and($stats[0]->getLabel())->toBe(__('capell-admin::generic.extension_operations_tab_needs_attention'))
         ->and($stats[0]->getValue())->toBe('2')
-        ->and($stats[0]->getColor())->toBe('warning')
-        ->and(array_map(static fn ($stat): string => (string) $stat->getLabel(), array_slice($stats, 1)))->toBe([
-            __('capell-admin::generic.extension_tiles.installed'),
-            __('capell-admin::generic.extension_tiles.available'),
-            __('capell-admin::generic.extension_tiles.updates'),
-        ])
-        ->and($stats[3]->getColor())->toBe('gray');
+        ->and($stats[0]->getColor())->toBe('warning');
 
     bindFakeAction(BuildExtensionOperationsSummaryAction::class, new ExtensionOperationsSummaryData(
         needsAttentionCount: 0,
@@ -195,5 +190,5 @@ it('renders extension operation stats from the summary action', function (): voi
         alerts: [],
     ));
 
-    expect($method->invoke(new ExtensionStatsOverviewFilamentWidget))->toHaveCount(3);
+    expect($method->invoke(new ExtensionStatsOverviewFilamentWidget))->toHaveCount(0);
 });

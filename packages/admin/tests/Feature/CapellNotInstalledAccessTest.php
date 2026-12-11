@@ -3,12 +3,11 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\CapellDashboard;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 
 use function Pest\Laravel\get;
 
-it('redirects logged in admin panel users to the installer before Capell is installed', function (): void {
+it('shows signed-in admin users the install command before Capell is installed', function (): void {
     test()->actingAsAdmin();
 
     Schema::partialMock()
@@ -16,7 +15,17 @@ it('redirects logged in admin panel users to the installer before Capell is inst
         ->with('sites')
         ->andReturnFalse();
 
-    Route::get('/install', fn (): string => 'Installer')->name('capell-installer.show');
+    get(CapellDashboard::getUrl())
+        ->assertServiceUnavailable()
+        ->assertSee(__('capell-admin::message.not_installed_heading'))
+        ->assertSee('php artisan capell:install')
+        ->assertDontSee('/install"', false);
+});
 
-    get(CapellDashboard::getUrl())->assertRedirect(route('capell-installer.show'));
+it('opens the dashboard once Capell is installed', function (): void {
+    test()->actingAsAdmin();
+
+    get(CapellDashboard::getUrl())
+        ->assertSuccessful()
+        ->assertDontSee(__('capell-admin::message.not_installed_heading'));
 });

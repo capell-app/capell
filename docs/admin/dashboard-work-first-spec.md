@@ -13,7 +13,7 @@ management product or make Foundation depend on optional packages.
 
 | Module                | Responsibility                                                             | Depends on                                    |
 | --------------------- | -------------------------------------------------------------------------- | --------------------------------------------- |
-| dashboard-shell       | Configuration, fallback, authorised registry, scope, personal layouts      | Existing Admin/Installer contracts            |
+| dashboard-shell       | Configuration, fallback, authorised registry, scope, personal layouts      | Existing Admin and install contracts          |
 | dashboard-work        | Personal work, approvals bridge, attention, publishing readiness, activity | dashboard-shell; existing workflow contracts  |
 | dashboard-performance | Typed availability, source mapping, comparisons, rankings, trends          | dashboard-shell; analytics provider contracts |
 | dashboard-experience  | Widget designs, chooser, keyboard editing, responsive states               | All preceding modules                         |
@@ -124,8 +124,8 @@ live in widgets: view public page, inspect performance, edit when permitted.
 
 ## Source ownership and conventions
 
-Admin owns shell, widget UI, Actions, Data and neutral extension bridges. Installer
-owns fresh-install wiring. Core owns neutral publication contracts; Publishing
+Admin owns shell, widget UI, Actions, Data and neutral extension bridges. Core's
+`capell:install` owns fresh-install wiring. Core owns neutral publication contracts; Publishing
 Studio owns advanced review records. Inspect existing providers before extending
 them. If companion work is required, give it its own owned checkout and PR.
 

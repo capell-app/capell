@@ -32,7 +32,6 @@ export default {
         'packages/admin/docs/images',
         'packages/core/docs/images',
         'packages/frontend/docs/images',
-        'packages/installer/docs/images',
         'packages/marketplace/docs/images',
     ],
     app: {

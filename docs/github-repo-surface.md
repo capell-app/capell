@@ -61,14 +61,13 @@ topics for; the existing ten are accurate but don't include any of them.
 The split repos are the individually-installable Composer packages published
 from this monorepo. Names were taken from `config/release-packages.json` and
 confirmed against `.github/workflows/split-monorepo.yml` (the `repositories:
-admin,core,frontend,installer,marketplace` list passed to the split App
+admin,core,frontend,marketplace` list passed to the split App
 token) and each package's `composer.json` `name` field
-(`capell-app/{admin,core,frontend,installer,marketplace}`):
+(`capell-app/{admin,core,frontend,marketplace}`):
 
 - `capell-app/core`
 - `capell-app/admin`
 - `capell-app/frontend`
-- `capell-app/installer`
 - `capell-app/marketplace`
 
 Current topics on each (read via `gh repo view capell-app/<repo> --json
@@ -79,23 +78,21 @@ repositoryTopics,description`, 2026-07-29):
 | core        | capell, capell-cms, cms, content-management, laravel, php, multilingual, multisite                 |
 | admin       | admin-panel, capell, capell-cms, cms, filament, laravel, livewire, php                             |
 | frontend    | blade, capell, capell-cms, cms, frontend, laravel, php, rendering, caching, themes                 |
-| installer   | capell, capell-cms, filament, installer, laravel, php, setup, onboarding                           |
 | marketplace | capell, capell-cms, extensions, filament, laravel, marketplace, package-management, php, ecommerce |
 
 Each split repo's existing topics are already specific and accurate to what
 that package does — none of the four root-level additions above translate
 cleanly to every split repo (`content-management-system` and `laravel-cms` are
-product-level claims about the whole CMS, not about e.g. the installer alone;
+product-level claims about the whole CMS, not about e.g. Marketplace alone;
 `filament-php` doesn't apply to `frontend`, which renders public output and has
-no Filament dependency). The one topic genuinely missing from all five and
-applicable to all five is `laravel-package`, since each is independently
+no Filament dependency). The one topic genuinely missing from all four and
+applicable to all four is `laravel-package`, since each is independently
 `composer require`-able:
 
 ```bash
 gh repo edit capell-app/core        --add-topic laravel-package
 gh repo edit capell-app/admin       --add-topic laravel-package
 gh repo edit capell-app/frontend    --add-topic laravel-package
-gh repo edit capell-app/installer   --add-topic laravel-package
 gh repo edit capell-app/marketplace --add-topic laravel-package
 ```
 

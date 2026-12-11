@@ -11,8 +11,7 @@ it('preselects installable core packages by default', function (): void {
         ->and(TrustedCorePackages::isDefaultInstallSelection('capell-app/frontend'))->toBeTrue()
         ->and(TrustedCorePackages::isDefaultInstallSelection('capell-app/marketplace'))->toBeTrue()
         ->and(TrustedCorePackages::isDefaultInstallSelection('capell-app/welcome-tour'))->toBeFalse()
-        ->and(TrustedCorePackages::isDefaultInstallSelection('capell-app/core'))->toBeFalse()
-        ->and(TrustedCorePackages::isDefaultInstallSelection('capell-app/installer'))->toBeFalse();
+        ->and(TrustedCorePackages::isDefaultInstallSelection('capell-app/core'))->toBeFalse();
 });
 
 it('preselects a package outside the aggregate only when its manifest or catalogue entry says so', function (): void {

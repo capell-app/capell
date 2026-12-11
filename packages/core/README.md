@@ -10,7 +10,7 @@
 [![Laravel Compatibility](https://badge.laravel.cloud/badge/capell-app/core?style=flat)](https://packagist.org/packages/capell-app/core)
 [![Documentation](https://img.shields.io/badge/docs-docs.capell.app-blue?style=flat-square)](https://docs.capell.app)
 
-`capell-app/core` is the platform package for Capell CMS. It owns the shared content model, package registry, install and upgrade orchestration, settings infrastructure, and extension contracts used by Admin, Frontend, Installer, Marketplace, and first-party add-ons.
+`capell-app/core` is the platform package for Capell CMS. It owns the shared content model, package registry, install and upgrade orchestration, settings infrastructure, and extension contracts used by Admin, Frontend, Marketplace, and first-party add-ons.
 
 Use this package when a Laravel app needs Capell's domain records and extension API. It is not an editor UI or public renderer by itself.
 
@@ -27,13 +27,12 @@ Core does not own:
 
 - the Filament admin panel, resources, dashboard surfaces, and editor workflow; that is `capell-app/admin`
 - public request handling and public HTML rendering; that is `capell-app/frontend`
-- browser installer routes and setup removal; that is `capell-app/installer`
 - catalogue browsing, account linking, and install authorisation; that is `capell-app/marketplace`
 - visual layout building, frontend authoring, generated HTML cache, SEO, blog, navigation, or migration/recovery features; those live in add-on packages
 
 ## Install
 
-For a guided full-stack setup, require `capell-app/installer` and run `php artisan capell:install` — it brings in core and composer-requires the admin/frontend packages you choose. To use core on its own (headless or manual setups):
+Require `capell-app/core` and run `php artisan capell:install`. The command composer-requires the Admin and Frontend packages you choose, or installs Core on its own for headless or manual setups:
 
 ```bash
 composer require capell-app/core

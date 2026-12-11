@@ -26,14 +26,6 @@ final class RuntimeBinaryResolver
 
     public const string COMPOSER_CONFIG_KEY = 'capell.process.composer_binary';
 
-    /**
-     * The keys the installer has always used. They remain a supported fallback
-     * so an install already relying on them keeps working untouched.
-     */
-    public const string LEGACY_PHP_CONFIG_KEY = 'capell-installer.php_binary';
-
-    public const string LEGACY_COMPOSER_CONFIG_KEY = 'capell-installer.composer_binary';
-
     public const string PHP_ENVIRONMENT_KEY = 'CAPELL_PHP_BINARY';
 
     public const string COMPOSER_ENVIRONMENT_KEY = 'CAPELL_COMPOSER_BINARY';
@@ -125,7 +117,7 @@ final class RuntimeBinaryResolver
     {
         // Only the highest-priority configured value can be the one in use, so
         // it is the only one worth complaining about.
-        $candidate = $this->configuredCandidates(self::PHP_CONFIG_KEY, self::PHP_ENVIRONMENT_KEY, self::LEGACY_PHP_CONFIG_KEY)[0] ?? null;
+        $candidate = $this->configuredCandidates(self::PHP_CONFIG_KEY, self::PHP_ENVIRONMENT_KEY)[0] ?? null;
 
         if ($candidate === null) {
             return null;
@@ -147,7 +139,7 @@ final class RuntimeBinaryResolver
      */
     public function misconfiguredComposerBinary(): ?array
     {
-        $candidate = $this->configuredCandidates(self::COMPOSER_CONFIG_KEY, self::COMPOSER_ENVIRONMENT_KEY, self::LEGACY_COMPOSER_CONFIG_KEY)[0] ?? null;
+        $candidate = $this->configuredCandidates(self::COMPOSER_CONFIG_KEY, self::COMPOSER_ENVIRONMENT_KEY)[0] ?? null;
 
         if ($candidate === null) {
             return null;
@@ -161,12 +153,11 @@ final class RuntimeBinaryResolver
     /**
      * @return list<string>
      */
-    private function configuredCandidates(string $configKey, string $environmentKey, string $legacyConfigKey): array
+    private function configuredCandidates(string $configKey, string $environmentKey): array
     {
         return $this->uniqueCandidates([
             $this->configured($configKey),
             $this->fromEnvironment($environmentKey),
-            $this->configured($legacyConfigKey),
         ]);
     }
 
@@ -178,7 +169,6 @@ final class RuntimeBinaryResolver
         return $this->uniqueCandidates([
             $this->configured(self::PHP_CONFIG_KEY),
             $this->fromEnvironment(self::PHP_ENVIRONMENT_KEY),
-            $this->configured(self::LEGACY_PHP_CONFIG_KEY),
             PHP_BINARY,
             'php',
         ]);
@@ -192,7 +182,6 @@ final class RuntimeBinaryResolver
         return $this->uniqueCandidates([
             $this->configured(self::COMPOSER_CONFIG_KEY),
             $this->fromEnvironment(self::COMPOSER_ENVIRONMENT_KEY),
-            $this->configured(self::LEGACY_COMPOSER_CONFIG_KEY),
             'composer',
         ]);
     }

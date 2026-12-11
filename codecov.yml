@@ -30,10 +30,6 @@ component_management:
       name: Frontend
       paths:
         - packages/frontend/**
-    - component_id: installer
-      name: Installer
-      paths:
-        - packages/installer/**
     - component_id: marketplace
       name: Marketplace
       paths:

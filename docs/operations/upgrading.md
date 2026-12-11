@@ -2,6 +2,14 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## Browser installer removed
+
+The browser installer (`capell-app/installer`, the `/install` pages) has been removed. `php artisan capell:install` is the only install route. If your `composer.json` still requires `capell-app/installer`, remove it before upgrading:
+
+```bash
+composer remove capell-app/installer
+```
+
 ## Admin route ownership, export downloads and Livewire snapshots
 
 This Admin update decides who serves a route, an export or an import from one fact recorded when each
@@ -167,13 +175,6 @@ management permission at their web entry points. These guards do **not** cancel
 operations already queued before deployment or before a role was revoked. Review
 and explicitly cancel pending operations through the owning queue/operation
 workflow if they must not run, and restart workers onto the deployed code.
-
-Browser removal of the installer requires the explicit
-`CAPELL_SERVER_SIDE_TOOLING=true` opt-in as well as the existing post-install
-session grant or global administrator access. Keep this disabled on immutable
-releases and remove the installer during the build instead. A refused or failed
-browser removal retains the session grant so the operator can correct the host
-configuration and retry; successful removal consumes it.
 
 ## Installer account collisions and Marketplace update safety
 

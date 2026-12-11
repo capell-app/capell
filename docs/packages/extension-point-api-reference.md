@@ -111,12 +111,11 @@ Workspace tool URLs are a discovery-only contract and must resolve to root-relat
 | Runtime manifest contributors | `FrontendRuntimeManifestContributor::TAG`                              | experimental | Frontend provider                        | Frontend runtime builder          | Manifest lacks package data          | Build runtime manifest and assert contribution.                    |
 | Resource contributors         | `FrontendResourceContributor::TAG`                                     | experimental | Frontend provider                        | Frontend resource-plan builder    | Asset absent                         | Build resource plan and assert package handle.                     |
 
-## Installer And Marketplace Runtime
+## Install And Marketplace Runtime
 
 | Need                                     | API                                                                                                                                           | Stability    | Register from                          | Called by                         | Safe fallback               | Test recipe                                                                   |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------- | --------------------------------- | --------------------------- | ----------------------------------------------------------------------------- |
-| Browser install guide patch              | `Patch` plus `PatchRegistry::register(...)`                                                                                                   | experimental | Installer provider `registerPatches()` | Install guide page/action         | Patch absent                | Probe/apply fixture host file and assert idempotence.                         |
-| Installer default packages               | `CAPELL_SETUP_DEFAULT_PACKAGES` plus package metadata                                                                                         | experimental | Host env/config                        | Browser installer page data       | Package not preselected     | Build installer page data and assert default list.                            |
+| Install patch                            | `Patch` plus `InstallPatchRegistry::register(...)`                                                                                            | experimental | Package service provider               | `capell:install`                  | Patch absent                | Probe/apply fixture host file and assert idempotence.                         |
 | Extension dashboard Filament widget      | `CapellAdmin::registerDashboardFilamentWidget($widget, DashboardEnum::Extensions)` or `$registrar->extensionDashboardFilamentWidget($widget)` | experimental | Admin provider or admin bridge         | Extensions dashboard              | Widget absent               | Register fixture widget and assert it appears in `DashboardEnum::Extensions`. |
 | Marketplace installed extensions content | `AdminBridgeRegistrar::extensionsPageExtender()`                                                                                              | stable       | Marketplace admin bridge               | Extensions dashboard actions area | No Marketplace alert        | Render Extensions page in connected/unconnected states.                       |
 | Marketplace theme header action          | `AdminBridgeRegistrar::resourceHeaderActionExtender()`                                                                                        | stable       | Marketplace admin bridge               | Theme resource header             | Action hidden               | Render theme resource action list.                                            |
@@ -141,7 +140,7 @@ manifest audits know the surface exists.
 
 ### Runtime contribution receipts
 
-Official Core, Admin, Frontend, Installer, and Marketplace registrars emit a neutral
+Official Core, Admin, Frontend, and Marketplace registrars emit a neutral
 `ExtensionContributionReceiptData` receipt containing the owning package, provider
 bucket, contribution type, stable key, implementation, and source class. The
 `RecordsExtensionContributionReceipt` is the public emission boundary. Package boot context supplies the owner
@@ -154,9 +153,9 @@ to convenience wrappers: `CapellCore::registerPageType()`, `registerModels()`,
 `FrontendAssetsService::registerAsset()`; `FrontendResourceRegistry::register()`;
 `FrontendResponseRendererRegistry::register()` / `registerClass()`;
 `CacheInvalidationRegistry::registerDependency()`; `TailwindAssetsRegistry` registration
-methods; `RenderableRegistry::register()`; and the Core `InstallPatchRegistry` / Installer `PatchRegistry` seams. Marketplace
-and Installer Admin bridges use the shared `AdminBridgeRegistrar`, which supplies the
-`capell-app/marketplace` or `capell-app/installer` owner and the `admin` bucket from the
+methods; `RenderableRegistry::register()`; and the Core `InstallPatchRegistry` seam. The Marketplace
+Admin bridge uses the shared `AdminBridgeRegistrar`, which supplies the
+`capell-app/marketplace` owner and the `admin` bucket from the
 selected package context. Tagged contributors are attributed from their supplying package
 context at resolution time; consumer registries do not manufacture a new owner.
 

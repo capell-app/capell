@@ -13,7 +13,7 @@ use Throwable;
 /**
  * Whether the admin package is installed far enough to serve panel requests.
  *
- * Middleware that runs before the installer redirect must not touch Capell's
+ * Middleware that runs before the install check must not touch Capell's
  * tables on an uninstalled site, so every such check shares this one answer.
  */
 final class AdminInstallState

@@ -17,8 +17,6 @@ interface InstallOrchestrationHost
 
     public function buildFrontendAssets(): void;
 
-    public function removeInstaller(): void;
-
     public function reportManualChanges(): void;
 
     public function finalizeInstall(InstallInputData $inputData, InstallRunResultData $result): void;

@@ -400,7 +400,7 @@ Use a stable `themeKey` in the manifest:
 }
 ```
 
-At install time, Capell only accepts a theme key that belongs to an installed theme package or a theme package selected for installation. The CLI option is `--theme=client`; the browser installer uses the same value in its theme selector.
+At install time, Capell only accepts a theme key that belongs to an installed theme package or a theme package selected for installation. The `capell:install` option is `--theme=client`.
 
 Themes may expose stable presentation selectors that Frontend Authoring can target later, but those selectors should already make sense as normal HTML. Avoid hidden authoring-only attributes.
 

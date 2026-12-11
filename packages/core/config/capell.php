@@ -174,8 +174,8 @@ return [
     /*
      * How this installation shells out. The binaries are resolved by
      * Capell\Core\Support\Process\RuntimeBinaryResolver, which falls back to the
-     * legacy capell-installer.php_binary / composer_binary keys, then PHP_BINARY,
-     * then the executable search path. Set these when Composer is a
+     * CAPELL_PHP_BINARY / CAPELL_COMPOSER_BINARY environment variables, then
+     * PHP_BINARY, then the executable search path. Set these when Composer is a
      * composer.phar or a wrapper script, or when the web user has no usable PATH.
      */
     'process' => [
@@ -428,9 +428,9 @@ return [
     // Cached plugin packages list
     'plugins' => [],
     // Packages that no longer exist and may remain only in an upgrade ledger. The version audit
-    // ignores them, so a retired package is not reported as a missing install. The installer
-    // is always ignored; list others here.
+    // ignores them, so a retired package is not reported as a missing install.
     'retired_packages' => [
+        'capell-app/installer',
         'capell-app/url-manager',
     ],
 
@@ -493,9 +493,6 @@ return [
 
         // Test harnesses set this so the installer leaves the shared framework caches in place; a real install never does.
         'skip_optimize_clear' => (bool) env('CAPELL_INSTALL_SKIP_OPTIMIZE_CLEAR', false),
-
-        // Test harnesses set this so upgrade tests that do not cover the installer never meet its removal prompt.
-        'skip_installer_removal_offer' => (bool) env('CAPELL_INSTALL_SKIP_INSTALLER_REMOVAL_OFFER', false),
 
         'admin_user' => [
             'name' => env('CAPELL_SETUP_ADMIN_NAME', ''),

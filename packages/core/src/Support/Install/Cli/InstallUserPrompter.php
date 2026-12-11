@@ -155,7 +155,7 @@ final class InstallUserPrompter
             return new NewUserData(name: $name, email: $email, password: $password);
         }
 
-        return $this->newUserFromInstallerConfig();
+        return $this->newUserFromInstallConfig();
     }
 
     /** @return array{array<NewUserData>, ?int} */
@@ -214,12 +214,9 @@ final class InstallUserPrompter
             : 'The selected user does not exist.';
     }
 
-    private function newUserFromInstallerConfig(): ?NewUserData
+    private function newUserFromInstallConfig(): ?NewUserData
     {
-        $configured = config('capell-installer.admin_user');
-        if (! is_array($configured)) {
-            $configured = config('capell.install.admin_user', []);
-        }
+        $configured = config('capell.install.admin_user', []);
 
         if (! is_array($configured)) {
             return null;

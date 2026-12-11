@@ -12,7 +12,7 @@ and [Publishing Studio PR #1885](https://github.com/capell-app/capell-packages/p
 - Publishing Studio supplies assigned work, approvals, workspace readiness,
   meaningful activity and verified publication recovery. Registration checks
   the available Admin capabilities and preserves the older provider fallback.
-- Installer enables the new dashboard for a verified fresh installation and
+- `capell:install` enables the new dashboard for a verified fresh installation and
   preserves explicit opt-outs and existing-installation configuration.
 - The existing Capell dashboard remains available through the master switch.
 

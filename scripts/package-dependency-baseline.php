@@ -103,31 +103,6 @@ return [
             'spatie/laravel-translatable',
         ],
     ],
-    'installer' => [
-        'shadow' => [
-            'bezhansalleh/filament-shield',
-            'filament/actions',
-            'filament/filament',
-            'filament/forms',
-            'filament/notifications',
-            'filament/support',
-            'filament/widgets',
-            'laravel/framework',
-            'livewire/livewire',
-            'lorisleiva/laravel-actions',
-            'nikic/php-parser',
-            'spatie/laravel-activitylog',
-            'spatie/laravel-data',
-            'spatie/laravel-permission',
-            'symfony/http-foundation',
-            'symfony/http-kernel',
-            'symfony/process',
-            'symfony/routing',
-        ],
-        'unused' => [
-            'capell-app/core',
-        ],
-    ],
     'marketplace' => [
         'shadow' => [
             'composer/semver',
