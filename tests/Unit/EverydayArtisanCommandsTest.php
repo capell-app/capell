@@ -25,7 +25,6 @@ it('lists only the everyday Capell commands', function (): void {
 
     // A new command is hidden unless an everyday user needs it. See docs/development/commands.md.
     expect($visible)->toBe([
-        'capell:admin-login-link',
         'capell:backup:create',
         'capell:doctor',
         'capell:extension-install',
@@ -38,6 +37,7 @@ it('lists only the everyday Capell commands', function (): void {
         'capell:package-cache:clear',
         'capell:theme:activate',
         'capell:upgrade',
+        'capell:user',
     ]);
 });
 
