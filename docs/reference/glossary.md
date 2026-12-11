@@ -31,7 +31,7 @@ Plain-English definitions for everyday content work.
 | Clear all site caches | The action in the admin top bar's **Tools** menu (shown to global administrators) that refreshes cached pages and settings after a change that did not appear on the public site. |
 | Peek | An optional package that previews an unsaved snapshot of the editor through the real theme. |
 | Scratch recovery | Restoring an editor form from the last unsaved draft the admin kept for you. |
-| Foundation | The five MIT-licensed host packages: Core, Admin, Frontend, Installer and Marketplace. Everything else is an optional package. |
+| Foundation | The four MIT-licensed host packages: Core, Admin, Frontend and Marketplace. Everything else is an optional package. |
 | Package (extension) | A Composer package that adds a feature through Capell's extension points instead of changing core. See [Packages and extensions](../packages/catalog.md). |
 | Workspace | An isolated sandbox where edits are staged, provided by the optional Publishing Studio package. One workspace may hold a single page change or hundreds of coordinated edits. |
 

@@ -151,7 +151,6 @@ it('allows static availability probes only for genuine optional integrations', f
         'packages/marketplace/src/Actions/RunMarketplaceInstallPreflightChecksAction.php:class_exists:Composer\\InstalledVersions',
         'packages/marketplace/src/Actions/StartMarketplaceAccountConnectionAction.php:class_exists:Composer\\InstalledVersions',
         // Installer's admin bridge remains usable when the separately installable admin package is absent.
-        'packages/installer/src/Providers/InstallerAdminServiceProvider.php:class_exists:Capell\\Admin\\Facades\\CapellAdmin',
         // Octane is supported when present but is deliberately not a core dependency.
         'packages/core/src/Providers/CapellServiceProvider.php:interface_exists:Laravel\\Octane\\Contracts\\OperationTerminated',
         // Aggressive prefetching is enabled only on Laravel versions that provide the Vite facade.

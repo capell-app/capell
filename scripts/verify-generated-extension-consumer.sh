@@ -51,7 +51,7 @@ add_capell_repositories() {
     composer config minimum-stability dev
     composer config prefer-stable true
 
-    for core_package in core admin frontend installer marketplace; do
+    for core_package in core admin frontend marketplace; do
         composer config "repositories.capell-${core_package}" --json \
             "{\"type\":\"path\",\"url\":\"${repository_root}/packages/${core_package}\",\"options\":{\"symlink\":false,\"versions\":{\"capell-app/${core_package}\":\"1.x-dev\"}}}"
     done
@@ -90,7 +90,7 @@ add_capell_repositories
 composer config "repositories.generated-${full_slug}" --json \
     "{\"type\":\"path\",\"url\":\"${consumer_root}/generated/${full_slug}\",\"options\":{\"symlink\":false,\"versions\":{\"${full_package}\":\"1.0.0\"}}}"
 
-composer require --no-interaction --no-progress --with-all-dependencies capell-app/installer:@dev
+composer require --no-interaction --no-progress --with-all-dependencies capell-app/core:@dev
 admin_password="$(php -r 'echo bin2hex(random_bytes(16));')"
 php artisan capell:install --no-interaction --url=http://generated-consumer.test \
     --name=Admin --email="${admin_email}" --password="${admin_password}" --clear-cache

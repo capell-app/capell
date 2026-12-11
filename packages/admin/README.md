@@ -34,7 +34,7 @@ Admin does not own:
 
 ## Install
 
-Admin depends on `capell-app/core` and is optional. The recommended path is the installer (`composer require capell-app/installer` → `php artisan capell:install`), which adds Admin when you select it. To add it manually to an existing Capell app:
+Admin depends on `capell-app/core` and is optional. The recommended path is `composer require capell-app/core` → `php artisan capell:install`, which adds Admin when you select it. To add it manually to an existing Capell app:
 
 ```bash
 composer require capell-app/admin

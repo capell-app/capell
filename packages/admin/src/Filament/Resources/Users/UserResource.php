@@ -13,7 +13,6 @@ use Capell\Admin\Filament\Concerns\HasNavigationBadge;
 use Capell\Admin\Filament\ListKit\Contracts\DeclaresListKit;
 use Capell\Admin\Filament\ListKit\ListKitChart;
 use Capell\Admin\Filament\ListKit\ListKitTile;
-use Capell\Admin\Filament\Resources\Users\Pages\CreateUser;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Filament\Resources\Users\Pages\RoleTemplates;
@@ -139,7 +138,6 @@ class UserResource extends Resource implements DeclaresListKit
     {
         return [
             'index' => ListUsers::route('/'),
-            'create' => CreateUser::route('/create'),
             'edit' => EditUser::route('/{record}/edit'),
             'role-templates' => RoleTemplates::route('/roles-explained'),
         ];

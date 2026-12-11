@@ -110,10 +110,14 @@ final class InviteUserHeaderAction
         $descriptions = [];
 
         foreach (self::grantablePresets() as $preset) {
+            // One line per role; the full lists open only for someone who asks.
             $descriptions[$preset->value] = new HtmlString(
                 '<span class="block">' . e($preset->description()) . '</span>'
+                . '<details class="mt-1" data-role-details="' . e($preset->value) . '">'
+                . '<summary class="cursor-pointer text-primary-600 dark:text-primary-400">' . e(__('capell-admin::invitations.form.see_what_they_can_do')) . '</summary>'
                 . self::list(__('capell-admin::role_presets.can_heading'), $preset->canDo())
-                . self::list(__('capell-admin::role_presets.cannot_heading'), $preset->cannotDo()),
+                . self::list(__('capell-admin::role_presets.cannot_heading'), $preset->cannotDo())
+                . '</details>',
             );
         }
 

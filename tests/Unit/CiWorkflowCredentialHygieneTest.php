@@ -74,7 +74,7 @@ final class CiWorkflowCredentialHygieneTest extends TestCase
         $root = dirname(__DIR__, 2);
         $paths = ['.github/split-repository/forward-pr-to-monorepo.yml', ...array_map(
             static fn (string $package): string => 'packages/' . $package . '/.github/workflows/forward-pr-to-monorepo.yml',
-            ['core', 'admin', 'frontend', 'installer', 'marketplace'],
+            ['core', 'admin', 'frontend', 'marketplace'],
         )];
         foreach ($paths as $path) {
             $workflow = Yaml::parseFile($root . '/' . $path);

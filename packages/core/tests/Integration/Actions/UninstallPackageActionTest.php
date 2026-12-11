@@ -351,35 +351,35 @@ it('allows uninstalling an unused theme', function (): void {
 });
 
 it('uninstalls trusted packages through the extension lifecycle', function (): void {
-    $packagePath = makeUninstallComposerPackageFixture('capell-app/installer');
+    $packagePath = makeUninstallComposerPackageFixture('capell-app/marketplace');
 
     CapellCore::registerPackage(
-        name: 'capell-app/installer',
+        name: 'capell-app/marketplace',
         path: $packagePath,
         version: '1.2.3',
     );
 
-    UninstallPackageAction::run(CapellCore::getPackage('capell-app/installer'));
+    UninstallPackageAction::run(CapellCore::getPackage('capell-app/marketplace'));
     CapellCore::removeCacheKey(CacheEnum::ExtensionUninstalledNames->value);
 
-    expect(CapellExtension::query()->where('composer_name', 'capell-app/installer')->value('status'))->toBe(ExtensionStatusEnum::Uninstalled)
-        ->and(CapellCore::isPackageInstalled('capell-app/installer'))->toBeFalse();
+    expect(CapellExtension::query()->where('composer_name', 'capell-app/marketplace')->value('status'))->toBe(ExtensionStatusEnum::Uninstalled)
+        ->and(CapellCore::isPackageInstalled('capell-app/marketplace'))->toBeFalse();
 });
 
 it('blocks trusted package uninstall when installed dependents exist', function (): void {
-    $packagePath = makeUninstallComposerPackageFixture('capell-app/installer');
+    $packagePath = makeUninstallComposerPackageFixture('capell-app/marketplace');
 
     CapellCore::registerPackage(
-        name: 'capell-app/installer',
+        name: 'capell-app/marketplace',
         path: $packagePath,
         version: '1.2.3',
     );
-    CapellCore::registerPackage('vendor/installer-dependent', PackageTypeEnum::Plugin, version: '1.0.0');
-    CapellCore::getPackage('vendor/installer-dependent')->requirements = ['capell-app/installer'];
-    CapellCore::markPackageInstalled('vendor/installer-dependent');
+    CapellCore::registerPackage('vendor/marketplace-dependent', PackageTypeEnum::Plugin, version: '1.0.0');
+    CapellCore::getPackage('vendor/marketplace-dependent')->requirements = ['capell-app/marketplace'];
+    CapellCore::markPackageInstalled('vendor/marketplace-dependent');
 
-    expect(fn (): null => UninstallPackageAction::run(CapellCore::getPackage('capell-app/installer')))
-        ->toThrow(Exception::class, 'cannot be uninstalled because the following installed plugin(s) depend on it: vendor/installer-dependent.');
+    expect(fn (): null => UninstallPackageAction::run(CapellCore::getPackage('capell-app/marketplace')))
+        ->toThrow(Exception::class, 'cannot be uninstalled because the following installed plugin(s) depend on it: vendor/marketplace-dependent.');
 });
 
 it('can disable a package without uninstalling it', function (): void {

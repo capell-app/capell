@@ -9,6 +9,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Frontend\Actions\ResolveSystemPageAction;
 use Capell\Frontend\Settings\FrontendSettings;
+use Illuminate\Support\Facades\DB;
 
 it('auto creates a missing 404 page when configured', function (): void {
     config()->set('capell-frontend.system_pages.auto_create_missing', true);
@@ -39,10 +40,18 @@ it('does not auto create a missing 404 page when disabled by config', function (
         ->and(Page::query()->count())->toBe(0);
 });
 
-it('does not resolve custom error pages when disabled in frontend settings', function (): void {
-    $settings = resolve(FrontendSettings::class);
-    $settings->custom_error_page_enabled = false;
-    $settings->save();
+it('always serves Capell error and maintenance pages, with no setting to turn them off', function (string $type): void {
+    // custom_error_page_enabled and custom_maintenance_page_enabled were deleted (CAP-5148);
+    // a stale stored false must not switch the pages off.
+    expect(property_exists(FrontendSettings::class, 'custom_error_page_enabled'))->toBeFalse()
+        ->and(property_exists(FrontendSettings::class, 'custom_maintenance_page_enabled'))->toBeFalse();
+
+    foreach (['custom_error_page_enabled', 'custom_maintenance_page_enabled'] as $retired) {
+        DB::table('settings')->updateOrInsert(
+            ['group' => 'frontend', 'name' => $retired],
+            ['locked' => false, 'payload' => json_encode(false)],
+        );
+    }
 
     $language = Language::factory()->createOne();
     $site = Site::factory()
@@ -50,37 +59,8 @@ it('does not resolve custom error pages when disabled in frontend settings', fun
         ->withTranslations()
         ->create();
 
-    expect(ResolveSystemPageAction::run(PageTypeEnum::NotFound->value, $site, $language))->toBeNull()
-        ->and(Page::query()->count())->toBe(0);
-});
-
-it('does not resolve custom maintenance pages when disabled in frontend settings', function (): void {
-    $settings = resolve(FrontendSettings::class);
-    $settings->custom_maintenance_page_enabled = false;
-    $settings->save();
-
-    $language = Language::factory()->createOne();
-    $site = Site::factory()
-        ->recycle($language)
-        ->withTranslations()
-        ->create();
-
-    expect(ResolveSystemPageAction::run(PageTypeEnum::Maintenance->value, $site, $language))->toBeNull()
-        ->and(Page::query()->count())->toBe(0);
-});
-
-it('keeps custom error pages enabled when only maintenance pages are disabled', function (): void {
-    $settings = resolve(FrontendSettings::class);
-    $settings->custom_maintenance_page_enabled = false;
-    $settings->save();
-
-    $language = Language::factory()->createOne();
-    $site = Site::factory()
-        ->recycle($language)
-        ->withTranslations()
-        ->create();
-
-    $page = ResolveSystemPageAction::run(PageTypeEnum::NotFound->value, $site, $language);
-
-    expect($page)->toBeInstanceOf(Page::class);
-});
+    expect(ResolveSystemPageAction::run($type, $site, $language))->toBeInstanceOf(Page::class);
+})->with([
+    'not found' => [PageTypeEnum::NotFound->value],
+    'maintenance' => [PageTypeEnum::Maintenance->value],
+]);

@@ -12,7 +12,6 @@ final class RuntimeRoleProviderPolicy
     /** @var list<string> */
     private const array AUTHORING_PACKAGE_NAMES = [
         'capell-app/admin',
-        'capell-app/installer',
         'capell-app/marketplace',
         'lara-zeus/spatie-translatable',
         'tanmuhittin/laravel-google-translate',
@@ -21,7 +20,6 @@ final class RuntimeRoleProviderPolicy
     /** @var list<string> */
     private const array AUTHORING_PROVIDER_PREFIXES = [
         'Capell\\Admin\\',
-        'Capell\\Installer\\',
         'Capell\\Marketplace\\',
         'Filament\\',
     ];

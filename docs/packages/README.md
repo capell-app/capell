@@ -133,7 +133,7 @@ Do not register optional-package behaviour from the host repo. The package that 
 
 Use the [extension point chooser](extension-point-chooser.md) before adding a new registration path. Use the [extension point API reference](extension-point-api-reference.md) when you need exact contracts, tags, and test recipes. Use [extension troubleshooting](extension-troubleshooting.md) when a package is installed but its admin, frontend, settings, cache, or marketplace contribution does not appear.
 
-Installer and Marketplace surfaces have their own narrow contracts:
+Install and Marketplace surfaces have their own narrow contracts:
 
 - [Installer extension contracts](installer-extension-contracts.md)
 - [Marketplace extension contracts](marketplace-extension-contracts.md)

@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Users\AccountWideRoles;
+use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Admin\Support\Users\SuperAdminProtection;
@@ -108,7 +109,7 @@ class UserForm implements FormConfigurator
                 ->relationship(
                     name: 'roles',
                     titleAttribute: 'name',
-                    modifyQueryUsing: fn (Builder $query): Builder => $query->orderBy('name'),
+                    modifyQueryUsing: fn (Builder $query): Builder => HiddenRoles::exclude($query)->orderBy('name'),
                 )
                 ->getOptionLabelFromRecordUsing(fn (Role $record): string => RoleLabel::label($record->name))
                 ->descriptions(fn (): array => self::roleDescriptions())
@@ -131,7 +132,8 @@ class UserForm implements FormConfigurator
                         return;
                     }
 
-                    $roleIds = is_array($state) ? array_values($state) : [];
+                    // The form never shows the hidden roles, so it must not take them away either.
+                    $roleIds = array_values(array_unique([...(is_array($state) ? array_values($state) : []), ...HiddenRoles::heldRoleIds($record)]));
 
                     // The form rule shows this in place; this stops any other caller.
                     $refusal = SuperAdminProtection::roleChangeRefusal($record, $roleIds);

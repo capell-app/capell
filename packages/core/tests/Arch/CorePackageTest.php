@@ -18,7 +18,6 @@ arch('keeps the Core package standalone', function (): void {
         'Capell\AIOrchestrator',
         'Capell\Blog',
         'Capell\Hero',
-        'Capell\Installer',
         'Capell\Layout',
     ], [
         MakeExtenderCommand::class,

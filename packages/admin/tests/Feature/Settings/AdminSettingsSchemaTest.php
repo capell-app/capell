@@ -44,7 +44,7 @@ it('admin settings fields are grouped inside contained sections', function (): v
     $components = AdminSettingsSchema::make($schema);
 
     expect($components)
-        ->toHaveCount(4)
+        ->toHaveCount(3)
         ->each->toBeInstanceOf(Section::class);
 
     foreach ($components as $component) {
@@ -59,24 +59,8 @@ it('admin settings fields are grouped inside contained sections', function (): v
         ->toBe([
             __('capell-admin::generic.admin_settings_description'),
             __('capell-admin::form.header_items_description'),
-            __('capell-admin::generic.admin_interface_description'),
-            __('capell-admin::generic.user_resource_bridges_description'),
+            __('capell-admin::form.settings_advanced_description'),
         ]);
-});
-
-it('admin settings schema exposes user resource bridge controls', function (): void {
-    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
-    test()->actingAsAdmin();
-    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
-
-    Livewire::test(SettingsPage::class)
-        ->assertSuccessful()
-        ->assertFormFieldExists('admin.enable_login_audit_user_bridge')
-        ->assertFormFieldExists('admin.enable_publishing_studio_user_bridge')
-        ->assertFormFieldExists('admin.enable_agent_bridge_user_bridge')
-        ->assertFormFieldExists('admin.enable_security_access_user_bridge')
-        ->assertFormFieldExists('admin.enable_content_ownership_user_bridge')
-        ->assertFormFieldExists('admin.enable_support_actions_user_bridge');
 });
 
 it('admin settings schema exposes form action position control', function (): void {
@@ -144,21 +128,5 @@ it('admin settings schema exposes the page list URL control with translated text
 it('admin settings schema header navigation tree control has translated labels and helper text', function (): void {
     foreach (['enable_header_navigation_tree', 'enable_header_navigation_tree_helper'] as $translationKey) {
         expect(__('capell-admin::form.' . $translationKey))->not->toBe('capell-admin::form.' . $translationKey);
-    }
-});
-
-it('admin settings schema bridge controls have translated labels and helper text', function (): void {
-    $translationKeys = [
-        'enable_login_audit_user_bridge',
-        'enable_publishing_studio_user_bridge',
-        'enable_agent_bridge_user_bridge',
-        'enable_security_access_user_bridge',
-        'enable_content_ownership_user_bridge',
-        'enable_support_actions_user_bridge',
-    ];
-
-    foreach ($translationKeys as $translationKey) {
-        expect(__('capell-admin::form.' . $translationKey))->not->toBe('capell-admin::form.' . $translationKey)
-            ->and(__('capell-admin::form.' . $translationKey . '_helper'))->not->toBe('capell-admin::form.' . $translationKey . '_helper');
     }
 });

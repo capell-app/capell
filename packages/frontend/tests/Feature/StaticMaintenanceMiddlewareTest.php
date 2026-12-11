@@ -6,7 +6,6 @@ use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Capell\Core\Support\Security\LockdownStore;
 use Capell\Frontend\Contracts\StaticMaintenancePageStore;
 use Capell\Frontend\Http\Middleware\ServeStaticMaintenancePage;
-use Capell\Frontend\Settings\FrontendSettings;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
 use Capell\Frontend\Tests\Support\FencesTestArtefactStore;
@@ -324,37 +323,6 @@ it('does not honor existing Laravel maintenance bypass cookies during lockdown',
     expect($response->getStatusCode())->toBe(503)
         ->and($response->getContent())->toBe('<h1>Maintenance</h1>')
         ->and($called)->toBeFalse();
-});
-
-it('bypasses Capell static maintenance pages when custom maintenance pages are disabled', function (): void {
-    $settings = resolve(FrontendSettings::class);
-    $settings->custom_maintenance_page_enabled = false;
-    $settings->save();
-
-    resolve(MaintenanceManifestStore::class)->write([
-        'version' => 2,
-        'sites' => [
-            '10' => [
-                'active' => true,
-                'domains' => [[
-                    'scheme' => 'https',
-                    'port' => null,
-                    'domain' => 'example.test',
-                    'path' => '/',
-                    'site_id' => 10,
-                    'file' => 'maintenance/https.example.test/index.html',
-                ]],
-            ],
-        ],
-    ]);
-
-    $response = resolve(ServeStaticMaintenancePage::class)->handle(
-        Request::create('https://example.test/products'),
-        fn (): Response => response('fresh html'),
-    );
-
-    expect($response->getStatusCode())->toBe(200)
-        ->and($response->getContent())->toBe('fresh html');
 });
 
 it('preserves Laravel rendered maintenance template fallback when static html is missing', function (): void {

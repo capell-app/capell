@@ -8,6 +8,7 @@ use Capell\Frontend\Filament\Settings\FrontendSettingsSchema;
 use Capell\Frontend\Settings\FrontendSettings;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
@@ -79,12 +80,8 @@ it('keeps visitor language detection out of the performance section', function (
     expect($languagesIndex)->not->toBe($performanceIndex);
 });
 
-it('frontend settings include custom system page toggles', function (): void {
-    $settings = resolve(FrontendSettings::class);
-
-    expect($settings->custom_error_page_enabled)->toBeTrue()
-        ->and($settings->custom_maintenance_page_enabled)->toBeTrue()
-        ->and($settings->scheduled_publication_invalidation_checkpoint)->toBeNull();
+it('frontend settings start with no scheduled publication checkpoint', function (): void {
+    expect(resolve(FrontendSettings::class)->scheduled_publication_invalidation_checkpoint)->toBeNull();
 });
 
 it('does not overwrite an existing scheduled publication checkpoint when its migration is rerun', function (): void {
@@ -100,19 +97,33 @@ it('does not overwrite an existing scheduled publication checkpoint when its mig
         ->toBe('2026-07-29T12:00:00+00:00');
 });
 
-it('frontend admin settings schema exposes custom system page toggles', function (): void {
+it('frontend settings no longer offer switches with only one sensible value', function (): void {
     $schema = Mockery::mock(Schema::class);
-    $components = FrontendSettingsSchema::make($schema);
-
-    $checkboxNames = collectSchemaComponents($components)
-        ->filter(fn (Component $component): bool => $component instanceof Checkbox)
-        ->map(fn (Checkbox $component): string => $component->getName())
+    $names = collectSchemaComponents(FrontendSettingsSchema::make($schema))
+        ->filter(fn (Component $component): bool => $component instanceof Field)
+        ->map(fn (Field $component): string => $component->getName())
         ->all();
 
-    expect($checkboxNames)
-        ->toContain('custom_error_page_enabled')
-        ->toContain('custom_maintenance_page_enabled')
-        ->not->toContain('custom_system_pages_enabled');
+    foreach (['enable_static_generation', 'custom_error_page_enabled', 'custom_maintenance_page_enabled'] as $deleted) {
+        expect($names)->not->toContain($deleted)
+            ->and(property_exists(FrontendSettings::class, $deleted))->toBeFalse();
+    }
+});
+
+it('frontend settings keep cache time and HTML minifying under a collapsed Advanced section', function (): void {
+    // Read the configured values directly: these components are not mounted on a page here.
+    $configured = fn (object $component, string $property): mixed => new ReflectionProperty($component, $property)->getValue($component);
+
+    $advanced = collect(FrontendSettingsSchema::make(Mockery::mock(Schema::class)))
+        ->first(fn (Component $component): bool => $component instanceof Section && $configured($component, 'key') === 'advanced');
+
+    expect($advanced)->toBeInstanceOf(Section::class)
+        ->and($configured($advanced, 'isCollapsed'))->toBeTrue()
+        ->and(collectSchemaComponents(rawChildComponents($advanced))
+            ->filter(fn (Component $component): bool => $component instanceof Field)
+            ->map(fn (Field $field): string => $field->getName())
+            ->values()
+            ->all())->toBe(['cache_ttl', 'minify_html']);
 });
 
 /**

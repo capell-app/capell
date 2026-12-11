@@ -181,7 +181,7 @@ it('runs a dynamically installed package command in a fresh process when the cur
         })
         ->andReturn($process);
     app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell-installer.php_binary' => PHP_BINARY]);
+    config(['capell.process.php_binary' => PHP_BINARY]);
 
     resolve(PackageLifecycleRunner::class)->run(
         package: $package,
@@ -235,7 +235,7 @@ it('runs a visible lifecycle command in a fresh process when the caller requires
         ] && $workingDirectory === base_path())
         ->andReturn($process);
     app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell-installer.php_binary' => PHP_BINARY]);
+    config(['capell.process.php_binary' => PHP_BINARY]);
 
     resolve(PackageLifecycleRunner::class)->run(
         package: $package,
@@ -268,7 +268,7 @@ it('runs the real command after a probe that confirms the command is registered'
     $factory->shouldReceive('make')->once()->ordered()->andReturn($probeProcess);
     $factory->shouldReceive('make')->once()->ordered()->andReturn($process);
     app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell-installer.php_binary' => PHP_BINARY]);
+    config(['capell.process.php_binary' => PHP_BINARY]);
 
     resolve(PackageLifecycleRunner::class)->run(
         package: $package,
@@ -294,7 +294,7 @@ it('throws does-not-exist and never runs the real command when the probe output 
     $factory = Mockery::mock(ProcessFactoryInterface::class);
     $factory->shouldReceive('make')->once()->andReturn($probeProcess);
     app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell-installer.php_binary' => PHP_BINARY]);
+    config(['capell.process.php_binary' => PHP_BINARY]);
 
     resolve(PackageLifecycleRunner::class)->run(
         package: $package,
@@ -327,7 +327,7 @@ it('runs the real command and surfaces its own failure when the probe itself fai
     $factory->shouldReceive('make')->once()->ordered()->andReturn($probeProcess);
     $factory->shouldReceive('make')->once()->ordered()->andReturn($process);
     app()->instance(ProcessFactoryInterface::class, $factory);
-    config(['capell-installer.php_binary' => PHP_BINARY]);
+    config(['capell.process.php_binary' => PHP_BINARY]);
 
     resolve(PackageLifecycleRunner::class)->run(
         package: $package,

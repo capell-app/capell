@@ -15,9 +15,11 @@ use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
+use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
@@ -68,6 +70,12 @@ class UsersTable implements TableConfigurator
                 NameColumn::make('name'),
                 TextColumn::make('roles.name')
                     ->label(__('capell-admin::table.role'))
+                    ->state(fn (Model $record): array => $record instanceof Authenticatable
+                        ? array_values(array_filter(
+                            resolve(UserAccess::class)->roleNames($record),
+                            static fn (string $name): bool => ! HiddenRoles::isHidden($name),
+                        ))
+                        : [])
                     ->formatStateUsing(fn (string $state): string => RoleLabel::label($state))
                     ->badge()
                     ->sortable()
@@ -137,7 +145,7 @@ class UsersTable implements TableConfigurator
             ])
             ->filters([
                 SelectFilter::make('roles')
-                    ->relationship('roles', 'name', modifyQueryUsing: fn (Builder $query): Builder => $query->orderBy('name'))
+                    ->relationship('roles', 'name', modifyQueryUsing: fn (Builder $query): Builder => HiddenRoles::exclude($query)->orderBy('name'))
                     ->getOptionLabelFromRecordUsing(fn (Role $record): string => RoleLabel::label($record->name))
                     ->label(__('capell-admin::table.role')),
                 SelectFilter::make('status')

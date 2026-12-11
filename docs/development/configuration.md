@@ -12,7 +12,7 @@ php artisan vendor:publish --tag=capell-admin-config
 php artisan vendor:publish --tag=capell-frontend-config
 ```
 
-Installer and Marketplace config are loaded from their packages. Publish or override them only when the app has a real deployment reason to do so.
+Marketplace config is loaded from its package. Publish or override them only when the app has a real deployment reason to do so.
 
 ## Application Baseline
 
@@ -85,8 +85,8 @@ for the same guard; it returns `true` when the table is already Capell's, meanin
 | `CAPELL_SECURITY_NODE_REFRESH_GRACE_MINUTES`   | `60`                                      | How long an approved environment change waits for every node before its finding is re-opened, naming the nodes that did not refresh                                                |
 | `CAPELL_RELEASE_ROOT_MODE`                     | `mutable`                                 | `mutable` permits guarded release-root writes; `immutable` and `atomic` require Composer and migration publication during the release build                                        |
 | `CAPELL_SERVER_SIDE_TOOLING`                   | `false`                                   | Declare that this server installs extensions and builds assets itself, so Doctor requires Composer, Node, and `proc_open`                                                          |
-| `CAPELL_PHP_BINARY`                            | _(null)_                                  | CLI PHP binary used for every Capell subprocess; falls back to `CAPELL_SETUP_PHP_BINARY`, then `PHP_BINARY`, then the executable search path                                       |
-| `CAPELL_COMPOSER_BINARY`                       | _(null)_                                  | Composer binary, `composer.phar`, or wrapper script used for every Capell subprocess; falls back to `CAPELL_SETUP_COMPOSER_BINARY`, then the executable search path                |
+| `CAPELL_PHP_BINARY`                            | _(null)_                                  | CLI PHP binary used for every Capell subprocess; falls back to `PHP_BINARY`, then the executable search path                                                                       |
+| `CAPELL_COMPOSER_BINARY`                       | _(null)_                                  | Composer binary, `composer.phar`, or wrapper script used for every Capell subprocess; falls back to the executable search path                                                     |
 | `CAPELL_COMPOSER_TIMEOUT_SECONDS`              | `600`                                     | How long one Composer run may take; the Marketplace install job timeout is this plus the buffer below, and the queue `retry_after` must exceed that total                          |
 | `CAPELL_COMPOSER_JOB_TIMEOUT_BUFFER_SECONDS`   | `120`                                     | Extra time the Marketplace install job keeps after Composer returns, for finalizing the attempt and recording telemetry                                                            |
 | `CAPELL_COMPOSER_NO_CACHE`                     | `false`                                   | Run Composer with `--no-cache`, re-downloading every dependency on every install; leave off unless a shared cache cannot be trusted                                                |
@@ -206,7 +206,7 @@ Source: `packages/admin/config/capell-admin.php`
 | `CAPELL_AUTO_CLEAR_CACHE`                                       | `true`                                 | Clears relevant caches after admin writes                                                                                            |
 | `CAPELL_AUTO_REFRESH_CACHE`                                     | `false`                                | Refreshes page cache after admin writes where supported                                                                              |
 | `CAPELL_ADMIN_SECURITY_HEADERS_ENABLED`                         | `true`                                 | Adds admin response security headers                                                                                                 |
-| `CAPELL_ADMIN_LOGIN_LINKS_ENABLED`                              | `true`                                 | Allows one-time admin sign-in links, including `capell:admin-login-link`                                                             |
+| `CAPELL_ADMIN_LOGIN_LINKS_ENABLED`                              | `true`                                 | Allows one-time admin sign-in links, including `capell:user`                                                                         |
 | `CAPELL_ADMIN_LOGIN_LINK_EMAIL_REQUESTS`                        | `false`                                | Shows "Email me a sign-in link" on the admin login page (off by default)                                                             |
 | `CAPELL_ADMIN_LOGIN_LINK_EXPIRES_IN_MINUTES`                    | `15`                                   | Minutes an admin sign-in link works before it expires                                                                                |
 | `CAPELL_ADMIN_AGENT_TOOL_INVOCATIONS_PER_MINUTE`                | `30`                                   | Admin agent tool invocations each signed-in user may make per minute before receiving 429                                            |
@@ -288,23 +288,17 @@ other than `log` is treated as `exception`.
 
 HTML content rendering is sanitized by `RenderHtmlContentAction`; Blade directives are not evaluated. It uses the Core `RichText` sanitiser profile; declare any extra markup as an `HtmlSanitizerProfileExtension`. See `packages/frontend/docs/security.md`.
 
-## Installer Config
+## First Administrator From The Environment
 
-Source: `packages/installer/config/capell-installer.php`
+Source: `capell.install.admin_user` in `packages/core/config/capell.php`
 
-| Variable                        | Default                   | Used for                                                                                                |
-| ------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `CAPELL_SETUP_ALLOW_REINSTALL`  | `APP_DEBUG`, then `false` | Allows reinstall only while `APP_DEBUG=true`; enabling this setting cannot override disabled debug mode |
-| `CAPELL_SETUP_COMPOSER_BINARY`  | `composer`                | Composer binary used by the browser installer                                                           |
-| `CAPELL_SETUP_PHP_BINARY`       | `php`                     | CLI PHP binary used for fresh Artisan processes                                                         |
-| `CAPELL_SETUP_DEFAULT_PACKAGES` | `capell-app/filamentors`  | Optional packages preselected in the browser installer                                                  |
-| `CAPELL_SETUP_ADMIN_NAME`       | _(empty)_                 | First admin name prefilled in the browser installer                                                     |
-| `CAPELL_SETUP_ADMIN_EMAIL`      | _(empty)_                 | First admin email prefilled in the browser installer                                                    |
-| `CAPELL_SETUP_ADMIN_PASSWORD`   | _(empty)_                 | First admin plaintext password input; hashed on create                                                  |
+| Variable                      | Default   | Used for                                                      |
+| ----------------------------- | --------- | ------------------------------------------------------------- |
+| `CAPELL_SETUP_ADMIN_NAME`     | _(empty)_ | First administrator name used by `php artisan capell:install` |
+| `CAPELL_SETUP_ADMIN_EMAIL`    | _(empty)_ | First administrator email                                     |
+| `CAPELL_SETUP_ADMIN_PASSWORD` | _(empty)_ | First administrator plaintext password; hashed on create      |
 
-Set `CAPELL_SETUP_PHP_BINARY` when the web SAPI sees `PHP_BINARY` as `php-fpm` or another non-CLI executable.
-
-For a local demo install, set the admin defaults as plaintext form values:
+`capell:install` uses these values only when all three are set. For a local demo install:
 
 ```dotenv
 CAPELL_SETUP_ADMIN_NAME="Demo Admin"
@@ -312,7 +306,7 @@ CAPELL_SETUP_ADMIN_EMAIL=admin@example.test
 CAPELL_SETUP_ADMIN_PASSWORD=password123
 ```
 
-`CAPELL_SETUP_ADMIN_PASSWORD` is not encrypted in `.env` and should not be pre-hashed. Capell passes it through the setup flow as the login password, then Laravel hashes it before saving the admin user.
+`CAPELL_SETUP_ADMIN_PASSWORD` is not encrypted in `.env` and should not be pre-hashed. Laravel hashes it before saving the admin user. Remove all three values once the install has finished.
 
 ## Marketplace Config
 
@@ -432,7 +426,6 @@ Commonly adjusted, and not settable through the environment:
 | `capell-admin.resources.user.navigation_badge`        | `false`                                                                     | Hides the Users navigation badge even when counts are enabled                                                                                                            |
 | `capell-admin.shortcuts`                              | `g p`, `g s`, `g t`, `g ,`, `g w`, `/`                                      | Admin keyboard shortcut map                                                                                                                                              |
 | `capell-admin.social_types`                           | 8 networks                                                                  | Social link types offered in the site social-icons form                                                                                                                  |
-| `capell-installer.database_table_cache.store`         | `file`                                                                      | Cache store for the installer's table-existence cache                                                                                                                    |
 
 ### Keys read by optional packages, not by this repository
 
@@ -452,7 +445,7 @@ installed, setting those keys restricts nothing.
 
 ## Optional Static HTML Cache Disk
 
-Static HTML cache output is owned by the installed cache/static package, not by `capell-app/frontend` alone. Only add a dedicated disk when that package's docs or installer patch expects it. Older installs commonly use:
+Static HTML cache output is owned by the installed cache/static package, not by `capell-app/frontend` alone. Only add a dedicated disk when that package's docs expect it. Older installs commonly use:
 
 ```php
 'page_cache' => [
@@ -466,7 +459,7 @@ The web server user must be able to write to this path when the installed cache 
 
 ## Logging Channel
 
-Add a dedicated Capell channel to `config/logging.php` if the installer has not patched it already:
+Add a dedicated Capell channel to `config/logging.php`:
 
 ```php
 'capell' => [

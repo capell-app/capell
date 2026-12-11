@@ -58,7 +58,6 @@ enum PackageCapability: string
     case Beacon = 'beacon';
     case BlockRichTextRenderSanitization = 'block-rich-text-render-sanitization';
     case Blog = 'blog';
-    case BrowserInstaller = 'browser-installer';
     case CacheBlocking = 'cache-blocking';
     case CacheInvalidation = 'cache-invalidation';
     case CampaignStudio = 'campaign-studio';
@@ -114,7 +113,6 @@ enum PackageCapability: string
     case InsightsFrontend = 'insights-frontend';
     case InstallAuthorization = 'install-authorization';
     case Installer = 'installer';
-    case InstallerCleanup = 'installer-cleanup';
     case LayoutBuilder = 'layout-builder';
     case LayoutBuilderAdmin = 'layout-builder-admin';
     case LayoutBuilderContentFirst = 'layout-builder-content-first';

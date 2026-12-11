@@ -18,12 +18,6 @@
         "maturity": "stable"
     },
     {
-        "name": "capell-app/installer",
-        "path": "packages/installer",
-        "repository": "capell-app/installer",
-        "maturity": "stable"
-    },
-    {
         "name": "capell-app/marketplace",
         "path": "packages/marketplace",
         "repository": "capell-app/marketplace",

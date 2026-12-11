@@ -1,6 +1,6 @@
 # Capell support window and LTS policy
 
-Use this policy to plan a Foundation upgrade or a client maintenance agreement. The current public Foundation line is **1.x**. It covers Core, Admin, Frontend, Installer and Marketplace, and the version-aligned `capell-app/capell` aggregate.
+Use this policy to plan a Foundation upgrade or a client maintenance agreement. The current public Foundation line is **1.x**. It covers Core, Admin, Frontend and Marketplace, and the version-aligned `capell-app/capell` aggregate.
 
 The commitments below come from the repository's [security policy](../../SECURITY.md), [changelog](https://github.com/capell-app/capell/blob/main/CHANGELOG.md), Composer manifests and [extension API versioning policy](../packages/extension-api-versioning.md). Where those sources do not establish a fact, this page says so and states no date or window.
 

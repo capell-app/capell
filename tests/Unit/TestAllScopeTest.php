@@ -8,17 +8,16 @@ require_once dirname(__DIR__, 2) . '/scripts/test-all/TestAllMatrix.php';
 require_once dirname(__DIR__, 2) . '/scripts/test-all/TestAllScope.php';
 
 $requiredBy = [
-    'core' => ['admin', 'frontend', 'installer', 'marketplace'],
+    'core' => ['admin', 'frontend', 'marketplace'],
     'admin' => ['marketplace'],
     'frontend' => [],
-    'installer' => [],
     'marketplace' => [],
 ];
 
 it('reads which packages require which from the package manifests', function (): void {
     $actual = TestAllScope::requiredBy(dirname(__DIR__, 2));
 
-    expect($actual['core'])->toContain('admin', 'frontend', 'installer', 'marketplace')
+    expect($actual['core'])->toContain('admin', 'frontend', 'marketplace')
         ->and($actual['admin'])->toContain('marketplace')
         ->and($actual['marketplace'])->toBe([]);
 });
@@ -26,7 +25,7 @@ it('reads which packages require which from the package manifests', function ():
 it('narrows a leaf package change to that package and the packages that require it', function () use ($requiredBy): void {
     expect(TestAllScope::packages(['packages/frontend/src/A.php', 'packages/frontend/tests/ATest.php'], $requiredBy))->toBe(['frontend'])
         ->and(TestAllScope::packages(['packages/admin/src/A.php'], $requiredBy))->toBe(['admin', 'marketplace'])
-        ->and(TestAllScope::packages(['packages/admin/src/A.php', 'packages/installer/src/B.php'], $requiredBy))->toBe(['admin', 'installer', 'marketplace']);
+        ->and(TestAllScope::packages(['packages/admin/src/A.php', 'packages/marketplace/src/B.php'], $requiredBy))->toBe(['admin', 'marketplace']);
 });
 
 it('selects the whole matrix when the change cannot be confined to leaf packages', function (string $file) use ($requiredBy): void {
@@ -52,7 +51,7 @@ it('keeps sentinel, architecture, integration and portability cells and drops on
     expect($ids)->toContain('sentinel-unit', 'sentinel-database', 'l13-arch', 'l13-integration', 'l13-feature-frontend', 'l13-unit-frontend', 'l13-portability-sqlite')
         ->not->toContain('l13-feature-core')
         ->not->toContain('l13-feature-admin-shard-1')
-        ->not->toContain('l13-unit-installer')
+        ->not->toContain('l13-unit-marketplace')
         ->not->toContain('l13-feature-marketplace')
         ->and(TestAllScope::filter($cells, null, array_keys($requiredBy)))->toBe($cells);
 });
