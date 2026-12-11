@@ -21,7 +21,7 @@ php artisan capell:install --preset=agency
 php artisan serve
 ```
 
-`--preset=agency` picks the Agency, multi-site type: Admin, Frontend, the default theme, sample content, and its free recommended extensions, which include Layout Builder and Form Builder. The install asks for the site name and your email, creates your account and builds the frontend. It ends with the site link and a one-time sign-in link for Admin at `http://localhost:8000/admin`. Keep port 8000 free, because the site is bound to `APP_URL`. To sign in again later, print a new link with `php artisan capell:admin-login-link you@example.com`.
+`--preset=agency` picks the Agency, multi-site type: Admin, Frontend, the default theme, sample content, and its free recommended extensions, which include Layout Builder and Form Builder. The install asks for the site name and your email, creates your account and builds the frontend. It ends with the site link and a one-time sign-in link for Admin at `http://localhost:8000/admin`. Keep port 8000 free, because the site is bound to `APP_URL`. To sign in again later, print a new link with `php artisan capell:user you@example.com`.
 
 After you change theme templates, run `npm run build` to rebuild the stylesheet. `composer run dev` starts the server and the Vite watcher together.
 

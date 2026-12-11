@@ -23,6 +23,7 @@ return [
         'email' => 'Email address',
         'email_help' => 'The invitation goes here, and they sign in with it.',
         'preset' => 'What they can do',
+        'see_what_they_can_do' => 'See what they can do',
         'sites' => 'Sites they can work on',
         'sites_help' => 'Leave empty to let them do this on every site. Choose sites to limit them to those only, so they see pages on each one.',
         'sites_placeholder' => 'All sites',
