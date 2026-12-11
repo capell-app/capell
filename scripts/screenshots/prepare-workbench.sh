@@ -124,16 +124,25 @@ PANEL_PROVIDER
 php scripts/configure-testbench-runtime-role.php
 
 php vendor/bin/testbench capell:install \
-    --fresh=force \
+    --force \
     --demo \
     --theme=none \
     --url="${DISPLAY_URL}" \
-    --name=Admin \
-    --email=admin@example.com \
-    --password=password \
-    --clear-cache \
-    --install-welcome-route \
+    --admin-email=admin@example.com \
     --no-interaction
+
+# capell:install gives the administrator a generated password, but the capture runner signs in
+# through the login form with the `admin` profile in screenshots.config.mjs. Testbench has no
+# tinker, so set that profile's password on the disposable screenshot database directly.
+# shellcheck disable=SC2016 # PHP code, expanded by PHP
+php -r '
+$pdo = new PDO("sqlite:" . $argv[1]);
+$statement = $pdo->prepare("UPDATE users SET password = ? WHERE email = ?");
+$statement->execute([password_hash("password", PASSWORD_BCRYPT), "admin@example.com"]);
+if ($statement->rowCount() !== 1) {
+    throw new RuntimeException("The screenshot administrator admin@example.com was not created.");
+}
+' "${DATABASE_PATH}"
 
 # capell:install publishes Filament's CSS and JS as a side effect. Ask for them
 # explicitly so a change to the install pipeline cannot leave captures unstyled.

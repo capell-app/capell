@@ -6,84 +6,49 @@ This reference covers commands shipped by the host packages in this repository: 
 
 ### `capell:install`
 
-Runs the main install workflow. It can seed default data, run extension install workflows, configure a theme, create users, clear caches, generate sitemaps when a sitemap command is available, and install developer tooling.
+Runs the main install workflow: it installs the selected packages, sets up the default site, language and pages, configures a theme, creates or picks the administrator, generates sitemaps when the sitemap package is installed, removes Laravel's stock welcome route when a frontend is installed, builds the frontend and clears caches.
 
 ```bash
 php artisan capell:install
-php artisan capell:install --demo --url=https://example.test --user=admin@example.com
+php artisan capell:install --demo --url=https://example.test --admin-email=admin@example.com
 php artisan capell:install --packages=capell-app/blog,capell-app/navigation
-php artisan capell:install --preset=blog --email=you@example.com --no-interaction
+php artisan capell:install --preset=blog --admin-email=you@example.com --no-interaction
 ```
 
-For a non-interactive local or CI install that runs every Composer-installed Capell package and installs AI / Agent Bridge developer tooling:
+For a non-interactive local or CI install of every Composer-installed Capell package:
 
 ```bash
 php artisan capell:install \
   --no-interaction \
   --url="${APP_URL}" \
-  --user=admin@example.com \
-  --packages=all \
-  --developer-tooling
+  --admin-email=admin@example.com \
+  --packages=all
 ```
 
-Use `--no-boost-install` when you only want Composer to install Laravel Boost and Capell Agent Bridge without regenerating local Boost guidelines, skills, or MCP files:
+`--admin-email` uses an existing account with that address as it is, or creates one with a generated password. The install then ends with a one-time sign-in link; run `php artisan capell:user <email>` for a fresh one.
 
-```bash
-php artisan capell:install \
-  --no-interaction \
-  --url="${APP_URL}" \
-  --user=admin@example.com \
-  --packages=all \
-  --developer-tooling \
-  --no-boost-install
-```
+| Option           | Use it for                                                                              |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| `--preset=`      | Site type to start from: its packages and theme; add `--demo` for sample content        |
+| `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package      |
+| `--theme=`       | Theme key to activate, or `none`                                                        |
+| `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                               |
+| `--url=`         | Site address, defaulting to `APP_URL`; `APP_URL` is updated when it differs             |
+| `--admin-email=` | Administrator account: an existing account is used as it is, a new one gets a link      |
+| `--demo`         | Add sample content: one site in the application language                                |
+| `--force`        | Delete all tables and data, then install, without asking; refused in production         |
+| `--plan`         | Print the install plan and exit without changing anything                               |
 
-In non-interactive mode, always pass `--url`. If the app already has users, pass `--user` with an existing user ID or email. If the app has no users yet, pass `--name`, `--email`, and `--password` instead.
+The install runs unattended with `--no-interaction` or when `APP_ENV` is `production`. Without `--force`, an unattended install on an application where Capell is already installed stops without changing anything.
 
-| Option                                 | Use it for                                                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------- |
-| `--demo`                               | Seed demo content during install                                                |
-| `--plan`                               | Print the install plan and exit without mutation                                |
-| `--fresh` / `--fresh=force`            | Refresh the database before installing; `force` skips confirmation              |
-| `--packages=`                          | Comma-separated package names for custom installs                               |
-| `--packages=all`                       | Install every catalogue-visible Capell package                                  |
-| `--theme=`                             | Activate a theme key when themes are available                                  |
-| `--languages=`                         | Comma-separated demo language codes                                             |
-| `--sites=`                             | Comma-separated demo site names                                                 |
-| `--seed`                               | Run the application database seeder after installing                            |
-| `--no-seed-default-data`               | Skip default site, language, content type, and page setup                       |
-| `--url=`                               | Site URL, defaulting to `APP_URL`                                               |
-| `--user=`                              | Existing user email or ID used as default author                                |
-| `--name=` / `--email=` / `--password=` | First user details when the installer creates a user                            |
-| `--role-users`                         | Create example users for common admin roles                                     |
-| `--role-user-password=`                | Password for example role users                                                 |
-| `--no-side-effects`                    | Show the install flow without running real side effects                         |
-| `--clear-cache`                        | Clear caches without prompting                                                  |
-| `--generate-sitemap`                   | Run sitemap generation when the command exists                                  |
-| `--install-welcome-route`              | Remove the Laravel welcome home route when present                              |
-| `--developer-tooling`                  | Install Laravel Boost and Capell Agent Bridge developer tooling                 |
-| `--no-boost-install`                   | Install developer tooling packages without running `boost:install`              |
-| `--handoff-json=`                      | Write the redacted install outcome and next action as a versioned JSON artifact |
-| `--spec=`                              | Path to a site spec providing `site`, `theme.key`, and at least one page        |
-| `--production`                         | Run unattended, force no interaction, and refuse `--fresh`                      |
+Steps that are not install options:
 
-Install profiles can live in `config/capell-install-profiles.php`,
-`config('capell.install_profiles')`, or `capell-install-profiles.json`. Explicit
-CLI options always win over profile defaults.
+- Application seeders: run `php artisan db:seed --force` after the install.
+- Site specs: run `php artisan capell:site-spec-import <path> --overwrite-shared` after the install (the install has already created the default language and theme, which the spec may change), adding `--site=<id> --publish` to apply a spec to an existing site and publish it.
+- Developer tooling: run `composer require --dev laravel/boost capell-app/agent-bridge`, then `php artisan boost:install`.
+- Table prefixes and aliases: set them in the `capell.database` configuration before installing.
 
-Every successful install ends with an install handoff headed `Installation complete`. It records the selected packages, migration/setup/doctor outcomes, safe Admin and public URLs, the first-page state, warnings, a short `What next` list of install-shaped tips (also exported as `tips` in the JSON), and one next action. Pass `--handoff-json=storage/app/capell-install-handoff.json` when CI or a clean-consumer release check needs the same redacted contract as JSON. The artifact never requires an account connection or telemetry identity submission.
-
-```php
-return [
-    'equidynamics' => [
-        'packages' => ['capell-app/bookings', 'capell-app/seo-suite'],
-        'theme' => 'equidynamics',
-        'demo' => true,
-        'languages' => ['en'],
-        'sites' => ['Equidynamics'],
-    ],
-];
-```
+Every successful install ends with an install handoff headed `Installation complete`. It records the selected packages, migration/setup/doctor outcomes, safe Admin and public URLs, the first-page state, warnings, a short `What next` list of install-shaped tips (also exported as `tips` in the JSON), and one next action. The same redacted contract is always written as JSON to `storage/app/capell/install-handoff.json` for CI and clean-consumer release checks. The file never requires an account connection or telemetry identity submission.
 
 ### `capell:upgrade`
 
@@ -119,7 +84,7 @@ php artisan capell:rollback --step=2026_05_01_example --force
 
 Use `--dry-run` before a real rollback. Use `--force` only when the impact is already understood.
 
-The fresh-demo shortcut supplies a known administrator (`admin@example.test` / `password`). With `APP_ENV=production`, installation refuses those credentials unless `--allow-demo-credentials` is explicitly supplied. Prefer a unique administrator password; this flag is for an intentional demo only and does not bypass destructive-install confirmation.
+A `--force --demo` install with no other options creates the administrator `admin@example.test` with a generated password and ends with a one-time sign-in link, so no known credential exists.
 
 ## Backup And Recovery
 

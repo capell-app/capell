@@ -73,15 +73,6 @@ foreach ($documentPaths as $relativeDocumentPath) {
                 );
             }
         }
-
-        if ($example['command'] !== 'capell:install') {
-            continue;
-        }
-
-        $failures = [
-            ...$failures,
-            ...validateDocumentedInstallUserOptions($example, $location),
-        ];
     }
 }
 
@@ -385,74 +376,4 @@ function parseDocumentedCapellCommand(string $commandLine, int $line): ?array
         'options' => $options,
         'line' => $line,
     ];
-}
-
-/**
- * @param  array{command: string, options: list<string>, line: int, optional_package: bool}  $example
- * @return list<string>
- */
-function validateDocumentedInstallUserOptions(array $example, string $location): array
-{
-    $options = $example['options'];
-    $newUserOptions = ['name', 'email', 'password'];
-    $presentNewUserOptions = array_values(array_intersect($newUserOptions, $options));
-    $missingNewUserOptions = array_values(array_diff($newUserOptions, $options));
-    $failures = [];
-
-    if (in_array('user', $options, true) && $presentNewUserOptions !== []) {
-        $failures[] = sprintf(
-            '%s: --user selects an existing default author and cannot be combined with --name, --email, or --password.',
-            $location,
-        );
-
-        return $failures;
-    }
-
-    // --email alone is complete: the install generates the password and ends with a one-time sign-in link.
-    if ($presentNewUserOptions === ['email']) {
-        return $failures;
-    }
-
-    if ($presentNewUserOptions !== [] && $missingNewUserOptions !== []) {
-        $failures[] = sprintf(
-            '%s: first-user install must pass --name, --email, and --password together; missing %s.',
-            $location,
-            implode(', ', array_map(static fn (string $option): string => '--' . $option, $missingNewUserOptions)),
-        );
-
-        return $failures;
-    }
-
-    $nonInteractive = in_array('no-interaction', $options, true)
-        || in_array('production', $options, true);
-
-    if (! $nonInteractive || count($presentNewUserOptions) !== count($newUserOptions)) {
-        return $failures;
-    }
-
-    $missingPromptOptions = [];
-
-    if (! in_array('url', $options, true)) {
-        $missingPromptOptions[] = '--url';
-    }
-
-    if (! in_array('packages', $options, true)) {
-        $missingPromptOptions[] = '--packages';
-    }
-
-    foreach (['theme', 'clear-cache', 'install-welcome-route'] as $requiredOption) {
-        if (! in_array($requiredOption, $options, true)) {
-            $missingPromptOptions[] = '--' . $requiredOption;
-        }
-    }
-
-    if ($missingPromptOptions !== []) {
-        $failures[] = sprintf(
-            '%s: non-interactive first-user install is missing explicit prompt options: %s.',
-            $location,
-            implode(', ', $missingPromptOptions),
-        );
-    }
-
-    return $failures;
 }
