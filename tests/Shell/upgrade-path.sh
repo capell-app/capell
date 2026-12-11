@@ -97,6 +97,31 @@ contains 'the loss is counted under the new name' "$scratch/renamed-lossy.out" '
 compare dropped-table "$scratch/allowed-rename.json"
 check 'a declared rename fails when the new table is missing' 1 $?
 
+# An upgrade deleted one-value settings on purpose, and the check counted only rows, so it could
+# either refuse the whole upgrade or, with the table declared, miss any other setting that went.
+echo '{"tables": {}, "columns": {}, "removed_rows": {"settings": {"key": ["group", "name"], "rows": {"admin.hide_info_banner": "fixed in code", "admin.never_stored": "fixed in code"}}}}' >"$scratch/allowed-rows.json"
+sqlite "$scratch/settings.sqlite" "
+    CREATE TABLE settings (id INTEGER PRIMARY KEY, \"group\" TEXT, name TEXT, payload TEXT);
+    INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'hide_info_banner', 'false'), ('admin', 'brand_name', '\"Field Office\"'), ('frontend', 'theme', '\"default\"');
+"
+php "$database" snapshot "sqlite:$scratch/settings.sqlite" "$scratch/settings-before.json" "$scratch/allowed-rows.json" >/dev/null
+settings_after() { # name, SQL applied to a copy of the settings database
+    cp "$scratch/settings.sqlite" "$scratch/$1.sqlite"
+    sqlite "$scratch/$1.sqlite" "$2"
+    php "$database" snapshot "sqlite:$scratch/$1.sqlite" "$scratch/$1.json" "$scratch/allowed-rows.json" >/dev/null
+    php "$database" compare "$scratch/settings-before.json" "$scratch/$1.json" "$scratch/allowed-rows.json" >"$scratch/$1.out" 2>&1
+}
+settings_after declared-row "DELETE FROM settings WHERE name = 'hide_info_banner'; INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'header_items', '[]');"
+check 'a declared row removal passes' 0 $?
+settings_after undeclared-row "DELETE FROM settings WHERE name IN ('hide_info_banner', 'brand_name'); INSERT INTO settings (\"group\", name, payload) VALUES ('admin', 'a', '1'), ('admin', 'b', '1');"
+check 'a row that was not declared fails, although other rows were added' 1 $?
+contains 'the undeclared row is named' "$scratch/undeclared-row.out" 'row admin.brand_name of table settings has gone'
+settings_after blanked-row "DELETE FROM settings WHERE name = 'hide_info_banner'; UPDATE settings SET payload = NULL WHERE name = 'theme';"
+check 'a declared removal does not excuse a blanked value in a kept row' 1 $?
+settings_after plain-removal "DELETE FROM settings WHERE name = 'hide_info_banner';"
+php "$database" compare "$scratch/settings-before.json" "$scratch/plain-removal.json" "$scratch/none.json" >"$scratch/plain-removal.out" 2>&1
+check 'the same removal fails when the allowed changes do not declare it' 1 $?
+
 php "$database" pick-column "$scratch/before.json" "$scratch/none.json" >"$scratch/pick.out" 2>&1
 check 'a droppable populated column is found for the seeded fault' 'pages summary' "$(cat "$scratch/pick.out")"
 

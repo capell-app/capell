@@ -581,7 +581,7 @@ step_record_before() {
         echo "only $rendering admin page(s) render on the published release; the check needs an admin to protect"
         return 1
     }
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-before.json"
+    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-before.json" "$HELPERS/allowed-changes.json"
 }
 
 # Packages the site requires that this Core retired. Core conflicts with them, so the upgrade
@@ -646,7 +646,7 @@ step_upgrade_is_settled() {
 }
 
 step_data_survived() {
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after.json"
+    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after.json" "$HELPERS/allowed-changes.json"
     database_tool compare "$EVIDENCE_DIR/database-before.json" "$EVIDENCE_DIR/database-after.json" "$HELPERS/allowed-changes.json"
 }
 
@@ -725,7 +725,7 @@ step_proof_broken_step() {
 
 step_proof_destructive_migration() {
     run_destructive_migration
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after-fault.json" >/dev/null
+    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after-fault.json" "$HELPERS/allowed-changes.json" >/dev/null
     if database_tool compare "$EVIDENCE_DIR/database-before.json" "$EVIDENCE_DIR/database-after-fault.json" "$HELPERS/allowed-changes.json" >"$LOG_DIR/proof-destructive-migration.log" 2>&1; then
         echo "a migration dropped a populated column and the data check still passed"
         return 1
