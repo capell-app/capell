@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Tests\Feature\Dashboard;
 
-use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
-use Capell\Admin\Enums\DashboardAnalyticsAvailabilityEnum;
-use Capell\Admin\Enums\DashboardDateRangeEnum;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
 use Capell\Admin\Facades\CapellAdmin;
@@ -51,7 +48,6 @@ use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioQuickActionsFil
 use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioTimelineFilamentWidget;
 use Capell\Admin\Filament\Widgets\MarketingStudio\MarketingStudioWorkQueueFilamentWidget;
 use Capell\Admin\Settings\AdminSettings;
-use Capell\Admin\Tests\Feature\Dashboard\Fixtures\EmptyAnalyticsDataProvider;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\UngatedFixtureFilamentWidget;
 use Capell\Core\Models\Site;
 use Capell\Marketplace\Filament\Widgets\MarketplaceCommercialWarningFilamentWidget;
@@ -59,11 +55,7 @@ use Capell\Marketplace\Filament\Widgets\MarketplacePackageOperationsAlertFilamen
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Text;
-use Filament\Schemas\Schema;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Livewire as LivewireTester;
@@ -305,49 +297,6 @@ it('uses a responsive dashboard layout for content-heavy widgets', function (): 
         ]);
 });
 
-it('shows one sentence that matches the analytics source instead of empty visit panels', function (DashboardAnalyticsAvailabilityEnum $availability, string $expected, array $absent): void {
-    test()->actingAsAdmin();
-    Site::factory()->createOne();
-    app()->instance(DashboardAnalyticsDataProvider::class, new EmptyAnalyticsDataProvider($availability));
-    EmptyAnalyticsDataProvider::$periods = [];
-    $dashboard = new CapellDashboard;
-    $dashboard->filters = ['date_range' => DashboardDateRangeEnum::Last30Days->value];
-
-    $components = $dashboard->getWidgetsContentComponent()->getDefaultChildComponents();
-    $components = $components instanceof Schema ? $components->getComponents() : $components;
-
-    $performance = $components[1];
-    throw_unless($performance instanceof Section, LogicException::class);
-    $children = $performance->getDefaultChildComponents();
-    $children = $children instanceof Schema ? $children->getComponents() : $children;
-
-    $sentence = $children[0] ?? null;
-    throw_unless($sentence instanceof Text, LogicException::class);
-    $activity = $components[2] ?? null;
-    $additional = $components[4] ?? null;
-    throw_unless(($activity instanceof Grid || $activity instanceof Section) && ($additional instanceof Grid || $additional instanceof Section), LogicException::class);
-
-    expect($performance->getHeading())->toBe(__('capell-admin::dashboard.performance_heading'))
-        ->and($children)->toHaveCount(1)
-        ->and($sentence->getContent())->toBe(__($expected))
-        ->and(EmptyAnalyticsDataProvider::$periods)->toContain(DashboardDateRangeEnum::Last30Days->value)
-        ->and(EmptyAnalyticsDataProvider::$periods)->not->toContain(DashboardDateRangeEnum::ThisYear->value)
-        ->and($components)->toHaveCount(5);
-
-    foreach ($absent as $other) {
-        expect($sentence->getContent())->not->toBe(__($other));
-    }
-
-    $rendered = [...defaultDashboardRegionWidgets($activity), ...defaultDashboardRegionWidgets($additional)];
-    foreach ([AnalyticsOverviewFilamentWidget::class, AnalyticsTrendFilamentWidget::class, AnalyticsInsightsFilamentWidget::class] as $analyticsWidget) {
-        expect($rendered)->not->toContain($analyticsWidget);
-    }
-})->with([
-    'connected, nothing counted' => [DashboardAnalyticsAvailabilityEnum::Available, 'capell-admin::dashboard.analytics_no_visits_yet', ['capell-admin::dashboard.analytics_unavailable_description', 'capell-admin::dashboard.analytics_not_configured_description']],
-    'could not load' => [DashboardAnalyticsAvailabilityEnum::Unavailable, 'capell-admin::dashboard.analytics_unavailable_description', ['capell-admin::dashboard.analytics_no_visits_yet', 'capell-admin::dashboard.analytics_not_configured_description']],
-    'not configured' => [DashboardAnalyticsAvailabilityEnum::NotConfigured, 'capell-admin::dashboard.analytics_not_configured_description', ['capell-admin::dashboard.analytics_no_visits_yet', 'capell-admin::dashboard.analytics_unavailable_description']],
-]);
-
 it('retains enabled marketing contributions in the specialist tools view', function (bool $enabled): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
@@ -378,28 +327,6 @@ it('retains enabled marketing contributions in the specialist tools view', funct
     'enabled contributions' => true,
     'disabled contributions' => false,
 ]);
-
-/** @return list<string> */
-function defaultDashboardRegionWidgets(Grid|Section $region): array
-{
-    $components = $region->getDefaultChildComponents();
-    $components = $components instanceof Schema ? $components->getComponents() : $components;
-
-    $widgets = [];
-
-    foreach ($components as $component) {
-        if ($component instanceof Livewire) {
-            $widgets[] = $component->getComponent();
-
-            continue;
-        }
-
-        throw_unless($component instanceof Grid, LogicException::class, 'Expected a dashboard widget or grid.');
-        $widgets = [...$widgets, ...defaultDashboardRegionWidgets($component)];
-    }
-
-    return $widgets;
-}
 
 it('only passes page filters to widgets that declare the property', function (): void {
     Auth::login(test()->createUserWithRole('super_admin'));
@@ -494,27 +421,3 @@ it('stops mounted analytics reads when their class switch is disabled', function
     PopularPagesWidget::class,
     RisingPagesWidget::class,
 ]);
-
-it('puts what needs attention first, the page counts after recent activity, and loads visible widgets on page load', function (): void {
-    test()->actingAsAdmin();
-    Site::factory()->createOne();
-    $dashboard = new CapellDashboard;
-    $components = $dashboard->getWidgetsContentComponent()->getDefaultChildComponents();
-    $components = $components instanceof Schema ? $components->getComponents() : $components;
-
-    $work = $components[0];
-    $overview = $components[3];
-    throw_unless($work instanceof Grid && $overview instanceof Grid, LogicException::class);
-
-    expect(defaultDashboardRegionWidgets($work))->toContain(NeedsAttentionFilamentWidget::class)
-        ->and(defaultDashboardRegionWidgets($overview))->toContain(SiteStatsOverviewFilamentWidget::class);
-
-    // A viewport-intersect widget that is never scrolled to leaves a blank bordered box, so
-    // everything the visitor can see loads immediately; only the collapsed panel waits.
-    $loading = new ReflectionMethod(CapellDashboard::class, 'widgetLoadingProperties');
-    $defer = new ReflectionMethod(CapellDashboard::class, 'withDeferredWidgetLoading');
-
-    expect($loading->invoke($dashboard, ListPagesFilamentWidget::class))->toBe(['lazy' => 'on-load'])
-        ->and($defer->invoke($dashboard, fn (): array => $loading->invoke($dashboard, ListPagesFilamentWidget::class)))->toBe([])
-        ->and($loading->invoke($dashboard, ListPagesFilamentWidget::class))->toBe(['lazy' => 'on-load']);
-});

@@ -211,6 +211,9 @@ it('draws no chart for a selected site whose analytics the person cannot read', 
         $actor->assignRoleForSite($hidden, $editor);
         $registrar->setPermissionsTeamId($readable->id);
         test()->actingAs($actor);
+        foreach ([true, false] as $allSites) {
+            resolve(AdminWorkspacePreferenceStore::class)->saveDashboardPreferences($actor, $allSites, [PersonalDraftsWidget::class, DashboardRecentChangesTable::class, DashboardTrafficChart::class], [], []);
+        }
 
         expect(audienceLayoutSection(audienceLayoutRegions(DashboardAnalyticsAvailabilityEnum::Available, siteId: $hidden->id)))->toBeNull();
 
