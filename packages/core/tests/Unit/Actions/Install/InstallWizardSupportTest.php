@@ -55,7 +55,7 @@ it('reports a read only next command without leaking URL credentials or suggesti
     $reporter = new InstallSupportActionReporter;
     ReportInstallFailureAction::run(wizardInput(), [], InstallPlan::STEP_RUN_MIGRATIONS_PRE, $reporter);
     $messages = implode("\n", array_column($reporter->lines, 1));
-    expect($messages)->toContain('0 steps completed:', '--plan --no-interaction', 'do not repeat --fresh')
+    expect($messages)->toContain('0 steps completed:', '--plan --no-interaction', 'do not repeat --force')
         ->not->toContain('secret')->not->toContain('token=');
 });
 

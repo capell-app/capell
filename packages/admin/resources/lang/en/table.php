@@ -125,7 +125,6 @@ return [
     'theme' => 'Theme',
     'health_state' => 'Health state',
     'field' => 'Field',
-    'theme_empty_description' => 'Create or activate a theme to use it here.',
     'theme_empty_heading' => 'No themes available',
     'theme_no_description' => 'No description provided.',
     'title' => 'Title',
