@@ -9,7 +9,6 @@ use Capell\Core\Database\Factories\Concerns\HasMeta;
 use Capell\Core\Database\Factories\Concerns\HasStatus;
 use Capell\Core\Models\Language;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use OverflowException;
 
 /**
  * @extends Factory<Language>
@@ -19,6 +18,9 @@ class LanguageFactory extends Factory
     use HasAdmin;
     use HasMeta;
     use HasStatus;
+
+    /** The private-use codes (qaa to qtz) plus every three letter code starting x, y or z. */
+    private const int CODE_COUNT = 26 * 20 + 3 * 26 * 26;
 
     protected $model = Language::class;
 
@@ -108,15 +110,15 @@ class LanguageFactory extends Factory
 
     private function nextCode(): string
     {
-        $index = self::$codeSequence++;
+        // A process creating more languages than there are codes starts the sequence again: earlier
+        // rows are gone by then (each test rolls its database back), so a repeat cannot collide.
+        $index = self::$codeSequence++ % self::CODE_COUNT;
 
         if ($index < 26 * 20) {
             return 'q' . chr(ord('a') + intdiv($index, 26)) . chr(ord('a') + $index % 26);
         }
 
         $index -= 26 * 20;
-
-        throw_if($index >= 3 * 26 * 26, OverflowException::class, 'The language factory has used every available code.');
 
         return chr(ord('x') + intdiv($index, 26 * 26)) . chr(ord('a') + intdiv($index % (26 * 26), 26)) . chr(ord('a') + $index % 26);
     }
