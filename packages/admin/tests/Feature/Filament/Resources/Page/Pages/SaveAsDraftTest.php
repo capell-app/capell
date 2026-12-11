@@ -305,7 +305,7 @@ it('shows standard notification when normal create is used instead of draft', fu
     ]);
 });
 
-it('saves a draft without publishing when no workspace draft handler is installed', function (AdminFormActionPositionEnum $position): void {
+it('saves a version without publishing when no workspace draft handler is installed', function (AdminFormActionPositionEnum $position): void {
     $settings = AdminSettings::instance();
     $settings->form_action_position = $position;
     $settings->save();
@@ -314,7 +314,7 @@ it('saves a draft without publishing when no workspace draft handler is installe
 
     $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertActionVisible('saveDraft')
-        ->assertActionHasLabel('saveDraft', __('capell-admin::button.save_draft'))
+        ->assertActionHasLabel('saveDraft', __('capell-admin::button.save_version'))
         ->fillForm(['name' => 'Plain draft save'])
         ->callAction('saveDraft')
         ->assertHasNoFormErrors();
@@ -331,7 +331,7 @@ it('saves a draft without publishing when no workspace draft handler is installe
         ->and(new ReflectionMethod($component, 'getFormActions')->invoke($component))->toBe([]);
 })->with(AdminFormActionPositionEnum::cases());
 
-it('keeps Save draft beside Publish and puts an extension draft action under More', function (bool $grouped): void {
+it('puts Save version in the Publish menu and an extension draft action under More', function (bool $grouped): void {
     resolve(AdminZoneRegistry::class)->register(new AdminZoneContributionData(
         zone: AdminZone::PageEditFormActions,
         key: 'tests.workspace.draft',
@@ -350,13 +350,17 @@ it('keeps Save draft beside Publish and puts an extension draft action under Mor
         ->reject(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup)
         ->map(fn (Action $action): ?string => $action->getName())
         ->all();
+    $publishMenu = collect($component->getCachedHeaderActions())
+        ->first(fn (Action|ActionGroup $action): bool => $action instanceof ActionGroup && $action->getLabel() === __('capell-admin::button.publish_options'));
+    $publishMenuNames = array_keys(expectPresent($publishMenu)->getFlatActions());
     $actions = collect($component->getCachedHeaderActions())
         ->flatMap(fn (Action|ActionGroup $action): array => $action instanceof ActionGroup ? array_values($action->getFlatActions()) : [$action])
         ->filter(fn (Action $action): bool => $action->getName() === 'saveAsDraft');
 
     expect($actions)->toHaveCount(1)
         ->and(expectPresent($actions->first())->getLabel())->toBe('Workspace draft save')
-        ->and($topLevel)->toContain('saveDraft')->not->toContain('saveAsDraft')
+        ->and($topLevel)->toContain('save')->not->toContain('saveDraft')->not->toContain('saveAsDraft')
+        ->and($publishMenuNames)->toContain('saveDraft')->not->toContain('saveAsDraft')
         ->and(expectPresent($actions->first())->getKeyBindings())->toBeNull();
 })->with(['direct' => false, 'nested group' => true]);
 
