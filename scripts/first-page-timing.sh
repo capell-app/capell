@@ -246,9 +246,10 @@ step_install() {
             --url="http://127.0.0.1:$PORT" \
             --admin-email="$email" >"$LOG_DIR/install.log" 2>&1
         if ((PUBLISH == 1)); then
-            # capell:install has no publish option; publish the draft pages as the new administrator.
+            # capell:install has no publish option; publish the draft pages as the new administrator,
+            # the same transition Publish in the admin makes.
             # shellcheck disable=SC2016 # PHP code, expanded by PHP
-            ADMIN_EMAIL="$email" php artisan tinker --execute='$model = config("auth.providers.users.model"); Capell\Core\Actions\Install\PublishInstalledSiteAction::run($model::query()->where("email", getenv("ADMIN_EMAIL"))->firstOrFail());' >>"$LOG_DIR/install.log" 2>&1
+            ADMIN_EMAIL="$email" php artisan tinker --execute='$model = config("auth.providers.users.model"); $actor = $model::query()->where("email", getenv("ADMIN_EMAIL"))->firstOrFail(); foreach (Capell\Core\Models\Page::query()->draft()->orderBy("id")->get() as $page) { $result = Capell\Core\Actions\Publishing\TransitionPublicationAction::run(new Capell\Core\Data\Publishing\PublicationTransitionRequestData(record: $page, transition: Capell\Core\Enums\Publishing\PublicationTransition::PublishNow, actor: $actor, now: Carbon\CarbonImmutable::now())); if (! in_array($result->outcome, [Capell\Core\Enums\Publishing\PublicationTransitionOutcome::Changed, Capell\Core\Enums\Publishing\PublicationTransitionOutcome::AlreadyCorrect], true)) { throw new RuntimeException("Could not publish ".$page->name); } }' >>"$LOG_DIR/install.log" 2>&1
         fi
     )
 }

@@ -187,6 +187,16 @@ check '--preset without a value exits 2' 2 $?
 admin_status=$?
 check 'the admin sign-in page step fails when nothing answers' 1 $((admin_status > 0 ? 1 : 0))
 
+# The install step runs PHP that names Core classes. A class removed from Core (the install publish
+# action went with the installer) otherwise fails only after capell:install has already succeeded.
+missing=""
+while IFS= read -r class; do
+    path="${class//\\//}.php"
+    path="${path#Capell/Core/}"
+    [[ -f "$root/packages/core/src/$path" ]] || missing="$missing $class"
+done < <(grep -o 'Capell\\Core\\[A-Za-z\\]*[A-Za-z]' "$script" | sort -u)
+check 'every Core class the script names exists' '' "$missing"
+
 if ((failures > 0)); then
     printf '%d check(s) failed\n' "$failures"
     exit 1
