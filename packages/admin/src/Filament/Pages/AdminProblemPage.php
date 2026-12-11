@@ -113,7 +113,7 @@ final class AdminProblemPage extends FilamentPage
         $roles = array_values(array_filter(
             [
                 config('capell.roles.super_admin', config('filament-shield.super_admin.name', 'super_admin')),
-                config('capell.roles.admin', 'admin'),
+                config('capell.roles.administrator', 'administrator'),
             ],
             static fn (mixed $role): bool => is_string($role) && $role !== '',
         ));
