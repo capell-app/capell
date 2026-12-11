@@ -26,7 +26,7 @@ final class AnalyticsOverviewFilamentWidget extends StatsOverviewWidget implemen
     use HasDashboardSkeleton;
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
     protected static string $settingsKey = 'analytics_overview';
 

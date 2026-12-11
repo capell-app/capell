@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Support\CapellAdminManager;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Spatie\Permission\Models\Role;
@@ -124,8 +125,7 @@ it('folds the other groups into the four sidebar groups', function (): void {
     ]);
 });
 
-it('shows developer tools in their own group, only to developers and super admins', function (): void {
-    $developerRole = Role::findOrCreate((string) config('capell.roles.developer', 'developer'), 'web');
+it('shows developer tools in their own group, only to super admins and people with developer tools on', function (): void {
     $items = fn (): array => [
         NavigationGroup::make()->items([
             NavigationItem::make('Mail log')->group(NavigationGroupEnum::Developer)->url('/admin/mail-log'),
@@ -139,11 +139,11 @@ it('shows developer tools in their own group, only to developers and super admin
     test()->actingAsRole('editor');
     $editor = $labelsFor();
 
-    // A fresh install has no developer role yet; the super admin must still see the tools.
+    // The super admin always sees the tools, with or without the switch.
     test()->actingAsAdmin();
     $superAdmin = $labelsFor();
 
-    test()->actingAsRole($developerRole->name);
+    test()->actingAsRole('editor', [DeveloperTools::COLUMN => true]);
     $developer = $labelsFor();
 
     expect($editor)->toBe(['Settings' => ['Settings tool']])

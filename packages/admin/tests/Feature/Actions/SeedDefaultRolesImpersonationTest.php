@@ -11,14 +11,14 @@ beforeEach(function (): void {
     EnsureCapellPermissionsAction::run();
 });
 
-it('grants impersonate_users to the admin role', function (): void {
+it('keeps impersonate_users from the administrator role, since signing in as someone can reach another site', function (): void {
     SeedDefaultRolesAction::run();
 
-    $role = Role::findByName('admin');
+    $role = Role::findByName('administrator');
 
     expect(
         $role->hasPermissionTo(CapellPermission::ImpersonateUsers->name(), 'web'),
-    )->toBeTrue();
+    )->toBeFalse();
 });
 
 it('creates the panel user role needed for non-super admin panel access', function (): void {
@@ -30,10 +30,10 @@ it('creates the panel user role needed for non-super admin panel access', functi
     expect(Role::query()->where('name', 'panel_user')->exists())->toBeTrue();
 });
 
-it('grants Capell custom management permissions to the admin role', function (): void {
+it('grants Capell custom management permissions to the administrator role', function (): void {
     SeedDefaultRolesAction::run();
 
-    $role = Role::findByName('admin');
+    $role = Role::findByName('administrator');
 
     expect($role->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue()
         ->and($role->hasPermissionTo(CapellPermission::ManagePageRestrictions->name(), 'web'))->toBeTrue()

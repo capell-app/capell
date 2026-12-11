@@ -102,7 +102,7 @@ it('syncs Capell permissions and default roles during admin install', function (
         $marketplacePermissionName,
         $siteHealthPermissionName,
     )
-        ->and(Role::findByName('admin')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue()
+        ->and(Role::findByName('administrator')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue()
         ->and(Role::findByName('super_admin')->hasPermissionTo(CapellPermission::ExportSite->name(), 'web'))->toBeTrue()
         ->and(Role::findByName('super_admin')->hasPermissionTo($marketplacePermissionName, 'web'))->toBeTrue()
         ->and(Role::findByName('super_admin')->hasPermissionTo($siteHealthPermissionName, 'web'))->toBeTrue();

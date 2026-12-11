@@ -227,12 +227,12 @@ it('creates Capell admin permissions during setup', function (): void {
         CapellPermission::ManageSitePermissions->name(),
         CapellPermission::ManagePageRestrictions->name(),
     )
-        ->and(Role::findByName('admin')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue();
+        ->and(Role::findByName('administrator')->hasPermissionTo(CapellPermission::ManageSitePermissions->name(), 'web'))->toBeTrue();
 });
 
 it('skips permission sync when setup follows install', function (): void {
     Permission::findOrCreate('custom.client.permission');
-    Role::findOrCreate('admin')->givePermissionTo('custom.client.permission');
+    Role::findOrCreate('administrator')->givePermissionTo('custom.client.permission');
 
     $user = User::factory()->createOne(['email' => 'existing-role@example.com']);
 
@@ -251,7 +251,7 @@ it('skips permission sync when setup follows install', function (): void {
         ->doesntExpectOutput('Setting up filament shield authentication')
         ->assertExitCode(0);
 
-    $adminRole = Role::findByName('admin');
+    $adminRole = Role::findByName('administrator');
 
     expect($adminRole->hasPermissionTo('custom.client.permission', 'web'))->toBeTrue()
         ->and(Permission::query()->where('name', CapellPermission::ManageSitePermissions->name())->exists())->toBeFalse();

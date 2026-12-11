@@ -181,8 +181,8 @@ it('still draws the chart with collection switched off when the period has views
 
 it('draws no chart for a selected site whose analytics the person cannot read', function (): void {
     $registrar = resolve(PermissionRegistrar::class);
-    $oldRole = config('capell.roles.admin');
-    config(['permission.teams' => true, 'capell.roles.admin' => 'audience-layout-admin']);
+    $oldRole = config('capell.roles.administrator');
+    config(['permission.teams' => true, 'capell.roles.administrator' => 'audience-layout-admin']);
     $registrar->teams = true;
     $registrar->setPermissionsTeamId(null);
     $registrar->forgetCachedPermissions();
@@ -216,7 +216,7 @@ it('draws no chart for a selected site whose analytics the person cannot read', 
         $registrar->setPermissionsTeamId(null);
         $registrar->teams = false;
         $registrar->forgetCachedPermissions();
-        config(['permission.teams' => false, 'capell.roles.admin' => $oldRole]);
+        config(['permission.teams' => false, 'capell.roles.administrator' => $oldRole]);
     }
 });
 

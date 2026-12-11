@@ -30,11 +30,10 @@ use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\PlainLabel;
-use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
-use Illuminate\Database\Eloquent\Model;
 
 /**
  * Builds the sidebar from the fixed NavigationGroupEnum set: the dashboard
@@ -160,23 +159,10 @@ final class AdminNavigationOrganiser
         return $result;
     }
 
-    /** Developer tools are for the people who fix the site; nobody else needs them in the sidebar. */
+    /** Developer tools are for the people who fix the site: the super admin and anyone with "Show developer tools" on. */
     private function actorIsDeveloper(): bool
     {
-        $actor = auth()->user();
-        $role = config('capell.roles.developer', 'developer');
-
-        if (! $actor instanceof Model) {
-            return false;
-        }
-
-        $access = resolve(UserAccess::class);
-        // A fresh install has no developer role yet, so the super admin must see the tools too.
-        if ($access->isGlobalAdministrator($actor)) {
-            return true;
-        }
-
-        return is_string($role) && $role !== '' && $access->holdsAnyRole($actor, $role);
+        return DeveloperTools::shownTo(auth()->user());
     }
 
     /**

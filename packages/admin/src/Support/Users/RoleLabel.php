@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Users;
 
+use Capell\Admin\Enums\RolePreset;
 use Illuminate\Support\Str;
 
 /**
@@ -37,11 +38,14 @@ final class RoleLabel
      */
     private static function words(string $roleName): ?array
     {
+        $preset = RolePreset::forRoleName($roleName);
+
+        if ($preset instanceof RolePreset) {
+            return [$preset->label(), $preset->description()];
+        }
+
         return match ($roleName) {
             'super_admin' => [__('capell-admin::roles.super_admin.label'), __('capell-admin::roles.super_admin.description')],
-            'admin' => [__('capell-admin::roles.admin.label'), __('capell-admin::roles.admin.description')],
-            'editor' => [__('capell-admin::roles.editor.label'), __('capell-admin::roles.editor.description')],
-            'client_editor' => [__('capell-admin::roles.client_editor.label'), __('capell-admin::roles.client_editor.description')],
             'panel_user' => [__('capell-admin::roles.panel_user.label'), __('capell-admin::roles.panel_user.description')],
             'workspace_editor' => [__('capell-admin::roles.workspace_editor.label'), __('capell-admin::roles.workspace_editor.description')],
             'workspace_reviewer' => [__('capell-admin::roles.workspace_reviewer.label'), __('capell-admin::roles.workspace_reviewer.description')],

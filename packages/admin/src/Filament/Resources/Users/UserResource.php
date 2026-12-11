@@ -15,6 +15,7 @@ use Capell\Admin\Filament\ListKit\ListKitChart;
 use Capell\Admin\Filament\ListKit\ListKitTile;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
+use Capell\Admin\Filament\Resources\Users\Pages\RoleTemplates;
 use Capell\Admin\Filament\Resources\Users\Schemas\UserForm;
 use Capell\Admin\Filament\Resources\Users\Tables\UsersTable;
 use Capell\Admin\Support\Users\SiteUserVisibility;
@@ -138,6 +139,7 @@ class UserResource extends Resource implements DeclaresListKit
         return [
             'index' => ListUsers::route('/'),
             'edit' => EditUser::route('/{record}/edit'),
+            'role-templates' => RoleTemplates::route('/roles-explained'),
         ];
     }
 

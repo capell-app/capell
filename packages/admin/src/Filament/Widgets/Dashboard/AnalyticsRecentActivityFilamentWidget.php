@@ -22,7 +22,7 @@ final class AnalyticsRecentActivityFilamentWidget extends Widget implements Cape
     use HasDashboardSkeleton;
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
     protected static string $settingsKey = 'analytics_recent_activity';
 

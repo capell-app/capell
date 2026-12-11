@@ -25,7 +25,7 @@ final class MyWorkQueueFilamentWidget extends Widget implements CapellFilamentWi
     use HasDashboardSkeleton;
 
     /** @var list<string> */
-    protected static array $rolesConfigKeys = ['editor', 'admin', 'super_admin'];
+    protected static array $rolesConfigKeys = ['author', 'editor', 'administrator', 'super_admin'];
 
     protected static string $settingsKey = 'my_work_queue';
 

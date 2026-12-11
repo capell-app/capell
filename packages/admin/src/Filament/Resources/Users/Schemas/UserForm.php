@@ -19,6 +19,7 @@ use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Closure;
@@ -26,6 +27,7 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
@@ -140,6 +142,8 @@ class UserForm implements FormConfigurator
 
                     $record->roles()->sync($roleIds);
                 }),
+
+            ...self::developerToolsField($schema),
 
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::AfterRoles, $context),
         ];
@@ -284,6 +288,35 @@ class UserForm implements FormConfigurator
                 ->searchable()
                 ->preload()
                 ->nullable(),
+        ];
+    }
+
+    /**
+     * "Show developer tools" is a switch on the account, not a role. Only the super admin sees it,
+     * and the save refuses anyone else, whatever the form sends.
+     *
+     * @return list<Toggle>
+     */
+    private static function developerToolsField(Schema $schema): array
+    {
+        if (! self::formModelHasColumn($schema, DeveloperTools::COLUMN)) {
+            return [];
+        }
+
+        return [
+            Toggle::make(DeveloperTools::COLUMN)
+                ->label(__('capell-admin::form.show_developer_tools'))
+                ->helperText(__('capell-admin::generic.show_developer_tools_info'))
+                ->visible(fn (): bool => DeveloperTools::mayChange(auth()->user()))
+                ->dehydrated(false)
+                ->columnSpanFull()
+                ->saveRelationshipsUsing(function (Model $record, mixed $state): void {
+                    if (! DeveloperTools::mayChange(auth()->user())) {
+                        return;
+                    }
+
+                    $record->forceFill([DeveloperTools::COLUMN => (bool) $state])->save();
+                }),
         ];
     }
 

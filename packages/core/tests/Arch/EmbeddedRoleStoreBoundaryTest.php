@@ -6,6 +6,7 @@ use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\RoleAssignment;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\NoRoleTemplatePermissions;
@@ -23,5 +24,6 @@ arch('the embedded role store never references Spatie permission classes')
         RoleTemplatePermissions::class,
         NoRoleTemplatePermissions::class,
         InstallMode::class,
+        DeveloperTools::class,
     ])
     ->not->toUse('Spatie\Permission');

@@ -201,7 +201,7 @@ it('still lets a role with page and redirect permissions bulk delete canonical u
 
 /**
  * The URLs manager is a second route to a live page's web address. A page editor who cannot publish
- * (the shipped client_editor) must not edit, delete or re-point it there either, or the review guard
+ * (the shipped Author) must not edit, delete or re-point it there either, or the review guard
  * on the page editor and the Pages list is bypassed (CAP-5005).
  */
 function pageUrlOwnershipMakeLive(PageUrl $url): Page

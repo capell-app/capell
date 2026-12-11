@@ -77,17 +77,15 @@ it('offers no other primary button on Site edit when Save sits below the form, a
         ->and(end($topLevel))->toBe('delete');
 });
 
-it('keeps a confirm-first warning action in the More menu on Role edit', function (): void {
+it('shows Reset to default on its own on a built-in role, which has no delete action', function (): void {
     $role = Role::findOrCreate('editor', 'web');
 
     $page = Livewire::test(EditRole::class, ['record' => $role->getKey()])
         ->assertSuccessful()
+        ->assertActionHidden('delete')
         ->instance();
 
-    $menu = $page->getCachedHeaderActions()[0] ?? null;
-
-    expect(topLevelHeaderButtons($page))->toBe(['menu'])
-        ->and($menu instanceof ActionGroup ? array_keys($menu->getFlatActions()) : [])->toContain('resetRolePermissions');
+    expect(topLevelHeaderButtons($page))->toBe(['resetRolePermissions']);
 });
 
 it('keeps the header actions working from inside the More menu', function (): void {

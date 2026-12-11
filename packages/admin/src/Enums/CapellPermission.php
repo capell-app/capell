@@ -68,10 +68,11 @@ enum CapellPermission
     public function installRoles(): array
     {
         return match ($this) {
-            self::ImpersonateUsers,
             self::UpdateOwnSite,
             self::ManageSitePermissions,
-            self::ManagePageRestrictions => ['admin', 'super_admin'],
+            self::ManagePageRestrictions => ['administrator', 'super_admin'],
+            // Signing in as someone else can reach another site, so it stays with the super admin.
+            self::ImpersonateUsers,
             self::ManageExtensions,
             self::ManageSecurity,
             self::RunUpgrades,
@@ -81,7 +82,7 @@ enum CapellPermission
             self::RevertActivityLog,
             self::DeleteActivityLog => ['super_admin'],
             self::RollbackPage,
-            self::PublishPage => ['editor', 'admin', 'super_admin'],
+            self::PublishPage => ['editor', 'administrator', 'super_admin'],
         };
     }
 
@@ -93,9 +94,9 @@ enum CapellPermission
         return match ($this) {
             self::UpdateOwnSite,
             self::ManageSitePermissions,
-            self::ManagePageRestrictions => ['admin', 'super_admin'],
+            self::ManagePageRestrictions => ['administrator', 'super_admin'],
             self::ManageAdvancedPresentationSettings => ['super_admin'],
-            self::RollbackPage => ['editor', 'admin', 'super_admin'],
+            self::RollbackPage => ['editor', 'administrator', 'super_admin'],
             default => ['super_admin'],
         };
     }

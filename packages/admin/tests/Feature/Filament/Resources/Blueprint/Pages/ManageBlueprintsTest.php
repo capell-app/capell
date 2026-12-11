@@ -480,7 +480,7 @@ it('can update type', function (BlueprintSubjectEnum $typeEnum): void {
 it('can not update page role restrictions without the manage restrictions permission', function (): void {
     Permission::findOrCreate(CapellPermission::ManagePageRestrictions->name());
 
-    $role = Role::findOrCreate('client_editor');
+    $role = Role::findOrCreate('author');
     $type = Blueprint::factory()
         ->page()
         ->adminTypeConfigurator('page')
@@ -515,7 +515,7 @@ it('can not update page role restrictions without the manage restrictions permis
 it('can update page role restrictions with the manage restrictions permission', function (): void {
     Permission::findOrCreate(CapellPermission::ManagePageRestrictions->name());
 
-    $role = Role::findOrCreate('client_editor');
+    $role = Role::findOrCreate('author');
     $type = Blueprint::factory()
         ->page()
         ->adminTypeConfigurator('page')

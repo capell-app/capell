@@ -79,7 +79,7 @@ it('lets a site administrator manage domains using the existing site update perm
             Permission::findOrCreate($name, 'web');
         }
 
-        $actor->givePermissionTo(ResolveDefaultRolePermissionsAction::run('admin', 'web'));
+        $actor->givePermissionTo(ResolveDefaultRolePermissionsAction::run('administrator', 'web'));
     } else {
         $actor->givePermissionTo(Permission::findOrCreate($permission, 'web'));
     }
@@ -119,16 +119,16 @@ it('denies domain management to assigned users without site permissions', functi
         ->and(Gate::allows('delete', $domain))->toBeFalse();
 });
 
-it('preserves default admin global resource parity and keeps editors without access', function (string $defaults): void {
+it('keeps global resources from the default administrator and editor until a role is given them explicitly', function (string $defaults): void {
     $resources = [ResourceEnum::Theme, ResourceEnum::Blueprint, ResourceEnum::Language];
     EnsureCapellPermissionsAction::run();
     AssignPermissionsToRole::run(resources: $resources);
-    $admin = Role::findOrCreate('admin', 'web');
+    $admin = Role::findOrCreate('administrator', 'web');
     $editor = Role::findOrCreate('editor', 'web');
     $admin->syncPermissions([]);
     $editor->syncPermissions([]);
     if ($defaults === 'fresh install') {
-        $admin->givePermissionTo(ResolveDefaultRolePermissionsAction::run('admin', 'web'));
+        $admin->givePermissionTo(ResolveDefaultRolePermissionsAction::run('administrator', 'web'));
         $editor->givePermissionTo(ResolveDefaultRolePermissionsAction::run('editor', 'web'));
     } elseif ($defaults === 'seeder') {
         SeedDefaultRolesAction::run();
@@ -150,7 +150,8 @@ it('preserves default admin global resource parity and keeps editors without acc
 
         foreach ($subjects as [$subject, $abilities]) {
             foreach ($abilities as $ability) {
-                expect($adminGate->allows($ability, $subject))->toBeTrue(sprintf('Default admin: %s %s', $resource->name, $ability));
+                // Themes, blueprints and languages are shared by every site, so they are developer tools.
+                expect($adminGate->allows($ability, $subject))->toBeFalse(sprintf('Default administrator: %s %s', $resource->name, $ability));
                 expect($authorGate->allows($ability, $subject))->toBeFalse(sprintf('Default editor: %s %s', $resource->name, $ability));
             }
         }

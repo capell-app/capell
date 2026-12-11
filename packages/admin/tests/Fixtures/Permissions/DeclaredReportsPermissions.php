@@ -18,8 +18,8 @@ final class DeclaredReportsPermissions implements RegistersExtensionPermission
     public function permissions(): PermissionSetData
     {
         return PermissionSetData::of(
-            new PermissionData('fixture.view-reports', 'View reports', 'Reports', ['editor', 'admin', 'reports-auditor']),
-            new PermissionData('fixture.publish-reports', 'Publish reports', 'Reports', ['admin']),
+            new PermissionData('fixture.view-reports', 'View reports', 'Reports', ['editor', 'administrator', 'reports-auditor']),
+            new PermissionData('fixture.publish-reports', 'Publish reports', 'Reports', ['administrator']),
         );
     }
 }
