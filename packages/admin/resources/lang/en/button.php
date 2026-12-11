@@ -103,7 +103,6 @@ return [
     'save_as_draft_modal_heading' => 'Save as draft',
     'save_as_draft_modal_submit' => 'Save draft',
     'save_as_draft_tooltip' => 'Keep your changes in a draft. The page visitors see does not change until you publish.',
-    'save_draft' => 'Save draft',
     'site_health_tooltip' => 'Open diagnostics for cache, static output, frontend optimisation, and server readiness.',
     'site_tools' => 'Tools',
     'sitemap' => 'Sitemap',
