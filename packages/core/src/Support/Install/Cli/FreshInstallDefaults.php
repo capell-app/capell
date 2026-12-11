@@ -11,10 +11,7 @@ final class FreshInstallDefaults
     /** @var list<string> */
     private const array ExplicitDemoInputOptions = [
         'url',
-        'user',
-        'name',
-        'email',
-        'password',
+        'admin-email',
         'theme',
     ];
 

@@ -883,7 +883,7 @@ it('shows a marketplace install empty state when no themes exist', function (): 
     Livewire::test(ManageThemes::class)
         ->assertSuccessful()
         ->assertSeeText(__('capell-admin::table.theme_empty_heading'))
-        ->assertSeeText(__('capell-admin::table.theme_empty_description'));
+        ->assertSeeText(__('capell-marketplace::marketplace.themes.install_button'));
 });
 
 it('can apply a theme globally from the theme table actions', function (): void {

@@ -5,23 +5,16 @@ declare(strict_types=1);
 use Capell\Core\Actions\GetPluginsAction;
 use Capell\Core\Actions\Install\BuildInstallSummaryLinesAction;
 use Capell\Core\Actions\Install\ClearCachesAction;
-use Capell\Core\Contracts\Publishing\AuthorizesPublicationTransition;
-use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
-use Capell\Core\Enums\PublishVisibilityStateEnum;
-use Capell\Core\Events\CapellInstalled;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
-use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
-use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Event;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Process\Process;
 
@@ -54,19 +47,6 @@ function bindPresetScenarioExecutor(User $author, ?Closure $createContent = null
             }
 
             return $this->real->execute($stepKey, $state->setResolvedUser($this->author));
-        }
-    });
-}
-
-function allowPublication(bool $allowed): void
-{
-    app()->instance(AuthorizesPublicationTransition::class, new readonly class($allowed) implements AuthorizesPublicationTransition
-    {
-        public function __construct(private bool $allowed) {}
-
-        public function allows(PublicationTransitionRequestData $request): bool
-        {
-            return $this->allowed;
         }
     });
 }
@@ -123,19 +103,15 @@ function presetScenarioOptions(User $author): array
         '--no-interaction' => true,
         '--url' => 'https://hartley.example.test',
         '--site-name' => 'Hartley Dental',
-        '--no-seed-default-data' => true,
-        '--no-frontend-build' => true,
         '--preset' => 'site',
-        '--publish' => true,
         '--packages' => 'capell-app/core',
-        '--user' => $author->email,
+        '--admin-email' => $author->email,
     ];
 }
 
 it('names the chosen preset in the closing summary', function (): void {
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
-    allowPublication(true);
 
     [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
 
@@ -151,7 +127,7 @@ it('does not mention a preset in the summary when none was chosen', function ():
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
     $options = presetScenarioOptions($author);
-    unset($options['--preset'], $options['--publish']);
+    unset($options['--preset']);
 
     [$exit, $output] = runPresetScenario($options);
 
@@ -159,90 +135,16 @@ it('does not mention a preset in the summary when none was chosen', function ():
         ->and($output)->not->toContain((string) __('capell-core::install.handoff.summary.preset'));
 });
 
-it('publishes the draft pages as part of the install', function (): void {
-    $author = User::factory()->createOne();
-    $page = null;
-    bindPresetScenarioExecutor($author, function () use (&$page): void {
-        $page = Page::factory()->site(Site::factory()->default()->create())->create(['visible_from' => PublishSentinel::draftValue()]);
-    });
-    allowPublication(true);
-
-    [$exit] = runPresetScenario(presetScenarioOptions($author));
-
-    expect($exit)->toBe(0)
-        ->and($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
-});
-
-it('says the pages were already published instead of reporting zero published', function (): void {
-    $author = User::factory()->createOne();
-    bindPresetScenarioExecutor($author, function (): void {
-        Page::factory()->site(Site::factory()->default()->create())->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
-    });
-    allowPublication(true);
-
-    [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
-
-    expect($exit)->toBe(0)
-        ->and((string) $output)->toContain('Nothing to publish: your 1 page is already published.')
-        ->not->toContain('Published 0');
-});
-
-it('publishes the draft pages of a public site spec after importing it', function (): void {
+it('prints a resume command that replays the preset when the install stops', function (): void {
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
-    allowPublication(true);
-    $late = null;
-    // The spec import announces itself with CapellInstalled; a page that appears then proves publishing runs after the import.
-    Event::listen(CapellInstalled::class, function () use (&$late): void {
-        $late = Page::factory()->site(Site::query()->latest('id')->firstOrFail())->create(['visible_from' => PublishSentinel::draftValue()]);
-    });
-    $spec = tempnam(sys_get_temp_dir(), 'capell-spec-');
-    file_put_contents($spec, json_encode([
-        'site' => ['name' => 'Fixture Site'],
-        'theme' => ['key' => 'default'],
-        'pages' => [['name' => 'Home', 'slug' => 'home', 'title' => 'Home', 'pageType' => 'default']],
-        'initialVisibility' => 'public',
-        'acknowledgePublic' => true,
-    ], JSON_THROW_ON_ERROR));
-
-    try {
-        [$exit] = runPresetScenario([...presetScenarioOptions($author), '--spec' => $spec]);
-    } finally {
-        unlink($spec);
-    }
-
-    expect($exit)->toBe(0)
-        ->and($late)->toBeInstanceOf(Page::class)
-        ->and($late->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
-});
-
-it('fails after the install and names the pages it could not publish', function (): void {
-    $author = User::factory()->createOne();
-    $page = null;
-    bindPresetScenarioExecutor($author, function () use (&$page): void {
-        $page = Page::factory()->site(Site::factory()->default()->create())->create(['name' => 'About', 'visible_from' => PublishSentinel::draftValue()]);
-    });
-    allowPublication(false);
-
-    [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
-
-    expect($exit)->not->toBe(0)
-        ->and($output)->toContain('About')
-        ->and($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
-});
-
-it('prints a resume command that replays the preset and publish when the install stops', function (): void {
-    $author = User::factory()->createOne();
-    bindPresetScenarioExecutor($author);
-    allowPublication(true);
     ClearCachesAction::mock()->shouldReceive('handle')->andThrow(new RuntimeException('Cache store is unreachable.'));
 
     [$exit, $output] = runPresetScenario(presetScenarioOptions($author));
 
     expect($exit)->not->toBe(0)
         ->and(InstallRunState::stoppedStep()?->key)->toBe(InstallPlan::STEP_CLEAR_CACHES)
-        ->and($output)->toContain("'--preset=site'")
-        ->toContain("'--publish'");
+        ->and($output)->toContain("'--preset=site'");
 });
 
 it('names a preselected package the public channel cannot supply instead of skipping it silently', function (): void {

@@ -48,7 +48,8 @@ The scaffold writes `capell.json`, Composer metadata, a runtime provider, a page
 composer config repositories.acme-theme path packages/acme-theme
 composer require app/acme-theme:@dev
 php artisan capell:package-cache:clear
-php artisan capell:install --theme=acme
+php artisan capell:extension-install app/acme-theme
+php artisan capell:theme:activate acme --default-site --default
 php artisan capell:frontend-tailwind-assets
 php artisan capell:theme:doctor acme --path=packages/acme-theme
 ```

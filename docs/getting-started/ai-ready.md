@@ -12,11 +12,11 @@ Capell ships agent skills with its packages, so an AI coding assistant working i
 
 ### Install the skills
 
-They install through [Laravel Boost](https://laravel.com/docs/boost). Run the installer with developer tooling enabled, or run Boost yourself:
+They install through [Laravel Boost](https://laravel.com/docs/boost). Add Boost and Capell Agent Bridge as development dependencies, then run Boost:
 
 ```bash
-php artisan capell:install --developer-tooling
-php artisan boost:install --skills
+composer require --dev laravel/boost capell-app/agent-bridge
+php artisan boost:install
 ```
 
 Boost lists the installed Capell packages in `boost.json` and copies each package's skills into your application's agent directory. Run `php artisan boost:update` after a package upgrade to refresh them.
@@ -55,7 +55,7 @@ Core provides one canonical SiteSpec contract for local imports and hosted provi
 Import a generated contract locally with:
 
 ```bash
-php artisan capell:site-spec-import storage/app/site-spec.json
+php artisan capell:site-spec-import storage/app/site-spec.json --overwrite-shared
 ```
 
 The importer validates the complete contract before writing, sanitises section HTML, requires requested extensions to be installed, and treats the normalised spec as idempotent. Remote media is accepted only from the declared public HTTPS origin, with redirect, size, aggregate-budget, and image-type controls.

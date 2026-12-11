@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Install\Cli;
 
 use Capell\Core\Data\NewUserData;
-use Capell\Core\Support\Install\InstallInputFactory;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User;
@@ -14,7 +13,6 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-use function Laravel\Prompts\password;
 use function Laravel\Prompts\search;
 use function Laravel\Prompts\select;
 use function Laravel\Prompts\text;
@@ -32,18 +30,13 @@ final class InstallUserPrompter
 
     /**
      * @param  Closure(string): void  $writeError
-     * @param  Closure(string): void  $writeLine
      * @param  Closure(string, array<string, mixed>): void  $logDebug
      * @param  Closure(string, string): void  $requireInteractiveOrFail
      */
     public function __construct(
-        private readonly bool $interactive,
         private readonly Closure $writeError,
-        private readonly Closure $writeLine,
         private readonly Closure $logDebug,
         private readonly Closure $requireInteractiveOrFail,
-        private readonly bool $askEmailOnly = false,
-        private readonly ?Closure $signInLinksAvailable = null,
     ) {}
 
     /**
@@ -65,12 +58,6 @@ final class InstallUserPrompter
         /** @var class-string<User> $userModel */
         $userModel = config('auth.providers.users.model');
         $userTable = (new $userModel)->getTable();
-
-        if ($userEmailOption !== null && $newUserOption instanceof NewUserData) {
-            ($this->writeError)('Use either --user for an existing user or --name/--email/--password for a new user, not both.');
-
-            return [null, null, CommandAlias::FAILURE];
-        }
 
         if ($newUserOption instanceof NewUserData) {
             return [null, $newUserOption, null];
@@ -113,7 +100,7 @@ final class InstallUserPrompter
 
         $this->requireInteractiveOrFail(
             'Admin user',
-            'Pass --user=<email> or --name=<name>, --email=<email>, and --password=<password>.',
+            'Pass --admin-email=<email>.',
         );
 
         $adminUserMode = select(
@@ -138,48 +125,23 @@ final class InstallUserPrompter
         return [(int) $selectedUser, null, null];
     }
 
-    public function newUserFromOptions(mixed $name, mixed $email, mixed $password): ?NewUserData
+    /**
+     * The account named with --admin-email gets a generated password and signs in with a one-time link,
+     * so no known credential is ever created. Without an email, the installer's configured account is used.
+     */
+    public function newUserFromAdminEmail(mixed $email): ?NewUserData
     {
-        if ($name === null && $password === null && is_string($email) && trim($email) !== '' && $this->signInLinksAvailable()) {
+        if (is_string($email) && trim($email) !== '') {
+            throw_if(
+                filter_var(trim($email), FILTER_VALIDATE_EMAIL) === false,
+                InvalidArgumentException::class,
+                'Pass a valid email address with --admin-email.',
+            );
+
             return $this->passwordlessUser(trim($email));
         }
 
-        $hasAnyOption = $name !== null || $email !== null || $password !== null;
-        if ($hasAnyOption) {
-            throw_if(
-                ! is_string($name) || $name === '' || ! is_string($email) || $email === '' || ! is_string($password) || $password === '',
-                InvalidArgumentException::class,
-                'Pass --name, --email, and --password together to create the first user non-interactively.',
-            );
-
-            return new NewUserData(name: $name, email: $email, password: $password);
-        }
-
         return $this->newUserFromInstallConfig();
-    }
-
-    /** @return array{array<NewUserData>, ?int} */
-    public function resolveAdditionalUsersInput(
-        bool $createRoleUsers,
-        mixed $roleUserPassword,
-        InstallInputFactory $installInputFactory,
-    ): array {
-        if (! $createRoleUsers) {
-            return [[], null];
-        }
-
-        if (! is_string($roleUserPassword) || $roleUserPassword === '') {
-            if (! $this->interactive) {
-                ($this->writeError)('Pass --role-user-password=<password> when using --role-users non-interactively.');
-
-                return [[], CommandAlias::FAILURE];
-            }
-
-            $this->requireInteractiveOrFail('Example role user password', 'Pass --role-user-password=<password>.');
-            $roleUserPassword = password(label: 'Example role user password', required: true);
-        }
-
-        return [$installInputFactory->exampleRoleUsers($roleUserPassword), null];
     }
 
     /**
@@ -237,37 +199,19 @@ final class InstallUserPrompter
     {
         $this->requireInteractiveOrFail(
             'Admin user',
-            'Pass --name=<name>, --email=<email>, and --password=<password>.',
+            'Pass --admin-email=<email>.',
         );
 
-        if ($this->askEmailOnly) {
-            $email = text(label: 'Email', required: true, validate: ['email' => 'email'], hint: 'Your Capell account. Install ends with a link to sign in.');
+        $email = text(label: 'Email', required: true, validate: ['email' => 'email'], hint: 'Your Capell account. Install ends with a link to sign in.');
 
-            if ($this->signInLinksAvailable()) {
-                return $this->passwordlessUser($email);
-            }
-
-            return new NewUserData(name: $this->nameFromEmail($email), email: $email, password: password(label: 'Password', required: true));
-        }
-
-        ($this->writeLine)('Please enter details for the admin user who can log in to Capell.');
-        $name = text(label: 'Name', required: true);
-        $email = text(label: 'Email', required: true, validate: ['email' => 'email']);
-        $password = password(label: 'Password', required: true);
-
-        return new NewUserData(name: $name, email: $email, password: $password);
+        return $this->passwordlessUser($email);
     }
 
-    private function signInLinksAvailable(): bool
-    {
-        return $this->signInLinksAvailable instanceof Closure && ($this->signInLinksAvailable)() === true;
-    }
-
-    private function passwordlessUser(string $email): NewUserData
+    private function passwordlessUser(string $email, ?string $name = null): NewUserData
     {
         $this->generatedPasswordEmail = $email;
 
-        return new NewUserData(name: $this->nameFromEmail($email), email: $email, password: Str::password(40));
+        return new NewUserData(name: $name ?? $this->nameFromEmail($email), email: $email, password: Str::password(40));
     }
 
     private function nameFromEmail(string $email): string
@@ -283,7 +227,9 @@ final class InstallUserPrompter
             'email' => 'admin@example.test',
         ]);
 
-        return FreshInstallDefaults::adminUser();
+        $defaults = FreshInstallDefaults::adminUser();
+
+        return $this->passwordlessUser($defaults->email, $defaults->name);
     }
 
     private function requireInteractiveOrFail(string $requirement, string $hint): void
