@@ -491,8 +491,12 @@ step_create_published_app() {
     resolve_from_version
     echo "upgrading from capell-app/core $FROM"
     echo "$FROM" >"$EVIDENCE_DIR/from-version"
+    # The newest released skeleton, which the published release was tagged with, so the site starts
+    # as `composer create-project` made it. The development branch can already be ahead of the
+    # published release: once it dropped the retired installer, the published release no longer
+    # installed from it.
     composer create-project "$SKELETON" "$APP_DIR" \
-        --stability=dev --no-install --no-scripts --no-interaction --no-progress >"$LOG_DIR/create-project.log" 2>&1
+        --no-install --no-scripts --no-interaction --no-progress >"$LOG_DIR/create-project.log" 2>&1
     cd "$APP_DIR"
     while IFS= read -r name; do
         [[ -n "$name" ]] || continue

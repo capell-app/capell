@@ -227,6 +227,34 @@ else
     printf 'ok   a package Core conflicts with only below a version is kept\n'
 fi
 
+# The published site was made from the skeleton's development branch. Once that branch dropped the
+# installer the published release depends on, the published release no longer installed at all.
+(
+    # shellcheck source=/dev/null
+    source "$script"
+    parse_args --core-path "$root" --workdir "$scratch/published-work"
+    prepare_workdir
+    APP_DIR="$scratch/published-app"
+    mkdir -p "$APP_DIR"
+    touch "$APP_DIR/.env.example"
+    # shellcheck disable=SC2329 # replace the network and install steps around create-project
+    resolve_from_version() { FROM=1.0.91; }
+    # shellcheck disable=SC2329
+    configure_database() { :; }
+    # shellcheck disable=SC2329
+    installed_core_version() { echo 1.0.91; }
+    # shellcheck disable=SC2329
+    composer() { printf '%s\n' "$*" >>"$scratch/published-calls.txt"; }
+    step_create_published_app
+) >"$scratch/published.out" 2>&1
+check 'the published site is created' 0 $?
+if grep '^create-project' "$scratch/published-calls.txt" | grep -q -- '--stability=dev'; then
+    printf 'FAIL the published site is created from the development skeleton\n'
+    failures=$((failures + 1))
+else
+    printf 'ok   the published site is created from the released skeleton\n'
+fi
+
 sign_in_case() { # status before the upgrade, status after it
     (
         # shellcheck source=/dev/null
