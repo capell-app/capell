@@ -1,0 +1,99 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Capell\Admin\Filament\Livewire\PublishStatusPanel;
+use Capell\Admin\Filament\Pages\AnalyticsDashboard;
+use Capell\Admin\Filament\Pages\GuidedSetup;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
+use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
+use Composer\InstalledVersions;
+use Filament\Facades\Filament;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Copied into the disposable host by verify-admin-only-consumer.sh. It uses the
+ * host's installed database rather than a refreshed schema.
+ */
+final class AdminWithoutFrontendTest extends TestCase
+{
+    public function test_admin_publishes_a_page_without_the_frontend_package(): void
+    {
+        $this->assertFalse(InstalledVersions::isInstalled('capell-app/frontend'), 'Composer installed Frontend.');
+        $this->assertFalse(class_exists('Capell\\Frontend\\Providers\\FrontendServiceProvider'));
+
+        $this->withoutVite();
+        $this->actingAs(User::query()->where('email', (string) getenv('CAPELL_ADMIN_ONLY_EMAIL'))->firstOrFail());
+        Filament::setCurrentPanel(Filament::getDefaultPanel());
+
+        $name = 'Admin only page ' . Str::lower(Str::random(8));
+
+        Livewire::test(CreatePage::class)
+            ->assertSuccessful()
+            ->set('data.translations', [])
+            ->fillForm([
+                'name' => $name,
+                'translations' => [
+                    (string) Str::uuid() => [
+                        'language_id' => Language::query()->firstOrFail()->getKey(),
+                        'title' => $name,
+                    ],
+                ],
+            ])
+            ->call('createAsDraft')
+            ->assertHasNoFormErrors();
+
+        $page = Page::query()->where('name', $name)->sole();
+        $this->assertFalse(Page::query()->published()->whereKey($page->getKey())->exists(), 'Draft is published.');
+
+        Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
+            ->callAction('publishNow');
+
+        $published = Page::query()->published()->with('translations')->findOrFail($page->getKey());
+        $this->assertSame($name, $published->translations->first()?->title);
+
+        $this->get(PageResource::getUrl('edit', ['record' => $page]))->assertOk()->assertSee($name);
+        $this->get(PageResource::getUrl('create'))->assertOk();
+        $this->withSession(['capell.current_site_id' => $page->site_id])->get(route('capell-admin.agent.tools'))->assertOk()->assertJsonStructure(['tools']);
+
+        $panel = Filament::getDefaultPanel();
+        $resources = array_filter($panel->getResources(), fn (string $resource): bool => str_starts_with($resource, 'Capell\\'));
+        $this->assertContains(PageResource::class, $resources);
+
+        $this->get($panel->getUrl())->assertSuccessful();
+
+        // The installer syncs no Role permissions, with or without Frontend, so a
+        // fresh install refuses this screen. That is not what this test is about.
+        $resources = array_diff($resources, [RoleResource::class]);
+
+        $pages = array_filter($panel->getPages(), fn (string $page): bool => str_starts_with($page, 'Capell\\'));
+        $this->assertNotEmpty($pages);
+
+        $statuses = [];
+
+        foreach ($resources as $resource) {
+            $statuses[$resource] = $this->get($resource::getUrl('index'))->getStatusCode();
+        }
+
+        foreach ($pages as $adminPage) {
+            $statuses[$adminPage] = $this->get($adminPage::getUrl())->getStatusCode();
+        }
+
+        // Closed by state, not by the missing package: the install published the
+        // site, so guided setup has nothing to do, and no analytics widget is viewable.
+        ksort($statuses);
+
+        $this->assertSame(
+            [AnalyticsDashboard::class => 403, GuidedSetup::class => 403],
+            array_filter($statuses, fn (int $status): bool => $status !== 200),
+        );
+    }
+}

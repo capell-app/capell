@@ -1,0 +1,49 @@
+name: Admin without Frontend
+
+# Installs Core and Admin into a fresh Laravel app with the Frontend package
+# absent. The monorepo suites autoload every package, so they cannot observe this.
+# Run locally: bash scripts/verify-admin-only-consumer.sh
+
+on:
+  pull_request:
+    paths:
+      - 'packages/core/**'
+      - 'packages/admin/**'
+      - 'scripts/admin-only-consumer/**'
+      - 'scripts/verify-admin-only-consumer.sh'
+      - '.github/workflows/admin-only-consumer.yml'
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: admin-only-consumer-${{ github.event.pull_request.number || github.event.merge_group.head_sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  admin-only-consumer:
+    name: Admin installs and publishes without Frontend
+    runs-on: ubuntu-latest
+    # A hang ceiling only, never a speed assertion.
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Use PHP 8.4
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, fileinfo, gd, intl, json, libxml, mbstring, pdo_sqlite, simplexml, sqlite3, zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Install Core and Admin into a fresh app and publish a page
+        run: bash scripts/verify-admin-only-consumer.sh
