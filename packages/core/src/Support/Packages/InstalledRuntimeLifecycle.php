@@ -336,6 +336,12 @@ final class InstalledRuntimeLifecycle
         }
 
         foreach ($data->getRequirements() as $requirement) {
+            // The foundation runs whenever Capell runs, under either Composer name: a host
+            // installed from capell-app/capell has no capell-app/core package to activate.
+            if (TrustedCorePackages::isCoreRuntimePackage($requirement)) {
+                continue;
+            }
+
             if (! $this->activatePackage($requirement, [...$ancestors, $package], $completed)) {
                 return $completed[$package] = false;
             }
