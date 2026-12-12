@@ -8,6 +8,7 @@ use Capell\Core\Contracts\RegistersTailwindAssets;
 use Capell\Core\Data\VendorAssetData;
 use Capell\Core\Enums\VendorAssetEnum;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Packages\PackageInstallRoot;
 use Capell\Core\Support\Tailwind\TailwindAssetsRegistry;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Collection;
@@ -360,7 +361,7 @@ class TailwindAssetsGenerator
 
     private function resolveVendorPackageAbsolute(string $packageName, string $relativePackagePath): string
     {
-        return rtrim(base_path(''), '/') . '/vendor/' . $packageName . '/' . ltrim($relativePackagePath, '/');
+        return PackageInstallRoot::absolute($packageName) . '/' . ltrim($relativePackagePath, '/');
     }
 
     /** @return Collection<int, VendorAssetData> */
