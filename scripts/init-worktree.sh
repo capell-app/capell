@@ -306,8 +306,8 @@ elif [ -e node_modules ]; then
     echo "node_modules/ already exists, keeping it."
     install_node_modules_if_stale "Existing"
 elif [ ! -d "$PRIMARY_ROOT/node_modules" ]; then
-    echo "Primary checkout has no node_modules/, so there is nothing to clone."
-    echo "Run 'npm ci' here if you need the prettier and eslint preflight stages."
+    echo "Primary checkout has no node_modules/, so there is nothing to clone; running npm ci in this worktree."
+    npm ci
 elif cp -Rc "$PRIMARY_ROOT/node_modules" node_modules 2>/dev/null; then
     echo "Cloned node_modules/ ($(find node_modules -maxdepth 1 -mindepth 1 | wc -l | tr -d ' ') entries, copy-on-write, isolated from the primary)."
     install_node_modules_if_stale "Cloned"
