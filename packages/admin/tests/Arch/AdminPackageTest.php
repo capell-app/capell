@@ -5,7 +5,6 @@ declare(strict_types=1);
 use Capell\Admin\Contracts\ConfiguratorInterface;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Data\AdminZoneContributionData;
-use Capell\Frontend\Filament\Settings\FrontendSettingsSchema;
 use Capell\Tests\Support\ArchitectureDependencies;
 use Illuminate\Console\Command;
 use Spatie\LaravelData\Data;
@@ -14,9 +13,7 @@ arch('keeps the Admin package standalone', function (): void {
     ArchitectureDependencies::assertNoForbiddenUses(['Capell\Admin'], [
         'Capell\Frontend',
         'Capell\Marketplace',
-    ], [
-        FrontendSettingsSchema::class,
-    ]);
+    ], []);
 });
 
 arch()
