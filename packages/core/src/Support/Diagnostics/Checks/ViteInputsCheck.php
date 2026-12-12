@@ -7,6 +7,7 @@ namespace Capell\Core\Support\Diagnostics\Checks;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\Packages\PackageInstallRoot;
 use Throwable;
 
 final class ViteInputsCheck extends AbstractDoctorCheck
@@ -52,7 +53,10 @@ final class ViteInputsCheck extends AbstractDoctorCheck
                 'Capell Vite inputs are integrated',
                 false,
                 'Generated Capell Vite entries are not included in the application Vite configuration.',
-                "Import capellViteInputs from './vendor/capell-app/frontend/resources/js/capell-vite-inputs.js' and spread ...capellViteInputs() into the Laravel Vite input array.",
+                sprintf(
+                    "Import capellViteInputs from './%s' and spread ...capellViteInputs() into the Laravel Vite input array.",
+                    PackageInstallRoot::relativeToApplication('capell-app/frontend', 'resources/js/capell-vite-inputs.js'),
+                ),
             );
         }
 
