@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Widgets\Dashboard\WorkFirst;
 
-use Capell\Admin\Actions\Dashboard\BuildContentStatusAction;
+use Capell\Admin\Actions\Dashboard\BuildDashboardContentTilesAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
+use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
+use Capell\Admin\Data\Dashboard\DashboardContentCountData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
 use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
 use Capell\Admin\Filament\Concerns\WorkFirst\HasPersonalDashboardSize;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Filament\Widgets\Widget;
 use Livewire\Attributes\Computed;
 use Override;
@@ -28,15 +31,18 @@ final class ContentStatusWidget extends Widget implements CapellFilamentWidgetCo
     #[Override]
     public static function canView(): bool
     {
-        return self::widgetEnabled('content_status');
+        // A panel with nothing to count is left off the dashboard rather than shown empty.
+        return self::widgetEnabled('content_status')
+            && (PageResource::canViewAny()
+                || iterator_count(app()->tagged(DashboardContentCountContributor::TAG)) > 0);
     }
 
-    /** @return array<string, int> */
+    /** @return list<DashboardContentCountData> */
     #[Computed]
-    public function counts(): array
+    public function tiles(): array
     {
         $actor = auth()->user();
 
-        return $actor === null || ! self::canView() ? [] : resolve(BuildContentStatusAction::class)->handle($actor, $this->getDashboardSiteId(), $this->getDashboardLanguage());
+        return $actor === null || ! self::canView() ? [] : BuildDashboardContentTilesAction::run($actor, $this->getDashboardSiteId());
     }
 }

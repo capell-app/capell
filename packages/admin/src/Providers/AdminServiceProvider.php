@@ -32,6 +32,7 @@ use Capell\Admin\Contracts\Dashboard\ContentHealthDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardAnalyticsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
+use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardKpiContributor;
 use Capell\Admin\Contracts\Dashboard\DashboardPageLanguageMatcher;
 use Capell\Admin\Contracts\Dashboard\DashboardPageRankingProvider;
@@ -661,6 +662,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->tag([HealthDashboardAlertContributor::class, UpdatesDashboardAlertContributor::class, ContentDashboardAlertContributor::class], DashboardAlertContributor::TAG);
         $this->app->tag([], DashboardKpiContributor::TAG);
+        $this->app->tag([], DashboardContentCountContributor::TAG);
         $this->app->tag([], PageTableExtender::TAG);
         $this->app->tag([], PageEditExtender::TAG);
         $this->app->tag([], PageExportExtender::TAG);

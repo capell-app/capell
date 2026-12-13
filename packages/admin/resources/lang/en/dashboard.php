@@ -12,6 +12,7 @@ return [
     'work_first_recently_updated' => 'Recently updated pages',
     'work_first_view_all_pages' => 'View all pages',
     'work_first_no_recent_updates' => 'No recently updated pages.',
+    'content_tile_drafts' => 'Drafts',
     'work_first_status_draft' => 'Draft',
     'work_first_status_scheduled' => 'Scheduled',
     'work_first_status_published' => 'Published',

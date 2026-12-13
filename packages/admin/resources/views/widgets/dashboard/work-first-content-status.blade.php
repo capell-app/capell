@@ -2,22 +2,48 @@
     <x-filament::section
         :heading="__('capell-admin::dashboard.work_first_content_status')"
     >
-        <dl class="grid grid-cols-2 gap-3 text-sm">
-            @foreach ($this->counts as $status => $count)
-                <div>
-                    <dt>
-                        {{ match ($status) { 'draft' => __('capell-admin::dashboard.work_first_status_draft'), 'scheduled' => __('capell-admin::dashboard.work_first_status_scheduled'), 'published' => __('capell-admin::dashboard.work_first_status_published'), 'expired' => __('capell-admin::dashboard.work_first_status_expired'), default => $status } }}
-                    </dt>
-                    <dd class="font-semibold">{{ number_format($count) }}</dd>
-                </div>
-            @endforeach
-        </dl>
-        @if (\Capell\Admin\Filament\Resources\Pages\PageResource::canViewAny())
-            <a
-                class="mt-3 inline-block text-sm hover:underline"
-                href="{{ \Capell\Admin\Filament\Resources\Pages\PageResource::getUrl() }}"
-                >{{ __('capell-admin::dashboard.work_first_view_all_pages') }}</a
+        @if ($this->tiles !== [])
+            <ul
+                class="grid grid-cols-2 gap-3 md:max-lg:grid-cols-4 2xl:grid-cols-4"
+                data-content-status-tiles
             >
+                @foreach ($this->tiles as $tile)
+                    <li data-content-tile="{{ $tile->key }}">
+                        @if ($tile->url !== null)
+                            <a
+                                href="{{ $tile->url }}"
+                                class="hover:border-primary-300 hover:bg-primary-50/60 dark:hover:border-primary-500/50 dark:hover:bg-primary-500/10 block rounded-lg border border-gray-200 px-3 py-2.5 transition dark:border-white/10"
+                            >
+                                <span
+                                    class="block text-sm text-gray-600 dark:text-gray-400"
+                                >
+                                    {{ $tile->label }}
+                                </span>
+                                <span
+                                    class="block text-2xl font-semibold text-gray-950 dark:text-white"
+                                >
+                                    {{ number_format($tile->count) }}
+                                </span>
+                            </a>
+                        @else
+                            <div
+                                class="rounded-lg border border-gray-200 px-3 py-2.5 dark:border-white/10"
+                            >
+                                <span
+                                    class="block text-sm text-gray-600 dark:text-gray-400"
+                                >
+                                    {{ $tile->label }}
+                                </span>
+                                <span
+                                    class="block text-2xl font-semibold text-gray-950 dark:text-white"
+                                >
+                                    {{ number_format($tile->count) }}
+                                </span>
+                            </div>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
         @endif
     </x-filament::section>
 </x-filament-widgets::widget>

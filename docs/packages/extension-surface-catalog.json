@@ -83,6 +83,16 @@
             "contractTestId": null
         },
         {
+            "id": "admin.contract.dashboard-content-count-contributor",
+            "kind": "contract",
+            "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardContentCountContributor",
+            "ownerPackage": "capell-app/admin",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Adds a permission-aware count tile that links to its list in the dashboard content status row.",
+            "contractTestId": null
+        },
+        {
             "id": "admin.contract.dashboard-kpi-contributor",
             "kind": "contract",
             "identifier": "Capell\\Admin\\Contracts\\Dashboard\\DashboardKpiContributor",

@@ -1225,6 +1225,7 @@ class CapellDashboard extends Dashboard
         return $this->defaultWorkFirstWidgetsCache = [
             ...$this->pageDefaultWidgets(),
             ...(SiteHealthPage::canAccess() ? [DashboardAlertsFilamentWidget::class] : []),
+            ContentStatusWidget::class,
             PersonalDraftsWidget::class,
             ...($editor ? [DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class] : []),
             DashboardRecentChangesTable::class,
