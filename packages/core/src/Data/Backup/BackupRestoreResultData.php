@@ -14,9 +14,11 @@ final class BackupRestoreResultData extends Data
         public string $database,
         public int $mediaFiles,
         public string $doctorStatus,
+        /** @var list<string> How the running application differs from the one the snapshot was taken on */
+        public array $applicationDifferences = [],
     ) {}
 
-    /** @return array{snapshot_id: string, database: string, media_files: int, doctor_status: string} */
+    /** @return array{snapshot_id: string, database: string, media_files: int, doctor_status: string, application_differences: list<string>} */
     #[Override]
     public function toArray(): array
     {
@@ -25,6 +27,7 @@ final class BackupRestoreResultData extends Data
             'database' => $this->database,
             'media_files' => $this->mediaFiles,
             'doctor_status' => $this->doctorStatus,
+            'application_differences' => $this->applicationDifferences,
         ];
     }
 }

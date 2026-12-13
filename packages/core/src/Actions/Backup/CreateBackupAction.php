@@ -57,13 +57,14 @@ final class CreateBackupAction
             );
             $mediaArtifacts = $this->createMediaArtifacts($snapshotId, $mediaDisks, $temporaryFiles);
             $manifest = new BackupManifestData(
-                formatVersion: 1,
+                formatVersion: 2,
                 snapshotId: $snapshotId,
                 createdAt: $now->toAtomString(),
                 databaseDriver: $databaseDriver,
                 connectionName: $connectionName,
                 database: $databaseArtifact,
                 media: $mediaArtifacts,
+                application: CaptureBackupApplicationStateAction::run($connectionName),
             );
 
             $manifest = BackupManifestData::fromManifestArray(SignBackupManifestAction::run($manifest->toArray()));

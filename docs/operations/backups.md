@@ -47,6 +47,12 @@ SHA-256 checksums, but no database password, file content, or absolute source
 path. A prefix without `manifest.json` is incomplete and cannot be restored or
 automatically pruned.
 
+A manifest also records which application the snapshot belongs to: the SHA-256 of
+`composer.lock`, the version of each installed `capell-app` package, the enabled
+extensions, the last migration that ran, and a 16-character fingerprint of
+`APP_KEY` (never the key). Snapshots made before this was added have no such
+record and restore as before.
+
 Every new manifest carries an Ed25519 signature covering its identity, database
 connection and driver, timestamp, and all database/media paths, sizes and SHA-256
 digests. The compressed dump is authenticated through its signed digest and is
@@ -141,6 +147,13 @@ checksum. It then restores the database and media into scratch
 targets and runs `capell:doctor --json` in a child process against that scratch
 database. Passwords remain in process environments for database tools and are
 never included in command arguments or output.
+
+Restore also compares that record with the running application before it writes
+anything. If the `APP_KEY` differs, it stops, because the snapshot's encrypted
+columns would be unreadable; restore with the original key, or add
+`--accept-key-mismatch` to restore anyway. Other differences (a different
+`composer.lock`, package or extension versions, or migration head) are listed
+after the restore so you know which code the database needs.
 
 Single-disk snapshots retain the existing `prefix/source-path` restore layout.
 Multi-disk snapshots restore to `prefix/source-disk/source-path`, with each disk
