@@ -87,5 +87,5 @@ it('shows an administrator Pages and Media first, then the tools for running the
 it('keeps site-wide figures for the administrator role', function (): void {
     test()->actingAsRole('administrator');
 
-    expect(editorSidebar()['Website'])->toBe(['Pages', 'Media', __('capell-admin::dashboard.tools_heading')]);
+    expect(editorSidebar()['Website'])->toBe(['Pages', 'Media', 'Redirects', __('capell-admin::dashboard.tools_heading')]);
 });
