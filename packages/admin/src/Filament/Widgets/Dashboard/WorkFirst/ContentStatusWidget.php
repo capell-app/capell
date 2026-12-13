@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Widgets\Dashboard\WorkFirst;
 
-use Capell\Admin\Actions\Dashboard\BuildContentStatusAction;
+use Capell\Admin\Actions\Dashboard\BuildDashboardContentTilesAction;
 use Capell\Admin\Contracts\CapellFilamentWidgetContract;
+use Capell\Admin\Data\Dashboard\DashboardContentCountData;
 use Capell\Admin\Filament\Concerns\HasDashboardDateRange;
 use Capell\Admin\Filament\Concerns\HasDashboardSkeleton;
 use Capell\Admin\Filament\Concerns\WorkFirst\ChecksWorkFirstWidgetAccess;
@@ -31,12 +32,12 @@ final class ContentStatusWidget extends Widget implements CapellFilamentWidgetCo
         return self::widgetEnabled('content_status');
     }
 
-    /** @return array<string, int> */
+    /** @return list<DashboardContentCountData> */
     #[Computed]
-    public function counts(): array
+    public function tiles(): array
     {
         $actor = auth()->user();
 
-        return $actor === null || ! self::canView() ? [] : resolve(BuildContentStatusAction::class)->handle($actor, $this->getDashboardSiteId(), $this->getDashboardLanguage());
+        return $actor === null || ! self::canView() ? [] : resolve(BuildDashboardContentTilesAction::class)->handle($actor, $this->getDashboardSiteId(), $this->getDashboardLanguage());
     }
 }

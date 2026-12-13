@@ -58,16 +58,16 @@ it('disables optional widget requests when switched off', function (): void {
     test()->actingAsAdmin();
     config()->set('capell-admin.dashboard.work_first.widgets', ['content_status' => false, 'recently_updated' => false]);
     expect(ContentStatusWidget::canView())->toBeFalse()->and(RecentlyUpdatedWidget::canView())->toBeFalse()
-        ->and((new ContentStatusWidget)->counts())->toBe([])->and((new RecentlyUpdatedWidget)->data()->items)->toBe([]);
+        ->and((new ContentStatusWidget)->tiles())->toBe([])->and((new RecentlyUpdatedWidget)->data()->items)->toBe([]);
 });
 
-it('offers optional content widgets without adding them to the default layout', function (): void {
+it('shows the content status tiles by default and offers the other content widgets without adding them', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
     $dashboard = new CapellDashboard;
     $items = new ReflectionMethod($dashboard, 'layoutFormState')->invoke($dashboard);
     $byKey = collect($items)->keyBy('key');
 
-    expect($byKey->get(ContentStatusWidget::class)['visible'])->toBeFalse()
+    expect($byKey->get(ContentStatusWidget::class)['visible'])->toBeTrue()
         ->and($byKey->get(RecentlyUpdatedWidget::class)['visible'])->toBeFalse();
 });
