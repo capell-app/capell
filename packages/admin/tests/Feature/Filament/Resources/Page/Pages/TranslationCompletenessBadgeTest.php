@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
-use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -90,19 +89,6 @@ it('counts the summary, label and link text', function (string $key): void {
 
 it('shows no badge or notice on a Welsh tab once every field, meta included, is translated', function (): void {
     expect(welshTabBadge(translationCompletenessPage()))->toBeNull();
-});
-
-it('shows no progress on the Welsh tab when translation progress is switched off', function (): void {
-    $page = translationCompletenessPage(['description' => '']);
-    $settings = AdminSettings::instance();
-    $settings->show_translation_completeness = false;
-    $settings->save();
-
-    expect(welshTabBadge($page))->toBeNull();
-
-    $this->get(EditPage::getUrl(['record' => $page]))
-        ->assertOk()
-        ->assertDontSee('% of the fields in this language are filled in', escape: false);
 });
 
 it('explains the Welsh percentage as a bullet under the tabs', function (): void {

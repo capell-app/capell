@@ -63,9 +63,6 @@ class AdminSettingsSchema implements HasSchema
                 Toggle::make('show_page_list_urls')
                     ->label(__('capell-admin::form.show_page_list_urls'))
                     ->helperText(__('capell-admin::form.show_page_list_urls_helper')),
-                Toggle::make('show_translation_completeness')
-                    ->label(__('capell-admin::form.show_translation_completeness'))
-                    ->helperText(__('capell-admin::form.show_translation_completeness_helper')),
                 Toggle::make('enable_header_navigation_tree')
                     ->label(__('capell-admin::form.enable_header_navigation_tree'))
                     ->helperText(__('capell-admin::form.enable_header_navigation_tree_helper')),
