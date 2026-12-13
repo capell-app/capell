@@ -101,3 +101,28 @@ it('links the human API references to the machine-owned catalogue', function ():
             ->toContain('(extension-surface-catalog.md)');
     }
 });
+
+it('publishes a stability page whose counts and stable surfaces match the catalogue', function (): void {
+    $root = dirname(__DIR__, 2);
+    $surfaces = json_decode((string) file_get_contents($root . '/docs/packages/extension-surface-catalog.json'), true, flags: JSON_THROW_ON_ERROR)['surfaces'];
+    $page = (string) file_get_contents($root . '/docs/packages/stability.md');
+    $count = static fn (string $stability): int => count(array_filter($surfaces, static fn (array $surface): bool => $surface['stability'] === $stability));
+
+    expect($page)->toContain(sprintf(
+        '%d entries: %d stable, %d experimental and %d internal',
+        count($surfaces),
+        $count('stable'),
+        $count('experimental'),
+        $count('internal'),
+    ));
+
+    foreach ($surfaces as $surface) {
+        if ($surface['stability'] !== 'stable') {
+            continue;
+        }
+
+        $name = str_contains($surface['identifier'], '\\') ? substr((string) strrchr($surface['identifier'], '\\'), 1) : $surface['identifier'];
+
+        expect($page)->toContain('`' . $name . '`');
+    }
+});
