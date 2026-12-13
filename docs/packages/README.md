@@ -17,6 +17,7 @@ Use this section if you build or maintain a Capell package.
 | Add anonymous-safe frontend output            | [Frontend extensions](frontend-extensions.md)                                        |
 | Look up exact contracts, tags, and tests      | [Extension point API reference](extension-point-api-reference.md)                    |
 | Browse every extension surface in one list    | [Extension surface catalogue](extension-surface-catalog.md)                          |
+| See which surfaces are stable or experimental | [Extension stability](stability.md)                                                  |
 | Know which Capell versions a package supports | [Extension API versioning](extension-api-versioning.md)                              |
 | Test a package                                | [Testing packages](testing-packages.md)                                              |
 | Debug missing package output                  | [Extension troubleshooting](extension-troubleshooting.md)                            |

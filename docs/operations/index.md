@@ -20,6 +20,7 @@ The operations surface brings the pre-deployment checks together: Site Health re
 | Debug Marketplace connection or installs              | [Debugging Marketplace](debugging-marketplace.md)        |
 | Prepare a host for Marketplace operations             | [Marketplace hosting](marketplace-hosting.md)            |
 | Plan a reversible migration away                      | [Export and exit plan](export-and-exit.md)               |
+| Check which extension APIs are stable                 | [Extension stability](../packages/stability.md)          |
 | Configure nginx/Apache or scale to >1 node            | [Web server configuration](web-server.md)                |
 | Make public and dynamic requests faster               | [Making Capell fast](making-capell-fast.md)              |
 | Size PHP-FPM and read `pm.max_children` warnings      | [Sizing PHP-FPM](php-fpm-sizing.md)                      |
