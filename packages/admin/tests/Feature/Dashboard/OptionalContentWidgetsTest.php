@@ -24,7 +24,7 @@ it('counts and lists only pages within the selected site', function (): void {
     Page::factory()->createOne(['site_id' => $site->id, 'name' => 'Draft here', 'visible_from' => PublishSentinel::draftValue()]);
     Page::factory()->createOne(['site_id' => $otherSite->id, 'name' => 'Other site', 'visible_from' => now()->subDay()]);
     $actor = test()->authenticatedUser();
-    $counts = collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, $site->id, null))->pluck('count', 'key');
+    $counts = collect(BuildDashboardContentTilesAction::run($actor, $site->id))->pluck('count', 'key');
     $data = resolve(BuildRecentlyUpdatedAction::class)->handle($actor, $site->id, null, 5);
     $items = $data->items;
 

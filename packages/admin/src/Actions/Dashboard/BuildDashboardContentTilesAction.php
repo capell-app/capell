@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
-use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
 use Capell\Admin\Data\Dashboard\DashboardContentCountData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
@@ -20,17 +19,18 @@ use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 /**
- * The tiles of the dashboard's content status row: published, drafts and pages in review, then
- * whatever installed features contribute. A tile exists only when its feature is installed and the
+ * The tiles of the dashboard's content status row: published and drafts, then whatever installed
+ * features contribute (for example pages in review or unread messages). A tile exists only when its feature is installed and the
  * actor may see what it counts, and links to the list it counts.
  */
 final class BuildDashboardContentTilesAction
 {
+    // Page counts follow the signed-in person, as the Pages list they link to does, so $actor must be that person.
     use AsFake;
     use AsObject;
 
     /** @return list<DashboardContentCountData> */
-    public function handle(Authenticatable $actor, ?int $siteId, ?string $language): array
+    public function handle(Authenticatable $actor, ?int $siteId): array
     {
         $tiles = [];
 
@@ -51,11 +51,6 @@ final class BuildDashboardContentTilesAction
         if ($viewable) {
             $tiles[] = $this->pageTile('published', (string) __('capell-admin::dashboard.work_first_status_published'), $counts['published'], PublishVisibilityStateEnum::published, $siteId, 10);
             $tiles[] = $this->pageTile('drafts', (string) __('capell-admin::dashboard.content_tile_drafts'), $counts['drafts'], PublishVisibilityStateEnum::draft, $siteId, 20);
-        }
-
-        $review = resolve(DashboardApprovalsDataProvider::class)->build($actor, $siteId, 0, $language);
-        if ($review->available && $review->canReview) {
-            $tiles[] = new DashboardContentCountData('in-review', (string) __('capell-admin::dashboard.content_tile_in_review'), $review->teamReviewCount, $review->teamReviewUrl, 30);
         }
 
         foreach (app()->tagged(DashboardContentCountContributor::TAG) as $contributor) {

@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\BuildDashboardContentTilesAction;
-use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
-use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Data\Dashboard\DashboardContentCountData;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\ThrowingTileContributor;
+use Capell\Admin\Tests\Feature\Dashboard\Fixtures\UnreadMessagesTileContributor;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Models\Blueprint;
@@ -15,7 +15,6 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -23,26 +22,10 @@ use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
-final class UnreadMessagesTileContributor implements DashboardContentCountContributor
-{
-    public function counts(Authenticatable $actor, ?int $siteId): array
-    {
-        return [new DashboardContentCountData('unread-messages', 'Unread messages', 4, 'https://example.org/messages', 40)];
-    }
-}
-
-final class ThrowingTileContributor implements DashboardContentCountContributor
-{
-    public function counts(Authenticatable $actor, ?int $siteId): array
-    {
-        throw new RuntimeException('broken');
-    }
-}
-
 /** @return array<string, DashboardContentCountData> */
 function contentTiles(?int $siteId = null): array
 {
-    return collect(resolve(BuildDashboardContentTilesAction::class)->handle(test()->authenticatedUser(), $siteId, null))->keyBy('key')->all();
+    return collect(BuildDashboardContentTilesAction::run(test()->authenticatedUser(), $siteId))->keyBy('key')->all();
 }
 
 it('counts published and draft pages and links each tile to its filtered page list', function (): void {
@@ -57,8 +40,7 @@ it('counts published and draft pages and links each tile to its filtered page li
     expect($tiles['published']->count)->toBe(1)
         ->and($tiles['drafts']->count)->toBe(2)
         ->and($tiles['drafts']->url)->toContain('publish_status')->toContain('draft')
-        ->and($tiles['published']->url)->toContain('published')
-        ->and($tiles)->not->toHaveKey('in-review');
+        ->and($tiles['published']->url)->toContain('published');
 });
 
 it('leaves system pages out of the count, as the list it links to does', function (): void {
@@ -107,33 +89,15 @@ it('shows a person with a role on one site only that site, with nothing from ano
     $registrar->setPermissionsTeamId(($team === 'a' ? $siteA : $siteB)->id);
     $this->actingAs($actor);
 
-    $all = collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, null, null))->keyBy('key');
-    $other = collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, $siteB->id, null))->keyBy('key');
+    $all = collect(BuildDashboardContentTilesAction::run($actor, null))->keyBy('key');
+    $other = collect(BuildDashboardContentTilesAction::run($actor, $siteB->id))->keyBy('key');
 
-    // Whatever team the request happens to be in, site B's 5 drafts and 4 published pages never count,
-    // whether all sites or site B itself is selected.
-    expect($all->get('drafts')->count ?? 0)->toBeLessThanOrEqual(2)
-        ->and($all->get('published')->count ?? 0)->toBeLessThanOrEqual(1)
+    // Whatever team the request happens to be in, only site A's 2 drafts and 1 published page count: site B's
+    // 5 drafts and 4 published pages never do, and selecting site B shows no page tiles at all.
+    expect($all->get('drafts')?->count)->toBe(2)
+        ->and($all->get('published')?->count)->toBe(1)
         ->and($other)->not->toHaveKey('drafts')->not->toHaveKey('published');
-
-    if ($team === 'a') {
-        expect($all->get('drafts')?->count)->toBe(2)->and($all->get('published')?->count)->toBe(1);
-    }
 })->with('permission team in effect');
-
-it('shows an in-review tile only where a review feature reports it, linking to its queue', function (): void {
-    $this->actingAsAdmin();
-    $this->app->instance(DashboardApprovalsDataProvider::class, new class implements DashboardApprovalsDataProvider
-    {
-        public function build(Authenticatable $actor, ?int $siteId, int $limit, ?string $language = null, array $retainedPageIds = []): DashboardApprovalsData
-        {
-            return new DashboardApprovalsData(true, true, true, 0, 3, 'https://example.org/review', []);
-        }
-    });
-
-    expect(contentTiles()['in-review']->count)->toBe(3)
-        ->and(contentTiles()['in-review']->url)->toBe('https://example.org/review');
-});
 
 it('adds installed features tiles in order and skips a contributor that throws', function (): void {
     $this->actingAsAdmin();

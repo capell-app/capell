@@ -56,7 +56,7 @@ it('evaluates each site with its own permissions and reflects revocation', funct
     $registrar->setPermissionsTeamId($second->id);
 
     test()->actingAs($actor);
-    $drafts = static fn (?int $siteId): int => collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, $siteId, null))->firstWhere('key', 'drafts')->count ?? 0;
+    $drafts = static fn (?int $siteId): int => collect(BuildDashboardContentTilesAction::run($actor, $siteId))->firstWhere('key', 'drafts')->count ?? 0;
     expect($drafts(null))->toBe(1)
         ->and(resolve(CanViewDashboardItemAction::class)->handle($actor, $first->id, null, $firstPage->id))->toBeTrue()
         ->and(resolve(CanViewDashboardItemAction::class)->handle($actor, $second->id, null, $secondPage->id))->toBeFalse()

@@ -4,7 +4,7 @@
     >
         @if ($this->tiles !== [])
             <ul
-                class="grid grid-cols-2 gap-3 md:grid-cols-4"
+                class="grid grid-cols-2 gap-3 md:max-lg:grid-cols-4 2xl:grid-cols-4"
                 data-content-status-tiles
             >
                 @foreach ($this->tiles as $tile)
