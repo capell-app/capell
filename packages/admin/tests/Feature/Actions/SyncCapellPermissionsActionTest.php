@@ -160,6 +160,19 @@ it('seeds install permissions for contributed package resources', function (): v
         ->and(Role::findByName('super_admin')->hasPermissionTo('ViewAny:Role', 'web'))->toBeTrue();
 });
 
+it('gives an existing Administrator role the page URL delete permission on upgrade, once and never to Authors or Editors', function (): void {
+    foreach (['administrator', 'author', 'editor'] as $name) {
+        Role::findOrCreate($name, 'web');
+    }
+
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+
+    expect(Role::findByName('administrator', 'web')->hasPermissionTo('Delete:PageUrl', 'web'))->toBeTrue()
+        ->and(Role::findByName('author', 'web')->hasPermissionTo('Delete:PageUrl', 'web'))->toBeFalse()
+        ->and(Role::findByName('editor', 'web')->hasPermissionTo('Delete:PageUrl', 'web'))->toBeFalse();
+});
+
 it('preserves existing custom role permissions during upgrade sync', function (): void {
     $customPermission = Permission::findOrCreate('custom.client.permission');
     $adminRole = Role::findOrCreate('administrator');

@@ -78,6 +78,8 @@ class GrantCapellDefaultRolePermissionsAction
             ...$rolePermissionMap['administrator'],
             // Site-wide figures are for the people who run the site, not editors.
             self::permission('view', class_basename(PageEnum::DashboardTools->value)),
+            // The Redirects sidebar entry and the redirect policy ask for this one; Authors and Editors do not hold it.
+            ResourceEnum::PageUrl->permission('delete'),
         ];
 
         $pageUrlPermissions = [

@@ -6,6 +6,7 @@ use Capell\Admin\Actions\Users\ApplyRoleTemplateAction;
 use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Sites\Pages\ListSites;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
@@ -158,6 +159,23 @@ it('keeps the Sites screen from Authors and Editors and shows an Administrator o
             ->assertCanSeeTableRecords([$this->site])
             ->assertCanNotSeeTableRecords([$this->other]);
     }, $administrator);
+});
+
+it('shows Redirects in the sidebar to an Administrator but not to an Author or Editor', function (): void {
+    superAdminActor();
+    $author = personWithRole(RolePreset::Author, $this->site);
+    $editor = personWithRole(RolePreset::Editor, $this->site);
+    $administrator = personWithRole(RolePreset::Administrator, $this->site);
+
+    $showsRedirects = function (User $person): bool {
+        $this->actingAs($person);
+
+        return PermissionTeamContext::run($this->site->getKey(), static fn (): bool => RedirectResource::shouldRegisterNavigation(), $person);
+    };
+
+    expect($showsRedirects($administrator))->toBeTrue()
+        ->and($showsRedirects($author))->toBeFalse()
+        ->and($showsRedirects($editor))->toBeFalse();
 });
 
 it('lets someone sign in to the admin with a default role alone', function (): void {
