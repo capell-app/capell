@@ -209,6 +209,10 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->color('primary')
             ->button()
             ->extraAttributes(['class' => 'whitespace-nowrap'])
+            ->requiresConfirmation()
+            ->modalHeading(__('capell-admin::publish_panel.publish_now_heading'))
+            ->modalDescription(__('capell-admin::publish_panel.publish_now_description'))
+            ->modalSubmitActionLabel(__('capell-admin::publish_panel.publish_now'))
             ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && ! $this->viewData()->isLive())
             ->action(function (): void {
                 $this->perform(

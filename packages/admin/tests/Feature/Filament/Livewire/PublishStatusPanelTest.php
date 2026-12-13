@@ -85,6 +85,18 @@ it('publishes immediately via the publishNow action', function (): void {
         ->and($page->fresh()->visible_from?->isFuture())->toBeFalse();
 });
 
+it('asks before publishing now and says what visitors will see', function (): void {
+    // Catches: a one-click publish on the panel that goes live without saying the record becomes visible.
+    test()->actingAsAdmin();
+    $page = Page::factory()->create(['visible_from' => PagePublishSentinel::draftValue()]);
+
+    $action = panelFor($page)->instance()->publishNowAction();
+
+    expect($action->isConfirmationRequired())->toBeTrue()
+        ->and($action->getModalHeading())->toBe(__('capell-admin::publish_panel.publish_now_heading'))
+        ->and($action->getModalDescription())->toBe(__('capell-admin::publish_panel.publish_now_description'));
+});
+
 it('schedules a future publish via the schedulePublish action', function (): void {
     test()->actingAsAdmin();
     $page = Page::factory()->create(['visible_from' => now()->subDay()]);
