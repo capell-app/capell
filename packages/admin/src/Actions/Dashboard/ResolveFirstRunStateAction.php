@@ -30,6 +30,7 @@ use Capell\Core\Support\FirstRun\SitePublicationMilestones;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
+use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -37,6 +38,7 @@ use Illuminate\Foundation\Auth\User;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Symfony\Component\Routing\Exception\RouteNotFoundException;
 
 /**
  * Works out which first-run tasks this install has completed, from the data it
@@ -115,7 +117,7 @@ final class ResolveFirstRunStateAction
             ...$builtIn,
             ...$contributed,
             ...($homeUrl === null ? [] : [$this->task('publish', $siteIsLive, $homeUrl)]),
-            ...$this->viewTask($access, $siteId, $siteIsLive),
+            ...$this->viewTask($access, $siteId, $siteIsLive, $homeUrl !== null),
             ...($site instanceof Site ? $this->restoreTask($site) : []),
         ];
         if (! array_any($tasks, static fn (FirstRunTaskData $task): bool => ! $task->complete && $task->url !== null)) {
@@ -314,14 +316,35 @@ final class ResolveFirstRunStateAction
 
         $tasks = [];
         if (UserResource::canViewAny() && InviteUserAction::hasGrantablePreset($actor)) {
-            $tasks[] = $this->task('team', $actor::query()->whereKeyNot($actor->getKey())->exists(), UserResource::getUrl('index'));
+            $tasks[] = $this->task('team', $this->hasTeammate($actor), $this->usersUrl());
         }
 
-        if (UserListState::tracksTwoFactor($actor)) {
-            $tasks[] = $this->task('two-factor', UserListState::hasTwoFactor($actor), Filament::getCurrentOrDefaultPanel()?->getProfileUrl());
+        $panel = Filament::getCurrentOrDefaultPanel();
+        if ($panel instanceof Panel && $panel->hasMultiFactorAuthentication() && UserListState::tracksTwoFactor($actor)) {
+            $tasks[] = $this->task('two-factor', UserListState::hasTwoFactor($actor), $panel->getProfileUrl());
         }
 
         return $tasks;
+    }
+
+    /** Whether someone else can already open the admin: customers and other accounts in the users table do not count. */
+    private function hasTeammate(Model $actor): bool
+    {
+        $ids = UserListState::adminAccessUserIds($actor);
+
+        return $ids === null
+            ? $actor::query()->whereKeyNot($actor->getKey())->exists()
+            : array_diff_key($ids, [(string) $actor->getKey() => true]) !== [];
+    }
+
+    /** The Users screen, or nothing where this admin does not host one (embedded mode). */
+    private function usersUrl(): ?string
+    {
+        try {
+            return UserResource::getUrl('index');
+        } catch (RouteNotFoundException) {
+            return null;
+        }
     }
 
     /**
@@ -330,15 +353,22 @@ final class ResolveFirstRunStateAction
      *
      * @return list<FirstRunTaskData>
      */
-    private function viewTask(SiteAccess $access, int $siteId, bool $siteIsLive): array
+    private function viewTask(SiteAccess $access, int $siteId, bool $siteIsLive, bool $mayManage): array
     {
+        // Someone who cannot edit the site gets no setup to-dos, so this one is not theirs either.
+        if (! $mayManage) {
+            return [];
+        }
+
         $domain = $access->query(SiteDomain::class)
             ->where('site_id', $siteId)
             ->where('status', true)
-            ->pluck('domain')
-            ->first(fn (mixed $domain): bool => is_string($domain) && ! $this->isLocalHost($domain));
+            ->orderByDesc('default')
+            ->orderBy('id')
+            ->get()
+            ->first(fn (SiteDomain $domain): bool => ! $this->isLocalHost((string) $domain->domain));
 
-        return is_string($domain) ? [$this->task('view', $siteIsLive, 'https://' . $domain)] : [];
+        return $domain instanceof SiteDomain ? [$this->task('view', $siteIsLive, $domain->full_url)] : [];
     }
 
     private function isLocalHost(string $host): bool

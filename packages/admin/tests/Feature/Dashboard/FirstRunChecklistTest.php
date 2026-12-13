@@ -203,6 +203,7 @@ it('ticks Set up your site from guided setup or an imported site spec, and not f
 
 it('gives someone who can neither change the site nor edit its home page no setup to-dos', function (): void {
     [$site] = firstRunSite();
+    SiteDomain::query()->where('site_id', $site->id)->update(['domain' => 'example.org']);
     $reviewer = RealSiteScopedAdminResourceUser::query()->whereKey(test()->createUser()->getKey())->firstOrFail();
     $role = Role::query()->firstOrCreate(['name' => 'reader', 'guard_name' => 'web']);
     $role->givePermissionTo([
@@ -216,13 +217,27 @@ it('gives someone who can neither change the site nor edit its home page no setu
         ->and(FirstRunChecklistFilamentWidget::canView())->toBeFalse();
 });
 
-it('counts a teammate as inviting the team and shows progress as steps are done', function (): void {
+it('counts only someone who can open the admin as the team, and shows progress as steps are done', function (): void {
     $this->actingAsAdmin();
     firstRunSite();
     expect(firstRunTaskStates()['team'])->toBeFalse();
 
-    RealSiteScopedAdminResourceUser::query()->create(['name' => 'Second', 'email' => 'second@example.org', 'password' => 'secret-password']);
+    RealSiteScopedAdminResourceUser::query()->create(['name' => 'Customer', 'email' => 'customer@example.org', 'password' => 'secret-password']);
+    expect(firstRunTaskStates()['team'])->toBeFalse();
+
+    $this->createUserWithRole('super_admin');
 
     expect(firstRunTaskStates()['team'])->toBeTrue();
     Livewire::test(FirstRunChecklistFilamentWidget::class)->assertSeeHtml('aria-valuenow="1"');
+});
+
+it('links the live site by its own address, scheme and port', function (): void {
+    $this->actingAsAdmin();
+    [$site] = firstRunSite();
+    SiteDomain::query()->where('site_id', $site->id)->update(['domain' => 'example.org', 'scheme' => 'http', 'port' => 8080]);
+
+    $view = collect(ResolveFirstRunStateAction::run(auth()->user())->tasks)->firstWhere('key', 'view');
+
+    expect($view?->url)->toBe(SiteDomain::query()->where('site_id', $site->id)->firstOrFail()->full_url)
+        ->and($view?->url)->toContain('example.org');
 });
