@@ -123,14 +123,12 @@ it('opens the owned drafts queue with matching site and language filters', funct
     expect($result->listUrl)->not->toBeNull();
     parse_str((string) parse_url((string) $result->listUrl, PHP_URL_QUERY), $query);
     expect($query['site'])->toBe((string) $site->getKey())
-        ->and(data_get($query, 'tableFilters.owned_drafts.isActive'))->toBe('1')
-        ->and(data_get($query, 'tableFilters.site_id.value'))->toBe((string) $site->getKey())
-        ->and(data_get($query, 'tableFilters.filter.language_id'))->toBe((string) $language->getKey());
+        ->and(data_get($query, 'filters.owned_drafts.isActive'))->toBe('1')
+        ->and(data_get($query, 'filters.site_id.value'))->toBe((string) $site->getKey())
+        ->and(data_get($query, 'filters.filter.language_id'))->toBe((string) $language->getKey());
 
-    Livewire::test(ListPages::class)
-        ->filterTable('owned_drafts')
-        ->filterTable('site_id', $site->getKey())
-        ->set('tableFilters.filter.language_id', $language->getKey())
+    // Opening the link lists exactly the drafts the dashboard counted, and no others.
+    Livewire::withQueryParams($query)->test(ListPages::class)
         ->assertCanSeeTableRecords([$own])
         ->assertCanNotSeeTableRecords([$otherLang, $otherSitePage, $published, $foreign]);
 });
@@ -141,7 +139,7 @@ it('clears the remembered site filter when opening all sites own drafts', functi
     session()->put('capell.current_site_id', $site->id);
     $data = resolve(BuildPersonalDraftsAction::class)->handle($this->authenticatedUser(), null, 5);
     parse_str((string) parse_url((string) $data->listUrl, PHP_URL_QUERY), $query);
-    expect(data_get($query, 'tableFilters.site_id.value'))->toBe('');
+    expect(data_get($query, 'filters.site_id.value'))->toBe('');
 });
 
 it('stops an already mounted personal work provider when its class switch is disabled', function (): void {
