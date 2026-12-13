@@ -3616,16 +3616,16 @@
         },
         {
             "name": "lara-zeus/spatie-translatable",
-            "version": "2.2.2",
+            "version": "2.2.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/lara-zeus/spatie-translatable.git",
-                "reference": "a5740db53ac6340d029924af009155e95c9491a7"
+                "reference": "22d1551eabff8d35ecaa8804b7e51779caf9b01e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/lara-zeus/spatie-translatable/zipball/a5740db53ac6340d029924af009155e95c9491a7",
-                "reference": "a5740db53ac6340d029924af009155e95c9491a7",
+                "url": "https://api.github.com/repos/lara-zeus/spatie-translatable/zipball/22d1551eabff8d35ecaa8804b7e51779caf9b01e",
+                "reference": "22d1551eabff8d35ecaa8804b7e51779caf9b01e",
                 "shasum": ""
             },
             "require": {
@@ -3673,7 +3673,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-27T22:50:21+00:00"
+            "time": "2026-12-07T14:18:10+00:00"
         },
         {
             "name": "laravel/framework",
