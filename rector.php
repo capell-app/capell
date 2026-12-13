@@ -95,10 +95,10 @@ return $configuration
     )
     ->withPaths($analysedPaths)
     ->withAutoloadPaths($analysedPaths)
-    // Four workers by default, the most a lane's heavy reservation covers; CAPELL_RECTOR_WORKERS overrides it.
+    // As many workers as the heavy run holds slots (two outside heavy); CAPELL_RECTOR_WORKERS overrides it.
     ->withParallel(
         timeoutSeconds: 600,
-        maxNumberOfProcess: max(1, (int) (getenv('CAPELL_RECTOR_WORKERS') ?: 4)),
+        maxNumberOfProcess: max(1, (int) (getenv('CAPELL_RECTOR_WORKERS') ?: count((array) (json_decode((string) getenv('HEAVY_SLOT_OWNER'), true)['slots'] ?? [])) ?: 2)),
         jobSize: 8,
     )
     ->withPreparedSets(
