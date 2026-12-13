@@ -22,7 +22,7 @@ final class MarketingStudioWorkQueueFilamentWidget extends Widget implements Cap
 
     protected string $view = 'capell-admin::widgets.marketing-studio.work-queue';
 
-    protected int|string|array $columnSpan = ['default' => null, 'md' => 12, 'lg' => 4, 'xl' => 4];
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
     protected static ?int $sort = 20;
 

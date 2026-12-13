@@ -22,7 +22,7 @@ final class MarketingStudioLaunchReadinessFilamentWidget extends Widget implemen
 
     protected string $view = 'capell-admin::widgets.marketing-studio.launch-readiness';
 
-    protected int|string|array $columnSpan = ['default' => null, 'md' => 12, 'lg' => 6, 'xl' => 6];
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
     protected static ?int $sort = 30;
 

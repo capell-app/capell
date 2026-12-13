@@ -22,7 +22,7 @@ final class MarketingStudioTimelineFilamentWidget extends Widget implements Cape
 
     protected string $view = 'capell-admin::widgets.marketing-studio.timeline';
 
-    protected int|string|array $columnSpan = ['default' => null, 'md' => 12, 'lg' => 6, 'xl' => 6];
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
     protected static ?int $sort = 40;
 

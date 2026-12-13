@@ -22,7 +22,7 @@ final class MarketingStudioAdvancedFilamentWidget extends Widget implements Cape
 
     protected string $view = 'capell-admin::widgets.marketing-studio.advanced';
 
-    protected int|string|array $columnSpan = ['default' => null, 'md' => 12, 'lg' => 12, 'xl' => 12];
+    protected int|string|array $columnSpan = 'full';
 
     protected static ?int $sort = 50;
 
