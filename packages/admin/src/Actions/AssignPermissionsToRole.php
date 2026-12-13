@@ -101,6 +101,14 @@ class AssignPermissionsToRole
         resolve(PermissionRegistrar::class)->forgetCachedPermissions();
     }
 
+    /** @return list<string> */
+    private function shieldList(string $key): array
+    {
+        $values = data_get(Utils::getConfig(), $key);
+
+        return is_array($values) ? array_values(array_filter($values, is_string(...))) : [];
+    }
+
     private function modelKeyName(string $modelClass): string
     {
         if (! is_subclass_of($modelClass, Model::class)) {
@@ -138,6 +146,17 @@ class AssignPermissionsToRole
             $resourceClass = is_string($resource) ? $resource : $resource->value;
 
             $resourcePermissions = array_values(FilamentShield::getResourcePermissions($resourceClass) ?? []);
+
+            if ($resourcePermissions === [] && ! in_array($resourceClass, $this->shieldList('resources.exclude'), true)) {
+                // Shield lists only the resources its panel had registered when it first looked. During
+                // `capell:install` the Roles screen and package resources join the panel only after the admin
+                // package counts as installed, so build their keys from the configured policy methods instead.
+                $resourcePermissions = array_values(array_map(
+                    static fn (array $permission): string => (string) $permission['key'],
+                    FilamentShield::getDefaultPermissionKeys($resourceClass, $this->shieldList('policies.methods')),
+                ));
+            }
+
             $globalResource = ResourceEnum::tryFrom($resourceClass);
             if (in_array($globalResource, [ResourceEnum::Theme, ResourceEnum::Blueprint, ResourceEnum::Language, ResourceEnum::Activity, ResourceEnum::BlockTemplate], true)) {
                 // Explicit policies also need DeleteAny, omitted by Shield's default methods.

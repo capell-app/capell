@@ -10,6 +10,7 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Core\Actions\Permissions\ResolveDeclaredPermissionsAction;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Data\Permissions\PermissionSetData;
@@ -40,8 +41,12 @@ class SyncCapellPermissionsAction
         ))));
 
         AssignPermissionsToRole::run(
+            // The Roles screen is named here because `capell:install` syncs in the process that installs the admin
+            // package: its panel registered before the package counted as installed, so Filament::getResources()
+            // holds none of Capell's resources yet, and without this the super admin could not open Roles.
             resources: array_merge(
                 ResourceEnum::cases(),
+                [RoleResource::class],
                 CapellAdmin::getAdminSurfaceRegistry()->resources(),
                 Filament::getResources(),
             ),
