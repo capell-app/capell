@@ -45,6 +45,8 @@ started() {
 }
 
 refused whole-repo 'heavy run -w 3 core-rector -- composer rector' --
+# The refusal states the workers the suggested heavy run gives it (one per slot), not a stale default.
+grep -qF 'it starts 3 workers' "$scratch/whole-repo.out" || fail "the refusal must say 3 workers for the suggested -w 3: $(cat "$scratch/whole-repo.out")"
 refused whole-repo-dry-run 'heavy run -w 3 core-rector -- composer rector:all:check' -- --dry-run
 refused config-value-is-not-a-path 'composer rector' -- --config rector.php
 refused more-workers 'heavy run -w 6 core-rector' CAPELL_RECTOR_WORKERS=8 --
