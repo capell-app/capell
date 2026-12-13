@@ -31,6 +31,8 @@ return [
     'published_on' => 'Published on',
     'publishing_actions' => 'Publishing actions',
     'publish_now' => 'Publish now',
+    'publish_now_heading' => 'Publish this page?',
+    'publish_now_description' => 'Visitors can see this page at its address straight away. You can unpublish it again later.',
     'reschedule' => 'Reschedule',
     'schedule' => 'Publish on',
     'schedule_unpublish' => 'Schedule unpublish',

@@ -67,7 +67,7 @@ return [
         'preview_page_unavailable' => 'This page is no longer available. Choose an accessible page from the selected site.',
         'preview_empty_site' => 'This site has no accessible pages to preview. Create a page in Pages if permitted, or select another site.',
         'activation_scope' => 'Global changes the default theme for sites without an override. Selected sites changes only the chosen site records.',
-        'apply' => 'Choose where this theme should be used. Applying a theme refreshes affected frontend cache keys.',
+        'apply' => 'Visitors on the sites you choose see the new design from their next visit. Choose where to use this theme below.',
         'marketplace' => 'Use the Marketplace button above to browse and install marketplace themes.',
         'preview' => 'Choose the exact site, page, and preset to preview before applying this theme.',
         'preset' => 'Choose a saved preset, then preview a site/page before applying the theme.',
