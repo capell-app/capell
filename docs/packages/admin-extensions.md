@@ -438,8 +438,9 @@ packages written for earlier releases keep working.
 Choose the case by who uses the screen. A site owner with no developer must be
 able to run their site from Settings: settings, sites, languages, health and
 extensions. Items in the `Developer` case show only to the super admin or someone
-holding the developer role, in their own group, so they never crowd Settings; they hold logs and integration plumbing that only someone
-debugging needs. Any other label does not hide anything: every item still
+with "Show developer tools" switched on, in their own group, so they never crowd
+Settings; they hold logs and integration plumbing that only someone debugging
+needs. Any other label does not hide anything: every item still
 checks its own permission, so a role without a screen's permission never sees
 it.
 
