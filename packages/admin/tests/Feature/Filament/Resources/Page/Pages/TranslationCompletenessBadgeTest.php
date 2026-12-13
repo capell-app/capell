@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -87,8 +88,31 @@ it('counts the summary, label and link text', function (string $key): void {
     expect($badge['label'] ?? '')->toMatch('/^\d+%/');
 })->with(['summary', 'label', 'link_text']);
 
-it('shows a Welsh page as complete once every field, meta included, is translated', function (): void {
-    $badge = welshTabBadge(translationCompletenessPage());
+it('shows no badge or notice on a Welsh tab once every field, meta included, is translated', function (): void {
+    expect(welshTabBadge(translationCompletenessPage()))->toBeNull();
+});
 
-    expect($badge['label'] ?? null)->toBe(__('capell-admin::generic.translation_complete'));
+it('shows no progress on the Welsh tab when translation progress is switched off', function (): void {
+    $page = translationCompletenessPage(['description' => '']);
+    $settings = AdminSettings::instance();
+    $settings->show_translation_completeness = false;
+    $settings->save();
+
+    expect(welshTabBadge($page))->toBeNull();
+
+    $this->get(EditPage::getUrl(['record' => $page]))
+        ->assertOk()
+        ->assertDontSee('% of the fields in this language are filled in', escape: false);
+});
+
+it('explains the Welsh percentage as a bullet under the tabs', function (): void {
+    $page = translationCompletenessPage(['title' => '']);
+    $percent = (int) (welshTabBadge($page)['label'] ?? '0');
+
+    expect($percent)->toBeGreaterThan(0)->toBeLessThan(100);
+
+    $this->get(EditPage::getUrl(['record' => $page]))
+        ->assertOk()
+        ->assertSee('fi-callout', escape: false)
+        ->assertSee('<li>' . e(__('capell-admin::generic.translation_incomplete_meta_title_info', ['percent' => $percent])) . '</li>', escape: false);
 });

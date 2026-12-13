@@ -198,11 +198,10 @@ it("counts a repeater inside each translation in that language's percentage", fu
     $welsh->forceFill(['meta' => [...($welsh->meta ?? []), 'questions' => $welshQuestions]])->save();
 
     $badge = translatedFieldsRepeater(translatedFieldsEditor($page))->getItemBadge('record-' . $welsh->getKey());
-    $label = is_array($badge) ? $badge['label'] : null;
 
     $complete
-        ? expect($label)->toBe(__('capell-admin::generic.translation_complete'))
-        : expect($label)->toMatch('/^\d+%/');
+        ? expect($badge)->toBeNull()
+        : expect(is_array($badge) ? $badge['label'] : null)->toMatch('/^\d+%/');
 })->with([
     'no questions translated' => [[], false],
     'every question translated' => [[['question' => 'Pryd ydych chi ar agor?']], true],

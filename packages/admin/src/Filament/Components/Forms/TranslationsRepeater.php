@@ -11,6 +11,7 @@ use Capell\Admin\Actions\PrepareTranslationRelationshipDataForSaveAction;
 use Capell\Admin\Actions\RestoreDeletedTranslationForLanguageAction;
 use Capell\Admin\Enums\TranslationTabsOrientation;
 use Capell\Admin\Filament\Components\Forms\Editor\ContentBuilder;
+use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Filament\RawState;
 use Capell\Admin\Support\Filament\RecoverableSchemaComponents;
 use Capell\Admin\Support\Loader\LanguageLoader;
@@ -345,6 +346,10 @@ class TranslationsRepeater extends RepeaterTabs
             return null;
         }
 
+        if (! AdminSettings::instance()->show_translation_completeness) {
+            return null;
+        }
+
         $completeness = resolve(CheckTranslationCompletenessAction::class)->calculate($record, $keys);
         $percent = $completeness->percentage;
 
@@ -375,27 +380,26 @@ class TranslationsRepeater extends RepeaterTabs
                 ];
             }
 
-            return [
-                'label' => __('capell-admin::generic.translation_complete'),
-                'color' => 'success',
-                'tooltip' => __('capell-admin::generic.translation_complete_info'),
-            ];
+            // A complete translation needs no badge or notice: the tab stays quiet.
+            return null;
         }
+
+        $emptyInfo = $completeness->missingPaths === ['meta.title']
+            ? __('capell-admin::generic.translation_incomplete_meta_title_info', ['percent' => $percent])
+            : __('capell-admin::generic.translation_incomplete_info', ['percent' => $percent]);
 
         if ($isOutdated) {
             return [
                 'label' => $percent . '% · ' . __('capell-admin::generic.translation_outdated'),
                 'color' => $percent >= 50 ? 'warning' : 'danger',
-                'tooltip' => $this->outdatedTooltip($outdatedFields),
+                'tooltip' => $emptyInfo . ' ' . $this->outdatedTooltip($outdatedFields),
             ];
         }
 
         return [
             'label' => $percent . '%',
             'color' => $percent >= 75 ? 'info' : ($percent >= 50 ? 'warning' : 'danger'),
-            'tooltip' => $completeness->missingPaths === ['meta.title']
-                ? __('capell-admin::generic.translation_incomplete_meta_title_info')
-                : __('capell-admin::generic.translation_incomplete_info'),
+            'tooltip' => $emptyInfo,
         ];
     }
 

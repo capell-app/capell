@@ -34,6 +34,7 @@ final class UpdateAgentSettingsAction
             'show_configurator_path_hints' => 'sometimes|boolean',
             'show_resource_statistics' => 'sometimes|boolean',
             'show_page_list_urls' => 'sometimes|boolean',
+            'show_translation_completeness' => 'sometimes|boolean',
             'enable_header_navigation_tree' => 'sometimes|boolean',
             'my_work_queue_limit' => 'sometimes|integer|min:1|max:100',
             'recently_published_limit' => 'sometimes|integer|min:1|max:100',

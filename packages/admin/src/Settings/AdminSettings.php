@@ -32,6 +32,8 @@ class AdminSettings extends Settings implements SettingsContract, SettingsSchema
 
     public bool $show_page_list_urls = true;
 
+    public bool $show_translation_completeness = true;
+
     public bool $enable_header_navigation_tree = true;
 
     /**

@@ -399,6 +399,8 @@ return [
     'show_resource_statistics_helper' => 'Display resource count and status summaries on supported admin pages.',
     'show_page_list_urls' => 'Show page URLs in the pages list',
     'show_page_list_urls_helper' => "Show each page's public URL under its title in the pages list.",
+    'show_translation_completeness' => 'Show translation progress on language tabs',
+    'show_translation_completeness_helper' => 'Show how much of each language is filled in, and which default-language changes it may be missing.',
     'sidebar_collapsible' => 'Sidebar behaviour',
     'sidebar_collapsible_helper' => 'Choose whether the sidebar can collapse, or stays hidden until you open it.',
     'site' => 'Site',

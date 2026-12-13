@@ -396,8 +396,7 @@ it('names only the default-language fields that changed since the translation wa
         'translations' => [],
     ]);
 
-    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))
-        ->toHaveKey('label', __('capell-admin::generic.translation_complete'));
+    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))->toBeNull();
 
     $englishTranslation->update(['title' => 'Welcome to our shop']);
 
@@ -459,11 +458,7 @@ it('reserves the success badge for a translated and current language row', funct
     expect($welshTranslation->getRawOriginal('updated_at'))
         ->toBeGreaterThan($englishTranslation->getRawOriginal('updated_at'));
 
-    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))->toBe([
-        'label' => __('capell-admin::generic.translation_complete'),
-        'color' => 'success',
-        'tooltip' => __('capell-admin::generic.translation_complete_info'),
-    ])->and($component->resolveItemBadge($englishTranslation, ['title' => null]))->toBeNull();
+    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))->toBeNull()->and($component->resolveItemBadge($englishTranslation, ['title' => null]))->toBeNull();
 });
 
 it('computes item badges from the translation row schema when a relationship select depends on its state', function (): void {
@@ -509,11 +504,7 @@ it('computes item badges from the translation row schema when a relationship sel
 
     expect($welshItem->getRecord())->toBeInstanceOf(Translation::class)
         ->and(GetFlatComponentKeysAction::run($welshItem))->toBe(['title' => true])
-        ->and($component->getItemBadge($welshKey))->toBe([
-            'label' => __('capell-admin::generic.translation_complete'),
-            'color' => 'success',
-            'tooltip' => __('capell-admin::generic.translation_complete_info'),
-        ])
+        ->and($component->getItemBadge($welshKey))->toBeNull()
         ->and($component->getItemBadge('record-' . $englishTranslation->getKey()))->toBeNull();
 });
 
@@ -560,18 +551,21 @@ it('counts a missing nested meta title separately from the page title and explai
         ->and(data_get($keys, 'meta.title'))->toBe($includeMetaTitle ? true : null)
         ->and(CheckTranslationCompletenessAction::run($translation, $keys))->toBe($expectedPercent);
     $badge = $component->getItemBadge($itemKey);
-    expect($badge)->toBeArray();
-    assert(is_array($badge));
     if ($expectedPercent === 100) {
-        $expectedTooltip = __('capell-admin::generic.translation_complete_info');
-    } elseif ($specificNotice) {
-        $expectedTooltip = __('capell-admin::generic.translation_incomplete_meta_title_info');
-    } else {
-        $expectedTooltip = __('capell-admin::generic.translation_incomplete_info');
+        expect($badge)->toBeNull();
+
+        return;
     }
 
-    expect($badge['label'])->toBe($expectedPercent === 100 ? __('capell-admin::generic.translation_complete') : $expectedPercent . '%')
-        ->and($badge['tooltip'])->toBe($expectedTooltip);
+    expect($badge)->toBeArray();
+    assert(is_array($badge));
+    $expectedTooltip = $specificNotice
+        ? __('capell-admin::generic.translation_incomplete_meta_title_info', ['percent' => $expectedPercent])
+        : __('capell-admin::generic.translation_incomplete_info', ['percent' => $expectedPercent]);
+
+    expect($badge['label'])->toBe($expectedPercent . '%')
+        ->and($badge['tooltip'])->toBe($expectedTooltip)
+        ->and($badge['tooltip'])->toContain($expectedPercent . '%');
 })->with([
     'missing authored meta title' => [true, true, 'title', 67, true],
     'meta title not authored in default' => [true, false, 'title', 100, false],

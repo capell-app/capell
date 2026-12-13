@@ -197,24 +197,28 @@
                 <div
                     aria-live="polite"
                     @class([
-                        'text-sm text-gray-600 dark:text-gray-400',
                         'px-6' => $isContained && ! $isCompact,
                         'px-10' => $isContained && $isCompact,
                     ])
                 >
                     @foreach ($items as $itemKey => $item)
                         @php
-                            $statusText = $getTabPresentation($itemKey)['badgeTooltip'];
+                            $status = $getTabPresentation($itemKey);
                         @endphp
 
-                        @if (filled($statusText))
-                            <p
-                                class="mt-2"
+                        @if (filled($status['badgeTooltip']))
+                            <x-filament::callout
+                                :color="$status['badgeColor'] ?? 'gray'"
+                                class="mt-3"
                                 x-show="tab === {{ $loop->iteration }}"
                                 x-cloak
                             >
-                                {{ $statusText }}
-                            </p>
+                                <x-slot name="description">
+                                    <ul class="list-disc ps-4">
+                                        <li>{{ $status['badgeTooltip'] }}</li>
+                                    </ul>
+                                </x-slot>
+                            </x-filament::callout>
                         @endif
                     @endforeach
                 </div>

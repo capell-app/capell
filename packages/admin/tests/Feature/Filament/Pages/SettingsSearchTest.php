@@ -76,6 +76,7 @@ it('keeps rarely changed settings in a collapsed Advanced section at the end of 
         'enable_import_export',
         'show_resource_statistics',
         'show_page_list_urls',
+        'show_translation_completeness',
         'enable_header_navigation_tree',
     ]);
 });
