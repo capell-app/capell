@@ -367,7 +367,7 @@ class TranslationsRepeater extends RepeaterTabs
 
             if ($defaultTranslation instanceof Translation && $this->mirrorsDefault($record, $defaultTranslation, $keys)) {
                 // No visible badge: an untranslated language is the normal starting
-                // state, so the explanation lives in the tab's hover text only.
+                // state, so the explanation shows as the notice under the tabs, with no badge.
                 return [
                     'label' => null,
                     'color' => 'gray',

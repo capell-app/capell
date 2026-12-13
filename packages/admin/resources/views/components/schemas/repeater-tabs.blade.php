@@ -213,8 +213,8 @@
                                 x-show="tab === {{ $loop->iteration }}"
                                 x-cloak
                             >
-                                <x-slot name="description">
-                                    <ul class="list-disc ps-4">
+                                <x-slot name="footer">
+                                    <ul class="list-disc ps-4 text-sm">
                                         <li>{{ $status['badgeTooltip'] }}</li>
                                     </ul>
                                 </x-slot>
