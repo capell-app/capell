@@ -402,7 +402,7 @@ php artisan migrate:status
 php artisan capell:doctor
 ```
 
-`capell:doctor` fails `core.migrations` ("Migrations are up to date") when a migration is pending or a table Capell needs does not exist, and names examples of both.
+`capell:doctor` fails `core.migrations` ("Migrations are up to date") when a migration is pending or a table Capell needs does not exist, and names up to three pending migrations; when none is pending, it lists the required tables that do not exist.
 
 **Run:**
 
@@ -432,13 +432,13 @@ php artisan capell:frontend-optimizer:status --json --probe-storage
 php artisan queue:failed
 ```
 
-The report's `status` is `passed`, `failed` or `unverified`; each check names what is wrong, such as storage that cannot be written to. The command exits non-zero when a check fails. `--probe-storage` writes and removes temporary files to test the storage.
+The report's `status` is `passed`, `failed` or `unverified`; each check names what is wrong, such as storage that cannot be written to. The command exits non-zero unless the status is `passed`. `--probe-storage` writes and removes temporary files to test the storage.
 
 **Fix:**
 
-1. Fix the cause the report names: start the queue worker, make Node, Playwright and Chromium available to it, and make sure generation is not paused for a deployment.
+1. Fix the cause the report names: start the queue worker, make Node, Playwright and Chromium available to it, and end any pause left by a deployment with `php artisan capell:frontend-optimizer:resume-generation --token=<deploy-token>`.
 2. Re-enqueue what is due with `php artisan capell:frontend-optimizer:status --repair`, or generate one artifact in the foreground with `php artisan capell:frontend-optimizer:generate-critical-css --artifact=<id-or-hash>`.
-3. Run `php artisan capell:frontend-optimizer:generate-critical-css --all --verify`. It generates nothing and fails when an artifact is missing, not generated, without a render profile or over the inline size limit.
+3. Run `php artisan capell:frontend-optimizer:generate-critical-css --all --verify`. It generates nothing and fails when an artifact is missing, stale or over the inline size limit, or when no artifact matches.
 4. Only when the artifacts are current, remove the old failed rows with `php artisan queue:forget <id>`.
 
 **You should see:** the status report is `passed`, `--verify` exits zero, and the page source contains a `<style data-critical-css>` block.
