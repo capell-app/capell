@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Frontend\Support\Static;
 
 use Capell\Core\Contracts\PublicRead\PublicArtefactFence;
+use Capell\Core\Support\Filesystem\DirectoryCreator;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Closure;
 use Composer\InstalledVersions;
@@ -146,11 +147,11 @@ final class StaticPageArtifactStore implements PublicArtefactFence
 
     public function ownershipPath(): string
     {
-        File::ensureDirectoryExists($this->root());
+        $this->ensureDirectory($this->root());
         $root = realpath($this->root());
         throw_if($root === false, RuntimeException::class, 'Static artifact root cannot be resolved.');
         $directory = storage_path('framework/capell-static-ownership');
-        File::ensureDirectoryExists($directory, 0700);
+        $this->ensureDirectory($directory, 0700);
         $resolvedDirectory = realpath($directory);
         throw_if($resolvedDirectory === false || str_starts_with($resolvedDirectory . '/', rtrim($root, '/') . '/'), RuntimeException::class, 'Static artifact ownership must be outside the export root.');
 
@@ -212,7 +213,7 @@ final class StaticPageArtifactStore implements PublicArtefactFence
      */
     public function writeManifest(array $manifest): void
     {
-        File::ensureDirectoryExists($this->root());
+        $this->ensureDirectory($this->root());
         $this->writeAtomically($this->manifestPath(), json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
@@ -306,6 +307,15 @@ final class StaticPageArtifactStore implements PublicArtefactFence
         }
     }
 
+    /**
+     * Every process that withdraws or writes an export creates these directories on first use, so two
+     * of them can race to create the same one; the one that loses must not fail the withdrawal.
+     */
+    private function ensureDirectory(string $directory, int $mode = 0755): void
+    {
+        DirectoryCreator::ensure($directory, $mode, 'Static artifact directory cannot be created.');
+    }
+
     private function pathWithinRoot(string $file, bool $createDirectory = true): string
     {
         $relativePath = ltrim($file, '/');
@@ -316,7 +326,7 @@ final class StaticPageArtifactStore implements PublicArtefactFence
             || in_array('..', explode('/', $relativePath), true), InvalidArgumentException::class, 'Static artifact path must stay inside the artifact root.');
 
         $root = $this->root();
-        File::ensureDirectoryExists($root);
+        $this->ensureDirectory($root);
 
         $resolvedRootPath = realpath($root);
         $rootPath = $resolvedRootPath !== false ? $resolvedRootPath : $root;
@@ -324,7 +334,7 @@ final class StaticPageArtifactStore implements PublicArtefactFence
         $directory = dirname($path);
 
         if ($createDirectory) {
-            File::ensureDirectoryExists($directory);
+            $this->ensureDirectory($directory);
         }
 
         $resolvedDirectoryPath = realpath($directory);

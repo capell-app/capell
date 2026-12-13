@@ -124,6 +124,27 @@ it('keeps a CDN purge that throws owed until the reconcile command completes it'
     expect(withdrawalOwedSteps())->toBe([]);
 });
 
+it('withdraws static exports when another process creates the ownership directory at the same moment', function (): void {
+    // Two workers withdrawing at once both find the directory missing; the second one's mkdir then
+    // finds it there. That must not fail the withdrawal and leave the step owed.
+    withdrawalRestrictReads();
+    $domain = SiteDomain::factory()->default()->create();
+    $root = withdrawalExportRoot();
+    $ownership = storage_path('framework/capell-static-ownership');
+    File::ensureDirectoryExists($ownership, 0700);
+    withdrawalFakeCdn(true);
+    File::partialMock()->shouldReceive('isDirectory')->with($ownership)->once()->andReturnFalse();
+    File::shouldReceive('isDirectory')->passthru();
+
+    try {
+        RecordPublicReadEligibilityChangeAction::run('test', $domain->site_id);
+
+        expect(withdrawalOwedSteps())->toBe([]);
+    } finally {
+        File::deleteDirectory($root);
+    }
+});
+
 it('records each step as owed before it runs and clears it once it succeeds', function (): void {
     withdrawalRestrictReads();
     $domain = SiteDomain::factory()->default()->create();
