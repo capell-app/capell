@@ -12,10 +12,12 @@ use Capell\Admin\Filament\Components\Forms\ComponentSelect;
 use Capell\Admin\Filament\Components\Forms\ConfiguratorSelect;
 use Capell\Admin\Filament\Components\Forms\ContentStructureSelect;
 use Capell\Admin\Filament\Components\Forms\IconPicker;
+use Capell\Admin\Filament\Components\Forms\Page\PageEditingModeSelect;
 use Capell\Admin\Filament\Components\Forms\Page\UrlParamsRepeater;
 use Capell\Admin\Filament\Components\Forms\RequiredFields;
 use Capell\Core\Actions\Properties\ResolveEffectiveDefinitionsAction;
 use Capell\Core\Enums\ComponentTypeEnum;
+use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PropertySet;
@@ -25,7 +27,6 @@ use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -218,16 +219,18 @@ class PageBlueprintConfigurator extends DefaultBlueprintConfigurator
                             ->default(true),
                         Checkbox::make('with_next_prev')
                             ->label(__('capell-admin::form.next_prev')),
-                        Toggle::make('layout_editable')
-                            ->label(__('capell-admin::form.layout_editable'))
-                            ->afterStateHydrated(function (Toggle $component, ?Blueprint $record): void {
-                                if ($record instanceof Blueprint && $record->getMeta('layout_editable') === null) {
-                                    $component->state(true);
-                                }
-                            })
-                            ->default(true),
+                        $this->editingModeField(),
                     ]),
             ]);
+    }
+
+    /**
+     * What this page type's form offers (body, layout or both), stored in `meta.editing_mode`.
+     * Call it inside a section whose state path is `meta`.
+     */
+    protected function editingModeField(): PageEditingModeSelect
+    {
+        return PageEditingModeSelect::make(PageEditingMode::META_KEY)->forBlueprint();
     }
 
     private function settingsTab(): Tab
