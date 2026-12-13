@@ -136,7 +136,7 @@ final class RestoreBackupAction
         $running = CaptureBackupApplicationStateAction::run($manifest->connectionName);
 
         throw_if(! $acceptKeyMismatch && $manifest->application->appKeyFingerprint !== null
-            && $manifest->application->appKeyFingerprint !== $running->appKeyFingerprint, RuntimeException::class, (string) __('capell-core::backup.state_key_differs'));
+            && ! in_array($manifest->application->appKeyFingerprint, resolve(CaptureBackupApplicationStateAction::class)->decryptableKeyFingerprints(), true), RuntimeException::class, (string) __('capell-core::backup.state_key_differs'));
 
         return CompareBackupApplicationStateAction::run($manifest->application, $running);
     }

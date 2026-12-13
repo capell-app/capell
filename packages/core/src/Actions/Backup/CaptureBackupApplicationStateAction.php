@@ -29,6 +29,11 @@ final class CaptureBackupApplicationStateAction
         private readonly ConnectionResolverInterface $connections,
     ) {}
 
+    public static function fingerprint(string $key): string
+    {
+        return substr(hash('sha256', $key), 0, 16);
+    }
+
     public function handle(string $connectionName): BackupApplicationStateData
     {
         return new BackupApplicationStateData(
@@ -38,6 +43,19 @@ final class CaptureBackupApplicationStateAction
             migrationHead: $this->migrationHead($connectionName),
             appKeyFingerprint: $this->keyFingerprint(),
         );
+    }
+
+    /**
+     * The fingerprints of every key this application can decrypt with: the current key and any in
+     * APP_PREVIOUS_KEYS, so a snapshot taken before a normal key rotation is not refused.
+     *
+     * @return list<string>
+     */
+    public function decryptableKeyFingerprints(): array
+    {
+        $keys = [$this->config->get('app.key'), ...(array) $this->config->get('app.previous_keys', [])];
+
+        return array_values(array_map(self::fingerprint(...), array_filter($keys, static fn (mixed $key): bool => is_string($key) && $key !== '')));
     }
 
     private function composerLockHash(): ?string
@@ -102,6 +120,6 @@ final class CaptureBackupApplicationStateAction
     {
         $key = $this->config->get('app.key');
 
-        return is_string($key) && $key !== '' ? substr(hash('sha256', $key), 0, 16) : null;
+        return is_string($key) && $key !== '' ? self::fingerprint($key) : null;
     }
 }

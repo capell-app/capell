@@ -47,5 +47,5 @@ it('reports a different lock file and migration head, and ignores the key finger
     );
 
     expect($differences)->toHaveCount(2)
-        ->and(implode("\n", $differences))->toContain('composer.lock')->toContain('2026_02_01_000000_second');
+        ->and(implode("\n", $differences))->toContain('composer.lock')->toContain('2026_02_01_000000_second (batch 2)');
 });

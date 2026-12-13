@@ -600,7 +600,7 @@ it('records the application state in a version 2 manifest without the key itself
 it('lists how the running application differs from the snapshot and still restores', function (): void {
     $manifest = CreateBackupAction::run(databaseOnly: true);
     $lock = base_path('composer.lock');
-    $hadLock = is_file($lock);
+    $originalLock = is_file($lock) ? file_get_contents($lock) : null;
     DB::connection('backup_test')->statement('CREATE TABLE migrations (id INTEGER PRIMARY KEY, migration TEXT, batch INTEGER)');
     DB::connection('backup_test')->table('migrations')->insert(['migration' => '2099_01_01_000000_later', 'batch' => 9]);
 
@@ -609,7 +609,7 @@ it('lists how the running application differs from the snapshot and still restor
 
         $result = RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test');
     } finally {
-        $hadLock || @unlink($lock);
+        $originalLock === null ? @unlink($lock) : file_put_contents($lock, $originalLock);
     }
 
     expect($result->doctorStatus)->toBe('passed')
@@ -629,6 +629,17 @@ it('refuses a snapshot taken with a different app key unless told to accept it',
         ->and($this->doctorProcesses->commands)->toBeEmpty();
 
     $result = RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test', acceptKeyMismatch: true);
+
+    expect($result->doctorStatus)->toBe('passed');
+});
+
+it('accepts a snapshot taken with a key that is now listed as a previous key', function (): void {
+    $oldKey = 'base64:' . base64_encode(str_repeat('a', 32));
+    config(['app.key' => $oldKey]);
+    $manifest = CreateBackupAction::run(databaseOnly: true);
+    config(['app.key' => 'base64:' . base64_encode(str_repeat('b', 32)), 'app.previous_keys' => [$oldKey]]);
+
+    $result = RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test');
 
     expect($result->doctorStatus)->toBe('passed');
 });

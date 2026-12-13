@@ -37,12 +37,18 @@ final class CompareBackupApplicationStateAction
 
         if ($snapshot->migrationHead !== $running->migrationHead) {
             $differences[] = (string) __('capell-core::backup.state_migration_differs', [
-                'snapshot' => $snapshot->migrationHead['name'] ?? '-',
-                'running' => $running->migrationHead['name'] ?? '-',
+                'snapshot' => $this->describeHead($snapshot->migrationHead),
+                'running' => $this->describeHead($running->migrationHead),
             ]);
         }
 
         return $differences;
+    }
+
+    /** @param  array{name: string, batch: int}|null  $head */
+    private function describeHead(?array $head): string
+    {
+        return $head === null ? '-' : sprintf('%s (batch %d)', $head['name'], $head['batch']);
     }
 
     /**
