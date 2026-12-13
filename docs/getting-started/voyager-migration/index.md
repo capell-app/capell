@@ -1,5 +1,7 @@
 # Migrating from Voyager to Capell
 
+Voyager's repository is archived on GitHub and its last release was 1.8.0 in September 2024, so the site you are moving off no longer receives fixes. Plan the move rather than wait for an update.
+
 **Draft — the migration procedure is not yet verified end to end.** Use this
 page set to prepare a disposable rehearsal. Do not use it to operate a live site.
 Chapters gain executable transcripts and screenshots only after that phase has
