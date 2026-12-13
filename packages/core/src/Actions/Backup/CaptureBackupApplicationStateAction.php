@@ -6,6 +6,7 @@ namespace Capell\Core\Actions\Backup;
 
 use Capell\Core\Data\Backup\BackupApplicationStateData;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Models\CapellExtension;
 use Composer\InstalledVersions;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Database\ConnectionResolverInterface;
@@ -85,7 +86,7 @@ final class CaptureBackupApplicationStateAction
     private function enabledExtensions(string $connectionName): array
     {
         try {
-            $rows = $this->connections->connection($connectionName)->table('capell_extensions')
+            $rows = $this->connections->connection($connectionName)->table(new CapellExtension()->getTable())
                 ->where('status', ExtensionStatusEnum::Enabled->value)
                 ->get(['composer_name', 'version']);
         } catch (Throwable) {
@@ -107,12 +108,20 @@ final class CaptureBackupApplicationStateAction
     private function migrationHead(string $connectionName): ?array
     {
         try {
-            $row = $this->connections->connection($connectionName)->table('migrations')->orderByDesc('id')->first(['migration', 'batch']);
+            $row = $this->connections->connection($connectionName)->table($this->migrationsTable())->orderByDesc('id')->first(['migration', 'batch']);
         } catch (Throwable) {
             return null;
         }
 
         return $row === null ? null : ['name' => (string) $row->migration, 'batch' => (int) $row->batch];
+    }
+
+    private function migrationsTable(): string
+    {
+        $migrations = $this->config->get('database.migrations');
+        $table = is_array($migrations) ? ($migrations['table'] ?? 'migrations') : ($migrations ?? 'migrations');
+
+        return is_string($table) && $table !== '' ? $table : 'migrations';
     }
 
     /** Enough of a hash to tell two keys apart, and too little to help anyone recover one. */
