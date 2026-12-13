@@ -343,7 +343,7 @@ it('adds package tasks before Publish your site and ignores keys already in use'
     $state = ResolveFirstRunStateAction::run(auth()->user());
 
     expect(array_map(static fn ($task): string => $task->key, $state->tasks))
-        ->toBe(['site', 'homepage', 'logo', 'address', 'contact-form', 'publish'])
+        ->toBe(['site', 'homepage', 'logo', 'team', 'contact-form', 'publish'])
         ->and($state->tasks[2]->title)->toBe(__('capell-admin::dashboard.first_run_task_logo_title'))
         ->and(ContactFormFirstRunTaskContributor::$lastContext?->siteId)->toBe($site->id)
         ->and(ContactFormFirstRunTaskContributor::$lastContext?->homePageId)->toBe($home->id);
@@ -362,7 +362,7 @@ it('reports a failing task contributor and still shows the checklist', function 
 
     $keys = array_map(static fn ($task): string => $task->key, ResolveFirstRunStateAction::run(auth()->user())->tasks);
 
-    expect($keys)->toBe(['site', 'homepage', 'logo', 'address', 'contact-form', 'publish']);
+    expect($keys)->toBe(['site', 'homepage', 'logo', 'team', 'contact-form', 'publish']);
     Exceptions::assertReported(RuntimeException::class);
 });
 

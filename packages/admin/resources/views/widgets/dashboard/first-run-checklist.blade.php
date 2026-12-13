@@ -9,6 +9,21 @@
             ? __('capell-admin::dashboard.first_run_description_restore', ['done' => $state->completedCount(), 'total' => $state->totalCount()])
             : __('capell-admin::dashboard.first_run_description', ['done' => $state->completedCount(), 'total' => $state->totalCount()])"
     >
+        @php($percent = $state->totalCount() === 0 ? 0 : (int) round(($state->completedCount() / $state->totalCount()) * 100))
+        <div
+            class="mb-4 h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-white/10"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="{{ $state->totalCount() }}"
+            aria-valuenow="{{ $state->completedCount() }}"
+            aria-label="{{ __('capell-admin::dashboard.first_run_progress', ['done' => $state->completedCount(), 'total' => $state->totalCount()]) }}"
+            data-first-run-progress
+        >
+            <div
+                class="h-full rounded-full bg-primary-600 transition-all dark:bg-primary-500"
+                style="width: {{ $percent }}%"
+            ></div>
+        </div>
         <ol class="divide-y divide-gray-200 dark:divide-white/10">
             @foreach ($state->tasks as $task)
                 <li

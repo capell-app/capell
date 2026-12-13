@@ -45,7 +45,7 @@ function firstRunTaskStates(): array
     return collect($state->tasks)->mapWithKeys(fn ($task): array => [$task->key => $task->complete])->all();
 }
 
-it('shows the five first-run tasks with what to do and why on a fresh install', function (): void {
+it('shows the first-run tasks with what to do and why on a fresh install', function (): void {
     $this->actingAsAdmin();
     firstRunSite();
 
@@ -58,10 +58,11 @@ it('shows the five first-run tasks with what to do and why on a fresh install', 
             __('capell-admin::dashboard.first_run_task_site_title'),
             __('capell-admin::dashboard.first_run_task_homepage_title'),
             __('capell-admin::dashboard.first_run_task_logo_title'),
-            __('capell-admin::dashboard.first_run_task_address_title'),
+            __('capell-admin::dashboard.first_run_task_team_title'),
             __('capell-admin::dashboard.first_run_task_publish_title'),
         ])
         ->assertSee(__('capell-admin::dashboard.first_run_task_logo_consequence'))
+        ->assertSeeHtml('data-first-run-progress')
         ->assertSee(__('capell-admin::dashboard.first_run_description', ['done' => 0, 'total' => 5]))
         ->assertSee(__('capell-admin::dashboard.first_run_next', ['task' => __('capell-admin::dashboard.first_run_task_site_title')]));
 
@@ -69,7 +70,7 @@ it('shows the five first-run tasks with what to do and why on a fresh install', 
         'site' => false,
         'homepage' => false,
         'logo' => false,
-        'address' => false,
+        'team' => false,
         'publish' => false,
     ]);
 });
@@ -95,8 +96,9 @@ it('ticks tasks itself as they are done', function (): void {
         'site' => true,
         'homepage' => true,
         'logo' => true,
-        'address' => true,
+        'team' => false,
         'publish' => false,
+        'view' => false,
     ]);
 });
 
@@ -109,12 +111,13 @@ it('does not count an import or console save of the homepage as done', function 
     expect(firstRunTaskStates()['homepage'])->toBeFalse();
 });
 
-it('does not count the starter homepage or a local address as done', function (): void {
+it('does not count the starter homepage or a local address as a live site to view', function (): void {
     $this->actingAsAdmin();
     [$site] = firstRunSite();
     SiteDomain::query()->where('site_id', $site->id)->update(['domain' => 'shop.test']);
 
-    expect(firstRunTaskStates())->toMatchArray(['homepage' => false, 'address' => false]);
+    expect(firstRunTaskStates())->toMatchArray(['homepage' => false])
+        ->not->toHaveKey('view');
 });
 
 it('leaves first-run state once the homepage is public', function (): void {
@@ -211,4 +214,15 @@ it('gives someone who can neither change the site nor edit its home page no setu
 
     expect(ResolveFirstRunStateAction::run($reviewer)->isFirstRun)->toBeFalse()
         ->and(FirstRunChecklistFilamentWidget::canView())->toBeFalse();
+});
+
+it('counts a teammate as inviting the team and shows progress as steps are done', function (): void {
+    $this->actingAsAdmin();
+    firstRunSite();
+    expect(firstRunTaskStates()['team'])->toBeFalse();
+
+    RealSiteScopedAdminResourceUser::query()->create(['name' => 'Second', 'email' => 'second@example.org', 'password' => 'secret-password']);
+
+    expect(firstRunTaskStates()['team'])->toBeTrue();
+    Livewire::test(FirstRunChecklistFilamentWidget::class)->assertSeeHtml('aria-valuenow="1"');
 });

@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
+use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Data\Dashboard\FirstRunStateData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskContextData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
+use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Dashboard\FirstRunTaskRegistry;
 use Capell\Admin\Support\EventSourcing\EventSourcedRestoreAccess;
+use Capell\Admin\Support\Users\UserListState;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupTryItStateAction;
@@ -26,9 +29,11 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\FirstRun\SitePublicationMilestones;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
+use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Foundation\Auth\User;
 use InvalidArgumentException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -60,7 +65,7 @@ final class ResolveFirstRunStateAction
     use AsObject;
 
     /** @var list<string> */
-    private const array BUILT_IN_KEYS = ['site', 'homepage', 'logo', 'address'];
+    private const array BUILT_IN_KEYS = ['site', 'homepage', 'logo', 'team', 'two-factor'];
 
     /** @var array<int, bool> */
     private array $restoredBySite = [];
@@ -94,7 +99,7 @@ final class ResolveFirstRunStateAction
                 ->where('model_id', $siteId)
                 ->where('collection_name', MediaCollectionEnum::Logo->value)
                 ->exists(), $siteUrl),
-            $this->task('address', $this->hasPublicAddress($access, $siteId), $siteUrl),
+            ...$this->teamTasks($actor),
         ];
         // Someone who cannot change the site or edit its home page, a reviewer for example,
         // gets no setup to-dos: a list of jobs they cannot do only hides the work they can.
@@ -102,7 +107,7 @@ final class ResolveFirstRunStateAction
 
         $contributed = resolve(FirstRunTaskRegistry::class)->contributedTasks(
             new FirstRunTaskContextData($actor, $siteId, (int) $home->getKey()),
-            [...self::BUILT_IN_KEYS, 'publish', 'restore'],
+            [...self::BUILT_IN_KEYS, 'publish', 'view', 'restore'],
         );
 
         $siteIsLive = in_array($siteId, $liveSiteIds, true) || resolve(SitePublicationMilestones::class)->hasPublished($siteId);
@@ -110,6 +115,7 @@ final class ResolveFirstRunStateAction
             ...$builtIn,
             ...$contributed,
             ...($homeUrl === null ? [] : [$this->task('publish', $siteIsLive, $homeUrl)]),
+            ...$this->viewTask($access, $siteId, $siteIsLive),
             ...($site instanceof Site ? $this->restoreTask($site) : []),
         ];
         if (! array_any($tasks, static fn (FirstRunTaskData $task): bool => ! $task->complete && $task->url !== null)) {
@@ -245,10 +251,20 @@ final class ResolveFirstRunStateAction
                 (string) __('capell-admin::dashboard.first_run_task_logo_consequence'),
                 (string) __('capell-admin::dashboard.first_run_task_logo_action'),
             ],
-            'address' => [
-                (string) __('capell-admin::dashboard.first_run_task_address_title'),
-                (string) __('capell-admin::dashboard.first_run_task_address_consequence'),
-                (string) __('capell-admin::dashboard.first_run_task_address_action'),
+            'team' => [
+                (string) __('capell-admin::dashboard.first_run_task_team_title'),
+                (string) __('capell-admin::dashboard.first_run_task_team_consequence'),
+                (string) __('capell-admin::dashboard.first_run_task_team_action'),
+            ],
+            'two-factor' => [
+                (string) __('capell-admin::dashboard.first_run_task_two_factor_title'),
+                (string) __('capell-admin::dashboard.first_run_task_two_factor_consequence'),
+                (string) __('capell-admin::dashboard.first_run_task_two_factor_action'),
+            ],
+            'view' => [
+                (string) __('capell-admin::dashboard.first_run_task_view_title'),
+                (string) __('capell-admin::dashboard.first_run_task_view_consequence'),
+                (string) __('capell-admin::dashboard.first_run_task_view_action'),
             ],
             'publish' => [
                 (string) __('capell-admin::dashboard.first_run_task_publish_title'),
@@ -284,13 +300,45 @@ final class ResolveFirstRunStateAction
             ->exists();
     }
 
-    private function hasPublicAddress(SiteAccess $access, int $siteId): bool
+    /**
+     * Invite your team and turn on two-factor. Each needs the person to be able to do it, so a
+     * reviewer without those rights sees neither, and two-factor only counts where the install records it.
+     *
+     * @return list<FirstRunTaskData>
+     */
+    private function teamTasks(Authenticatable $actor): array
     {
-        return $access->query(SiteDomain::class)
+        if (! $actor instanceof Model || ! $actor instanceof User) {
+            return [];
+        }
+
+        $tasks = [];
+        if (UserResource::canViewAny() && InviteUserAction::hasGrantablePreset($actor)) {
+            $tasks[] = $this->task('team', $actor::query()->whereKeyNot($actor->getKey())->exists(), UserResource::getUrl('index'));
+        }
+
+        if (UserListState::tracksTwoFactor($actor)) {
+            $tasks[] = $this->task('two-factor', UserListState::hasTwoFactor($actor), Filament::getCurrentOrDefaultPanel()?->getProfileUrl());
+        }
+
+        return $tasks;
+    }
+
+    /**
+     * Looking at the live site, offered once the site has a public address. It ticks with go-live,
+     * because the checklist leaves with it; until then it is the link to see the result.
+     *
+     * @return list<FirstRunTaskData>
+     */
+    private function viewTask(SiteAccess $access, int $siteId, bool $siteIsLive): array
+    {
+        $domain = $access->query(SiteDomain::class)
             ->where('site_id', $siteId)
             ->where('status', true)
             ->pluck('domain')
-            ->contains(fn (mixed $domain): bool => is_string($domain) && ! $this->isLocalHost($domain));
+            ->first(fn (mixed $domain): bool => is_string($domain) && ! $this->isLocalHost($domain));
+
+        return is_string($domain) ? [$this->task('view', $siteIsLive, 'https://' . $domain)] : [];
     }
 
     private function isLocalHost(string $host): bool
