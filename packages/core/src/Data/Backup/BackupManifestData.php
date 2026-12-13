@@ -23,6 +23,7 @@ final class BackupManifestData extends Data
         public BackupArtifactData $database,
         public array $media,
         public ?BackupManifestSignatureData $signature = null,
+        public ?BackupApplicationStateData $application = null,
     ) {}
 
     /**
@@ -36,7 +37,9 @@ final class BackupManifestData extends Data
             }
         }
 
-        throw_if(($manifest['format_version'] ?? null) !== 1, UnexpectedValueException::class, 'Backup manifest format version is unsupported.');
+        $formatVersion = $manifest['format_version'] ?? null;
+
+        throw_if(! in_array($formatVersion, [1, 2], true), UnexpectedValueException::class, 'Backup manifest format version is unsupported.');
 
         throw_if(! is_array($manifest['database'] ?? null) || ! is_array($manifest['media'] ?? null) || ! array_is_list($manifest['media']), UnexpectedValueException::class, 'Backup manifest artifacts are invalid.');
 
@@ -77,8 +80,16 @@ final class BackupManifestData extends Data
             $signature = new BackupManifestSignatureData($metadata['algorithm'], $metadata['keyId'], $metadata['value']);
         }
 
+        $application = null;
+
+        if ($formatVersion === 2) {
+            throw_unless(is_array($manifest['application'] ?? null), UnexpectedValueException::class, 'Backup manifest application state is invalid.');
+
+            $application = BackupApplicationStateData::fromManifestArray($manifest['application']);
+        }
+
         return new self(
-            formatVersion: 1,
+            formatVersion: $formatVersion,
             snapshotId: $manifest['snapshot_id'],
             createdAt: $manifest['created_at'],
             databaseDriver: $manifest['database_driver'],
@@ -86,6 +97,7 @@ final class BackupManifestData extends Data
             database: $database,
             media: $media,
             signature: $signature,
+            application: $application,
         );
     }
 
@@ -99,6 +111,7 @@ final class BackupManifestData extends Data
      *     database: array{kind: string, path: string, bytes: int, sha256: string, source_disk: string|null, source_path: string|null},
      *     media: list<array{kind: string, path: string, bytes: int, sha256: string, source_disk: string|null, source_path: string|null}>,
      *     media_file_count: int,
+     *     application?: array{composer_lock_sha256: string|null, capell_packages: array<string, string>, extensions: array<string, string>, migration_head: array{name: string, batch: int}|null, app_key_fingerprint: string|null},
      *     signature?: array{algorithm: string, keyId: string, value: string},
      *     media_bytes: int
      * }
@@ -118,6 +131,7 @@ final class BackupManifestData extends Data
                 $this->media,
             ),
             'media_file_count' => count($this->media),
+            ...($this->application instanceof BackupApplicationStateData ? ['application' => $this->application->toArray()] : []),
             ...($this->signature instanceof BackupManifestSignatureData ? ['signature' => [
                 'algorithm' => $this->signature->algorithm,
                 'keyId' => $this->signature->keyId,

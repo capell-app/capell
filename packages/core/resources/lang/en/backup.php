@@ -19,5 +19,11 @@ return [
     'restore_retained_media' => 'Scratch media',
     'restore_retained_media_value' => ':restored of :expected files written to disk ":disk", prefix ":prefix"',
     'restore_retry' => 'Inspect the scratch targets, then remove them manually. Retry with a new scratch database name and an empty media prefix; the restore refuses a non-empty prefix.',
+    'state_key_differs' => 'This snapshot was taken with a different APP_KEY, so its encrypted columns would be unreadable here. Restore with the original key, or pass --accept-key-mismatch to restore anyway.',
+    'state_differs_heading' => 'The running application differs from the one this snapshot was taken on:',
+    'state_lock_differs' => 'composer.lock is not the one the snapshot was taken with.',
+    'state_package_differs' => 'Capell package :change',
+    'state_extension_differs' => 'Enabled extension :change',
+    'state_migration_differs' => 'Last migration: the snapshot ran :snapshot, this application has :running.',
     'temporary_release_failed' => 'Unable to release a backup temporary file.',
 ];

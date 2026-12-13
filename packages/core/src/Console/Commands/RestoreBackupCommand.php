@@ -18,7 +18,8 @@ final class RestoreBackupCommand extends Command
         {snapshot : Manifest-backed snapshot identifier}
         {scratch-database : New scratch database name}
         {--media-disk= : Non-live disk for restored media}
-        {--media-prefix= : Empty non-live prefix for restored media}';
+        {--media-prefix= : Empty non-live prefix for restored media}
+        {--accept-key-mismatch : Restore although the snapshot was taken with a different APP_KEY}';
 
     protected $description = 'Restore a Capell snapshot into isolated scratch targets and run doctor verification.';
 
@@ -30,6 +31,7 @@ final class RestoreBackupCommand extends Command
                 scratchDatabase: (string) $this->argument('scratch-database'),
                 mediaDisk: is_string($this->option('media-disk')) ? $this->option('media-disk') : null,
                 mediaPrefix: is_string($this->option('media-prefix')) ? $this->option('media-prefix') : null,
+                acceptKeyMismatch: (bool) $this->option('accept-key-mismatch'),
             );
         } catch (ScratchRestoreFailedException $exception) {
             $this->reportScratchFailure($exception);
@@ -44,6 +46,11 @@ final class RestoreBackupCommand extends Command
         $this->components->info('Scratch restore verified: ' . $result->snapshotId);
         $this->components->twoColumnDetail('Scratch database', $result->database);
         $this->components->twoColumnDetail('Media files', number_format($result->mediaFiles));
+
+        if ($result->applicationDifferences !== []) {
+            $this->components->warn((string) __('capell-core::backup.state_differs_heading'));
+            $this->components->bulletList($result->applicationDifferences);
+        }
 
         return CommandAlias::SUCCESS;
     }

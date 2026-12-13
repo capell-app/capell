@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Backup;
 
+use Capell\Core\Data\Backup\BackupApplicationStateData;
 use Capell\Core\Data\Backup\BackupArtifactData;
 use Capell\Core\Data\Backup\BackupManifestData;
 use Capell\Core\Data\Backup\BackupRestoreResultData;
@@ -29,7 +30,7 @@ use RuntimeException;
 use Throwable;
 
 /**
- * @method static BackupRestoreResultData run(string $snapshotId, string $scratchDatabase, ?string $mediaDisk = null, ?string $mediaPrefix = null)
+ * @method static BackupRestoreResultData run(string $snapshotId, string $scratchDatabase, ?string $mediaDisk = null, ?string $mediaPrefix = null, bool $acceptKeyMismatch = false)
  */
 final class RestoreBackupAction
 {
@@ -71,12 +72,14 @@ final class RestoreBackupAction
         string $scratchDatabase,
         ?string $mediaDisk = null,
         ?string $mediaPrefix = null,
+        bool $acceptKeyMismatch = false,
     ): BackupRestoreResultData {
         $this->store->assertAvailable();
         $manifest = BackupManifestData::fromManifestArray($this->store->manifest($snapshotId));
 
         throw_if($manifest->snapshotId !== $snapshotId, RuntimeException::class, 'Backup manifest identity does not match the requested snapshot.');
 
+        $applicationDifferences = $this->applicationDifferences($manifest, $acceptKeyMismatch);
         $this->assertScratchDatabase($manifest, $scratchDatabase);
         $this->assertMediaTarget($manifest, $mediaDisk, $mediaPrefix);
         $this->assertArtifacts($manifest);
@@ -111,10 +114,31 @@ final class RestoreBackupAction
 
             $doctorStatus = $this->runDoctor($manifest, $snapshotId, $restoredDatabase, $mediaDisk, $mediaPrefix, $mediaFiles);
 
-            return new BackupRestoreResultData($snapshotId, $restoredDatabase, $mediaFiles, $doctorStatus);
+            return new BackupRestoreResultData($snapshotId, $restoredDatabase, $mediaFiles, $doctorStatus, $applicationDifferences);
         } finally {
             $temporaryFiles->cleanup();
         }
+    }
+
+    /**
+     * Compares the snapshot's recorded application state with the running one before anything is written.
+     * A different APP_KEY is refused: the snapshot's encrypted columns would be unreadable. Other
+     * differences are returned for the operator to read. A version 1 snapshot records none and restores as before.
+     *
+     * @return list<string>
+     */
+    private function applicationDifferences(BackupManifestData $manifest, bool $acceptKeyMismatch): array
+    {
+        if (! $manifest->application instanceof BackupApplicationStateData) {
+            return [];
+        }
+
+        $running = CaptureBackupApplicationStateAction::run($manifest->connectionName);
+
+        throw_if(! $acceptKeyMismatch && $manifest->application->appKeyFingerprint !== null
+            && ! in_array($manifest->application->appKeyFingerprint, resolve(CaptureBackupApplicationStateAction::class)->decryptableKeyFingerprints(), true), RuntimeException::class, (string) __('capell-core::backup.state_key_differs'));
+
+        return CompareBackupApplicationStateAction::run($manifest->application, $running);
     }
 
     private function assertScratchDatabase(BackupManifestData $manifest, string $scratchDatabase): void

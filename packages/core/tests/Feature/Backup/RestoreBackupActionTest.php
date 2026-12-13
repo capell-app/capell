@@ -16,6 +16,7 @@ use Capell\Core\Tests\Support\BackupSigningTestKeys;
 use Capell\Core\Tests\Support\Stubs\RecordingBackupFilesystem;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\UnableToCreateDirectory;
 
@@ -578,6 +579,84 @@ it('prints the failed check, the retained scratch targets and a safe retry on th
         ->and($output)->toContain('Migrations', 'database.migrations', 'Run php artisan migrate against the scratch database', 'capell_restore_cmd');
 
     expect(glob($this->scratchDirectory . '/capell_restore_cmd.sqlite'))->toHaveCount(1);
+});
+
+it('records the application state in a version 2 manifest without the key itself', function (): void {
+    config(['app.key' => 'base64:' . base64_encode(str_repeat('k', 32))]);
+    DB::connection('backup_test')->statement('CREATE TABLE migrations (id INTEGER PRIMARY KEY, migration TEXT, batch INTEGER)');
+    DB::connection('backup_test')->table('migrations')->insert([['migration' => '2026_01_01_000000_first', 'batch' => 1], ['migration' => '2026_02_01_000000_second', 'batch' => 2]]);
+
+    $manifest = CreateBackupAction::run(databaseOnly: true);
+    $stored = Storage::disk('backups')->get('capell-backups/' . $manifest->snapshotId . '/manifest.json');
+    $application = json_decode((string) $stored, true, flags: JSON_THROW_ON_ERROR)['application'];
+
+    expect($manifest->formatVersion)->toBe(2)
+        ->and($application['migration_head'])->toBe(['name' => '2026_02_01_000000_second', 'batch' => 2])
+        ->and($application['app_key_fingerprint'])->toBe(substr(hash('sha256', (string) config('app.key')), 0, 16))
+        ->and($application)->toHaveKeys(['composer_lock_sha256', 'capell_packages', 'extensions'])
+        ->and($stored)->not->toContain(base64_encode(str_repeat('k', 32)));
+});
+
+it('lists how the running application differs from the snapshot and still restores', function (): void {
+    $manifest = CreateBackupAction::run(databaseOnly: true);
+    $lock = base_path('composer.lock');
+    $originalLock = is_file($lock) ? file_get_contents($lock) : null;
+    DB::connection('backup_test')->statement('CREATE TABLE migrations (id INTEGER PRIMARY KEY, migration TEXT, batch INTEGER)');
+    DB::connection('backup_test')->table('migrations')->insert(['migration' => '2099_01_01_000000_later', 'batch' => 9]);
+
+    try {
+        file_put_contents($lock, '{"packages": []}');
+
+        $result = RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test');
+    } finally {
+        $originalLock === null ? @unlink($lock) : file_put_contents($lock, $originalLock);
+    }
+
+    expect($result->doctorStatus)->toBe('passed')
+        ->and(implode("\n", $result->applicationDifferences))
+        ->toContain('composer.lock')
+        ->toContain('2099_01_01_000000_later');
+});
+
+it('refuses a snapshot taken with a different app key unless told to accept it', function (): void {
+    config(['app.key' => 'base64:' . base64_encode(str_repeat('a', 32))]);
+    $manifest = CreateBackupAction::run(databaseOnly: true);
+    config(['app.key' => 'base64:' . base64_encode(str_repeat('b', 32))]);
+
+    expect(fn () => RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test'))
+        ->toThrow(RuntimeException::class, __('capell-core::backup.state_key_differs'))
+        ->and(is_dir($this->scratchDirectory))->toBeFalse()
+        ->and($this->doctorProcesses->commands)->toBeEmpty();
+
+    $result = RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test', acceptKeyMismatch: true);
+
+    expect($result->doctorStatus)->toBe('passed');
+});
+
+it('accepts a snapshot taken with a key that is now listed as a previous key', function (): void {
+    $oldKey = 'base64:' . base64_encode(str_repeat('a', 32));
+    config(['app.key' => $oldKey]);
+    $manifest = CreateBackupAction::run(databaseOnly: true);
+    config(['app.key' => 'base64:' . base64_encode(str_repeat('b', 32)), 'app.previous_keys' => [$oldKey]]);
+
+    $result = RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test');
+
+    expect($result->doctorStatus)->toBe('passed');
+});
+
+it('restores a version 1 snapshot that records no application state as before', function (): void {
+    $manifest = CreateBackupAction::run(databaseOnly: true);
+    $path = 'capell-backups/' . $manifest->snapshotId . '/manifest.json';
+    $payload = Storage::disk('backups')->json($path);
+    unset($payload['application'], $payload['signature']);
+    $payload['format_version'] = 1;
+    Storage::disk('backups')->put($path, json_encode(SignBackupManifestAction::run($payload), JSON_THROW_ON_ERROR));
+    config(['app.key' => 'base64:' . base64_encode(str_repeat('z', 32))]);
+
+    $result = RestoreBackupAction::run($manifest->snapshotId, 'capell_restore_test');
+
+    expect($result->doctorStatus)->toBe('passed')
+        ->and($result->applicationDifferences)->toBe([]);
 });
 
 /** The underlying error of a scratch restore that failed after the database was restored. */
