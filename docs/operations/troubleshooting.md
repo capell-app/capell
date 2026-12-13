@@ -15,11 +15,13 @@ Deeper runbooks:
 
 Start with the symptom you can see:
 
-| Symptom                                      | Start here                                          |
-| -------------------------------------------- | --------------------------------------------------- |
-| An install or other job remains queued       | [Queue worker](#queue-worker)                       |
-| Scheduled work never runs                    | [Scheduler](#scheduler)                             |
-| You need the useful error rather than the UI | [Installation logs](#installation-logs)             |
+| Symptom                                       | Start here                                          |
+| --------------------------------------------- | --------------------------------------------------- |
+| An install or other job remains queued        | [Queue worker](#queue-worker)                       |
+| Scheduled work never runs                     | [Scheduler](#scheduler)                             |
+| You need the useful error rather than the UI  | [Installation logs](#installation-logs)             |
+| A page or screen fails with "table not found" | [Missing migrations](#missing-migrations)           |
+| Pages lack their inline critical CSS          | [Failed critical CSS job](#failed-critical-css-job) |
 
 ## Install and hosting
 
@@ -386,6 +388,60 @@ limit 5;
 **Fix:** Connect the account if no instance exists. Set `CAPELL_MARKETPLACE_WEBHOOK_URL` when `APP_URL` is local, private, or not the URL Capell App should call. Confirm the server can reach the configured Marketplace API.
 
 **You should see:** `last_heartbeat_at` updates and a new `marketplace_update_advisory_snapshots` row appears.
+
+<a id="missing-migrations"></a>
+
+### A page or package screen fails with "table not found", or Doctor reports pending migrations
+
+**Why:** The code on the server is newer than its database. A new Capell or package version brought migrations that have not run, or the Capell migrations were never published to this application.
+
+**Check:**
+
+```bash
+php artisan migrate:status
+php artisan capell:doctor
+```
+
+`capell:doctor` fails `core.migrations` ("Migrations are up to date") when a migration is pending or a table Capell needs does not exist, and names examples of both.
+
+**Run:**
+
+```bash
+php artisan capell:upgrade --dry-run
+php artisan capell:upgrade --force
+```
+
+`capell:upgrade` publishes and runs migrations and then runs the pending upgrade steps, so it also covers what plain `migrate` does. If Doctor says tables are missing although no migration is pending, the migrations were never published: run `php artisan capell:install` once, as its message says.
+
+**You should see:** `capell:doctor` passes `core.migrations`, `migrate:status` lists no pending migration, and the failing page loads.
+
+**Prevent it:** keep `capell:upgrade --force --no-interaction` in the deploy sequence before caches are refreshed, as in [Deploys and cache refresh](deploy-and-cache-refresh.md).
+
+<a id="failed-critical-css-job"></a>
+
+### Pages lack their inline critical CSS, or critical CSS jobs sit in the failed jobs list
+
+**Why:** This applies only when the optional Frontend Optimiser package is installed. It generates each page's above-the-fold CSS in a queued job that needs a running queue worker, Node, Playwright and Chromium. A failed job leaves the page on its ordinary stylesheet until the CSS is generated.
+
+**Check:**
+
+<!-- capell-docs-commands: optional-package -->
+
+```bash
+php artisan capell:frontend-optimizer:status --json --probe-storage
+php artisan queue:failed
+```
+
+The report's `status` is `passed`, `failed` or `unverified`; each check names what is wrong, such as storage that cannot be written to. The command exits non-zero when a check fails. `--probe-storage` writes and removes temporary files to test the storage.
+
+**Fix:**
+
+1. Fix the cause the report names: start the queue worker, make Node, Playwright and Chromium available to it, and make sure generation is not paused for a deployment.
+2. Re-enqueue what is due with `php artisan capell:frontend-optimizer:status --repair`, or generate one artifact in the foreground with `php artisan capell:frontend-optimizer:generate-critical-css --artifact=<id-or-hash>`.
+3. Run `php artisan capell:frontend-optimizer:generate-critical-css --all --verify`. It generates nothing and fails when an artifact is missing, not generated, without a render profile or over the inline size limit.
+4. Only when the artifacts are current, remove the old failed rows with `php artisan queue:forget <id>`.
+
+**You should see:** the status report is `passed`, `--verify` exits zero, and the page source contains a `<style data-critical-css>` block.
 
 ## Runtime and data errors
 
