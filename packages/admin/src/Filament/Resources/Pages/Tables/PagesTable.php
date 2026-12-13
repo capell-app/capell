@@ -351,6 +351,12 @@ class PagesTable implements TableConfigurator
         ];
     }
 
+    /** Language choices stay hidden until a site has a second language, so a link cannot ask this list for one. */
+    public static function hasOneLanguagePerSite(): bool
+    {
+        return ! SiteAccess::current()->query(Site::class)->has('languages', '>', 1)->exists();
+    }
+
     /** An account with no assigned site sees no records at all; say why instead of offering to create the first one. */
     protected static function hasNoAssignedSite(): bool
     {
@@ -819,12 +825,6 @@ class PagesTable implements TableConfigurator
     protected static function hasOneSite(): bool
     {
         return SiteLoader::getTotalSites() <= 1;
-    }
-
-    /** Language choices stay hidden until a site has a second language. */
-    protected static function hasOneLanguagePerSite(): bool
-    {
-        return ! SiteAccess::current()->query(Site::class)->has('languages', '>', 1)->exists();
     }
 
     protected static function shouldHideSiteColumn(HasTable $livewire): bool
