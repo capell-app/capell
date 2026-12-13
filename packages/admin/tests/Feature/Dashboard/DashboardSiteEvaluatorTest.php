@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Actions\Dashboard\BuildContentStatusAction;
+use Capell\Admin\Actions\Dashboard\BuildDashboardContentTilesAction;
 use Capell\Admin\Actions\Dashboard\CanViewDashboardItemAction;
 use Capell\Admin\Actions\Dashboard\ConstrainDashboardPageLanguageAction;
 use Capell\Admin\Contracts\Dashboard\DashboardPageLanguageMatcher;
@@ -55,15 +55,16 @@ it('evaluates each site with its own permissions and reflects revocation', funct
     Page::factory()->createOne(['site_id' => $foreign->id, 'visible_from' => PublishSentinel::draftValue()]);
     $registrar->setPermissionsTeamId($second->id);
 
-    $counts = resolve(BuildContentStatusAction::class);
-    expect($counts->handle($actor, null, null)['draft'])->toBe(1)
+    test()->actingAs($actor);
+    $drafts = static fn (?int $siteId): int => collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, $siteId, null))->firstWhere('key', 'drafts')->count ?? 0;
+    expect($drafts(null))->toBe(1)
         ->and(resolve(CanViewDashboardItemAction::class)->handle($actor, $first->id, null, $firstPage->id))->toBeTrue()
         ->and(resolve(CanViewDashboardItemAction::class)->handle($actor, $second->id, null, $secondPage->id))->toBeFalse()
-        ->and($counts->handle($actor, $foreign->id, null)['draft'])->toBe(0)
+        ->and($drafts($foreign->id))->toBe(0)
         ->and($registrar->getPermissionsTeamId())->toBe($second->id);
 
     $actor->removeRoleForSite($first, 'dashboard-first');
-    expect($counts->handle($actor, null, null)['draft'])->toBe(0)
+    expect($drafts(null))->toBe(0)
         ->and(resolve(CanViewDashboardItemAction::class)->handle($actor, $first->id, null, $firstPage->id))->toBeFalse();
 });
 

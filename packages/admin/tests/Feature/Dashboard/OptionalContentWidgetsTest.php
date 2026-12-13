@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Actions\Dashboard\BuildContentStatusAction;
+use Capell\Admin\Actions\Dashboard\BuildDashboardContentTilesAction;
 use Capell\Admin\Actions\Dashboard\BuildRecentlyUpdatedAction;
 use Capell\Admin\Data\Dashboard\DashboardRecentlyUpdatedItemData;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -24,11 +24,11 @@ it('counts and lists only pages within the selected site', function (): void {
     Page::factory()->createOne(['site_id' => $site->id, 'name' => 'Draft here', 'visible_from' => PublishSentinel::draftValue()]);
     Page::factory()->createOne(['site_id' => $otherSite->id, 'name' => 'Other site', 'visible_from' => now()->subDay()]);
     $actor = test()->authenticatedUser();
-    $counts = resolve(BuildContentStatusAction::class)->handle($actor, $site->id, null);
+    $counts = collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, $site->id, null))->pluck('count', 'key');
     $data = resolve(BuildRecentlyUpdatedAction::class)->handle($actor, $site->id, null, 5);
     $items = $data->items;
 
-    expect($counts['draft'])->toBe(1)->and($counts['published'])->toBe(0)
+    expect($counts['drafts'])->toBe(1)->and($counts['published'])->toBe(0)
         ->and(array_map(static fn (DashboardRecentlyUpdatedItemData $item): string => $item->title, $items))->toBe(['Draft here'])
         ->and($items[0]->siteName)->toBe($site->name)->and($data->total)->toBe(1);
 });

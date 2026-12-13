@@ -7,14 +7,19 @@ use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
 use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Data\Dashboard\DashboardContentCountData;
-use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
+use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
+use Capell\Core\Enums\BlueprintGroupEnum;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 uses(CreatesAdminUser::class);
 
@@ -56,17 +61,65 @@ it('counts published and draft pages and links each tile to its filtered page li
         ->and($tiles)->not->toHaveKey('in-review');
 });
 
-it('counts what the linked list shows and links to the selected site only', function (): void {
-    // Catches: a tile that counts system pages the list hides, or opens a list of every site.
+it('leaves system pages out of the count, as the list it links to does', function (): void {
+    // Catches: a Published tile that counts the Not found and Maintenance pages every site has, so it
+    // reads higher than the list it opens.
     $this->actingAsAdmin();
     $site = Site::factory()->createOne();
     Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->subDay()]);
+    $system = Blueprint::factory()->group(BlueprintGroupEnum::System->value)->createOne();
+    Page::factory()->createOne(['site_id' => $site->id, 'blueprint_id' => $system->id, 'visible_from' => now()->subDay()]);
 
     $published = contentTiles($site->id)['published'];
 
-    expect($published->count)->toBe(PageResource::listKitQuery()->where('site_id', $site->id)->published()->count())
+    expect($published->count)->toBe(1)
         ->and($published->url)->toContain('site_id');
 });
+
+beforeEach(function (): void {
+    config(['permission.teams' => true]);
+    resolve(PermissionRegistrar::class)->teams = true;
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+});
+
+afterEach(function (): void {
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
+    resolve(PermissionRegistrar::class)->teams = false;
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    config(['permission.teams' => false]);
+});
+
+dataset('permission team in effect', ['site A' => ['a'], 'site B' => ['b']]);
+
+it('shows a person with a role on one site only that site, with nothing from another', function (string $team): void {
+    // Catches: tiles that count or link pages of a site the person holds no page role on.
+    $siteA = Site::factory()->createOne();
+    $siteB = Site::factory()->createOne();
+    $actor = RealSiteScopedAdminResourceUser::query()->create(['name' => 'Editor', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
+    $registrar = resolve(PermissionRegistrar::class);
+    $registrar->setPermissionsTeamId($siteA->id);
+    Role::findOrCreate('tiles-site-a', 'web')->givePermissionTo(Permission::findOrCreate('ViewAny:Page', 'web'));
+    $actor->assignRoleForSite($siteA, 'tiles-site-a');
+    Page::factory()->count(2)->create(['site_id' => $siteA->id, 'visible_from' => PublishSentinel::draftValue()]);
+    Page::factory()->createOne(['site_id' => $siteA->id, 'visible_from' => now()->subDay()]);
+    Page::factory()->count(5)->create(['site_id' => $siteB->id, 'visible_from' => PublishSentinel::draftValue()]);
+    Page::factory()->count(4)->create(['site_id' => $siteB->id, 'visible_from' => now()->subDay()]);
+    $registrar->setPermissionsTeamId(($team === 'a' ? $siteA : $siteB)->id);
+    $this->actingAs($actor);
+
+    $all = collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, null, null))->keyBy('key');
+    $other = collect(resolve(BuildDashboardContentTilesAction::class)->handle($actor, $siteB->id, null))->keyBy('key');
+
+    // Whatever team the request happens to be in, site B's 5 drafts and 4 published pages never count,
+    // whether all sites or site B itself is selected.
+    expect($all->get('drafts')->count ?? 0)->toBeLessThanOrEqual(2)
+        ->and($all->get('published')->count ?? 0)->toBeLessThanOrEqual(1)
+        ->and($other)->not->toHaveKey('drafts')->not->toHaveKey('published');
+
+    if ($team === 'a') {
+        expect($all->get('drafts')?->count)->toBe(2)->and($all->get('published')?->count)->toBe(1);
+    }
+})->with('permission team in effect');
 
 it('shows an in-review tile only where a review feature reports it, linking to its queue', function (): void {
     $this->actingAsAdmin();
@@ -84,6 +137,7 @@ it('shows an in-review tile only where a review feature reports it, linking to i
 
 it('adds installed features tiles in order and skips a contributor that throws', function (): void {
     $this->actingAsAdmin();
+    Site::factory()->createOne();
     app()->tag([ThrowingTileContributor::class, UnreadMessagesTileContributor::class], DashboardContentCountContributor::TAG);
 
     expect(array_keys(contentTiles()))->toBe(['published', 'drafts', 'unread-messages']);
