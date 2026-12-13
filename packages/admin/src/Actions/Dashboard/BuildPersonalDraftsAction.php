@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions\Dashboard;
 use Capell\Admin\Data\Dashboard\DashboardWorkData;
 use Capell\Admin\Data\Dashboard\DashboardWorkItemData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Support\Dashboard\DashboardSiteEvaluator;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Models\Language;
@@ -41,6 +42,11 @@ final class BuildPersonalDraftsAction
             }
 
             if ($language !== null) {
+                // The Pages list hides its language filter until a site has a second language and then ignores one in the link, so the link would show drafts the count left out.
+                if (PagesTable::hasOneLanguagePerSite()) {
+                    return new DashboardWorkData(true, $total, array_values(array_filter($items, static fn (DashboardWorkItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->pageId, $retainedPageIds, true), ARRAY_FILTER_USE_BOTH)));
+                }
+
                 $languageId = Language::query()->where('code', $language)->value('id');
                 if ($languageId !== null) {
                     $filters['filter'] = ['language_id' => $languageId];
@@ -49,7 +55,7 @@ final class BuildPersonalDraftsAction
                 }
             }
 
-            $listUrl = PageResource::getUrl(parameters: ['site' => $siteId, 'tableFilters' => $filters]);
+            $listUrl = PageResource::getUrl(parameters: ['site' => $siteId, 'filters' => $filters]);
         }
 
         return new DashboardWorkData(true, $total, array_values(array_filter($items, static fn (DashboardWorkItemData $item, int $index): bool => $index < max(0, $limit) || in_array($item->pageId, $retainedPageIds, true), ARRAY_FILTER_USE_BOTH)), $listUrl);
