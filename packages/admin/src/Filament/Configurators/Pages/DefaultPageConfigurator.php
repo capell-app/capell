@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Components\Forms\ImageSourcePicker;
 use Capell\Admin\Filament\Components\Forms\Page\ContentEditor;
 use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
+use Capell\Admin\Filament\Components\Forms\Page\PageEditingModeSelect;
 use Capell\Admin\Filament\Components\Forms\Page\SettingsSchema;
 use Capell\Admin\Filament\Components\Forms\Page\SiteSelect;
 use Capell\Admin\Filament\Components\Forms\Page\TitleWithSlugInput;
@@ -31,11 +32,15 @@ use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
+use Capell\Admin\Support\Pages\PageLayoutEditAccess;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Enums\BlueprintGroupEnum;
+use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
+use Filament\Facades\Filament;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -146,12 +151,15 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         // to the matching editor.
         $record = $schema->getRecord();
         if ($record instanceof Page) {
-            return ContentEditor::make(structure: $record->content_structure);
+            // Read when the form renders, so a saved change to the page's own choice shows at once.
+            return ContentEditor::make(structure: $record->content_structure)
+                ->hidden(static fn (): bool => ! PageEditingMode::forPage($record)->showsBody());
         }
 
         $type = $this->resolveBlueprintForSchema($schema);
 
-        return ContentEditor::make(structure: $type?->content_structure);
+        return ContentEditor::make(structure: $type?->content_structure)
+            ->hidden(! PageEditingMode::forBlueprint($type)->showsBody());
     }
 
     protected function resolveBlueprintForSchema(Schema $schema): ?Blueprint
@@ -314,6 +322,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     {
         $layoutLabel = __('capell-admin::tab.layout');
         $layoutSelect = LayoutSelect::make('layout_id')->reactive();
+        $layoutFields = [$layoutSelect, ...$this->pageEditingModeFields($schema)];
         $hasLayoutTab = false;
 
         foreach ($extensionTabs as $tab) {
@@ -331,7 +340,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                 // The select must stay reachable while no layout is chosen, but the
                 // extension's editor needs a layout, so only its content waits for one.
                 $tab->visible(true)->schema([
-                    $layoutSelect,
+                    ...$layoutFields,
                     Group::make($children)
                         ->columnSpanFull()
                         ->visible(static fn (Get $get): bool => filled($get('layout_id'))),
@@ -365,7 +374,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
             };
         }
 
-        $layoutTab ??= Tab::make($layoutLabel)->schema([$layoutSelect]);
+        $layoutTab ??= Tab::make($layoutLabel)->schema($layoutFields);
 
         if ($layoutSections !== []) {
             $children = $layoutTab->getDefaultChildComponents();
@@ -383,6 +392,34 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     ->key(self::ADVANCED_TAB_KEY, isInheritable: false)
                     ->schema($advancedSections),
             ]),
+        ];
+    }
+
+    /**
+     * The page's own choice of what its form offers, for someone who may change its layout. It is
+     * left out of the form for anyone else, so their save keeps the stored choice untouched.
+     *
+     * @return array<int, Component>
+     */
+    protected function pageEditingModeFields(Schema $schema): array
+    {
+        $record = $schema->getRecord();
+
+        if (! $record instanceof Page) {
+            return [];
+        }
+
+        $layout = $record->getRelationValue('layout');
+
+        if (! $layout instanceof Layout || ! PageLayoutEditAccess::allows(Filament::auth()->user(), $record, $layout)) {
+            return [];
+        }
+
+        $blueprint = $record->getRelationValue('blueprint');
+
+        return [
+            PageEditingModeSelect::make('meta.' . PageEditingMode::META_KEY)
+                ->forPage(PageEditingMode::forBlueprint($blueprint instanceof Blueprint ? $blueprint : null)),
         ];
     }
 

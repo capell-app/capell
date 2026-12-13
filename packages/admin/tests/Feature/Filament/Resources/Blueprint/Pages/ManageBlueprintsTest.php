@@ -264,7 +264,7 @@ it('can create and edit page blueprints with admin and frontend meta fields', fu
             'accessible' => true,
             'listable' => true,
             'sitemap' => true,
-            'layout_editable' => true,
+            'editing_mode' => 'simple_visual',
         ],
         'admin' => [
             'type_configurator' => 'page',
@@ -285,7 +285,7 @@ it('can create and edit page blueprints with admin and frontend meta fields', fu
             'accessible' => true,
             'listable' => true,
             'sitemap' => true,
-            'layout_editable' => true,
+            'editing_mode' => 'simple_visual',
         ])
         ->and($type->admin)->toMatchArray([
             'type_configurator' => 'page',
@@ -298,7 +298,7 @@ it('can create and edit page blueprints with admin and frontend meta fields', fu
         ->mountTableAction('edit', $type)
         ->assertSchemaStateSet([
             'component' => 'capell.page.landing',
-            'meta.layout_editable' => true,
+            'meta.editing_mode' => 'simple_visual',
             'admin.type_configurator' => 'page',
             'admin.configurator' => 'Landing',
         ]);
@@ -319,7 +319,7 @@ it('can edit database-backed page type fields from the admin form', function ():
             'accessible' => true,
             'listable' => true,
             'sitemap' => true,
-            'layout_editable' => true,
+            'editing_mode' => 'simple_visual',
         ],
         'admin' => [
             'type_configurator' => 'page',
@@ -343,7 +343,7 @@ it('can edit database-backed page type fields from the admin form', function ():
             'meta.accessible' => true,
             'meta.listable' => true,
             'meta.sitemap' => true,
-            'meta.layout_editable' => true,
+            'meta.editing_mode' => 'simple_visual',
             'admin.type_configurator' => 'page',
             'admin.configurator' => 'Default',
             'admin.icon' => 'heroicon-o-document-text',
@@ -369,7 +369,7 @@ it('can edit database-backed page type fields from the admin form', function ():
                 'listable' => false,
                 'sitemap' => false,
                 'with_next_prev' => true,
-                'layout_editable' => false,
+                'editing_mode' => 'simple',
                 'content_structure' => 'blocks',
             ],
             'admin' => [
@@ -396,7 +396,7 @@ it('can edit database-backed page type fields from the admin form', function ():
             'listable' => false,
             'sitemap' => false,
             'with_next_prev' => true,
-            'layout_editable' => false,
+            'editing_mode' => 'simple',
             'content_structure' => 'blocks',
         ])
         ->admin->toMatchArray([
@@ -565,7 +565,7 @@ it('can update whether page layouts are editable', function (): void {
                 'key' => $type->key,
                 'type' => BlueprintSubjectEnum::Page->value,
                 'meta' => [
-                    'layout_editable' => false,
+                    'editing_mode' => 'simple',
                 ],
                 'admin' => [
                     'type_configurator' => 'page',
@@ -576,7 +576,7 @@ it('can update whether page layouts are editable', function (): void {
         ->assertHasNoFormErrors();
 
     expect($type->refresh())
-        ->getMeta('layout_editable')->toBeFalse();
+        ->getMeta('editing_mode')->toBe('simple');
 });
 
 it('can not update type', function (): void {

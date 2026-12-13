@@ -263,12 +263,12 @@ it('can render page when its layout has been deleted', function (): void {
         ->assertSuccessful();
 });
 
-it('edit page hides authoring surface markup', function (bool $layoutEditable): void {
+it('edit page hides authoring surface markup', function (string $editingMode): void {
     Queue::fake();
 
     $type = Blueprint::factory()->page()->create([
         'meta' => [
-            'layout_editable' => $layoutEditable,
+            'editing_mode' => $editingMode,
         ],
     ]);
     $page = Page::factory()->type($type)->create();
@@ -279,8 +279,9 @@ it('edit page hides authoring surface markup', function (bool $layoutEditable): 
 
     $response->assertDontSee('authoring-surface');
 })->with([
-    'enabled' => [true],
-    'disabled' => [false],
+    'title, content and layout' => ['simple_visual'],
+    'title and content' => ['simple'],
+    'title and layout' => ['layout_first'],
 ]);
 
 it('shows page state and the page url as a link in the edit page subheading', function (): void {

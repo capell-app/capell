@@ -9,6 +9,7 @@ use Capell\Core\Data\BlueprintSubjectDescriptorData;
 use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\CacheTime;
+use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Blueprint;
@@ -163,7 +164,7 @@ final class BlueprintCreator
                 'accessible' => false,
                 'listable' => false,
                 'exclude_parent' => true,
-                'layout_editable' => false,
+                PageEditingMode::META_KEY => PageEditingMode::Simple->value,
             ],
         ];
 
@@ -190,7 +191,7 @@ final class BlueprintCreator
                 'accessible' => false,
                 'listable' => false,
                 'exclude_parent' => true,
-                'layout_editable' => false,
+                PageEditingMode::META_KEY => PageEditingMode::Simple->value,
             ],
         ];
 
