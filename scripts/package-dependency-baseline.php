@@ -73,7 +73,6 @@ return [
         'unused' => [
             'illuminate/database',
             'illuminate/support',
-            'symfony/filesystem',
         ],
     ],
     'frontend' => [

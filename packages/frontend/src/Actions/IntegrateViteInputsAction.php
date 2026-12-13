@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Support\Packages\PackageInstallRoot;
 use Capell\Frontend\Support\Assets\FrontendVitePluginRegistry;
 use Capell\Frontend\Support\Assets\ViteConfigurationLocator;
 use Capell\Frontend\Support\Assets\ViteConfigurationScanner;
@@ -17,14 +18,21 @@ final class IntegrateViteInputsAction
     use AsFake;
     use AsObject;
 
-    private const string IMPORT = "import { capellViteInputs } from './vendor/capell-app/frontend/resources/js/capell-vite-inputs.js';";
+    private const string HELPER = 'resources/js/capell-vite-inputs.js';
 
-    private const string IMPORT_WITH_PLUGINS = "import { capellViteInputs, capellVitePlugins } from './vendor/capell-app/frontend/resources/js/capell-vite-inputs.js';";
+    /** A Vite import of the helper from any vendor/capell-app location, split or aggregate. */
+    private const string HELPER_IMPORT_PATTERN = '~(from\s+([\'"]))(\./vendor/capell-app/[^\'"]*/resources/js/capell-vite-inputs\.js)(\2)~';
 
     public function __construct(
         private readonly Filesystem $files,
         private readonly FrontendVitePluginRegistry $pluginRegistry,
     ) {}
+
+    /** The helper's path as the application's Vite configuration imports it. */
+    public static function helperImportPath(): string
+    {
+        return './' . PackageInstallRoot::relativeToApplication('capell-app/frontend', self::HELPER);
+    }
 
     public function handle(): string
     {
@@ -33,7 +41,8 @@ final class IntegrateViteInputsAction
         throw_unless(is_string($path), RuntimeException::class, 'No supported Vite configuration file was found.');
 
         $contents = $this->files->get($path);
-        $updated = $this->integrateInputs($contents);
+        $updated = $this->repairHelperImport($contents);
+        $updated = $this->integrateInputs($updated);
         $updated = $this->integratePlugins($updated);
 
         if ($updated !== $contents) {
@@ -41,6 +50,35 @@ final class IntegrateViteInputsAction
         }
 
         return $path;
+    }
+
+    private function import(): string
+    {
+        return sprintf("import { capellViteInputs } from '%s';", self::helperImportPath());
+    }
+
+    private function importWithPlugins(): string
+    {
+        return sprintf("import { capellViteInputs, capellVitePlugins } from '%s';", self::helperImportPath());
+    }
+
+    /**
+     * Points an existing helper import at the installed helper when the file it names is missing,
+     * such as the split-layout path written into a host installed from capell-app/capell.
+     */
+    private function repairHelperImport(string $contents): string
+    {
+        $expected = self::helperImportPath();
+
+        $repaired = preg_replace_callback(
+            self::HELPER_IMPORT_PATTERN,
+            fn (array $match): string => $match[3] === $expected || $this->files->exists(base_path($match[3]))
+                ? $match[0]
+                : $match[1] . $expected . $match[4],
+            $contents,
+        );
+
+        return is_string($repaired) ? $repaired : $contents;
     }
 
     private function integrateInputs(string $contents): string
@@ -55,7 +93,7 @@ final class IntegrateViteInputsAction
             'The Vite input array is customised and could not be updated automatically.',
         );
 
-        $updated = self::IMPORT . PHP_EOL . $contents;
+        $updated = $this->import() . PHP_EOL . $contents;
         $updated = preg_replace(
             '/(\binput\s*:\s*\[\s*\n)([ \t]*)/',
             '$1$2...capellViteInputs(),' . PHP_EOL . '$2',
@@ -94,14 +132,14 @@ final class IntegrateViteInputsAction
         $arrayEnd = ViteConfigurationScanner::topLevelPluginsArrayEnd($contents);
 
         throw_if(
-            $arrayEnd === null || ! str_contains($contents, self::IMPORT),
+            $arrayEnd === null || ! str_contains($contents, $this->import()),
             RuntimeException::class,
             'The Vite plugins Capell packages need could not be added automatically. Import capellVitePlugins from capell-vite-inputs.js and add capellVitePlugins() to the plugins array of your Vite configuration.',
         );
 
         $updated = substr_replace($contents, $this->pluginHelperInsertion($contents, $arrayEnd), $arrayEnd, 0);
 
-        return str_replace(self::IMPORT, self::IMPORT_WITH_PLUGINS, $updated);
+        return str_replace($this->import(), $this->importWithPlugins(), $updated);
     }
 
     /**

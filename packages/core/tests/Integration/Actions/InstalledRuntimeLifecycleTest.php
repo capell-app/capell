@@ -188,6 +188,26 @@ it('orders required package activation before a dependent registered earlier', f
     expect($order)->toBe(['dependency', 'dependent']);
 });
 
+it('activates a package whose requirements name a foundation package the registry does not report', function (string $foundationName): void {
+    // A host installed from capell-app/capell registers the foundation under that name only,
+    // so a manifest requiring capell-app/core finds no installed package of that name (and the
+    // reverse for a split install). The foundation runs whenever Capell runs.
+    CapellCore::clearPackages();
+    CapellCore::registerPackage(RuntimeLifecycleFixture::$packageName, serviceProviderClass: RuntimeLifecycleFixture::class);
+    CapellCore::forcePackageInstalled(RuntimeLifecycleFixture::$packageName, false);
+    expect(CapellCore::hasPackage($foundationName))->toBeFalse();
+
+    CapellCore::registerPackage('test/dependency');
+    CapellCore::getPackage('test/dependency')->requirements = [$foundationName];
+    CapellCore::markPackageInstalled('test/dependency');
+    CapellCore::getPackage(RuntimeLifecycleFixture::$packageName)->requirements = ['test/dependency'];
+    $provider = app()->register(RuntimeLifecycleFixture::class);
+
+    InstallPackageAction::run(CapellCore::getPackage(RuntimeLifecycleFixture::$packageName));
+
+    expect($provider->registrations)->toBe(['runtime']);
+})->with(['capell-app/core', 'capell-app/capell']);
+
 it('reports every disabled requirement that prevents installed runtime activation and recovers after enable', function (): void {
     $logger = Log::spy();
     foreach (['test/disabled-dependency', 'test/other-disabled-dependency'] as $dependency) {

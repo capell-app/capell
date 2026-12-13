@@ -7,6 +7,7 @@ namespace Capell\Frontend\Console\Commands;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Support\Install\ConsoleProgressReporter;
 use Capell\Frontend\Actions\ApplyFrontendInstallationAction;
+use Capell\Frontend\Actions\IntegrateViteInputsAction;
 use Capell\Frontend\Actions\PrepareFrontendInstallationAction;
 use Capell\Frontend\Actions\ResolveFrontendDependencyPlanAction;
 use Capell\Frontend\Data\Assets\FrontendDependencyPlanData;
@@ -98,7 +99,7 @@ final class AfterInstallCommand extends Command
 
         if (! $viteIntegrated) {
             $this->warn('Add this exact Vite integration:');
-            $this->line("import { capellViteInputs } from './vendor/capell-app/frontend/resources/js/capell-vite-inputs.js'");
+            $this->line(sprintf("import { capellViteInputs } from '%s'", IntegrateViteInputsAction::helperImportPath()));
             $this->line('input: [...capellViteInputs(), /* application entries */]');
         }
     }
