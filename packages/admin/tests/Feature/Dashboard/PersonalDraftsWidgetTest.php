@@ -120,19 +120,39 @@ it('opens the owned drafts queue with matching site and language filters', funct
     $foreign->forceFill(['created_by' => test()->createUser()->getKey()])->saveQuietly();
 
     $result = resolve(BuildPersonalDraftsAction::class)->handle($actor, (int) $site->getKey(), 5, $language->code);
-    expect($result->listUrl)->not->toBeNull();
+    expect($result->total)->toBe(1)->and($result->listUrl)->not->toBeNull();
     parse_str((string) parse_url((string) $result->listUrl, PHP_URL_QUERY), $query);
     expect($query['site'])->toBe((string) $site->getKey())
-        ->and(data_get($query, 'tableFilters.owned_drafts.isActive'))->toBe('1')
-        ->and(data_get($query, 'tableFilters.site_id.value'))->toBe((string) $site->getKey())
-        ->and(data_get($query, 'tableFilters.filter.language_id'))->toBe((string) $language->getKey());
+        ->and(data_get($query, 'filters.owned_drafts.isActive'))->toBe('1')
+        ->and(data_get($query, 'filters.site_id.value'))->toBe((string) $site->getKey())
+        ->and(data_get($query, 'filters.filter.language_id'))->toBe((string) $language->getKey());
 
-    Livewire::test(ListPages::class)
-        ->filterTable('owned_drafts')
-        ->filterTable('site_id', $site->getKey())
-        ->set('tableFilters.filter.language_id', $language->getKey())
+    // Opening the link lists exactly the drafts the dashboard counted, and no others.
+    Livewire::withQueryParams($query)->test(ListPages::class)
         ->assertCanSeeTableRecords([$own])
         ->assertCanNotSeeTableRecords([$otherLang, $otherSitePage, $published, $foreign]);
+});
+
+it('offers no list link for a language the Pages list cannot filter by', function (): void {
+    test()->actingAsAdmin();
+    $actor = test()->authenticatedUser();
+    $english = Language::factory()->createOne();
+    $french = Language::factory()->createOne();
+    $siteA = Site::factory()->createOne();
+    $siteB = Site::factory()->createOne();
+    Translation::factory()->translatable($siteA)->language($english)->createOne();
+    Translation::factory()->translatable($siteB)->language($french)->createOne();
+    $englishDraft = Page::factory()->recycle($siteA)->withTranslations($english)->createOne(['visible_from' => PublishSentinel::draftValue()]);
+    $frenchDraft = Page::factory()->recycle($siteB)->withTranslations($french)->createOne(['visible_from' => PublishSentinel::draftValue()]);
+    foreach ([$englishDraft, $frenchDraft] as $page) {
+        $page->forceFill(['created_by' => $actor->getAuthIdentifier()])->saveQuietly();
+    }
+
+    // Each site has one language, so the list hides its language filter and would show both drafts.
+    $result = resolve(BuildPersonalDraftsAction::class)->handle($actor, null, 5, $english->code);
+
+    expect($result->total)->toBe(1)
+        ->and($result->listUrl)->toBeNull();
 });
 
 it('clears the remembered site filter when opening all sites own drafts', function (): void {
@@ -141,7 +161,7 @@ it('clears the remembered site filter when opening all sites own drafts', functi
     session()->put('capell.current_site_id', $site->id);
     $data = resolve(BuildPersonalDraftsAction::class)->handle($this->authenticatedUser(), null, 5);
     parse_str((string) parse_url((string) $data->listUrl, PHP_URL_QUERY), $query);
-    expect(data_get($query, 'tableFilters.site_id.value'))->toBe('');
+    expect(data_get($query, 'filters.site_id.value'))->toBe('');
 });
 
 it('stops an already mounted personal work provider when its class switch is disabled', function (): void {

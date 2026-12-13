@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Whole-repository Rector: composer rector, rector:all and rector:all:check.
 #
-# A run over all of Core starts CAPELL_RECTOR_WORKERS workers (rector.php, default 4). Started by lanes outside the
+# A run over all of Core starts CAPELL_RECTOR_WORKERS workers (rector.php: the heavy slots held, else 2). Started by lanes outside the
 # shared heavy queue, those runs pushed host load past 30 twice on the night of 2026-12-08. A run with paths, inside a heavy
 # run (HEAVY_SLOT_OWNER) or in CI starts; any other whole-repository run is refused and names the command to use.
 set -euo pipefail
@@ -21,7 +21,7 @@ for argument in "$@"; do
 done
 
 if [[ "${paths}" == false && -z "${HEAVY_SLOT_OWNER:-}" && -z "${CI:-}" && -z "${GITHUB_ACTIONS:-}" ]]; then
-    workers="${CAPELL_RECTOR_WORKERS:-4}"
+    workers="${CAPELL_RECTOR_WORKERS:-3}"
     weight=$(( (workers * 3 + 3) / 4 ))
     script=rector
     changed=rector:changed

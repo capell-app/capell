@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A whole-repository Rector run (composer rector, rector:all, rector:all:check) is refused outside heavy and CI,
 # naming the heavy command, while a run with paths, inside heavy or in CI starts; rector.php caps the workers at
-# CAPELL_RECTOR_WORKERS, default 4. Catches a lane starting eight Rector workers over all of Core outside the shared
+# CAPELL_RECTOR_WORKERS, else the heavy slots held, else 2. Catches a lane starting eight Rector workers over all of Core outside the shared
 # queue (2026-12-08: host load past 30), and the composer scripts or the cap drifting back.
 # ROOT_UNDER_TEST overrides the checkout under test (to prove the test fails without the fix).
 set -euo pipefail
@@ -45,6 +45,8 @@ started() {
 }
 
 refused whole-repo 'heavy run -w 3 core-rector -- composer rector' --
+# The refusal states the workers the suggested heavy run gives it (one per slot), not a stale default.
+grep -qF 'it starts 3 workers' "$scratch/whole-repo.out" || fail "the refusal must say 3 workers for the suggested -w 3: $(cat "$scratch/whole-repo.out")"
 refused whole-repo-dry-run 'heavy run -w 3 core-rector -- composer rector:all:check' -- --dry-run
 refused config-value-is-not-a-path 'composer rector' -- --config rector.php
 refused more-workers 'heavy run -w 6 core-rector' CAPELL_RECTOR_WORKERS=8 --
@@ -55,8 +57,8 @@ started with-paths 'vendor/bin/rector --no-progress-bar packages/core/src/Exampl
 scripts="$(python3 -c 'import json, sys; s = json.load(open(sys.argv[1]))["scripts"]; print(s.get("rector")); print(s.get("rector:all")); print(s.get("rector:all:check"))' "$root/composer.json")"
 [[ "$scripts" == $'@rector:all\nbash ./scripts/rector-all.sh\nbash ./scripts/rector-all.sh --dry-run' ]] \
     || fail "composer rector, rector:all and rector:all:check must go through scripts/rector-all.sh: $scripts"
-grep -qF "maxNumberOfProcess: max(1, (int) (getenv('CAPELL_RECTOR_WORKERS') ?: 4))," "$root/rector.php" \
-    || fail 'rector.php must cap the workers at CAPELL_RECTOR_WORKERS, default 4'
+grep -qF "getenv('CAPELL_RECTOR_WORKERS') ?: count((array) (json_decode((string) getenv('HEAVY_SLOT_OWNER'), true)['slots'] ?? [])) ?: 2" "$root/rector.php" \
+    || fail 'rector.php must cap the workers at CAPELL_RECTOR_WORKERS, else the heavy slots, else 2'
 
 if (( failures > 0 )); then
     exit 1

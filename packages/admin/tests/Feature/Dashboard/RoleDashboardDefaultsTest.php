@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Feature\Dashboard\Fixtures\PageDefaultsDashboard;
@@ -77,9 +78,9 @@ it('starts each role on the widgets fixed for it', function (string $role, array
         expect(dashboardWidgetsShown())->not->toContain($class);
     }
 })->with([
-    'author (may not publish): own drafts and recent edits' => ['author', [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
-    'editor (may publish): adds scheduled pages' => ['editor', [PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
-    'administrator: adds site health' => ['super_admin', [DashboardAlertsFilamentWidget::class, PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardTrafficChart::class]],
+    'author (may not publish): own drafts and recent edits' => ['author', [ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
+    'editor (may publish): adds scheduled pages' => ['editor', [ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
+    'administrator: adds site health' => ['super_admin', [DashboardAlertsFilamentWidget::class, ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardTrafficChart::class]],
 ]);
 
 it('shows the site health strip to an administrator and not to someone who only publishes', function (): void {
@@ -128,7 +129,7 @@ it('resets a changed dashboard to the role defaults', function (): void {
 
     Livewire::test(CapellDashboard::class)->assertActionVisible('resetDashboard')->callAction('resetDashboard');
 
-    expect(dashboardWidgetsShown())->toEqualCanonicalizing([PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
+    expect(dashboardWidgetsShown())->toEqualCanonicalizing([ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
         ->and(resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout(test()->authenticatedUser()->refresh(), true))->toBeNull();
 });
 
@@ -184,7 +185,7 @@ it('starts a dashboard page built on the home dashboard with its own widget, whi
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
     actingAsDashboardRole('author');
 
-    expect(dashboardWidgetsShown(PageDefaultsDashboard::class))->toEqualCanonicalizing([SwitchableDashboardWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
+    expect(dashboardWidgetsShown(PageDefaultsDashboard::class))->toEqualCanonicalizing([SwitchableDashboardWidget::class, ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
         ->and(dashboardWidgetsShown())->not->toContain(SwitchableDashboardWidget::class);
 
     // A layout saved on the home dashboard still leaves the page's own widget on that page.
