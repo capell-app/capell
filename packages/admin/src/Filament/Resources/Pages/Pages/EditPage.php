@@ -1183,7 +1183,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     protected function getPageSaveFormAction(): Action
     {
-        return $this->withImpactConfirmation(Action::make('save'))
+        return $this->withImpactConfirmation(Action::make('save'), confirmsPublish: true)
             ->label(__('capell-admin::button.publish'))
             ->disabled(fn (): bool => $this->autosaveIsStale)
             // Cmd/Ctrl+S only ever saves: it is bound here only where this button saves.
@@ -2104,19 +2104,23 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * @param  TAction  $action
      * @return TAction
      */
-    private function withImpactConfirmation(Action $action): Action
+    private function withImpactConfirmation(Action $action, bool $confirmsPublish = false): Action
     {
         $action
-            ->modalHidden(fn (): bool => ! $this->saveAffectsOtherContent())
-            ->modalHeading(__('capell-admin::impact.heading'))
-            ->modalDescription(__('capell-admin::impact.description'))
-            ->modalContent(function (): ViewContract {
+            ->modalHidden(fn (): bool => ! $this->saveAffectsOtherContent() && (! $confirmsPublish || ! $this->isDraftRecord()))
+            ->modalHeading(fn (): string => $this->saveAffectsOtherContent() ? __('capell-admin::impact.heading') : __('capell-admin::impact.publish_heading'))
+            ->modalDescription(fn (): string => $this->saveAffectsOtherContent() ? __('capell-admin::impact.description') : __('capell-admin::impact.publish_description'))
+            ->modalContent(function (): ?ViewContract {
+                if (! $this->saveAffectsOtherContent()) {
+                    return null;
+                }
+
                 /** @var view-string $view */
                 $view = 'capell-admin::filament.forms.record-impact-preview';
 
                 return view($view, ['record' => $this->record]);
             })
-            ->modalSubmitActionLabel(__('capell-admin::impact.confirm'));
+            ->modalSubmitActionLabel(fn (): string => $this->saveAffectsOtherContent() ? __('capell-admin::impact.confirm') : __('capell-admin::button.publish'));
 
         return $action;
     }

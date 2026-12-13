@@ -12,6 +12,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Actions\EditorScratchDrafts\SaveEditorScratchDraftAction;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\EventSourcing\Events\PageRevisionRecorded;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\EditorScratchDraft;
@@ -104,6 +105,30 @@ it('offers a publisher Publish on a draft, with Schedule and Save version in its
         ->assertActionHasLabel('saveDraft', __('capell-admin::button.save_version'))
         ->assertActionHidden('unpublishPage')
         ->assertSee(__('capell-admin::button.publish_options'));
+});
+
+it('asks before a draft goes live, saying visitors can see it at once, and publishes only on confirmation', function (): void {
+    // Catches: the page editor's Publish taking a draft live in one click with no word on what visitors will see.
+    $page = publishButtonDraftPage();
+
+    $livewire = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->mountAction('save')
+        ->assertMountedActionModalSee(__('capell-admin::impact.publish_heading'))
+        ->assertMountedActionModalSee(__('capell-admin::impact.publish_description'));
+
+    expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
+
+    $livewire->callMountedAction();
+
+    expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+});
+
+it('does not ask again when Publish saves a page that is already live', function (): void {
+    $page = publishButtonLivePage();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->mountAction('save')
+        ->assertActionNotMounted();
 });
 
 it('offers Publish on a live page, with Unpublish in its menu and no Schedule or Save version', function (): void {

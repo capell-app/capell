@@ -907,13 +907,14 @@ it('can apply a theme globally from the theme table actions', function (): void 
 });
 
 it('tells the editor what visitors will see before a theme is applied', function (): void {
-    // Catches: an apply dialog that only talks about cache keys, not the visitor-facing change.
+    // Catches: an apply dialog that talks about cache keys instead of what visitors will see.
     $theme = Theme::factory()->createOne(['default' => false]);
     registerManageThemesDefinition($theme);
 
     Livewire::test(ManageThemes::class)
         ->mountAction(TestAction::make('applyTheme')->table($theme))
-        ->assertMountedActionModalSee(__('capell-admin::theme-library.help.apply'));
+        ->assertMountedActionModalSee(__('capell-admin::theme-library.help.apply'))
+        ->assertMountedActionModalDontSee('cache keys');
 });
 
 it('cannot apply a theme with diagnostics errors', function (): void {
