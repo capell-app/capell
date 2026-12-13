@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\CheckTranslationCompletenessAction;
 use Capell\Admin\Actions\GetFlatComponentKeysAction;
 use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater as PageTranslationsRepeater;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
@@ -395,8 +396,7 @@ it('names only the default-language fields that changed since the translation wa
         'translations' => [],
     ]);
 
-    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))
-        ->toHaveKey('label', __('capell-admin::generic.translation_complete'));
+    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))->toBeNull();
 
     $englishTranslation->update(['title' => 'Welcome to our shop']);
 
@@ -458,11 +458,7 @@ it('reserves the success badge for a translated and current language row', funct
     expect($welshTranslation->getRawOriginal('updated_at'))
         ->toBeGreaterThan($englishTranslation->getRawOriginal('updated_at'));
 
-    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))->toBe([
-        'label' => __('capell-admin::generic.translation_complete'),
-        'color' => 'success',
-        'tooltip' => __('capell-admin::generic.translation_complete_info'),
-    ])->and($component->resolveItemBadge($englishTranslation, ['title' => null]))->toBeNull();
+    expect($component->resolveItemBadge($welshTranslation, ['title' => null]))->toBeNull()->and($component->resolveItemBadge($englishTranslation, ['title' => null]))->toBeNull();
 });
 
 it('computes item badges from the translation row schema when a relationship select depends on its state', function (): void {
@@ -508,13 +504,74 @@ it('computes item badges from the translation row schema when a relationship sel
 
     expect($welshItem->getRecord())->toBeInstanceOf(Translation::class)
         ->and(GetFlatComponentKeysAction::run($welshItem))->toBe(['title' => true])
-        ->and($component->getItemBadge($welshKey))->toBe([
-            'label' => __('capell-admin::generic.translation_complete'),
-            'color' => 'success',
-            'tooltip' => __('capell-admin::generic.translation_complete_info'),
-        ])
+        ->and($component->getItemBadge($welshKey))->toBeNull()
         ->and($component->getItemBadge('record-' . $englishTranslation->getKey()))->toBeNull();
 });
+
+it('counts a missing nested meta title separately from the page title and explains only that field', function (bool $includeMetaTitle, bool $authoredDefaultTitle, string $missingField, int $expectedPercent, bool $specificNotice): void {
+    test()->actingAsAdmin();
+    $english = Language::factory()->english()->createOne();
+    $french = Language::factory()->french(order: 2)->createOne();
+    $site = Site::factory()->language($english)->createOne();
+    $blueprint = Blueprint::factory()->page()->createOne();
+    $page = Page::factory()->site($site)->type($blueprint)->createOne();
+    $default = savedTranslationForTest($page, $english, 'Welcome', now()->subDay());
+    $default->forceFill([
+        'content' => 'An English article',
+        'meta' => ['title' => $authoredDefaultTitle ? 'English search title' : '', 'description' => 'An English description'],
+        'updated_at' => now()->subDay(),
+    ])->saveQuietly();
+    $translation = savedTranslationForTest($page, $french, 'Bienvenue', now());
+    $meta = ['title' => 'Titre de recherche français', 'description' => 'Une description française'];
+    unset($meta[$missingField]);
+    $translation->forceFill(['content' => 'Un article français', 'meta' => $meta, 'updated_at' => now()])->saveQuietly();
+
+    $metaFields = $includeMetaTitle ? [TextInput::make('title')] : [];
+    if ($missingField === 'description') {
+        $metaFields[] = TextInput::make('description');
+    }
+
+    $schema = Schema::make(Livewire::make()->data(['site_id' => $site->getKey(), 'blueprint_id' => $blueprint->getKey()]))
+        ->statePath('data')->operation('edit')->model($page)
+        ->components([
+            TranslationsRepeater::make('translations')->schema([
+                TextInput::make('title'), TextInput::make('content'),
+                Section::make('Search metadata')->statePath('meta')->schema($metaFields),
+            ]),
+        ]);
+    $component = $schema->getComponents()[0];
+    assert($component instanceof TranslationsRepeater);
+    $component->fillFromRelationship();
+    $itemKey = 'record-' . $translation->getKey();
+    $item = $component->getChildSchema($itemKey);
+    assert($item instanceof Schema);
+    $keys = GetFlatComponentKeysAction::run($item);
+
+    expect($keys['title'])->toBeTrue()
+        ->and(data_get($keys, 'meta.title'))->toBe($includeMetaTitle ? true : null)
+        ->and(CheckTranslationCompletenessAction::run($translation, $keys))->toBe($expectedPercent);
+    $badge = $component->getItemBadge($itemKey);
+    if ($expectedPercent === 100) {
+        expect($badge)->toBeNull();
+
+        return;
+    }
+
+    expect($badge)->toBeArray();
+    assert(is_array($badge));
+    $expectedTooltip = $specificNotice
+        ? __('capell-admin::generic.translation_incomplete_meta_title_info', ['percent' => $expectedPercent])
+        : __('capell-admin::generic.translation_incomplete_info', ['percent' => $expectedPercent]);
+
+    expect($badge['label'])->toBe($expectedPercent . '%')
+        ->and($badge['tooltip'])->toBe($expectedTooltip)
+        ->and($badge['tooltip'])->toContain($expectedPercent . '%');
+})->with([
+    'missing authored meta title' => [true, true, 'title', 67, true],
+    'meta title not authored in default' => [true, false, 'title', 100, false],
+    'meta title absent from this page schema' => [false, true, 'title', 100, false],
+    'unrelated missing metadata stays generic' => [true, true, 'description', 75, false],
+]);
 
 it('resolves the missing required languages failure through the translator', function (): void {
     expect(__('capell-admin::message.required_translation_languages_missing', ['languages' => 'Welsh']))

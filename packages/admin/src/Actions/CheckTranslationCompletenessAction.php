@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
+use Capell\Admin\Data\Translations\TranslationCompletenessData;
 use Capell\Core\Models\Contracts\Translatable as TranslatableContract;
 use Capell\Core\Models\Translation;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -14,7 +15,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  *
  * Returns null if there are no translatable fields or if all default values are blank.
  *
- * @method static int|null run(Translation $translation, array<string, array<int, string>|null> $keys)
+ * @method static int|null run(Translation $translation, array<string, mixed> $keys)
  */
 class CheckTranslationCompletenessAction
 {
@@ -25,51 +26,49 @@ class CheckTranslationCompletenessAction
      * Calculate the completeness percentage (0-100) of a translation.
      *
      * @param  Translation  $translation  The translation to check.
-     * @param  array<string, array<int, string>|null>  $keys  The keys/fields to check for completeness. Each key may map to a list of sub-keys for nested JSON or null for single field.
+     * @param  array<string, mixed>  $keys  Schema field keys, including nested JSON paths.
      * @return int|null Percentage of completeness (0-100), or null if not computable.
      */
     public function handle(Translation $translation, array $keys): ?int
     {
-        $translation->loadMissing('translatable');
+        return $this->calculate($translation, $keys)->percentage;
+    }
 
+    /** @param array<string, mixed> $keys */
+    public function calculate(Translation $translation, array $keys): TranslationCompletenessData
+    {
+        $translation->loadMissing('translatable');
         $defaultTranslation = $this->getDefaultTranslation($translation);
         if (! $defaultTranslation instanceof Translation) {
-            return null;
+            return new TranslationCompletenessData(null, []);
         }
 
         $defaultAttributes = $defaultTranslation->getAttributes();
         $translatedAttributes = $translation->getAttributes();
 
-        [$filled, $total] = $this->calculateCompleteness($defaultAttributes, $translatedAttributes, $keys);
+        [$filled, $total, $missingPaths] = $this->calculateCompleteness($defaultAttributes, $translatedAttributes, $keys);
 
         if ($total === 0) {
-            return null;
+            return new TranslationCompletenessData(null, []);
         }
 
-        if ($filled === $total) {
-            return 100;
-        }
-
-        return (int) round(($filled / $total) * 100);
+        return new TranslationCompletenessData((int) round(($filled / $total) * 100), $missingPaths);
     }
 
     /**
      * @param  array<string, mixed>  $defaultAttributes
      * @param  array<string, mixed>  $translatedAttributes
-     * @param  array<string, array<int, string>|null>  $keys
-     * @return array{0:int,1:int} Tuple of [filled, total]
+     * @param  array<string, mixed>  $keys
+     * @return array{int, int, list<string>}
      */
     private function calculateCompleteness(array $defaultAttributes, array $translatedAttributes, array $keys): array
     {
         $filled = 0;
         $total = 0;
+        $missingPaths = [];
 
         foreach ($keys as $key => $subKeys) {
             if (! array_key_exists($key, $defaultAttributes)) {
-                continue;
-            }
-
-            if (! array_key_exists($key, $translatedAttributes)) {
                 continue;
             }
 
@@ -86,20 +85,24 @@ class CheckTranslationCompletenessAction
                 continue;
             }
 
-            $translatedValue = $translatedAttributes[$key];
+            $translatedValue = $translatedAttributes[$key] ?? null;
 
             if (is_array($subKeys)) {
-                [$subFilled, $subTotal] = $this->calculateNestedJsonCompleteness($defaultValue, $translatedValue, $subKeys);
+                [$subFilled, $subTotal, $subMissing] = $this->calculateNestedJsonCompleteness($defaultValue, $translatedValue, $subKeys, $key);
                 $filled += $subFilled;
                 $total += $subTotal;
+                array_push($missingPaths, ...$subMissing);
             } else {
                 [$singleFilled, $singleTotal] = $this->calculateSingleValueCompleteness($defaultValue, $translatedValue);
                 $filled += $singleFilled;
                 $total += $singleTotal;
+                if ($singleFilled < $singleTotal) {
+                    $missingPaths[] = $key;
+                }
             }
         }
 
-        return [$filled, $total];
+        return [$filled, $total, $missingPaths];
     }
 
     private function getDefaultTranslation(Translation $translation): ?Translation
@@ -156,16 +159,17 @@ class CheckTranslationCompletenessAction
     /**
      * @param  array<mixed>|string|null  $defaultValue
      * @param  array<mixed>|string|null  $translatedValue
-     * @param  array<int|string, string|array<int, string>>  $subKeys  List of sub-keys (nested) to check
-     * @return array{0:int,1:int}
+     * @param  array<array-key, mixed>  $subKeys  Nested schema keys or a legacy list of field names.
+     * @return array{int, int, list<string>}
      */
-    private function calculateNestedJsonCompleteness(string|array|null $defaultValue, string|array|null $translatedValue, array $subKeys): array
+    private function calculateNestedJsonCompleteness(string|array|null $defaultValue, string|array|null $translatedValue, array $subKeys, string $prefix): array
     {
         $defaultJson = $this->asArray($defaultValue);
         $translatedJson = $this->asArray($translatedValue);
 
         $filled = 0;
         $total = 0;
+        $missingPaths = [];
         foreach ($subKeys as $subKey => $subSubKeys) {
             if (is_int($subKey) && is_string($subSubKeys)) {
                 $subKey = $subSubKeys;
@@ -190,18 +194,23 @@ class CheckTranslationCompletenessAction
             }
 
             $transVal = $translatedJson[$subKey] ?? '';
+            $path = $prefix . '.' . $subKey;
             if (is_array($subSubKeys)) {
                 // Deeper fields, such as meta.editor.preset, nest again in either key shape.
-                [$jsonFilled, $jsonTotal] = $this->calculateNestedJsonCompleteness(is_array($defVal) || is_string($defVal) ? $defVal : null, is_array($transVal) || is_string($transVal) ? $transVal : null, $subSubKeys);
+                [$jsonFilled, $jsonTotal, $subMissing] = $this->calculateNestedJsonCompleteness(is_array($defVal) || is_string($defVal) ? $defVal : null, is_array($transVal) || is_string($transVal) ? $transVal : null, $subSubKeys, $path);
                 $filled += $jsonFilled;
                 $total += $jsonTotal;
+                array_push($missingPaths, ...$subMissing);
             } else {
                 [$singleFilled, $singleTotal] = $this->calculateSingleValueCompleteness($defVal, $transVal);
                 $filled += $singleFilled;
                 $total += $singleTotal;
+                if ($singleFilled < $singleTotal) {
+                    $missingPaths[] = $path;
+                }
             }
         }
 
-        return [$filled, $total];
+        return [$filled, $total, $missingPaths];
     }
 }
