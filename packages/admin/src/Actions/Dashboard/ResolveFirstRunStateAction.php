@@ -315,7 +315,8 @@ final class ResolveFirstRunStateAction
         }
 
         $tasks = [];
-        if (UserResource::canViewAny() && InviteUserAction::hasGrantablePreset($actor)) {
+        // Where Capell cannot tell admin access from roles, it cannot tell whether a team exists, so it asks nothing.
+        if (UserResource::canViewAny() && InviteUserAction::hasGrantablePreset($actor) && UserListState::adminAccessUserIds($actor) !== null) {
             $tasks[] = $this->task('team', $this->hasTeammate($actor), $this->usersUrl());
         }
 
@@ -330,11 +331,7 @@ final class ResolveFirstRunStateAction
     /** Whether someone else can already open the admin: customers and other accounts in the users table do not count. */
     private function hasTeammate(Model $actor): bool
     {
-        $ids = UserListState::adminAccessUserIds($actor);
-
-        return $ids === null
-            ? $actor::query()->whereKeyNot($actor->getKey())->exists()
-            : array_diff_key($ids, [(string) $actor->getKey() => true]) !== [];
+        return array_diff_key(UserListState::adminAccessUserIds($actor) ?? [], [(string) $actor->getKey() => true]) !== [];
     }
 
     /** The Users screen, or nothing where this admin does not host one (embedded mode). */
