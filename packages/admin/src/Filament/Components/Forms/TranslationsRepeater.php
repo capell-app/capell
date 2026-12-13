@@ -135,10 +135,8 @@ class TranslationsRepeater extends RepeaterTabs
                 /**
                  * Keys come from the item's own schema, bound to the Translation record, so
                  * relationship-bound fields never resolve against the parent model.
-                 * CheckTranslationCompletenessAction accepts the nested key shape generated
-                 * by GetFlatComponentKeysAction, but its static contract is narrower.
                  *
-                 * @var array<string, array<int, string>|null> $keys
+                 * @var array<string, mixed> $keys
                  */
                 $keys = GetFlatComponentKeysAction::run($item);
                 // Fields edited away from the tabs, such as the SEO tab's, count for each language too.
@@ -338,7 +336,7 @@ class TranslationsRepeater extends RepeaterTabs
      * has the repeater item uuid, so this method names the record-level contract
      * it delegates to and keeps it directly testable.
      *
-     * @param  array<string, array<int, string>|null>  $keys
+     * @param  array<string, mixed>  $keys
      * @return array{label: ?string, color: string, tooltip: string}|null
      */
     public function resolveItemBadge(Translation $record, array $keys): ?array
@@ -347,7 +345,8 @@ class TranslationsRepeater extends RepeaterTabs
             return null;
         }
 
-        $percent = CheckTranslationCompletenessAction::run($record, $keys);
+        $completeness = resolve(CheckTranslationCompletenessAction::class)->calculate($record, $keys);
+        $percent = $completeness->percentage;
 
         if ($percent === null) {
             return null;
@@ -368,7 +367,7 @@ class TranslationsRepeater extends RepeaterTabs
 
             if ($defaultTranslation instanceof Translation && $this->mirrorsDefault($record, $defaultTranslation, $keys)) {
                 // No visible badge: an untranslated language is the normal starting
-                // state, so the explanation lives in the tab's hover text only.
+                // state, so the explanation shows as the notice under the tabs, with no badge.
                 return [
                     'label' => null,
                     'color' => 'gray',
@@ -376,25 +375,26 @@ class TranslationsRepeater extends RepeaterTabs
                 ];
             }
 
-            return [
-                'label' => __('capell-admin::generic.translation_complete'),
-                'color' => 'success',
-                'tooltip' => __('capell-admin::generic.translation_complete_info'),
-            ];
+            // A complete translation needs no badge or notice: the tab stays quiet.
+            return null;
         }
+
+        $emptyInfo = $completeness->missingPaths === ['meta.title']
+            ? __('capell-admin::generic.translation_incomplete_meta_title_info', ['percent' => $percent])
+            : __('capell-admin::generic.translation_incomplete_info', ['percent' => $percent]);
 
         if ($isOutdated) {
             return [
                 'label' => $percent . '% · ' . __('capell-admin::generic.translation_outdated'),
                 'color' => $percent >= 50 ? 'warning' : 'danger',
-                'tooltip' => $this->outdatedTooltip($outdatedFields),
+                'tooltip' => $emptyInfo . ' ' . $this->outdatedTooltip($outdatedFields),
             ];
         }
 
         return [
             'label' => $percent . '%',
             'color' => $percent >= 75 ? 'info' : ($percent >= 50 ? 'warning' : 'danger'),
-            'tooltip' => __('capell-admin::generic.translation_incomplete_info'),
+            'tooltip' => $emptyInfo,
         ];
     }
 
@@ -650,7 +650,7 @@ class TranslationsRepeater extends RepeaterTabs
      * (see SetupSiteLanguageAction), so a byte-identical row is untranslated
      * rather than complete.
      *
-     * @param  array<string, array<int, string>|null>  $keys
+     * @param  array<string, mixed>  $keys
      */
     private function mirrorsDefault(Translation $record, Translation $defaultTranslation, array $keys): bool
     {
