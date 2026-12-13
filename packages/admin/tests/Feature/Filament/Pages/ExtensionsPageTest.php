@@ -36,6 +36,8 @@ use Capell\Admin\Support\Extensions\InRequestExtensionRemovalCoordinator;
 use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageTestSchema;
 use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageTestSettings;
 use Capell\Admin\Tests\Fixtures\Autoload\TestDashboardFilamentWidgetForRegistrar;
+use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Pages\FixtureClusteredPage;
+use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Pages\FixtureInheritingClusteredPage;
 use Capell\Admin\Tests\Fixtures\Extensions\FakeExtensionCatalogueMetadataProvider;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\EnablePackageAction;
@@ -172,6 +174,7 @@ afterEach(function (): void {
     restorePageNavigation(UpgradePage::class);
     restorePageNavigation(ExampleExtensionPage::class);
     restorePageNavigation(PlainRegisteredExtensionPage::class);
+    restorePageNavigation(FixtureClusteredPage::class);
 });
 
 it('uses extensions naming for the local extensions page', function (): void {
@@ -2058,6 +2061,22 @@ it('does not suppress core page navigation when registering extension pages', fu
         ->and(SecurityPage::shouldRegisterNavigation())->toBeFalse()
         ->and(SiteAdminMetricsPage::shouldRegisterNavigation())->toBeTrue()
         ->and(TranslationBoardPage::shouldRegisterNavigation())->toBeTrue();
+});
+
+it('keeps a clustered extension page in its cluster while silencing an unclustered one', function (): void {
+    CapellAdmin::registerExtensionPage('vendor/clustered-extension', FixtureClusteredPage::class);
+    CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
+
+    // The cluster opens its first visible tab; a silenced clustered page has no tab, so the cluster shows a blank page.
+    expect(FixtureClusteredPage::shouldRegisterNavigation())->toBeTrue()
+        ->and(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse();
+});
+
+it('leaves the shared navigation flag alone when registering a clustered page that inherits it', function (): void {
+    CapellAdmin::registerExtensionPage('vendor/clustered-extension', FixtureInheritingClusteredPage::class);
+
+    // The fixture reads the flag every page that does not declare its own shares, so this is every such page's flag.
+    expect(FixtureInheritingClusteredPage::shouldRegisterNavigation())->toBeTrue();
 });
 
 it('keeps every registered extension page for a package', function (): void {

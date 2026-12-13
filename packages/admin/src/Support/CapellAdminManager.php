@@ -694,6 +694,14 @@ class CapellAdminManager
             return;
         }
 
+        // A page inside a cluster is never in the sidebar: its navigation entry is a tab in the
+        // cluster's sub-navigation, and the cluster opens its first tab. Silencing it removes the
+        // tab, so a cluster whose other tabs the person cannot open shows a blank page. Writing
+        // the flag of a clustered page that inherits it would also silence every page sharing it.
+        if (is_subclass_of($page, Page::class) && filled($page::getCluster())) {
+            return;
+        }
+
         // A direct ReflectionProperty avoids constructing a ReflectionClass and
         // walking hasProperty()/getProperty()/isStatic() just to reach the one
         // property we need. The static property is protected, so a plain
