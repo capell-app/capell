@@ -98,7 +98,7 @@ if [[ ${#PHP_FILES[@]} -gt 0 ]]; then
     exit 1
   fi
 
-  "$PINT_BINARY" --parallel "${PHP_FILES[@]}"
+  "$PINT_BINARY" --parallel --max-processes="$("${PHP_BINARY:-php}" "$(dirname "${BASH_SOURCE[0]}")/parallel-workers.php")" "${PHP_FILES[@]}"
 
   echo "Checking changed PHP files still parse..."
   ./scripts/check-php-syntax.sh "${PHP_FILES[@]}"
