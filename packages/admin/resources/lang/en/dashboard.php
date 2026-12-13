@@ -14,7 +14,6 @@ return [
     'work_first_no_recent_updates' => 'No recently updated pages.',
     'content_tile_drafts' => 'Drafts',
     'content_tile_in_review' => 'In review',
-    'content_tile_empty' => 'Nothing to count yet. Pages you create, review and publish appear here.',
     'work_first_status_draft' => 'Draft',
     'work_first_status_scheduled' => 'Scheduled',
     'work_first_status_published' => 'Published',

@@ -7,6 +7,7 @@ use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
 use Capell\Admin\Contracts\Dashboard\DashboardContentCountContributor;
 use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Data\Dashboard\DashboardContentCountData;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -53,6 +54,18 @@ it('counts published and draft pages and links each tile to its filtered page li
         ->and($tiles['drafts']->url)->toContain('publish_status')->toContain('draft')
         ->and($tiles['published']->url)->toContain('published')
         ->and($tiles)->not->toHaveKey('in-review');
+});
+
+it('counts what the linked list shows and links to the selected site only', function (): void {
+    // Catches: a tile that counts system pages the list hides, or opens a list of every site.
+    $this->actingAsAdmin();
+    $site = Site::factory()->createOne();
+    Page::factory()->createOne(['site_id' => $site->id, 'visible_from' => now()->subDay()]);
+
+    $published = contentTiles($site->id)['published'];
+
+    expect($published->count)->toBe(PageResource::listKitQuery()->where('site_id', $site->id)->published()->count())
+        ->and($published->url)->toContain('site_id');
 });
 
 it('shows an in-review tile only where a review feature reports it, linking to its queue', function (): void {

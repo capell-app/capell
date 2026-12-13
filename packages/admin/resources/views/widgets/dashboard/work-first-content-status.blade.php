@@ -2,11 +2,7 @@
     <x-filament::section
         :heading="__('capell-admin::dashboard.work_first_content_status')"
     >
-        @if ($this->tiles === [])
-            <p class="text-sm text-gray-600 dark:text-gray-400">
-                {{ __('capell-admin::dashboard.content_tile_empty') }}
-            </p>
-        @else
+        @if ($this->tiles !== [])
             <ul
                 class="grid grid-cols-2 gap-3 md:grid-cols-4"
                 data-content-status-tiles

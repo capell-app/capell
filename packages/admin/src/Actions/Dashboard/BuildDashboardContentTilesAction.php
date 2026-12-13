@@ -11,7 +11,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Page;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -32,10 +32,9 @@ final class BuildDashboardContentTilesAction
     {
         $tiles = [];
 
-        if (Gate::forUser($actor)->allows('viewAny', Page::class)) {
-            $counts = resolve(BuildContentStatusAction::class)->handle($actor, $siteId, $language);
-            $tiles[] = $this->pageTile('published', (string) __('capell-admin::dashboard.work_first_status_published'), $counts['published'] ?? 0, PublishVisibilityStateEnum::published, 10);
-            $tiles[] = $this->pageTile('drafts', (string) __('capell-admin::dashboard.content_tile_drafts'), $counts['draft'] ?? 0, PublishVisibilityStateEnum::draft, 20);
+        if (PageResource::canViewAny()) {
+            $tiles[] = $this->pageTile('published', (string) __('capell-admin::dashboard.work_first_status_published'), PublishVisibilityStateEnum::published, $siteId, 10);
+            $tiles[] = $this->pageTile('drafts', (string) __('capell-admin::dashboard.content_tile_drafts'), PublishVisibilityStateEnum::draft, $siteId, 20);
         }
 
         $review = resolve(DashboardApprovalsDataProvider::class)->build($actor, $siteId, 0, $language);
@@ -65,12 +64,23 @@ final class BuildDashboardContentTilesAction
         return $tiles;
     }
 
-    private function pageTile(string $key, string $label, int $count, PublishVisibilityStateEnum $state, int $sort): DashboardContentCountData
+    /**
+     * Counts from the query the Pages list is built on, so the tile and the list it opens cannot
+     * disagree, and in one SQL count however many pages there are.
+     */
+    private function pageTile(string $key, string $label, PublishVisibilityStateEnum $state, ?int $siteId, int $sort): DashboardContentCountData
     {
-        $url = PageResource::canViewAny()
-            ? PageResource::getUrl('index', ['filters' => ['publish_status' => ['value' => $state->value]]])
-            : null;
+        /** @var Builder<Page> $pages */
+        $pages = PageResource::listKitQuery();
+        $pages->when($siteId !== null, static fn (Builder $query): Builder => $query->where($query->qualifyColumn('site_id'), $siteId));
 
-        return new DashboardContentCountData($key, $label, $count, $url, $sort);
+        $count = $state === PublishVisibilityStateEnum::draft ? $pages->draft()->count() : $pages->published()->count();
+
+        $filters = ['publish_status' => ['value' => $state->value]];
+        if ($siteId !== null) {
+            $filters['site_id'] = ['value' => $siteId];
+        }
+
+        return new DashboardContentCountData($key, $label, $count, PageResource::getUrl('index', ['filters' => $filters]), $sort);
     }
 }
