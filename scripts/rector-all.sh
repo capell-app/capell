@@ -21,7 +21,7 @@ for argument in "$@"; do
 done
 
 if [[ "${paths}" == false && -z "${HEAVY_SLOT_OWNER:-}" && -z "${CI:-}" && -z "${GITHUB_ACTIONS:-}" ]]; then
-    workers="${CAPELL_RECTOR_WORKERS:-4}"
+    workers="${CAPELL_RECTOR_WORKERS:-3}"
     weight=$(( (workers * 3 + 3) / 4 ))
     script=rector
     changed=rector:changed
