@@ -8,7 +8,9 @@ use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
+use Capell\Admin\Policies\RolePolicy;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -17,6 +19,9 @@ uses(CreatesAdminUser::class)->group('user');
 
 // The permission sync a fresh install runs (capell:install and the setup wizard), on a database with no roles yet.
 beforeEach(function (): void {
+    // The real permission records and the shipped Role policy decide, not the suite's super admin bypass or fixture policy.
+    config()->set('testing.super_admin_gate_bypass', false);
+    Gate::policy(Role::class, RolePolicy::class);
     Role::query()->delete();
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
