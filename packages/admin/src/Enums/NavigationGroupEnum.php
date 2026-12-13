@@ -86,7 +86,7 @@ enum NavigationGroupEnum: string implements HasLabel
         };
     }
 
-    /** Developer tools show only to someone holding the developer role, and to the super admin. */
+    /** Developer tools show only to someone with "Show developer tools" switched on, and to the super admin. */
     public function isDeveloperOnly(): bool
     {
         return $this === self::Developer;
