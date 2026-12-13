@@ -4,17 +4,19 @@ Check the [support window and LTS policy](support-policy.md) for supported Found
 
 ## Upgrading to the simpler Admin release
 
-This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade` once per node. It is the only upgrade command and it carries out the role and dashboard changes below. Take a backup first, and open admin tabs need one reload afterwards.
+This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role and dashboard changes below. Take a backup first, and open admin tabs need one reload afterwards.
 
 | What changed | What happens on upgrade | What you do |
 | --- | --- | --- |
 | `capell:admin-upgrade` is removed. | `capell:upgrade` now generates Shield permissions, syncs Capell permissions, and rebuilds Filament's cached components and assets. A failing step fails the upgrade with its output. | Replace `capell:admin-upgrade` in deploy scripts with `capell:upgrade`. |
 | The browser installer (`capell-app/installer`) is removed. | Core conflicts with it, so Composer refuses to install this release while it is required. | Run `composer remove capell-app/installer` first. See [Browser installer removed](#browser-installer-removed). |
-| `capell:install` takes nine options: `--preset`, `--packages`, `--theme`, `--site-name`, `--url`, `--admin-email`, `--demo`, `--force` and `--plan`. Every other option is rejected. | Nothing changes on an installed site, and `capell:install` refuses to run over one. | Update scripts. The table below maps each removed option to its replacement. |
+| `capell:install` takes nine options: `--preset`, `--packages`, `--theme`, `--site-name`, `--url`, `--admin-email`, `--demo`, `--force` and `--plan`. Every other option is rejected. | Nothing changes on an installed site. Run over one, an interactive install asks first and an unattended one refuses and points at `capell:upgrade`. | Update scripts. The table below maps each removed option to its replacement. |
 | Roles: Developer is no longer a role. Every site has three default roles, Author, Editor and Administrator, and `capell.roles` is `super_admin`, `administrator`, `editor` and `author`. | A migration moves people (details below). | Check the roles table below, then grant Developer tools to the people who had the `developer` role. |
 | The classic dashboard and `CAPELL_WORK_FIRST_DASHBOARD` are removed. | Every person starts on widgets chosen by what they may do. A layout saved with Edit dashboard keeps the status strip and headline figures until the person hides them. | Delete `CAPELL_WORK_FIRST_DASHBOARD` from your environment. People add the traffic chart and headline figures from **Add widget**. |
 | The admin sidebar has four groups: Website, Design, Grow and Settings, plus a collapsed Developer group. | Packages keep their group choice, which is folded into the four. Reports have no group of their own and open from the Pages list's More menu or from Site health. | Nothing, unless you documented the old group names. |
 | Eleven settings with one sensible value are deleted, with a search box on Settings and an Advanced section on tabs that need one. | The stored values are deleted. Three change behaviour for a site that had switched them off, listed in the [changelog](https://github.com/capell-app/capell/blob/main/CHANGELOG.md). | Check the three changes in the changelog before you upgrade. |
+| Redirects show only to people who may delete them, and to the super admin. Dashboard tools needs `View:DashboardToolsPage`. | The upgrade gives `View:DashboardToolsPage` to the admin role only. | Grant `View:DashboardToolsPage` and the redirect permissions to any custom role that should keep these screens. |
+| `capell:install --remove-installer` and `capell:upgrade --remove-installer` are removed, as are saved install profiles (`--save-profile`) and the legacy `capell-installer.php_binary`, `composer_binary` and `admin_user` config fallbacks. | A site without Capell installed answers signed-in admins with a 503 page, not a redirect to `/install`. | Use `capell.process.*` (or `CAPELL_PHP_BINARY` and `CAPELL_COMPOSER_BINARY`) and `capell.install.admin_user` instead. |
 | Users are added with Invite someone. The `/admin/users/create` page and `/admin/install-guide` are removed. | Their routes return not found. | Update bookmarks and any runbook that links to them. |
 
 ### Install options
@@ -29,7 +31,8 @@ This release removes options, screens and roles that overlapped, so people have 
 | `--spec`, `--publish` | `php artisan capell:site-spec-import <file> --overwrite-shared` after the install, then `--site=<id> --publish` on it. |
 | `--seed` | `php artisan db:seed --force` after the install. |
 | `--developer-tooling`, `--no-boost-install` | `composer require --dev laravel/boost capell-app/agent-bridge`, then `php artisan boost:install`. |
-| `--production`, `--no-seed-default-data`, `--handoff-json`, `--update-app-url`, `--build-assets`, `--no-frontend-build`, `--clear-cache`, `--generate-sitemap`, `--install-welcome-route`, `--no-side-effects`, `--role-users`, `--role-user-password` | Gone. The install now does these by default, or `--url` and the environment decide them. The handoff is written to `storage/app/capell/install-handoff.json`. |
+| `--no-seed-default-data`, `--handoff-json`, `--update-app-url`, `--build-assets`, `--no-frontend-build`, `--clear-cache`, `--generate-sitemap`, `--install-welcome-route`, `--no-side-effects`, `--role-users`, `--role-user-password` | Gone. The install now does these by default, or `--url` and the environment decide them. The handoff is written to `storage/app/capell/install-handoff.json`. |
+| `--production` | An install with `APP_ENV=production` runs unattended. |
 | `--table-prefix`, `--table-alias` | The `capell.database` configuration. |
 
 ### Roles
