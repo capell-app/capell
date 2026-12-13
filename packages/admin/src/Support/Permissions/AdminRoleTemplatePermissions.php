@@ -105,7 +105,9 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             ...$this->affixes('Media', ['delete']),
             ...$this->affixes('Navigation', ['view_any', 'view', 'create', 'update', 'delete', 'reorder']),
             ...$this->affixes('Site', ['view_any', 'view', 'update']),
-            ...$this->affixes('Redirect', ['view_any', 'view', 'create', 'update', 'delete']),
+            // Redirects are page URL records and the redirect policy and sidebar entry ask for the page URL
+            // permissions. An Administrator needs the delete one, which Authors and Editors do not hold.
+            ...$this->affixes('PageUrl', ['delete']),
             // The people on this site: the user policy keeps these to people who share one of the administrator's sites.
             ...$this->affixes('User', ['view_any', 'view', 'create', 'update']),
             CapellPermission::UpdateOwnSite->name(),
