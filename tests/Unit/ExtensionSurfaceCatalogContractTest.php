@@ -109,7 +109,7 @@ it('publishes a stability page whose counts and stable surfaces match the catalo
     $count = static fn (string $stability): int => count(array_filter($surfaces, static fn (array $surface): bool => $surface['stability'] === $stability));
 
     expect($page)->toContain(sprintf(
-        '%d extension surfaces: %d stable, %d experimental and %d internal',
+        '%d entries: %d stable, %d experimental and %d internal',
         count($surfaces),
         $count('stable'),
         $count('experimental'),

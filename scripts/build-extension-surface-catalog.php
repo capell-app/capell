@@ -108,8 +108,8 @@ $jobRules = [
     'Reporting' => ['Reporting\\'],
 ];
 $fallbackJob = 'Package setup and testing';
-// Registries and contracts the owner has said third parties need; every other experimental surface has no plan yet.
-$stabilisesWithTheLtsAfterOnePointZero = [
+// Registries and contracts planned for promotion to stable (no date); every other experimental surface has no plan yet.
+$plannedForStable = [
     'HealthCheckRegistry', 'CacheDependencyRegistry', 'ScheduledPublicationRegistry', 'PublicRenderDataContributorRegistry', 'capell.health-checks',
 ];
 $jobOf = static function (ExtensionSurfaceCatalogEntryData $entry) use ($jobRules, $fallbackJob): string {
@@ -149,41 +149,47 @@ foreach ($entries as $entry) {
     $counts[$entry->stability->value]++;
 }
 
+$listedExperimentalKinds = ['registry', 'contract', 'tagged-service', 'render-hook', 'facade'];
 $stableByJob = [];
 $experimental = [];
 
 foreach ($entries as $entry) {
     if ($entry->stability->value === 'stable') {
         $stableByJob[$jobOf($entry)][] = $entry;
-    } elseif ($entry->stability->value === 'experimental' && in_array($entry->kind, ['registry', 'contract', 'tagged-service', 'render-hook', 'facade'], true)) {
+    } elseif ($entry->stability->value === 'experimental' && in_array($entry->kind, $listedExperimentalKinds, true)) {
         $experimental[] = $entry;
     }
 }
 
+$otherKinds = [];
+
+foreach ($entries as $entry) {
+    if ($entry->stability->value === 'experimental' && ! in_array($entry->kind, $listedExperimentalKinds, true)) {
+        $otherKinds[$entry->kind] = true;
+    }
+}
+
+$otherKinds = array_keys($otherKinds);
+sort($otherKinds);
 $jobOrder = [...array_keys($jobRules), $fallbackJob];
-$stableTable = [['Job', 'Surface', 'Kind', 'Owner']];
+$stableTable = [['Job', 'Surface', 'Kind', 'Owner', 'What it is for']];
 
 foreach ($jobOrder as $job) {
-    $seen = [];
-
     foreach ($stableByJob[$job] ?? [] as $entry) {
-        if (isset($seen[$entry->identifier])) {
-            continue;
-        }
-
-        $seen[$entry->identifier] = true;
-        $stableTable[] = [$job, '`' . str_replace('|', '\\|', $shortName($entry->identifier)) . '`', $entry->kind, sprintf('`%s`', $entry->ownerPackage)];
+        $stableTable[] = [$job, '`' . str_replace('|', '\\|', $shortName($entry->identifier)) . '`', $entry->kind, sprintf('`%s`', $entry->ownerPackage), $entry->summary];
     }
 }
 
 $experimentalTable = [['Surface', 'Kind', 'Owner', 'Expected to stabilise by']];
+
+usort($experimental, static fn (ExtensionSurfaceCatalogEntryData $a, ExtensionSurfaceCatalogEntryData $b): int => [$shortName($a->identifier), $a->id] <=> [$shortName($b->identifier), $b->id]);
 
 foreach ($experimental as $entry) {
     $experimentalTable[] = [
         '`' . str_replace('|', '\\|', $shortName($entry->identifier)) . '`',
         $entry->kind,
         sprintf('`%s`', $entry->ownerPackage),
-        in_array($shortName($entry->identifier), $stabilisesWithTheLtsAfterOnePointZero, true) ? 'The LTS after 1.0' : 'No plan',
+        in_array($shortName($entry->identifier), $plannedForStable, true) ? 'Planned, no date' : 'No plan',
     ];
 }
 
@@ -191,7 +197,7 @@ $stability = implode(PHP_EOL, [
     '# Extension stability',
     '',
     sprintf(
-        'Capell tracks %d extension surfaces: %d stable, %d experimental and %d internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.',
+        'The extension surface catalogue has %d entries: %d stable, %d experimental and %d internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.',
         array_sum($counts),
         $counts['stable'],
         $counts['experimental'],
@@ -206,7 +212,9 @@ $stability = implode(PHP_EOL, [
     '',
     '## Experimental registries and contracts',
     '',
-    'Other experimental surfaces (data objects, enums, actions and support classes) are listed in the full catalogue.',
+    sprintf('Experimental surfaces of other kinds (%s) are listed in the full catalogue.', implode(', ', $otherKinds)),
+    '',
+    'A registry marked as planned works with contracts that may still be experimental: wait until both are stable before relying on the pair.',
     '',
     ...$markdownTable($experimentalTable),
     '',
