@@ -135,7 +135,7 @@ return [
     'suites' => [
         'goal_label' => 'What are you building?',
         'goal_hint_compact' => 'Pick the closest match. Nothing installs until you confirm. To choose individual extensions, rerun with --packages.',
-        'goal_hint' => 'Pick the closest match. You can adjust it next; nothing installs until you confirm.',
+        'goal_hint' => 'Pick the closest match. You can adjust your choices next; nothing installs until you confirm.',
         'custom_option' => "I'll choose my own packages",
         'recommended_label' => 'Recommended for :suite',
         'recommended_hint' => 'Recommended free or downloaded extensions are selected; others are optional. Space toggles, Enter continues.',

@@ -28,7 +28,7 @@ return [
         ],
         'invalid' => [
             'heading' => 'This sign-in link no longer works',
-            'body' => 'It may have been used, replaced by a newer link, be more than :minutes minutes old, or the password changed since. Ask for a new link or sign in with your password.',
+            'body' => 'It may have been used, replaced by a newer link, be more than :minutes minutes old, or the password may have changed since. Ask for a new link or sign in with your password.',
         ],
         'no_panel_access' => [
             'heading' => 'This account cannot use the admin',

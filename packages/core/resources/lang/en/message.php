@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 return [
     'site_has_retained_records' => 'This site cannot be permanently deleted because it holds records that must be kept: :records. Release them or move them to another site first.',
-    'language_fallback_cycle' => 'That language already falls back to this one, which would create a loop. Choose another.',
+    'language_fallback_cycle' => 'That language already falls back to this one, so choosing it would create a loop. Choose another.',
     'language_fallback_self' => 'A language cannot fall back to itself. Choose another, or leave it empty so untranslated pages show not found.',
     'site_spec_site_name_raced' => 'Site :id, called ":name", was created while this import ran. No changes were made. Run the import again to update that site.',
-    'site_spec_site_name_taken' => 'Site :id is already called ":name" and was not created by a site spec import. No changes were made. Rename the site in the spec, or apply it to that site with --site=:id.',
+    'site_spec_site_name_taken' => 'Site :id is already called ":name" and was not created by a site spec import. No changes were made. Rename the site in the spec, or deliberately apply it to that site with --site=:id.',
     'site_spec_private_audit_required' => 'Private import :id predates the privacy repair. Review the original spec and current publication decisions, then reimport with --repair-private and --keep-published for deliberate publications.',
     'site_domain_claim_conflict' => 'This origin is already assigned to another site. Ask a global administrator to configure shared domains.',
     'component_directory_failed' => 'Could not create component directory [:path]. Check directory permissions and retry.',
@@ -18,7 +18,7 @@ return [
     'url_visit_failed' => 'URL visit failed for [:url]: :reason',
     'webhook_replay_missing' => 'No stored webhook event has that id. Check the id and try again.',
     'webhook_replay_ignored' => 'This webhook event was ignored because its provider does not handle its type, so there is nothing to replay.',
-    'webhook_replay_processed' => 'This webhook event was already processed. Rerun with --force to apply it again.',
+    'webhook_replay_processed' => 'This webhook event was already processed. Rerun with --force only if its handler should apply it again.',
     'webhook_replay_already_queued' => 'This webhook event is already queued or running. Wait for it to finish, then check its status.',
     'webhook_replay_queued' => 'Webhook event :id is queued for its handler again.',
     'visit_requires_http' => 'Use an HTTP or HTTPS URL.',

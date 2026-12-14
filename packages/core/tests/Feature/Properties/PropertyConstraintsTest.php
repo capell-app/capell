@@ -476,7 +476,7 @@ it('refuses a format that backtracks catastrophically when it is saved', functio
         UpdatePropertyDefinitionConstraintsAction::run($definition, ['pattern' => '(a+)+$']);
         $this->fail('Expected the pattern to be refused.');
     } catch (ValidationException $validationException) {
-        expect($validationException->errors()['pattern'][0])->toBeString()->not->toBeEmpty();
+        expect($validationException->errors()['pattern'][0])->toBe(__('capell-core::properties.constraints.input.pattern_too_slow'));
     }
 
     expect($definition->refresh()->constraints)->toBeNull();

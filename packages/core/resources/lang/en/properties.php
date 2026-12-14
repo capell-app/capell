@@ -75,7 +75,7 @@ return [
             'max_height' => 'Maximum image height',
         ],
         'input' => [
-            'owned_set' => 'This property belongs to an installed package, which manages its rules.',
+            'owned_set' => 'This property belongs to an installed package, which manages its rules, so they cannot be changed here.',
             'not_applicable' => 'This rule does not apply to this kind of field. Clear it before saving.',
             'max_below_min' => 'The largest allowed value is smaller than the smallest. Swap them or change one.',
             'pattern_too_slow' => 'This format could be slow to check. Simplify it, for example by removing repeats inside repeats such as (a+)+.',

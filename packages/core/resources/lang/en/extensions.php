@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 return [
     'authorisation' => [
-        'required' => ':package needs Marketplace authorisation. Connect your account and activate it before installing or enabling.',
+        'required' => ':package needs valid Marketplace authorisation. Connect your account and activate it before installing or enabling.',
     ],
     'receipt_import' => [
         'unreadable' => 'The receipt bundle at :path cannot be read. Check the path and file permissions, then run the import again.',
