@@ -47,6 +47,15 @@ final class ScopePagesNeedingAttentionAction
      */
     public function handle(Builder $query, array $reasons): Builder
     {
+        // A page-like model without a page hierarchy (a blog Article) has no `parent` relation.
+        if ($reasons !== [] && ! $query->getModel()::hasPageHierarchy()) {
+            $reasons = array_values(array_filter($reasons, static fn (PageAttentionEnum $reason): bool => $reason !== PageAttentionEnum::Orphaned));
+
+            if ($reasons === []) {
+                return $query->whereKey([]);
+            }
+        }
+
         if ($reasons === []) {
             return $query;
         }
