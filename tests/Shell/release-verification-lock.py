@@ -344,13 +344,31 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         self.assertTrue(output)
         self.assertTrue(all(line == 'preflight-ran' for line in output.splitlines()), output)
 
-    def test_actual_docker_wrapper_waits_but_single_file_dispatch_is_unaffected(self):
+    def fake_docker_environment(self):
         binary = self.root / 'bin'
         binary.mkdir()
         docker = binary / 'docker'
-        docker.write_text('#!/bin/sh\nif [ "$1 $2 $3" = "compose version " ] || [ "$1 $2" = "compose version" ]; then exit 0; fi\nprintf "%s\\n" "$*"\n')
+        helper = ROOT / 'scripts/testing/with-release-lock.py'
+        # Full-scope runs go through the guardian, which drives the container helper over `compose exec`; stand in
+        # for the container by running the real helper here, recording what it was asked to run instead of running it.
+        docker.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1 $2 $3" = "compose version " ] || [ "$1 $2" = "compose version" ]; then exit 0; fi\n'
+            'case "$*" in\n'
+            '  *"with-release-lock.py --container run "*)\n'
+            '    printf "%s\\n" "$*"\n'
+            f'    while [ "$1" != --container ]; do shift; done; shift; owner="$2"\n'
+            f'    exec python3 {shlex.quote(str(helper))} --container run "$owner" -- true ;;\n'
+            '  *"with-release-lock.py --container "*)\n'
+            f'    while [ "$1" != --container ]; do shift; done; shift\n'
+            f'    exec python3 {shlex.quote(str(helper))} --container "$@" ;;\n'
+            'esac\n'
+            'printf "%s\\n" "$*"\n')
         docker.chmod(0o700)
-        environment = {'PATH': str(binary) + os.pathsep + self.environment['PATH']}
+        return {'PATH': str(binary) + os.pathsep + self.environment['PATH']}
+
+    def test_actual_docker_wrapper_waits_but_single_file_dispatch_is_unaffected(self):
+        environment = self.fake_docker_environment()
         with self.path.open('a+') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             child = self.start(['./capell', 'preflight'], **environment)
@@ -385,12 +403,7 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         self.assertTrue(all(json.loads(line) == arguments for line in output.splitlines()), output)
 
     def test_generic_docker_commands_share_the_same_gate(self):
-        binary = self.root / 'bin'
-        binary.mkdir()
-        docker = binary / 'docker'
-        docker.write_text('#!/bin/sh\nif [ "$1 $2" = "compose version" ]; then exit 0; fi\nprintf "%s\\n" "$*"\n')
-        docker.chmod(0o700)
-        environment = {'PATH': str(binary) + os.pathsep + self.environment['PATH']}
+        environment = self.fake_docker_environment()
         for arguments in [['exec', 'composer', 'preflight'], ['run', 'composer', 'coverage'], ['exec', 'vendor/bin/pest']]:
             with self.path.open('a+') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
