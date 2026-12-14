@@ -104,6 +104,11 @@ function readmeEngineeringStandardsFixture(string $root): void
     file_put_contents($root . '/phpstan/common.neon', "level: 8\nparam_type: 99.2\n");
     file_put_contents($root . '/.github/workflows/code-quality-and-styling.yml', "pull_request:\n    branches:\n      - main\ncomposer run check:readme-engineering-standards\ncomposer phpstan\ncomposer audit --locked\n");
     file_put_contents($root . '/.github/workflows/test-full.yml', "laravel: 13.*\n");
+    foreach (['admin', 'core', 'frontend', 'marketplace'] as $package) {
+        mkdir($root . '/packages/' . $package, 0777, true);
+        file_put_contents($root . '/packages/' . $package . '/README.md', 'merge-queue-test-all.yml/badge.svg?event=merge_group');
+    }
+
     file_put_contents($root . '/.github/workflows/merge-queue-test-all.yml', "on:\n  merge_group:\n    types: [checks_requested]\njobs:\n  test-all:\n    uses: ./.github/workflows/test-full.yml\n");
     file_put_contents($root . '/scripts/test-all/TestAllMatrix.php', "'laravel' => '13.*'\n");
     file_put_contents($root . '/.github/workflows/coverage-release.yml', '--coverage --min=90');
