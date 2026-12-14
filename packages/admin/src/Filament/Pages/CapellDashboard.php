@@ -73,6 +73,7 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\ToggleButtons;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Pages\Dashboard;
@@ -80,12 +81,17 @@ use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\EmbeddedSchema;
+use Filament\Schemas\Components\Flex;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Livewire;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
@@ -94,7 +100,7 @@ use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
 use Override;
 
 class CapellDashboard extends Dashboard
@@ -125,6 +131,9 @@ class CapellDashboard extends Dashboard
         UrgentSummaryWidget::class,
     ];
 
+    /** The groups the Edit dashboard slide-over lists widgets under, in order. */
+    private const array WIDGET_GROUPS = ['work', 'content', 'performance', 'system', 'extensions'];
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
 
     protected static bool $shouldRegisterNavigation = true;
@@ -136,6 +145,9 @@ class CapellDashboard extends Dashboard
 
     /** @var list<class-string<Widget>>|null */
     private ?array $defaultWorkFirstWidgetsCache = null;
+
+    /** @var array<string, string>|null */
+    private ?array $dashboardWidgetLabelsCache = null;
 
     /**
      * Restoring a hidden checklist comes first and ends in one redirect to the plain
@@ -488,7 +500,7 @@ class CapellDashboard extends Dashboard
         )) : [];
 
         return array_values(array_filter([
-            $this->isHomeDashboard() && $this->dashboardEnum() === DashboardEnum::Main ? ActionGroup::make([$this->addWidgetAction(), $this->editWorkFirstLayoutAction(), $this->resetDashboardAction()])->dropdown(false) : null,
+            $this->isHomeDashboard() && $this->dashboardEnum() === DashboardEnum::Main ? ActionGroup::make([$this->addWidgetAction(), $this->editWorkFirstLayoutAction()])->dropdown(false) : null,
             $this->reportsAction()?->dropdown(false),
             $contributed === [] ? null : ActionGroup::make($contributed)->dropdown(false),
         ]));
@@ -781,29 +793,39 @@ class CapellDashboard extends Dashboard
             ->icon(Heroicon::OutlinedAdjustmentsHorizontal)
             ->modalHeading(__('capell-admin::dashboard.work_first_edit_layout'))
             ->modalSubmitActionLabel(__('capell-admin::button.save'))
-            ->schema([
-                ...array_map(fn (string $group): Section => Section::make($this->dashboardWidgetGroupLabel($group))
-                    ->visible(fn (): bool => $this->groupWidgetKeys($group) !== [])
-                    ->schema([
-                        CheckboxList::make('selected_' . $group)
-                            ->hiddenLabel()
-                            ->allowHtml()
-                            ->options(fn (): array => $this->groupWidgetOptions($group)),
-                    ]), ['work', 'content', 'performance', 'system', 'extensions']),
-                Repeater::make('widgets')
-                    ->label(__('capell-admin::dashboard.work_first_widget_order'))
-                    ->helperText(__('capell-admin::dashboard.work_first_order_help'))
-                    ->schema([
-                        Hidden::make('key'),
-                        TextEntry::make('name')->hiddenLabel()->state(fn (Get $get): string => $this->dashboardWidgetLabel((string) $get('key'))),
-                        Select::make('size')->label(__('capell-admin::dashboard.work_first_widget_size'))
-                            ->options(['standard' => __('capell-admin::dashboard.work_first_size_standard'), 'wide' => __('capell-admin::dashboard.work_first_size_wide')])
-                            ->visible(fn (Get $get): bool => $this->supportsDashboardSize($get('key'))),
-                    ])
-                    ->addable(false)
-                    ->deletable(false)
-                    ->reorderableWithButtons()
-                    ->reorderableWithDragAndDrop(),
+            ->slideOver()
+            ->modalWidth(Width::ThreeExtraLarge)
+            ->extraModalFooterActions(fn (): array => [$this->resetDashboardAction()])
+            ->schema(fn (): array => [
+                Tabs::make('dashboard_editor')->tabs([
+                    Tab::make(__('capell-admin::dashboard.editor_tab_show'))
+                        ->schema(array_map($this->showWidgetsSection(...), self::WIDGET_GROUPS)),
+                    Tab::make(__('capell-admin::dashboard.editor_tab_order'))
+                        ->schema([
+                            Text::make(__('capell-admin::dashboard.editor_order_empty'))
+                                ->visible(fn (Get $get): bool => $this->tickedWidgetKeys($get) === []),
+                            Repeater::make('widgets')
+                                ->hiddenLabel()
+                                ->helperText(__('capell-admin::dashboard.work_first_order_help'))
+                                ->schema([
+                                    Hidden::make('key'),
+                                    Flex::make([
+                                        TextEntry::make('name')->hiddenLabel()->state(fn (Get $get): string => $this->dashboardWidgetLabel((string) $get('key'))),
+                                        ToggleButtons::make('size')
+                                            ->label(__('capell-admin::dashboard.work_first_widget_size'))
+                                            ->hiddenLabel()
+                                            ->inline()
+                                            ->grow(false)
+                                            ->options(['standard' => __('capell-admin::dashboard.work_first_size_standard'), 'wide' => __('capell-admin::dashboard.work_first_size_wide')])
+                                            ->visible(fn (Get $get): bool => $this->supportsDashboardSize($get('key'))),
+                                    ]),
+                                ])
+                                ->addable(false)
+                                ->deletable(false)
+                                ->reorderableWithButtons()
+                                ->reorderableWithDragAndDrop(),
+                        ]),
+                ]),
             ])
             ->fillForm(fn (): array => $this->layoutFormData())
             ->action(function (array $data): void {
@@ -817,16 +839,8 @@ class CapellDashboard extends Dashboard
                 }
 
                 $allowed = $this->layoutWidgetKeys();
-                $keys = array_map(static fn (mixed $item): mixed => is_array($item) ? ($item['key'] ?? null) : null, $data['widgets']);
-                $submitted = array_values(array_filter($keys, is_string(...)));
-                if (count($submitted) !== count($keys)
-                    || count($submitted) !== count($allowed) || count(array_unique($submitted, SORT_REGULAR)) !== count($allowed)
-                    || array_diff($submitted, $allowed) !== []) {
-                    return;
-                }
-
                 $selected = [];
-                foreach (['work', 'content', 'performance', 'system', 'extensions'] as $group) {
+                foreach (self::WIDGET_GROUPS as $group) {
                     $groupSelection = $data['selected_' . $group] ?? [];
                     if (! is_array($groupSelection)) {
                         return;
@@ -834,7 +848,7 @@ class CapellDashboard extends Dashboard
 
                     $groupAllowed = $this->groupWidgetKeys($group);
                     foreach ($groupSelection as $key) {
-                        if (! is_string($key) || ! in_array($key, $groupAllowed, true)) {
+                        if (! is_string($key) || ! in_array($key, $groupAllowed, true) || $this->dashboardWidgetUnavailableReason($key) !== null) {
                             return;
                         }
 
@@ -842,11 +856,21 @@ class CapellDashboard extends Dashboard
                     }
                 }
 
+                // The order list carries exactly the ticked widgets, once each.
+                $keys = array_map(static fn (mixed $item): mixed => is_array($item) ? ($item['key'] ?? null) : null, $data['widgets']);
+                $submitted = array_values(array_filter($keys, is_string(...)));
+                if (count($submitted) !== count($keys)
+                    || count($submitted) !== count(array_unique($submitted))
+                    || count($submitted) !== count($selected)
+                    || array_diff($submitted, $selected) !== []) {
+                    return;
+                }
+
                 $store = resolve(AdminWorkspacePreferenceStore::class);
                 $old = $this->savedDashboardLayout() ?? [];
                 $options = $store->dashboardOptions($actor, $this->allSitesSelected());
                 $hidden = [...array_values(array_diff($options['hidden'], $allowed)), ...array_values(array_diff($allowed, $selected))];
-                $sizes = array_diff_key($options['sizes'], array_flip($allowed));
+                $sizes = $options['sizes'];
                 foreach ($data['widgets'] as $entry) {
                     $key = $entry['key'];
                     if (property_exists($key, 'dashboardSize') && in_array($entry['size'] ?? null, ['standard', 'wide'], true)) {
@@ -875,16 +899,20 @@ class CapellDashboard extends Dashboard
             ->schema([
                 CheckboxList::make('widgets')
                     ->hiddenLabel()
-                    ->allowHtml()
                     ->required()
+                    ->disableOptionWhen(fn (string $value): bool => $this->dashboardWidgetUnavailableReason($value) !== null)
                     ->options(fn (): array => array_combine(
                         $this->addableWidgetKeys(),
-                        array_map(fn (string $key): string => $this->dashboardWidgetPreview($key, false)->toHtml(), $this->addableWidgetKeys()),
+                        array_map($this->dashboardWidgetLabel(...), $this->addableWidgetKeys()),
+                    ))
+                    ->descriptions(fn (): array => array_combine(
+                        $this->addableWidgetKeys(),
+                        array_map($this->dashboardWidgetDescription(...), $this->addableWidgetKeys()),
                     )),
             ])
             ->action(function (array $data): void {
                 $actor = auth()->user();
-                $chosen = is_array($data['widgets'] ?? null) ? array_values(array_intersect($this->addableWidgetKeys(), $data['widgets'])) : [];
+                $chosen = is_array($data['widgets'] ?? null) ? array_values(array_filter(array_intersect($this->addableWidgetKeys(), $data['widgets']), fn (string $key): bool => $this->dashboardWidgetUnavailableReason($key) === null)) : [];
                 if (! $actor instanceof Model || $chosen === []) {
                     return;
                 }
@@ -994,15 +1022,20 @@ class CapellDashboard extends Dashboard
         ], $this->layoutWidgetKeys());
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The editor opens with the ticked widgets, in the person's order, as the Order list; a widget that cannot
+     * show yet is never ticked.
+     *
+     * @return array<string, mixed>
+     */
     private function layoutFormData(): array
     {
-        $items = $this->layoutFormState();
-        $data = ['widgets' => $items];
-        foreach (['work', 'content', 'performance', 'system', 'extensions'] as $group) {
+        $items = array_values(array_filter($this->layoutFormState(), fn (array $item): bool => $item['visible'] && $this->dashboardWidgetUnavailableReason($item['key']) === null));
+        $data = ['widgets' => array_map(static fn (array $item): array => ['key' => $item['key'], 'size' => $item['size']], $items)];
+        foreach (self::WIDGET_GROUPS as $group) {
             $data['selected_' . $group] = array_values(array_map(
                 static fn (array $item): string => $item['key'],
-                array_filter($items, fn (array $item): bool => $item['visible'] && $this->dashboardWidgetGroup($item['key']) === $group),
+                array_filter($items, fn (array $item): bool => $this->dashboardWidgetGroup($item['key']) === $group),
             ));
         }
 
@@ -1015,16 +1048,77 @@ class CapellDashboard extends Dashboard
         return array_values(array_filter($this->layoutWidgetKeys(), fn (string $key): bool => $this->dashboardWidgetGroup($key) === $group));
     }
 
-    /** @return array<string, string> */
-    private function groupWidgetOptions(string $group): array
+    /**
+     * One collapsible group of the Show tab: the work group starts open, the rest closed, and the heading
+     * counts what is ticked.
+     */
+    private function showWidgetsSection(string $group): Section
     {
-        $options = [];
-        $visible = array_column(array_filter($this->layoutFormState(), static fn (array $item): bool => $item['visible']), 'key');
-        foreach ($this->groupWidgetKeys($group) as $key) {
-            $options[$key] = $this->dashboardWidgetPreview($key, in_array($key, $visible, true))->toHtml();
+        $keys = $this->groupWidgetKeys($group);
+
+        return Section::make(fn (Get $get): string => (string) __('capell-admin::dashboard.editor_group_heading', [
+            'group' => $this->dashboardWidgetGroupLabel($group),
+            'selected' => count(array_intersect($keys, $this->tickedWidgetKeys($get))),
+            'total' => count($keys),
+        ]))
+            ->collapsible()
+            ->collapsed($group !== 'work')
+            ->visible($keys !== [])
+            ->schema([
+                CheckboxList::make('selected_' . $group)
+                    ->hiddenLabel()
+                    ->columns(2)
+                    ->bulkToggleable()
+                    ->live()
+                    ->options(array_combine($keys, array_map($this->dashboardWidgetLabel(...), $keys)))
+                    ->descriptions(array_combine($keys, array_map($this->dashboardWidgetDescription(...), $keys)))
+                    ->disableOptionWhen(fn (string $value): bool => $this->dashboardWidgetUnavailableReason($value) !== null)
+                    ->afterStateUpdated(fn (Get $get, Set $set) => $set('widgets', $this->syncedOrderRows($get))),
+            ]);
+    }
+
+    /**
+     * Every widget ticked on the Show tab, in group order.
+     *
+     * @return list<string>
+     */
+    private function tickedWidgetKeys(Get $get): array
+    {
+        $ticked = [];
+        foreach (self::WIDGET_GROUPS as $group) {
+            $groupState = $get('selected_' . $group);
+            foreach (is_array($groupState) ? $groupState : [] as $key) {
+                if (is_string($key)) {
+                    $ticked[] = $key;
+                }
+            }
         }
 
-        return $options;
+        return $ticked;
+    }
+
+    /**
+     * The Order list after a tick changes: rows still ticked keep their place and size, unticked rows go and
+     * newly ticked widgets join the end.
+     *
+     * @return array<int|string, array{key: string, size: string}>
+     */
+    private function syncedOrderRows(Get $get): array
+    {
+        $ticked = $this->tickedWidgetKeys($get);
+        $rows = [];
+        foreach (is_array($get('widgets')) ? $get('widgets') : [] as $itemKey => $row) {
+            if (is_array($row) && in_array($row['key'] ?? null, $ticked, true)) {
+                $rows[$itemKey] = ['key' => $row['key'], 'size' => is_string($row['size'] ?? null) ? $row['size'] : 'standard'];
+            }
+        }
+
+        $sizes = $this->dashboardWidgetOptions()['sizes'];
+        foreach (array_diff($ticked, array_column($rows, 'key')) as $key) {
+            $rows[(string) Str::uuid()] = ['key' => $key, 'size' => $sizes[$key] ?? 'standard'];
+        }
+
+        return $rows;
     }
 
     private function dashboardWidgetGroup(string $key): string
@@ -1088,7 +1182,47 @@ class CapellDashboard extends Dashboard
         return is_string($key) && in_array($key, $this->layoutWidgetKeys(), true) && property_exists($key, 'dashboardSize');
     }
 
+    /**
+     * The name the editor lists a widget under. Names are unique across what the person is offered, so two
+     * widgets never read the same.
+     */
     private function dashboardWidgetLabel(string $key): string
+    {
+        return $this->dashboardWidgetLabels()[$key] ?? $this->dashboardWidgetBaseLabel($key);
+    }
+
+    /** @return array<string, string> */
+    private function dashboardWidgetLabels(): array
+    {
+        if ($this->dashboardWidgetLabelsCache !== null) {
+            return $this->dashboardWidgetLabelsCache;
+        }
+
+        $base = [];
+        foreach ($this->layoutWidgetKeys() as $key) {
+            $base[$key] = $this->dashboardWidgetBaseLabel($key);
+        }
+
+        $counts = array_count_values($base);
+        $labels = [];
+        $taken = [];
+        foreach ($base as $key => $label) {
+            if ($counts[$label] > 1) {
+                $label .= ' (' . $this->dashboardWidgetGroupLabel($this->dashboardWidgetGroup($key)) . ')';
+            }
+
+            for ($n = 2, $unique = $label; in_array($unique, $taken, true); $n++) {
+                $unique = $label . ' (' . $n . ')';
+            }
+
+            $taken[] = $unique;
+            $labels[$key] = $unique;
+        }
+
+        return $this->dashboardWidgetLabelsCache = $labels;
+    }
+
+    private function dashboardWidgetBaseLabel(string $key): string
     {
         $label = $this->dashboardWidgetMetadata($key)['label'] ?? null;
         if (is_string($label) && trim($label) !== '') {
@@ -1111,7 +1245,7 @@ class CapellDashboard extends Dashboard
             PageViewsWidget::class => (string) __('capell-admin::dashboard.work_first_page_views'),
             PopularPagesWidget::class => (string) __('capell-admin::dashboard.work_first_popular_pages'),
             RisingPagesWidget::class => (string) __('capell-admin::dashboard.work_first_rising_pages'),
-            default => is_a($key, DashboardTrafficChart::class, true) ? (string) __('capell-admin::dashboard.traffic_comparison') : (is_a($key, DashboardTopPagesTable::class, true) ? (string) __('capell-admin::dashboard.top_pages') : str(class_basename($key))->replace('FilamentWidget', '')->replace('Widget', '')->headline()->toString()),
+            default => is_a($key, DashboardTrafficChart::class, true) ? (string) __('capell-admin::dashboard.editor_traffic_chart') : (is_a($key, DashboardTopPagesTable::class, true) ? (string) __('capell-admin::dashboard.editor_top_pages') : str(class_basename($key))->replace('FilamentWidget', '')->replace('Widget', '')->headline()->toString()),
         };
     }
 
@@ -1126,15 +1260,20 @@ class CapellDashboard extends Dashboard
         };
     }
 
-    private function dashboardWidgetPreview(string $key, bool $added): HtmlString
+    /**
+     * One line saying what the widget shows, or why it cannot be ticked yet.
+     */
+    private function dashboardWidgetDescription(string $key): string
     {
-        $group = $this->dashboardWidgetGroupLabel($this->dashboardWidgetGroup($key));
-        $label = e($this->dashboardWidgetLabel($key));
-        $groupLabel = e($group);
-        $previewLabel = e((string) __('capell-admin::dashboard.work_first_preview'));
+        $unavailable = $this->dashboardWidgetUnavailableReason($key);
+        if ($unavailable !== null) {
+            return $unavailable;
+        }
+
         $metadata = $this->dashboardWidgetMetadata($key);
         $description = $metadata['description'] ?? null;
-        $purpose = e(is_string($description) && trim($description) !== '' ? $description : (string) match ($key) {
+        $requirements = $metadata['requirements'] ?? null;
+        $purpose = is_string($description) && trim($description) !== '' ? $description : (string) match ($key) {
             PersonalDraftsWidget::class => __('capell-admin::dashboard.work_first_purpose_work'),
             ApprovalsWidget::class => __('capell-admin::dashboard.work_first_purpose_approvals'),
             AttentionWidget::class => __('capell-admin::dashboard.work_first_purpose_attention'),
@@ -1144,22 +1283,27 @@ class CapellDashboard extends Dashboard
             PopularPagesWidget::class, RisingPagesWidget::class => __('capell-admin::dashboard.work_first_purpose_rankings'),
             ContentStatusWidget::class, RecentlyUpdatedWidget::class => __('capell-admin::dashboard.work_first_purpose_content'),
             default => __('capell-admin::dashboard.work_first_purpose_extension'),
-        });
-        $requirements = $metadata['requirements'] ?? match ($key) {
-            PageViewsWidget::class => __('capell-admin::dashboard.work_first_requirements_audience'),
-            PopularPagesWidget::class, RisingPagesWidget::class => __('capell-admin::dashboard.work_first_requirements_rankings'),
-            default => null,
-        };
-        $requirementsText = is_string($requirements) && trim($requirements) !== '' ? '<span class="block text-xs text-gray-500">' . e($requirements) . '</span>' : '';
-        $addedText = $added ? '<span class="block text-xs font-medium">' . e((string) __('capell-admin::dashboard.work_first_show_widget')) . '</span>' : '';
-
-        $shape = match ($key) {
-            PageViewsWidget::class, PopularPagesWidget::class, RisingPagesWidget::class => '<svg width="48" height="28" viewBox="0 0 48 28" fill="currentColor" opacity="0.5"><rect x="3" y="20" width="8" height="6"/><rect x="17" y="12" width="8" height="14"/><rect x="31" y="2" width="8" height="24"/></svg>',
-            AttentionWidget::class => '<svg width="48" height="28" viewBox="0 0 48 28" fill="currentColor" opacity="0.5"><circle cx="5" cy="14" r="4"/><rect x="14" y="12" width="30" height="4" rx="2"/></svg>',
-            default => '<svg width="48" height="28" viewBox="0 0 48 28" fill="currentColor" opacity="0.5"><rect x="2" y="4" width="32" height="4" rx="2"/><rect x="2" y="12" width="42" height="4" rx="2" opacity="0.5"/><rect x="2" y="20" width="24" height="4" rx="2" opacity="0.5"/></svg>',
         };
 
-        return new HtmlString('<div class="flex items-center gap-3"><span aria-hidden="true" class="flex h-10 w-14 items-center rounded border border-gray-300 p-1 dark:border-gray-600">' . $shape . '</span><span><span class="block text-xs text-gray-500">' . $groupLabel . ' · ' . $previewLabel . '</span><span class="block font-medium">' . $label . '</span><span class="block text-xs text-gray-500">' . $purpose . '</span>' . $requirementsText . $addedText . '</span></div>');
+        return is_string($requirements) && trim($requirements) !== '' ? $purpose . ' ' . $requirements : $purpose;
+    }
+
+    /**
+     * Why a widget cannot be ticked yet, or null when it can. Page rankings need a configured source and measure;
+     * until then the widget is listed but disabled.
+     */
+    private function dashboardWidgetUnavailableReason(string $key): ?string
+    {
+        if (! in_array($key, [PopularPagesWidget::class, RisingPagesWidget::class], true)) {
+            return null;
+        }
+
+        $mapping = config('capell-admin.dashboard.work_first.analytics.rankings', []);
+        $ready = is_array($mapping) && ($mapping['enabled'] ?? false) === true
+            && is_string($mapping['measure'] ?? null) && $mapping['measure'] !== ''
+            && is_string($mapping['source'] ?? null) && $mapping['source'] !== '';
+
+        return $ready ? null : (string) __('capell-admin::dashboard.work_first_requirements_rankings');
     }
 
     /** @return array<string, string> */
