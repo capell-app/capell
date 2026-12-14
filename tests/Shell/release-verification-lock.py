@@ -17,6 +17,9 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+# ./capell runs in this checkout and refuses a test path that does not exist there, so the single-file dispatch
+# checks name one that does: the Pest file that runs this script. Docker is stubbed, so it never runs.
+FOCUSED_TEST = 'tests/Unit/ReleaseVerificationLockTest.php'
 # Hang ceiling for every wait on a child: a host busy with parallel Pest workers and release lanes
 # slows these launches down, so only a genuine hang may fail them, never a slow start.
 HANG_CEILING_SECONDS = 180
@@ -373,10 +376,10 @@ class ReleaseVerificationLockTest(unittest.TestCase):
             fcntl.flock(lock, fcntl.LOCK_EX)
             child = self.start(['./capell', 'preflight'], **environment)
             self.waits(child)
-            focused = self.start(['./capell', 'pest', 'packages/example/tests/ExampleTest.php'], **environment)
+            focused = self.start(['./capell', 'pest', FOCUSED_TEST], **environment)
             output, error = focused.communicate(timeout=self.ceiling())
             self.assertEqual(focused.returncode, 0, error)
-            self.assertIn('vendor/bin/pest packages/example/tests/ExampleTest.php', output)
+            self.assertIn(f'vendor/bin/pest {FOCUSED_TEST}', output)
             self.assertNotIn('CAPELL_NO_RELEASE_LOCK=1', output)
             self.assertIsNone(child.poll())
         output, error = child.communicate(timeout=self.ceiling())
@@ -409,7 +412,7 @@ class ReleaseVerificationLockTest(unittest.TestCase):
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 child = self.start(['./capell', *arguments], **environment)
                 self.waits(child)
-                focused = self.start(['./capell', 'exec', 'vendor/bin/pest', 'packages/example/tests/ExampleTest.php'], **environment)
+                focused = self.start(['./capell', 'exec', 'vendor/bin/pest', FOCUSED_TEST], **environment)
                 output, error = focused.communicate(timeout=self.ceiling())
                 self.assertEqual(focused.returncode, 0, error)
                 self.assertNotIn('CAPELL_NO_RELEASE_LOCK=1', output)

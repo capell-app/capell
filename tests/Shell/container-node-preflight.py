@@ -21,6 +21,10 @@ class ContainerNodePreflightTest(unittest.TestCase):
             pest.write_text('#!/bin/sh\n')
             pest.chmod(0o755)
             (root / 'node_modules' / 'lightningcss').mkdir(parents=True)
+            # ./capell refuses a test path that does not exist in the checkout.
+            example = root / 'packages' / 'example' / 'tests' / 'ExampleTest.php'
+            example.parent.mkdir(parents=True)
+            example.write_text('<?php\n')
             binary = root / 'bin'
             binary.mkdir()
             docker = binary / 'docker'
