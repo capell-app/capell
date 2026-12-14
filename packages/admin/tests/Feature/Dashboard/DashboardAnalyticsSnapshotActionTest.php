@@ -19,6 +19,12 @@ use Capell\Core\Support\Activity\ActivitySource;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
 
+// Fixtures sit a few minutes before now, and the ranked lists read whole UTC days: run in
+// the first minutes after midnight and those rows fall into yesterday. Pin a mid-day clock.
+beforeEach(function (): void {
+    $this->travelTo(CarbonImmutable::parse('2026-11-29 12:00:00 UTC'));
+});
+
 it('limits a site-scoped dashboard snapshot to assigned sites', function (): void {
     $assignedSite = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
