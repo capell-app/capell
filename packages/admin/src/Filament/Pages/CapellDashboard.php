@@ -1245,7 +1245,7 @@ class CapellDashboard extends Dashboard
             PageViewsWidget::class => (string) __('capell-admin::dashboard.work_first_page_views'),
             PopularPagesWidget::class => (string) __('capell-admin::dashboard.work_first_popular_pages'),
             RisingPagesWidget::class => (string) __('capell-admin::dashboard.work_first_rising_pages'),
-            default => is_a($key, DashboardTrafficChart::class, true) ? (string) __('capell-admin::dashboard.editor_traffic_chart') : (is_a($key, DashboardTopPagesTable::class, true) ? (string) __('capell-admin::dashboard.editor_top_pages') : str(class_basename($key))->replace('FilamentWidget', '')->replace('Widget', '')->headline()->toString()),
+            default => is_a($key, DashboardTrafficChart::class, true) ? $key::cardHeading() : (is_a($key, DashboardTopPagesTable::class, true) ? $key::cardHeading() : str(class_basename($key))->replace('FilamentWidget', '')->replace('Widget', '')->headline()->toString()),
         };
     }
 

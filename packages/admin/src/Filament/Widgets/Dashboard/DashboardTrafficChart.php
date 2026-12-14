@@ -74,10 +74,16 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
         return array_sum(resolve(static::class)->dailyViews($actor, $end->subDays(self::days($period) * 2), $end, $siteId, $language)) > 0;
     }
 
+    /** The name on the card, which the Edit dashboard list reuses so the two never drift apart. */
+    public static function cardHeading(): string
+    {
+        return (string) __('capell-admin::dashboard.traffic_comparison');
+    }
+
     #[Override]
     public function getHeading(): string
     {
-        return (string) __('capell-admin::dashboard.traffic_comparison');
+        return self::cardHeading();
     }
 
     #[Override]

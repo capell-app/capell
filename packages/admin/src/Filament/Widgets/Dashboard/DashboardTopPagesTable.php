@@ -43,10 +43,16 @@ class DashboardTopPagesTable extends TableWidget implements CapellFilamentWidget
         return DashboardTrafficChart::hasRecordedVisits($actor, $period, $siteId, $language);
     }
 
+    /** The name on the card, which the Edit dashboard list reuses so the two never drift apart. */
+    public static function cardHeading(): string
+    {
+        return (string) __('capell-admin::dashboard.top_pages');
+    }
+
     #[Override]
     public function table(Table $table): Table
     {
-        return $table->heading(__('capell-admin::dashboard.top_pages'))
+        return $table->heading(self::cardHeading())
             ->records($this->records(...))->paginated(false)
             ->recordUrl(fn (array $record): ?string => $record['url'])
             ->emptyStateHeading(__('capell-admin::dashboard.top_pages_empty'))

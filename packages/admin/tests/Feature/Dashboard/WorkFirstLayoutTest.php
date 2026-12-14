@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTopPagesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
@@ -316,6 +317,19 @@ it('edits the dashboard in a Show tab and an Order tab that only lists what is t
     expect($store->dashboardLayout($user->refresh(), true))->toContain(RecentlyUpdatedWidget::class)
         ->and($store->dashboardOptions($user, true)['hidden'])->toContain(PublishingHealthWidget::class)
         ->not->toContain(RecentlyUpdatedWidget::class);
+});
+
+it('names the traffic and top pages widgets in Edit dashboard exactly as their cards are headed', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+
+    $dashboard = new CapellDashboard;
+    $base = new ReflectionMethod($dashboard, 'dashboardWidgetBaseLabel');
+
+    expect($base->invoke($dashboard, DashboardTrafficChart::class))->toBe('Page views')
+        ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe('Top pages')
+        ->and($base->invoke($dashboard, DashboardTrafficChart::class))->toBe(DashboardTrafficChart::cardHeading())
+        ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe(DashboardTopPagesTable::cardHeading());
 });
 
 it('lists a widget that is not set up yet as disabled with its reason, so Check all skips it', function (): void {

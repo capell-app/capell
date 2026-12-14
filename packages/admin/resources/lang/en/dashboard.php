@@ -59,8 +59,6 @@ return [
     'editor_tab_order' => 'Order',
     'editor_group_heading' => ':group (:selected of :total)',
     'editor_order_empty' => 'Tick a widget on the Show tab to put it here.',
-    'editor_traffic_chart' => 'Page views compared with the previous period',
-    'editor_top_pages' => 'Top pages by visits',
     'work_first_analytics_period' => 'Analytics period',
     'work_first_group_work' => 'Work',
     'work_first_group_content' => 'Content',
