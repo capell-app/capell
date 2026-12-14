@@ -22,7 +22,7 @@ final class MarketingStudioQuickActionsFilamentWidget extends Widget implements 
 
     protected string $view = 'capell-admin::widgets.marketing-studio.quick-actions';
 
-    protected int|string|array $columnSpan = ['default' => null, 'md' => 12, 'lg' => 8, 'xl' => 8];
+    protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
     protected static ?int $sort = 10;
 
