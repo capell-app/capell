@@ -379,7 +379,7 @@ return [
     'audience_heading' => 'Audience',
     'top_pages' => 'Top pages',
     'top_pages_empty' => 'No visits to managed pages in this period',
-    'traffic_comparison' => 'Page views',
+    'traffic_comparison' => 'Page views over time',
     'traffic_current' => 'Current: :range',
     'traffic_previous' => 'Previous: :range',
     'traffic_no_visits' => 'No visits were recorded in this period. Choose a longer period, or check back once people have visited your site.',

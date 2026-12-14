@@ -351,6 +351,40 @@ it('adds the group to a widget name that another widget already uses', function 
         ->toContain('Recent changes (Extensions)');
 });
 
+it('adds the group to a widget name that matches the Page views widget', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => ['label' => 'Page views']]);
+    CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
+
+    $dashboard = new CapellDashboard;
+    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+
+    expect($labels[PageViewsWidget::class])->toBe('Page views (Performance)')
+        ->and($labels[WorkFirstMetadataFixtureWidget::class])->toBe('Page views (Extensions)')
+        ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
+
+    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
+    expect($html)->toContain('Page views (Performance)')
+        ->toContain('Page views (Extensions)');
+});
+
+it('gives every widget on the default dashboard a readable name without a numbered fallback', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+
+    $dashboard = new CapellDashboard;
+    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+
+    expect($labels[DashboardTrafficChart::class] ?? null)->toBe('Page views over time')
+        ->and($labels[PageViewsWidget::class] ?? null)->toBe('Page views')
+        ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
+
+    foreach ($labels as $label) {
+        expect($label)->not->toMatch('/\(\d+\)$/');
+    }
+});
+
 it('names the traffic and top pages widgets in Edit dashboard exactly as their cards are headed', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
@@ -358,7 +392,7 @@ it('names the traffic and top pages widgets in Edit dashboard exactly as their c
     $dashboard = new CapellDashboard;
     $base = new ReflectionMethod($dashboard, 'dashboardWidgetBaseLabel');
 
-    expect($base->invoke($dashboard, DashboardTrafficChart::class))->toBe('Page views')
+    expect($base->invoke($dashboard, DashboardTrafficChart::class))->toBe('Page views over time')
         ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe('Top pages')
         ->and($base->invoke($dashboard, DashboardTrafficChart::class))->toBe(DashboardTrafficChart::cardHeading())
         ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe(DashboardTopPagesTable::cardHeading());

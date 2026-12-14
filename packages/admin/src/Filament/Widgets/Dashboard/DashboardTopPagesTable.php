@@ -52,7 +52,7 @@ class DashboardTopPagesTable extends TableWidget implements CapellFilamentWidget
     #[Override]
     public function table(Table $table): Table
     {
-        return $table->heading(self::cardHeading())
+        return $table->heading(static::cardHeading())
             ->records($this->records(...))->paginated(false)
             ->recordUrl(fn (array $record): ?string => $record['url'])
             ->emptyStateHeading(__('capell-admin::dashboard.top_pages_empty'))

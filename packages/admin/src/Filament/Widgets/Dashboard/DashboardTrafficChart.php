@@ -83,7 +83,7 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
     #[Override]
     public function getHeading(): string
     {
-        return self::cardHeading();
+        return static::cardHeading();
     }
 
     #[Override]
