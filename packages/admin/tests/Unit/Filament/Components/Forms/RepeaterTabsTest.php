@@ -273,6 +273,7 @@ it('prepares tab and create-item icon presentation outside the Blade view', func
         'badge' => 'Draft',
         'badgeColor' => 'warning',
         'badgeTooltip' => null,
+        'missing' => [],
         'icon' => 'flag-gb',
         'isFlagIcon' => true,
         'label' => null,
