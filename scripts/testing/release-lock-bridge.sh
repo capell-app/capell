@@ -1,11 +1,55 @@
 #!/usr/bin/env bash
 
+# A test run is refused before it starts when a path argument cannot be a test path: several paths joined into one
+# argument (a quoted "a.php b.php", which a shell that does not split words passes through whole), or a relative
+# path that exists nowhere. Without this the runner reports "no tests" or a missing file and exits as if it had run.
+capell_assert_test_paths_usable() {
+    local runner=0 skip_value=0 previous='' argument path
+    for argument in "$@"; do
+        if [ "$runner" = 0 ]; then
+            case "$argument" in
+                vendor/bin/pest|vendor/bin/phpunit|scripts/run-tests.php) runner=1 ;;
+                test) if [ "$previous" = artisan ]; then runner=1; fi ;;
+            esac
+            previous="$argument"
+            continue
+        fi
+        if [ "$skip_value" = 1 ]; then
+            skip_value=0
+            continue
+        fi
+        case "$argument" in
+            --configuration|-c|--bootstrap|--filter|--testsuite|--group|--exclude-group) skip_value=1; continue ;;
+        esac
+        path="${argument#--path=}"
+        case "$path" in
+            -*) continue ;;
+            *.php|tests/*|*/tests/*) ;;
+            *) continue ;;
+        esac
+        case "$path" in
+            *[[:space:]]*)
+                echo "capell: refusing to run tests: one argument holds several paths ('$path'). Pass each path as its own argument." >&2
+                return 2
+                ;;
+            /*) ;;
+            *)
+                if [ ! -e "$CAPELL_CHECKOUT_PATH/$path" ] && [ ! -e "${CAPELL_PUSH_SNAPSHOT:-$CAPELL_CHECKOUT_PATH}/$path" ]; then
+                    echo "capell: refusing to run tests: '$path' does not exist in this checkout." >&2
+                    return 2
+                fi
+                ;;
+        esac
+    done
+}
+
 # The container temporary directory cannot see the host's release lock. Keep
 # the host lease alive for the complete Compose command and bypass only the
 # container's duplicate lease, never the host gate.
 capell_verification_command() {
     local scope="$1"
     shift
+    capell_assert_test_paths_usable "$@" || return $?
     if [ "$scope" = full ]; then
         python3 "$CAPELL_CHECKOUT_PATH/scripts/testing/with-release-lock.py" -- "$@"
     else
