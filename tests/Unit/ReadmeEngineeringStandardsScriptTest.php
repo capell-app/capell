@@ -20,7 +20,7 @@ it('reports a badge claim that drifts from its source of truth', function (): vo
 
     try {
         readmeEngineeringStandardsFixture($root);
-        file_put_contents($root . '/README.md', 'parameters%20typed-99.2%25 dependencies-audited test-full.yml?branch=main&style=flat-square&label=test%20matrix code-quality-and-styling.yml?branch=main&style=flat-square&label=quality%20gates img.shields.io/codecov/c/github/capell-app/capell');
+        file_put_contents($root . '/README.md', 'parameters%20typed-99.2%25 dependencies-audited merge-queue-test-all.yml?event=merge_group&style=flat-square&label=test%20matrix code-quality-and-styling.yml?branch=main&style=flat-square&label=quality%20gates img.shields.io/codecov/c/github/capell-app/capell');
 
         $process = new Process(
             [PHP_BINARY, dirname(__DIR__, 2) . '/scripts/check-readme-engineering-standards.php'],
@@ -100,10 +100,11 @@ function readmeEngineeringStandardsFixture(string $root): void
     mkdir($root . '/scripts/test-all', 0777, true);
     mkdir($root . '/docs/reference', 0777, true);
 
-    file_put_contents($root . '/README.md', 'PHPStan-level%208 parameters%20typed-99.2%25 dependencies-audited test-full.yml?branch=main&style=flat-square&label=test%20matrix code-quality-and-styling.yml?branch=main&style=flat-square&label=quality%20gates img.shields.io/codecov/c/github/capell-app/capell img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcapell-app%2Fcapell%2Fmain%2Fdocs%2Freference%2Freadme-engineering-metrics.json&query=%24.package_count&label=first-party%20packages img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcapell-app%2Fcapell%2Fmain%2Fdocs%2Freference%2Freadme-engineering-metrics.json&query=%24.test_count&label=Core%20Pest%20tests check-readme-engineering-standards.php --update');
+    file_put_contents($root . '/README.md', 'PHPStan-level%208 parameters%20typed-99.2%25 dependencies-audited merge-queue-test-all.yml?event=merge_group&style=flat-square&label=test%20matrix code-quality-and-styling.yml?branch=main&style=flat-square&label=quality%20gates img.shields.io/codecov/c/github/capell-app/capell img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcapell-app%2Fcapell%2Fmain%2Fdocs%2Freference%2Freadme-engineering-metrics.json&query=%24.package_count&label=first-party%20packages img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcapell-app%2Fcapell%2Fmain%2Fdocs%2Freference%2Freadme-engineering-metrics.json&query=%24.test_count&label=Core%20Pest%20tests check-readme-engineering-standards.php --update');
     file_put_contents($root . '/phpstan/common.neon', "level: 8\nparam_type: 99.2\n");
     file_put_contents($root . '/.github/workflows/code-quality-and-styling.yml', "pull_request:\n    branches:\n      - main\ncomposer run check:readme-engineering-standards\ncomposer phpstan\ncomposer audit --locked\n");
     file_put_contents($root . '/.github/workflows/test-full.yml', "laravel: 13.*\n");
+    file_put_contents($root . '/.github/workflows/merge-queue-test-all.yml', "on:\n  merge_group:\n    types: [checks_requested]\njobs:\n  test-all:\n    uses: ./.github/workflows/test-full.yml\n");
     file_put_contents($root . '/scripts/test-all/TestAllMatrix.php', "'laravel' => '13.*'\n");
     file_put_contents($root . '/.github/workflows/coverage-release.yml', '--coverage --min=90');
     file_put_contents($root . '/docs/reference/readme-engineering-metrics.json', <<<'JSON'
