@@ -312,11 +312,43 @@ it('edits the dashboard in a Show tab and an Order tab that only lists what is t
     $labels = array_values(new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard));
     expect($labels)->toBe(array_values(array_unique($labels)));
 
+    // The group headings count what is ticked, and the Order tab only shows its empty text when nothing is.
+    $html = fn (): string => $component->getMountedActionModalHtml();
+    expect($html())->toContain('Work (1 of ')
+        ->toContain('Content (2 of ')
+        ->not->toContain((string) __('capell-admin::dashboard.editor_order_empty'));
+    $component->set('mountedActions.0.data.selected_work', []);
+    expect($html())->toContain('Work (0 of ');
+    $component->set('mountedActions.0.data.selected_content', []);
+    expect($rows())->toBe([])
+        ->and($html())->toContain((string) __('capell-admin::dashboard.editor_order_empty'));
+    $component->set('mountedActions.0.data.selected_work', [PersonalDraftsWidget::class]);
+    $component->set('mountedActions.0.data.selected_content', [DashboardRecentChangesTable::class, RecentlyUpdatedWidget::class]);
+
     // Saving what the two tabs show keeps the tick boxes and the order in step.
     $component->callMountedAction()->assertRedirect();
     expect($store->dashboardLayout($user->refresh(), true))->toContain(RecentlyUpdatedWidget::class)
         ->and($store->dashboardOptions($user, true)['hidden'])->toContain(PublishingHealthWidget::class)
         ->not->toContain(RecentlyUpdatedWidget::class);
+});
+
+it('adds the group to a widget name that another widget already uses', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => ['label' => 'Recent changes']]);
+    CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
+
+    $dashboard = new CapellDashboard;
+    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+
+    expect($labels[DashboardRecentChangesTable::class])->toBe('Recent changes (Content)')
+        ->and($labels[WorkFirstMetadataFixtureWidget::class])->toBe('Recent changes (Extensions)')
+        ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
+
+    // The editor lists both under their longer names.
+    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
+    expect($html)->toContain('Recent changes (Content)')
+        ->toContain('Recent changes (Extensions)');
 });
 
 it('names the traffic and top pages widgets in Edit dashboard exactly as their cards are headed', function (): void {
