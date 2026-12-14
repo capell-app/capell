@@ -38,7 +38,8 @@ capell_verification_command focused bash -c 'touch "$0"' "$marker" vendor/bin/pe
 [ ! -e "$marker" ] || fail 'the command ran although its path argument was refused'
 
 # The same refusal through the real wrapper: `./capell pest` and `./capell exec` reach the container through
-# capell_verification_exec, so a path argument they cannot use must stop there too, before Docker runs the command.
+# capell_verification_command or capell_verification_exec, so a path argument they cannot use must stop there too,
+# before Docker runs the command.
 stub="$(mktemp -d)"
 trap 'rm -rf "$stub" "$marker"' EXIT
 cat > "$stub/docker" <<'STUB'
