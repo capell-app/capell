@@ -57,7 +57,99 @@ $heavyWeight = is_string($heavyWeight) && preg_match('/\A[1-3]\z/', $heavyWeight
     ? (int) $heavyWeight
     : (str_starts_with($arguments[0], 'capell-static') ? 2 : 3);
 
-$runCommand = static function (array $command) use ($heavyWeight, $arguments): int {
+/**
+ * Every process below $root, children before their parents.
+ *
+ * @return list<int>
+ */
+$descendants = static function (int $root): array {
+    $table = shell_exec('ps -axo pid=,ppid= 2>/dev/null');
+    $children = [];
+
+    foreach (is_string($table) ? explode("\n", trim($table)) : [] as $line) {
+        if (preg_match('/^\s*(\d+)\s+(\d+)\s*$/', $line, $match) === 1) {
+            $children[(int) $match[2]][] = (int) $match[1];
+        }
+    }
+
+    $found = [];
+    $queue = [$root];
+
+    while ($queue !== []) {
+        $pid = array_shift($queue);
+
+        foreach ($children[$pid] ?? [] as $child) {
+            $found[] = $child;
+            $queue[] = $child;
+        }
+    }
+
+    return array_reverse($found);
+};
+
+/**
+ * Run a shared holder of the release gate, ending it as soon as a release, attestation or site deploy announces that
+ * it is waiting for the exclusive gate. A new run already queues behind such a writer; without this, a run that
+ * started first (a pull request's tests receipt, which takes over an hour for the full suite) kept the gate and
+ * held the release up behind it. The run ends with exit 75, the code the heavy queue already reads as "try again".
+ */
+$runYielding = static function (string $commandLine, string $lockFile) use ($descendants): int {
+    $process = proc_open($commandLine, [0 => STDIN, 1 => STDOUT, 2 => STDERR], $pipes);
+
+    if (! is_resource($process)) {
+        fwrite(STDERR, "with-lock: cannot start the command\n");
+
+        return 127;
+    }
+
+    $interval = (int) (getenv('CAPELL_RELEASE_YIELD_POLL_SECONDS') ?: 1);
+
+    $checked = microtime(true);
+
+    while (true) {
+        $status = proc_get_status($process);
+
+        if (! $status['running']) {
+            $code = proc_close($process);
+
+            // proc_close reports -1 once the status was already read.
+            return $status['exitcode'] >= 0 ? $status['exitcode'] : $code;
+        }
+
+        // The command's exit is noticed within a tenth of a second; the writer markers are read once per interval.
+        if (microtime(true) - $checked >= max(1, $interval) && ($checked = microtime(true)) && capellReleaseWriterWaiting($lockFile)) {
+            fwrite(STDERR, "A release or site deploy is waiting for the host gate, so this run ends to let it start. Run it again once that release has finished.\n");
+
+            // Remember every process below the command now: once the command itself has exited its children are
+            // re-parented to pid 1 and can no longer be found from it, yet a child that handles SIGTERM may outlive it.
+            $tree = $descendants($status['pid']);
+
+            foreach ([...$tree, $status['pid']] as $pid) {
+                posix_kill($pid, 15);
+            }
+
+            for ($waited = 0; $waited < 10 && proc_get_status($process)['running']; $waited++) {
+                sleep(1);
+            }
+
+            $rootRunning = proc_get_status($process)['running'];
+            $survivors = array_values(array_unique([...$tree, ...($rootRunning ? $descendants($status['pid']) : [])]));
+
+            // The command's own pid is signalled only while it is still unreaped, so a reused pid is never hit.
+            foreach ($rootRunning ? [...$survivors, $status['pid']] : $survivors as $pid) {
+                posix_kill($pid, 9);
+            }
+
+            proc_close($process);
+
+            return 75;
+        }
+
+        usleep(100_000);
+    }
+};
+
+$runCommand = static function (array $command, ?string $yieldLock = null) use ($heavyWeight, $arguments, $runYielding): int {
     if ($command[0] === 'php') {
         $command[0] = PHP_BINARY;
     }
@@ -73,6 +165,10 @@ $runCommand = static function (array $command) use ($heavyWeight, $arguments): i
     $command = capellHeavyCommand($command, $heavyWeight, is_string($heavyLabel) && $heavyLabel !== '' ? $heavyLabel : $arguments[0]);
 
     $quoted = implode(' ', array_map(escapeshellarg(...), $command));
+
+    if ($yieldLock !== null) {
+        return $runYielding($quoted, $yieldLock);
+    }
 
     passthru($quoted, $status);
 
@@ -123,6 +219,8 @@ if ($releaseGate) {
         throw new RuntimeException('Cannot open release verification lock; refusing to run without it.');
     }
 
+    $nested = false;
+
     try {
         if (! flock($handle, LOCK_SH | LOCK_NB)) {
             // Only the current exclusive owner can launch nested release lanes.
@@ -154,9 +252,12 @@ if ($releaseGate) {
             }
         }
 
+        // The run that owns the gate, and the lanes it starts, never yield: the writer waits on their own holder.
+        $yields = getenv(CAPELL_RELEASE_GATE_HELD) !== '1' && ! $releaseOwner && ! $nested && function_exists('posix_kill');
+
         // Runs this one starts hold the gate through it, so they never queue behind a writer waiting for it.
         putenv(CAPELL_RELEASE_GATE_HELD . '=1');
-        $status = $runCommand($command);
+        $status = $runCommand($command, $yields ? $lockFile : null);
     } finally {
         // Shared holders must never overwrite the exclusive owner's record.
         flock($handle, LOCK_UN);

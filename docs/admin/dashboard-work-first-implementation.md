@@ -76,8 +76,8 @@ What a person starts with is fixed in code by what they may do, not by a setting
 Pages waiting for review shows only where a review workflow is installed.
 Everything else, including package widgets, page views and the headline figures,
 is off until the person picks it from **Add widget** in the dashboard's More
-actions menu. **Edit dashboard** hides, orders and resizes what is shown, and
-**Reset to default** clears the person's choices so the dashboard goes back to
+actions menu. **Edit dashboard** shows, orders and resizes what is shown, and
+**Reset to default**, in that panel's footer, clears the person's choices so the dashboard goes back to
 their role's widgets. Choices are saved per person.
 
 `capell-admin.dashboard.work_first.widgets` is a map of widget keys to booleans.
@@ -122,8 +122,8 @@ The dashboard has no site filter of its own: it follows the site chosen in the
 header site switcher, and an unreachable site falls back to all the person's
 sites. It opens with the lists the person's role starts with; a list with nothing in
 it is left out, and when all of them are empty one line points to **New page**,
-the header's primary action. Add widget, Edit dashboard and Reset to default sit
-in the More actions menu.
+the header's primary action. Add widget and Edit dashboard sit in the More
+actions menu; Reset to default sits in the Edit dashboard panel's footer.
 
 ## Guided setup redirect
 

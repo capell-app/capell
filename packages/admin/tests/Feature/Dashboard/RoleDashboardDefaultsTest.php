@@ -28,6 +28,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class);
@@ -123,11 +124,12 @@ it('resets a changed dashboard to the role defaults', function (): void {
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
     actingAsDashboardRole('author');
 
-    Livewire::test(CapellDashboard::class)->assertActionHidden('resetDashboard')
+    expect(Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml())->not->toContain(__('capell-admin::dashboard.reset_to_default'));
+    Livewire::test(CapellDashboard::class)
         ->callAction('addDashboardWidget', data: ['widgets' => [WorkFirstMetadataFixtureWidget::class]]);
     expect(dashboardWidgetsShown())->toContain(WorkFirstMetadataFixtureWidget::class);
 
-    Livewire::test(CapellDashboard::class)->assertActionVisible('resetDashboard')->callAction('resetDashboard');
+    Livewire::test(CapellDashboard::class)->callAction([TestAction::make('editWorkFirstLayout'), TestAction::make('resetDashboard')]);
 
     expect(dashboardWidgetsShown())->toEqualCanonicalizing([ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
         ->and(resolve(AdminWorkspacePreferenceStore::class)->dashboardLayout(test()->authenticatedUser()->refresh(), true))->toBeNull();

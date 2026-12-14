@@ -9,8 +9,8 @@ Each person's dashboard starts with the widgets fixed for what they may do:
 Everyone can change their own dashboard from the **More actions** menu:
 
 1. **Add widget** lists the widgets you can see that are not on your dashboard, including those packages add. Tick one or more and choose **Add**.
-2. **Edit dashboard** hides, orders and resizes the widgets you have.
-3. **Reset to default** puts back your role's widgets and clears what you added, hid or resized.
+2. **Edit dashboard** opens a panel with two tabs. **Show** lists every widget you can see in groups (Work is open, the rest are closed), each with a tick box and a one-line description; a widget that cannot show yet, such as page rankings before a source is configured, is greyed out with the reason. **Order** lists only the ticked widgets, to drag or move with the arrows, with a **Standard** or **Wide** choice where a widget has one.
+3. **Reset to default**, at the foot of the Edit dashboard panel, puts back your role's widgets and clears what you added, hid or resized.
 
 Your choices are saved for you alone. Package widgets stay off until someone adds them.
 

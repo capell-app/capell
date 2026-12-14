@@ -44,7 +44,15 @@ if (in_array('--update', $arguments, true)) {
 }
 
 $contracts = [
-    'README declares a live test matrix badge' => ['README.md', 'test-full.yml?branch=main&style=flat-square&label=test%20matrix'],
+    // Test All runs on main only inside the merge queue (merge_group) and the nightly latest-dependencies run, never as
+    // test-full.yml on a main push, so a test-full.yml badge for branch=main shows a months-old manual run.
+    'README declares a live test matrix badge' => ['README.md', 'merge-queue-test-all.yml?event=merge_group&style=flat-square&label=test%20matrix'],
+    'Admin README declares the live test badge' => ['packages/admin/README.md', 'merge-queue-test-all.yml/badge.svg?event=merge_group'],
+    'Core README declares the live test badge' => ['packages/core/README.md', 'merge-queue-test-all.yml/badge.svg?event=merge_group'],
+    'Frontend README declares the live test badge' => ['packages/frontend/README.md', 'merge-queue-test-all.yml/badge.svg?event=merge_group'],
+    'Marketplace README declares the live test badge' => ['packages/marketplace/README.md', 'merge-queue-test-all.yml/badge.svg?event=merge_group'],
+    'test matrix badge workflow runs in the merge queue' => ['.github/workflows/merge-queue-test-all.yml', "  merge_group:\n"],
+    'test matrix badge workflow runs Test All' => ['.github/workflows/merge-queue-test-all.yml', 'uses: ./.github/workflows/test-full.yml'],
     'README declares a live quality gates badge' => ['README.md', 'code-quality-and-styling.yml?branch=main&style=flat-square&label=quality%20gates'],
     'README declares live coverage' => ['README.md', 'img.shields.io/codecov/c/github/capell-app/capell'],
     'README declares a live first-party package count badge' => ['README.md', 'img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fcapell-app%2Fcapell%2Fmain%2Fdocs%2Freference%2Freadme-engineering-metrics.json&query=%24.package_count&label=first-party%20packages'],

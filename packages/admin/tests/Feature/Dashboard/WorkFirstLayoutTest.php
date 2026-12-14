@@ -8,12 +8,17 @@ use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\DashboardEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
-use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\ContentStatusWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PersonalDraftsWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PopularPagesWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PublishingHealthWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\RecentlyUpdatedWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\UrgentSummaryWidget;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Tests\Fixtures\WorkFirstMetadataFixtureWidget;
@@ -22,6 +27,7 @@ use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 use Sinnbeck\DomAssertions\Support\DomParser;
 
@@ -42,7 +48,7 @@ it('saves an allowed personal order and rejects tampered widget keys', function 
     $form = $component->get('mountedActions.0.data');
     $classes = array_column($form['widgets'], 'key');
     expect($form['selected_performance'])->toContain(PageViewsWidget::class);
-    $order = array_reverse($classes);
+    $order = array_values(array_diff(array_reverse($classes), [PageViewsWidget::class]));
     $form['widgets'] = array_map(static fn (string $key): array => ['key' => $key, 'size' => $key === PersonalDraftsWidget::class ? 'wide' : 'standard'], $order);
     $form['selected_performance'] = array_values(array_diff($form['selected_performance'], [PageViewsWidget::class]));
     $component->fillForm($form)->callMountedAction()
@@ -81,15 +87,16 @@ it('renders translated and safely escaped widget names in the layout editor', fu
     $html = $component->getMountedActionModalHtml();
 
     $xpath = new DOMXPath(DomParser::new($html)->getDocument());
-    $repeaters = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " fi-fo-repeater ")]');
-    assert($repeaters instanceof DOMNodeList);
-    expect($repeaters->length)->toBe(1);
-    $repeater = $repeaters->item(0);
-    assert($repeater instanceof DOMElement);
-    $images = $xpath->query('.//img', $repeater);
+    $options = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " fi-fo-checkbox-list ")]');
+    assert($options instanceof DOMNodeList);
+    $images = $xpath->query('//*[contains(concat(" ", normalize-space(@class), " "), " fi-fo-checkbox-list ")]//img');
     assert($images instanceof DOMNodeList);
+    $text = '';
+    foreach ($options as $node) {
+        $text .= ' ' . $node->textContent;
+    }
 
-    expect($repeater->textContent)->toContain((string) __('capell-admin::dashboard.work_first_drafts_heading'))
+    expect($text)->toContain((string) __('capell-admin::dashboard.work_first_drafts_heading'))
         ->toContain('<img src=x onerror=alert(1)>')
         ->and($images->length)->toBe(0);
 });
@@ -134,10 +141,10 @@ it('resets the dashboard only when Reset to default is confirmed', function (): 
     $store = resolve(AdminWorkspacePreferenceStore::class);
     $store->saveDashboardPreferences($user, true, [PersonalDraftsWidget::class], [], [PersonalDraftsWidget::class => 'wide']);
 
-    Livewire::test(CapellDashboard::class)->mountAction('resetDashboard')->unmountAction();
+    Livewire::test(CapellDashboard::class)->mountAction([TestAction::make('editWorkFirstLayout'), TestAction::make('resetDashboard')])->unmountAction();
     expect($store->dashboardLayout($user, true))->toBe([PersonalDraftsWidget::class]);
 
-    Livewire::test(CapellDashboard::class)->callAction('resetDashboard');
+    Livewire::test(CapellDashboard::class)->callAction([TestAction::make('editWorkFirstLayout'), TestAction::make('resetDashboard')]);
     expect($store->dashboardLayout($user, true))->toBeNull()
         ->and($store->dashboardOptions($user, true))->toBe(['hidden' => [], 'sizes' => []]);
 });
@@ -147,14 +154,17 @@ it('adds an optional content widget from its group and rejects cross-group tampe
     Site::factory()->createOne();
     $user = test()->authenticatedUser();
     $store = resolve(AdminWorkspacePreferenceStore::class);
-    $form = new ReflectionMethod(CapellDashboard::class, 'layoutFormData')->invoke(new CapellDashboard);
-    $form['selected_content'][] = ContentStatusWidget::class;
-    Livewire::test(CapellDashboard::class)->callAction('editWorkFirstLayout', data: $form);
-    expect($store->dashboardOptions($user, true)['hidden'])->not->toContain(ContentStatusWidget::class);
+    $component = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    $content = $component->get('mountedActions.0.data.selected_content');
+    $component->set('mountedActions.0.data.selected_content', [...$content, RecentlyUpdatedWidget::class])
+        ->callMountedAction()->assertHasNoActionErrors();
     $saved = $store->dashboardLayout($user, true);
+    expect($store->dashboardOptions($user, true)['hidden'])->not->toContain(RecentlyUpdatedWidget::class)
+        ->and($saved)->toContain(RecentlyUpdatedWidget::class);
 
-    $form['selected_performance'][] = PersonalDraftsWidget::class;
-    Livewire::test(CapellDashboard::class)->callAction('editWorkFirstLayout', data: $form);
+    // A widget ticked under a group it does not belong to is refused and nothing changes.
+    $tampered = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    $tampered->set('mountedActions.0.data.selected_performance', [PersonalDraftsWidget::class])->callMountedAction();
     expect($store->dashboardLayout($user, true))->toBe($saved);
 });
 
@@ -170,12 +180,9 @@ it('offers configured extension metadata safely in its group without adding it b
         'group' => 'performance', 'label' => '<img src=x>', 'description' => '<script>alert(1)</script>', 'requirements' => '<b>Provider</b>',
     ]]);
     $dashboard = new CapellDashboard;
-    $options = new ReflectionMethod($dashboard, 'groupWidgetOptions')->invoke($dashboard, 'performance');
-    $html = $options[WorkFirstMetadataFixtureWidget::class];
+    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
     expect($html)->toContain('&lt;img src=x&gt;')->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
-        ->toContain('&lt;b&gt;Provider&lt;/b&gt;')->not->toContain('<script>')
-        ->and($options[PageViewsWidget::class])->toContain('Preview')->toContain('visitor provider and mapping')
-        ->and($options[DashboardTrafficChart::class])->not->toContain('Added');
+        ->not->toContain('<script>alert(1)');
     $form = new ReflectionMethod($dashboard, 'layoutFormData')->invoke($dashboard);
     expect($form['selected_performance'])->not->toContain(WorkFirstMetadataFixtureWidget::class)
         ->not->toContain(PageViewsWidget::class)
@@ -264,4 +271,99 @@ it('keeps a personal dashboard order saved before the More actions menu moved Ed
 
     expect(array_values(array_intersect($classes, $saved)))->toBe($saved)
         ->and(array_values(array_intersect($editor, $saved)))->toBe($saved);
+});
+
+it('edits the dashboard in a Show tab and an Order tab that only lists what is ticked', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    $user = test()->authenticatedUser();
+    $store = resolve(AdminWorkspacePreferenceStore::class);
+    // The earlier editor never offered these three, so a saved layout has to hide them explicitly.
+    $store->saveDashboardPreferences($user, true, [PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class, DashboardKpisFilamentWidget::class, UrgentSummaryWidget::class], [PersonalDraftsWidget::class => 'wide']);
+
+    $component = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    $form = $component->get('mountedActions.0.data');
+    $ticked = fn (array $data): array => array_merge(...array_map(static fn (string $group): array => $data['selected_' . $group] ?? [], ['work', 'content', 'performance', 'system', 'extensions']));
+    $rows = fn (): array => array_column(array_values($component->get('mountedActions.0.data.widgets')), 'key');
+
+    // The Order tab holds exactly the ticked widgets, never one that is switched off.
+    expect($rows())->toEqualCanonicalizing($ticked($form))
+        ->and($rows())->toBe([PersonalDraftsWidget::class, DashboardRecentChangesTable::class])
+        ->and($rows())->not->toContain(PublishingHealthWidget::class);
+
+    // Ticking a widget appends it to the end; unticking removes its row and keeps the others in place.
+    $component->set('mountedActions.0.data.selected_content', [...$form['selected_content'], RecentlyUpdatedWidget::class]);
+    expect($rows())->toBe([PersonalDraftsWidget::class, DashboardRecentChangesTable::class, RecentlyUpdatedWidget::class]);
+    $component->set('mountedActions.0.data.selected_work', []);
+    expect($rows())->toBe([DashboardRecentChangesTable::class, RecentlyUpdatedWidget::class]);
+    $component->set('mountedActions.0.data.selected_work', [PersonalDraftsWidget::class]);
+    $kept = collect($component->get('mountedActions.0.data.widgets'))->firstWhere('key', PersonalDraftsWidget::class);
+    expect($rows())->toBe([DashboardRecentChangesTable::class, RecentlyUpdatedWidget::class, PersonalDraftsWidget::class])
+        ->and($kept['size'])->toBe('wide');
+
+    // Only widgets that take a size get the Standard or Wide choice.
+    $dashboard = new CapellDashboard;
+    $supportsSize = new ReflectionMethod($dashboard, 'supportsDashboardSize');
+    expect($supportsSize->invoke($dashboard, PersonalDraftsWidget::class))->toBeTrue()
+        ->and($supportsSize->invoke($dashboard, DashboardRecentChangesTable::class))->toBeFalse();
+
+    // Every offered widget has its own name.
+    $labels = array_values(new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard));
+    expect($labels)->toBe(array_values(array_unique($labels)));
+
+    // Saving what the two tabs show keeps the tick boxes and the order in step.
+    $component->callMountedAction()->assertRedirect();
+    expect($store->dashboardLayout($user->refresh(), true))->toContain(RecentlyUpdatedWidget::class)
+        ->and($store->dashboardOptions($user, true)['hidden'])->toContain(PublishingHealthWidget::class)
+        ->not->toContain(RecentlyUpdatedWidget::class);
+});
+
+it('lists a widget that is not set up yet as disabled with its reason, so Check all skips it', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    $user = test()->authenticatedUser();
+    $store = resolve(AdminWorkspacePreferenceStore::class);
+
+    $component = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout');
+    $xpath = new DOMXPath(DomParser::new($component->getMountedActionModalHtml())->getDocument());
+    $inputs = static function (string $class) use ($xpath): DOMNodeList {
+        $found = $xpath->query('//input[@type="checkbox"][@value=' . "'" . $class . "'" . ']');
+        assert($found instanceof DOMNodeList);
+
+        return $found;
+    };
+
+    // Filament's Check all skips disabled boxes, so an unconfigured widget stays unticked.
+    $popular = $inputs(PopularPagesWidget::class);
+    $drafts = $inputs(PersonalDraftsWidget::class);
+    expect($popular->length)->toBe(1)
+        ->and($drafts->length)->toBe(1);
+    $popularBox = $popular->item(0);
+    $draftsBox = $drafts->item(0);
+    assert($popularBox instanceof DOMElement && $draftsBox instanceof DOMElement);
+    expect($popularBox->hasAttribute('disabled'))->toBeTrue()
+        ->and($draftsBox->hasAttribute('disabled'))->toBeFalse()
+        ->and($component->getMountedActionModalHtml())->toContain(__('capell-admin::dashboard.work_first_requirements_rankings'))
+        ->and($component->getMountedActionModalHtml())->toContain('toggleAllCheckboxes()');
+
+    // A submitted tick for it is refused, so nothing is saved.
+    $form = $component->get('mountedActions.0.data');
+    $form['selected_performance'][] = PopularPagesWidget::class;
+    $form['widgets'][] = ['key' => PopularPagesWidget::class, 'size' => 'standard'];
+    Livewire::test(CapellDashboard::class)->callAction('editWorkFirstLayout', data: $form);
+    expect($store->dashboardLayout($user, true))->toBeNull();
+});
+
+it('puts Reset to default in the Edit dashboard footer, not the menu', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    $user = test()->authenticatedUser();
+    $store = resolve(AdminWorkspacePreferenceStore::class);
+    $store->saveDashboardPreferences($user, true, [PersonalDraftsWidget::class], [], []);
+
+    $component = Livewire::test(CapellDashboard::class);
+    $header = array_values($component->instance()->getCachedHeaderActions());
+    expect(array_keys($header[1]->getFlatActions()))->not->toContain('resetDashboard');
+
+    expect($component->mountAction('editWorkFirstLayout')->getMountedActionModalHtml())->toContain(__('capell-admin::dashboard.reset_to_default'));
 });

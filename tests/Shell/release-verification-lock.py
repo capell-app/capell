@@ -17,6 +17,9 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+# ./capell runs in this checkout and refuses a test path that does not exist there, so the single-file dispatch
+# checks name one that does: the Pest file that runs this script. Docker is stubbed, so it never runs.
+FOCUSED_TEST = 'tests/Unit/ReleaseVerificationLockTest.php'
 # Hang ceiling for every wait on a child: a host busy with parallel Pest workers and release lanes
 # slows these launches down, so only a genuine hang may fail them, never a slow start.
 HANG_CEILING_SECONDS = 180
@@ -258,7 +261,9 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         for outer in [[self.php, str(ROOT / 'scripts/with-lock.php'), 'capell-release-verification', '--'],
                       ['python3', str(ROOT / 'scripts/testing/with-release-lock.py'), '--']]:
             with self.subTest(outer[1]):
-                child = self.start([*outer, 'sh', '-c', script])
+                # The outer run is a holder a writer now waits on, so it would end with 75 at its next poll; keep it
+                # quiet for the test's length, as the inner run is what is being checked.
+                child = self.start([*outer, 'sh', '-c', script], CAPELL_RELEASE_YIELD_POLL_SECONDS='600')
                 output, error = child.communicate(timeout=self.ceiling())
                 self.assertTrue(marker.exists(), 'the writer never announced itself')
                 marker.unlink()
@@ -342,21 +347,39 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         self.assertTrue(output)
         self.assertTrue(all(line == 'preflight-ran' for line in output.splitlines()), output)
 
-    def test_actual_docker_wrapper_waits_but_single_file_dispatch_is_unaffected(self):
+    def fake_docker_environment(self):
         binary = self.root / 'bin'
         binary.mkdir()
         docker = binary / 'docker'
-        docker.write_text('#!/bin/sh\nif [ "$1 $2 $3" = "compose version " ] || [ "$1 $2" = "compose version" ]; then exit 0; fi\nprintf "%s\\n" "$*"\n')
+        helper = ROOT / 'scripts/testing/with-release-lock.py'
+        # Full-scope runs go through the guardian, which drives the container helper over `compose exec`; stand in
+        # for the container by running the real helper here, recording what it was asked to run instead of running it.
+        docker.write_text(
+            '#!/bin/sh\n'
+            'if [ "$1 $2 $3" = "compose version " ] || [ "$1 $2" = "compose version" ]; then exit 0; fi\n'
+            'case "$*" in\n'
+            '  *"with-release-lock.py --container run "*)\n'
+            '    printf "%s\\n" "$*"\n'
+            f'    while [ "$1" != --container ]; do shift; done; shift; owner="$2"\n'
+            f'    exec python3 {shlex.quote(str(helper))} --container run "$owner" -- true ;;\n'
+            '  *"with-release-lock.py --container "*)\n'
+            f'    while [ "$1" != --container ]; do shift; done; shift\n'
+            f'    exec python3 {shlex.quote(str(helper))} --container "$@" ;;\n'
+            'esac\n'
+            'printf "%s\\n" "$*"\n')
         docker.chmod(0o700)
-        environment = {'PATH': str(binary) + os.pathsep + self.environment['PATH']}
+        return {'PATH': str(binary) + os.pathsep + self.environment['PATH']}
+
+    def test_actual_docker_wrapper_waits_but_single_file_dispatch_is_unaffected(self):
+        environment = self.fake_docker_environment()
         with self.path.open('a+') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             child = self.start(['./capell', 'preflight'], **environment)
             self.waits(child)
-            focused = self.start(['./capell', 'pest', 'packages/example/tests/ExampleTest.php'], **environment)
+            focused = self.start(['./capell', 'pest', FOCUSED_TEST], **environment)
             output, error = focused.communicate(timeout=self.ceiling())
             self.assertEqual(focused.returncode, 0, error)
-            self.assertIn('vendor/bin/pest packages/example/tests/ExampleTest.php', output)
+            self.assertIn(f'vendor/bin/pest {FOCUSED_TEST}', output)
             self.assertNotIn('CAPELL_NO_RELEASE_LOCK=1', output)
             self.assertIsNone(child.poll())
         output, error = child.communicate(timeout=self.ceiling())
@@ -383,18 +406,13 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         self.assertTrue(all(json.loads(line) == arguments for line in output.splitlines()), output)
 
     def test_generic_docker_commands_share_the_same_gate(self):
-        binary = self.root / 'bin'
-        binary.mkdir()
-        docker = binary / 'docker'
-        docker.write_text('#!/bin/sh\nif [ "$1 $2" = "compose version" ]; then exit 0; fi\nprintf "%s\\n" "$*"\n')
-        docker.chmod(0o700)
-        environment = {'PATH': str(binary) + os.pathsep + self.environment['PATH']}
+        environment = self.fake_docker_environment()
         for arguments in [['exec', 'composer', 'preflight'], ['run', 'composer', 'coverage'], ['exec', 'vendor/bin/pest']]:
             with self.path.open('a+') as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 child = self.start(['./capell', *arguments], **environment)
                 self.waits(child)
-                focused = self.start(['./capell', 'exec', 'vendor/bin/pest', 'packages/example/tests/ExampleTest.php'], **environment)
+                focused = self.start(['./capell', 'exec', 'vendor/bin/pest', FOCUSED_TEST], **environment)
                 output, error = focused.communicate(timeout=self.ceiling())
                 self.assertEqual(focused.returncode, 0, error)
                 self.assertNotIn('CAPELL_NO_RELEASE_LOCK=1', output)

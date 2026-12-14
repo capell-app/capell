@@ -108,9 +108,9 @@ live in widgets: view public page, inspect performance, edit when permitted.
 - Explicit Edit dashboard mode, Save/Cancel, restore defaults, keyboard-accessible
   move/size controls alongside dragging, deliberately designed size choices per
   widget. Cancelling must not persist changes. Preserve hidden widget preferences.
-- A visual chooser groups Work/Content/Performance/System, with illustrative
-  previews, purpose/requirements, and Added state. Extensions offer widgets without
-  automatically crowding existing layouts.
+- A Show tab groups Work/Content/Performance/System/Extensions as collapsible lists with a
+  one-line purpose or requirement each; an Order tab lists only the ticked widgets.
+  Extensions offer widgets without automatically crowding existing layouts.
 - Calm compact styling, consistent spacing/controls and appropriate icons; status
   remains understandable without colour. Accessible focus, chart alternatives and
   reduced motion. No nested generic panel containers or oversized audit rows.
