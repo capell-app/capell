@@ -49,7 +49,7 @@ return [
         'fallback_manifest_written_at' => 'Fallback manifest last written',
         'view_path' => 'Error view',
 
-        'regeneration_warning' => 'Note: a public 404 records a not-found visit, whose model event regenerates the error pages before the response renders. The fallback manifest values above can therefore be replaced by a live 404 request while you are reading them.',
+        'regeneration_warning' => 'A public 404 regenerates the error pages before it renders, so the fallback values above can change while you read them.',
 
         'yes' => 'yes',
         'no' => 'no',

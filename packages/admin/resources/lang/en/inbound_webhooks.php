@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 return [
-    'list_subheading' => 'Webhook deliveries from payment, email and other providers. Each event is stored once and handled on the queue; replay one after fixing the cause of its failure.',
+    'list_subheading' => 'Webhook deliveries from payment, email and other providers. Each event is stored once and handled on the queue. Replay one after fixing why it failed.',
     'provider' => 'Provider',
     'type' => 'Event type',
     'subject' => 'Subject',
@@ -22,7 +22,7 @@ return [
     'empty_heading' => 'No webhook events yet',
     'replay' => 'Replay',
     'replay_heading' => 'Replay this webhook event?',
-    'replay_description' => 'The event is queued for its handler again. Handlers are written to be safe to repeat, but check the cause of any failure first.',
+    'replay_description' => 'The event is queued for its handler again. Handlers are safe to repeat, but check why it failed first.',
     'replay_force' => 'Apply it again',
     'replay_force_help' => 'This event was already processed. Turn this on only if its handler must apply it a second time.',
     'replay_outcomes' => [

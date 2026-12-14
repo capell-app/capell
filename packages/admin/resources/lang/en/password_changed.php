@@ -10,7 +10,7 @@ return [
     'action' => 'Reset my password',
     'reset' => [
         'subject' => 'Choose a new :site password',
-        'intro' => 'An administrator has reset the password for your :site admin account. Your old password no longer works. Use the button below to choose a new one.',
+        'intro' => 'An administrator reset the password for your :site admin account. Your old password no longer works. Use the button below to choose a new one.',
         'action' => 'Choose a new password',
         'expiry' => 'This link expires in :minutes minutes. Your old password no longer works, so you need it to get back in.',
     ],

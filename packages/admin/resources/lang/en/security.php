@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 return [
     'title' => 'Security',
-    'read_only' => 'Only someone with permission to manage Security can run scans, approve or revoke fixes, dismiss findings, or reopen them. Ask an administrator to help.',
+    'read_only' => 'Only people with permission to manage Security can run scans, approve or revoke fixes, dismiss findings or reopen them. Ask an administrator.',
     'summary' => 'Open findings', 'last_scan' => 'Last finding seen', 'never' => 'No findings have been recorded',
     'analyser' => 'Security analyser', 'analyser_available' => 'Available', 'analyser_unavailable' => 'Not available',
     'scan' => 'Run scan now', 'fix_approved' => 'Fix approved weaknesses now',
-    'fix_approved_description' => 'Capell scans again, then applies only the fixes you have approved, to the findings that scan confirms. Ineligible findings are skipped.',
+    'fix_approved_description' => 'Capell scans again, then applies only your approved fixes to the findings that scan confirms. Ineligible findings are skipped.',
     'scan_result' => 'Scan complete: :new new, :reopened reopened, :resolved resolved.',
     'scan_failures' => ':count checks or sources could not finish. Ask a server administrator to investigate.',
     'fix_result' => 'Fixes: :applied applied, :failed failed, :skipped skipped.',

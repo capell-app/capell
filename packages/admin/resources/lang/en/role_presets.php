@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 return [
     'page_title' => 'What each role can do',
-    'page_intro' => 'Every site has these three roles. Give someone a role on a site from their user page. Each role includes everything in the one before it. For anything else, make a custom role.',
+    'page_intro' => 'Every site has these three roles, each including everything in the one before. Give someone a role from their user page. For anything else, make a custom role.',
     'one_site' => 'Given on one site at a time.',
 
     'author' => [

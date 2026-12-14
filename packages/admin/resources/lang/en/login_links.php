@@ -14,7 +14,7 @@ return [
         'submit' => 'Email me a link',
         'back_to_login' => 'Sign in with your password instead',
         'sent_title' => 'Check your email',
-        'sent_body' => 'If that address belongs to someone who can use the admin, we have emailed them a sign-in link. It works once and expires in :minutes minutes. If you use two-factor authentication, sign in with your password and code instead.',
+        'sent_body' => 'If that address belongs to someone who can use the admin, we have emailed them a sign-in link. It works once and expires in :minutes minutes. With two-factor authentication, sign in with your password and code instead.',
         'throttled' => 'Too many requests from this connection. Wait :seconds seconds, then try again.',
     ],
     'sign_in' => [
@@ -28,7 +28,7 @@ return [
         ],
         'invalid' => [
             'heading' => 'This sign-in link no longer works',
-            'body' => 'It may have been used already, replaced by a newer link, or be more than :minutes minutes old, and links stop working when the password changes. Ask for a new link or sign in with your password.',
+            'body' => 'It may have been used, replaced by a newer link, be more than :minutes minutes old, or the password changed since. Ask for a new link or sign in with your password.',
         ],
         'no_panel_access' => [
             'heading' => 'This account cannot use the admin',
@@ -36,7 +36,7 @@ return [
         ],
         'two_factor_enabled' => [
             'heading' => 'Sign in with your password and code',
-            'body' => 'Your account uses two-factor authentication, so a link cannot sign you in on its own. Sign in with your password and the code from your authenticator.',
+            'body' => 'Your account uses two-factor authentication, so a link cannot sign you in alone. Sign in with your password and authenticator code.',
         ],
     ],
     'refusals' => [
