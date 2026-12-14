@@ -16,13 +16,24 @@ export CAPELL_RELEASE_VERIFICATION_LOCK_PATH="$scratch/gate.lock"
 unset CAPELL_NO_RELEASE_LOCK CAPELL_RELEASE_GATE_HELD CAPELL_RELEASE_VERIFICATION_OWNER HEAVY_SLOT_OWNER || true
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
-# Stand-in for `docker compose exec [options] service python3 <helper> --container ...`: run the real helper here.
+# Stand-in for `docker compose exec [options] service python3 <helper> --container ...`. Like Docker, killing the
+# client does not reach the process in the container: the helper runs in its own session and stops only when the
+# guardian cancels it through its owner record, so the test fails if that cancellation is not delivered.
 cat > "$scratch/compose" <<'STUB'
 #!/usr/bin/env bash
 shift # exec
 while [ "$1" != python3 ]; do shift; done
 shift 2 # python3 and the in-container helper path
-exec python3 "$CAPELL_TEST_HELPER" "$@"
+exec python3 -c '
+import os, signal, sys
+child = os.fork()
+if child == 0:
+    os.setsid()
+    os.execv(sys.executable, [sys.executable, os.environ["CAPELL_TEST_HELPER"], *sys.argv[1:]])
+signal.signal(signal.SIGTERM, signal.SIG_DFL)
+_, status = os.waitpid(child, 0)
+raise SystemExit(os.waitstatus_to_exitcode(status))
+' "$@"
 STUB
 chmod +x "$scratch/compose"
 export CAPELL_TEST_HELPER="$root/scripts/testing/with-release-lock.py"
