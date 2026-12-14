@@ -3,10 +3,49 @@
 declare(strict_types=1);
 
 it('keeps the committed compatibility matrix in step with the repository', function (): void {
-    [$exitCode, $output] = compatibilityMatrixRun(dirname(__DIR__, 2), check: true);
+    $repositoryRoot = dirname(__DIR__, 2);
+    $committed = compatibilityMatrixCommittedInputs($repositoryRoot);
+
+    try {
+        [$exitCode, $output] = compatibilityMatrixRun($committed ?? $repositoryRoot, check: true);
+    } finally {
+        compatibilityMatrixDeleteDirectory((string) $committed);
+    }
 
     expect($output)->toContain('The compatibility matrix is current.')
         ->and($exitCode)->toBe(0);
+});
+
+it('checks the committed inputs after a job rewrites composer.json for the newest releases', function (): void {
+    $root = compatibilityMatrixFixture();
+    $before = null;
+    $after = null;
+
+    try {
+        compatibilityMatrixRun($root);
+        compatibilityMatrixCommit($root);
+
+        // The nightly run requires laravel/framework:13.* before `composer update`,
+        // which leaves composer.json different from the committed file.
+        compatibilityMatrixWriteComposer($root, laravel: '13.*');
+        $before = compatibilityMatrixCommittedInputs($root);
+        [$rewrittenExitCode, $rewrittenOutput] = compatibilityMatrixRun($before ?? $root, check: true);
+
+        // Committing the new constraint without regenerating the page is still caught.
+        compatibilityMatrixCommit($root);
+        $after = compatibilityMatrixCommittedInputs($root);
+        [$committedExitCode, $committedOutput] = compatibilityMatrixRun($after ?? $root, check: true);
+
+        expect($before)->not->toBeNull()
+            ->and($rewrittenOutput)->toContain('The compatibility matrix is current.')
+            ->and($rewrittenExitCode)->toBe(0)
+            ->and($committedOutput)->toContain('The compatibility matrix is stale.')
+            ->and($committedExitCode)->toBe(1);
+    } finally {
+        compatibilityMatrixDeleteDirectory($root);
+        compatibilityMatrixDeleteDirectory((string) $before);
+        compatibilityMatrixDeleteDirectory((string) $after);
+    }
 });
 
 it('fails the check when a constraint changes and the page is not regenerated', function (): void {
@@ -136,6 +175,68 @@ function compatibilityMatrixWriteWorkflow(string $root, array $phpVersions): voi
         '      - run: vendor/bin/pest',
         '',
     ]));
+}
+
+/**
+ * A temporary copy of the matrix inputs as committed at HEAD, or null when Git cannot
+ * read the repository (a container that cannot see a worktree's Git directory), in
+ * which case the caller checks the working tree.
+ *
+ * The page describes the committed repository, but the nightly run rewrites
+ * composer.json and composer.lock in its checkout to test the newest releases, so the
+ * working tree there no longer matches what was committed. When the builder starts
+ * reading another file, add its path here; until then this check reports the page stale.
+ */
+function compatibilityMatrixCommittedInputs(string $repositoryRoot): ?string
+{
+    $inputs = ['composer.json', 'composer.lock', 'CHANGELOG.md', '.github/workflows', 'docs/operations', 'scripts/test-all'];
+    $git = 'git -C ' . escapeshellarg($repositoryRoot);
+
+    exec($git . ' ls-tree -r --name-only HEAD -- ' . implode(' ', array_map(escapeshellarg(...), $inputs)) . ' 2>/dev/null', $paths, $exitCode);
+
+    if ($exitCode !== 0 || $paths === []) {
+        return null;
+    }
+
+    $copy = sys_get_temp_dir() . '/capell-compatibility-committed-' . bin2hex(random_bytes(8));
+
+    foreach ($paths as $path) {
+        $target = $copy . '/' . $path;
+
+        if (! is_dir(dirname($target))) {
+            mkdir(dirname($target), 0777, true);
+        }
+
+        exec($git . ' cat-file blob ' . escapeshellarg('HEAD:' . $path) . ' > ' . escapeshellarg($target) . ' 2>/dev/null', result_code: $exitCode);
+
+        if ($exitCode !== 0) {
+            compatibilityMatrixDeleteDirectory($copy);
+
+            return null;
+        }
+    }
+
+    return $copy;
+}
+
+/**
+ * Commit the whole fixture as HEAD with plumbing commands, so no hook or signing
+ * setting on the machine runs.
+ */
+function compatibilityMatrixCommit(string $root): void
+{
+    $git = 'git -C ' . escapeshellarg($root);
+    $identity = 'GIT_AUTHOR_NAME=Capell GIT_AUTHOR_EMAIL=tests@capell.test GIT_COMMITTER_NAME=Capell GIT_COMMITTER_EMAIL=tests@capell.test';
+
+    exec(implode(' && ', [
+        '(test -d ' . escapeshellarg($root . '/.git') . ' || ' . $git . ' init -q)',
+        $git . ' add -A',
+        $git . ' update-ref HEAD "$(' . $identity . ' ' . $git . ' commit-tree "$(' . $git . ' write-tree)" -m fixture)"',
+    ]) . ' 2>&1', $output, $exitCode);
+
+    if ($exitCode !== 0) {
+        throw new RuntimeException('Could not commit the compatibility fixture: ' . implode("\n", $output));
+    }
 }
 
 /**
