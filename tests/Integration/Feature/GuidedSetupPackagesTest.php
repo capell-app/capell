@@ -17,7 +17,6 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
-use Capell\Core\Support\Marketplace\TrustedMarketplaceIssuerKeys;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Frontend\Contracts\SettingsMigrationProviderInterface;
 use Capell\Frontend\Providers\FrontendServiceProvider;
@@ -82,10 +81,6 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         if (! $this->packagesPresent()) {
             return;
         }
-
-        // This covers guided setup, not Marketplace trust. The optional packages load from a source checkout with no
-        // issuer-signed receipt, so trust no issuer keys here and the result does not depend on the keys Core pins.
-        $app->instance(TrustedMarketplaceIssuerKeys::class, new TrustedMarketplaceIssuerKeys(keys: []));
 
         CapellCore::forcePackageInstalled(FrontendServiceProvider::$packageName);
         foreach ($this->providers() as $name => $provider) {
