@@ -36,4 +36,29 @@ status=0
 capell_verification_command focused bash -c 'touch "$0"' "$marker" vendor/bin/pest "$first $second" > /dev/null 2>&1 || status=$?
 [ "$status" = 2 ] || fail "the dispatch exited $status instead of refusing"
 [ ! -e "$marker" ] || fail 'the command ran although its path argument was refused'
+
+# The same refusal through the real wrapper: `./capell pest` and `./capell exec` reach the container through
+# capell_verification_exec, so a path argument they cannot use must stop there too, before Docker runs the command.
+stub="$(mktemp -d)"
+trap 'rm -rf "$stub" "$marker"' EXIT
+cat > "$stub/docker" <<'STUB'
+#!/bin/sh
+if [ "$1 $2" = "compose version" ]; then exit 0; fi
+printf '%s\n' "$*" >> "$DOCKER_CALLS"
+STUB
+chmod +x "$stub/docker"
+for entry in pest exec; do
+    wrapper=(./capell pest)
+    if [ "$entry" = exec ]; then
+        wrapper=(./capell exec vendor/bin/pest)
+    fi
+    : > "$stub/calls"
+    status=0
+    (cd "$root" && DOCKER_CALLS="$stub/calls" PATH="$stub:$PATH" "${wrapper[@]}" "$first $second") > /dev/null 2>&1 || status=$?
+    [ "$status" = 2 ] || fail "${wrapper[*]} exited $status instead of refusing"
+    if grep -q -- 'vendor/bin/pest' "$stub/calls"; then
+        fail "${wrapper[*]} reached the container although its path argument was refused"
+    fi
+done
+
 echo 'capell-refuses-unusable-test-paths: ok'

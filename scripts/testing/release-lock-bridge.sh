@@ -58,6 +58,7 @@ capell_verification_command() {
 }
 
 capell_verification_exec() {
+    capell_assert_test_paths_usable "${@:2}" || return $?
     local scope="$1"
     shift
     local release_environment=()
