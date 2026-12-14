@@ -39,6 +39,8 @@ class RepeaterTabs extends Repeater
 
     protected string|int|Closure|null $itemIcon = null;
 
+    protected string|Closure|null $itemDirection = null;
+
     protected string|int|Closure|null $tabQueryStringKey = null;
 
     protected string $view = 'capell-admin::components.schemas.repeater-tabs';
@@ -143,15 +145,17 @@ class RepeaterTabs extends Repeater
     }
 
     /**
-     * @return array{badge: mixed, badgeColor: mixed, badgeTooltip: ?string, icon: ?string, isFlagIcon: bool, label: mixed}
+     * @return array{badge: mixed, badgeColor: mixed, badgeTooltip: ?string, missing: list<string>, icon: ?string, isFlagIcon: bool, label: mixed}
      */
     public function getTabPresentation(string|int $itemKey): array
     {
         $badge = $this->getItemBadge($itemKey);
         $badgeColor = null;
         $badgeTooltip = null;
+        $missing = [];
 
         if (is_array($badge)) {
+            $missing = array_values(array_filter((array) ($badge['missing'] ?? []), is_string(...)));
             $badgeColor = $badge['color'] ?? null;
             $tooltip = $badge['tooltip'] ?? null;
             $badgeTooltip = is_string($tooltip) ? $tooltip : null;
@@ -164,6 +168,7 @@ class RepeaterTabs extends Repeater
             'badge' => $badge,
             'badgeColor' => $badgeColor,
             'badgeTooltip' => $badgeTooltip,
+            'missing' => $missing,
             'icon' => $icon,
             'isFlagIcon' => is_string($icon) && str_starts_with($icon, 'flag-'),
             'label' => $this->getItemLabel((string) $itemKey),
@@ -411,6 +416,14 @@ class RepeaterTabs extends Repeater
         ]);
     }
 
+    /** The writing direction of one item's fields, or null to inherit the page's. */
+    public function getItemDirection(string|int $uuid): ?string
+    {
+        $direction = $this->evaluate($this->itemDirection, ['uuid' => $uuid]);
+
+        return in_array($direction, ['ltr', 'rtl'], true) ? $direction : null;
+    }
+
     public function getItemIcon(string|int $uuid): ?string
     {
         $childSchema = $this->getChildSchema($uuid);
@@ -450,6 +463,13 @@ class RepeaterTabs extends Repeater
     public function itemBadge(string|int|Closure|null $badge): static
     {
         $this->itemBadge = $badge;
+
+        return $this;
+    }
+
+    public function itemDirection(string|Closure|null $direction): static
+    {
+        $this->itemDirection = $direction;
 
         return $this;
     }

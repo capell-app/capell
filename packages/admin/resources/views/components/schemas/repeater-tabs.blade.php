@@ -216,6 +216,9 @@
                                 <x-slot name="footer">
                                     <ul class="list-disc ps-4 text-sm">
                                         <li>{{ $status['badgeTooltip'] }}</li>
+                                        @foreach ($status['missing'] as $missingField)
+                                            <li>{{ $missingField }}</li>
+                                        @endforeach
                                     </ul>
                                 </x-slot>
                             </x-filament::callout>
@@ -241,6 +244,7 @@
                         x-bind:hidden="! isActive($el)"
                         @if ($activeTab !== $loop->iteration) hidden @endif
                         aria-hidden="{{ $activeTab === $loop->iteration ? 'false' : 'true' }}"
+                        @if (filled($itemDirection = $getItemDirection($itemKey))) dir="{{ $itemDirection }}" @endif
                         x-cloak
                         {{
                         $attributes
