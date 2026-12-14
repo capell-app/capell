@@ -13,14 +13,17 @@ capell_verification_command() {
     fi
 }
 
+# Run a command in the running container. A full-scope run goes through the guardian's Compose route, which owns
+# the command inside the container: when a release is waiting for the host gate, the guardian cancels that command
+# through its owner record instead of leaving it running after the host client has gone.
 capell_verification_exec() {
     local scope="$1"
     shift
-    local release_environment=()
     if [ "$scope" = full ]; then
-        release_environment=(-e CAPELL_NO_RELEASE_LOCK=1)
+        python3 -B "$CAPELL_CHECKOUT_PATH/scripts/testing/with-release-lock.py" --compose "${compose_command[@]}" -- "$@"
+    else
+        "${compose_command[@]}" exec "$@"
     fi
-    capell_verification_command "$scope" "${DOCKER_COMPOSE[@]}" exec "${release_environment[@]}" "$@"
 }
 
 capell_test_verification_scope() {
