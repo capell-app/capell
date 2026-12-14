@@ -258,7 +258,9 @@ class ReleaseVerificationLockTest(unittest.TestCase):
         for outer in [[self.php, str(ROOT / 'scripts/with-lock.php'), 'capell-release-verification', '--'],
                       ['python3', str(ROOT / 'scripts/testing/with-release-lock.py'), '--']]:
             with self.subTest(outer[1]):
-                child = self.start([*outer, 'sh', '-c', script])
+                # The outer run is a holder a writer now waits on, so it would end with 75 at its next poll; keep it
+                # quiet for the test's length, as the inner run is what is being checked.
+                child = self.start([*outer, 'sh', '-c', script], CAPELL_RELEASE_YIELD_POLL_SECONDS='600')
                 output, error = child.communicate(timeout=self.ceiling())
                 self.assertTrue(marker.exists(), 'the writer never announced itself')
                 marker.unlink()

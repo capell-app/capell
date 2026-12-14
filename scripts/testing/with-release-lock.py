@@ -20,7 +20,14 @@ HELD_ENV = 'CAPELL_RELEASE_GATE_HELD'
 DEADLINE_HORIZON_SECONDS = 90000
 
 
-def run_command(command):
+def yield_poll_seconds():
+    try:
+        return max(1.0, float(os.environ.get('CAPELL_RELEASE_YIELD_POLL_SECONDS') or 1))
+    except ValueError:
+        return 1.0
+
+
+def run_command(command, cancelled=lambda: False):
     child = None
     pending = []
 
@@ -36,7 +43,19 @@ def run_command(command):
         for number in pending:
             if child.poll() is None:
                 child.send_signal(number)
-        status = child.wait()
+        while True:
+            try:
+                status = child.wait(timeout=yield_poll_seconds())
+                break
+            except subprocess.TimeoutExpired:
+                if cancelled():
+                    child.send_signal(signal.SIGTERM)
+                    try:
+                        status = child.wait(timeout=10.0)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        status = child.wait()
+                    break
         return status if status >= 0 else 128 - status
     finally:
         for number, handler in previous.items():
@@ -124,7 +143,7 @@ def refuse_inside_heavy_admission(waiting_for):
 @contextmanager
 def lease(ignore=False):
     if ignore or os.environ.get('CAPELL_NO_RELEASE_LOCK') == '1':
-        yield
+        yield lambda: False
         return
     path = Path(os.environ.get('CAPELL_RELEASE_VERIFICATION_LOCK_PATH',
                                str(Path(tempfile.gettempdir()) / 'capell-release-verification.lock')))
@@ -134,6 +153,9 @@ def lease(ignore=False):
     # behind it so a stream of test runs cannot starve it. A run started by a holder of the gate never queues:
     # the writer is waiting for that very holder. The release that owns the gate runs its own lanes.
     release_owner = re.fullmatch(r'[a-f0-9]{32}', os.environ.get('CAPELL_RELEASE_VERIFICATION_OWNER', ''))
+    # Only a top-level shared holder yields to a waiting writer; the release that owns the gate, and the lanes it
+    # starts, are what that writer waits on.
+    yields = os.environ.get(HELD_ENV) != '1' and not release_owner
     if os.environ.get(HELD_ENV) != '1' and not release_owner and writer_waiting(path):
         refuse_inside_heavy_admission('A release or site deploy is queued for the host gate')
         print('Waiting for a release or site deploy that is queued for the host gate.', file=sys.stderr, flush=True)
@@ -143,13 +165,15 @@ def lease(ignore=False):
         try:
             fcntl.flock(handle, fcntl.LOCK_SH | fcntl.LOCK_NB)
         except BlockingIOError:
-            if not live_owner(handle):
+            if live_owner(handle):
+                yields = False
+            else:
                 print('Waiting for full release verification to release the host gate.', file=sys.stderr, flush=True)
                 fcntl.flock(handle, fcntl.LOCK_SH)
         previous = os.environ.get(HELD_ENV)
         os.environ[HELD_ENV] = '1'
         try:
-            yield
+            yield lambda: yields and writer_waiting(path)
         finally:
             if previous is None:
                 os.environ.pop(HELD_ENV, None)
@@ -158,8 +182,25 @@ def lease(ignore=False):
 
 
 def run(command):
-    with lease():
-        return run_command(command)
+    """Run the command under the gate, ending it with exit 75 when a release starts waiting for the gate.
+
+    A new run already queues behind a waiting release; without this a run that started first (a pull request's
+    tests receipt, over an hour for the full suite) kept the gate and held the release up behind it. Ending the
+    command here stops the host client; a Compose exec's process inside the container is not stopped by it.
+    """
+    yielded = []
+    with lease() as writer_is_waiting:
+        def cancelled():
+            if writer_is_waiting():
+                if not yielded:
+                    print('A release or site deploy is waiting for the host gate, so this run ends to let it start. '
+                          'Run it again once that release has finished.', file=sys.stderr, flush=True)
+                yielded.append(True)
+                return True
+            return False
+
+        status = run_command(command, cancelled=cancelled)
+    return 75 if yielded else status
 
 
 if __name__ == '__main__':

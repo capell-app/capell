@@ -104,6 +104,8 @@ $runYielding = static function (string $commandLine, string $lockFile) use ($des
 
     $interval = (int) (getenv('CAPELL_RELEASE_YIELD_POLL_SECONDS') ?: 1);
 
+    $checked = microtime(true);
+
     while (true) {
         $status = proc_get_status($process);
 
@@ -114,10 +116,15 @@ $runYielding = static function (string $commandLine, string $lockFile) use ($des
             return $status['exitcode'] >= 0 ? $status['exitcode'] : $code;
         }
 
-        if (capellReleaseWriterWaiting($lockFile)) {
+        // The command's exit is noticed within a tenth of a second; the writer markers are read once per interval.
+        if (microtime(true) - $checked >= max(1, $interval) && ($checked = microtime(true)) && capellReleaseWriterWaiting($lockFile)) {
             fwrite(STDERR, "A release or site deploy is waiting for the host gate, so this run ends to let it start. Run it again once that release has finished.\n");
 
-            foreach ([...$descendants($status['pid']), $status['pid']] as $pid) {
+            // Remember every process below the command now: once the command itself has exited its children are
+            // re-parented to pid 1 and can no longer be found from it, yet a child that handles SIGTERM may outlive it.
+            $tree = $descendants($status['pid']);
+
+            foreach ([...$tree, $status['pid']] as $pid) {
                 posix_kill($pid, 15);
             }
 
@@ -125,7 +132,11 @@ $runYielding = static function (string $commandLine, string $lockFile) use ($des
                 sleep(1);
             }
 
-            foreach ([...$descendants($status['pid']), $status['pid']] as $pid) {
+            $rootRunning = proc_get_status($process)['running'];
+            $survivors = array_values(array_unique([...$tree, ...($rootRunning ? $descendants($status['pid']) : [])]));
+
+            // The command's own pid is signalled only while it is still unreaped, so a reused pid is never hit.
+            foreach ($rootRunning ? [...$survivors, $status['pid']] : $survivors as $pid) {
                 posix_kill($pid, 9);
             }
 
@@ -134,7 +145,7 @@ $runYielding = static function (string $commandLine, string $lockFile) use ($des
             return 75;
         }
 
-        sleep(max(1, $interval));
+        usleep(100_000);
     }
 };
 
