@@ -4,7 +4,7 @@
 
 [![Latest Release](https://img.shields.io/github/v/release/capell-app/frontend?style=flat-square&label=release)](https://github.com/capell-app/frontend/releases/latest)
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/capell-app/frontend.svg?style=flat-square)](https://packagist.org/packages/capell-app/frontend)
-[![Tests](https://github.com/capell-app/capell/actions/workflows/test-full.yml/badge.svg?branch=main)](https://github.com/capell-app/capell/actions/workflows/test-full.yml)
+[![Tests](https://github.com/capell-app/capell/actions/workflows/merge-queue-test-all.yml/badge.svg?event=merge_group)](https://github.com/capell-app/capell/actions/workflows/merge-queue-test-all.yml?query=event%3Amerge_group)
 [![PHP Quality](https://github.com/capell-app/capell/actions/workflows/code-quality-and-styling.yml/badge.svg?branch=main)](https://github.com/capell-app/capell/actions/workflows/code-quality-and-styling.yml)
 [![PHP](https://img.shields.io/badge/PHP-8.4-777BB4?style=flat-square&logo=php&logoColor=white)](#requirements-and-support-policy)
 [![Laravel Compatibility](https://badge.laravel.cloud/badge/capell-app/frontend?style=flat)](https://packagist.org/packages/capell-app/frontend)
