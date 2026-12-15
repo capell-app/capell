@@ -118,6 +118,9 @@ class TranslationsRepeater extends RepeaterTabs
 
                 return __('capell-admin::generic.tab');
             })
+            ->itemDirection(fn (RepeaterTabs $component, string $uuid): ?string => $component instanceof self
+                ? $component->languageForItem($uuid)?->direction()
+                : null)
             ->itemBadge(function (RepeaterTabs $component, Schema $item, string $uuid): ?array {
                 if ($component->getRelationship() === null) {
                     return null;
@@ -337,7 +340,7 @@ class TranslationsRepeater extends RepeaterTabs
      * it delegates to and keeps it directly testable.
      *
      * @param  array<string, mixed>  $keys
-     * @return array{label: ?string, color: string, tooltip: string}|null
+     * @return array{label: ?string, color: string, tooltip: string, missing?: list<string>}|null
      */
     public function resolveItemBadge(Translation $record, array $keys): ?array
     {
@@ -388,6 +391,7 @@ class TranslationsRepeater extends RepeaterTabs
                 'label' => $percent . '% · ' . __('capell-admin::generic.translation_outdated'),
                 'color' => $percent >= 50 ? 'warning' : 'danger',
                 'tooltip' => $emptyInfo . ' ' . $this->outdatedTooltip($outdatedFields),
+                'missing' => $this->missingFieldLabels($completeness->missingPaths),
             ];
         }
 
@@ -395,6 +399,7 @@ class TranslationsRepeater extends RepeaterTabs
             'label' => $percent . '%',
             'color' => $percent >= 75 ? 'info' : ($percent >= 50 ? 'warning' : 'danger'),
             'tooltip' => $emptyInfo,
+            'missing' => $this->missingFieldLabels($completeness->missingPaths),
         ];
     }
 
@@ -484,6 +489,20 @@ class TranslationsRepeater extends RepeaterTabs
         return $query->select(['id', 'name', 'flag'])
             ->enabled()
             ->ordered();
+    }
+
+    /**
+     * Names the empty fields for the notice inside the tab, so an editor sees what is left to translate.
+     *
+     * @param  list<string>  $paths
+     * @return list<string>
+     */
+    private function missingFieldLabels(array $paths): array
+    {
+        return array_values(array_unique(array_map(
+            static fn (string $path): string => Str::headline(str_replace('.', ' ', $path)),
+            $paths,
+        )));
     }
 
     /**

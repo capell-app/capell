@@ -21,10 +21,10 @@ uses(CreatesAdminUser::class);
  *
  * @param  array<string, string>  $welshMeta
  */
-function translationCompletenessPage(array $welshMeta = []): Page
+function translationCompletenessPage(array $welshMeta = [], ?Language $translated = null): Page
 {
     $english = Language::factory()->english()->createOne();
-    $welsh = Language::factory()->forCountry('Cymraeg', 'cy', 'cy', 'gb-wls', 2)->createOne();
+    $welsh = $translated ?? Language::factory()->forCountry('Cymraeg', 'cy', 'cy', 'gb-wls', 2)->createOne();
     $site = Site::factory()->language($english)->createOne();
     $page = Page::factory()->site($site)->createOne(['name' => 'Opening times']);
     $page->translations()->forceDelete();
@@ -101,4 +101,29 @@ it('explains the Welsh percentage as a bullet under the tabs', function (): void
         ->assertOk()
         ->assertSee('fi-callout', escape: false)
         ->assertSee('<li>' . e(__('capell-admin::generic.translation_incomplete_meta_title_info', ['percent' => $percent])) . '</li>', escape: false);
+});
+
+it('lists the empty fields inside the incomplete tab and nowhere on a complete one', function (): void {
+    $page = translationCompletenessPage(['description' => '', 'keywords' => '']);
+
+    $this->get(EditPage::getUrl(['record' => $page]))
+        ->assertOk()
+        ->assertSee('<li>Meta Description</li>', escape: false)
+        ->assertSee('<li>Meta Keywords</li>', escape: false);
+
+    $complete = translationCompletenessPage();
+
+    $this->get(EditPage::getUrl(['record' => $complete]))
+        ->assertOk()
+        ->assertDontSee('<li>Meta Description</li>', escape: false);
+});
+
+it('sets the writing direction of each language tab from its language', function (): void {
+    $arabic = Language::factory()->forCountry('العربية', 'ar', 'ar', 'sa', 2)->createOne();
+    $page = translationCompletenessPage([], $arabic);
+
+    $html = $this->get(EditPage::getUrl(['record' => $page]))->assertOk()->getContent();
+
+    expect($html)->toMatch('/dir="rtl"[^>]*role="tabpanel"|role="tabpanel"[^>]*dir="rtl"/')
+        ->and($html)->toMatch('/dir="ltr"[^>]*role="tabpanel"|role="tabpanel"[^>]*dir="ltr"/');
 });
