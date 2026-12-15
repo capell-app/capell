@@ -582,3 +582,67 @@ it('verifies receipts and catalogues against the pinned issuer key in production
     expect(CapellCore::isPackageEnabled('vendor/commercial'))->toBeTrue()
         ->and(resolve(CommercialCatalogueStore::class)->accept($catalogue))->toBeTrue();
 });
+
+/**
+ * A site with a pinned key but no Marketplace connection: no extension record and no entitlements service. The bundle
+ * is named by CAPELL_MARKETPLACE_RECEIPTS, as an install script would set it, unless $receipts is null.
+ */
+function offlineCommercialInstall(object $test, ?array $receipts, string $instance = 'ddda8b4c-3850-4d20-9cf4-460c9364c413'): void
+{
+    config()->set('capell.extensions.marketplace_instance_id', 'ddda8b4c-3850-4d20-9cf4-460c9364c413');
+    app()->bind(ExtensionEntitlements::class, NullExtensionEntitlements::class);
+    Http::preventStrayRequests();
+    if ($receipts === null) {
+        return;
+    }
+
+    $bundle = $test->commercialRoot . '/install-receipts.json';
+    File::put($bundle, json_encode([
+        'bundle_version' => 1, 'instance_id' => $instance, 'issued_at' => now()->toIso8601String(),
+        'installed_receipts' => $receipts,
+    ], JSON_THROW_ON_ERROR));
+    config()->set('capell.extensions.marketplace_receipts', $bundle);
+}
+
+it('installs a licensed package on a fresh database from the receipt bundle given to the install', function (): void {
+    offlineCommercialInstall($this, [commercialReceipt(['composer_name' => 'vendor/other']), commercialReceipt()]);
+
+    expect(Artisan::call('capell:extension-install', ['extension' => 'vendor/commercial', '--no-interaction' => true]))->toBe(0)
+        ->and($this->commercialCalls)->toBe(1)
+        ->and(CapellCore::isPackageEnabled('vendor/commercial'))->toBeTrue();
+    $extension = CapellExtension::query()->where('composer_name', 'vendor/commercial')->sole();
+    expect($extension->marketplace_runtime_status)->toBe('active')
+        ->and($extension->marketplace_runtime_allowed)->toBeTrue()
+        ->and(VerifyExtensionActivationAction::run($extension))->toBeTrue()
+        // A receipt for a package that is not being installed leaves no record behind.
+        ->and(CapellExtension::query()->where('composer_name', 'vendor/other')->exists())->toBeFalse();
+});
+
+it('still refuses a licensed package on a fresh database without a valid receipt for this installation', function (?array $overrides, bool $tamper): void {
+    $receipt = commercialReceipt($overrides ?? []);
+    if ($tamper) {
+        $receipt['package_version'] = '9.9.9';
+    }
+
+    offlineCommercialInstall($this, $overrides === null ? null : [$receipt]);
+
+    expect(fn () => Artisan::call('capell:extension-install', ['extension' => 'vendor/commercial', '--no-interaction' => true]))->toThrow(RuntimeException::class, 'authorisation');
+    expect($this->commercialCalls)->toBe(0)
+        ->and(CapellExtension::query()->where('composer_name', 'vendor/commercial')->exists())->toBeFalse();
+})->with([
+    'no bundle' => [null, false],
+    'receipt for another installation' => [['instance_id' => 'another-instance'], false],
+    'receipt for another domain' => [['domain' => 'someone-else.test'], false],
+    'expired receipt' => [['issued_at' => now()->subDays(40)->toIso8601String(), 'runtime_valid_until' => now()->subDays(11)->toIso8601String()], false],
+    'revoked receipt' => [['runtime_revoked' => true], false],
+    'tampered receipt' => [[], true],
+]);
+
+it('refuses a receipt bundle issued for another installation before installing anything', function (): void {
+    offlineCommercialInstall($this, [commercialReceipt()], instance: 'another-instance');
+
+    expect(Artisan::call('capell:extension-install', ['extension' => 'vendor/commercial', '--no-interaction' => true]))->toBe(1)
+        ->and(Artisan::output())->toContain('issued for a different installation')
+        ->and($this->commercialCalls)->toBe(0)
+        ->and(CapellExtension::query()->where('composer_name', 'vendor/commercial')->exists())->toBeFalse();
+});

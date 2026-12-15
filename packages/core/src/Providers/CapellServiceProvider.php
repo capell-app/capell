@@ -248,6 +248,7 @@ use Capell\Core\Support\Makers\MakerRegistry;
 use Capell\Core\Support\Makers\MakerSafety;
 use Capell\Core\Support\Marketplace\CommercialCatalogueStore;
 use Capell\Core\Support\Marketplace\ExtensionCommercialPolicy;
+use Capell\Core\Support\Marketplace\InstallReceipts;
 use Capell\Core\Support\Marketplace\NullExtensionEntitlements;
 use Capell\Core\Support\Marketplace\SignedPackageLicenceManifest;
 use Capell\Core\Support\Media\BackendResolver;
@@ -415,6 +416,8 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->bindManagers();
         $this->app->scoped(RuntimeSchemaState::class);
         $this->app->scoped(PublicReadRequestMemo::class);
+        // Receipts handed to an install command, held for that command's process only.
+        $this->app->scoped(InstallReceipts::class);
         // Resolved each time, so the paths follow the application's current base and bootstrap paths.
         $this->app->bind(PackageCacheFreshness::class, static fn (Application $app): PackageCacheFreshness => new PackageCacheFreshness(
             $app->make(Filesystem::class),

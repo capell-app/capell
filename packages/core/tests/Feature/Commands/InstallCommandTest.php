@@ -29,6 +29,7 @@ use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\InstallSiteTypes;
 use Capell\Core\Support\Install\InstallStepExecutor;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
+use Capell\Core\Support\Marketplace\InstallReceipts;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
@@ -3491,3 +3492,35 @@ it('refuses a new --admin-email account when the install adds no Admin to issue 
 
     expect($fake->callCount)->toBe(0);
 });
+
+it('holds the receipt bundle for the packages it installs, and refuses one for another installation before any step', function (string $instance, int $exit): void {
+    setupInstallTest(['test']);
+    $fake = bindFakeRunInstallAction();
+    config()->set('capell.extensions.marketplace_instance_id', 'ddda8b4c-3850-4d20-9cf4-460c9364c413');
+    $receipt = ['receipt_version' => 2, 'composer_name' => 'Vendor/Licensed', 'instance_id' => $instance];
+    $bundle = tempnam(sys_get_temp_dir(), 'capell-receipts-');
+    file_put_contents($bundle, json_encode(['bundle_version' => 1, 'instance_id' => $instance, 'installed_receipts' => [$receipt]], JSON_THROW_ON_ERROR));
+    config()->set('capell.extensions.marketplace_receipts', $bundle);
+    $output = new BufferedOutput;
+
+    $code = Artisan::call('capell:install', [
+        '--packages' => 'test',
+        '--url' => 'https://example.test',
+        '--force' => true,
+        '--admin-email' => 'ci-build@example.test',
+        '--no-interaction' => true,
+    ], $output);
+
+    expect($code)->toBe($exit)
+        ->and($fake->callCount)->toBe($exit === Command::SUCCESS ? 1 : 0)
+        // Held only, never trusted here: the authorisation check verifies it when vendor/licensed installs.
+        ->and(resolve(InstallReceipts::class)->for('vendor/licensed'))->toBe($exit === Command::SUCCESS ? $receipt : null);
+    if ($exit !== Command::SUCCESS) {
+        expect($output->fetch())->toContain('issued for a different installation');
+    }
+
+    unlink($bundle);
+})->with([
+    'this installation' => ['ddda8b4c-3850-4d20-9cf4-460c9364c413', Command::SUCCESS],
+    'another installation' => ['another-instance', Command::FAILURE],
+]);

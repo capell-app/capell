@@ -11,6 +11,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Marketplace\ExtensionCommercialPolicy;
+use Capell\Core\Support\Marketplace\InstallReceipts;
 use Capell\Core\Support\Marketplace\NullExtensionEntitlements;
 use Capell\Core\Support\TableName;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -27,6 +28,8 @@ final class EnforceExtensionAuthorisationAction
         private readonly ExtensionCommercialPolicy $policy,
         private readonly ExtensionEntitlements $entitlements,
         private readonly RuntimeSchemaState $schema,
+        private readonly InstallReceipts $installReceipts,
+        private readonly VerifyExtensionActivationAction $activation,
     ) {}
 
     public function handle(string $name): void
@@ -96,6 +99,10 @@ final class EnforceExtensionAuthorisationAction
             return;
         }
 
+        if ($this->authorisedByInstallReceipt($name, $extension)) {
+            return;
+        }
+
         $package = CapellCore::getPackage($name);
         $domain = parse_url((string) config('app.url'), PHP_URL_HOST);
         try {
@@ -122,5 +129,37 @@ final class EnforceExtensionAuthorisationAction
         }
 
         throw new RuntimeException(__('capell-core::extensions.authorisation.required', ['package' => $name]));
+    }
+
+    /**
+     * A receipt handed to the install command (CAPELL_MARKETPLACE_RECEIPTS) authorises the package only once it verifies for this
+     * package, installation, domain and runtime window, exactly as a stored receipt must. It is then stored on the
+     * extension record, so later processes run on it and the heartbeat renews it.
+     */
+    private function authorisedByInstallReceipt(string $name, ?CapellExtension $extension): bool
+    {
+        $receipt = $this->installReceipts->for($name);
+        if ($receipt === null) {
+            return false;
+        }
+
+        $candidate = $extension ?? new CapellExtension(['composer_name' => $name, 'status' => ExtensionStatusEnum::Disabled]);
+        $activation = is_array($candidate->marketplace_signed_activation) ? $candidate->marketplace_signed_activation : [];
+        $revokedAfter = is_string($activation['revoked_after'] ?? null) ? $activation['revoked_after'] : null;
+        if (! $this->activation->verify($receipt, $name, $revokedAfter)) {
+            return false;
+        }
+
+        $activation['installed_receipt_v2'] = $receipt;
+        unset($activation['revoked_after']);
+        $candidate->forceFill([
+            'marketplace_signed_activation' => $activation,
+            'marketplace_runtime_status' => 'active',
+            'marketplace_runtime_allowed' => true,
+            'marketplace_runtime_reason' => null,
+            'marketplace_activation_checked_at' => now(),
+        ])->save();
+
+        return true;
     }
 }

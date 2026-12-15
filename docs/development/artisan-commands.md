@@ -39,6 +39,8 @@ php artisan capell:install \
 | `--force`        | Delete all tables and data, then install, without asking; refused in production         |
 | `--plan`         | Print the install plan and exit without changing anything                               |
 
+A licensed package installs only with a receipt the Marketplace signed for this installation and domain. A new database has none stored yet, so set `CAPELL_MARKETPLACE_RECEIPTS` to the path of the receipt bundle the Marketplace wrote for this installation, for example `CAPELL_MARKETPLACE_RECEIPTS=/path/to/bundle.json php artisan capell:install`. `capell:extension-install` reads it too. Each receipt is checked when its package installs; receipts for packages you are not installing are ignored, and a bundle for another installation stops the install before anything changes.
+
 The install runs unattended with `--no-interaction` or when `APP_ENV` is `production`. Without `--force`, an unattended install on an application where Capell is already installed stops without changing anything.
 
 Steps that are not install options:
