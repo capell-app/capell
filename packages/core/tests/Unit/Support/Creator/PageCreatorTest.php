@@ -54,7 +54,7 @@ it('creates home and error pages with translations for the supplied languages', 
         ->and($errorPage->blueprint->name)->toBe('Page not found')
         ->and($errorPage->meta)->toBe(['robots' => ['noindex' => true]])
         ->and($errorPage->translations()->get()->pluck('content')->unique()->values()->all())->toBe([
-            '<p>The URL you have reached does not exist. Check the address for typos or a close match.</p><p>Return to the previous page, or <a href="/">go to the homepage</a>.</p>',
+            __('capell::generic.page_not_found_content'),
         ])
         ->and($errorPage->translations()->pluck('title', 'language_id')->all())->toBe([
             $english->id => 'Page not found',

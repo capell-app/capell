@@ -25,11 +25,11 @@ return [
         'preset' => 'What they can do',
         'see_what_they_can_do' => 'See what they can do',
         'sites' => 'Sites they can work on',
-        'sites_help' => 'Leave empty to let them do this on every site. Choose sites to limit them to those only, so they see pages on each one.',
+        'sites_help' => 'Leave empty to let them do this on every site, or choose sites to limit them to those only.',
         'sites_placeholder' => 'All sites',
     ],
     'validation' => [
-        'email_taken' => 'Someone already uses this email address. If they have not accepted their invitation yet, use "Send the invitation again" on their row in the list.',
+        'email_taken' => 'Someone already uses this email address. If they have not accepted their invitation yet, use "Send the invitation again" on their row.',
     ],
     'mail' => [
         'subject' => 'You have been invited to edit :site',

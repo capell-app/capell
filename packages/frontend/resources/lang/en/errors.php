@@ -6,8 +6,8 @@ return [
     'frontend_unavailable' => 'Frontend unavailable',
     'renderer_unavailable' => 'The :runtime frontend renderer is not available.',
     'theme_unavailable' => 'The selected theme is not available.',
-    'application_page_missing' => 'This area needs a published page of type ":type" for this site and language. Create and publish one in the admin, then reload.',
-    'application_page_cacheable' => 'The ":type" page type is set to be cached, so signed-in pages cannot render inside it. Set its cache time to Never in the admin.',
+    'application_page_missing' => 'This area needs a published page of type ":type" for this site and language. Publish one in the admin, then reload.',
+    'application_page_cacheable' => 'The ":type" page type is cached, so signed-in pages cannot render in it. Set its cache time to Never in the admin.',
 
     'default_headline' => 'Something went wrong',
     'default_description' => 'Try again later.',
@@ -29,7 +29,7 @@ return [
     'forbidden_title' => 'Forbidden',
     'forbidden_message' => 'Forbidden',
     'forbidden_headline' => 'You don’t have access to this page',
-    'forbidden_description' => 'You don’t have permission to view this page. If you think this is a mistake, please contact your administrator.',
+    'forbidden_description' => 'You don’t have permission to view this page. If this looks wrong, contact your administrator.',
 
     'not_found_title' => 'Not found',
     'not_found_message' => 'Not found',

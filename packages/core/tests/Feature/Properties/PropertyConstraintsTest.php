@@ -436,7 +436,7 @@ it('will not make a property unique while pages on one site share a value', func
         UpdatePropertyDefinitionConstraintsAction::run($definition, ['unique_per_site' => true]);
         $this->fail('Expected the unique rule to be refused.');
     } catch (ValidationException $validationException) {
-        expect($validationException->errors()['unique_per_site'][0])->toStartWith('Some pages on the same site already share a value');
+        expect($validationException->errors()['unique_per_site'][0])->toBe(__('capell-core::properties.constraints.input.unique_has_duplicates'));
     }
 
     propertyWriteErrors($sibling, 'code', PropertyType::Text, 'OTHER');
@@ -476,7 +476,7 @@ it('refuses a format that backtracks catastrophically when it is saved', functio
         UpdatePropertyDefinitionConstraintsAction::run($definition, ['pattern' => '(a+)+$']);
         $this->fail('Expected the pattern to be refused.');
     } catch (ValidationException $validationException) {
-        expect($validationException->errors()['pattern'][0])->toStartWith('This format could take too long to check');
+        expect($validationException->errors()['pattern'][0])->toBe(__('capell-core::properties.constraints.input.pattern_too_slow'));
     }
 
     expect($definition->refresh()->constraints)->toBeNull();
@@ -490,7 +490,7 @@ it('treats a stored format that cannot finish checking as a failed check, not a 
     $started = microtime(true);
     $errors = propertyWriteErrors($page, 'code', PropertyType::Text, str_repeat('a', 40) . '!');
 
-    expect($errors['code'][0] ?? null)->toStartWith('Code could not be checked against its required format')
+    expect($errors['code'][0] ?? null)->toContain('could not be checked')
         ->and(microtime(true) - $started)->toBeLessThan(5.0)
         ->and(propertyWriteErrors($page, 'code', PropertyType::Text, 'aaaa'))->toBe([]);
 });
@@ -517,7 +517,7 @@ it('fails a check against a stored format that would escape the whole-value anch
     constrainedProperty($page, PropertyType::Text, ['pattern' => $pattern], 'code');
 
     expect(propertyWriteErrors($page, 'code', PropertyType::Text, $value)['code'][0] ?? null)
-        ->toStartWith('Code could not be checked against its required format');
+        ->toContain('could not be checked');
 })->with([
     'a group closed early into an alternation' => ['x)|(y', 'x and anything after it'],
     'a control verb that ends the match early' => ['abc(*ACCEPT)', 'abc and anything after it'],

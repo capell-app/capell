@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 return [
     'authorisation' => [
-        'required' => ':package requires valid Marketplace authorisation. Connect your account and activate the package before installing or enabling it.',
+        'required' => ':package needs valid Marketplace authorisation. Connect your account and activate it before installing or enabling.',
     ],
     'receipt_import' => [
         'unreadable' => 'The receipt bundle at :path cannot be read. Check the path and file permissions, then run the import again.',
         'invalid' => 'This file is not a Marketplace receipt bundle. Download a new bundle for this installation from the Marketplace.',
         'wrong_instance' => 'This bundle was issued for a different installation. Check CAPELL_MARKETPLACE_INSTANCE_ID, or download the bundle issued for this installation.',
         'summary' => 'Imported :accepted receipts; :rejected were refused because they are not valid for this installation.',
-        'catalogue_rejected' => 'The commercial catalogue was refused because it is older than the one held or its signature does not verify. Package classifications are unchanged.',
+        'catalogue_rejected' => 'The commercial catalogue was refused: it is older than the current one or its signature does not verify. Package classifications are unchanged.',
     ],
     'install_plan' => [
         'bundle_members' => 'Installs the bundle members first: :members',
@@ -90,7 +90,7 @@ return [
             'next_action' => 'Obtain the package from a trusted source and try again.',
         ],
     ],
-    'migration_cleanup_blocked' => 'Uninstall is incomplete because these published migrations could not be removed: :paths. Correct their filesystem permissions, then retry: :command. Uninstall hooks, data deletion and package removal have not run.',
+    'migration_cleanup_blocked' => 'Uninstall is incomplete: these published migrations could not be removed: :paths. Fix their file permissions, then retry: :command. Uninstall hooks, data deletion and package removal have not run.',
     'auto_update_policies' => [
         'none' => 'Never update automatically',
         'patch' => 'Patch releases only',

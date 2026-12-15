@@ -28,7 +28,7 @@ return [
         'email_link' => [
             'label' => 'Email a sign-in link',
             'heading' => 'Email a sign-in link?',
-            'description' => 'We will email :email a link that signs them in without a password. It works once and expires in :minutes minutes. Sending it stops any earlier link working.',
+            'description' => 'We will email :email a link that signs them in without a password. It works once and expires in :minutes minutes. Any earlier link stops working.',
             'submit' => 'Email the link',
             'sent' => 'Sign-in link sent',
             'logged' => 'Emailed a sign-in link',
@@ -36,7 +36,7 @@ return [
         'copy_link' => [
             'label' => 'Copy a sign-in link',
             'heading' => 'Sign-in link',
-            'description' => 'Anyone with this link can sign in as :name, once, within :minutes minutes. Share it only with them. Creating it stops any earlier link working and is recorded in the activity log.',
+            'description' => 'Anyone with this link can sign in as :name, once, within :minutes minutes. Share it only with them. Creating it cancels any earlier link and is recorded in the activity log.',
             'field' => 'Link',
             'copied' => 'Link copied',
             'close' => 'Close',
@@ -59,10 +59,10 @@ return [
     'two_factor_reminder' => [
         'label' => 'Remind to turn on two-factor',
         'heading' => 'Remind them to turn on two-factor sign-in?',
-        'description' => 'We email each selected person who signs in without two-factor. People who already use it, people still to accept their invitation and anyone reminded in the last day are skipped.',
+        'description' => 'We email each selected person who signs in without two-factor. People already using it, with a pending invitation, or reminded in the last day are skipped.',
         'submit' => 'Send reminders',
         'sent' => '{0} No reminders sent|{1} Reminder sent to 1 person|[2,*] Reminders sent to :count people',
-        'skipped' => '{1} 1 person skipped: they already use two-factor, have not accepted their invitation, or were reminded today.|[2,*] :count people skipped: they already use two-factor, have not accepted their invitation, or were reminded today.',
+        'skipped' => '{1} 1 person skipped: already uses two-factor, has not accepted their invitation, or was reminded today.|[2,*] :count people skipped: already use two-factor, have not accepted their invitation, or were reminded today.',
         'mail' => [
             'subject' => 'Turn on two-factor sign-in for :site',
             'greeting' => 'Hello,',

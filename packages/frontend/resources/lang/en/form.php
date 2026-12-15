@@ -13,7 +13,7 @@ return [
     'generate_sitemap' => 'Auto-generate Sitemap',
     'generate_sitemap_helper' => 'Create sitemap.xml automatically.',
     'languages' => 'Languages',
-    'languages_info' => 'How the public site behaves for a visitor whose browser asks for a language other than the one they landed on.',
+    'languages_info' => 'What happens when a visitor’s browser asks for a language other than the one they landed on.',
     'minify_html' => 'Minify HTML',
     'minify_html_helper' => 'Remove extra spaces from page HTML to make it smaller.',
     'performance' => 'Performance',

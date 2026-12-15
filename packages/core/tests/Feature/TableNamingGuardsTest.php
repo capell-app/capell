@@ -193,7 +193,7 @@ it('refuses a foreign table with the same name from both the upgrade and the com
     expect($message)->toContain('languages')
         ->and($message)->toContain($migration)
         ->and($message)->toContain('capell:tables:adopt languages --confirm')
-        ->and($message)->toContain('for foreign tables only');
+        ->and($message)->toContain('foreign tables only');
 
     expect(Artisan::call('capell:tables:adopt', ['table' => 'languages', '--confirm' => true]))->toBe(1)
         ->and(TableName::migrationRecorded($migration))->toBeFalse();

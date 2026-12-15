@@ -36,7 +36,7 @@ return [
     // is the rendered per-status headline, and they must never disagree in
     // casing (see ErrorPageTranslationTest).
     'page_not_found' => 'Page not found',
-    'page_not_found_content' => '<p>The URL you have reached does not exist. Check the address for typos or a close match.</p><p>Return to the previous page, or <a href="/">go to the homepage</a>.</p>',
+    'page_not_found_content' => '<p>This page does not exist. Check the address for typos.</p><p>Go back, or <a href="/">go to the homepage</a>.</p>',
     'error_401_headline' => 'Sign in required',
     'error_401_description' => 'You need to be signed in to view this page. Please log in and try again.',
     'error_402_headline' => 'Payment required',

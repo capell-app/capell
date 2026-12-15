@@ -52,11 +52,11 @@ it('states the rolling window each period covers for analytics and published pag
     expect($windows->describeRolling($period))->toBe($rolling)
         ->and($windows->describePublishedRolling($period))->toBe($published);
 })->with([
-    'today' => ['today', 'Figures cover the last 24 hours up to now (UTC).', 'Published pages: the last 24 hours up to now (UTC).'],
-    'this week' => ['this_week', 'Figures cover the last 7 days up to now (UTC).', 'Published pages: the last 7 days up to now (UTC).'],
-    'this month' => ['this_month', 'Figures cover the last 30 days up to now (UTC).', 'Published pages: the last 30 days up to now (UTC).'],
-    'last 30 days' => ['last_30_days', 'Figures cover the last 30 days up to now (UTC).', 'Published pages: the last 30 days up to now (UTC).'],
-    'this year' => ['this_year', 'Figures cover the last 365 days up to now (UTC).', 'Published pages: the last 365 days up to now (UTC).'],
+    'today' => ['today', 'Figures cover the last 24 hours up to now (UTC).', 'Published pages: the last 24 hours (UTC).'],
+    'this week' => ['this_week', 'Figures cover the last 7 days up to now (UTC).', 'Published pages: the last 7 days (UTC).'],
+    'this month' => ['this_month', 'Figures cover the last 30 days up to now (UTC).', 'Published pages: the last 30 days (UTC).'],
+    'last 30 days' => ['last_30_days', 'Figures cover the last 30 days up to now (UTC).', 'Published pages: the last 30 days (UTC).'],
+    'this year' => ['this_year', 'Figures cover the last 365 days up to now (UTC).', 'Published pages: the last 365 days (UTC).'],
 ]);
 
 it('counts published pages over the same rolling window analytics reads', function (): void {
@@ -102,7 +102,7 @@ it('passes the dashboard site to a scoped provider and states the counts follow 
 
     Livewire::test(SiteStatsOverviewFilamentWidget::class, ['dashboardPeriod' => 'this_week', 'dashboardSiteId' => $first->getKey()])
         ->assertSee(__('capell-admin::dashboard.scope_applied_site', ['site' => 'First Site']))
-        ->assertSee('Published pages: the last 7 days up to now (UTC).')
+        ->assertSee(trans_choice('capell-admin::dashboard.window_published_rolling', 7, ['days' => 7]))
         ->assertDontSee(__('capell-admin::dashboard.scope_other_site', ['site' => 'First Site']));
 
     resetDashboardRequestCache();

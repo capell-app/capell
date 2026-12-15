@@ -26,7 +26,7 @@ return [
     'roll_forward_done' => 'The page was rolled forward.',
     // Reassurance shown under the modal heading: restoring never deletes, it
     // appends a new version, so the move is always itself reversible.
-    'restore_help_back' => "This saves version :version's content as a new version. Nothing is deleted: your current content stays in the history below, so you can return to it at any time.",
+    'restore_help_back' => "This saves version :version's content as a new version. Nothing is deleted: your current content stays in the history, so you can return to it any time.",
     'restore_help_forward' => "This re-applies version :version's content as a new version. Nothing is deleted, so you can move back again at any time.",
     'changed_by' => 'Changed by',
     'system_actor' => 'System',

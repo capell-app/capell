@@ -22,7 +22,7 @@ return [
         'action' => 'Run php artisan capell:security:scan and review the findings.',
         'node_collision' => 'Multiple hosts have registered security node :node; give each host a unique node ID.',
         'unknown_fleet' => 'The node membership for remediation run :run is unknown; review it before settling the change.',
-        'pending_nodes' => '{1} :count approved change is waiting for these nodes to apply it: :nodes. Check that the scheduler runs on every node.|[2,*] :count approved changes are waiting for these nodes to apply them: :nodes. Check that the scheduler runs on every node.',
+        'pending_nodes' => '{1} :count approved change is waiting on these nodes: :nodes. Check that the scheduler runs on every node.|[2,*] :count approved changes are waiting on these nodes: :nodes. Check that the scheduler runs on every node.',
     ],
     'remediation' => [
         'no_fix' => 'No automatic fix is registered for security weakness :id.',

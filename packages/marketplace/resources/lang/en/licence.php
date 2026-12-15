@@ -11,7 +11,7 @@ return [
         ],
         'over_limit' => [
             'heading' => 'Your licence has no free site',
-            'body' => 'All :limit sites on this licence are in use. Release a site you no longer use from your Capell account, or move to the unlimited licence.',
+            'body' => 'All :limit sites on this licence are in use. Release one from your Capell account, or move to the unlimited licence.',
         ],
         'expired' => [
             'heading' => 'Your licence has ended',

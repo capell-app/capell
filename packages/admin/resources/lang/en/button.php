@@ -40,7 +40,7 @@ return [
     'collapse' => 'Collapse',
     'convert_content_to_html' => 'Edit as HTML',
     'convert_content_to_html_confirm_heading' => 'Convert blocks back to HTML?',
-    'convert_content_to_html_confirm_body' => 'This will discard the block structure and metadata permanently. A snapshot will be saved for 14 days so you can restore the current blocks if needed.',
+    'convert_content_to_html_confirm_body' => 'This permanently discards the block structure and metadata. A snapshot is kept for 14 days so you can restore the current blocks.',
     'convert_content_to_html_confirm_submit' => 'Convert and discard blocks',
     'convert_to_content_blocks' => 'Edit with blocks',
     'create' => 'Create',

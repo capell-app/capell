@@ -23,5 +23,5 @@ return [
     'guidance_swap' => 'The server used up to :percent% of its swap this week. Swap is slow: add memory or lower the number of PHP workers.',
     'guidance_queue' => 'Up to :jobs jobs were waiting on the queue. Add a queue worker if jobs wait this long every day.',
     'guidance_room' => 'Load stayed below :ceiling of capacity this week, so there is room for more scheduled work.',
-    'remediation' => 'Each scheduled command starts its own PHP process and boots the whole application. Lower how often busy tasks run, or run them inside the scheduler process, then check the readings again in ten minutes.',
+    'remediation' => 'Each scheduled command starts its own PHP process and boots the whole application. Run busy tasks less often, or inside the scheduler process, then check the readings again in ten minutes.',
 ];
