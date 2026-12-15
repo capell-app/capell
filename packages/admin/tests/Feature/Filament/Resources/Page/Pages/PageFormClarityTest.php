@@ -96,7 +96,7 @@ it('explains publishing once, using the same name as the field label', function 
 
     $text = strip_tags(Livewire::test(CreatePage::class)->html());
 
-    expect(substr_count($text, 'Save as draft to keep this page unpublished'))->toBe(1)
+    expect(substr_count($text, 'Save as draft keeps the page unpublished'))->toBe(1)
         ->and($text)->not->toContain('Visible from')
         ->and($text)->not->toContain('use Schedule');
 });

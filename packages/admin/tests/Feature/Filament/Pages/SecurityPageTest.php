@@ -424,5 +424,5 @@ it('says what applying approved fixes will do before asking for confirmation', f
     securityUser(true);
 
     Livewire::test(SecurityPage::class)->mountAction('fixApproved')
-        ->assertMountedActionModalSee('Capell scans again, then applies only the fixes you have approved');
+        ->assertMountedActionModalSee(__('capell-admin::security.fix_approved_description'));
 });
