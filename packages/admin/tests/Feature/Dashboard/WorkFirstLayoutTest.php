@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardTopPagesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardTrafficChart;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\AttentionWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\WorkFirst\PageViewsWidget;
@@ -334,6 +335,25 @@ it('edits the dashboard in a Show tab and an Order tab that only lists what is t
 it('adds the group to a widget name that another widget already uses', function (): void {
     test()->actingAsAdmin();
     Site::factory()->createOne();
+    config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => ['label' => 'Recent changes']]);
+    CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
+
+    $dashboard = new CapellDashboard;
+    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+
+    expect($labels[DashboardRecentChangesTable::class])->toBe('Recent changes (Content)')
+        ->and($labels[WorkFirstMetadataFixtureWidget::class])->toBe('Recent changes (Extensions)')
+        ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
+
+    // The editor lists both under their longer names.
+    $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
+    expect($html)->toContain('Recent changes (Content)')
+        ->toContain('Recent changes (Extensions)');
+});
+
+it('adds the group to a widget name that matches the Page views widget', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
     config()->set('capell-admin.dashboard.work_first.widget_metadata', [WorkFirstMetadataFixtureWidget::class => ['label' => 'Page views']]);
     CapellAdmin::registerDashboardFilamentWidget(WorkFirstMetadataFixtureWidget::class, DashboardEnum::Main);
 
@@ -344,10 +364,38 @@ it('adds the group to a widget name that another widget already uses', function 
         ->and($labels[WorkFirstMetadataFixtureWidget::class])->toBe('Page views (Extensions)')
         ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
 
-    // The editor lists both under their longer names.
     $html = Livewire::test(CapellDashboard::class)->mountAction('editWorkFirstLayout')->getMountedActionModalHtml();
     expect($html)->toContain('Page views (Performance)')
         ->toContain('Page views (Extensions)');
+});
+
+it('gives every widget on the default dashboard a readable name without a numbered fallback', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+
+    $dashboard = new CapellDashboard;
+    $labels = new ReflectionMethod($dashboard, 'dashboardWidgetLabels')->invoke($dashboard);
+
+    expect($labels[DashboardTrafficChart::class] ?? null)->toBe('Page views over time')
+        ->and($labels[PageViewsWidget::class] ?? null)->toBe('Page views')
+        ->and(array_values($labels))->toBe(array_values(array_unique($labels)));
+
+    foreach ($labels as $label) {
+        expect($label)->not->toMatch('/\(\d+\)$/');
+    }
+});
+
+it('names the traffic and top pages widgets in Edit dashboard exactly as their cards are headed', function (): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+
+    $dashboard = new CapellDashboard;
+    $base = new ReflectionMethod($dashboard, 'dashboardWidgetBaseLabel');
+
+    expect($base->invoke($dashboard, DashboardTrafficChart::class))->toBe('Page views over time')
+        ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe('Top pages')
+        ->and($base->invoke($dashboard, DashboardTrafficChart::class))->toBe(DashboardTrafficChart::cardHeading())
+        ->and($base->invoke($dashboard, DashboardTopPagesTable::class))->toBe(DashboardTopPagesTable::cardHeading());
 });
 
 it('lists a widget that is not set up yet as disabled with its reason, so Check all skips it', function (): void {
