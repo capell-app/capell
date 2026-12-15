@@ -130,7 +130,7 @@ it('says the deferring of scheduled tasks is off by default', function (): void 
 
     Livewire::test(SiteHealthPage::class)
         ->assertSee(__('capell-admin::server-settings.deferrable_label'))
-        ->assertSee('Every scheduled task runs on its normal schedule');
+        ->assertSee(__('capell-admin::server-settings.deferrable_off'));
 });
 
 it('lists the deferrable tasks and the ones currently deferred', function (): void {

@@ -113,7 +113,7 @@ it('refuses a shell page whose type may be cached', function (): void {
     $response = $this->get('http://localhost/test-account');
 
     $response->assertStatus(503)
-        ->assertSee('set to be cached', false)
+        ->assertSee(e(__('capell-frontend::errors.application_page_cacheable', ['type' => 'account'])), false)
         ->assertDontSee('account-content', false);
     expect($response->headers->get('Cache-Control'))->toContain('no-store');
 });
@@ -122,7 +122,7 @@ it('shows the unavailable response when the area has no shell page', function ()
     $response = $this->get('http://localhost/test-account');
 
     $response->assertStatus(503)
-        ->assertSee('needs a published page of type', false)
+        ->assertSee(e(__('capell-frontend::errors.application_page_missing', ['type' => 'account'])), false)
         ->assertDontSee('account-content', false);
     expect($response->headers->get('Cache-Control'))->toContain('no-store');
 });
