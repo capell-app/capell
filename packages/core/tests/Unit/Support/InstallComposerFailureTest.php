@@ -7,7 +7,7 @@ use Capell\Core\Support\Composer\InstallComposerFailure;
 it('gives an actionable explanation without inventing an entitlement denial', function (string $diagnostic, string $expected): void {
     expect(InstallComposerFailure::explanation($diagnostic))->toContain($expected);
 })->with([
-    'credentials' => ['The URL required authentication (HTTP 401)', 'credentials'],
+    'credentials' => ['The URL required authentication (HTTP 401)', 'access the package repository'],
     'access denied has no purchase proof' => ['HTTP 403 Forbidden', 'does not mean a purchase is required'],
     'explicit licence denial' => ['The licence does not cover this extension', 'download licence was rejected'],
     'versions' => ['Your requirements could not be resolved to an installable set of packages', 'compatible set of package versions'],
