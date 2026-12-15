@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Marketplace;
 use Capell\Core\Data\Marketplace\MarketplaceReceiptBundleData;
 use InvalidArgumentException;
 use JsonException;
+use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
@@ -15,6 +16,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
  */
 final class ReadMarketplaceReceiptBundleAction
 {
+    use AsFake;
     use AsObject;
 
     /** @throws InvalidArgumentException with a message for the person running the command */
