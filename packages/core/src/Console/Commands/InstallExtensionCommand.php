@@ -8,6 +8,7 @@ use Capell\Core\Actions\Install\DescribePackageInstallPlanAction;
 use Capell\Core\Actions\InstallPackageAction;
 use Capell\Core\Actions\Permissions\SyncAdminPermissionsAfterExtensionInstallAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
+use Capell\Core\Console\Commands\Concerns\HoldsInstallReceipts;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Providers\CapellServiceProvider;
@@ -25,6 +26,7 @@ use Symfony\Component\Console\Command\Command as CommandAlias;
 class InstallExtensionCommand extends Command
 {
     use DescribesCommandOptions;
+    use HoldsInstallReceipts;
 
     /** @var string */
     protected $signature = 'capell:extension-install
@@ -38,6 +40,7 @@ class InstallExtensionCommand extends Command
         {--user= : Value forwarded to extensions that declare the user install param}
         {--assets=* : Values forwarded to extensions that declare the assets install param}
         {--param=* : Dynamic install param as name=value, --name=value, package:name=value, or package:--name=value. Repeatable}
+        {--receipts= : Marketplace receipt bundle for this installation, for licensed extensions not installed before}
     ';
 
     /** @var string */
@@ -52,6 +55,13 @@ class InstallExtensionCommand extends Command
             $dynamicParams = $this->dynamicParams();
         } catch (InvalidArgumentException $invalidArgumentException) {
             $this->error($invalidArgumentException->getMessage());
+
+            return CommandAlias::FAILURE;
+        }
+
+        $receiptsError = $this->option('dry-run') ? null : $this->holdInstallReceipts();
+        if ($receiptsError !== null) {
+            $this->error($receiptsError);
 
             return CommandAlias::FAILURE;
         }

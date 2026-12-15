@@ -25,6 +25,7 @@ use Capell\Core\Actions\Install\WriteInstallHandoffAction;
 use Capell\Core\Actions\Install\WriteTableConfigurationAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Console\Commands\Concerns\HasPackageSelection;
+use Capell\Core\Console\Commands\Concerns\HoldsInstallReceipts;
 use Capell\Core\Console\Commands\Concerns\PromptsWithOptionFallback;
 use Capell\Core\Contracts\AdminPanelUrlResolver;
 use Capell\Core\Contracts\InstallOrchestrationHost;
@@ -96,6 +97,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     use AskToStarRepoOnGitHub;
     use DescribesCommandOptions;
     use HasPackageSelection;
+    use HoldsInstallReceipts;
     use PromptsWithOptionFallback;
 
     private const string SIGN_IN_LINK_COMMAND = 'capell:user';
@@ -119,6 +121,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--demo : Add sample content: one site in the application language}
         {--force : Delete all tables and data, then install, without asking. Refused when APP_ENV is production}
         {--plan : Print the install plan and exit without changing anything}
+        {--receipts= : Marketplace receipt bundle for this installation, so licensed packages install on a new database}
     ';
 
     /** @var string */
@@ -1204,6 +1207,15 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->logInstallDebug('production install runs unattended', [
                 'interactive' => false,
             ]);
+        }
+
+        // Before any work, so a bundle for another installation stops the install with nothing changed.
+        $receiptsError = $this->option('plan') ? null : $this->holdInstallReceipts();
+        if ($receiptsError !== null) {
+            $this->failureExplained = true;
+            $this->error($receiptsError);
+
+            return CommandAlias::FAILURE;
         }
 
         $this->applyDefaultSiteTypeForEmailOnlyInstall();

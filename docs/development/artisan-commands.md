@@ -38,6 +38,9 @@ php artisan capell:install \
 | `--demo`         | Add sample content: one site in the application language                                |
 | `--force`        | Delete all tables and data, then install, without asking; refused in production         |
 | `--plan`         | Print the install plan and exit without changing anything                               |
+| `--receipts=`    | Marketplace receipt bundle for this installation, so licensed packages can install      |
+
+A licensed package installs only with a receipt the Marketplace signed for this installation and domain. On a new database there is nothing stored yet, so pass the bundle the Marketplace wrote for this installation with `--receipts=<path>`. Each receipt is checked when its package installs; receipts for packages you are not installing are ignored, and a bundle for another installation stops the install before anything changes.
 
 The install runs unattended with `--no-interaction` or when `APP_ENV` is `production`. Without `--force`, an unattended install on an application where Capell is already installed stops without changing anything.
 
@@ -199,6 +202,7 @@ php artisan capell:extension-install --all --dry-run
 | `--user=`             | Forward a user value to packages that declare a user param                       |
 | `--assets=*`          | Forward asset values to packages that declare asset params                       |
 | `--param=*`           | Forward dynamic params as `name=value`, `--name=value`, or package-scoped values |
+| `--receipts=`         | Marketplace receipt bundle for this installation, for licensed extensions        |
 
 ### `capell:extension-uninstall`
 
