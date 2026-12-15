@@ -121,7 +121,6 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--demo : Add sample content: one site in the application language}
         {--force : Delete all tables and data, then install, without asking. Refused when APP_ENV is production}
         {--plan : Print the install plan and exit without changing anything}
-        {--receipts= : Marketplace receipt bundle for this installation, so licensed packages install on a new database}
     ';
 
     /** @var string */

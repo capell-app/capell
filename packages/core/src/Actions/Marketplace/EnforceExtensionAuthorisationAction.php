@@ -132,7 +132,7 @@ final class EnforceExtensionAuthorisationAction
     }
 
     /**
-     * A receipt handed to the install command (`--receipts`) authorises the package only once it verifies for this
+     * A receipt handed to the install command (CAPELL_MARKETPLACE_RECEIPTS) authorises the package only once it verifies for this
      * package, installation, domain and runtime window, exactly as a stored receipt must. It is then stored on the
      * extension record, so later processes run on it and the heartbeat renews it.
      */

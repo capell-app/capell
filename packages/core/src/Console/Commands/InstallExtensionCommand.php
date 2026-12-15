@@ -40,7 +40,6 @@ class InstallExtensionCommand extends Command
         {--user= : Value forwarded to extensions that declare the user install param}
         {--assets=* : Values forwarded to extensions that declare the assets install param}
         {--param=* : Dynamic install param as name=value, --name=value, package:name=value, or package:--name=value. Repeatable}
-        {--receipts= : Marketplace receipt bundle for this installation, for licensed extensions not installed before}
     ';
 
     /** @var string */

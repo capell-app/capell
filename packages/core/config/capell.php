@@ -12,6 +12,9 @@ return [
         // Explicit package names, honoured only in the local application environment.
         'local_development' => [],
         'marketplace_instance_id' => env('CAPELL_MARKETPLACE_INSTANCE_ID'),
+        // Path to a Marketplace receipt bundle for this installation, read by the install commands so licensed
+        // packages install on a new database. Each receipt is verified when its package is authorised.
+        'marketplace_receipts' => env('CAPELL_MARKETPLACE_RECEIPTS'),
         'verification' => [
             // Leniency applies to local install and enable paths only; Marketplace is always strict.
             'strict' => (bool) env('CAPELL_EXTENSION_VERIFICATION_STRICT', true),

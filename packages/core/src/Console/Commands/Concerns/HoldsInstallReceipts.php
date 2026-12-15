@@ -9,15 +9,18 @@ use Capell\Core\Support\Marketplace\InstallReceipts;
 use InvalidArgumentException;
 
 /**
- * Reads the `--receipts` bundle so licensed packages with no extension record yet (a fresh database, or a site that
- * cannot reach the Marketplace) can be installed. Each receipt is verified when its package is authorised.
+ * Reads the receipt bundle named by CAPELL_MARKETPLACE_RECEIPTS so licensed packages with no extension record yet (a
+ * fresh database, or a site that cannot reach the Marketplace) can be installed. It is an environment value rather
+ * than an install option because capell:install keeps to its nine options. Each receipt is verified when its
+ * package is authorised.
  */
 trait HoldsInstallReceipts
 {
     /** Returns an error message when the bundle cannot be used, otherwise null. */
     protected function holdInstallReceipts(): ?string
     {
-        $path = trim((string) $this->option('receipts'));
+        $path = config('capell.extensions.marketplace_receipts');
+        $path = is_string($path) ? trim((string) $path) : '';
         if ($path === '') {
             return null;
         }

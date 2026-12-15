@@ -3500,6 +3500,7 @@ it('holds the receipt bundle for the packages it installs, and refuses one for a
     $receipt = ['receipt_version' => 2, 'composer_name' => 'Vendor/Licensed', 'instance_id' => $instance];
     $bundle = tempnam(sys_get_temp_dir(), 'capell-receipts-');
     file_put_contents($bundle, json_encode(['bundle_version' => 1, 'instance_id' => $instance, 'installed_receipts' => [$receipt]], JSON_THROW_ON_ERROR));
+    config()->set('capell.extensions.marketplace_receipts', $bundle);
     $output = new BufferedOutput;
 
     $code = Artisan::call('capell:install', [
@@ -3507,7 +3508,6 @@ it('holds the receipt bundle for the packages it installs, and refuses one for a
         '--url' => 'https://example.test',
         '--force' => true,
         '--admin-email' => 'ci-build@example.test',
-        '--receipts' => $bundle,
         '--no-interaction' => true,
     ], $output);
 
