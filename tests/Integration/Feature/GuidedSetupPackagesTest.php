@@ -35,7 +35,6 @@ final class GuidedSetupPackagesTest extends AdminTestCase
 {
     /** @var array<string, string> */
     private const array PACKAGES = [
-        'capell-app/block-library' => 'Capell\\BlockLibrary\\Providers\\BlockLibraryServiceProvider',
         'capell-app/layout-builder' => 'Capell\\LayoutBuilder\\LayoutBuilderServiceProvider',
         'capell-app/navigation' => 'Capell\\Navigation\\Providers\\NavigationServiceProvider',
     ];
@@ -70,7 +69,7 @@ final class GuidedSetupPackagesTest extends AdminTestCase
     {
         return [
             ...parent::getPackageProviders($app),
-            ...($this->packagesPresent() ? [FrontendServiceProvider::class, PaginateRouteServiceProvider::class, ...$this->metadataProviders(), ...array_values($this->providers())] : []),
+            ...($this->packagesPresent() ? [FrontendServiceProvider::class, PaginateRouteServiceProvider::class, ...$this->metadataProviders(), ...array_values($this->providers()), ...$this->layoutBuilderProviders()] : []),
         ];
     }
 
@@ -206,6 +205,26 @@ final class GuidedSetupPackagesTest extends AdminTestCase
         }
 
         return array_values(array_unique($metadata));
+    }
+
+    /**
+     * Layout Builder ships further providers, such as the block library, in the same package.
+     *
+     * @return list<class-string<ServiceProvider>>
+     */
+    private function layoutBuilderProviders(): array
+    {
+        $manifest = $this->packageRoot(self::PACKAGES['capell-app/layout-builder'], 'capell-app/layout-builder') . '/composer.json';
+        $declared = data_get(json_decode((string) file_get_contents($manifest), true, flags: JSON_THROW_ON_ERROR), 'extra.laravel.providers', []);
+
+        $providers = [];
+        foreach (is_array($declared) ? $declared : [] as $class) {
+            if (is_string($class) && is_subclass_of($class, ServiceProvider::class) && ! in_array($class, self::PACKAGES, true)) {
+                $providers[] = $class;
+            }
+        }
+
+        return $providers;
     }
 
     private function packagesPresent(): bool
