@@ -34,6 +34,7 @@ checks=(
     'php scripts/check-package-dependencies.php'
     'php scripts/check-queue-contract.php'
     'php scripts/check-test-weak-assertions.php'
+    'php scripts/check-lang-spelling.php'
 )
 
 failed=()

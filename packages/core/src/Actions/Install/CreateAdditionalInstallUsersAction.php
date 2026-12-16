@@ -38,7 +38,7 @@ final class CreateAdditionalInstallUsersAction
 
         // The users table belongs to the host in an embedded install: Capell never adds accounts to it.
         if (InstallMode::isEmbedded()) {
-            $reporter->error(__('capell-core::install.embedded.starter_users_refused', ['count' => count($users)]));
+            $reporter->error(trans_choice('capell-core::install.embedded.starter_users_refused', count($users), ['count' => count($users)]));
 
             return;
         }
