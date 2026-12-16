@@ -321,6 +321,21 @@ When an account with that email address exists, the install uses it as it is: it
 
 Review the install's changes to the user model and Filament panel provider before committing them. Preserve host authentication, existing routes, policies, middleware, and frontend assets that Capell does not own.
 
+### Install into an existing Filament panel
+
+When the application already runs its own Filament panel, users and roles, install Capell into that panel instead:
+
+```bash
+php artisan capell:install --panel=backoffice --admin-email=you@example.com --plan
+php artisan capell:install --panel=backoffice --admin-email=you@example.com
+```
+
+`--panel` takes the panel ID, the provider class or the provider file in `app/Providers/Filament`. `--admin-email` must name an account that already exists: it gets Capell's Administrator role on every site, and the install never creates accounts.
+
+The install changes two of your files: it adds `->plugin(CapellAdminPlugin::make()->embedded())` and its import to that panel provider, and sets `CAPELL_PANEL_MODE=embedded` in `.env`. It leaves your User model, your roles and permission tables, your existing users' details and passwords, your theme and your `/` route alone. Capell's roles are kept in its own `capell_role_assignments` table, so your other accounts can reach your panel but not Capell's screens until they are given a Capell role.
+
+It installs Core and Admin only, so it cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions from Admin afterwards. It does not build frontend assets: run `php artisan capell:frontend-after-install --apply` when the application serves Capell pages. `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
+
 ## Manual package selection
 
 Use this path when a build pipeline must pin the package set before Artisan runs. Capell Core provides the shared CMS model. Admin handles editing, Frontend delivers the public site, and Marketplace manages extensions.
@@ -348,7 +363,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 
 ## Installer options
 
-`capell:install` takes nine options:
+`capell:install` takes ten options:
 
 | Option                  | Purpose                                                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
@@ -361,6 +376,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 | `--demo`                | Add sample content: one site in the application language                                  |
 | `--force`               | Delete all tables and data, then install, without asking; refused in production           |
 | `--plan`                | Print the resolved install plan without changing the application                          |
+| `--panel=id`            | Install into an existing Filament panel; needs `--admin-email` of an existing account     |
 
 Other steps that used to be install options are separate commands now:
 

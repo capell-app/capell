@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Models\Concerns;
 
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\PageRoleRestriction;
 use Capell\Core\Models\Site;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -57,7 +58,9 @@ trait HasPagePermissions
      */
     public function isAccessibleByUser(User $user, ?Site $site = null): bool
     {
-        if (! $this->isRoleRestricted()) {
+        // Page-type role restrictions are a standalone feature: an embedded install keeps the
+        // host's roles out of Capell, so no page type is restricted there.
+        if (InstallMode::isEmbedded() || ! $this->isRoleRestricted()) {
             return true;
         }
 

@@ -2984,14 +2984,14 @@ it('asks only for an email and generates the password even when this install add
         ->and($fake->capturedInput->demoContent)->toBeFalse();
 });
 
-it('lists only the nine install options in help, none of them marked advanced', function (): void {
+it('lists only the ten install options in help, none of them marked advanced', function (): void {
     $options = resolve(Kernel::class)->all()['capell:install']->getDefinition()->getOptions();
     $advanced = array_keys(array_filter(
         $options,
         static fn (InputOption $option): bool => str_starts_with($option->getDescription(), 'Advanced:'),
     ));
 
-    expect(array_keys($options))->toEqualCanonicalizing(['site-type', 'packages', 'theme', 'site-name', 'url', 'admin-email', 'demo', 'force', 'plan'])
+    expect(array_keys($options))->toEqualCanonicalizing(['site-type', 'packages', 'theme', 'site-name', 'url', 'admin-email', 'demo', 'force', 'plan', 'panel'])
         ->and($advanced)->toBe([]);
 });
 
@@ -3279,13 +3279,13 @@ it('rejects every removed install option', function (string $option): void {
     '--clear-cache', '--generate-sitemap', '--install-welcome-route', '--developer-tooling', '--no-boost-install',
 ]);
 
-it('lists only the nine install options in its help', function (): void {
+it('lists only the ten install options in its help', function (): void {
     $command = Artisan::all()['capell:install'];
     $options = array_keys($command->getDefinition()->getOptions());
     $symfony = array_keys($command->getApplication()?->getDefinition()->getOptions() ?? []);
 
     expect(array_values(array_diff($options, $symfony)))->toEqualCanonicalizing([
-        'site-type', 'packages', 'theme', 'site-name', 'url', 'admin-email', 'demo', 'force', 'plan',
+        'site-type', 'packages', 'theme', 'site-name', 'url', 'admin-email', 'demo', 'force', 'plan', 'panel',
     ]);
 });
 

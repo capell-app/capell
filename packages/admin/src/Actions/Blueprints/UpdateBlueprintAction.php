@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Blueprints;
 
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -25,7 +26,7 @@ final class UpdateBlueprintAction
 
         $blueprint->update($data);
 
-        if (auth()->user()?->can('manageRestrictions', Page::class) === true && is_array($roleRestrictions)) {
+        if (! InstallMode::isEmbedded() && auth()->user()?->can('manageRestrictions', Page::class) === true && is_array($roleRestrictions)) {
             $blueprint->syncRoleRestrictions(
                 array_values(array_map(intval(...), $roleRestrictions)),
             );

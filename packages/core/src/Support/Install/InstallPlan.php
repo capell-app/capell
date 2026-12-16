@@ -7,6 +7,7 @@ namespace Capell\Core\Support\Install;
 use Capell\Core\Data\Install\InstallStepData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\TrustedCorePackages;
 use Illuminate\Support\Collection;
@@ -191,6 +192,9 @@ final class InstallPlan
         $selectedPackageNames = self::selectedPackages($inputData)->keys()->all();
         $shouldInstallFilamentPanel = self::shouldInstallFilamentPanel([...$selectedPackageNames, ...$inputData->extraPackages]);
         $hasSelectedPackages = self::hasSelectedPackages($inputData);
+        // An embedded install goes into the host's own panel: it never scaffolds a panel, and package
+        // post-install steps (package.json, Vite and Tailwind files) are left to the host.
+        $embedded = InstallMode::isEmbedded();
 
         $steps = collect();
 
@@ -218,7 +222,7 @@ final class InstallPlan
         $steps->push(new InstallStepData(self::STEP_RUN_MIGRATIONS_MID, 'Run Capell settings migrations'));
 
         // The browser user model may resolve the default Filament panel during boot.
-        if ($shouldInstallFilamentPanel) {
+        if ($shouldInstallFilamentPanel && ! $embedded) {
             $steps->push(new InstallStepData(self::STEP_INSTALL_FILAMENT_PANEL, 'Install Filament panel'));
         }
 
@@ -274,7 +278,7 @@ final class InstallPlan
             }
 
             $selectedPackages
-                ->reject(fn (PackageData $package): bool => in_array($package->name, $inputData->extraPackages, true))
+                ->reject(fn (PackageData $package): bool => $embedded || in_array($package->name, $inputData->extraPackages, true))
                 ->filter(fn (PackageData $package): bool => PackageLifecycleSteps::hasAfterInstall($package))
                 ->each(function (PackageData $package) use ($steps): void {
                     $steps->push(new InstallStepData(
@@ -308,11 +312,13 @@ final class InstallPlan
                 ));
             }
 
-            $steps->push(new InstallStepData(
-                self::packageAfterInstallStepKey($packageName),
-                'Post-install ' . $packageName,
-                requiresResolvedUser: true,
-            ));
+            if (! $embedded) {
+                $steps->push(new InstallStepData(
+                    self::packageAfterInstallStepKey($packageName),
+                    'Post-install ' . $packageName,
+                    requiresResolvedUser: true,
+                ));
+            }
         }
 
         if (self::shouldIntegrateAdminPanel($inputData)) {

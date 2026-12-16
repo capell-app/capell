@@ -7,6 +7,8 @@ namespace Capell\Admin\Actions\Reports;
 use Capell\Admin\Data\Reports\ReportDefinitionData;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Settings\AdminSettings;
+use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Enums\Permissions\RoleTemplate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Spatie\Permission\Models\Role;
@@ -26,9 +28,13 @@ final class BuildReportVisibilityFormStateAction
      */
     public static function roles(): array
     {
-        return array_values(Role::query()
-            ->orderBy('name')
-            ->pluck('name')
+        // An embedded install's roles are Capell's three templates, which UserAccess answers with;
+        // the host's Spatie roles are not Capell's to list.
+        $roleNames = InstallMode::isEmbedded()
+            ? collect(RoleTemplate::cases())->map(fn (RoleTemplate $template): string => $template->value)->sort()
+            : Role::query()->orderBy('name')->pluck('name');
+
+        return array_values($roleNames
             ->filter(fn (mixed $roleName): bool => is_string($roleName) && $roleName !== '')
             ->map(fn (string $roleName): array => [
                 'name' => $roleName,

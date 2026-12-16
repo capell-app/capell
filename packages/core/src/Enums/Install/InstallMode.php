@@ -27,6 +27,18 @@ enum InstallMode: string
     ];
 
     /**
+     * Migrations that tie a Capell table to the host's roles, add a foreign key to the host's users table,
+     * rebuild it or rewrite its rows. 2026_12_16_000010_add_embedded_install_tables_and_user_columns creates
+     * the same table and columns for an embedded install without those changes.
+     */
+    public const array HOST_TABLE_MIGRATIONS = [
+        '2026_05_10_190832_20_create_page_role_restrictions_table',
+        '2026_05_10_190832_22_add_preferred_admin_language_to_users_table',
+        '2026_10_29_000002_repair_ancillary_user_columns',
+        '2026_12_02_000010_add_first_sign_in_columns_to_users_table',
+    ];
+
+    /**
      * A mistyped mode must not quietly fall back to standalone: that would run
      * the migrations and syncs that change the host's permission tables.
      */
@@ -54,8 +66,8 @@ enum InstallMode: string
     }
 
     /**
-     * Leaves out the migrations that change Spatie's permission tables when the
-     * install is embedded: those tables belong to the host there.
+     * Leaves out the migrations that change Spatie's permission tables or rebuild
+     * the users table when the install is embedded: those tables belong to the host there.
      *
      * @param  array<int, string>  $migrations
      * @return list<string>
@@ -66,6 +78,6 @@ enum InstallMode: string
             return array_values($migrations);
         }
 
-        return array_values(array_diff($migrations, self::HOST_PERMISSION_MIGRATIONS));
+        return array_values(array_diff($migrations, self::HOST_PERMISSION_MIGRATIONS, self::HOST_TABLE_MIGRATIONS));
     }
 }

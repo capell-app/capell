@@ -155,7 +155,8 @@ class SitesTable implements TableConfigurator
                     ->authorizeIndividualRecords('restore')
                     ->missingBulkProcessingFailureNotificationMessage(__('capell-admin::message.restore_cascade_failed_selection'))
                     ->using(static::restoreBulk(...)),
-                ForceDeleteBulkAction::make(),
+                ForceDeleteBulkAction::make()
+                    ->authorizeIndividualRecords('forceDelete'),
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_sites'));
     }
