@@ -7,8 +7,7 @@
   safe version. Verify native watch rebuilds and the owning asset builds after
   changing these locks; a root audit alone misses package assets.
 - This primary checkout stays on latest `main`, clean, when not actively in use
-  (canonical version and the incident behind it: capell-app's `AGENTS.md`, "Standing
-  hygiene: primary checkouts stay on main; pin worktree bases"). Return it to `main`
+  (the App repository's `.agents/docs/07-*` holds the full version). Return it to `main`
   the moment any branch work here lands or pauses — a stale branch left checked out
   gets silently inherited by the next worktree provisioned from it.
 - The supported runtime is PHP 8.4. Do not interpret failures from a different host
