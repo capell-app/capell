@@ -98,11 +98,12 @@ contains 'the masked failure is marked' "$scratch/masked.md" '| Masked step | fa
     # shellcheck source=/dev/null
     source "$script"
     parse_args --core-path "$root" --preset marketing --publish
+    php() { echo '  --site-type[=SITE-TYPE]'; }
     printf 'preset=[%s]\n' "$(install_profile_args)"
 ) >>"$scratch/profile.out" 2>&1
 contains 'default install passes no profile' "$scratch/profile.out" 'default=[]'
 contains '--minimal passes Admin, Frontend and Foundation to capell:install' "$scratch/profile.out" 'minimal=[--packages=capell-app/admin,capell-app/frontend --theme=foundation]'
-contains '--preset is passed to capell:install and --publish is not' "$scratch/profile.out" 'preset=[--preset=marketing]'
+contains '--preset is passed to capell:install and --publish is not' "$scratch/profile.out" 'preset=[--site-type=marketing]'
 
 (
     # shellcheck source=/dev/null

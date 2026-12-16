@@ -257,7 +257,10 @@ step_install() {
 install_profile_args() {
     local args=()
     ((MINIMAL == 1)) && args+=(--packages=capell-app/admin,capell-app/frontend --theme=foundation)
-    [[ -z "$PRESET" ]] || args+=("--preset=$PRESET")
+    [[ -z "$PRESET" ]] || {
+        # A released Core from before the rename still takes --preset.
+        if php artisan capell:install --help 2>/dev/null | grep -q -- '--site-type'; then args+=("--site-type=$PRESET"); else args+=("--preset=$PRESET"); fi
+    }
     printf '%s' "${args[*]-}"
     return 0
 }

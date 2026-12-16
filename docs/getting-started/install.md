@@ -137,7 +137,9 @@ The default interactive flow asks three questions:
 
 The site's address is read from `APP_URL`, or, in the `local` environment only,
 `http://localhost:8000` when `APP_URL` is empty; it is asked only when it is not usable.
-Last, **Install Capell with these settings?** Nothing is installed until you confirm.
+The install starts as soon as the third question is answered, and prints what it is installing.
+Over a site that already holds data it asks first. When the site is addressed on `localhost` and
+nothing is serving it yet, the install ends with the `php artisan serve` command to run.
 
 Sample content is added only when you pass `--demo`.
 
@@ -158,7 +160,7 @@ Admin, Frontend and the Foundation theme only. Pass `--packages=all` to install 
 catalogue-visible Capell package. Pass `--site-name=...` to answer the site name without a prompt. Interactive installs ask
 for it, defaulting to `APP_NAME`.
 
-To skip the "What are you building?" question, pass `--preset=<name>`. A preset is
+To skip the "What are you building?" question, pass `--site-type=<name>`. A preset is
 one of the five site types the installer offers: `marketing` (Brochure), `blog`, `product`
 (Product or app site), `docs` (Help centre) or `agency` (Agency, multi-site). The list is fixed
 in Capell; it cannot be changed in configuration. It installs that site type's
@@ -171,7 +173,7 @@ ready. To build a site from a site spec file, install first, then import the spe
 `--site=<id> --publish` to apply it to an existing site and publish its pages:
 
 ```bash
-php artisan capell:install --preset=marketing
+php artisan capell:install --site-type=marketing
 php artisan capell:site-spec-import site-spec.json --overwrite-shared
 ```
 
@@ -198,9 +200,10 @@ licence coverage for the chosen hostname. An unverified connection can fall back
 the Composer access check; a confirmed denial offers retry or deselection. Purchase
 links are shown for reference, without starting a purchase.
 
-The final review separates selected packages from already downloaded dependencies,
+The review separates selected packages from already downloaded dependencies,
 counts requested downloads, and lists database, administrator and application changes.
-**Install Capell with these settings?** defaults to **Yes**; choosing **No** exits
+The default flow prints it and carries on. With `--packages`, `--demo` or `--force`, it ends
+with **Install Capell with these settings?**, which defaults to **Yes**; choosing **No** exits
 without applying the installation. Composer checks downloads before application
 preparation or database changes, with its diagnostic output retained below actionable
 access, licence, compatibility or connectivity guidance. For a local Core path
@@ -349,7 +352,7 @@ This is a Core/Admin installation, not a headless CMS product and not a public c
 
 | Option                  | Purpose                                                                                   |
 | ----------------------- | ----------------------------------------------------------------------------------------- |
-| `--preset=name`         | Install a site type's packages and theme; add `--demo` for its sample content             |
+| `--site-type=name`         | Install a site type's packages and theme; add `--demo` for its sample content             |
 | `--packages=...`        | Select Capell package names explicitly, or `all` for every catalogue-visible package      |
 | `--theme=key`           | Theme to activate (`default`, or `none` to install without a theme)                       |
 | `--site-name=name`      | Name the first site without a prompt (defaults to `APP_NAME`)                             |

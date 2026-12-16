@@ -248,7 +248,7 @@ function documentationArtisanCommandsFixture(string $markdown): string
     file_put_contents($root . '/command-registry.json', json_encode([
         'commands' => [
             documentationArtisanCommandDefinition('capell:install', [
-                'preset',
+                'site-type',
                 'packages',
                 'theme',
                 'site-name',

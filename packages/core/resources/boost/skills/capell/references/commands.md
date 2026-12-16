@@ -155,7 +155,7 @@ php artisan capell:install --force --demo \
 php artisan capell:user admin@example.com
 ```
 
-`capell:install` takes nine options: `--preset`, `--packages`, `--theme`, `--site-name`,
+`capell:install` takes nine options: `--site-type`, `--packages`, `--theme`, `--site-name`,
 `--url`, `--admin-email`, `--demo`, `--force` and `--plan`.
 
 | Prompt / decision          | Option to supply                                                                  |

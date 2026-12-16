@@ -7,7 +7,7 @@ namespace Capell\Core\Data\Install;
 use Spatie\LaravelData\Data;
 
 /**
- * A named starting point for `capell:install --preset`: the package set, theme and sample-content
+ * A named starting point for `capell:install --site-type`: the package set, theme and sample-content
  * preference of one install suite, resolved without asking anything.
  */
 final class InstallPresetData extends Data

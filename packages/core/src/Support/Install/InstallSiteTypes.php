@@ -8,7 +8,7 @@ namespace Capell\Core\Support\Install;
  * The fixed list of site types `capell:install` offers as its bundle step, and the bundles the
  * Extensions screen shows before single packages.
  *
- * Each site type key is also the `--preset` value. `packages` always install; `recommended`
+ * Each site type key is also the `--site-type` value. `packages` always install; `recommended`
  * entries are pre-ticked and `optional` entries are offered unticked, each with a one-line reason
  * (package => reason). Downloads the catalogue does not mark free are never pre-ticked. Each site
  * type names the free theme it starts from (Foundation, or Blog for a blog); --theme overrides it.
@@ -34,7 +34,7 @@ final readonly class InstallSiteTypes
     ) {}
 
     /**
-     * Site types offered at install, keyed by their `--preset` value, in display order.
+     * Site types offered at install, keyed by their `--site-type` value, in display order.
      *
      * @return array<string, array<string, mixed>>
      */

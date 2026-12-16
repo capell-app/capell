@@ -20,7 +20,7 @@ final class BuildInstallResumeCommandAction
      * and added here. Destructive (--force) and preview-only (--plan) options are deliberately absent.
      */
     private const array VALUE_OPTIONS = [
-        '--site-name', '--url', '--preset', '--packages', '--theme', '--admin-email',
+        '--site-name', '--url', '--site-type', '--packages', '--theme', '--admin-email',
     ];
 
     private const array FLAG_OPTIONS = [

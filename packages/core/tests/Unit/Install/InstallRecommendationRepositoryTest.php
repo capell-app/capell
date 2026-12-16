@@ -291,6 +291,16 @@ it('pre-ticks the free Site Discovery package in every suite that publishes a si
         ->and($suite?->preselectedRecommended())->toBe(['capell-app/site-discovery']);
 })->with(['marketing', 'blog', 'product', 'docs', 'agency']);
 
+it('pre-ticks the free page cache in every site type', function (): void {
+    $siteTypes = (new InstallSiteTypes)->siteTypes();
+
+    expect($siteTypes)->toHaveCount(5);
+    foreach ($siteTypes as $siteType) {
+        expect($siteType['recommended'] ?? [])->toHaveKey('capell-app/html-cache')
+            ->and($siteType['optional'] ?? [])->not->toHaveKey('capell-app/html-cache');
+    }
+});
+
 it('reports recommended packages that are neither installed nor downloadable', function (): void {
     useInstallSiteTypes([
         'site' => [

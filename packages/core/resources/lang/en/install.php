@@ -119,8 +119,8 @@ return [
     ],
     'preset' => [
         'unknown' => 'Unknown install preset ":preset".',
-        'valid' => 'Choose one of: :presets. Run capell:install without --preset to be asked instead.',
-        'none_available' => 'No site types are available. Run capell:install without --preset to be asked instead.',
+        'valid' => 'Choose one of: :presets. Run capell:install without --site-type to be asked instead.',
+        'none_available' => 'No site types are available. Run capell:install without --site-type to be asked instead.',
     ],
     'admin_email' => [
         'needs_admin' => 'A new administrator signs in with a one-time link from Capell Admin. Add capell-app/admin to --packages, or pass --admin-email for an existing account.',
@@ -227,6 +227,7 @@ return [
         'production_credentials_refused' => 'Refusing the known demo administrator credentials in production. Remove the configured administrator password and pass --admin-email instead: install generates a password and ends with a sign-in link.',
     ],
     'handoff' => [
+        'serve' => 'Nothing is serving the site yet. Start it with: :command',
         'completed_title' => 'Installation complete',
         'incomplete_title' => 'Installation needs attention',
         'warnings_title' => 'Items to review',

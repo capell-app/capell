@@ -13,7 +13,7 @@ use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
 /**
- * Turns `--preset=<name>` into the package set the "What are you building?" question would have
+ * Turns `--site-type=<name>` into the package set the "What are you building?" question would have
  * produced: the suite's foundation plus its recommended extensions that are free or already
  * downloaded. Recommended extensions that may need a licence are left out, so an unattended
  * install never fails on a download the account cannot make.
