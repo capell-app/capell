@@ -46,8 +46,8 @@ class DiscoverOutboundMessageSourcesAction
     {
         $sources = [];
 
-        foreach ($this->roots($manifests ?? $this->manifestLoader->discover()) as [$package, $prefix, $directory]) {
-            foreach ($this->classesIn($prefix, $directory) as $class) {
+        foreach ($this->roots($manifests ?? $this->manifestLoader->discover()) as [$package, $prefix, $directory, $nested]) {
+            foreach ($this->classesIn($prefix, $directory, $nested) as $class) {
                 $source = $this->sourceFor($class, $package);
 
                 if ($source instanceof OutboundMessageSourceData) {
@@ -63,7 +63,7 @@ class DiscoverOutboundMessageSourcesAction
 
     /**
      * @param  array<string, CapellManifestData>  $manifests
-     * @return list<array{0: string, 1: string, 2: string}> package name, namespace prefix, directory
+     * @return list<array{0: string, 1: string, 2: string, 3: list<string>}> package name, namespace prefix, directory, directories of the package's other PSR-4 roots nested inside it
      */
     private function roots(array $manifests): array
     {
@@ -71,7 +71,7 @@ class DiscoverOutboundMessageSourcesAction
         $appPath = app_path();
 
         if (is_dir($appPath)) {
-            $roots[] = [ResolveOutboundMessageOwnerAction::APPLICATION, 'App\\', $appPath];
+            $roots[] = [ResolveOutboundMessageOwnerAction::APPLICATION, 'App\\', $appPath, []];
         }
 
         foreach ($manifests as $manifest) {
@@ -83,15 +83,25 @@ class DiscoverOutboundMessageSourcesAction
                 continue;
             }
 
-            foreach ($this->psr4($manifest->installPath) as $prefix => $directory) {
-                $roots[] = [$manifest->name, $prefix, $directory];
+            $psr4 = $this->psr4($manifest->installPath);
+
+            foreach ($psr4 as [$prefix, $directory]) {
+                $nested = [];
+
+                foreach ($psr4 as [, $other]) {
+                    if (str_starts_with($other, $directory . '/')) {
+                        $nested[] = $other;
+                    }
+                }
+
+                $roots[] = [$manifest->name, $prefix, $directory, $nested];
             }
         }
 
         return $roots;
     }
 
-    /** @return array<string, string> */
+    /** @return list<array{0: string, 1: string}> namespace prefix and directory */
     private function psr4(string $installPath): array
     {
         $composerPath = rtrim($installPath, '/') . '/composer.json';
@@ -113,7 +123,7 @@ class DiscoverOutboundMessageSourcesAction
                 $directory = rtrim($installPath, '/') . '/' . trim((string) $path, '/');
 
                 if (is_string($prefix) && is_dir($directory) && ! str_contains($prefix, 'Database\\')) {
-                    $roots[$prefix] = $directory;
+                    $roots[] = [$prefix, $directory];
                 }
             }
         }
@@ -121,13 +131,22 @@ class DiscoverOutboundMessageSourcesAction
         return $roots;
     }
 
-    /** @return list<string> */
-    private function classesIn(string $prefix, string $directory): array
+    /**
+     * @param  list<string>  $nested  Directories owned by a more specific PSR-4 root; their files are named by that root, not this one.
+     * @return list<string>
+     */
+    private function classesIn(string $prefix, string $directory, array $nested): array
     {
         $classes = [];
         $finder = Finder::create()->files()->name('*.php')->in($directory)->ignoreUnreadableDirs();
 
         foreach ($finder as $file) {
+            foreach ($nested as $nestedDirectory) {
+                if (str_starts_with($file->getPathname(), $nestedDirectory . '/')) {
+                    continue 2;
+                }
+            }
+
             $contents = $file->getContents();
 
             if (! str_contains($contents, 'Mailable') && ! str_contains($contents, 'Notification')) {
