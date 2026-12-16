@@ -15,7 +15,9 @@ use Capell\Core\Support\Packages\PackageRoleResolver;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\ThemeStudio\Discovery\LocalAppThemeDefinitionRepository;
+use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Symfony\Component\Console\Command\Command as CommandAlias;
 
@@ -38,7 +40,7 @@ final class MakeThemeCommand extends Command
         {--local : Scaffold a project-local theme provider without an installed-package runtime gate}
         {--scaffold-only : Create the files and print the setup commands instead of running them}';
 
-    protected $description = 'Create a theme and set it up: add it to this application, install it, make it the live theme of the default site and check it.';
+    protected $description = 'Create a theme. With only a name it writes one JSON preset for the Foundation theme; with --package, --path, --extends, --local or --scaffold-only it creates a theme package and sets it up.';
 
     public function handle(ScaffoldThemePackageAction $scaffoldThemePackage): int
     {
@@ -61,6 +63,10 @@ final class MakeThemeCommand extends Command
             $this->error('The theme argument must use lowercase letters, numbers, and hyphens.');
 
             return CommandAlias::FAILURE;
+        }
+
+        if (! $this->wantsPackage()) {
+            return $this->writePreset($themeKey);
         }
 
         $packageName = $this->resolvePackageName($themeKey);
@@ -145,6 +151,45 @@ final class MakeThemeCommand extends Command
         }
 
         return $this->setUpTheme($input);
+    }
+
+    private function wantsPackage(): bool
+    {
+        return $this->input->hasParameterOption(['--package', '--path', '--extends', '--local', '--scaffold-only'], true);
+    }
+
+    private function writePreset(string $themeKey): int
+    {
+        $path = resource_path('capell/presets/' . $themeKey . '.json');
+        $registry = resolve(ThemeRegistry::class);
+
+        if (file_exists($path) || ($registry->has('default') && $registry->definition('default')->preset($themeKey) !== null)) {
+            $this->error(sprintf('A preset called "%s" already exists. Choose another name.', $themeKey));
+
+            return CommandAlias::FAILURE;
+        }
+
+        File::ensureDirectoryExists(dirname($path));
+        File::put($path, json_encode([
+            'name' => $this->resolveDisplayName($themeKey),
+            'description' => '',
+            'values' => [
+                'primaryColor' => '#1c1917',
+                'accentColor' => '#44403c',
+                'surfaceColor' => '#fafaf9',
+                'foregroundColor' => '#1c1917',
+                'headingFont' => 'inter',
+                'bodyFont' => 'inter',
+                'radius' => 'md',
+            ],
+        ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . "\n");
+
+        $this->info(sprintf('Created Capell theme preset: %s', $themeKey));
+        $this->line($path);
+        $this->line('Edit the colours and fonts in that file, then choose it as a preset of the Foundation theme.');
+        $this->line('For a theme with its own templates, run this again with --package.');
+
+        return CommandAlias::SUCCESS;
     }
 
     /**
