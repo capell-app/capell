@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Settings\Schemas\ReportsSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
 use Capell\Core\Settings\CoreSettings;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
@@ -86,6 +87,10 @@ class SettingsPage extends AbstractAdminSettingsPage
 
         foreach ($registry->getFirstPartyGroups() as $group) {
             if ($group === 'core') {
+                continue;
+            }
+
+            if (self::isEditedElsewhere($group)) {
                 continue;
             }
 
@@ -301,6 +306,14 @@ class SettingsPage extends AbstractAdminSettingsPage
     }
 
     /**
+     * Layout Builder's visual editor has its own Theme panel. Without it, Settings is the only place to set the theme.
+     */
+    private static function isEditedElsewhere(string $group): bool
+    {
+        return $group === 'theme_studio' && CapellCore::isPackageAvailable('capell-app/layout-builder');
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      *
      * @throws ValidationException
@@ -458,6 +471,10 @@ class SettingsPage extends AbstractAdminSettingsPage
 
         foreach ($registry->getFirstPartyGroups() as $group) {
             if ($group === 'core') {
+                continue;
+            }
+
+            if (self::isEditedElsewhere($group)) {
                 continue;
             }
 
