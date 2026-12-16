@@ -14,9 +14,11 @@ use Capell\Core\Actions\CreateDefaultLanguagesAction;
 use Capell\Core\Actions\FirstRun\MarkFreshInstallSitesAction;
 use Capell\Core\Actions\FirstRun\PublishGuidedSetupSiteAction;
 use Capell\Core\Actions\FirstRun\ReconcileSitePublicationMilestonesAction;
+use Capell\Core\Actions\MergeSiteSpecThemeSettingsAction;
 use Capell\Core\Actions\PageSavedAction;
 use Capell\Core\Contracts\Publishing\AuthorizesPublicationTransition;
 use Capell\Core\Contracts\SiteSpec\SiteSpecApplier;
+use Capell\Core\Data\FirstRun\GuidedSetupInputData;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Enums\ContentStructure;
@@ -248,6 +250,32 @@ it('shows the finished card with Publish site as the only primary action', funct
         ->and($primary)->toBe([(string) __('capell-admin::setup.publish_site')])
         ->and($query($card . '//a[contains(@class, "fi-btn") and contains(@class, "fi-outlined") and contains(., "' . __('capell-admin::setup.open_home') . '")]')->length)->toBe(1)
         ->and($query($card . '//*[contains(@class, "fi-ac")]//a[contains(@class, "fi-link") and @target="_blank" and contains(., "' . __('capell-admin::setup.view_site') . '")]')->length)->toBe(1);
+});
+
+it('previews the chosen fonts and colour and stores the pairing where the public head reads it', function (): void {
+    $input = new GuidedSetupInputData(presetKey: 'service-business', siteName: 'Acme', typePairing: 'playfair+source-sans', lookPreset: 'bold');
+    $spec = CapellSiteSpecData::from(['site' => ['name' => 'Acme'], 'theme' => ['key' => 'default', 'typePairing' => $input->typePairing, 'preset' => $input->lookPreset], 'pages' => []]);
+    $theme = Theme::factory()->create(['meta' => []]);
+
+    $meta = MergeSiteSpecThemeSettingsAction::run($theme, $spec)->meta;
+
+    expect(data_get($meta, 'editor.tokens.headingFont'))->toBe('playfair')
+        ->and(data_get($meta, 'editor.tokens.bodyFont'))->toBe('source-sans')
+        ->and(data_get($meta, 'editor.preset.active'))->toBe('bold');
+
+    $page = new GuidedSetup;
+    $page->data = ['typePairing' => 'playfair+source-sans', 'primaryColour' => '#0f766e'];
+
+    expect($page->lookPreview()['headingFont'])->toContain('Playfair Display')
+        ->and($page->lookPreview()['bodyFont'])->toContain('Source Sans 3')
+        ->and($page->lookPreview()['colour'])->toBe('#0f766e');
+});
+
+it('leaves the theme fonts alone when the pairing is not a catalogue pair', function (): void {
+    $spec = CapellSiteSpecData::from(['site' => ['name' => 'Acme'], 'theme' => ['key' => 'default', 'typePairing' => 'comic+sans'], 'pages' => []]);
+    $theme = Theme::factory()->create(['meta' => []]);
+
+    expect(data_get(MergeSiteSpecThemeSettingsAction::run($theme, $spec)->meta, 'editor.tokens'))->toBeNull();
 });
 
 it('requires a site name before anything is created', function (): void {

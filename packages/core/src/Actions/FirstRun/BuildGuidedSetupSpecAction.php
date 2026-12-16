@@ -96,6 +96,14 @@ final class BuildGuidedSetupSpecAction
             $payload['theme']['colors'] = [...(array) ($payload['theme']['colors'] ?? []), 'primary' => $input->primaryColour];
         }
 
+        if (filled($input->typePairing)) {
+            $payload['theme']['typePairing'] = $input->typePairing;
+        }
+
+        if (filled($input->lookPreset)) {
+            $payload['theme']['preset'] = $input->lookPreset;
+        }
+
         // Write in the language the site was installed in, so the preset applies to any site language.
         $language = $site?->language;
 

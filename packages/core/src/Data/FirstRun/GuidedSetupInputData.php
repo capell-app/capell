@@ -24,5 +24,7 @@ final class GuidedSetupInputData extends Data
         public readonly array $pageSlugs = [],
         public readonly ?string $contactEmail = null,
         public readonly GuidedSetupTrack $track = GuidedSetupTrack::Business,
+        public readonly ?string $typePairing = null,
+        public readonly ?string $lookPreset = null,
     ) {}
 }
