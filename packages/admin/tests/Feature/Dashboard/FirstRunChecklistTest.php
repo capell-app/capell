@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Dashboard\ResolveFirstRunStateAction;
+use Capell\Admin\Contracts\Pages\PageEditorProvider;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
@@ -100,6 +101,62 @@ it('ticks tasks itself as they are done', function (): void {
         'publish' => false,
         'view' => false,
     ]);
+});
+
+function firstRunPageEditor(?string $url, bool $edited): void
+{
+    app()->instance('tests.page-editor', new readonly class($url, $edited) implements PageEditorProvider
+    {
+        public function __construct(private ?string $url, private bool $edited) {}
+
+        public function urlFor(Page $page): ?string
+        {
+            return $this->url;
+        }
+
+        public function editedByPerson(Page $page): bool
+        {
+            return $this->edited;
+        }
+    });
+    app()->tag(['tests.page-editor'], PageEditorProvider::TAG);
+}
+
+/** @return array<string, ?string> */
+function firstRunTaskUrls(): array
+{
+    $state = ResolveFirstRunStateAction::run(auth()->user());
+
+    return collect($state->tasks)->mapWithKeys(fn ($task): array => [$task->key => $task->url])->all();
+}
+
+it('opens the homepage task in a package page editor when one is offered, and keeps publishing on the form', function (): void {
+    $this->actingAsAdmin();
+    [, $home] = firstRunSite();
+    firstRunPageEditor('https://example.test/admin/pages/1/visual-editor', edited: false);
+
+    $urls = firstRunTaskUrls();
+
+    expect($urls['homepage'])->toBe('https://example.test/admin/pages/1/visual-editor')
+        ->and($urls['publish'])->toBe(EditPage::getUrl(['record' => $home]))
+        ->and(firstRunTaskStates()['homepage'])->toBeFalse();
+});
+
+it('ticks the homepage task once a person has saved in the package page editor', function (): void {
+    $this->actingAsAdmin();
+    firstRunSite();
+    firstRunPageEditor('https://example.test/admin/pages/1/visual-editor', edited: true);
+
+    expect(firstRunTaskStates()['homepage'])->toBeTrue();
+});
+
+it('keeps the form editor when the package page editor is not offered for the homepage', function (): void {
+    $this->actingAsAdmin();
+    [, $home] = firstRunSite();
+    firstRunPageEditor(null, edited: true);
+
+    expect(firstRunTaskUrls()['homepage'])->toBe(EditPage::getUrl(['record' => $home]))
+        ->and(firstRunTaskStates()['homepage'])->toBeFalse();
 });
 
 it('does not count an import or console save of the homepage as done', function (): void {

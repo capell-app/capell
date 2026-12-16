@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Pages;
 
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
@@ -829,7 +830,7 @@ class GuidedSetup extends FilamentPage
         $this->draftPageCount = count(ResolveGuidedSetupStateAction::untouchedSetupPages($site));
         $this->homeIsPlaceholder = ResolveGuidedSetupStateAction::placeholderHome($site) instanceof Page;
         $this->siteUrl = $this->publicUrl();
-        $this->homeUrl = $home instanceof Page ? GetEditPageResourceUrlAction::run($home) : null;
+        $this->homeUrl = $home instanceof Page ? ResolvePageEditorProviderAction::run($home)['url'] : null;
     }
 
     /** @return list<string> the chosen pages setup adds as new drafts; the home page already exists */
