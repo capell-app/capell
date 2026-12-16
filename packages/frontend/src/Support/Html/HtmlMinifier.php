@@ -30,7 +30,16 @@ final class HtmlMinifier implements HtmlMinifierContract
             return $html;
         }
 
-        return strtr(strtr($this->htmlMin()->minify($protectedAttributes[0]), $protectedAttributes[1]), $protectedBodies[1]);
+        return strtr(strtr($this->htmlMin()->minify($this->spaceAfterDocumentTagNames($protectedAttributes[0])), $protectedAttributes[1]), $protectedBodies[1]);
+    }
+
+    /**
+     * HtmlMin's parser recognises a document by the literal `<html ` and `<body `. An opening tag
+     * whose attributes start on a new line is read as a fragment, and its closing tag is dropped.
+     */
+    private function spaceAfterDocumentTagNames(string $html): string
+    {
+        return preg_replace('/<(html|body)\s+/i', '<$1 ', $html) ?? $html;
     }
 
     private function htmlMin(): HtmlMin
