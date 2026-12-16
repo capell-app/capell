@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Dashboard;
 
+use Capell\Admin\Actions\Pages\ResolvePageEditorProviderAction;
 use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Data\Dashboard\FirstRunStateData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskContextData;
@@ -93,9 +94,11 @@ final class ResolveFirstRunStateAction
             ? GetEditPageResourceUrlAction::run($home)
             : null;
 
+        $editor = $homeUrl === null ? ['url' => null, 'edited' => false] : ResolvePageEditorProviderAction::run($home);
+
         $builtIn = [
             $this->task('site', $site instanceof Site && ResolveGuidedSetupStateAction::isSetUp($site), $siteUrl),
-            $this->task('homepage', $this->editedByPerson($access, $home), $homeUrl),
+            $this->task('homepage', $editor['edited'] || $this->editedByPerson($access, $home), $editor['url']),
             $this->task('logo', $access->query(Media::class)
                 ->where('model_type', (new Site)->getMorphClass())
                 ->where('model_id', $siteId)
