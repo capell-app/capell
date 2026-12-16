@@ -362,3 +362,15 @@ it('ignores site types a host puts in config or in an override file', function (
 
     expect($keys)->toBe(['marketing', 'blog', 'product', 'docs', 'agency']);
 });
+
+it('installs the layout editor with every site type', function (): void {
+    $siteTypes = resolve(InstallSiteTypes::class)->siteTypes();
+    $bundles = require dirname(__DIR__, 3) . '/resources/install/site-types.php';
+
+    $offered = array_intersect_key($siteTypes, $bundles['site_types']);
+    expect($offered)->toHaveCount(5);
+
+    foreach ($offered as $siteType) {
+        expect($siteType['packages'])->toContain('capell-app/layout-builder');
+    }
+});

@@ -10,6 +10,9 @@ declare(strict_types=1);
  * names the free theme it starts from.
  */
 
+// Every site type edits its pages in the layout editor, so first run can open the homepage in it.
+$base = ['capell-app/admin', 'capell-app/frontend', 'capell-app/layout-builder'];
+
 $sitemap = ['capell-app/site-discovery' => 'Serve an XML sitemap so search engines find every published page.'];
 
 return [
@@ -18,7 +21,7 @@ return [
             'label' => 'Brochure',
             'description' => 'A business or organisation site with the admin and public pages.',
             'suite_description' => 'Pages, forms, menus and SEO for a business or organisation.',
-            'packages' => ['capell-app/admin', 'capell-app/frontend'],
+            'packages' => [...$base],
             'recommended' => [
                 ...$sitemap,
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
@@ -38,7 +41,7 @@ return [
             'label' => 'Blog',
             'description' => 'A site for articles, with the admin and public pages.',
             'suite_description' => 'Articles with archives, tags and search.',
-            'packages' => ['capell-app/admin', 'capell-app/frontend'],
+            'packages' => [...$base],
             'recommended' => [
                 ...$sitemap,
                 'capell-app/blog' => 'Article publishing, archive pages and article widgets.',
@@ -58,7 +61,7 @@ return [
             'label' => 'Product or app site',
             'description' => 'A site for a product or app, with the admin and public pages.',
             'suite_description' => 'Features, pricing and changelog pages for a product or app.',
-            'packages' => ['capell-app/admin', 'capell-app/frontend'],
+            'packages' => [...$base],
             'recommended' => [
                 ...$sitemap,
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
@@ -77,7 +80,7 @@ return [
             'label' => 'Help centre',
             'description' => 'A help centre, with the admin and public pages.',
             'suite_description' => 'A knowledge base readers can search and browse.',
-            'packages' => ['capell-app/admin', 'capell-app/frontend'],
+            'packages' => [...$base],
             'recommended' => [
                 ...$sitemap,
                 'capell-app/knowledge-base' => 'Collections of articles grouped into a public help centre.',
@@ -95,10 +98,9 @@ return [
             'label' => 'Agency, multi-site',
             'description' => 'Client sites run from one admin, with the public pages.',
             'suite_description' => 'Several client sites from one admin, built from reusable widgets.',
-            'packages' => ['capell-app/admin', 'capell-app/frontend'],
+            'packages' => [...$base],
             'recommended' => [
                 ...$sitemap,
-                'capell-app/layout-builder' => 'Compose pages visually from reusable widgets and areas.',
                 'capell-app/media-library' => 'One consistent media field and a media-health dashboard.',
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
             ],
