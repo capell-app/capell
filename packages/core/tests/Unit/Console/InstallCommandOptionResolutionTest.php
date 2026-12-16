@@ -516,7 +516,7 @@ it('rejects site addresses that cannot be persisted as a site origin and path', 
         ->toThrow(InvalidArgumentException::class, 'absolute HTTP or HTTPS');
 })->with(['example.test/blog', 'ftp://example.test/blog', 'https://', 'https://example.test:99999', 'https://invalid host.test']);
 
-it('ends the default install with the single install confirmation and honours No', function (array $keys, bool $expected): void {
+it('honours the answer to the install confirmation where one is asked', function (array $keys, bool $expected): void {
     $command = installCommandForOptions([], true);
     new ReflectionProperty(InstallCommand::class, 'basicInstall')->setValue($command, true);
     $fallback = new ReflectionProperty(Prompt::class, 'shouldFallback');

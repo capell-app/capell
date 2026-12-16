@@ -17,6 +17,7 @@ use Capell\Core\Actions\Install\OrchestrateInstallAction;
 use Capell\Core\Actions\Install\PrepareInstallApplicationAction;
 use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
 use Capell\Core\Actions\Install\ResolveInstallPresetAction;
+use Capell\Core\Actions\Install\ResolveServeCommandAction;
 use Capell\Core\Actions\Install\ResolveTableCollisionsAction;
 use Capell\Core\Actions\Install\RunArtisanCommandAction;
 use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
@@ -112,7 +113,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     /** @var string */
     protected $signature = 'capell:install
-        {--preset= : Site type to start from: its packages and theme (for example marketing, blog or docs). Add --demo for its sample content}
+        {--site-type= : Site type to start from: its packages and theme (for example marketing, blog or docs). Add --demo for its sample content}
         {--packages= : Comma-separated package names to install instead of a site type, or all for every catalogue-visible package}
         {--theme= : Theme key to activate when more than one theme is available}
         {--site-name= : Name of the site (defaults to APP_NAME)}
@@ -157,7 +158,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
     private ?string $presetKey = null;
 
-    /** The install suite the run started from, whether it was chosen at the prompt or named with --preset. */
+    /** The install suite the run started from, whether it was chosen at the prompt or named with --site-type. */
     private ?string $suiteKey = null;
 
     private bool $wizardBooted = false;
@@ -359,6 +360,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         }
 
         resolve(InstallCommandPresenter::class)->outputSummary($handoff, $wroteJson, $this->getOutput(), $this->issueSignInLink(), $this->signInLinkEmail);
+
+        $serveCommand = $handoff->status === 'completed' ? ResolveServeCommandAction::run($handoff->urls['public'] ?? null) : null;
+        if ($serveCommand !== null) {
+            $this->line((string) __('capell-core::install.handoff.serve', ['command' => $serveCommand]));
+        }
     }
 
     protected function shouldInstallAllPackages(): bool
@@ -737,7 +743,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->outputPlan($inputData, collapse: true);
         $this->outputFreshInstallWarning($inputData);
 
-        if (! $this->reviewInstallation()) {
+        if (! $this->basicInstall && ! $this->reviewInstallation()) {
             foreach ($originalTableConfig as $key => $value) {
                 config()->set($key, $value);
             }
@@ -1413,7 +1419,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $alreadyDecided = filled($this->option('packages'))
             || $this->option('plan')
             || $this->shouldUseFreshDemoDefaults()
-            || filled($this->option('preset'))
+            || filled($this->option('site-type'))
             || $this->optionWasProvidedOnCommandLine('packages');
 
         if ($alreadyDecided || ! $this->input->isInteractive()) {
@@ -1434,7 +1440,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     }
 
     /**
-     * Turn a suite selection, whether answered at the prompt or named with --preset, into the
+     * Turn a suite selection, whether answered at the prompt or named with --site-type, into the
      * package and theme settings the rest of the flow reads. Unregistered,
      * non-core extensions cannot go through --packages, so they join the Composer downloads.
      */
@@ -1465,13 +1471,13 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     }
 
     /**
-     * --preset=<name> answers "What are you building?" without asking. It supplies the same
+     * --site-type=<name> answers "What are you building?" without asking. It supplies the same
      * packages and theme as that answer; --packages and --theme given on the command line still win.
      * Sample content is added only with --demo.
      */
     private function applyInstallPresetDefaults(): ?int
     {
-        $key = $this->option('preset');
+        $key = $this->option('site-type');
 
         if (! is_string($key) || trim($key) === '') {
             return null;
@@ -1509,14 +1515,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return;
         }
 
-        foreach (['preset', 'packages'] as $option) {
+        foreach (['site-type', 'packages'] as $option) {
             if ($this->option($option) || $this->optionWasProvidedOnCommandLine($option)) {
                 return;
             }
         }
 
         if (resolve(InstallRecommendationRepository::class)->find(InstallSuitePrompter::DEFAULT_SUITE_KEY) !== null) {
-            $this->input->setOption('preset', InstallSuitePrompter::DEFAULT_SUITE_KEY);
+            $this->input->setOption('site-type', InstallSuitePrompter::DEFAULT_SUITE_KEY);
         }
     }
 

@@ -34,10 +34,10 @@ it('replays the original install options so every earlier choice carries over', 
 
 it('replays the preset choice so a stopped preset install resumes the same way', function (): void {
     $command = BuildInstallResumeCommandAction::run(resumeInput(), [
-        'preset' => 'marketing', 'site-name' => 'My Site', 'no-interaction' => true,
+        'site-type' => 'marketing', 'site-name' => 'My Site', 'no-interaction' => true,
     ]);
 
-    expect($command)->toBe("php artisan capell:install '--no-interaction' '--site-name=My Site' '--preset=marketing'");
+    expect($command)->toBe("php artisan capell:install '--no-interaction' '--site-name=My Site' '--site-type=marketing'");
 });
 
 it('replays only allowlisted options and never a secret of any kind', function (): void {

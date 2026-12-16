@@ -103,7 +103,7 @@ function presetScenarioOptions(User $author): array
         '--no-interaction' => true,
         '--url' => 'https://hartley.example.test',
         '--site-name' => 'Hartley Dental',
-        '--preset' => 'site',
+        '--site-type' => 'site',
         '--packages' => 'capell-app/core',
         '--admin-email' => $author->email,
     ];
@@ -127,7 +127,7 @@ it('does not mention a preset in the summary when none was chosen', function ():
     $author = User::factory()->createOne();
     bindPresetScenarioExecutor($author);
     $options = presetScenarioOptions($author);
-    unset($options['--preset']);
+    unset($options['--site-type']);
 
     [$exit, $output] = runPresetScenario($options);
 
@@ -144,7 +144,7 @@ it('prints a resume command that replays the preset when the install stops', fun
 
     expect($exit)->not->toBe(0)
         ->and(InstallRunState::stoppedStep()?->key)->toBe(InstallPlan::STEP_CLEAR_CACHES)
-        ->and($output)->toContain("'--preset=site'");
+        ->and($output)->toContain("'--site-type=site'");
 });
 
 it('names a preselected package the public channel cannot supply instead of skipping it silently', function (): void {

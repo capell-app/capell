@@ -12,7 +12,7 @@ Runs the main install workflow: it installs the selected packages, sets up the d
 php artisan capell:install
 php artisan capell:install --demo --url=https://example.test --admin-email=admin@example.com
 php artisan capell:install --packages=capell-app/blog,capell-app/navigation
-php artisan capell:install --preset=blog --admin-email=you@example.com --no-interaction
+php artisan capell:install --site-type=blog --admin-email=you@example.com --no-interaction
 ```
 
 For a non-interactive local or CI install of every Composer-installed Capell package:
@@ -29,7 +29,7 @@ php artisan capell:install \
 
 | Option           | Use it for                                                                              |
 | ---------------- | --------------------------------------------------------------------------------------- |
-| `--preset=`      | Site type to start from: its packages and theme; add `--demo` for sample content        |
+| `--site-type=`      | Site type to start from: its packages and theme; add `--demo` for sample content        |
 | `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package      |
 | `--theme=`       | Theme key to activate, or `none`                                                        |
 | `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                               |

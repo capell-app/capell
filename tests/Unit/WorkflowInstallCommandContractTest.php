@@ -6,7 +6,7 @@ declare(strict_types=1);
 // removed option, or an unattended one with no administrator, would only fail at release time.
 
 const WORKFLOW_INSTALL_OPTIONS = [
-    'preset', 'packages', 'theme', 'site-name', 'url', 'admin-email', 'demo', 'force', 'plan',
+    'site-type', 'packages', 'theme', 'site-name', 'url', 'admin-email', 'demo', 'force', 'plan',
     'no-interaction', 'no-ansi', 'verbose', 'quiet',
 ];
 

@@ -13,7 +13,10 @@ declare(strict_types=1);
 // Every site type edits its pages in the layout editor, so first run can open the homepage in it.
 $base = ['capell-app/admin', 'capell-app/frontend', 'capell-app/layout-builder'];
 
-$sitemap = ['capell-app/site-discovery' => 'Serve an XML sitemap so search engines find every published page.'];
+$everySite = [
+    'capell-app/site-discovery' => 'Serve an XML sitemap so search engines find every published page.',
+    'capell-app/html-cache' => 'Serve visitors a stored copy of each public page, so the site loads fast.',
+];
 
 return [
     'site_types' => [
@@ -23,7 +26,7 @@ return [
             'suite_description' => 'Pages, forms, menus and SEO for a business or organisation.',
             'packages' => [...$base],
             'recommended' => [
-                ...$sitemap,
+                ...$everySite,
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
                 'capell-app/navigation' => 'A visual menu builder for every site and language.',
                 'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
@@ -31,7 +34,6 @@ return [
             'optional' => [
                 'capell-app/hero' => 'A responsive home hero with video or overlay backgrounds.',
                 'capell-app/newsletter' => 'Collect and segment subscribers with double opt-in.',
-                'capell-app/html-cache' => 'Full-page static HTML cache for faster delivery.',
             ],
             'theme' => 'default',
             'demo' => true,
@@ -43,7 +45,7 @@ return [
             'suite_description' => 'Articles with archives, tags and search.',
             'packages' => [...$base],
             'recommended' => [
-                ...$sitemap,
+                ...$everySite,
                 'capell-app/blog' => 'Article publishing, archive pages and article widgets.',
                 'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
                 'capell-app/search' => 'A themeable results page and header search field.',
@@ -63,7 +65,7 @@ return [
             'suite_description' => 'Features, pricing and changelog pages for a product or app.',
             'packages' => [...$base],
             'recommended' => [
-                ...$sitemap,
+                ...$everySite,
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
                 'capell-app/navigation' => 'A visual menu builder for every site and language.',
                 'capell-app/seo-suite' => 'SEO scoring, structured data and redirect management.',
@@ -82,7 +84,7 @@ return [
             'suite_description' => 'A knowledge base readers can search and browse.',
             'packages' => [...$base],
             'recommended' => [
-                ...$sitemap,
+                ...$everySite,
                 'capell-app/knowledge-base' => 'Collections of articles grouped into a public help centre.',
                 'capell-app/search' => 'A themeable results page and header search field.',
                 'capell-app/navigation' => 'A visual menu builder for every site and language.',
@@ -100,7 +102,7 @@ return [
             'suite_description' => 'Several client sites from one admin, built from reusable widgets.',
             'packages' => [...$base],
             'recommended' => [
-                ...$sitemap,
+                ...$everySite,
                 'capell-app/media-library' => 'One consistent media field and a media-health dashboard.',
                 'capell-app/form-builder' => 'Spam-filtered forms with a submissions inbox.',
             ],
