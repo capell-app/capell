@@ -3,13 +3,10 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\SettingsPage;
-use Capell\Core\Facades\CapellCore;
 
-it('lists Theme Studio in Settings only while the visual editor is not installed', function (bool $installed): void {
+it('lists Theme Studio in Settings only while no package edits it elsewhere', function (bool $edited): void {
     // Bug caught: two places to set the same colours, or none on a site without Layout Builder.
-    CapellCore::partialMock()
-        ->shouldReceive('isPackageAvailable')
-        ->andReturnUsing(fn (string $package): bool => $package === 'capell-app/layout-builder' && $installed);
+    config()->set('capell-admin.settings.groups_edited_elsewhere', $edited ? ['theme_studio'] : []);
 
-    expect(array_key_exists('theme_studio', SettingsPage::tabLabels()))->toBe(! $installed);
-})->with(['with Layout Builder' => [true], 'without it' => [false]]);
+    expect(array_key_exists('theme_studio', SettingsPage::tabLabels()))->toBe(! $edited);
+})->with(['edited elsewhere' => [true], 'not edited elsewhere' => [false]]);

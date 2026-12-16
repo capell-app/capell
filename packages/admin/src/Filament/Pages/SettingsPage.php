@@ -22,7 +22,6 @@ use Capell\Admin\Filament\Settings\Schemas\ReportsSettingsSchema;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Contracts\SettingsContract;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
-use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
 use Capell\Core\Settings\CoreSettings;
 use Capell\Core\Support\Settings\SettingsSchemaRegistry;
@@ -306,11 +305,11 @@ class SettingsPage extends AbstractAdminSettingsPage
     }
 
     /**
-     * Layout Builder's visual editor has its own Theme panel. Without it, Settings is the only place to set the theme.
+     * A package that gives a settings group its own screen adds the group to this list.
      */
     private static function isEditedElsewhere(string $group): bool
     {
-        return $group === 'theme_studio' && CapellCore::isPackageAvailable('capell-app/layout-builder');
+        return in_array($group, (array) config('capell-admin.settings.groups_edited_elsewhere', []), true);
     }
 
     /**
