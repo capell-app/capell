@@ -29,6 +29,7 @@ final class CapellSiteSpecSchema
                     'colors' => ['type' => 'object', 'additionalProperties' => false, 'properties' => ['primary' => $colour, 'secondary' => $colour, 'accent' => $colour]],
                     'fontFamily' => $nullableString, 'linkColor' => $colour, 'linkColorActive' => $colour,
                     'container' => $nullableString, 'customCss' => $nullableString,
+                    'typePairing' => $nullableString, 'preset' => $nullableString,
                 ]],
                 'language' => ['type' => 'object', 'additionalProperties' => false,
                     'description' => "The language is shared by every site on the install. Attributes left out never change an existing language, and a new language takes Core's own name, locale and flag for its code instead of the defaults shown here. A new language is the default only when the install has none, unless the spec states default true, which takes the default from the current language and needs --overwrite-shared on import. Default false never leaves the install without a default language.",

@@ -65,6 +65,8 @@ final class CompleteGuidedSetupAction
                 'tagline' => $input->tagline,
                 'theme_key' => $input->themeKey,
                 'primary_colour' => $input->primaryColour,
+                'type_pairing' => $input->typePairing,
+                'look_preset' => $input->lookPreset,
                 // Held privately until the person publishes: the logo must not reach a live site before then.
                 'logo' => GuidedSetupLogo::path($logo) !== null ? $logo : null,
                 // Publish works from what was created, whatever happens to the preset afterwards.

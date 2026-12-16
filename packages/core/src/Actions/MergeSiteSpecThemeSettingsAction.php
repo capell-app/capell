@@ -8,6 +8,7 @@ use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Data\SiteSpec\SiteSpecPlanChangeData;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\ThemeStudio\Typography\ThemeFontCatalogue;
 use Illuminate\Support\Arr;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -54,6 +55,29 @@ final class MergeSiteSpecThemeSettingsAction
         return $differences;
     }
 
+    /**
+     * The font pairing is stored as theme tokens and the preset as the active preset, which is
+     * where the public head reads both from. An unknown font leaves the theme's own type alone.
+     *
+     * @param  array<array-key, mixed>  $meta
+     * @return array<array-key, mixed>
+     */
+    private function withLook(array $meta, CapellSiteSpecData $spec): array
+    {
+        $fonts = explode('+', (string) $spec->theme->typePairing, 2);
+
+        if (count($fonts) === 2 && ThemeFontCatalogue::has($fonts[0]) && ThemeFontCatalogue::has($fonts[1])) {
+            data_set($meta, 'editor.tokens.headingFont', $fonts[0]);
+            data_set($meta, 'editor.tokens.bodyFont', $fonts[1]);
+        }
+
+        if (filled($spec->theme->preset)) {
+            data_set($meta, 'editor.preset.active', $spec->theme->preset);
+        }
+
+        return $meta;
+    }
+
     private function stringValue(mixed $value): ?string
     {
         return match (true) {
@@ -70,6 +94,8 @@ final class MergeSiteSpecThemeSettingsAction
     {
         $meta = is_array($theme->meta) ? $theme->meta : [];
         $colors = array_filter($spec->theme->colors->toArray(), filled(...));
+
+        $meta = $this->withLook($meta, $spec);
 
         return [
             array_merge($meta, $colors === [] ? [] : ['colors' => array_merge($meta['colors'] ?? [], $colors)], array_filter([
