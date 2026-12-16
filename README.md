@@ -184,3 +184,7 @@ composer preflight
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for repository setup, Docker harness use, path repositories, release checks, and pull-request expectations.
+
+## Getting help
+
+Ask a question or share what you are building in [GitHub Discussions](https://github.com/capell-app/capell/discussions).
