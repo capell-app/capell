@@ -1412,6 +1412,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             group: 'help',
         );
 
+        CapellAdmin::registerUserMenuItem(
+            key: 'get-help',
+            label: static fn (): string => (string) __('capell-admin::dashboard.get_help_menu_item'),
+            icon: Heroicon::OutlinedChatBubbleLeftRight,
+            url: 'https://github.com/capell-app/capell/discussions',
+            sort: 910,
+            group: 'help',
+        );
+
         return $this;
     }
 
