@@ -251,7 +251,8 @@ the templates in `.github/split-repository/`, or a package's ecosystem manifests
 `composer check:split-repository-health` rejects missing or stale generated files
 in preflight and the PHP Quality workflow. Each split keeps its policy and update
 configuration in Git while `.gitattributes` excludes development files from dist.
-The splits are read-only mirrors whose PRs forward to the monorepo. Their
+The splits are read-only mirrors whose PRs forward to the monorepo: raise
+changes in the monorepo, not in a split repository. Their
 Dependabot entries cover Composer and GitHub Actions, plus npm where a
 `package.json` exists, with `open-pull-requests-limit: 0` to prevent duplicate
 version-update PRs. Security updates are grouped per ecosystem and remain
