@@ -30,7 +30,7 @@ afterEach(function (): void {
     File::deleteDirectory($this->presetDirectory);
 });
 
-test('a JSON file in the presets folder is a selectable Foundation preset and reaches the token css', function (): void {
+it('offers a JSON file in the presets folder as a selectable Foundation preset and reaches the token css', function (): void {
     File::put($this->presetDirectory . '/studio-north.json', json_encode([
         'name' => 'Studio North',
         'values' => ['primaryColor' => '#123a5c', 'radius' => 'lg'],
@@ -51,7 +51,7 @@ test('a JSON file in the presets folder is a selectable Foundation preset and re
     expect($this->registry->definition('default')->preset('studio-north'))->toBeNull();
 });
 
-test('a file with anything but public tokens and plain values is skipped', function (string $contents): void {
+it('skips a file with anything but public tokens and plain values', function (string $contents): void {
     File::put($this->presetDirectory . '/bad.json', $contents);
 
     expect($this->registry->definition('default')->presetOptions())->toBe(['default' => 'Foundation']);
@@ -62,7 +62,7 @@ test('a file with anything but public tokens and plain values is skipped', funct
     'no name' => ['{"values":{}}'],
 ]);
 
-test('a JSON file cannot replace a built-in preset', function (): void {
+it('does not let a JSON file replace a built-in preset', function (): void {
     File::put($this->presetDirectory . '/default.json', '{"name":"Hijack","values":{}}');
 
     expect($this->registry->definition('default')->presetOptions())->toBe(['default' => 'Foundation']);
