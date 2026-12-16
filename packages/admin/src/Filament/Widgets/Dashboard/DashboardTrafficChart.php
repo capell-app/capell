@@ -30,6 +30,8 @@ class DashboardTrafficChart extends ChartWidget implements CapellFilamentWidgetC
     #[Locked]
     public bool $workFirstLayout = false;
 
+    protected ?string $pollingInterval = null;
+
     protected int|string|array $columnSpan = ['default' => 'full', 'lg' => 1];
 
     /** @var TrafficComparison|null */

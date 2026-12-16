@@ -26,6 +26,8 @@ final class AnalyticsTrendFilamentWidget extends ChartWidget implements CapellFi
     use HasDashboardSkeleton;
     use HasFiltersSchema;
 
+    protected ?string $pollingInterval = null;
+
     /** @var list<string> */
     protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 

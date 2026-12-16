@@ -21,6 +21,8 @@ final class DashboardKpisFilamentWidget extends StatsOverviewWidget implements C
     use GatedByRoleAndSettings;
     use HasDashboardSkeleton;
 
+    protected ?string $pollingInterval = null;
+
     protected static string $settingsKey = 'kpi_row';
 
     /** @var list<string> */

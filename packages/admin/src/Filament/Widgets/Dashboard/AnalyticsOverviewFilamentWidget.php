@@ -25,6 +25,8 @@ final class AnalyticsOverviewFilamentWidget extends StatsOverviewWidget implemen
     use HasDashboardDateRange;
     use HasDashboardSkeleton;
 
+    protected ?string $pollingInterval = null;
+
     /** @var list<string> */
     protected static array $rolesConfigKeys = ['administrator', 'super_admin'];
 
