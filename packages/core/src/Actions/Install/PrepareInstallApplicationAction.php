@@ -6,11 +6,14 @@ namespace Capell\Core\Actions\Install;
 
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Install\InstallPatchConfirmation;
 use Capell\Core\Support\Install\InstallPatchContext;
 use Capell\Core\Support\Install\InstallPatchRegistry;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
+use Capell\Core\Support\Install\Patches\EmbeddedPanelPluginPatch;
+use Capell\Core\Support\Install\RegisteredInstallPatch;
 use Capell\Core\Support\Install\RemembersInstallPatchDecision;
 use Capell\Core\Support\Patching\PatchStatus;
 use Closure;
@@ -57,7 +60,7 @@ final class PrepareInstallApplicationAction
             adminPanel: $inputData->adminPanel,
         );
 
-        foreach (resolve(InstallPatchRegistry::class)->patchesFor($patchContext) as $registeredPatch) {
+        foreach ($this->patches($inputData, $patchContext) as $registeredPatch) {
             if ($requiredPatchesOnly && $registeredPatch->confirmation instanceof InstallPatchConfirmation) {
                 continue;
             }
@@ -125,5 +128,20 @@ final class PrepareInstallApplicationAction
                 $reporter->error($throwable->getMessage());
             }
         }
+    }
+
+    /**
+     * An embedded install changes one file of the host's: the panel provider it names, which gets the
+     * embedded plugin line. The User model, panel theme, Vite input and bootstrap patches are never offered.
+     *
+     * @return list<RegisteredInstallPatch>
+     */
+    private function patches(InstallInputData $inputData, InstallPatchContext $patchContext): array
+    {
+        if (! InstallMode::isEmbedded()) {
+            return resolve(InstallPatchRegistry::class)->patchesFor($patchContext);
+        }
+
+        return $inputData->adminPanel === null ? [] : [new RegisteredInstallPatch(new EmbeddedPanelPluginPatch($inputData->adminPanel))];
     }
 }

@@ -33,6 +33,7 @@ use Capell\Core\Contracts\AdminPermissionSynchronizer;
 use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Events\CapellInstallationCompleted;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
@@ -720,6 +721,11 @@ final class InstallStepExecutor
 
     private function shouldSyncAdminPermissions(InstallRunState $state): bool
     {
+        // Embedded roles live in Capell's own table; the sync would write the host's permission tables.
+        if (InstallMode::isEmbedded()) {
+            return false;
+        }
+
         if (in_array('capell-app/admin', $state->inputData->packages, true)) {
             return true;
         }

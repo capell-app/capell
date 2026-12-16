@@ -25,6 +25,7 @@ use Capell\Core\Console\Commands\Concerns\CallsRequiredCommands;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Console\Commands\Concerns\HasFrontendAssetsOption;
 use Capell\Core\Console\Commands\Concerns\PromptsWithOptionFallback;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Creator\BlueprintCreator;
@@ -90,6 +91,14 @@ class SetupCommand extends Command
 
                 return Command::FAILURE;
             }
+        }
+
+        // An embedded install runs inside the host's own panel: its provider gets the plugin line from
+        // capell:install --panel, and the host's theme, Shield roles and panel settings stay as they are.
+        if (InstallMode::isEmbedded()) {
+            $this->info('Admin setup complete.');
+
+            return Command::SUCCESS;
         }
 
         if ($this->option('skip-panel-integration')) {
@@ -191,7 +200,7 @@ class SetupCommand extends Command
             return false;
         }
 
-        if (! $this->option('skip-shield') && ! $this->option('skip-permission-sync')) {
+        if (! $this->option('skip-shield') && ! $this->option('skip-permission-sync') && ! InstallMode::isEmbedded()) {
             if (! $this->setupAuthentication($user)) {
                 return false;
             }

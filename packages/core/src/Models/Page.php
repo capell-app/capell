@@ -24,6 +24,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\TranslationResolutionData;
 use Capell\Core\Database\Factories\PageFactory;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Enums\PageOrderEnum;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
@@ -777,6 +778,13 @@ class Page extends Model implements Blueprintable, DraftableContract, EventSourc
      */
     protected function scopeInaccessibleToUser(Builder $query, User $user): void
     {
+        // An embedded install has no page-type role restrictions, so no page is out of reach.
+        if (InstallMode::isEmbedded()) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
         $restrictionTable = (new PageRoleRestriction)->getTable();
         $blueprintMorph = (new Blueprint)->getMorphClass();
         $tableNames = config('permission.table_names', []);

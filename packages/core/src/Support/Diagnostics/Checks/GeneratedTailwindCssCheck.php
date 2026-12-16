@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Diagnostics\Checks;
 
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
+use Capell\Core\Enums\Install\InstallMode;
 
 final class GeneratedTailwindCssCheck extends AbstractDoctorCheck
 {
@@ -30,6 +31,11 @@ final class GeneratedTailwindCssCheck extends AbstractDoctorCheck
             if (is_file($path)) {
                 return new DoctorCheckResultData('Generated frontend Tailwind CSS', true, sprintf('Found %s.', str_replace(base_path() . DIRECTORY_SEPARATOR, '', $path)));
             }
+        }
+
+        // An embedded install leaves the host's Vite and Tailwind build alone, so the stylesheet is the host's to build.
+        if (InstallMode::isEmbedded()) {
+            return new DoctorCheckResultData('Generated frontend Tailwind CSS', true, 'Embedded install: build the Capell frontend stylesheet with php artisan capell:frontend-after-install --apply when this application serves Capell pages.');
         }
 
         if (! app()->bound('capell.tailwind.generator')) {

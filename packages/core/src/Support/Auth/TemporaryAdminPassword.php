@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Auth;
 
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
@@ -77,11 +78,12 @@ final class TemporaryAdminPassword
     /**
      * Set the password only if the person has still never signed in, in one conditional update, so a
      * sign-in that lands between reading the user and writing cannot lose its password. Returns false
-     * when someone has signed in, and nothing is written.
+     * when someone has signed in, and nothing is written. An embedded install never writes a password:
+     * the accounts belong to the host application.
      */
     public function setPasswordIfNeverSignedIn(Model $user, #[SensitiveParameter] string $password, bool $temporary): bool
     {
-        if (! $this->tracksSignIns($user)) {
+        if (InstallMode::isEmbedded() || ! $this->tracksSignIns($user)) {
             return false;
         }
 
