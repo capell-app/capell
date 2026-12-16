@@ -8,7 +8,9 @@ use Capell\Core\Enums\VendorAssetEnum;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\BundledFoundationCatalogue;
+use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Testing\ExtensionTestHarness;
+use Capell\Core\ThemeStudio\Data\ThemeDefinitionData;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Capell\Tests\Support\OwnedApplicationPaths;
@@ -390,4 +392,34 @@ it('stops at the first failed setup step and lists the steps still to run', func
         ->assertExitCode(Command::FAILURE);
 
     expect($processes->commands())->toHaveCount(2);
+});
+
+it('writes one selectable json preset and runs no composer commands when only a name is given', function (): void {
+    $key = 'studio-north-' . bin2hex(random_bytes(4));
+    $path = resource_path('capell/presets/' . $key . '.json');
+    app()->bind(ProcessFactoryInterface::class, static fn (): never => throw new LogicException('A preset needs no Composer step.'));
+
+    try {
+        artisanCommand('capell:make:theme', ['theme' => $key])->assertExitCode(Command::SUCCESS);
+
+        expect($path)->toBeFile();
+
+        $registry = new ThemeRegistry;
+        $registry->register(new ThemeDefinitionData(
+            key: 'default',
+            name: 'Foundation',
+            description: '',
+            package: 'capell-app/theme-foundation',
+            previewImage: '',
+            tags: [],
+            bestFit: [],
+            presets: [],
+        ));
+
+        expect($registry->definition('default')->presetOrFail($key)->values)->toHaveKey('primaryColor');
+
+        artisanCommand('capell:make:theme', ['theme' => $key])->assertExitCode(Command::FAILURE);
+    } finally {
+        @unlink($path);
+    }
 });
