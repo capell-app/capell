@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Components\Forms\Page\UrlParamsRepeater;
 use Capell\Admin\Filament\Components\Forms\RequiredFields;
 use Capell\Core\Actions\Properties\ResolveEffectiveDefinitionsAction;
 use Capell\Core\Enums\ComponentTypeEnum;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Page;
@@ -150,9 +151,10 @@ class PageBlueprintConfigurator extends DefaultBlueprintConfigurator
                             ->label(__('capell-admin::form.role_restrictions'))
                             ->multiple()
                             ->columnSpanFull()
-                            ->hidden(fn (): bool => auth()->user()?->can('manageRestrictions', Page::class) !== true)
+                            // Page-type role restrictions are a standalone feature: the roles would be the host's in an embedded install.
+                            ->hidden(fn (): bool => InstallMode::isEmbedded() || auth()->user()?->can('manageRestrictions', Page::class) !== true)
                             ->dehydratedWhenHidden()
-                            ->options(fn (): array => Role::query()->orderBy('name')->pluck('name', 'id')->toArray())
+                            ->options(fn (): array => InstallMode::isEmbedded() ? [] : Role::query()->orderBy('name')->pluck('name', 'id')->toArray())
                             ->afterStateHydrated(function (Select $component, ?Blueprint $record): void {
                                 if ($record instanceof Blueprint) {
                                     $component->state($record->getRestrictedRoleIds()->all());

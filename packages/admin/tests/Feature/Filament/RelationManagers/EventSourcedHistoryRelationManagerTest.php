@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Data\Activity\ActivityFieldDiffData;
+use Capell\Admin\Data\Activity\ActivityNestedFieldDiffData;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
@@ -9,6 +11,7 @@ use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Capell\Core\EventSourcing\Events\PageRolledBack;
 use Capell\Core\EventSourcing\Rollback\Actions\ApplyRollbackAction;
 use Capell\Core\EventSourcing\Rollback\Actions\CompareWithPreviousVersionAction;
+use Capell\Core\EventSourcing\Rollback\RollbackPreviewData;
 use Capell\Core\EventSourcing\Rollback\RollbackService;
 use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Models\ContentLock;
@@ -548,4 +551,37 @@ it('still summarises versions when the cache store is unavailable', function ():
         ->assertSuccessful()
         ->assertSee(__('capell-admin::event-sourcing.changed_fields', ['fields' => 'Title']))
         ->assertSee(__('capell-admin::event-sourcing.first_version'));
+});
+
+it('lists each changed field inside a nested value in the restore confirmation', function (): void {
+    $html = view('capell-admin::event-sourcing.rollback-preview', [
+        'preview' => new RollbackPreviewData(1, 2, [], [], []),
+        'fieldDiffs' => [new ActivityFieldDiffData(
+            path: 'content',
+            label: 'Content',
+            status: 'changed',
+            reversible: true,
+            skipReason: null,
+            beforeSummary: '3 items',
+            afterSummary: '3 items',
+            beforeDetail: '',
+            afterDetail: '',
+            nestedChanges: [new ActivityNestedFieldDiffData(
+                path: 'content.0.title',
+                label: 'Hero title',
+                status: 'changed',
+                beforeSummary: 'Spring sale',
+                afterSummary: 'Winter sale',
+                beforeDetail: '',
+                afterDetail: '',
+            )],
+            hiddenNestedChangeCount: 0,
+        )],
+        'direction' => null,
+        'targetVersion' => 1,
+        'targetActor' => 'Ada',
+        'targetDate' => now(),
+    ])->render();
+
+    expect($html)->toContain('Hero title', 'Spring sale', 'Winter sale')->not->toContain('3 items');
 });

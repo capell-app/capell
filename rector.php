@@ -174,6 +174,8 @@ return $configuration
             __DIR__ . '/packages/core/src/Support/Activity/ActivityLogCompat.php',
             __DIR__ . '/packages/core/tests/Unit/Support/Activity/ActivityLogCompatTest.php',
             __DIR__ . '/packages/core/src/Support/Install/Patches/UserModelPatch.php',
+            // Core does not require Admin, so the plugin it writes into a host panel stays a string.
+            __DIR__ . '/packages/core/src/Support/Install/Patches/EmbeddedPanelPluginPatch.php',
             __DIR__ . '/packages/core/tests/Feature/Install/Patches/UserModelPatchTest.php',
             __DIR__ . '/packages/core/src/Actions/Extensions/BuildExtensionSurfaceCatalogAction.php',
             // Tests of @deprecated 1.x adapters live under a Legacy/ directory and

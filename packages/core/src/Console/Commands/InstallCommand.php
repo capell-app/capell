@@ -28,6 +28,7 @@ use Capell\Core\Actions\Install\WriteTableConfigurationAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Console\Commands\Concerns\HasPackageSelection;
 use Capell\Core\Console\Commands\Concerns\HoldsInstallReceipts;
+use Capell\Core\Console\Commands\Concerns\InstallsIntoEmbeddedPanel;
 use Capell\Core\Console\Commands\Concerns\PromptsWithOptionFallback;
 use Capell\Core\Contracts\AdminPanelUrlResolver;
 use Capell\Core\Contracts\InstallOrchestrationHost;
@@ -41,6 +42,7 @@ use Capell\Core\Data\Install\TableCollisionData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\InstallSkipReason;
 use Capell\Core\Exceptions\UnknownInstallPreset;
 use Capell\Core\Facades\CapellCore;
@@ -100,6 +102,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     use DescribesCommandOptions;
     use HasPackageSelection;
     use HoldsInstallReceipts;
+    use InstallsIntoEmbeddedPanel;
     use PromptsWithOptionFallback;
 
     private const string SIGN_IN_LINK_COMMAND = 'capell:user';
@@ -123,7 +126,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--demo : Add sample content: one site in the application language}
         {--force : Delete all tables and data, then install, without asking. Refused when APP_ENV is production}
         {--plan : Print the install plan and exit without changing anything}
-        {--open : When the install finishes on a local address, start the site and open it in your browser ready to edit}
+        {--panel= : Install into this existing Filament panel (panel ID, class or provider file) without changing its User model, roles, theme or home page. Needs --admin-email of an existing account}
+        {--open : When the install finishes on a local address, start the site and open it in your browser signed in}
     ';
 
     /** @var string */
@@ -209,7 +213,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->openAfterInstall = null;
         $this->writeAppUrl = false;
 
-        $result = $this->runWizard();
+        $result = $this->option('panel') !== null ? $this->runEmbeddedInstall() : $this->runWizard();
 
         if ($result !== CommandAlias::SUCCESS && ! $this->failureExplained) {
             $this->newLine();
@@ -313,7 +317,8 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     #[Override]
     public function upgradeFilament(): void
     {
-        if (! $this->getApplication()?->has('filament:upgrade')) {
+        // filament:upgrade republishes Filament's assets into the host's public folder; an embedded install leaves them to the host.
+        if (InstallMode::isEmbedded() || ! $this->getApplication()?->has('filament:upgrade')) {
             return;
         }
 

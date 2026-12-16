@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Tests\Feature\Install;
+
+use Acme\HostPanel\HostPanelProvider;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Providers\Filament\AdminPanelProvider;
+use Capell\Admin\Tests\AdminTestCase;
+use Capell\Core\Actions\Install\ClearCachesAction;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Install\InstallPlan;
+use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Install\InstallStepExecutor;
+use Capell\Core\Support\Process\ProcessFactoryInterface;
+use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\OwnedApplicationPaths;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Illuminate\Contracts\Config\Repository;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+use Override;
+use Spatie\Permission\Models\Role;
+use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Process\Process;
+
+/**
+ * `capell:install --panel=backoffice` against a host application that already runs its own Filament
+ * panel, User model, Spatie roles and accounts. The real command, patches and install steps run; only
+ * Composer, child artisan processes and the admin setup subprocess (which creates the first site) are
+ * stood in for.
+ */
+final class EmbeddedPanelInstallTest extends AdminTestCase
+{
+    private const string HOST_USER_MODEL = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models;
+
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Spatie\Permission\Traits\HasRoles;
+
+class User extends Authenticatable
+{
+    use HasRoles;
+
+    protected $fillable = ['name', 'email', 'password'];
+}
+PHP;
+
+    private const string HOST_PANEL_PROVIDER = <<<'PHP'
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers\Filament;
+
+use Filament\Http\Middleware\Authenticate;
+use Filament\Http\Middleware\AuthenticateSession;
+use Filament\Http\Middleware\DisableBladeIconComponents;
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+
+class EmbeddedInstallBackofficePanelProvider extends PanelProvider
+{
+    public function panel(Panel $panel): Panel
+    {
+        return $panel
+            ->default()
+            ->id('backoffice')
+            ->path('backoffice')
+            ->login()
+            ->brandName('Acme Back Office')
+            ->middleware([
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                AuthenticateSession::class,
+                ShareErrorsFromSession::class,
+                SubstituteBindings::class,
+                DisableBladeIconComponents::class,
+                DispatchServingFilamentEvent::class,
+            ])
+            ->authMiddleware([Authenticate::class]);
+    }
+}
+PHP;
+
+    private const string HOST_ROUTES = <<<'PHP'
+<?php
+
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', fn () => 'Acme home');
+PHP;
+
+    private OwnedApplicationPaths $paths;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->paths = new OwnedApplicationPaths($this->app);
+        File::ensureDirectoryExists(app_path('Models'));
+        File::ensureDirectoryExists(app_path('Providers/Filament'));
+        File::ensureDirectoryExists(base_path('routes'));
+        File::put(app_path('Models/User.php'), self::HOST_USER_MODEL);
+        File::put(app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php'), self::HOST_PANEL_PROVIDER);
+        File::put(base_path('routes/web.php'), self::HOST_ROUTES);
+        File::put(base_path('.env'), "APP_NAME=Acme\n");
+        Route::get('/', fn (): string => 'Acme home');
+        Site::query()->delete();
+        // The host's activity log table already has the event and batch columns (the fixture creates them), as a
+        // host that ran Activity Log's follow-up migrations does. Recording them keeps their named migration
+        // classes out of this process, where another install test publishing them again would redeclare them.
+        foreach (['add_event_column_to_activity_log_table', 'add_batch_uuid_column_to_activity_log_table'] as $migration) {
+            DB::table('migrations')->insert(['migration' => '2025_08_02_100001_' . $migration, 'batch' => 1]);
+        }
+
+        InstallRunState::completeInitialInstallation();
+        InstallRunState::clearStoppedStep();
+        ClearCachesAction::mock()->shouldReceive('handle');
+        // Composer and child artisan processes (doctor summary) succeed without running.
+        $this->app->instance(ProcessFactoryInterface::class, new class implements ProcessFactoryInterface
+        {
+            public function make(array|string $command, ?string $cwd = null, ?array $environment = null): Process
+            {
+                return new Process([PHP_BINARY, '--version']);
+            }
+        });
+        $this->bindExecutor();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->paths->restore();
+        InstallRunState::completeInitialInstallation();
+        InstallRunState::clearStoppedStep();
+        ClearCachesAction::clearFake();
+        parent::tearDown();
+    }
+
+    public function test_it_adds_capell_to_the_host_panel_and_leaves_the_host_application_alone(): void
+    {
+        $panelRole = Role::findOrCreate('panel_user', 'web');
+        Role::findOrCreate('editor', 'web');
+        $admin = User::factory()->createOne(['email' => 'owner@acme.test']);
+        $member = User::factory()->createOne(['email' => 'member@acme.test']);
+        $admin->assignRole($panelRole);
+        $member->assignRole($panelRole);
+
+        $userFile = File::get(app_path('Models/User.php'));
+        $routes = File::get(base_path('routes/web.php'));
+        $hostTables = $this->hostTables();
+        $hostUsers = $this->hostUsers();
+
+        [$exit, $output] = $this->install();
+
+        $this->assertSame(0, $exit, $output);
+        $provider = File::get(app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php'));
+        $this->assertStringContainsString('use Capell\Admin\Filament\Plugin\CapellAdminPlugin;', $provider);
+        $this->assertSame(1, substr_count($provider, '->plugin(CapellAdminPlugin::make()->embedded())'));
+        $this->assertStringContainsString('CAPELL_PANEL_MODE=embedded', File::get(base_path('.env')));
+
+        // Capell is registered on the host's panel by the line the installer wrote.
+        require_once app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php');
+        $providerClass = 'App\\Providers\\Filament\\EmbeddedInstallBackofficePanelProvider';
+        $hostProvider = $this->app->make($providerClass, ['app' => $this->app]);
+        $this->assertInstanceOf(PanelProvider::class, $hostProvider);
+        $panel = $hostProvider->panel(Panel::make());
+        $this->assertTrue($panel->hasPlugin('capell-admin'));
+
+        // The host's User model, home page, permission tables and accounts are as they were.
+        $this->assertSame($userFile, File::get(app_path('Models/User.php')));
+        $this->assertSame($routes, File::get(base_path('routes/web.php')));
+        $this->get('/')->assertOk()->assertSee('Acme home');
+        $this->assertEquals($hostTables, $this->hostTables());
+        $this->assertEquals($hostUsers, $this->hostUsers());
+        $this->assertSame([], glob(database_path('migrations/*create_permission_tables.php')) ?: []);
+        $this->assertSame([], glob(database_path('migrations/*_column_to_activity_log_table.php')) ?: []);
+
+        // Capell's screens answer to Capell's role store: the named account is let in, other host accounts are not.
+        $this->actingAs($member)->get(PageResource::getUrl('index', panel: 'backoffice'))->assertForbidden();
+        $this->actingAs($admin->refresh())->get(PageResource::getUrl('index', panel: 'backoffice'))->assertOk();
+
+        // A second run changes nothing.
+        [$secondExit, $secondOutput] = $this->install();
+
+        $this->assertSame(0, $secondExit, $secondOutput);
+        $this->assertStringContainsString((string) __('capell-core::install.embedded.already_installed', ['panel' => 'backoffice']), $secondOutput);
+        $this->assertSame($provider, File::get(app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php')));
+        $this->assertEquals($hostTables, $this->hostTables());
+    }
+
+    #[Override]
+    protected function getPackageProviders(mixed $app): array
+    {
+        return array_values(array_map(
+            static fn (string $provider): string => $provider === AdminPanelProvider::class ? HostPanelProvider::class : $provider,
+            parent::getPackageProviders($app),
+        ));
+    }
+
+    #[Override]
+    protected function getEnvironmentSetUp(mixed $app): void
+    {
+        HostPanelProvider::$embedded = true;
+        $app->make(Repository::class)->set('capell.install.mode', 'embedded');
+
+        parent::getEnvironmentSetUp($app);
+    }
+
+    /** @return array{0: int, 1: string} */
+    private function install(): array
+    {
+        $output = new BufferedOutput;
+        $exit = Artisan::call('capell:install', [
+            '--panel' => 'backoffice',
+            '--admin-email' => 'owner@acme.test',
+            '--no-interaction' => true,
+        ], $output);
+
+        return [$exit, $output->fetch()];
+    }
+
+    /**
+     * The real executor runs every step except the admin setup subprocess, whose job here (creating the
+     * first site) is done in place, and the database seeder, which the host application owns.
+     */
+    private function bindExecutor(): void
+    {
+        $real = new InstallStepExecutor;
+
+        $this->app->instance(InstallStepExecutor::class, new readonly class($real)
+        {
+            public function __construct(private InstallStepExecutor $real) {}
+
+            public function execute(string $stepKey, InstallRunState $state): InstallRunState
+            {
+                if ($stepKey === InstallPlan::STEP_SETUP_PACKAGE_PREFIX . 'capell-app/admin') {
+                    Site::factory()->default()->createOne();
+                    InstallRunState::checkpointInitialInstallation();
+
+                    return $state;
+                }
+
+                if (in_array($stepKey, [InstallPlan::STEP_SEED_DATABASE, InstallPlan::STEP_PREFLIGHT_CHECKS], true)) {
+                    return $state;
+                }
+
+                return $this->real->execute($stepKey, $state);
+            }
+        });
+    }
+
+    /** @return array<string, array{columns: list<string>, indexes: array<int, mixed>, rows: array<int, array<string, mixed>>}> */
+    private function hostTables(): array
+    {
+        $tables = [];
+        foreach (['roles', 'permissions', 'model_has_roles', 'model_has_permissions', 'role_has_permissions'] as $key) {
+            $table = (string) config('permission.table_names.' . $key, $key);
+            $columns = Schema::getColumnListing($table);
+            sort($columns);
+            $tables[$table] = [
+                'columns' => $columns,
+                'indexes' => collect(Schema::getIndexes($table))->pluck('name')->sort()->values()->all(),
+                'rows' => DB::table($table)->get()->map(static fn (object $row): array => (array) $row)->sortBy(static fn (array $row): string => json_encode($row, JSON_THROW_ON_ERROR))->values()->all(),
+            ];
+        }
+
+        return $tables;
+    }
+
+    /**
+     * The host's own columns on every account; Capell adds its own columns alongside them.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function hostUsers(): array
+    {
+        return DB::table('users')->orderBy('id')->get(['id', 'name', 'email', 'password', 'remember_token', 'email_verified_at'])
+            ->map(static fn (object $row): array => (array) $row)
+            ->all();
+    }
+}

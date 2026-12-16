@@ -89,6 +89,10 @@ class SettingsPage extends AbstractAdminSettingsPage
                 continue;
             }
 
+            if (self::isEditedElsewhere($group)) {
+                continue;
+            }
+
             $labels[$group] = $registry->getMetadata($group)?->getLabel() ?? Str::headline($group);
         }
 
@@ -301,6 +305,14 @@ class SettingsPage extends AbstractAdminSettingsPage
     }
 
     /**
+     * A package that gives a settings group its own screen adds the group to this list.
+     */
+    private static function isEditedElsewhere(string $group): bool
+    {
+        return in_array($group, (array) config('capell-admin.settings.groups_edited_elsewhere', []), true);
+    }
+
+    /**
      * @param  array<string, mixed>  $data
      *
      * @throws ValidationException
@@ -458,6 +470,10 @@ class SettingsPage extends AbstractAdminSettingsPage
 
         foreach ($registry->getFirstPartyGroups() as $group) {
             if ($group === 'core') {
+                continue;
+            }
+
+            if (self::isEditedElsewhere($group)) {
                 continue;
             }
 

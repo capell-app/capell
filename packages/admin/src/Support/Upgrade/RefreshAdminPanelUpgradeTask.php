@@ -9,6 +9,7 @@ use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Core\Contracts\UpgradeTaskContract;
 use Capell\Core\Data\UpgradeContext;
+use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Artisan;
 use Override;
@@ -37,13 +38,16 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
         // Never let Shield scaffold policy stubs into app/Policies on upgrade; see SetupCommand::setupAuthentication().
         config()->set('filament-shield.policies.generate', false);
 
-        $this->call('shield:generate', [
-            '--all' => true,
-            '--ignore-existing-policies' => true,
-            '--exclude' => [],
-            '--option' => 'permissions',
-            '--panel' => Filament::getCurrentOrDefaultPanel()?->getId(),
-        ]);
+        // An embedded install leaves the host's permission tables alone: Shield would write to them.
+        if (! InstallMode::isEmbedded()) {
+            $this->call('shield:generate', [
+                '--all' => true,
+                '--ignore-existing-policies' => true,
+                '--exclude' => [],
+                '--option' => 'permissions',
+                '--panel' => Filament::getCurrentOrDefaultPanel()?->getId(),
+            ]);
+        }
 
         SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
 

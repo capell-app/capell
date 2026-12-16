@@ -7,9 +7,11 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Contracts\StepProgressReporter;
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallSiteUrl;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -39,8 +41,11 @@ final class ReportInstallFailureAction
         $urlOption = InstallSiteUrl::validationError($input->siteUrl) === null
             ? ' --url=' . escapeshellarg(InstallSiteUrl::publicUrl($input->siteUrl))
             : '';
+        // An embedded install is reviewed against its panel: a --packages plan would describe a standalone install.
         $command = 'php artisan capell:install --plan --no-interaction' . $urlOption
-            . ' --packages=' . escapeshellarg(implode(',', array_unique([...$input->packages, ...$input->extraPackages])));
+            . (InstallMode::isEmbedded() && $input->adminPanel !== null
+                ? ' --panel=' . escapeshellarg(Str::after($input->adminPanel, base_path() . DIRECTORY_SEPARATOR))
+                : ' --packages=' . escapeshellarg(implode(',', array_unique([...$input->packages, ...$input->extraPackages]))));
         $reporter->report(__('capell-core::install.recovery.inspect', ['command' => $command]));
     }
 }

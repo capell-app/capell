@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Install;
 
 use Capell\Core\Contracts\ProgressReporter;
+use Capell\Core\Enums\Install\InstallMode;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -19,6 +20,8 @@ final class PublishVendorMigrationsAction
     use AsFake;
     use AsObject;
 
+    private const string PERMISSION_TABLES_MIGRATION = 'create_permission_tables';
+
     /** @var array<string, string> */
     private const array FOLLOW_UP_BASE_MIGRATIONS = [
         'add_event_column_to_activity_log' => 'create_activity_log',
@@ -31,9 +34,16 @@ final class PublishVendorMigrationsAction
     public function handle(ProgressReporter $reporter, array $only = []): void
     {
         $reporter->step('Publishing vendor migrations…');
+        $embedded = InstallMode::isEmbedded();
 
         foreach ($this->stubs() as [$migrationName, $stubRelativePath, $targetName, $successLabel]) {
             if ($only !== [] && ! in_array($migrationName, $only, true)) {
+                continue;
+            }
+
+            // An embedded install never creates the host's permission tables, and never moves or
+            // deletes a migration file the host published: it only adds a stub nobody has published.
+            if ($embedded && ($migrationName === self::PERMISSION_TABLES_MIGRATION || $this->hostHasMigration($migrationName, $targetName))) {
                 continue;
             }
 
@@ -85,7 +95,7 @@ final class PublishVendorMigrationsAction
             throw_unless($written === strlen((string) $prepared), RuntimeException::class, 'Failed to publish vendor migration: ' . $targetName);
 
             // Permissions stub is critical — the page_role_restrictions migration needs it.
-            throw_if($migrationName === 'create_permission_tables' && ! File::exists($destinationPath), RuntimeException::class, 'Failed to publish Spatie permission migrations. '
+            throw_if($migrationName === self::PERMISSION_TABLES_MIGRATION && ! File::exists($destinationPath), RuntimeException::class, 'Failed to publish Spatie permission migrations. '
             . 'The capell_app/page_role_restrictions migration depends on the roles table. '
             . 'Run `php artisan vendor:publish --tag=permission-migrations --force` manually and re-run the installer.');
 
@@ -214,6 +224,27 @@ final class PublishVendorMigrationsAction
         $baseName = self::FOLLOW_UP_BASE_MIGRATIONS[$name] ?? null;
 
         return $baseName !== null && $this->registeredPathSuppliesMigration($baseName);
+    }
+
+    private function hostHasMigration(string $migrationName, string $targetName): bool
+    {
+        if ($this->registeredPathSuppliesMigration($migrationName)) {
+            return true;
+        }
+
+        if ($this->registeredPathOwnsBaseTable($migrationName)) {
+            return true;
+        }
+
+        if ($this->canonicalMigrationExists($targetName)) {
+            return true;
+        }
+
+        if ($this->matchingMigrationPaths($migrationName) !== []) {
+            return true;
+        }
+
+        return $this->migrationHasRun($migrationName);
     }
 
     private function removePendingCanonicalMigration(string $targetName): void

@@ -262,3 +262,29 @@ it('protects retained trashed strong graph dependants of media in the shared val
     expect($media->fresh())->not->toBeNull()
         ->and($page->fresh()?->trashed())->toBeTrue();
 });
+
+it('skips the selected records the person may not force delete and deletes the rest', function (string $model, string $component): void {
+    $allowed = $model::factory()->createOne();
+    $denied = $model::factory()->createOne();
+    $allowed->delete();
+    $denied->delete();
+
+    test()->actingAsUser();
+    test()->authenticatedUser()->assignedSiteIds = Site::withTrashed()->pluck('id');
+    Gate::before(fn (User $user, string $ability, array $arguments): ?bool => match ($ability) {
+        'viewAny', 'view', 'forceDeleteAny' => true,
+        'forceDelete' => data_get($arguments, '0.id') !== $denied->getKey(),
+        default => null,
+    });
+
+    Livewire::test($component)
+        ->filterTable('trashed', true)
+        ->selectTableRecords([$allowed, $denied])
+        ->callAction(TestAction::make(ForceDeleteBulkAction::class)->table()->bulk());
+
+    expect($model::withTrashed()->find($denied->getKey()))->not->toBeNull()
+        ->and($model::withTrashed()->find($allowed->getKey()))->toBeNull();
+})->with([
+    'pages' => [Page::class, ListPages::class],
+    'sites' => [Site::class, ListSites::class],
+]);
