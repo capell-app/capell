@@ -3307,13 +3307,13 @@ it('refuses to install unattended over an existing site without --force', functi
     expect($fake->callCount)->toBe(0);
 });
 
-it('asks before deleting an existing site in an interactive install and stops when declined', function (): void {
+it('asks before deleting an existing site in an interactive install and stops when declined', function (array $mode): void {
     setupInstallTest();
     Site::factory()->createOne();
     $fake = bindFakeRunInstallAction();
 
     artisanCommand('capell:install', [
-        '--packages' => 'test',
+        ...$mode,
         '--url' => 'https://example.test',
         '--admin-email' => 'owner@example.test',
     ])
@@ -3323,7 +3323,10 @@ it('asks before deleting an existing site in an interactive install and stops wh
 
     expect($fake->callCount)->toBe(0)
         ->and(Site::query()->count())->toBe(1);
-});
+})->with([
+    'the default install, which has no review confirmation' => [[]],
+    'an install with named packages' => [['--packages' => 'test']],
+]);
 
 it('reinstalls over an existing site unattended with --force', function (): void {
     setupInstallTest();
