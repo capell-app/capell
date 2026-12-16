@@ -33,6 +33,12 @@ php artisan capell:install
 php artisan serve
 ```
 
+Or run it as one command. `--open` starts `php artisan serve` when the install finishes and opens your one-time sign-in link in the browser; press Ctrl+C to stop the site:
+
+```bash
+composer create-project laravel/laravel capell-site && cd capell-site && composer require capell-app/capell && php artisan capell:install --site-type=marketing --url=http://localhost:8000 --open
+```
+
 The install asks for the site name, the site type and your email, then sets up everything else, including the frontend build. It reads the site address from `APP_URL` and asks only when that is not a usable address. It ends with the site link and a one-time sign-in link for your account. Leave read-only sample records alone and [create your own page](create-your-first-page.md).
 
 ## Requirements

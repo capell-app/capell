@@ -13,6 +13,7 @@ use Capell\Core\Actions\Install\EnsureDatabaseExistsAction;
 use Capell\Core\Actions\Install\FindTableCollisionsAction;
 use Capell\Core\Actions\Install\GenerateSitemapAction;
 use Capell\Core\Actions\Install\MakeInstallProgressReporterAction;
+use Capell\Core\Actions\Install\OpenInBrowserAction;
 use Capell\Core\Actions\Install\OrchestrateInstallAction;
 use Capell\Core\Actions\Install\PrepareInstallApplicationAction;
 use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
@@ -122,6 +123,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         {--demo : Add sample content: one site in the application language}
         {--force : Delete all tables and data, then install, without asking. Refused when APP_ENV is production}
         {--plan : Print the install plan and exit without changing anything}
+        {--open : When the install finishes on a local address, start the site and open it in your browser ready to edit}
     ';
 
     /** @var string */
@@ -179,6 +181,9 @@ class InstallCommand extends Command implements InstallOrchestrationHost
     /** The new administrator whose password the install generated, so the summary ends with a one-time sign-in link. */
     private ?string $signInLinkEmail = null;
 
+    /** @var array{url: string, serve: string}|null */
+    private ?array $openAfterInstall = null;
+
     /** Whether APP_URL is rewritten to the site address: --url names a different one, or the served local address. */
     private bool $writeAppUrl = false;
 
@@ -201,6 +206,7 @@ class InstallCommand extends Command implements InstallOrchestrationHost
         $this->suiteKey = null;
         $this->manualInstallChanges = [];
         $this->signInLinkEmail = null;
+        $this->openAfterInstall = null;
         $this->writeAppUrl = false;
 
         $result = $this->runWizard();
@@ -209,6 +215,10 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             $this->newLine();
             $this->error(__('capell-core::install.failure.unexplained'));
             $this->line(__('capell-core::install.failure.next_action'));
+        }
+
+        if ($result === CommandAlias::SUCCESS && $this->openAfterInstall !== null) {
+            return $this->serveAndOpen($this->openAfterInstall);
         }
 
         return $result;
@@ -359,9 +369,17 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             return;
         }
 
-        resolve(InstallCommandPresenter::class)->outputSummary($handoff, $wroteJson, $this->getOutput(), $this->issueSignInLink(), $this->signInLinkEmail);
+        $signInLink = $this->issueSignInLink();
+        resolve(InstallCommandPresenter::class)->outputSummary($handoff, $wroteJson, $this->getOutput(), $signInLink, $this->signInLinkEmail);
 
         $serveCommand = $handoff->status === 'completed' ? ResolveServeCommandAction::run($handoff->urls['public'] ?? null) : null;
+        $openUrl = $signInLink ?? $this->installAdminUrl();
+        if (is_string($serveCommand) && is_string($openUrl) && $this->option('open') && $this->input->isInteractive()) {
+            $this->openAfterInstall = ['url' => $openUrl, 'serve' => $serveCommand];
+
+            return;
+        }
+
         if ($serveCommand !== null) {
             $this->line((string) __('capell-core::install.handoff.serve', ['command' => $serveCommand]));
         }
@@ -777,6 +795,20 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             runNpmBuild: $runNpmBuild,
             cachesToClear: $cachesToClear,
         );
+    }
+
+    /** @param array{url: string, serve: string} $target */
+    private function serveAndOpen(array $target): int
+    {
+        // Held until the server stops, so the browser helper is not killed before it has opened the page.
+        $browser = OpenInBrowserAction::run($target['url']);
+        preg_match('/--port=(\d+)/', $target['serve'], $matches);
+
+        try {
+            return $this->call('serve', ['--port' => $matches[1] ?? '8000']);
+        } finally {
+            unset($browser);
+        }
     }
 
     /**
