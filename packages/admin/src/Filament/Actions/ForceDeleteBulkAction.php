@@ -73,13 +73,16 @@ final class ForceDeleteBulkAction extends \Filament\Actions\ForceDeleteBulkActio
         $livewire = $this->getLivewire();
         $validator = $livewire instanceof ValidatesDelete ? $livewire : null;
 
+        // Records the person may not force delete are skipped, so only the rest are locked and validated.
+        $records = $this->getIndividuallyAuthorizedSelectedRecords();
+
         // Lock sites in stable order before checking dependencies and deleting.
-        foreach ($this->getSelectedRecords()->filter(fn (mixed $record): bool => $record instanceof Site)->sortBy(fn (Site $site): int => (int) $site->getKey()) as $site) {
+        foreach ($records->filter(fn (mixed $record): bool => $record instanceof Site)->sortBy(fn (Site $site): int => (int) $site->getKey()) as $site) {
             SiteAccess::current()->query(Site::class)->withTrashed()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
         }
 
         // Validate the whole selection before deleting any of its records.
-        foreach ($this->getSelectedRecords() as $record) {
+        foreach ($records as $record) {
             if (! ValidateForceDeleteAction::run($record, $validator)) {
                 $this->halt();
             }
