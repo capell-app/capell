@@ -124,3 +124,12 @@ it('serves the page unminified when a protecting regex fails, rather than blank'
     'script body' => ['<div>  <script>  const a = 1  </script>  </div>'],
     'alpine attribute' => ['<div x-data="{ open: false }">  <p> Hi </p>  </div>'],
 ]);
+
+it('keeps the closing body and html tags when their opening tags are written over several lines', function (string $html, string $body): void {
+    expect((new HtmlMinifier)->minify($html))
+        ->toContain($body)
+        ->toEndWith('</body></html>');
+})->with([
+    'attributes on new lines' => ["<!DOCTYPE html>\n<html\n    lang=\"en\"\n>\n<head></head>\n<body\n    class=\"page\"\n>\n<p>Hi</p>\n</body>\n</html>\n", '<body class="page">'],
+    'attributes after a tab' => ["<!DOCTYPE html>\n<html\tlang=\"en\">\n<head></head>\n<body\tclass=\"page\">\n<p>Hi</p>\n</body>\n</html>\n", '<body class="page">'],
+]);
