@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\NewUserData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Events\InstallUserCreated;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
@@ -32,6 +33,13 @@ final class CreateAdditionalInstallUsersAction
     public function handle(array $users, ProgressReporter $reporter, ?Site $site = null): void
     {
         if ($users === []) {
+            return;
+        }
+
+        // The users table belongs to the host in an embedded install: Capell never adds accounts to it.
+        if (InstallMode::isEmbedded()) {
+            $reporter->error(__('capell-core::install.embedded.starter_users_refused', ['count' => count($users)]));
+
             return;
         }
 

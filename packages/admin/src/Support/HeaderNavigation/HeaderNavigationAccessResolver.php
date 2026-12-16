@@ -10,6 +10,7 @@ use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
@@ -202,6 +203,11 @@ final class HeaderNavigationAccessResolver
 
     public function constrainBlueprintQueryForActor(BuilderContract $query, Authenticatable $actor, int $siteId): BuilderContract
     {
+        // Page-type role restrictions are off in an embedded install, and its roles are not in model_has_roles.
+        if (InstallMode::isEmbedded()) {
+            return $query;
+        }
+
         $roleIds = $this->roleIdsForSite($actor, $siteId);
 
         return $query->where(function (BuilderContract $query) use ($roleIds): void {

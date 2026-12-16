@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Install;
 
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\InstallSiteUrl;
+use Illuminate\Support\Str;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
@@ -20,7 +22,7 @@ final class BuildInstallResumeCommandAction
      * and added here. Destructive (--force) and preview-only (--plan) options are deliberately absent.
      */
     private const array VALUE_OPTIONS = [
-        '--site-name', '--url', '--site-type', '--packages', '--theme', '--admin-email',
+        '--site-name', '--url', '--site-type', '--packages', '--theme', '--admin-email', '--panel',
     ];
 
     private const array FLAG_OPTIONS = [
@@ -60,7 +62,9 @@ final class BuildInstallResumeCommandAction
             : '';
 
         return 'php artisan capell:install --no-interaction' . $urlOption
-            . ' --packages=' . escapeshellarg(implode(',', array_unique([...$input->packages, ...$input->extraPackages])));
+            . (InstallMode::isEmbedded() && $input->adminPanel !== null
+                ? ' --panel=' . escapeshellarg(Str::after($input->adminPanel, base_path() . DIRECTORY_SEPARATOR))
+                : ' --packages=' . escapeshellarg(implode(',', array_unique([...$input->packages, ...$input->extraPackages]))));
     }
 
     private function carriesCredentials(string $option, string $value): bool
