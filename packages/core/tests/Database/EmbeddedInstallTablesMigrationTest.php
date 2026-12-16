@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\TableName;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -57,11 +58,22 @@ it('changes nothing in a standalone install, which has the table and columns fro
     $previous = useEmbeddedProofHost();
 
     try {
+        // What the earlier migrations have already made by the time this one runs on a standalone install.
+        Schema::create(TableName::resolve('page_role_restrictions'), function (Blueprint $table): void {
+            $table->id();
+        });
+        Schema::table('users', function (Blueprint $table): void {
+            $table->unsignedBigInteger('preferred_admin_language_id')->nullable();
+            $table->timestamp('first_signed_in_at')->nullable();
+            $table->boolean('must_change_password')->default(false);
+        });
+        $before = [Schema::getColumns('users'), Schema::getColumns(TableName::resolve('page_role_restrictions')), DB::table('users')->get()->all()];
+
         $migration = require EMBEDDED_INSTALL_TABLES_MIGRATION;
         $migration->up();
+        $migration->down();
 
-        expect(Schema::hasTable(TableName::resolve('page_role_restrictions')))->toBeFalse()
-            ->and(Schema::getColumnListing('users'))->toBe(['id', 'name', 'email', 'password']);
+        expect([Schema::getColumns('users'), Schema::getColumns(TableName::resolve('page_role_restrictions')), DB::table('users')->get()->all()])->toEqual($before);
     } finally {
         config(['database.default' => $previous]);
         DB::purge('embedded_proof');
