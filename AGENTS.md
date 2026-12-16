@@ -10,6 +10,6 @@ Owns the stable Core, Admin, Frontend, Installer and Marketplace contracts. Comm
 - Line coverage stays at or above 90%. Never weaken, skip or delete tests to get green.
 - Screenshot acceptance needs shared-runner provenance; ad-hoc captures are diagnostic only.
 - This repository is public: ticket and ledger IDs (`CAP-1234`) never appear in source, commit messages, PR titles or PR bodies.
-- Merge by adding `ready-to-merge` (merge queue); `gh pr merge` without `--auto` is refused.
+- Merge by adding `ready-to-merge`; the merge queue merges it. Held PRs carry `awaiting-merge` instead.
 
 Procedures: `.agents/docs/` — file names describe the operation; read only the one you need.
