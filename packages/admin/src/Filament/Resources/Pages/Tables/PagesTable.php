@@ -171,6 +171,7 @@ class PagesTable implements TableConfigurator
                     ->after(self::afterBulkDelete(...)),
                 RestorePageBulkAction::make(),
                 ForceDeleteBulkAction::make()
+                    ->authorizeIndividualRecords('forceDelete')
                     ->after(self::afterBulkDelete(...)),
             ])
             ->emptyStateHeading(self::getEmptyStateHeading(...))
