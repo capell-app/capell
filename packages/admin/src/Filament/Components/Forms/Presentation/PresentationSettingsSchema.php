@@ -71,6 +71,9 @@ class PresentationSettingsSchema
                             ->reject(fn (PresentationPresetData $preset): bool => $preset->advanced && ! self::canViewAdvanced())
                             ->mapWithKeys(fn (PresentationPresetData $preset): array => [$preset->key => $preset->label])
                             ->all())
+                        // Advanced presets stay valid so a stored one does not fail the whole
+                        // save; MergeContentWidgetSettingsAction decides whether it is kept.
+                        ->in(fn (): array => array_keys(resolve(PresentationPresetRegistry::class)->all()))
                         ->placeholder(__('capell-admin::generic.default'))
                         ->helperText(__('capell-admin::generic.presentation_preset_info')),
                     Select::make('width_mode')
