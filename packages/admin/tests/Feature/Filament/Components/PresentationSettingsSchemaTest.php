@@ -72,6 +72,9 @@ it('shows resource controls with package resource group options for advanced edi
 });
 
 it('keeps selected resource metadata under the capell resources state', function (): void {
+    Permission::findOrCreate(CapellPermission::ManageAdvancedPresentationSettings->name());
+    Auth::login(test()->createUserWithPermission(CapellPermission::ManageAdvancedPresentationSettings->name()));
+
     $builder = ContentBuilder::make('content');
     $state = [
         [

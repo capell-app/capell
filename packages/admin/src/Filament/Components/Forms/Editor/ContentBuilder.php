@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms\Editor;
 
 use BackedEnum;
+use Capell\Admin\Actions\Widgets\EnforceAdvancedContentWidgetSettingsAction;
 use Capell\Admin\Actions\Widgets\MergeContentWidgetSettingsAction;
 use Capell\Admin\Actions\Widgets\NormalizeContentWidgetStateAction;
 use Capell\Admin\Actions\Widgets\PruneBlankWidgetSettingsAction;
@@ -32,6 +33,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
@@ -75,9 +77,13 @@ class ContentBuilder extends Builder
                     $state ?? [],
                     $this->registeredWidgetKeys(),
                 );
-                $normalizedState = NormalizeContentWidgetStateAction::run($restoredState);
+                // Every form save passes through here, however the state was written.
+                $enforcedState = EnforceAdvancedContentWidgetSettingsAction::run(
+                    $this->storedContent(),
+                    NormalizeContentWidgetStateAction::run($restoredState),
+                );
 
-                return $this->stripEmptyPresentationState($normalizedState);
+                return $this->stripEmptyPresentationState($enforcedState);
             })
             ->extraItemActions([
                 $this->settingsItemAction(),
@@ -179,6 +185,33 @@ class ContentBuilder extends Builder
                 $items,
             ),
         ])->render();
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function storedContent(): array
+    {
+        // A builder that is not attached to a schema has no record to read.
+        if (! isset($this->container)) {
+            return [];
+        }
+
+        $record = $this->getRecord();
+        $attribute = Str::afterLast($this->getName(), '.');
+
+        // A new translation resolves to its owner's record, which holds no content of its own.
+        if (! $record instanceof Model || ! array_key_exists($attribute, $record->getAttributes())) {
+            return [];
+        }
+
+        $content = $record->getAttribute($attribute);
+
+        if (is_string($content)) {
+            $content = json_decode($content, true);
+        }
+
+        return is_array($content) ? $content : [];
     }
 
     /**

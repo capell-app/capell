@@ -3,6 +3,15 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Widgets\MergeContentWidgetSettingsAction;
+use Capell\Admin\Enums\CapellPermission;
+use Illuminate\Support\Facades\Auth;
+use Spatie\Permission\Models\Permission;
+
+beforeEach(function (): void {
+    $permission = CapellPermission::ManageAdvancedPresentationSettings->name();
+    Permission::findOrCreate($permission);
+    Auth::login(test()->createUserWithPermission($permission));
+});
 
 it('updates modal-owned settings while retaining reserved and future metadata', function (): void {
     $widgetData = [
