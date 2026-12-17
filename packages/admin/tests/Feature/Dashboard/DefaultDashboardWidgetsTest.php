@@ -58,6 +58,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Schemas\Components\Livewire;
 use Filament\Widgets\Widget;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Livewire as LivewireTester;
 use LogicException;
 use ReflectionMethod;
@@ -421,3 +422,17 @@ it('stops mounted analytics reads when their class switch is disabled', function
     PopularPagesWidget::class,
     RisingPagesWidget::class,
 ]);
+
+it('loads the visible dashboard widgets together in one request', function (): void {
+    Auth::login(test()->createUserWithRole('super_admin'));
+
+    $components = new CapellDashboard()->getWidgetsSchemaComponents([UngatedFixtureFilamentWidget::class]);
+
+    assert($components[0] instanceof Livewire);
+
+    $html = LivewireTester::mount(UngatedFixtureFilamentWidget::class, $components[0]->getData());
+    $snapshot = json_decode(htmlspecialchars_decode((string) Str::of($html)->match('/wire:snapshot="([^"]+)"/')), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($snapshot['memo']['lazyLoaded'] ?? null)->toBeFalse()
+        ->and($snapshot['memo']['lazyIsolated'] ?? null)->toBeFalse();
+});
