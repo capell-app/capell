@@ -47,6 +47,7 @@ return [
     'work_first_reporting_period' => 'Figures cover :start to :end (:timezone).',
     'work_first_analytics_stale' => 'Showing last successful figures; the latest refresh failed.',
     'work_first_analytics_failed' => 'Page view figures could not be loaded.',
+    'widget_failed' => 'This panel could not load. Reload the page to try again.',
     'work_first_analytics_coverage' => 'Complete data for :covered of :total sites.',
     'work_first_analytics_insufficient' => 'There is not enough complete page view data for this period.',
     'work_first_edit_layout' => 'Edit dashboard',

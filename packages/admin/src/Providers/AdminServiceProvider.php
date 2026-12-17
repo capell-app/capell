@@ -255,6 +255,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\HomePageBlueprintIntercep
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\MaintenancePageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
+use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
@@ -803,6 +804,13 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
         on('flush-state', static function (): void {
             resolve(InstalledPanelRuntime::class)->forgetReplayedRoute();
+        });
+        // A widget that throws while rendering shows its own failed state instead of failing every widget in the request.
+        on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
+            ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
+        });
+        on('render', static function (mixed $component, mixed $view): void {
+            ContainWidgetRenderFailure::apply($component, $view);
         });
         // A host's replacement page view, applied once the page's own mount() or hydrate() has run.
         after('mount', static function (mixed $component): void {
