@@ -24,8 +24,6 @@ final class SiteStatsOverviewFilamentWidget extends StatsOverviewWidget implemen
     use HasDashboardDateRange;
     use HasDashboardSkeleton;
 
-    protected ?string $pollingInterval = null;
-
     /**
      * @var list<string>
      */

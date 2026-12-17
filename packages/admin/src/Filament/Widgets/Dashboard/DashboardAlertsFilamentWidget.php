@@ -24,8 +24,6 @@ final class DashboardAlertsFilamentWidget extends StatsOverviewWidget implements
     use GatedByRoleAndSettings;
     use HasDashboardSkeleton;
 
-    protected ?string $pollingInterval = null;
-
     protected static string $settingsKey = 'status_strip';
 
     /** @var list<string> */

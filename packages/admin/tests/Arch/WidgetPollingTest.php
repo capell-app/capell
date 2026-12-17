@@ -9,7 +9,8 @@ use Filament\Widgets\StatsOverviewWidget;
 /**
  * Filament's stats and chart widgets poll every five seconds unless told otherwise.
  * Each poll is a full Livewire request, so one open dashboard kept the server busy
- * for as long as the tab stayed open. Capell widgets must opt out explicitly.
+ * for as long as the tab stayed open. The guard asks each widget what
+ * getPollingInterval() returns, so trait and settings-driven intervals count.
  *
  * @return list<class-string>
  */
@@ -70,11 +71,17 @@ it('finds the stats and chart widgets it guards', function (): void {
     expect(capellPollingWidgetClasses())->toContain(SiteStatsOverviewFilamentWidget::class);
 });
 
-it('keeps every stats and chart widget from polling the server', function (): void {
-    $polling = array_values(array_filter(
-        capellPollingWidgetClasses(),
-        static fn (string $class): bool => new ReflectionClass($class)->getProperty('pollingInterval')->getDefaultValue() !== null,
-    ));
+it('keeps every Core stats and chart widget polling at most once a minute', function (): void {
+    $tooOften = [];
 
-    expect($polling)->toBe([]);
+    foreach (capellPollingWidgetClasses() as $class) {
+        $widget = new ReflectionClass($class)->newInstanceWithoutConstructor();
+        $interval = new ReflectionMethod($class, 'getPollingInterval')->invoke($widget);
+
+        if (is_string($interval) && (int) $interval < 60) {
+            $tooOften[$class] = $interval;
+        }
+    }
+
+    expect($tooOften)->toBe([]);
 });

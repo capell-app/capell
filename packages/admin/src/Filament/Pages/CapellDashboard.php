@@ -509,7 +509,7 @@ class CapellDashboard extends Dashboard
     /**
      * Filament widgets lazy-load when they scroll into view, which never fires for a widget whose
      * placeholder is empty or already off-screen, leaving a blank bordered box. Panels the visitor
-     * can see load as soon as the page does.
+     * can see load as soon as the page does, together in one request rather than one boot each.
      *
      * @param  class-string<Widget>|WidgetConfiguration  $widget
      * @return array<string, mixed>
@@ -522,7 +522,7 @@ class CapellDashboard extends Dashboard
             return [];
         }
 
-        return ['lazy' => 'on-load'];
+        return ['lazy' => 'on-load', 'lazy.bundle' => 'on-load'];
     }
 
     /**
