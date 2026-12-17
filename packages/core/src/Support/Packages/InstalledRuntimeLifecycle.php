@@ -57,6 +57,9 @@ final class InstalledRuntimeLifecycle
     /** @var WeakReference<Throwable>|null */
     private ?WeakReference $lastFailure = null;
 
+    /** @var WeakReference<RuntimeException>|null */
+    private ?WeakReference $partialProviders = null;
+
     /** @var array<string, true> */
     private array $activatedPackages = [];
 
@@ -144,6 +147,8 @@ final class InstalledRuntimeLifecycle
         try {
             $this->refresh($package);
         } catch (Throwable $throwable) {
+            // A test setup that loads only some of a package's providers fails where it is set up.
+            throw_if($this->partialProviders?->get() === $throwable, $throwable);
             throw_if(! $this->failed($throwable) && ! $this->unavailable, $throwable);
         }
     }
@@ -343,11 +348,16 @@ final class InstalledRuntimeLifecycle
             // A package that ships several providers stays switched off until all of them load. In
             // production that is a package this process does not run; in a test it is a setup that
             // named only some of them, which would otherwise surface far away as missing surfaces.
-            throw_if($loaded !== [] && $this->app->runningUnitTests(), RuntimeException::class, sprintf(
-                'Installed package [%s] has only some of its providers loaded, so it cannot activate. Also load: %s.',
-                $package,
-                implode(', ', array_keys($missing)),
-            ));
+            if ($loaded !== [] && $this->app->runningUnitTests()) {
+                $exception = new RuntimeException(sprintf(
+                    'Installed package [%s] has only some of its providers loaded, so it cannot activate. Also load: %s.',
+                    $package,
+                    implode(', ', array_keys($missing)),
+                ));
+                $this->partialProviders = WeakReference::create($exception);
+
+                throw $exception;
+            }
 
             return $completed[$package] = false;
         }

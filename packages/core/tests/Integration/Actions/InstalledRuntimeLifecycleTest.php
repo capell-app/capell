@@ -385,6 +385,24 @@ it('refuses in tests to leave a package switched off when only some of its provi
         ->and($provider->registrations)->toBe([]);
 });
 
+it('refuses in tests to leave a package switched off when a provider registered after boot completes only part of it', function (): void {
+    $package = CapellCore::getPackage(RuntimeLifecycleFixture::$packageName);
+    $package->manifest = CapellManifestData::fromArray(capellManifestV3Array(
+        name: $package->name,
+        providers: ['runtime' => [RuntimeLifecycleFixture::class, UnloadedLegacyRuntimeFixture::class]],
+    ));
+    CapellCore::markPackageInstalled($package->name);
+    $runtime = resolve(InstalledRuntimeLifecycle::class);
+    $ran = false;
+    $runtime->register(RuntimeLifecycleFixture::class, $package->name, 'runtime', static function () use (&$ran): void {
+        $ran = true;
+    });
+
+    expect(fn () => $runtime->refreshForBootstrap())
+        ->toThrow(RuntimeException::class, 'Also load: ' . UnloadedLegacyRuntimeFixture::class)
+        ->and($ran)->toBeFalse();
+});
+
 it('does not refresh panel surfaces when enabling a non-adopting package', function (): void {
     Event::fake([InstalledRuntimeRefreshed::class]);
     CapellCore::registerPackage('test/nonadopting', serviceProviderClass: LegacyEnableRuntimeFixture::class);
