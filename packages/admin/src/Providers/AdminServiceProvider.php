@@ -255,6 +255,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\HomePageBlueprintIntercep
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\MaintenancePageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
+use Capell\Admin\Support\Livewire\ContainedHandleComponents;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
@@ -392,7 +393,9 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Livewire\Mechanisms\DataStore;
 use Livewire\Mechanisms\HandleComponents\ComponentContext;
+use Livewire\Mechanisms\HandleComponents\HandleComponents;
 use Livewire\Mechanisms\HandleRequests\HandleRequests;
+use Livewire\Mechanisms\HandleSynths\HandleSynths;
 use Livewire\Mechanisms\PersistentMiddleware\PersistentMiddleware;
 
 use function Livewire\on;
@@ -806,6 +809,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             resolve(InstalledPanelRuntime::class)->forgetReplayedRoute();
         });
         // A widget that throws while rendering shows its own failed state instead of failing every widget in the request.
+        if (! resolve(HandleComponents::class) instanceof ContainedHandleComponents) {
+            app()->instance(HandleComponents::class, new ContainedHandleComponents(resolve(HandleSynths::class)));
+        }
+
+        on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
             ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
         });
