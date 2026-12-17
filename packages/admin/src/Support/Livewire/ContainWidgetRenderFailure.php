@@ -157,6 +157,16 @@ final class ContainWidgetRenderFailure
         }
     }
 
+    /**
+     * Livewire's flush-state hook: drops everything held for the request that just ended.
+     */
+    public static function flush(): void
+    {
+        self::$failed = null;
+        self::$calling = null;
+        self::$rendering = 0;
+    }
+
     private static function markFailed(Widget $component): void
     {
         self::$failed ??= new WeakMap;

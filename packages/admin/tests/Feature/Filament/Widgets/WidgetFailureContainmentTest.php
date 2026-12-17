@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Support\Livewire\ContainedHandleComponents;
+use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\ThrowingActionFixtureFilamentWidget;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\ThrowingFixtureFilamentWidget;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\ThrowingMountFixtureFilamentWidget;
@@ -61,4 +62,15 @@ it('lets a missing record through as before', function (): void {
 it('still contains render failures with this Livewire version', function (): void {
     expect(new ReflectionClass(HandleComponents::class)->hasMethod('getView'))->toBeTrue()
         ->and(resolve(HandleComponents::class))->toBeInstanceOf(ContainedHandleComponents::class);
+});
+
+it('forgets failed widgets when Livewire flushes its state between requests', function (): void {
+    $widget = new ThrowingViewDataFixtureFilamentWidget;
+    ContainWidgetRenderFailure::fail($widget, new RuntimeException('The view data failed.'));
+
+    expect(ContainWidgetRenderFailure::hasFailed($widget))->toBeTrue();
+
+    Livewire::flushState();
+
+    expect(ContainWidgetRenderFailure::hasFailed($widget))->toBeFalse();
 });
