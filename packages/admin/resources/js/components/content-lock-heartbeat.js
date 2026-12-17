@@ -121,13 +121,27 @@ export default function capellContentLockHeartbeat(config) {
             this.heartbeat()
             this.startHeartbeat()
 
+            // Release only when the page really goes: beforeunload also fires
+            // when the editor starts to close the tab and then chooses to stay.
             window.addEventListener('pagehide', () => {
                 this.release(true)
             })
 
-            window.addEventListener('beforeunload', () => {
-                this.release(true)
+            // A page restored from the back-forward cache let its lock go on
+            // the way out, so take it back, or go read-only if it was taken.
+            window.addEventListener('pageshow', (event) => {
+                if (event?.persisted) this.retake()
             })
+        },
+
+        retake() {
+            if (!this.released) {
+                return
+            }
+
+            this.released = false
+            this.startHeartbeat()
+            this.heartbeat()
         },
 
         bindForm() {
