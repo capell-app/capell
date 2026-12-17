@@ -14,7 +14,7 @@ export GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=test@example.test
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export CAPELL_TEST_TURBO_PUSH_WAIT_SECONDS=20
 mkdir -p "$HOME" "$scratch/bin" "$scratch/hooks"
-export EVENTS="$scratch/events" GH_EVENTS="$scratch/gh-events" PATH="$scratch/bin:$PATH"
+export PR_COMMENTS="$scratch/pr-comments" EVENTS="$scratch/events" GH_EVENTS="$scratch/gh-events" PATH="$scratch/bin:$PATH"
 export BLOCK_DIR="$scratch/block" CAPELL_TURBO_SUPERSEDE_POLL_SECONDS=0.5
 mkdir -p "$BLOCK_DIR"
 
@@ -43,6 +43,9 @@ cat > "$scratch/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_EVENTS"
 if [ "$1 $2" = 'pr list' ]; then echo 7; fi
+# The PR's comments, one JSON string per line, so `pr view` can show earlier results to the hook.
+if [ "$1 $2" = 'pr comment' ]; then python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "${@: -1}" >> "$PR_COMMENTS"; fi
+if [ "$1 $2" = 'pr view' ]; then cat "$PR_COMMENTS" 2> /dev/null; fi
 if [ "$1" = api ] && [ -e "$BLOCK_DIR/status-fails" ]; then exit 1; fi
 STUB
 # Composer: install writes a vendor/ matching composer.lock whose vendor/bin/pest names the lock it was installed for.
@@ -197,7 +200,17 @@ wait_for '^EXIT=' "$failing_log" || fail 'the failing deferred job did not finis
 rm "$BLOCK_DIR/fail"
 grep -qx 'EXIT=1' "$failing_log" || { cat "$failing_log" >&2; fail 'a failed deferred check did not exit 1'; }
 grep -q "for $failing: exit 1. Failed: pre-push-phpstan." "$GH_EVENTS" || { cat "$GH_EVENTS" >&2; fail 'the failure comment did not name the failed check'; }
-grep -q "^api repos/capell-app/capell/statuses/$failing -f state=failure -f context=turbo-deferred" "$GH_EVENTS" || fail 'the failure did not set the turbo-deferred status'
+grep -q "^api repos/capell-app/capell/statuses/$failing -f state=failure -f context=turbo-deferred -f description=Failed: pre-push-phpstan" "$GH_EVENTS" || fail 'the failure did not set the turbo-deferred status with a Failed: description'
+
+# merge-pr.sh lets comments decide before it reads the status, so a pass after a failure comment on the same head must
+# also be commented, or that head stays refused.
+rerun=$(commit rerun-after-failure)
+printf '%s\n' "\"Turbo deferred checks for $rerun: exit 1. Failed: pre-push-phpstan.\"" >> "$PR_COMMENTS"
+push feature/turbo
+rerun_log="$HOME/.local/state/turbo-push/feature%2Fturbo-$rerun.log"
+wait_for '^EXIT=' "$rerun_log" || fail 'the rerun after a failure did not finish'
+grep -q "^pr comment 7 .*for $rerun: exit 0" "$GH_EVENTS" || { cat "$GH_EVENTS" >&2; fail 'a pass after a failure comment was not commented'; }
+grep -q "^api repos/capell-app/capell/statuses/$rerun -f state=success -f context=turbo-deferred -f description=Passed:" "$GH_EVENTS" || fail 'the pass did not set a Passed: status'
 
 # If the status cannot be set, the pass is posted as a comment so it is never lost.
 touch "$BLOCK_DIR/status-fails"
@@ -300,6 +313,8 @@ broken=$(commit broken)
 COMPOSER_FAIL=1 push feature/turbo 2> /dev/null
 deferred "$broken"
 grep -qx 'EXIT=75' "$job_log" || { cat "$job_log" >&2; fail 'a failed install was not reported as not run'; }
+# merge-pr.sh reads a status as not run only when its description starts "Not run" (an error alone reads as a failure).
+grep -q "^api repos/capell-app/capell/statuses/$broken -f state=error -f context=turbo-deferred -f description=Not run: no vendor/" "$GH_EVENTS" || fail 'the not-run status did not start with Not run:'
 grep -q "^pr comment 7 .*for $broken did not run: no vendor/ for this composer.lock (composer install .* failed (exit 2): Your requirements could not be resolved" "$GH_EVENTS" || fail 'the not-run result did not carry the composer error'
 ! grep -q "for $broken: exit" "$GH_EVENTS" || fail 'a failed install posted a pass or failure'
 ! grep -qx 'ran pre-push-phpstan' "$EVENTS" || fail 'the slow checks ran without a vendor/'

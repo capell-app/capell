@@ -382,19 +382,37 @@ def superseded_note(root, url, target, branch):
     return f'Turbo deferred checks for {target}: superseded by {moved}; no result posted.'
 
 
-def report(root, updates, body, state=None, sha=None):
-    """Post body on the branch's open PR. A pass (state success) sets the turbo-deferred commit status instead and posts no comment; if the status cannot be set the comment is posted, so a pass is never lost."""
+def report(root, updates, body, state=None, sha=None, description=None):
+    """Post body on the branch's open PR and, when a state is given, set the turbo-deferred commit status on sha.
+
+    A plain pass needs no comment: the status says it. merge-pr.sh lets comments decide before it reads the status, so a
+    pass still gets its comment when this sha already has a non-pass comment (a failure it must clear), and when the
+    status could not be set, so a pass is never lost.
+    """
     branch = next((b[len('refs/heads/'):] for _, _, b, _ in updates if b.startswith('refs/heads/')), None)
     gh = shutil.which('gh')
-    status_set = bool(gh and sha and state and set_status(root, gh, sha, state, body))
-    if status_set and state == 'success':
-        return 0
+    status_set = bool(gh and sha and state and set_status(root, gh, sha, state, description or body))
+    number = None
     if branch and gh:
         found = safe.capture([gh, 'pr', 'list', '--repo', 'capell-app/capell', '--head', branch, '--state', 'open', '--json', 'number', '--jq', '.[0].number // empty'], cwd=root)
-        number = found.stdout.decode().strip()
-        if found.returncode or (number and safe.capture([gh, 'pr', 'comment', number, '--repo', 'capell-app/capell', '--body', body], cwd=root).returncode):
+        if found.returncode:
             return 1
+        number = found.stdout.decode().strip()
+    if status_set and state == 'success' and not (number and earlier_result_comment(root, gh, number, sha)):
+        return 0
+    if number and safe.capture([gh, 'pr', 'comment', number, '--repo', 'capell-app/capell', '--body', body], cwd=root).returncode:
+        return 1
     return 0
+
+
+def earlier_result_comment(root, gh, number, sha):
+    """True when the PR already has a comment for sha that is not a pass, or the comments cannot be read."""
+    result = safe.capture([gh, 'pr', 'view', number, '--repo', 'capell-app/capell', '--json', 'comments', '--jq', '.comments[].body | @json'], cwd=root)
+    if result.returncode:
+        return True
+    prefix = f'Turbo deferred checks for {sha}'
+    bodies = [json.loads(line) for line in result.stdout.decode().splitlines() if line.strip()]
+    return any(body.startswith(prefix) and f'{prefix}: exit 0.' not in body for body in bodies)
 
 
 def set_status(root, gh, sha, state, description):
@@ -449,7 +467,7 @@ def main():
         if not wait_until_advertised(root, url, updates):
             body = 'Turbo deferred checks did not run: the push was not confirmed in time. Push again without turbo to run them.'
             print(body)
-            report(root, updates, body, 'failure', git(root, 'rev-parse', f'{updates[0][1]}^{{commit}}').decode().strip())
+            report(root, updates, body, 'failure', git(root, 'rev-parse', f'{updates[0][1]}^{{commit}}').decode().strip(), 'Not run: the push was not confirmed in time')
             # Release the claim so a retried push of the same commit can defer again.
             shutil.rmtree(sys.argv[2], ignore_errors=True)
             print('EXIT=1')
@@ -478,7 +496,7 @@ def main():
                 finished.set()
                 body = f'Turbo deferred checks for {target} did not run: no vendor/ for this composer.lock ({error}). Nothing failed.'
                 print(body)
-                report(root, updates, body, 'error', target)
+                report(root, updates, body, 'error', target, f'Not run: no vendor/ for this composer.lock ({error})')
                 shutil.rmtree(sys.argv[2], ignore_errors=True)
                 print('EXIT=75')
                 return 75
@@ -502,7 +520,9 @@ def main():
             # Named in the words merge-pr.sh reads, so it can say which check to rerun by hand.
             body += f" Failed: {' '.join(failed_checks)}."
         print(body)
-        status = report(root, updates, body, 'failure' if status else 'success', checked) or status
+        # Descriptions use the prefixes merge-pr.sh reads: Passed:, Failed: <checks>, Not run:.
+        description = ('Failed: ' + ' '.join(failed_checks)) if status and failed_checks else (f'Failed: exit {status}' if status else 'Passed: deferred checks')
+        status = report(root, updates, body, 'failure' if status else 'success', checked, description) or status
         print(f'EXIT={status}')
         return status
     run_checks(root, remote, url, incoming, updates, legacy, deferred=False, turbo=turbo)
