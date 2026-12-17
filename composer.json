@@ -327,6 +327,8 @@
             "Capell\\Core\\Tests\\": "packages/core/tests/",
             "Acme\\AnnouncementBar\\": "packages/core/tests/Unit/PHPStan/Fixtures/Tutorial/src/",
             "Acme\\OutboundAlerts\\": "packages/core/tests/fixtures/outbound-messages/acme-alerts/src/",
+            "Acme\\Nested\\": "packages/core/tests/fixtures/outbound-messages/acme-nested/src/",
+            "Acme\\Inner\\": "packages/core/tests/fixtures/outbound-messages/acme-nested/src/Inner/",
             "Vendor\\ExtensionConformance\\": "packages/core/tests/Support/ExtensionConformance/",
             "Capell\\Marketplace\\Tests\\": "packages/marketplace/tests",
             "Capell\\Frontend\\Tests\\": "packages/frontend/tests/",

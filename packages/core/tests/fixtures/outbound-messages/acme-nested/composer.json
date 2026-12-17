@@ -1,0 +1,9 @@
+{
+    "name": "acme/nested",
+    "autoload": {
+        "psr-4": {
+            "Acme\\Nested\\": "./src/",
+            "Acme\\Inner\\": "src/Inner/"
+        }
+    }
+}

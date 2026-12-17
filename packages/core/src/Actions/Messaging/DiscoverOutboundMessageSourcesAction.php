@@ -13,6 +13,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Notifications\Notification;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use PhpToken;
 use ReflectionClass;
 use Symfony\Component\Finder\Finder;
 use Throwable;
@@ -46,8 +47,8 @@ class DiscoverOutboundMessageSourcesAction
     {
         $sources = [];
 
-        foreach ($this->roots($manifests ?? $this->manifestLoader->discover()) as [$package, $prefix, $directory]) {
-            foreach ($this->classesIn($prefix, $directory) as $class) {
+        foreach ($this->roots($manifests ?? $this->manifestLoader->discover()) as [$package, $directory]) {
+            foreach ($this->classesIn($directory) as $class) {
                 $source = $this->sourceFor($class, $package);
 
                 if ($source instanceof OutboundMessageSourceData) {
@@ -63,7 +64,7 @@ class DiscoverOutboundMessageSourcesAction
 
     /**
      * @param  array<string, CapellManifestData>  $manifests
-     * @return list<array{0: string, 1: string, 2: string}> package name, namespace prefix, directory
+     * @return list<array{0: string, 1: string}> package name and source directory
      */
     private function roots(array $manifests): array
     {
@@ -71,7 +72,7 @@ class DiscoverOutboundMessageSourcesAction
         $appPath = app_path();
 
         if (is_dir($appPath)) {
-            $roots[] = [ResolveOutboundMessageOwnerAction::APPLICATION, 'App\\', $appPath];
+            $roots[] = [ResolveOutboundMessageOwnerAction::APPLICATION, $appPath];
         }
 
         foreach ($manifests as $manifest) {
@@ -83,15 +84,15 @@ class DiscoverOutboundMessageSourcesAction
                 continue;
             }
 
-            foreach ($this->psr4($manifest->installPath) as $prefix => $directory) {
-                $roots[] = [$manifest->name, $prefix, $directory];
+            foreach ($this->psr4($manifest->installPath) as $directory) {
+                $roots[] = [$manifest->name, $directory];
             }
         }
 
         return $roots;
     }
 
-    /** @return array<string, string> */
+    /** @return list<string> source directories */
     private function psr4(string $installPath): array
     {
         $composerPath = rtrim($installPath, '/') . '/composer.json';
@@ -110,10 +111,12 @@ class DiscoverOutboundMessageSourcesAction
 
         foreach ($map as $prefix => $paths) {
             foreach ((array) $paths as $path) {
-                $directory = rtrim($installPath, '/') . '/' . trim((string) $path, '/');
+                // Composer accepts "", "./src" and "src/" for the same kind of mapping.
+                $relative = trim((string) preg_replace('#^(\./)+#', '', (string) $path), '/');
+                $directory = rtrim($installPath, '/') . ($relative === '' ? '' : '/' . $relative);
 
                 if (is_string($prefix) && is_dir($directory) && ! str_contains($prefix, 'Database\\')) {
-                    $roots[$prefix] = $directory;
+                    $roots[] = $directory;
                 }
             }
         }
@@ -122,10 +125,11 @@ class DiscoverOutboundMessageSourcesAction
     }
 
     /** @return list<string> */
-    private function classesIn(string $prefix, string $directory): array
+    private function classesIn(string $directory): array
     {
         $classes = [];
-        $finder = Finder::create()->files()->name('*.php')->in($directory)->ignoreUnreadableDirs();
+        // A root mapped to the package directory itself must not walk into its dependencies.
+        $finder = Finder::create()->files()->name('*.php')->in($directory)->exclude(['vendor', 'node_modules'])->ignoreUnreadableDirs();
 
         foreach ($finder as $file) {
             $contents = $file->getContents();
@@ -134,11 +138,56 @@ class DiscoverOutboundMessageSourcesAction
                 continue;
             }
 
-            $relative = str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname());
-            $classes[] = rtrim($prefix, '\\') . '\\' . $relative;
+            // Name the class by what the file declares, not by its path: a package can nest one
+            // PSR-4 root inside another, and the outer root's name for an inner file would make
+            // Composer include that file a second time.
+            $class = $this->declaredClass($contents);
+
+            if ($class !== null) {
+                $classes[] = $class;
+            }
         }
 
         return $classes;
+    }
+
+    private function declaredClass(string $contents): ?string
+    {
+        $namespace = '';
+        $previous = null;
+        $tokens = PhpToken::tokenize($contents);
+
+        foreach ($tokens as $index => $token) {
+            if ($token->isIgnorable()) {
+                continue;
+            }
+
+            if ($token->is(T_NAMESPACE)) {
+                $namespace = '';
+
+                for ($next = $index + 1; isset($tokens[$next]) && ! $tokens[$next]->is([';', '{']); $next++) {
+                    if ($tokens[$next]->is([T_NAME_QUALIFIED, T_STRING])) {
+                        $namespace .= $tokens[$next]->text;
+                    }
+                }
+            }
+
+            if ($token->is(T_CLASS) && ! $previous?->is([T_NEW, T_DOUBLE_COLON])) {
+                for ($next = $index + 1; isset($tokens[$next]); $next++) {
+                    if ($tokens[$next]->is(T_STRING)) {
+                        return ltrim($namespace . '\\' . $tokens[$next]->text, '\\');
+                    }
+
+                    if (! $tokens[$next]->isIgnorable()) {
+                        break;
+                    }
+                }
+            }
+
+            $previous = $token;
+        }
+
+        return null;
     }
 
     private function sourceFor(string $class, string $package): ?OutboundMessageSourceData
