@@ -69,14 +69,14 @@ function capellPollingWidgetClasses(): array
 
 function pollingIntervalSeconds(string $interval): float
 {
-    if (preg_match('/^(\d+(?:\.\d+)?)(ms|s|m|h)?$/', trim($interval), $parts) !== 1) {
+    // Livewire's wire:poll reads whole numbers of ms, s or m only.
+    if (preg_match('/^(\d+)(ms|s|m)?$/', trim($interval), $parts) !== 1) {
         throw new LogicException(sprintf('Cannot read the polling interval "%s".', $interval));
     }
 
     return (float) $parts[1] * match ($parts[2] ?? 's') {
         'ms' => 0.001,
         'm' => 60,
-        'h' => 3600,
         default => 1,
     };
 }
@@ -85,7 +85,8 @@ it('reads polling intervals in their own units', function (): void {
     expect(pollingIntervalSeconds('500ms'))->toBe(0.5)
         ->and(pollingIntervalSeconds('5s'))->toBe(5.0)
         ->and(pollingIntervalSeconds('2m'))->toBe(120.0)
-        ->and(pollingIntervalSeconds('1h'))->toBe(3600.0);
+        ->and(fn (): float => pollingIntervalSeconds('1h'))->toThrow(LogicException::class)
+        ->and(fn (): float => pollingIntervalSeconds('90.5s'))->toThrow(LogicException::class);
 });
 
 it('finds the stats and chart widgets it guards', function (): void {

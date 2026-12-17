@@ -809,7 +809,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             resolve(InstalledPanelRuntime::class)->forgetReplayedRoute();
         });
         // A widget that throws while rendering shows its own failed state instead of failing every widget in the request.
-        if (! resolve(HandleComponents::class) instanceof ContainedHandleComponents) {
+        // Only while Livewire still has the method the replacement overrides: a renamed getView()
+        // costs widget containment rather than failing every request.
+        if (new ReflectionClass(HandleComponents::class)->hasMethod('getView') && ! resolve(HandleComponents::class) instanceof ContainedHandleComponents) {
             app()->instance(HandleComponents::class, new ContainedHandleComponents(resolve(HandleSynths::class)));
         }
 

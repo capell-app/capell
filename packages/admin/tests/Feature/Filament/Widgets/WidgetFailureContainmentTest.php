@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Support\Livewire\ContainedHandleComponents;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\ThrowingActionFixtureFilamentWidget;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\ThrowingFixtureFilamentWidget;
 use Capell\Admin\Tests\Feature\Filament\Widgets\Fixtures\ThrowingMountFixtureFilamentWidget;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Exceptions;
 use Livewire\Livewire;
+use Livewire\Mechanisms\HandleComponents\HandleComponents;
 
 uses(CreatesAdminUser::class);
 
@@ -54,4 +56,9 @@ it('lets a missing record through as before', function (): void {
         ->assertNotFound();
 
     Exceptions::assertReported(ModelNotFoundException::class);
+});
+
+it('still contains render failures with this Livewire version', function (): void {
+    expect(new ReflectionClass(HandleComponents::class)->hasMethod('getView'))->toBeTrue()
+        ->and(resolve(HandleComponents::class))->toBeInstanceOf(ContainedHandleComponents::class);
 });
