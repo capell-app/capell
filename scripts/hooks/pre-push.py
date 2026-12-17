@@ -382,15 +382,25 @@ def superseded_note(root, url, target, branch):
     return f'Turbo deferred checks for {target}: superseded by {moved}; no result posted.'
 
 
-def report(root, updates, body):
+def report(root, updates, body, state=None, sha=None):
+    """Post body on the branch's open PR. A pass (state success) sets the turbo-deferred commit status instead and posts no comment; if the status cannot be set the comment is posted, so a pass is never lost."""
     branch = next((b[len('refs/heads/'):] for _, _, b, _ in updates if b.startswith('refs/heads/')), None)
     gh = shutil.which('gh')
+    status_set = bool(gh and sha and state and set_status(root, gh, sha, state, body))
+    if status_set and state == 'success':
+        return 0
     if branch and gh:
         found = safe.capture([gh, 'pr', 'list', '--repo', 'capell-app/capell', '--head', branch, '--state', 'open', '--json', 'number', '--jq', '.[0].number // empty'], cwd=root)
         number = found.stdout.decode().strip()
         if found.returncode or (number and safe.capture([gh, 'pr', 'comment', number, '--repo', 'capell-app/capell', '--body', body], cwd=root).returncode):
             return 1
     return 0
+
+
+def set_status(root, gh, sha, state, description):
+    """Set the turbo-deferred commit status that merge tooling reads; True when GitHub accepted it."""
+    result = safe.capture([gh, 'api', f'repos/capell-app/capell/statuses/{sha}', '-f', f'state={state}', '-f', 'context=turbo-deferred', '-f', f'description={description[:140]}'], cwd=root)
+    return result.returncode == 0
 
 
 def main():
@@ -439,7 +449,7 @@ def main():
         if not wait_until_advertised(root, url, updates):
             body = 'Turbo deferred checks did not run: the push was not confirmed in time. Push again without turbo to run them.'
             print(body)
-            report(root, updates, body)
+            report(root, updates, body, 'failure', git(root, 'rev-parse', f'{updates[0][1]}^{{commit}}').decode().strip())
             # Release the claim so a retried push of the same commit can defer again.
             shutil.rmtree(sys.argv[2], ignore_errors=True)
             print('EXIT=1')
@@ -468,7 +478,7 @@ def main():
                 finished.set()
                 body = f'Turbo deferred checks for {target} did not run: no vendor/ for this composer.lock ({error}). Nothing failed.'
                 print(body)
-                report(root, updates, body)
+                report(root, updates, body, 'error', target)
                 shutil.rmtree(sys.argv[2], ignore_errors=True)
                 print('EXIT=75')
                 return 75
@@ -486,12 +496,13 @@ def main():
             print('EXIT=75')
             return 75
         signal.signal(signal.SIGTERM, signal.SIG_DFL)
-        body = f'Turbo deferred checks for {git(root, "rev-parse", f"{updates[0][1]}^{{commit}}").decode().strip()}: exit {status}.'
+        checked = git(root, 'rev-parse', f'{updates[0][1]}^{{commit}}').decode().strip()
+        body = f'Turbo deferred checks for {checked}: exit {status}.'
         if status and failed_checks:
             # Named in the words merge-pr.sh reads, so it can say which check to rerun by hand.
             body += f" Failed: {' '.join(failed_checks)}."
         print(body)
-        status = report(root, updates, body) or status
+        status = report(root, updates, body, 'failure' if status else 'success', checked) or status
         print(f'EXIT={status}')
         return status
     run_checks(root, remote, url, incoming, updates, legacy, deferred=False, turbo=turbo)

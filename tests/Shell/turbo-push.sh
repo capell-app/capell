@@ -43,6 +43,7 @@ cat > "$scratch/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$GH_EVENTS"
 if [ "$1 $2" = 'pr list' ]; then echo 7; fi
+if [ "$1" = api ] && [ -e "$BLOCK_DIR/status-fails" ]; then exit 1; fi
 STUB
 # Composer: install writes a vendor/ matching composer.lock whose vendor/bin/pest names the lock it was installed for.
 cat > "$scratch/bin/composer" <<'STUB'
@@ -145,7 +146,9 @@ grep -qx 'EXIT=0' "$log" || { cat "$log" >&2 2> /dev/null; fail 'the deferred ch
 after=$(tail -n +"$(( $(wc -l <<< "$before") + 1 ))" "$EVENTS")
 grep -qx 'ran pre-push-phpstan' <<< "$after" || fail 'the slow analysis did not run after the push'
 ! grep -qx 'ran detect-private-key' <<< "$after" || fail 'the deferred run repeated the pre-push checks'
-[ "$(grep -c '^pr comment 7' "$GH_EVENTS")" = 1 ] || fail 'the deferred result was not reported exactly once'
+# A pass sets the turbo-deferred commit status and posts no comment.
+[ "$(grep -c "^api repos/capell-app/capell/statuses/$sha -f state=success -f context=turbo-deferred" "$GH_EVENTS")" = 1 ] || fail 'the pass did not set the turbo-deferred status exactly once'
+! grep -q '^pr comment' "$GH_EVENTS" || fail 'a passing deferred run posted a comment'
 
 # A deferred job whose branch moves on while it waits for a heavy slot stops, posts nothing and frees the queue
 # (2026-12-08: six of ten queued Core deferred jobs were for superseded heads). A newer turbo push stops it at once.
@@ -168,7 +171,7 @@ grep -qx 'EXIT=75' "$older_log" || fail 'the superseded job did not exit as not 
 { wait_for '^EXIT=' "$newer_log" && grep -qx 'EXIT=0' "$newer_log"; } || { cat "$newer_log" >&2; fail 'the newer head was not checked'; }
 ! grep -q "ran blocked $older" "$EVENTS" || fail "the superseded job's queued check went on to run"
 ! grep -q "$older" "$GH_EVENTS" || fail 'the superseded job posted a result'
-[ "$(grep -c "for $newer: exit 0" "$GH_EVENTS")" = 1 ] || fail 'the newer head was not reported exactly once'
+[ "$(grep -c "^api repos/capell-app/capell/statuses/$newer -f state=success" "$GH_EVENTS")" = 1 ] || fail 'the newer head was not reported exactly once'
 
 # The head moved by a push that defers nothing: the waiting job sees it on the remote and stops.
 waiting=$(commit waiting)
@@ -194,6 +197,17 @@ wait_for '^EXIT=' "$failing_log" || fail 'the failing deferred job did not finis
 rm "$BLOCK_DIR/fail"
 grep -qx 'EXIT=1' "$failing_log" || { cat "$failing_log" >&2; fail 'a failed deferred check did not exit 1'; }
 grep -q "for $failing: exit 1. Failed: pre-push-phpstan." "$GH_EVENTS" || { cat "$GH_EVENTS" >&2; fail 'the failure comment did not name the failed check'; }
+grep -q "^api repos/capell-app/capell/statuses/$failing -f state=failure -f context=turbo-deferred" "$GH_EVENTS" || fail 'the failure did not set the turbo-deferred status'
+
+# If the status cannot be set, the pass is posted as a comment so it is never lost.
+touch "$BLOCK_DIR/status-fails"
+unset_status=$(commit status-unavailable)
+push feature/turbo
+unset_log="$HOME/.local/state/turbo-push/feature%2Fturbo-$unset_status.log"
+wait_for '^EXIT=' "$unset_log" || fail 'the deferred job with no status access did not finish'
+rm "$BLOCK_DIR/status-fails"
+grep -qx 'EXIT=0' "$unset_log" || { cat "$unset_log" >&2; fail 'a failed status call changed the deferred result'; }
+grep -q "^pr comment 7 .*for $unset_status: exit 0" "$GH_EVENTS" || fail 'a pass was lost when the status could not be set'
 
 # A PHP checkout with no vendor/ (a light worktree) still runs the slow checks: the deferred job installs a vendor/
 # for the pushed composer.lock once, into a cache keyed by the lock's sha256, then clones it into its snapshot
@@ -219,7 +233,7 @@ grep -qx 'EXIT=0' "$job_log" || { cat "$job_log" >&2; fail 'the deferred checks 
 grep -qx 'heavy run -w 1 core-deferred-vendor -- .*composer install --no-interaction --no-scripts --prefer-dist' "$EVENTS" || fail 'composer install did not run under heavy at weight 1'
 grep -qx "pest: installed for $first_hash" "$EVENTS" || fail 'the slow checks did not see vendor/bin/pest'
 ! grep -qx 'vendor is a link' "$EVENTS" || fail 'the snapshot vendor/ is a symlink'
-grep -q "for $light: exit 0" "$GH_EVENTS" || fail 'the deferred result was not posted as a pass'
+grep -q "^api repos/capell-app/capell/statuses/$light -f state=success" "$GH_EVENTS" || fail 'the deferred result was not set as a pass'
 ! grep -q "for $light did not run" "$GH_EVENTS" || fail 'a provided vendor/ was still reported as not run'
 cmp -s "$cache/$first_hash/composer.lock" "$repo/composer.lock" || fail 'the installed vendor/ was not cached under its lock hash'
 [ ! -e "$repo/vendor" ] || fail 'the deferred checks wrote a vendor/ into the pushing checkout'
