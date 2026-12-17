@@ -85,29 +85,12 @@ it('keys an unattributed raw send apart from every class', function (): void {
     expect(OutboundMessageSourceData::unattributed('mail')->key())->toBe('unattributed|-|mail');
 });
 
-it('names a file only by the PSR-4 root that owns it when a package nests one root inside another', function (): void {
+it('names each class by the namespace its file declares when a package nests one PSR-4 root inside another', function (): void {
     $fixtures = dirname(__DIR__, 3) . '/fixtures';
     $path = $fixtures . '/outbound-messages/acme-nested';
 
-    // Behave like Composer's PSR-4 loader: resolve any name under a known prefix to a file beneath
-    // that prefix's directory and include it. Naming the inner file through the outer prefix
-    // therefore finds the same file again, which redeclares the class.
-    spl_autoload_register(static function (string $class) use ($path): void {
-        foreach (['Acme\\Inner\\' => '/src/Inner/', 'Acme\\Nested\\' => '/src/'] as $prefix => $directory) {
-            if (! str_starts_with($class, $prefix)) {
-                continue;
-            }
-
-            $file = $path . $directory . str_replace('\\', '/', substr($class, strlen($prefix))) . '.php';
-
-            if (is_file($file)) {
-                require $file;
-
-                return;
-            }
-        }
-    });
-
+    // Composer maps both roots (see autoload-dev), so naming the inner file through the outer
+    // prefix finds the same file again and redeclares the class. The outer root is written "./src/".
     // The package's own classes are already loaded by the time the catalogue syncs.
     expect(class_exists(InnerNotification::class))->toBeTrue();
 
