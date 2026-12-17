@@ -147,8 +147,11 @@ final class InstalledRuntimeLifecycle
         try {
             $this->refresh($package);
         } catch (Throwable $throwable) {
-            // A test setup that loads only some of a package's providers fails where it is set up.
-            throw_if($this->partialProviders?->get() === $throwable, $throwable);
+            // Once the application has booted, a test setup that loaded only some of a package's
+            // providers fails where it is set up. A provider registered later refreshes only its
+            // own package, and the rest of that package may still be on the way, so it stays quiet
+            // until an explicit refresh.
+            throw_if($package === null && $this->partialProviders?->get() === $throwable, $throwable);
             throw_if(! $this->failed($throwable) && ! $this->unavailable, $throwable);
         }
     }
