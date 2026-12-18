@@ -213,7 +213,6 @@ Source: `packages/admin/config/capell-admin.php`
 | `CAPELL_AUTO_TRANSLATE_LANGUAGE_TEXT`                           | `true`                                 | Shows the auto-translate action on language repeater tabs                                                                            |
 | `CAPELL_TRANSLATION_TABS_ORIENTATION`                           | `horizontal`                           | Default tab layout (`horizontal` or `vertical`) for translation tabs; config key `capell-admin.translation_tabs_orientation`         |
 | `CAPELL_SHOW_CONFIGURATOR_TYPE_HINT`                            | `false`                                | Allows developer-only configurator class path hints in blueprint selectors when the admin setting also enables them                  |
-| `CAPELL_LAYOUT_BUILDER_DEFAULT_EDITOR_MODE`                     | `content_first`                        | Default Layout Builder editor mode                                                                                                   |
 | `CAPELL_LAYOUT_BUILDER_PREVIEW_MATCH_FRONTEND_CONTAINER_LAYOUT` | `true`                                 | Keeps admin layout previews aligned with frontend container behaviour                                                                |
 | `CAPELL_UPDATE_DANGER_THRESHOLD`                                | `3`                                    | Version-behind count treated as dangerous in upgrade notices                                                                         |
 | `CAPELL_UPDATE_API_ENABLED`                                     | `true`                                 | Enables update checks against the Capell update API                                                                                  |
@@ -437,7 +436,6 @@ finds none — which does not mean they are dead. Do not remove them.
 | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
 | `capell.publishing-studio.release_windows.*`, `.notifications.*`, `.review_policy.*` | `capell-app/publishing-studio` (`ReleaseWindowGuard`) and `capell-app/automation-studio` |
 | `capell.sitemap.xml_path`, `.disk`, `.directory`                                     | `capell-app/site-discovery`                                                              |
-| `capell-admin.layout_builder.allowed_editor_modes`                                   | `capell-app/layout-builder` (`LayoutBuilderConfiguration`)                               |
 | `capell-frontend.breakpoints.lg`                                                     | `capell-app/theme-foundation` views                                                      |
 
 Release windows in particular are enforced by the Publishing Studio package. Without it

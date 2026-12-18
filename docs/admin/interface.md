@@ -41,19 +41,6 @@ Content stays in the page editor unless a package registers richer fields or sec
 
 Start with [Create your first page](../getting-started/create-your-first-page.md) when you need the full authoring flow.
 
-### Choose what a page form shows
-
-Each page type decides how much of a page's form editors see, with one setting:
-
-1. Open **Blueprints**, under Design, and edit the page type's blueprint.
-2. On the **Frontend** tab, set **Page form shows**:
-    - **Title and content**: the title and the content field, with no layout tools. Use it for pages that are just text, such as the error and maintenance pages.
-    - **Title, content and layout**: the content field, with the page's layout in its **Layout** tab. This is the default.
-    - **Title and layout**: no content field. The page is built from its layout. Content written before the switch is kept, and comes back if you switch again.
-3. Save the blueprint.
-
-One page can differ from its page type: open the page, go to its **Layout** tab and set **Page form shows** there. Leave it empty, which names the page type's choice, to follow the page type. Only people who may change the page's layout see this choice. It changes the admin form only; visitors see the same page whichever you choose.
-
 ### On a phone
 
 The admin works on a phone for quick edits and checks: correcting text, swapping an image, publishing or unpublishing, and reviewing what is live. In the page editor, Save, Save draft, Preview and More stay in a bar at the bottom of the screen. Tabs that do not fit collapse into a menu. Building or rearranging a layout is a desktop task.

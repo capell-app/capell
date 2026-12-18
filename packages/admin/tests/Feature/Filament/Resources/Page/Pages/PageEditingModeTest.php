@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Filament\Resources\Blueprints\Pages\ManageBlueprints;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Models\Blueprint;
@@ -45,6 +46,27 @@ function pageEditingModeVisibleFieldNames(Testable $editor): array
     ));
 }
 
+/**
+ * Every visible field, whatever its name or label, that offers someone an editing mode.
+ *
+ * @return list<string>
+ */
+function pageEditingModeChoices(Testable $editor, string $schemaName): array
+{
+    $form = $editor->instance()->getSchema($schemaName);
+    throw_unless($form instanceof Schema, RuntimeException::class, 'Expected the form to be open.');
+
+    $modes = array_map(static fn (PageEditingMode $mode): string => $mode->value, PageEditingMode::cases());
+    $fields = $form->getFlatFields();
+    expect($fields)->not->toBeEmpty();
+
+    return array_values(array_map(
+        static fn (Field $field): string => $field->getName(),
+        array_filter($fields, static fn (Field $field): bool => method_exists($field, 'getOptions')
+            && array_intersect($modes, array_map(strval(...), array_keys($field->getOptions()))) !== []),
+    ));
+}
+
 it('shows the content field for title and content and for title, content and layout, and leaves it out for title and layout', function (?string $pageTypeMode, bool $showsContent): void {
     $page = pageEditingModePage($pageTypeMode);
 
@@ -77,19 +99,39 @@ it('keeps the content written before the page switched to title and layout when 
     expect($page->translations()->sole()->content)->toBe('<p>Written by hand</p>');
 });
 
-it('offers the page its own choice in the Layout tab and saves it', function (): void {
-    $page = pageEditingModePage('simple_visual');
+it('shows no mode choice on the page form, and keeps a stored one when the page is saved', function (?string $pageMode): void {
+    $page = pageEditingModePage('simple_visual', $pageMode);
 
-    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertFormFieldExists('meta.editing_mode', fn ($field): bool => $field->getPlaceholder() === __('capell-admin::form.editing_mode_follow_page_type', [
-            'mode' => __('capell-admin::form.editing_mode_options.simple_visual'),
-        ]))
-        ->fillForm(['meta.editing_mode' => 'layout_first'])
-        ->call('save')
-        ->assertHasNoFormErrors();
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
 
-    expect(PageEditingMode::forPage($page->refresh()))->toBe(PageEditingMode::LayoutFirst);
-});
+    expect(pageEditingModeChoices($editor, 'form'))->toBe([]);
+
+    $editor->call('save')->assertHasNoFormErrors();
+
+    expect(data_get($page->refresh()->getAttribute('meta'), PageEditingMode::META_KEY))->toBe($pageMode);
+})->with([
+    'follows its page type' => [null],
+    'title and content' => ['simple'],
+    'title and layout' => ['layout_first'],
+]);
+
+it('shows no mode choice on the page type form, and keeps a stored one when the page type is saved', function (?string $pageTypeMode): void {
+    $type = Blueprint::factory()->page()->create([
+        'meta' => $pageTypeMode === null ? [] : [PageEditingMode::META_KEY => $pageTypeMode],
+    ]);
+
+    $editor = Livewire::test(ManageBlueprints::class)->mountTableAction('edit', $type);
+
+    expect(pageEditingModeChoices($editor, 'mountedActionSchema0'))->toBe([]);
+
+    $editor->callMountedTableAction()->assertHasNoFormErrors();
+
+    expect(data_get($type->refresh()->getAttribute('meta'), PageEditingMode::META_KEY))->toBe($pageTypeMode);
+})->with([
+    'never chose' => [null],
+    'title and content, as the error and maintenance page types are seeded' => ['simple'],
+    'title and layout' => ['layout_first'],
+]);
 
 it("leaves the page's own choice out of the form for someone who may not change the layout, and keeps it when they save", function (): void {
     $page = pageEditingModePage('simple_visual', 'simple');
