@@ -250,7 +250,7 @@ A successful install ends with this summary; the package list, URLs and warning 
 ```text
 Installation complete
 
- Installed capell-app/admin, capell-app/block-library, ...
+ Installed capell-app/admin, capell-app/layout-builder, ...
  Site http://localhost:8000/
  Admin http://localhost:8000/admin
  Checks Migrations completed, setup completed, doctor passed

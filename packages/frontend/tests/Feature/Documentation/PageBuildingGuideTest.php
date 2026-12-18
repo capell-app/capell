@@ -25,7 +25,7 @@ it('documents every supported page-building path and the page view boundary', fu
         ->toContain('## Layout Builder widgets')
         ->toContain('## Custom Blade rendering')
         ->toContain('Blocks are a body-authoring choice, not a replacement for a page layout.')
-        ->toContain('[Block Library documentation](https://docs.capell.app/packages/block-library)')
+        ->toContain('[Layout Builder blocks documentation](https://docs.capell.app/packages/layout-builder/custom-blocks)')
         ->toContain('There is no page-level `view_file`. A page does not have a direct `view_file` override; assigning a dedicated layout with `master_file` and `layout_file` is the supported per-page route to full Blade control.');
 });
 

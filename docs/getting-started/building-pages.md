@@ -29,7 +29,7 @@ Use the [Create your first page](create-your-first-page.md) guide for the basic 
 
 Move to blocks when a page body needs typed, reorderable units. The page type can default to blocks, while `content_structure_override` lets one page stay in HTML or switch to blocks without changing every page of that type.
 
-Blocks are a body-authoring choice, not a replacement for a page layout. Use the package-owned [Block Library documentation](https://docs.capell.app/packages/block-library) for available block types and custom block implementation details.
+Blocks are a body-authoring choice, not a replacement for a page layout. Use the package-owned [Layout Builder blocks documentation](https://docs.capell.app/packages/layout-builder/custom-blocks) for available block types and custom block implementation details.
 
 | Work with a configured block                                                                                                                                                                                     | Add another typed block                                                                                                                                                |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -88,5 +88,5 @@ Start every new page with HTML unless the content itself needs structured blocks
 Dive deeper (optional):
 
 - [Layout Builder](../packages/layout-builder.md) for containers, widgets, and assets.
-- [Block Library](https://docs.capell.app/packages/block-library) for block definitions and package details.
+- [Layout Builder blocks](https://docs.capell.app/packages/layout-builder/custom-blocks) for block definitions and package details.
 - [Frontend](../frontend/index.md) for public rendering and theme boundaries.
