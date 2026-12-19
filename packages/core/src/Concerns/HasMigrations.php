@@ -119,6 +119,7 @@ trait HasMigrations
             '2026_12_10_000010_add_show_developer_tools_to_users_table',
             '2026_12_10_000020_move_people_to_the_three_default_roles',
             '2026_12_16_000010_add_embedded_install_tables_and_user_columns',
+            '2026_12_19_000010_clear_saved_page_editing_modes',
         ]);
     }
 

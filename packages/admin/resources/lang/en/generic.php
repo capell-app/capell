@@ -118,7 +118,6 @@ return [
     'container_spacing_help' => 'Set the spacing between the elements',
     'container_width_helper' => 'How wide this renders. Use Full on a layout container for edge-to-edge backgrounds, and keep the items inside contained.',
     'content' => 'Content',
-    'content_first_editor' => 'Content editor',
     'content_placement' => ':container > :widget > Item :position',
     'content_assets_description' => 'Assets which belong to this content.',
     'content_divider_helper' => 'Adds a visual divider between sections.',

@@ -155,13 +155,6 @@ return [
     'disabled' => 'Disabled',
     'divider_color' => 'Divider colour',
     'domain' => 'Domain',
-    'editing_mode' => 'Page form shows',
-    'editing_mode_follow_page_type' => 'Same as the page type (:mode)',
-    'editing_mode_options' => [
-        'simple' => 'Title and content',
-        'simple_visual' => 'Title, content and layout',
-        'layout_first' => 'Title and layout',
-    ],
     'email' => 'Email',
     'enable_import_export' => 'Enable import and export',
     'enable_import_export_helper' => 'Allow supported resources to expose import and export actions.',

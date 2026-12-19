@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- A page type's **Allow editors to change layouts** switch becomes **Page form shows**, with three choices: **Title and content**, **Title, content and layout** (the default) and **Title and layout**, which leaves the content field out. A page can override its page type in its **Layout** tab. Code reads the choice with `Capell\Core\Enums\PageEditingMode::forPage()`; the `layout_editable` meta key is gone.
+- There is one page editor, with no modes to choose. **Page form shows** is gone from page types and from a page's **Layout** tab, and so are the `capell-admin.layout_builder` settings `default_editor_mode` (`CAPELL_LAYOUT_BUILDER_DEFAULT_EDITOR_MODE`) and `allowed_editor_modes`. A migration removes the choice already stored in `meta.editing_mode` from pages and page types, so no page stays in a reduced form; the error and maintenance page types keep the title-and-content form Capell seeds them with. Code still reads the key with `Capell\Core\Enums\PageEditingMode::forPage()`. The older `layout_editable` meta key is gone.
 - Settings has a search box that finds any setting by its label or help text, on every tab and package settings screen, and each tab can end with a collapsed **Advanced** section for options few sites change.
 - Eleven settings with only one sensible value are gone, and the upgrade deletes their stored values. Three of them change what an upgraded site does if it had switched them off:
     - **Act as owner** on the Users list now shows to anyone with the `impersonate_users` permission (and super admins). Turning off `enable_support_actions_user_bridge` used to hide it for everyone.
