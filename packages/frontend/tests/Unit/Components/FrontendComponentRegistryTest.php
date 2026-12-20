@@ -27,12 +27,12 @@ it('resolves registered component keys and aliases to their blade component', fu
     $registry->register(
         key: 'section.block',
         component: 'capell-content::section.block',
-        aliases: ['capell-content-sections::section.block'],
+        aliases: ['vendor-legacy::section.block'],
         props: ['asset', 'title'],
     );
 
     expect($registry->resolve('section.block'))->toBe('capell-content::section.block')
-        ->and($registry->resolve('capell-content-sections::section.block'))->toBe('capell-content::section.block')
+        ->and($registry->resolve('vendor-legacy::section.block'))->toBe('capell-content::section.block')
         ->and($registry->resolve('capell-content::section.block'))->toBe('capell-content::section.block')
         ->and($registry->get('section.block')->props)->toBe(['asset', 'title']);
 });

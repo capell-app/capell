@@ -76,8 +76,8 @@ PACKAGES = {
         'use Capell\\Core\\Support\\CacheRegistry;\n\nfinal class BlogServiceProvider\n{\n    public array $singletons = [CacheRegistry::class];\n}',
     ),
     'packages/blog/tests/Feature/PostTest.php': php('Capell\\Blog\\Tests\\Feature', "it('shows a post', fn () => true);"),
-    'packages/content-sections/tests/Feature/SectionMediaTest.php': php(
-        'Capell\\ContentSections\\Tests\\Feature',
+    'packages/layout-builder/tests/Feature/SectionMediaTest.php': php(
+        'Capell\\LayoutBuilder\\Tests\\Feature',
         "use Capell\\Core\\Contracts\\MediaFactory;\n\nit('builds media fields', fn () => app(MediaFactory::class));",
     ),
     'packages/navigation/tests/Feature/ExportTest.php': php(
@@ -129,7 +129,7 @@ class PremergeHintTest(unittest.TestCase):
         status, output = self.hint('packages/core/src/Support/LegacyMediaFactory.php')
 
         self.assertEqual(status, 0, output)
-        self.assertIn('packages/content-sections/tests/Feature/SectionMediaTest.php', output)
+        self.assertIn('packages/layout-builder/tests/Feature/SectionMediaTest.php', output)
 
     def test_an_absolute_path_and_a_packages_subdirectory_still_find_consumers(self):
         output = io.StringIO()

@@ -38,11 +38,20 @@ foreach (['require', 'require-dev', 'replace'] as $section) {
 }
 
 $files = [];
-$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($repositoryRoot . '/docs', FilesystemIterator::SKIP_DOTS));
+// The Boost skills and guidelines ship to every install and are read by its coding agents, so they count as docs.
+$documentRoots = [$repositoryRoot . '/docs', ...(glob($repositoryRoot . '/packages/*/resources/boost', GLOB_ONLYDIR) ?: [])];
 
-foreach ($iterator as $file) {
-    if ($file->getExtension() === 'md') {
-        $files[] = $file->getPathname();
+foreach ($documentRoots as $documentRoot) {
+    if (! is_dir($documentRoot)) {
+        continue;
+    }
+
+    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($documentRoot, FilesystemIterator::SKIP_DOTS));
+
+    foreach ($iterator as $file) {
+        if (in_array($file->getExtension(), ['md', 'php'], true)) {
+            $files[] = $file->getPathname();
+        }
     }
 }
 
