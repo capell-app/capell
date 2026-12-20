@@ -25,7 +25,7 @@ The resolver applies public constraints: matching site and language URL, enabled
 
 ## Layout Graph
 
-Use `Capell\LayoutBuilder\Actions\BuildPublicLayoutGraphAction` to extract [Content Sections](../packages/content-sections.md) content without depending on the frontend package.
+Use `Capell\LayoutBuilder\Actions\BuildPublicLayoutGraphAction` to extract Layout Builder content without depending on the frontend package.
 
 ```php
 $graph = BuildPublicLayoutGraphAction::run(

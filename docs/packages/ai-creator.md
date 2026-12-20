@@ -20,7 +20,6 @@ AI Creator should upsell and recommend packages based on the requested outcome:
 | Package | Why AI Creator recommends it |
 | ------- | ---------------------------- |
 | [Layout Builder](layout-builder.md) | Complex page composition, reusable layouts, widgets, and scoped assets. |
-| [Content Sections](content-sections.md) | Ready-made service blocks, testimonials, FAQs, feature rows, and landing sections. |
 | `capell-app/structured-content-library` | Reusable services, locations, team members, case studies, and resource records. |
 | `capell-app/media-library` and `capell-app/media-ai` | Managed assets, alt text, metadata, image cleanup, and media selection. |
 | `capell-app/seo-suite` | Metadata, structured data, content briefs, publish checks, and AI discovery support. |

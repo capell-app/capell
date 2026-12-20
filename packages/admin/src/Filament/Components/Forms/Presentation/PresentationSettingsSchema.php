@@ -92,35 +92,21 @@ class PresentationSettingsSchema
                 ->compact()
                 ->columns(['default' => 1, 'md' => 3])
                 ->visible(fn (): bool => self::canViewAdvanced())
-                ->schema([
-                    Select::make('device_visibility')
-                        ->label(__('capell-admin::form.device_visibility'))
-                        ->options(self::deviceOptions())
-                        ->placeholder(PresentationDeviceVisibility::All->value)
-                        ->live(),
-                    TextInput::make('min_viewport_width')
-                        ->label(__('capell-admin::form.min_viewport_width'))
-                        ->numeric()
-                        ->minValue(0)
-                        ->maxValue(4096)
-                        ->visible(fn (Get $get): bool => $get('device_visibility') === PresentationDeviceVisibility::CustomRange->value),
-                    TextInput::make('max_viewport_width')
-                        ->label(__('capell-admin::form.max_viewport_width'))
-                        ->numeric()
-                        ->minValue(0)
-                        ->maxValue(4096)
-                        ->visible(fn (Get $get): bool => $get('device_visibility') === PresentationDeviceVisibility::CustomRange->value),
-                    Select::make('connection_requirement')
-                        ->label(__('capell-admin::form.connection_requirement'))
-                        ->options(self::connectionOptions())
-                        ->placeholder(PresentationConnectionRequirement::Any->value),
-                    TextInput::make('custom_width')
-                        ->label(__('capell-admin::form.custom_width'))
-                        ->placeholder('72rem')
-                        ->regex('/^\d+(\.\d+)?(px|rem|em|vw|%)$/')
-                        ->visible(fn (Get $get): bool => $get('width_mode') === PresentationWidthMode::Custom->value),
-                ]),
+                ->schema(self::advancedFields()),
         ];
+    }
+
+    /**
+     * The names of the fields only users with the advanced permission may change.
+     *
+     * @return list<string>
+     */
+    public static function advancedFieldNames(): array
+    {
+        return array_map(
+            static fn (Select|TextInput $field): string => $field->getName(),
+            self::advancedFields(),
+        );
     }
 
     public static function canViewAdvanced(): bool
@@ -205,6 +191,41 @@ class PresentationSettingsSchema
             PresentationLoadingStrategy::Idle->value => 'idle',
             default => 'server-rendered',
         };
+    }
+
+    /**
+     * @return list<Select|TextInput>
+     */
+    private static function advancedFields(): array
+    {
+        return [
+            Select::make('device_visibility')
+                ->label(__('capell-admin::form.device_visibility'))
+                ->options(self::deviceOptions())
+                ->placeholder(PresentationDeviceVisibility::All->value)
+                ->live(),
+            TextInput::make('min_viewport_width')
+                ->label(__('capell-admin::form.min_viewport_width'))
+                ->numeric()
+                ->minValue(0)
+                ->maxValue(4096)
+                ->visible(fn (Get $get): bool => $get('device_visibility') === PresentationDeviceVisibility::CustomRange->value),
+            TextInput::make('max_viewport_width')
+                ->label(__('capell-admin::form.max_viewport_width'))
+                ->numeric()
+                ->minValue(0)
+                ->maxValue(4096)
+                ->visible(fn (Get $get): bool => $get('device_visibility') === PresentationDeviceVisibility::CustomRange->value),
+            Select::make('connection_requirement')
+                ->label(__('capell-admin::form.connection_requirement'))
+                ->options(self::connectionOptions())
+                ->placeholder(PresentationConnectionRequirement::Any->value),
+            TextInput::make('custom_width')
+                ->label(__('capell-admin::form.custom_width'))
+                ->placeholder('72rem')
+                ->regex('/^\d+(\.\d+)?(px|rem|em|vw|%)$/')
+                ->visible(fn (Get $get): bool => $get('width_mode') === PresentationWidthMode::Custom->value),
+        ];
     }
 
     /**

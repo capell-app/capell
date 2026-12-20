@@ -26,6 +26,9 @@ final class MergeContentWidgetSettingsAction
             ? $widgetData['__capell']
             : [];
 
+        $submittedSettings = EnforceAdvancedContentWidgetSettingsAction::make()
+            ->settings($capellState, $submittedSettings);
+
         foreach (self::OWNED_SETTINGS as $settingsKey) {
             unset($capellState[$settingsKey]);
 

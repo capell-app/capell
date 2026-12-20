@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Enums\CacheTime;
+use Capell\Core\Enums\Rendering\RenderingStrategyEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -89,6 +90,21 @@ it('renders the host route inside the theme layout file as the signed-in user', 
 
     // Throws, failing the test, when the HTML carries an authoring marker or editor script.
     AssertPublicHtmlContainsNoAuthoringSurfaceAction::run($response->baseResponse);
+});
+
+it('keeps the Livewire session token on a signed-in application page, which is never stored', function (): void {
+    // An application area whose shell page runs Livewire.
+    applicationShellPage($this->site)->forceFill(['meta' => ['rendering_strategy' => RenderingStrategyEnum::FullLivewire->value]])->save();
+    $user = User::factory()->createOne();
+
+    $response = $this->actingAs($user)->get('http://localhost/test-account');
+    $html = (string) $response->assertOk()->getContent();
+
+    // The page is private, so there is nothing to keep out of a shared cache and no second request to make.
+    expect($html)->toContain('data-update-uri')
+        ->toContain('data-csrf="' . csrf_token() . '"')
+        ->not->toContain('data-livewire-csrf-endpoint')
+        ->not->toContain('capellLivewireCsrfHydration');
 });
 
 it('marks the request as private for the HTML cache', function (): void {

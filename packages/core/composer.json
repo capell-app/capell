@@ -73,7 +73,9 @@
             "Capell\\Core\\Tests\\": "tests/",
             "Vendor\\ExtensionConformance\\": "tests/Support/ExtensionConformance/",
             "Acme\\AnnouncementBar\\": "tests/Unit/PHPStan/Fixtures/Tutorial/src/",
-            "Acme\\OutboundAlerts\\": "tests/fixtures/outbound-messages/acme-alerts/src/"
+            "Acme\\OutboundAlerts\\": "tests/fixtures/outbound-messages/acme-alerts/src/",
+            "Acme\\Nested\\": "tests/fixtures/outbound-messages/acme-nested/src/",
+            "Acme\\Inner\\": "tests/fixtures/outbound-messages/acme-nested/src/Inner/"
         }
     },
     "extra": {

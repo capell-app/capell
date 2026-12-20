@@ -33,6 +33,7 @@ final class FrontendRouteMiddlewareTest extends LateFrontendRouteMiddlewareTestC
     {
         yield 'language preference' => ['capell-frontend.language-preference'];
         yield 'activity beacon' => ['capell-frontend.activity'];
+        yield 'csrf token' => ['capell-frontend.csrf-token'];
     }
 
     #[Test]

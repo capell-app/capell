@@ -40,7 +40,7 @@ return [
         'mode_set' => '✓ Set CAPELL_PANEL_MODE=embedded in .env',
         'patch_no_target' => 'The panel provider could not be found.',
         'patch_customised' => 'The panel already registers CapellAdminPlugin without ->embedded(), or its panel() method is not a single return $panel->... chain. Add ->plugin(CapellAdminPlugin::make()->embedded()) to it by hand, then run the command again.',
-        'starter_users_refused' => 'Skipped :count starter account(s): an embedded install never adds accounts to the host application.',
+        'starter_users_refused' => '{1} Skipped :count starter account: an embedded install never adds accounts to the host application.|[2,*] Skipped :count starter accounts: an embedded install never adds accounts to the host application.',
         'intro' => 'Installing Capell into the :panel panel (:path).',
         'complete' => 'Capell is installed into the :panel panel. Sign in as :email to open it.',
         'plan' => [

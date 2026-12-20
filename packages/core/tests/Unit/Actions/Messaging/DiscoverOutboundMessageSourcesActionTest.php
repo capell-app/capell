@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Acme\Inner\InnerNotification;
 use Acme\OutboundAlerts\Mail\StockReportMail;
 use Acme\OutboundAlerts\StockAlertNotification;
 use Capell\Core\Actions\Messaging\DiscoverOutboundMessageSourcesAction;
@@ -82,4 +83,29 @@ it('names the owning package by its declared namespace and the host application 
 
 it('keys an unattributed raw send apart from every class', function (): void {
     expect(OutboundMessageSourceData::unattributed('mail')->key())->toBe('unattributed|-|mail');
+});
+
+it('names each class by the namespace its file declares when a package nests one PSR-4 root inside another', function (): void {
+    $fixtures = dirname(__DIR__, 3) . '/fixtures';
+    $path = $fixtures . '/outbound-messages/acme-nested';
+
+    // Composer maps both roots (see autoload-dev), so naming the inner file through the outer
+    // prefix finds the same file again and redeclares the class. The outer root is written "./src/".
+    // The package's own classes are already loaded by the time the catalogue syncs.
+    expect(class_exists(InnerNotification::class))->toBeTrue();
+
+    $data = json_decode((string) file_get_contents($fixtures . '/manifest-v3/valid-premium-package.json'), true, flags: JSON_THROW_ON_ERROR);
+    $data['name'] = 'acme/nested';
+    $data['namespace'] = 'Acme\\Nested';
+    CapellCore::forcePackageInstalled('acme/nested');
+
+    $classes = array_map(
+        static fn (OutboundMessageSourceData $source): ?string => $source->sourceClass,
+        array_values(array_filter(
+            DiscoverOutboundMessageSourcesAction::run(['acme/nested' => CapellManifestData::fromArray($data, $path)]),
+            static fn (OutboundMessageSourceData $source): bool => $source->owningPackage === 'acme/nested',
+        )),
+    );
+
+    expect($classes)->toBe([InnerNotification::class]);
 });

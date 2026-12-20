@@ -554,6 +554,9 @@ Rules that follow:
 - When a check must read a file (a docs-to-source contract, a manifest), assert the narrowest token that encodes the
   contract, with a comment stating the behaviour it protects. Never read "line N" and expect text.
 - Prove a new guard fails against the broken state and passes with the fix.
+- A JSON column read back raw has no fixed key order: MySQL reorders object keys when it stores them, while SQLite and
+  MariaDB keep them. Sort the keys (recursively) before comparing with `toBe()`, or the test passes locally and fails
+  only on the MySQL lane.
 
 Refactor test: would this test fail if I rewrote the implementation with identical output? If yes, rewrite it. It must
 also survive reformatting, reordering, added blank lines and unrelated refactors.

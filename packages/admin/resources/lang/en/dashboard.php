@@ -47,6 +47,8 @@ return [
     'work_first_reporting_period' => 'Figures cover :start to :end (:timezone).',
     'work_first_analytics_stale' => 'Showing last successful figures; the latest refresh failed.',
     'work_first_analytics_failed' => 'Page view figures could not be loaded.',
+    'widget_action_failed' => "That action didn't work. Try again.",
+    'widget_failed' => 'This panel could not load. Reload the page to try again.',
     'work_first_analytics_coverage' => 'Complete data for :covered of :total sites.',
     'work_first_analytics_insufficient' => 'There is not enough complete page view data for this period.',
     'work_first_edit_layout' => 'Edit dashboard',
@@ -335,6 +337,7 @@ return [
     'first_run_hidden_title' => 'List hidden for you',
     'first_run_hidden_body' => 'Other people still see it. To bring it back, open your account menu and choose Help: Get your site ready.',
     'first_run_help_menu_item' => 'Help: Get your site ready',
+    'get_help_menu_item' => 'Get help',
     'analytics_no_visits_yet' => 'No visits in this period. Choose a longer period, or check back once people have visited your site.',
     'alerts' => [
         'heading' => 'Status',

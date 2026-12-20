@@ -57,6 +57,9 @@ final class InstalledRuntimeLifecycle
     /** @var WeakReference<Throwable>|null */
     private ?WeakReference $lastFailure = null;
 
+    /** @var WeakReference<RuntimeException>|null */
+    private ?WeakReference $partialProviders = null;
+
     /** @var array<string, true> */
     private array $activatedPackages = [];
 
@@ -144,6 +147,11 @@ final class InstalledRuntimeLifecycle
         try {
             $this->refresh($package);
         } catch (Throwable $throwable) {
+            // Once the application has booted, a test setup that loaded only some of a package's
+            // providers fails where it is set up. A provider registered later refreshes only its
+            // own package, and the rest of that package may still be on the way, so it stays quiet
+            // until an explicit refresh.
+            throw_if($package === null && $this->partialProviders?->get() === $throwable, $throwable);
             throw_if(! $this->failed($throwable) && ! $this->unavailable, $throwable);
         }
     }
@@ -323,16 +331,38 @@ final class InstalledRuntimeLifecycle
             return $completed[$package] = false;
         }
 
+        $loaded = [];
+        $missing = [];
         foreach (['auth', 'runtime', 'admin', 'frontend'] as $bucket) {
             if (! $this->selected($bucket)) {
                 continue;
             }
 
             foreach ($data->getProviderClasses($bucket) as $provider) {
-                if (! isset($this->providers[$provider]) && ! $this->app->providerIsLoaded($provider)) {
-                    return $completed[$package] = false;
+                if (isset($this->providers[$provider]) || $this->app->providerIsLoaded($provider)) {
+                    $loaded[$provider] = true;
+                } else {
+                    $missing[$provider] = true;
                 }
             }
+        }
+
+        if ($missing !== []) {
+            // A package that ships several providers stays switched off until all of them load. In
+            // production that is a package this process does not run; in a test it is a setup that
+            // named only some of them, which would otherwise surface far away as missing surfaces.
+            if ($loaded !== [] && $this->app->runningUnitTests()) {
+                $exception = new RuntimeException(sprintf(
+                    'Installed package [%s] has only some of its providers loaded, so it cannot activate. Also load: %s.',
+                    $package,
+                    implode(', ', array_keys($missing)),
+                ));
+                $this->partialProviders = WeakReference::create($exception);
+
+                throw $exception;
+            }
+
+            return $completed[$package] = false;
         }
 
         foreach ($data->getRequirements() as $requirement) {

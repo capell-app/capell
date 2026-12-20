@@ -108,7 +108,7 @@ From the Laravel application, confirm Composer is using symlinks:
 
 ```sh
 composer show capell-app/core -P
-composer show capell-app/content-sections -P
+composer show capell-app/layout-builder -P
 ```
 
 Both commands should resolve to your local `capell-4` or `capell-packages-4` checkout rather than a Composer cache path.
