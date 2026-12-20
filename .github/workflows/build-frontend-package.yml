@@ -34,7 +34,7 @@ jobs:
           persist-credentials: false
 
       - name: Use Node.js 20.x
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '20.x'
 
@@ -63,14 +63,14 @@ jobs:
           path: repositories/vendor/capell
 
       - name: Use PHP 8.4
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
 
       - name: Use Node.js 20.x
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: '20.x'
 
