@@ -449,3 +449,29 @@ it('does not borrow a missing stub from another installed version of a host vend
     $method = new ReflectionMethod(PublishVendorMigrationsAction::class, 'resolveStubPath');
     expect($method->invoke(new PublishVendorMigrationsAction, $relativePath))->toBeNull();
 });
+
+it('publishes a vendor migration while the database cannot be reached', function (): void {
+    // A Cloud build runs capell:frontend-install before any database is attached or reachable.
+    withIsolatedVendorDependencyMigrationFiles(function (string $migrationDirectory): void {
+        $originalConnection = config('database.default');
+
+        config([
+            'database.connections.unreachable' => [
+                'driver' => 'sqlite',
+                'database' => sys_get_temp_dir() . '/capell-no-such-directory-' . uniqid() . '/database.sqlite',
+                'prefix' => '',
+                'foreign_key_constraints' => false,
+            ],
+            'database.default' => 'unreachable',
+        ]);
+
+        try {
+            PublishVendorMigrationsAction::run(new NullProgressReporter, only: ['create_settings_table']);
+        } finally {
+            config(['database.default' => $originalConnection]);
+            DB::purge('unreachable');
+        }
+
+        expect(File::exists($migrationDirectory . '/2026_05_10_190823_create_settings_table.php'))->toBeTrue();
+    });
+});

@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Enums\Install\InstallMode;
 use Illuminate\Database\Migrations\Migrator;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -303,7 +304,7 @@ final class PublishVendorMigrationsAction
 
         $table = config('settings.repositories.database.table');
 
-        return is_string($table) && $table !== 'settings' && ! Schema::hasTable($table);
+        return is_string($table) && $table !== 'settings' && ! $this->tableExists($table);
     }
 
     private function migrationHasRun(string $name): bool
@@ -318,7 +319,7 @@ final class PublishVendorMigrationsAction
             }
         }
 
-        if (! Schema::hasTable('migrations')) {
+        if (! $this->tableExists('migrations')) {
             return false;
         }
 
@@ -383,9 +384,23 @@ final class PublishVendorMigrationsAction
         return $matchingFiles;
     }
 
+    /**
+     * A Cloud build publishes migrations before any database is attached, or while the configured one
+     * cannot be reached. A table that cannot be looked up has not been migrated, so report it as missing
+     * instead of failing the build; the deploy's migrate step then runs the published files.
+     */
+    private function tableExists(string $table): bool
+    {
+        try {
+            return Schema::hasTable($table);
+        } catch (QueryException) {
+            return false;
+        }
+    }
+
     private function migrationFileHasRun(string $migrationPath): bool
     {
-        if (! Schema::hasTable('migrations')) {
+        if (! $this->tableExists('migrations')) {
             return false;
         }
 
