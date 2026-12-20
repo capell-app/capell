@@ -9,7 +9,7 @@ Layout Builder is the visual layout and widget composition engine behind page ed
 - Responsive containers for arranging content across breakpoints.
 - Query-free public rendering that never leaks editor internals.
 
-It is independent and does not depend on other add-ons. [Content Sections](content-sections.md) builds on top of it.
+It is independent and does not depend on other add-ons.
 
 ## Install
 
@@ -28,6 +28,5 @@ Before composing a reusable layout, its edit screen sets the name, group, site, 
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/layout-edit-actions-dark.png"><img src="../images/generated/admin/layout-edit-actions.png" alt="Reusable layout edit screen with identity and availability fields"></picture>
 
-- [Content Sections](content-sections.md) — ready-made page sections built on Layout Builder.
 - [Packages and extensions](catalog.md) — host package boundaries and the full add-on catalogue.
 - [Packages](README.md) — package authoring and extension points.

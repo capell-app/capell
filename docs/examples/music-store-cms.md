@@ -21,8 +21,8 @@ The store needs:
 Start with Capell core, then add the editorial packages:
 
 ```bash
-composer require capell-app/content-sections capell-app/blog capell-app/address capell-app/site-discovery capell-app/seo-suite
-php artisan capell:extension-install capell-app/content-sections capell-app/blog capell-app/address capell-app/seo-suite
+composer require capell-app/layout-builder capell-app/blog capell-app/address capell-app/site-discovery capell-app/seo-suite
+php artisan capell:extension-install capell-app/layout-builder capell-app/blog capell-app/address capell-app/seo-suite
 ```
 
 For a demo environment, seed examples:
@@ -30,7 +30,6 @@ For a demo environment, seed examples:
 <!-- capell-docs-commands: optional-package -->
 
 ```bash
-php artisan capell:content-sections-demo --sites="Music Store"
 php artisan capell:blog-demo --sites="Music Store" --limit=12
 php artisan capell:address-demo --sites="Music Store"
 ```
