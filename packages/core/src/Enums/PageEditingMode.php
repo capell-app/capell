@@ -8,9 +8,10 @@ use Capell\Core\Models\Blueprint;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * What a page's admin form offers: its body, its layout, or both. A page type
- * (blueprint) sets it in `meta.editing_mode`; a page can override it in its own
- * `meta.editing_mode`. It changes the admin form only, never what visitors see.
+ * What a page's admin form offers: its body, its layout, or both. It is read
+ * from the page's `meta.editing_mode`, then its page type's (blueprint's). The
+ * admin never offers it as a choice: seeders and code set it. It changes the
+ * admin form only, never what visitors see.
  */
 enum PageEditingMode: string
 {

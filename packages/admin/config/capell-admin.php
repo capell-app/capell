@@ -200,9 +200,6 @@ return [
     'show_configurator_type_hint' => env('CAPELL_SHOW_CONFIGURATOR_TYPE_HINT', false),
 
     'layout_builder' => [
-        'default_editor_mode' => env('CAPELL_LAYOUT_BUILDER_DEFAULT_EDITOR_MODE', 'content_first'),
-        'allowed_editor_modes' => ['content_first', 'layout_first'],
-
         'preview' => [
             /*
              * The public foundation theme stacks partial layout containers below

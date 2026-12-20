@@ -16,7 +16,6 @@ use Capell\Admin\Filament\Components\Forms\ImageSourcePicker;
 use Capell\Admin\Filament\Components\Forms\Page\ContentEditor;
 use Capell\Admin\Filament\Components\Forms\Page\CreatePageSchema;
 use Capell\Admin\Filament\Components\Forms\Page\LayoutSelect;
-use Capell\Admin\Filament\Components\Forms\Page\PageEditingModeSelect;
 use Capell\Admin\Filament\Components\Forms\Page\SettingsSchema;
 use Capell\Admin\Filament\Components\Forms\Page\SiteSelect;
 use Capell\Admin\Filament\Components\Forms\Page\TitleWithSlugInput;
@@ -32,15 +31,12 @@ use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
-use Capell\Admin\Support\Pages\PageLayoutEditAccess;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Enums\PageEditingMode;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Models\Blueprint;
-use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -151,7 +147,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         // to the matching editor.
         $record = $schema->getRecord();
         if ($record instanceof Page) {
-            // Read when the form renders, so a saved change to the page's own choice shows at once.
+            // Read when the form renders, so a saved change to the stored value shows at once.
             return ContentEditor::make(structure: $record->content_structure)
                 ->hidden(static fn (): bool => ! PageEditingMode::forPage($record)->showsBody());
         }
@@ -322,7 +318,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
     {
         $layoutLabel = __('capell-admin::tab.layout');
         $layoutSelect = LayoutSelect::make('layout_id')->reactive();
-        $layoutFields = [$layoutSelect, ...$this->pageEditingModeFields($schema)];
+        $layoutFields = [$layoutSelect];
         $hasLayoutTab = false;
 
         foreach ($extensionTabs as $tab) {
@@ -392,34 +388,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     ->key(self::ADVANCED_TAB_KEY, isInheritable: false)
                     ->schema($advancedSections),
             ]),
-        ];
-    }
-
-    /**
-     * The page's own choice of what its form offers, for someone who may change its layout. It is
-     * left out of the form for anyone else, so their save keeps the stored choice untouched.
-     *
-     * @return array<int, Component>
-     */
-    protected function pageEditingModeFields(Schema $schema): array
-    {
-        $record = $schema->getRecord();
-
-        if (! $record instanceof Page) {
-            return [];
-        }
-
-        $layout = $record->getRelationValue('layout');
-
-        if (! $layout instanceof Layout || ! PageLayoutEditAccess::allows(Filament::auth()->user(), $record, $layout)) {
-            return [];
-        }
-
-        $blueprint = $record->getRelationValue('blueprint');
-
-        return [
-            PageEditingModeSelect::make('meta.' . PageEditingMode::META_KEY)
-                ->forPage(PageEditingMode::forBlueprint($blueprint instanceof Blueprint ? $blueprint : null)),
         ];
     }
 

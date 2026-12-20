@@ -2,9 +2,9 @@
 
 > Layout Builder is an optional free Capell package. Add it with Composer when a site needs visual page composition.
 
-Layout Builder is the visual layout and widget composition engine behind content-first page editing. It provides:
+Layout Builder is the visual layout and widget composition engine behind page editing. It provides:
 
-- Content-first, drag-and-drop page editing.
+- One drag-and-drop editor for every page.
 - Reusable widgets and named layout areas.
 - Responsive containers for arranging content across breakpoints.
 - Query-free public rendering that never leaks editor internals.
