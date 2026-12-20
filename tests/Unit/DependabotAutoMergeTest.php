@@ -55,3 +55,21 @@ it('labels only minor and patch Dependabot updates and runs no pull request code
         expect($runs($job['if'], ['github.event.pull_request.user.login' => $author, 'github.actor' => $actor]))->toBe($expected);
     }
 });
+
+it('moves every Filament package in the root composer group, with no separate updater', function (): void {
+    $root = dirname(__DIR__, 2);
+    /** @var array{updates: list<array<string, mixed>>} $dependabot */
+    $dependabot = Yaml::parseFile($root . '/.github/dependabot.yml');
+    $composer = array_values(array_filter($dependabot['updates'], static fn (array $update): bool => $update['package-ecosystem'] === 'composer' && ($update['directory'] ?? null) === '/'))[0];
+
+    // Filament's packages require each other at exact versions, so they update together or not at all.
+    expect(array_column($composer['ignore'] ?? [], 'dependency-name'))->not->toContain('filament/*')
+        ->and(array_column($composer['ignore'] ?? [], 'dependency-name'))->not->toContain('filament/filament')
+        ->and(array_values($composer['groups'])[0]['patterns'])->toBe(['*'])
+        ->and($root . '/.github/workflows/dependency-update-pr.yml')->not->toBeFile()
+        ->and($root . '/scripts/propose-dependency-update.php')->not->toBeFile();
+
+    foreach (glob($root . '/.github/workflows/*.yml') ?: [] as $workflow) {
+        expect(file_get_contents($workflow))->not->toContain('propose-dependency-update');
+    }
+});
