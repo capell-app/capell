@@ -140,3 +140,9 @@ updates:
           - '*'
     labels:
       - 'dependencies'
+    ignore:
+      # Alpine 3.16.2 and later call toSorted(), toReversed() and toSpliced()
+      # (Safari 16), which breaks the Safari 14 baseline the public bundle must
+      # keep (docs/standards/frontend-browser-baseline.md).
+      - dependency-name: 'alpinejs'
+        versions: ['>= 3.16.2']

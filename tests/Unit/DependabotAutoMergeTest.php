@@ -33,6 +33,20 @@ it('gives each lock one minor and patch group that Dependabot rebases itself', f
     expect($seen)->toContain('composer /', 'npm /', 'npm /packages/admin', 'npm /packages/frontend', 'github-actions /');
 });
 
+it('holds the frontend on an Alpine release that still runs on the Safari 14 baseline', function (): void {
+    /** @var array{updates: list<array<string, mixed>>} $dependabot */
+    $dependabot = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/dependabot.yml');
+    $frontend = array_values(array_filter(
+        $dependabot['updates'],
+        static fn (array $update): bool => $update['package-ecosystem'] === 'npm' && ($update['directory'] ?? null) === '/packages/frontend',
+    ))[0];
+    /** @var array{version: string} $package */
+    $package = json_decode((string) file_get_contents(dirname(__DIR__, 2) . '/packages/frontend/package-lock.json'), true, 512, JSON_THROW_ON_ERROR)['packages']['node_modules/alpinejs'];
+
+    expect($frontend['ignore'])->toContain(['dependency-name' => 'alpinejs', 'versions' => ['>= 3.16.2']])
+        ->and(version_compare($package['version'], '3.16.2', '<'))->toBeTrue();
+});
+
 it('labels only minor and patch Dependabot updates and runs no pull request code', function (): void {
     $root = dirname(__DIR__, 2);
     $workflow = Yaml::parseFile($root . '/.github/workflows/dependabot-auto-merge.yml');
