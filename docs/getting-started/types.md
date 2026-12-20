@@ -69,7 +69,7 @@ A blueprint can change several parts of the system at once:
 | Editor shape       | Which configurator, required fields, asset choices, role restrictions, and package fields appear in admin.                |
 | Frontend rendering | Which Blade component, display component, cache time, cache frequency, and output behaviour should be used.               |
 | Content behaviour  | Whether pages are accessible by URL, included in listings, included in sitemaps, or linked with previous/next navigation. |
-| Reuse              | Which widgets, page models, content structures, or content-sections surfaces can share the same setup.                    |
+| Reuse              | Which widgets, page models, content structures, or layout sections can share the same setup.                    |
 
 Choosing or creating a blueprint changes the editing experience and the runtime behaviour for every record assigned to it.
 
