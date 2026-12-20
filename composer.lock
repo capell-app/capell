@@ -75,16 +75,16 @@
         },
         {
             "name": "amidesfahani/filament-tinyeditor",
-            "version": "v5.0.1",
+            "version": "v5.0.9",
             "source": {
                 "type": "git",
                 "url": "https://github.com/amidesfahani/filament-tinyeditor.git",
-                "reference": "8a52c1f2f1f76250a6be951aa5df594126a05d0a"
+                "reference": "82d806268d3a0f64629677d7e35c1906b316be9e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/amidesfahani/filament-tinyeditor/zipball/8a52c1f2f1f76250a6be951aa5df594126a05d0a",
-                "reference": "8a52c1f2f1f76250a6be951aa5df594126a05d0a",
+                "url": "https://api.github.com/repos/amidesfahani/filament-tinyeditor/zipball/82d806268d3a0f64629677d7e35c1906b316be9e",
+                "reference": "82d806268d3a0f64629677d7e35c1906b316be9e",
                 "shasum": ""
             },
             "require": {
@@ -128,9 +128,9 @@
             ],
             "support": {
                 "issues": "https://github.com/amidesfahani/filament-tinyeditor/issues",
-                "source": "https://github.com/amidesfahani/filament-tinyeditor/tree/v5.0.1"
+                "source": "https://github.com/amidesfahani/filament-tinyeditor/tree/v5.0.9"
             },
-            "time": "2026-07-05T09:02:24+00:00"
+            "time": "2026-12-17T09:50:39+00:00"
         },
         {
             "name": "anourvalar/eloquent-serialize",
@@ -941,16 +941,16 @@
         },
         {
             "name": "codewithdennis/filament-select-tree",
-            "version": "v4.2.4",
+            "version": "v4.2.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/CodeWithDennis/filament-select-tree.git",
-                "reference": "ab068a83b587c311c58230ae063d78150c224f5e"
+                "reference": "b682e331f5a63b23a52a0709b7961900d4413a10"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/CodeWithDennis/filament-select-tree/zipball/ab068a83b587c311c58230ae063d78150c224f5e",
-                "reference": "ab068a83b587c311c58230ae063d78150c224f5e",
+                "url": "https://api.github.com/repos/CodeWithDennis/filament-select-tree/zipball/b682e331f5a63b23a52a0709b7961900d4413a10",
+                "reference": "b682e331f5a63b23a52a0709b7961900d4413a10",
                 "shasum": ""
             },
             "require": {
@@ -1008,20 +1008,20 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-15T09:01:58+00:00"
+            "time": "2026-12-15T09:00:41+00:00"
         },
         {
             "name": "composer/class-map-generator",
-            "version": "1.9.1",
+            "version": "1.9.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/composer/class-map-generator.git",
-                "reference": "9369ec81fa9c31e5e971966898dda6007bb58a0a"
+                "reference": "f94b5ff2f0f70221317dbd375fee6462b179893d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/composer/class-map-generator/zipball/9369ec81fa9c31e5e971966898dda6007bb58a0a",
-                "reference": "9369ec81fa9c31e5e971966898dda6007bb58a0a",
+                "url": "https://api.github.com/repos/composer/class-map-generator/zipball/f94b5ff2f0f70221317dbd375fee6462b179893d",
+                "reference": "f94b5ff2f0f70221317dbd375fee6462b179893d",
                 "shasum": ""
             },
             "require": {
@@ -1065,7 +1065,7 @@
             ],
             "support": {
                 "issues": "https://github.com/composer/class-map-generator/issues",
-                "source": "https://github.com/composer/class-map-generator/tree/1.9.1"
+                "source": "https://github.com/composer/class-map-generator/tree/1.9.2"
             },
             "funding": [
                 {
@@ -1077,7 +1077,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-14T10:38:23+00:00"
+            "time": "2026-12-20T13:29:42+00:00"
         },
         {
             "name": "composer/pcre",
@@ -3579,16 +3579,16 @@
         },
         {
             "name": "lara-zeus/spatie-translatable",
-            "version": "2.2.3",
+            "version": "2.2.4",
             "source": {
                 "type": "git",
                 "url": "https://github.com/lara-zeus/spatie-translatable.git",
-                "reference": "22d1551eabff8d35ecaa8804b7e51779caf9b01e"
+                "reference": "ba2bc583339684bd597d0b941ddb2eddb61d9383"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/lara-zeus/spatie-translatable/zipball/22d1551eabff8d35ecaa8804b7e51779caf9b01e",
-                "reference": "22d1551eabff8d35ecaa8804b7e51779caf9b01e",
+                "url": "https://api.github.com/repos/lara-zeus/spatie-translatable/zipball/ba2bc583339684bd597d0b941ddb2eddb61d9383",
+                "reference": "ba2bc583339684bd597d0b941ddb2eddb61d9383",
                 "shasum": ""
             },
             "require": {
@@ -3636,7 +3636,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-07T14:18:10+00:00"
+            "time": "2026-12-16T07:37:01+00:00"
         },
         {
             "name": "laravel/framework",
@@ -6097,16 +6097,16 @@
         },
         {
             "name": "pboivin/filament-peek",
-            "version": "v4.1.2",
+            "version": "v4.1.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/pboivin/filament-peek.git",
-                "reference": "51bc9ba9dc76517c077fe26613eff72c8d304bc9"
+                "reference": "143abd50803d1a7185f0e2da1266a8df703e7ef1"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/pboivin/filament-peek/zipball/51bc9ba9dc76517c077fe26613eff72c8d304bc9",
-                "reference": "51bc9ba9dc76517c077fe26613eff72c8d304bc9",
+                "url": "https://api.github.com/repos/pboivin/filament-peek/zipball/143abd50803d1a7185f0e2da1266a8df703e7ef1",
+                "reference": "143abd50803d1a7185f0e2da1266a8df703e7ef1",
                 "shasum": ""
             },
             "require": {
@@ -6165,9 +6165,9 @@
             ],
             "support": {
                 "issues": "https://github.com/pboivin/filament-peek/issues",
-                "source": "https://github.com/pboivin/filament-peek/tree/v4.1.2"
+                "source": "https://github.com/pboivin/filament-peek/tree/v4.1.3"
             },
-            "time": "2026-03-26T15:16:11+00:00"
+            "time": "2026-12-14T14:09:39+00:00"
         },
         {
             "name": "phpdocumentor/reflection-common",
@@ -8515,16 +8515,16 @@
         },
         {
             "name": "spatie/laravel-translatable",
-            "version": "6.15.0",
+            "version": "6.15.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/spatie/laravel-translatable.git",
-                "reference": "7d7c3c8f7c67eb13ea4e961261dd7bfdd0cfa68e"
+                "reference": "979bc1b8339f8c47a193060ae62ac117a79b2c4a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/spatie/laravel-translatable/zipball/7d7c3c8f7c67eb13ea4e961261dd7bfdd0cfa68e",
-                "reference": "7d7c3c8f7c67eb13ea4e961261dd7bfdd0cfa68e",
+                "url": "https://api.github.com/repos/spatie/laravel-translatable/zipball/979bc1b8339f8c47a193060ae62ac117a79b2c4a",
+                "reference": "979bc1b8339f8c47a193060ae62ac117a79b2c4a",
                 "shasum": ""
             },
             "require": {
@@ -8587,7 +8587,7 @@
             ],
             "support": {
                 "issues": "https://github.com/spatie/laravel-translatable/issues",
-                "source": "https://github.com/spatie/laravel-translatable/tree/6.15.0"
+                "source": "https://github.com/spatie/laravel-translatable/tree/6.15.2"
             },
             "funding": [
                 {
@@ -8595,7 +8595,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-10-19T00:09:37+00:00"
+            "time": "2026-12-17T12:04:48+00:00"
         },
         {
             "name": "spatie/php-attribute-reader",
@@ -9161,16 +9161,16 @@
         },
         {
             "name": "stechstudio/filament-impersonate",
-            "version": "v5.7.1",
+            "version": "v5.8.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/stechstudio/filament-impersonate.git",
-                "reference": "8a0746b86e0af73ce03d772f59326b039ff98774"
+                "reference": "fb6313d21397f028db7f6f83c83a197fffd982a6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/stechstudio/filament-impersonate/zipball/8a0746b86e0af73ce03d772f59326b039ff98774",
-                "reference": "8a0746b86e0af73ce03d772f59326b039ff98774",
+                "url": "https://api.github.com/repos/stechstudio/filament-impersonate/zipball/fb6313d21397f028db7f6f83c83a197fffd982a6",
+                "reference": "fb6313d21397f028db7f6f83c83a197fffd982a6",
                 "shasum": ""
             },
             "require": {
@@ -9201,9 +9201,9 @@
             "description": "A Filament package to impersonate your users.",
             "support": {
                 "issues": "https://github.com/stechstudio/filament-impersonate/issues",
-                "source": "https://github.com/stechstudio/filament-impersonate/tree/v5.7.1"
+                "source": "https://github.com/stechstudio/filament-impersonate/tree/v5.8.0"
             },
-            "time": "2026-11-26T14:34:38+00:00"
+            "time": "2026-12-13T01:51:02+00:00"
         },
         {
             "name": "stichoza/google-translate-php",
@@ -9854,16 +9854,16 @@
         },
         {
             "name": "symfony/filesystem",
-            "version": "v8.2.1",
+            "version": "v8.2.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/filesystem.git",
-                "reference": "82878b4f7289184a4b6b4fb1faa7daed492703a3"
+                "reference": "600ad97ef5c2c8eebc200f0e962b049b1a1df43a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/filesystem/zipball/82878b4f7289184a4b6b4fb1faa7daed492703a3",
-                "reference": "82878b4f7289184a4b6b4fb1faa7daed492703a3",
+                "url": "https://api.github.com/repos/symfony/filesystem/zipball/600ad97ef5c2c8eebc200f0e962b049b1a1df43a",
+                "reference": "600ad97ef5c2c8eebc200f0e962b049b1a1df43a",
                 "shasum": ""
             },
             "require": {
@@ -9901,7 +9901,7 @@
             "description": "Provides basic utilities for the filesystem",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/filesystem/tree/v8.2.1"
+                "source": "https://github.com/symfony/filesystem/tree/v8.2.2"
             },
             "funding": [
                 {
@@ -9921,7 +9921,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-29T17:33:35+00:00"
+            "time": "2026-12-15T14:03:18+00:00"
         },
         {
             "name": "symfony/finder",
@@ -12697,16 +12697,16 @@
         },
         {
             "name": "tinymce/tinymce",
-            "version": "8.10.1",
+            "version": "8.12.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/tinymce/tinymce-dist.git",
-                "reference": "2389164632e1b6e23cc8a9322fc16776d6985192"
+                "reference": "82e89b18f0391e3e14dd588489bffadb8ae65d7c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/tinymce/tinymce-dist/zipball/2389164632e1b6e23cc8a9322fc16776d6985192",
-                "reference": "2389164632e1b6e23cc8a9322fc16776d6985192",
+                "url": "https://api.github.com/repos/tinymce/tinymce-dist/zipball/82e89b18f0391e3e14dd588489bffadb8ae65d7c",
+                "reference": "82e89b18f0391e3e14dd588489bffadb8ae65d7c",
                 "shasum": ""
             },
             "type": "component",
@@ -12750,22 +12750,22 @@
                 "wysiwyg"
             ],
             "support": {
-                "source": "https://github.com/tinymce/tinymce-dist/tree/8.10.1"
+                "source": "https://github.com/tinymce/tinymce-dist/tree/8.12.0"
             },
-            "time": "2026-10-28T04:04:23+00:00"
+            "time": "2026-12-16T01:33:19+00:00"
         },
         {
             "name": "torann/geoip",
-            "version": "3.0.10",
+            "version": "3.0.11",
             "source": {
                 "type": "git",
                 "url": "https://github.com/Torann/laravel-geoip.git",
-                "reference": "061701e2b0afc1f3affead9c60ebdf799b9d9207"
+                "reference": "3a448b84488b114d09fe367381be8fd5d62bbb99"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/Torann/laravel-geoip/zipball/061701e2b0afc1f3affead9c60ebdf799b9d9207",
-                "reference": "061701e2b0afc1f3affead9c60ebdf799b9d9207",
+                "url": "https://api.github.com/repos/Torann/laravel-geoip/zipball/3a448b84488b114d09fe367381be8fd5d62bbb99",
+                "reference": "3a448b84488b114d09fe367381be8fd5d62bbb99",
                 "shasum": ""
             },
             "require": {
@@ -12830,9 +12830,9 @@
             ],
             "support": {
                 "issues": "https://github.com/Torann/laravel-geoip/issues",
-                "source": "https://github.com/Torann/laravel-geoip/tree/3.0.10"
+                "source": "https://github.com/Torann/laravel-geoip/tree/3.0.11"
             },
-            "time": "2026-04-10T19:12:17+00:00"
+            "time": "2026-12-14T15:48:30+00:00"
         },
         {
             "name": "ueberdosis/tiptap-php",
@@ -14163,16 +14163,16 @@
         },
         {
             "name": "laminas/laminas-diactoros",
-            "version": "3.10.1",
+            "version": "3.10.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laminas/laminas-diactoros.git",
-                "reference": "b8c8c3cd636e3b56fb421688470ce14fffa231d2"
+                "reference": "b2c57f790a3e3157de8d97e9036a2a5483dde2be"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laminas/laminas-diactoros/zipball/b8c8c3cd636e3b56fb421688470ce14fffa231d2",
-                "reference": "b8c8c3cd636e3b56fb421688470ce14fffa231d2",
+                "url": "https://api.github.com/repos/laminas/laminas-diactoros/zipball/b2c57f790a3e3157de8d97e9036a2a5483dde2be",
+                "reference": "b2c57f790a3e3157de8d97e9036a2a5483dde2be",
                 "shasum": ""
             },
             "require": {
@@ -14248,7 +14248,7 @@
                     "type": "custom"
                 }
             ],
-            "time": "2026-12-04T14:56:46+00:00"
+            "time": "2026-12-16T19:49:14+00:00"
         },
         {
             "name": "larastan/larastan",
@@ -14404,16 +14404,16 @@
         },
         {
             "name": "laravel/octane",
-            "version": "v2.27.0",
+            "version": "v2.28.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/octane.git",
-                "reference": "13cf8263b594cd1dbb638c4d4773e83430fe7dd8"
+                "reference": "c6254f3e6e5da083b65ddd4f8fe9b99b82f2ea5d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/octane/zipball/13cf8263b594cd1dbb638c4d4773e83430fe7dd8",
-                "reference": "13cf8263b594cd1dbb638c4d4773e83430fe7dd8",
+                "url": "https://api.github.com/repos/laravel/octane/zipball/c6254f3e6e5da083b65ddd4f8fe9b99b82f2ea5d",
+                "reference": "c6254f3e6e5da083b65ddd4f8fe9b99b82f2ea5d",
                 "shasum": ""
             },
             "require": {
@@ -14489,7 +14489,7 @@
                 "issues": "https://github.com/laravel/octane/issues",
                 "source": "https://github.com/laravel/octane"
             },
-            "time": "2026-12-07T15:39:29+00:00"
+            "time": "2026-12-14T15:50:09+00:00"
         },
         {
             "name": "laravel/pail",
@@ -14658,16 +14658,16 @@
         },
         {
             "name": "laravel/pint",
-            "version": "v1.32.3",
+            "version": "v1.33.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/laravel/pint.git",
-                "reference": "1cf8e0320bed4b3c6e51df92039a5636c3887728"
+                "reference": "56b81ee527ee7478615b53ac5c344839f8a9f131"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/laravel/pint/zipball/1cf8e0320bed4b3c6e51df92039a5636c3887728",
-                "reference": "1cf8e0320bed4b3c6e51df92039a5636c3887728",
+                "url": "https://api.github.com/repos/laravel/pint/zipball/56b81ee527ee7478615b53ac5c344839f8a9f131",
+                "reference": "56b81ee527ee7478615b53ac5c344839f8a9f131",
                 "shasum": ""
             },
             "require": {
@@ -14678,13 +14678,13 @@
                 "php": "^8.3.0"
             },
             "require-dev": {
-                "composer/semver": "^3.6.0",
-                "friendsofphp/php-cs-fixer": "^3.95.30",
-                "illuminate/view": "^13.42.0",
-                "larastan/larastan": "^3.15.0",
-                "laravel-zero/framework": "^13.0.0",
+                "composer/semver": "^3.6.2",
+                "friendsofphp/php-cs-fixer": "^3.95.33",
+                "illuminate/view": "^13.47.0",
+                "larastan/larastan": "^3.16.0",
+                "laravel-zero/framework": "^13.1.0",
                 "laravel/agent-detector": "^2.0.5",
-                "laravel/prompts": "^0.3.27",
+                "laravel/prompts": "^0.3.29",
                 "mockery/mockery": "^1.6.15",
                 "nunomaduro/termwind": "^2.4.1",
                 "pestphp/pest": "^4.7.8"
@@ -14724,7 +14724,7 @@
                 "issues": "https://github.com/laravel/pint/issues",
                 "source": "https://github.com/laravel/pint"
             },
-            "time": "2026-11-11T16:45:13+00:00"
+            "time": "2026-12-15T22:50:58+00:00"
         },
         {
             "name": "laravel/tinker",
