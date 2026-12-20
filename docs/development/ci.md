@@ -182,14 +182,20 @@ cache hits and misses.
 
 ## Dependabot updates
 
-Dependabot opens one monthly grouped PR per ecosystem. Dependabot PRs run no
-hosted jobs and never auto-merge. Combine all open Dependabot PRs into one branch
-(for example, `gh combine-prs --query "author:app/dependabot"`, if that extension
-is installed, or cherry-pick their commits), run the repository's local gates,
-merge once, then close the original PRs.
+Each lock has one Dependabot group for minor and patch releases: Composer at the
+root, and npm at the root, `packages/admin` and `packages/frontend`. Only one
+pull request at a time changes a lock, so merging it leaves no sibling in
+conflict. Filament stays with the dependency update workflow above. A major
+update arrives on its own and waits for review. Dependabot rebases its own pull
+request when `main` makes it conflict (`rebase-strategy: auto`).
 
-Run `composer preflight:all` and `composer test:all:matrix:local` before merging
-the combined branch.
+`dependabot-auto-merge.yml` labels each minor or patch Dependabot pull request
+`ready-to-merge`. Most hosted jobs skip Dependabot runs, so the merge worker
+queues it only once every check that did run on its head has passed. The merge
+queue then runs the full matrix. The hourly sweep picks it up after its checks
+finish. A failed check holds it with a comment: for example, a bundler update
+that changes `packages/frontend/publishes/build` needs the bundles rebuilt and
+committed. Pushing to a Dependabot branch stops Dependabot rebasing it.
 
 ## Verifying Coverage For A Release
 

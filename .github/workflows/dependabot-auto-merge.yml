@@ -1,0 +1,52 @@
+name: Dependabot auto-merge
+
+# Labels a Dependabot minor or patch update `ready-to-merge`. The merge worker
+# (enqueue-approved-pr.yml) queues it once every check that ran on its head has
+# passed, and the merge queue runs the full matrix before it lands. A major update
+# gets no label and waits for review. Dependabot rebases its own pull requests
+# when they conflict (`rebase-strategy: auto` in dependabot.yml), and the queue
+# merges a branch that is only behind main.
+#
+# Runs no pull request code: it reads Dependabot's commit metadata and writes one label.
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  label:
+    name: Label minor and patch Dependabot updates
+    # A person pushing to the branch is the actor then, and their change is reviewed as theirs.
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Read the update
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Label it ready to merge
+        if: steps.metadata.outputs.update-type == 'version-update:semver-minor' || steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+        run: |
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels" \
+            -f 'labels[]=ready-to-merge' --silent
+          echo "::notice::#${PR_NUMBER} is a ${UPDATE_TYPE#version-update:semver-} update; labelled ready-to-merge."
+
+      - name: Leave a major update for review
+        if: steps.metadata.outputs.update-type == 'version-update:semver-major'
+        env:
+          NAMES: ${{ steps.metadata.outputs.dependency-names }}
+        run: echo "::notice::Major update of ${NAMES}; it waits for review."

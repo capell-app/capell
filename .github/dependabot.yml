@@ -1,4 +1,6 @@
 # https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference
+# Minor and patch updates are grouped and merge themselves once CI passes
+# (dependabot-auto-merge.yml); majors arrive alone and wait for review.
 version: 2
 updates:
   - package-ecosystem: 'github-actions'
@@ -7,15 +9,23 @@ updates:
       interval: monthly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 3
+    rebase-strategy: auto
     groups:
       all:
+        update-types:
+          - 'minor'
+          - 'patch'
         patterns:
           - '*'
     labels:
       - 'dependencies'
-  # Root lock: weekly so it cannot drift far from what CI resolves. Groups are
-  # version-updates only, so security updates still arrive as their own PRs.
+  # Root lock: weekly so it cannot drift far from what CI resolves. Every
+  # minor and patch release shares one group, so one pull request at a time
+  # changes composer.lock and merging it leaves no sibling in conflict. Pest,
+  # PHPUnit, paratest and symfony/process pin each other tightly and move
+  # together in that group. Majors arrive as their own pull requests for review.
+  # Groups are version-updates only, so security updates still arrive alone.
   - package-ecosystem: 'composer'
     directory: '/'
     schedule:
@@ -23,37 +33,21 @@ updates:
     cooldown:
       default-days: 3
     open-pull-requests-limit: 5
+    rebase-strategy: auto
     groups:
-      filament:
+      composer:
         applies-to: version-updates
-        patterns:
-          - 'filament/*'
-      # Pest pins PHPUnit, paratest and symfony/process tightly; move together.
-      testing:
-        applies-to: version-updates
-        patterns:
-          - 'pestphp/*'
-          - 'phpunit/*'
-          - 'brianium/paratest'
-          - 'symfony/process'
-      laravel-symfony:
-        applies-to: version-updates
-        patterns:
-          - 'laravel/*'
-          - 'symfony/*'
-      dev:
-        applies-to: version-updates
-        dependency-type: development
-        patterns:
-          - '*'
-      prod:
-        applies-to: version-updates
-        dependency-type: production
+        update-types:
+          - 'minor'
+          - 'patch'
         patterns:
           - '*'
     labels:
       - 'dependencies'
     ignore:
+      # Each Filament plugin requires the exact Filament version, so Dependabot
+      # cannot move them; dependency-update-pr.yml proposes every release.
+      - dependency-name: 'filament/*'
       # Version 5 moves namespaces and traits and changes the stored attribute
       # changes; it needs a planned migration across Core and its consumers.
       - dependency-name: 'spatie/laravel-activitylog'
@@ -77,9 +71,13 @@ updates:
       interval: monthly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 3
+    rebase-strategy: auto
     groups:
       all:
+        update-types:
+          - 'minor'
+          - 'patch'
         patterns:
           - '*'
     labels:
@@ -89,17 +87,55 @@ updates:
       # changes; it needs a planned migration across Core and its consumers.
       - dependency-name: 'spatie/laravel-activitylog'
         update-types: ['version-update:semver-major']
+  # Each directory has its own lock, so one group per directory never
+  # conflicts with another directory's pull request.
   - package-ecosystem: 'npm'
-    directories:
-      - '/'
-      - '/packages/*'
+    directory: '/'
     schedule:
       interval: monthly
     cooldown:
       default-days: 3
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 3
+    rebase-strategy: auto
     groups:
-      all:
+      npm:
+        update-types:
+          - 'minor'
+          - 'patch'
+        patterns:
+          - '*'
+    labels:
+      - 'dependencies'
+  - package-ecosystem: 'npm'
+    directory: '/packages/admin'
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    rebase-strategy: auto
+    groups:
+      npm:
+        update-types:
+          - 'minor'
+          - 'patch'
+        patterns:
+          - '*'
+    labels:
+      - 'dependencies'
+  - package-ecosystem: 'npm'
+    directory: '/packages/frontend'
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 3
+    open-pull-requests-limit: 3
+    rebase-strategy: auto
+    groups:
+      npm:
+        update-types:
+          - 'minor'
+          - 'patch'
         patterns:
           - '*'
     labels:
