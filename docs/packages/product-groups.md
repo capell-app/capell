@@ -8,7 +8,6 @@ The free Capell CMS starts with Core, Admin, Frontend and Marketplace. The table
 
 | Package            | Composer name                   | Why it is free                                                                                                        |
 | ------------------ | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| ContentSections    | `capell-app/content-sections`   | Visual page building is a core CMS expectation.                                                                       |
 | Blog               | `capell-app/blog`               | Articles, archives, RSS-style content, and basic publishing belong in the baseline.                                   |
 | Navigation         | `capell-app/navigation`         | Header, footer, and sidebar menus are foundational.                                                                   |
 | Tags               | `capell-app/tags`               | Shared taxonomy supports normal content organisation.                                                                 |

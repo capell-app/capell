@@ -246,7 +246,6 @@ Use the [package checklist](package-checklist.md) before release.
 
 | Need                                        | Read                                                            |
 | ------------------------------------------- | --------------------------------------------------------------- |
-| Add ready-made page sections                | [Content Sections](content-sections.md)                         |
 | Build pages visually with widgets           | [Layout Builder](layout-builder.md)                             |
 | Understand package/surface/capability terms | [Extension surface vocabulary](extension-surface-vocabulary.md) |
 | Write package service providers             | [Service providers](service-providers.md)                       |

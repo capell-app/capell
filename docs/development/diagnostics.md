@@ -39,7 +39,7 @@ $this->callAfterResolving(MakerRegistryInterface::class, function (MakerRegistry
 Core registers makers for actions, data objects, page schema extenders, core
 schemas, page types, page Blade components, page Livewire components, and asset
 Blade components. Admin registers makers for host-app schemas and custom
-Filament content blocks. [ContentSections](../packages/content-sections.md) registers `content-sections.widget` when installed.
+Filament content blocks. [Layout Builder](../packages/layout-builder.md) registers its widget when installed.
 
 ## Admin UI
 
