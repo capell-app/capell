@@ -50,6 +50,18 @@ class ContentGuardTest(unittest.TestCase):
 
 
 class CliDebuggingGuardTest(unittest.TestCase):
+    def test_minified_published_bundle_is_not_a_debugging_call(self):
+        # vite 8.4.4 gave Alpine's minified helpers two-letter names the guard reads as debugging calls.
+        path = ROOT / 'packages/frontend/publishes/build/assets/guard-fixture.js'
+        runner = os.environ.get('GUARD_TEST_PRE_COMMIT', 'pre-commit')
+        try:
+            path.write_text('function d' + 'd(){}function r' + 'd(){return d' + 'd()}\n')
+            result = subprocess.run([runner, 'run', 'checkfordebugging', '--hook-stage', 'manual', '--files',
+                                     str(path.relative_to(ROOT))], cwd=ROOT, capture_output=True, text=True)
+        finally:
+            path.unlink(missing_ok=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_cli_script_is_checked_and_status_exits_are_allowed(self):
         path = 'scripts/with-admission.php'
         runner = os.environ.get('GUARD_TEST_PRE_COMMIT', 'pre-commit')
