@@ -2202,7 +2202,7 @@ it('can orchestrate the fresh demo shortcut for every package without post-insta
         'capell-app/admin',
         'capell-app/frontend',
         'capell-app/welcome-tour',
-        'capell-app/content-sections',
+        'capell-app/layout-builder',
         'capell-app/demo-kit',
         'vendor/demo-package',
     ]);
@@ -2261,7 +2261,7 @@ it('can orchestrate the fresh demo shortcut for every package without post-insta
             'capell-app/admin',
             'capell-app/frontend',
             'capell-app/welcome-tour',
-            'capell-app/content-sections',
+            'capell-app/layout-builder',
             'capell-app/demo-kit',
             'vendor/demo-package',
         )

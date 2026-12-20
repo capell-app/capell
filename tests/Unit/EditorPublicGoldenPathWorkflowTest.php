@@ -61,7 +61,11 @@ it('prepares an isolated cache-enabled consumer and dispatches the public lifecy
         expect($journey['url'])->toBe('http://127.0.0.1:8765')
             ->and($journey['arguments'])->toContain($fixture->files->root . '/tests/Browser/editor-public-golden-path.spec.js', '--project=chromium', '--output=' . $consumer . '/playwright-output');
         $repositories = array_values(array_filter($fixture->calls('composer'), static fn (array $call): bool => ($call['arguments'][0] ?? '') === 'config' && ($call['arguments'][2] ?? '') === '--json'));
-        expect($repositories)->toHaveCount(10);
+        // Content Sections and Block Library are part of Layout Builder now; the Packages checkout no longer has them.
+        expect(array_map(static fn (array $repository): string => $repository['arguments'][1], $repositories))->toBe([
+            'repositories.capell-core', 'repositories.capell-admin', 'repositories.capell-frontend', 'repositories.capell-marketplace',
+            'repositories.capell-discovery-foundation', 'repositories.capell-html-cache', 'repositories.capell-layout-builder', 'repositories.capell-navigation',
+        ]);
         foreach ($repositories as $repository) {
             $definition = json_decode($repository['arguments'][3], true, flags: JSON_THROW_ON_ERROR);
             expect($definition['type'])->toBe('path')->and($definition['options']['symlink'])->toBeTrue()
@@ -136,7 +140,7 @@ function goldenPathCommandFixture(): CommandFixture
         $fixture->files->write('packages/' . $package . '/composer.json', '{}');
     }
 
-    foreach (['discovery-foundation', 'html-cache', 'layout-builder', 'navigation', 'content-sections', 'block-library'] as $package) {
+    foreach (['discovery-foundation', 'html-cache', 'layout-builder', 'navigation'] as $package) {
         $fixture->files->write('companion/packages/' . $package . '/composer.json', '{}');
     }
 

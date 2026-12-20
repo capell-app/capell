@@ -18,7 +18,6 @@
     "dependencies": {
         "requires": [
             "capell-app/admin",
-            "capell-app/content-sections",
             "capell-app/core",
             "capell-app/discovery-foundation",
             "capell-app/frontend",

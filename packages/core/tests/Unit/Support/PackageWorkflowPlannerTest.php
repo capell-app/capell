@@ -106,9 +106,9 @@ it('includes foundation package lifecycles when they are required by a selected 
 });
 
 it('can include installed package requirements for fresh installs', function (): void {
-    registerWorkflowPackage('capell-app/content-sections', sort: 10);
-    registerWorkflowPackage('capell-app/demo-kit', ['capell-app/content-sections'], 20);
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
+    registerWorkflowPackage('capell-app/layout-builder', sort: 10);
+    registerWorkflowPackage('capell-app/demo-kit', ['capell-app/layout-builder'], 20);
+    CapellCore::forcePackageInstalled('capell-app/layout-builder');
 
     $regularInstallPackages = resolve(PackageWorkflowPlanner::class)->expandAndOrder(
         CapellCore::getPackages(),
@@ -123,7 +123,7 @@ it('can include installed package requirements for fresh installs', function ():
 
     expect($regularInstallPackages->keys()->all())->toBe(['capell-app/demo-kit'])
         ->and($freshInstallPackages->keys()->all())->toBe([
-            'capell-app/content-sections',
+            'capell-app/layout-builder',
             'capell-app/demo-kit',
         ]);
 });

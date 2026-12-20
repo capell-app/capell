@@ -22,12 +22,12 @@ Use the `Capell\LayoutBuilder\...` namespaces.
 
 LayoutBuilder adds:
 
-| Table / column       | Purpose                                                                                                                                                                                                                                                 |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `widgets`            | Reusable widget instances. Key columns: `workspace_id`, `name`, `blueprint_id`, `key`, `content`, `meta`, `component`, `view_file`, `status`.                                                                                                           |
-| `widget_assets`      | Ordered content assets for widgets. Scopes by `widget_id`, optional `pageable`, `container`, `occurrence`, and polymorphic `asset`.                                                                                                                     |
-| `sections`           | Reusable, nested content records from `capell-app/content-sections` (`Capell\ContentSections\Models\Section`), which LayoutBuilder suggests. Key columns: `workspace_id`, `name`, `blueprint_id`, `site_id`, `meta`, nested-set columns, visible dates. |
-| `layouts.containers` | Ordered container map used by the frontend renderer. Each container owns layout meta and a `widgets` list.                                                                                                                                              |
+| Table / column       | Purpose                                                                                                                                                                                                       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `widgets`            | Reusable widget instances. Key columns: `workspace_id`, `name`, `blueprint_id`, `key`, `content`, `meta`, `component`, `view_file`, `status`.                                                                 |
+| `widget_assets`      | Ordered content assets for widgets. Scopes by `widget_id`, optional `pageable`, `container`, `occurrence`, and polymorphic `asset`.                                                                           |
+| `sections`           | Reusable, nested content records (`Capell\ContentSections\Models\Section`, part of LayoutBuilder). Key columns: `workspace_id`, `name`, `blueprint_id`, `site_id`, `meta`, nested-set columns, visible dates. |
+| `layouts.containers` | Ordered container map used by the frontend renderer. Each container owns layout meta and a `widgets` list.                                                                                                    |
 
 ## Container Shape
 

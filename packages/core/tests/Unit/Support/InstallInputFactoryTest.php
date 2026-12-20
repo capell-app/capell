@@ -171,11 +171,11 @@ it('matches console demo defaults for web installer input', function (): void {
     CapellCore::clearPackages();
     CapellCore::registerPackage('capell-app/core');
     CapellCore::registerPackage('capell-app/admin');
-    CapellCore::registerPackage('capell-app/content-sections');
+    CapellCore::registerPackage('capell-app/layout-builder');
     CapellCore::registerPackage('capell-app/navigation');
     CapellCore::registerPackage('vendor/demo-package');
     CapellCore::getPackage('vendor/demo-package')->demo = true;
-    CapellCore::getPackage('vendor/demo-package')->requirements = ['capell-app/content-sections', 'capell-app/navigation'];
+    CapellCore::getPackage('vendor/demo-package')->requirements = ['capell-app/layout-builder', 'capell-app/navigation'];
 
     $inputData = new InstallInputFactory(new PackageWorkflowPlanner)->fromWebInput([
         'site_url' => 'https://example.test',
@@ -193,7 +193,7 @@ it('matches console demo defaults for web installer input', function (): void {
         ->and($inputData->seedDefaultData)->toBeTrue()
         ->and($inputData->demoLanguages)->toBe(['en'])
         ->and($inputData->demoSites)->toBe([config('app.name', 'Capell Application')])
-        ->and($inputData->packages)->toContain('capell-app/content-sections')
+        ->and($inputData->packages)->toContain('capell-app/layout-builder')
         ->and($inputData->packages)->toContain('capell-app/navigation')
         ->and($inputData->packages)->toContain('vendor/demo-package');
 });
@@ -202,12 +202,12 @@ it('preserves installed demo requirements when web input requests a fresh instal
     CapellCore::clearPackages();
     CapellCore::registerPackage('capell-app/core');
     CapellCore::registerPackage('capell-app/admin');
-    CapellCore::registerPackage('capell-app/content-sections');
+    CapellCore::registerPackage('capell-app/layout-builder');
     CapellCore::registerPackage('capell-app/navigation');
     CapellCore::registerPackage('vendor/demo-package');
     CapellCore::getPackage('vendor/demo-package')->demo = true;
-    CapellCore::getPackage('vendor/demo-package')->requirements = ['capell-app/content-sections', 'capell-app/navigation'];
-    CapellCore::forcePackageInstalled('capell-app/content-sections');
+    CapellCore::getPackage('vendor/demo-package')->requirements = ['capell-app/layout-builder', 'capell-app/navigation'];
+    CapellCore::forcePackageInstalled('capell-app/layout-builder');
     CapellCore::forcePackageInstalled('capell-app/navigation');
 
     $inputData = new InstallInputFactory(new PackageWorkflowPlanner)->fromWebInput([
@@ -223,7 +223,7 @@ it('preserves installed demo requirements when web input requests a fresh instal
     ]);
 
     expect($inputData->freshInstall)->toBeFalse()
-        ->and($inputData->packages)->not->toContain('capell-app/content-sections')
+        ->and($inputData->packages)->not->toContain('capell-app/layout-builder')
         ->and($inputData->packages)->not->toContain('capell-app/navigation')
         ->and($inputData->packages)->toContain('vendor/demo-package');
 });
@@ -233,13 +233,13 @@ it('includes independent demo packages instead of requiring them through demo ki
     CapellCore::registerPackage('capell-app/core');
     CapellCore::registerPackage('capell-app/admin');
     CapellCore::registerPackage('capell-app/frontend');
-    CapellCore::registerPackage('capell-app/content-sections');
+    CapellCore::registerPackage('capell-app/layout-builder');
     CapellCore::registerPackage('capell-app/seo-suite');
     CapellCore::registerPackage('capell-app/demo-kit');
     CapellCore::getPackage('capell-app/demo-kit')->demo = true;
     CapellCore::getPackage('capell-app/demo-kit')->requirements = ['capell-app/admin', 'capell-app/frontend'];
-    CapellCore::getPackage('capell-app/content-sections')->demo = true;
-    CapellCore::getPackage('capell-app/content-sections')->requirements = ['capell-app/admin'];
+    CapellCore::getPackage('capell-app/layout-builder')->demo = true;
+    CapellCore::getPackage('capell-app/layout-builder')->requirements = ['capell-app/admin'];
     CapellCore::getPackage('capell-app/seo-suite')->demo = true;
     CapellCore::getPackage('capell-app/seo-suite')->requirements = ['capell-app/frontend'];
 
@@ -255,7 +255,7 @@ it('includes independent demo packages instead of requiring them through demo ki
     ]);
 
     expect($inputData->packages)->toContain('capell-app/demo-kit')
-        ->and($inputData->packages)->toContain('capell-app/content-sections')
+        ->and($inputData->packages)->toContain('capell-app/layout-builder')
         ->and($inputData->packages)->toContain('capell-app/seo-suite');
 });
 
