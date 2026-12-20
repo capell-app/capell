@@ -123,7 +123,6 @@ use Capell\Frontend\Support\Assets\FrontendPackageDependencyRegistry;
 use Capell\Frontend\Support\Assets\FrontendResourceRegistry;
 use Capell\Frontend\Support\Assets\FrontendViteInputRegistry;
 use Capell\Frontend\Support\Assets\FrontendVitePluginRegistry;
-use Capell\Frontend\Support\Assets\LivewireCsrfHydrationContributor;
 use Capell\Frontend\Support\Assets\LivewireCsrfHydrationScript;
 use Capell\Frontend\Support\Assets\LivewireStaleSnapshotReloadContributor;
 use Capell\Frontend\Support\Assets\LivewireStaleSnapshotReloadScript;
@@ -557,7 +556,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped('capell.frontend.page-resource-diagnostics', fn (): callable => BuildPageFrontendResourceDiagnosticsAction::run(...));
         $this->app->scoped('capell.frontend.resource-debug-overlay-payload', fn (): callable => BuildFrontendResourceDebugOverlayPayloadAction::run(...));
         $this->app->scoped(ThemeMetaAssetContributor::class);
-        $this->app->tag([AgentBridgeResourceContributor::class, ActivityBeaconResourceContributor::class, LivewireStaleSnapshotReloadContributor::class, LivewireCsrfHydrationContributor::class, CoreFrontendRuntimeContributor::class, ThemeMetaAssetContributor::class], FrontendResourceContributor::TAG);
+        $this->app->tag([AgentBridgeResourceContributor::class, ActivityBeaconResourceContributor::class, LivewireStaleSnapshotReloadContributor::class, CoreFrontendRuntimeContributor::class, ThemeMetaAssetContributor::class], FrontendResourceContributor::TAG);
     }
 
     private function registerCacheInvalidationBindings(): void

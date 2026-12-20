@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Support\Security;
 
+use Capell\Frontend\Support\Assets\LivewireCsrfHydrationScript;
+use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
+use Illuminate\Http\Request;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 
 /**
@@ -11,20 +14,41 @@ use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
  *
  * Livewire bakes `csrf_token()` into the `data-csrf` attribute of its script tag. On a public page
  * that attribute is a baked session token: the shared HTML cache refuses to store the page, and a
- * copy that did escape would hand every visitor someone else's token. The tag is therefore emitted
- * with an empty `data-csrf`, and the page's `<meta name="csrf-token">` is filled in by the browser
- * from the never-cached `capell-frontend.csrf-token` endpoint (see
+ * copy that did escape would hand every visitor someone else's token. A page that can be shared is
+ * therefore emitted with an empty `data-csrf` and an empty `<meta name="csrf-token">` (see the
+ * public head), followed by the inline script that fetches the visitor's own token from the
+ * never-cached `capell-frontend.csrf-token` endpoint when Livewire first needs it (see
  * resources/js/livewire-csrf-hydration.js). Livewire reads that meta tag before it falls back to
  * the script attribute, so its updates carry the visitor's own token.
+ *
+ * A signed-in visitor's page, or one marked private, is never stored, so it keeps Livewire's own
+ * tag with the real token and needs no second request.
  */
 final class PublicLivewireScripts
 {
+    /**
+     * Whether this response may reach a cache that serves it to other visitors, so it must carry no
+     * session token. The head and the script tag both ask, so they always agree.
+     */
+    public static function sharesPageAcrossVisitors(?Request $request = null): bool
+    {
+        $request ??= request();
+
+        return ! PrivateFrontendResponse::isMarked($request) && $request->user() === null;
+    }
+
     /**
      * @param  array<string, mixed>  $options
      */
     public static function render(array $options = []): string
     {
-        return self::withoutSessionToken(FrontendAssets::scripts($options));
+        $tag = FrontendAssets::scripts($options);
+
+        if ($tag === '' || ! self::sharesPageAcrossVisitors()) {
+            return $tag;
+        }
+
+        return '<script>' . resolve(LivewireCsrfHydrationScript::class)->content() . '</script>' . "\n" . self::withoutSessionToken($tag);
     }
 
     public static function withoutSessionToken(string $html): string

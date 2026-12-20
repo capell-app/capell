@@ -10,7 +10,7 @@ use Override;
 use RuntimeException;
 
 /**
- * The inline script that fills in a public Livewire page's empty CSRF token (see
+ * The inline script that fetches a public Livewire page's CSRF token when Livewire first needs it (see
  * resources/js/livewire-csrf-hydration.js). It is inlined into cached public HTML, so its hash is
  * offered to hosts that build a hash-based CSP.
  */
@@ -20,7 +20,7 @@ final class LivewireCsrfHydrationScript implements ProvidesCspHashSources
     {
         $source = file_get_contents(dirname(__DIR__, 3) . '/resources/js/livewire-csrf-hydration.js');
 
-        throw_unless(is_string($source) && str_contains($source, 'data-csrf-endpoint'), RuntimeException::class, 'The Livewire CSRF hydration script is missing from the Frontend package.');
+        throw_unless(is_string($source) && str_contains($source, 'data-livewire-csrf-endpoint'), RuntimeException::class, 'The Livewire CSRF hydration script is missing from the Frontend package.');
 
         // The plan renderer emits inline scripts with any closing script tag escaped, so the hash
         // only matches the emitted bytes while the source has none.
