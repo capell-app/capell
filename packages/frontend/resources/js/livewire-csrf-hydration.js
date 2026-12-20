@@ -82,12 +82,17 @@
 
         return state.request
     }
-    const replay = (action) => {
+    const replay = (livewire, action) => {
         state.replaying = true
 
         try {
             Promise.resolve(
-                action.component.$wire.$call(action.name, ...action.params),
+                livewire.fireAction(
+                    action.component,
+                    action.name,
+                    action.params,
+                    action.metadata,
+                ),
             ).catch(() => {})
         } catch {
             state.replaying = false
@@ -99,7 +104,8 @@
     const install = (livewire) => {
         if (
             state.installed ||
-            typeof livewire?.interceptAction !== 'function'
+            typeof livewire?.interceptAction !== 'function' ||
+            typeof livewire?.fireAction !== 'function'
         ) {
             return
         }
@@ -127,9 +133,11 @@
                     ownMeta().setAttribute('content', '')
                     hydrate({ force: true })
                         .catch(() => '')
-                        .then(() => replay(action))
+                        .then(() => replay(livewire, action))
                 })
             }
+
+            ensureMeta()
 
             if (!ownMeta() || current()) {
                 return

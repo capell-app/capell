@@ -19,24 +19,24 @@ function fakeLivewire({ refuse = () => false } = {}) {
     const livewire = {
         prompts: 0,
         sent: [],
+        fired: [],
+        fireAction: (component, name, params = [], metadata = {}) => {
+            livewire.fired.push({ component, name, params, metadata })
+            livewire.run(name, params, metadata, component)
+
+            return Promise.resolve()
+        },
         interceptAction: (callback) => actionInterceptors.push(callback),
         interceptRequest: (callback) => requestInterceptors.push(callback),
         // A visitor's click: builds the action, runs the interceptors, sends it unless held.
-        run(name = 'save', params = [1]) {
+        run(name = 'save', params = [1], metadata = {}, owner = null) {
             const errorHandlers = []
-            const component = {
-                $wire: {
-                    $call: (method, ...args) => {
-                        livewire.run(method, args)
-
-                        return Promise.resolve()
-                    },
-                },
-            }
+            const component = owner ?? { id: 'component-1' }
             const action = {
                 component,
                 name,
                 params,
+                metadata,
                 deferred: false,
                 fired: 0,
                 defer() {
@@ -385,4 +385,58 @@ test('does nothing without an endpoint on its script tag', async () => {
     assert.equal(p.metas.length, 0)
     assert.equal(action.deferred, false)
     assert.equal(p.requests.length, 0)
+})
+
+test('sends the action again with the metadata it had, so islands and renderless calls survive', async () => {
+    let accepted = 'visitor-token'
+    const p = page({
+        refuse: (headers) => (headers['X-CSRF-TOKEN'] === accepted ? 0 : 419),
+    })
+    const metadata = {
+        island: { name: 'results', mode: 'append' },
+        async: true,
+    }
+    p.livewire.run('save', [7], metadata)
+    await p.settle()
+    accepted = 'renewed-token'
+    p.issue('renewed-token')
+    const original = p.livewire.run('save', [8], metadata)
+    await p.settle()
+
+    assert.equal(p.livewire.fired.length, 1)
+    assert.equal(p.livewire.fired[0].component, original.component)
+    assert.equal(p.livewire.fired[0].name, 'save')
+    assert.deepEqual(p.livewire.fired[0].params, [8])
+    assert.deepEqual(p.livewire.fired[0].metadata, metadata)
+    assert.equal(p.livewire.prompts, 0)
+})
+
+test('sends an action that fires while wire:navigate has removed the meta tag with the token held, and makes the tag again', async () => {
+    const p = page()
+    p.livewire.run()
+    await p.settle()
+    p.metas.length = 0
+
+    const action = p.livewire.run('init')
+
+    assert.equal(p.metas.length, 1)
+    assert.equal(action.deferred, false)
+    assert.equal(
+        p.livewire.sent.at(-1).headers['X-CSRF-TOKEN'],
+        'visitor-token',
+    )
+})
+
+test('holds the first action of a navigated-to page whose meta tag is missing and no token is held yet', async () => {
+    const p = page()
+    p.metas.length = 0
+
+    const action = p.livewire.run('init')
+
+    assert.equal(action.deferred, true)
+    assert.equal(p.metas.length, 1)
+    await p.settle()
+    assert.equal(action.fired, 1)
+    assert.equal(p.requests.length, 1)
+    assert.equal(p.livewire.sent[0].headers['X-CSRF-TOKEN'], 'visitor-token')
 })
