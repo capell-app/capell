@@ -21,6 +21,25 @@ it('keeps public frontend blade views free of query and authoring patterns', fun
     expect($violations)->toBe([]);
 });
 
+// Guard: the stock Livewire directives bake the visitor's session token into the page, which the
+// shared HTML cache then refuses (or would hand to every visitor). Public views render the tag
+// through PublicLivewireScripts, which leaves the token empty for the browser to fill in.
+it('keeps public frontend blade views off the stock Livewire script directives', function (): void {
+    $violations = [];
+
+    foreach (publicFrontendBladePaths() as $path) {
+        $contents = (string) file_get_contents($path);
+
+        if (preg_match('/@livewireScripts\b|@livewireScriptConfig\b|FrontendAssets::(?:scripts|scriptConfig)\(/', $contents) !== 1) {
+            continue;
+        }
+
+        $violations[] = str_replace(dirname(__DIR__, 4) . '/', '', $path);
+    }
+
+    expect($violations)->toBe([]);
+});
+
 it('covers representative query and cache access forms with the public Blade guard', function (): void {
     $forbiddenPatterns = publicFrontendBladeForbiddenPatterns();
     $representativeForbiddenForms = [
