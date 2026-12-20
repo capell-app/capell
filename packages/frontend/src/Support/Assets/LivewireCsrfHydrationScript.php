@@ -12,7 +12,16 @@ use RuntimeException;
 /**
  * The inline script that fetches a public Livewire page's CSRF token when Livewire first needs it (see
  * resources/js/livewire-csrf-hydration.js). It is inlined into cached public HTML, so its hash is
- * offered to hosts that build a hash-based CSP.
+ * offered to hosts that build a hash-based CSP, and the source carries no comments to keep every
+ * page small.
+ *
+ * What it does, in order: it makes the page's csrf-token meta tag, unless the page already has one
+ * (a host layout's own is left alone); it holds the first Livewire action until the visitor's own
+ * token has come from the endpoint named on its script tag, so a visit that never writes makes no
+ * request; if that request fails the action is sent anyway, so Livewire shows its page-expired
+ * prompt instead of losing the click; an update refused with a 419 refetches the token and sends the
+ * same action once more, and if that fails Livewire shows its prompt; wire:navigate drops the meta
+ * tag with the old head, so it is made again after each navigation.
  */
 final class LivewireCsrfHydrationScript implements ProvidesCspHashSources
 {

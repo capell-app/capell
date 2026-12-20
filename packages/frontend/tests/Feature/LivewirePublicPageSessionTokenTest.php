@@ -19,14 +19,38 @@ use Capell\Frontend\Support\State\FrontendState;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Vite;
+
+/**
+ * Swaps in a copy of Frontend's layout that prints Livewire the way a host theme still does, with the
+ * stock `@livewireScripts` directive instead of `PublicLivewireScripts::render()`.
+ */
+function useStockLivewireLayout(): void
+{
+    $source = (string) file_get_contents(dirname(__DIR__, 2) . '/resources/views/app.blade.php');
+    $stock = str_replace('{!! PublicLivewireScripts::render() !!}', '@livewireScripts', $source, $count);
+
+    throw_unless($count === 1, RuntimeException::class, 'Expected the layout to print Livewire through PublicLivewireScripts::render().');
+
+    $directory = sys_get_temp_dir() . '/capell-stock-livewire-layout-' . bin2hex(random_bytes(4));
+    mkdir($directory);
+    file_put_contents($directory . '/app.blade.php', $stock);
+
+    view()->getFinder()->prependNamespace('capell', [$directory]);
+    view()->flushFinderCache();
+}
 
 /**
  * Renders a public page that runs Livewire (as every Livewire page type does: Sitemap, Blog, Events
  * and Archive listings) while the visitor has a live session, and returns the HTML the shared cache
  * would be offered.
  */
-function livewirePublicPageHtml(?Closure $before = null): string
+function livewirePublicPageHtml(?Closure $before = null, bool $stockLayout = false): string
 {
+    if ($stockLayout) {
+        useStockLivewireLayout();
+    }
+
     // The visitor's session is live, so Livewire has a token to bake in.
     session()->start();
     session()->regenerateToken();
@@ -93,7 +117,7 @@ it('renders a Livewire page without the visitor session token, so the shared cac
 /** The bytes of the inline fill-in script as the page prints them: what a hash-based CSP has to authorise. */
 function printedHydrationScript(string $html): string
 {
-    throw_unless(preg_match('#<script>((?:(?!</script>).)*?capellLivewireCsrfHydration.*?)</script>#s', $html, $printed) === 1, RuntimeException::class, 'The page does not print the fill-in script.');
+    throw_unless(preg_match('#<script\b[^>]*>((?:(?!</script>).)*?capellLivewireCsrfHydration.*?)</script>#s', $html, $printed) === 1, RuntimeException::class, 'The page does not print the fill-in script.');
 
     return $printed[1];
 }
@@ -103,7 +127,9 @@ it('leaves the Livewire runtime a placeholder to fill and the script that fills 
 
     expect($html)
         ->toMatch('/<script\b(?=[^>]*\bdata-update-uri=)[^>]*\bdata-csrf=""/')
-        ->toMatch('/<meta\b[^>]*name="csrf-token"[^>]*content=""[^>]*data-livewire-csrf-endpoint="\/_capell\/csrf-token"/')
+        ->toMatch('/<script\b[^>]*data-livewire-csrf-endpoint="\/_capell\/csrf-token"[^>]*>/')
+        // The script makes the meta tag itself, so the HTML carries no empty one for a layout to inherit.
+        ->not->toMatch('/<meta\b[^>]*name="csrf-token"/')
         // The Livewire renderer does not print the resource plan's body-end scripts, so the fill-in
         // script has to sit beside the tag, ahead of it.
         ->and(strpos($html, 'capellLivewireCsrfHydration'))->toBeInt()->toBeLessThan((int) strpos($html, 'data-update-uri'));
@@ -131,3 +157,45 @@ it('keeps the Livewire session token when the visitor is signed in or the respon
     'signed in' => [fn () => test()->actingAs(User::factory()->createOne())],
     'marked private' => [PrivateFrontendResponse::mark(...)],
 ]);
+
+it("gives the fill-in script the same nonce as Livewire's tag when one is set", function (): void {
+    Vite::useCspNonce('test-nonce');
+
+    $html = livewirePublicPageHtml();
+
+    expect($html)
+        ->toMatch('/<script\b[^>]*nonce="test-nonce"[^>]*data-livewire-csrf-endpoint=/')
+        ->toMatch('/<script\b(?=[^>]*\bdata-update-uri=)[^>]*nonce="test-nonce"/');
+});
+
+/**
+ * The token Livewire's browser runtime would send for this page: the csrf-token meta tag when the
+ * page has one (empty or not), otherwise the script tag's data-csrf attribute.
+ */
+function tokenLivewireWouldSend(string $html): string
+{
+    if (preg_match('/<meta\b[^>]*name="csrf-token"[^>]*>/', $html, $meta) === 1) {
+        return preg_match('/\bcontent="([^"]*)"/', $meta[0], $content) === 1 ? $content[1] : '';
+    }
+
+    throw_unless(preg_match('/<script\b(?=[^>]*\bdata-update-uri=)[^>]*\bdata-csrf="([^"]*)"/', $html, $script) === 1, RuntimeException::class, 'The page has no Livewire script tag.');
+
+    return $script[1];
+}
+
+it("leaves a layout that still uses the stock Livewire directive the working token Livewire's runtime would send, not an empty one", function (): void {
+    $html = livewirePublicPageHtml(stockLayout: true);
+
+    expect($html)->not->toContain('capellLivewireCsrfHydration')
+        ->and(tokenLivewireWouldSend($html))->toBe(csrf_token())
+        ->and(tokenLivewireWouldSend($html))->not->toBe('');
+});
+
+it('prints no empty token meta tag for a layout that still uses the stock Livewire directive', function (): void {
+    $html = livewirePublicPageHtml(stockLayout: true);
+
+    expect($html)
+        ->toContain('data-csrf="' . csrf_token() . '"')
+        ->not->toContain('capellLivewireCsrfHydration')
+        ->not->toMatch('/<meta\b[^>]*name="csrf-token"/');
+});

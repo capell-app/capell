@@ -183,15 +183,6 @@
 
     @if ($renderData->usesLivewire)
         @livewireStyles
-
-        {{-- Empty on purpose: the shared HTML cache must never hold a visitor's token. The browser fills it in, when Livewire first needs it, from the endpoint. A signed-in or private response keeps Livewire's own tag and token instead. --}}
-        @if (\Capell\Frontend\Support\Security\PublicLivewireScripts::sharesPageAcrossVisitors())
-            <meta
-                name="csrf-token"
-                content=""
-                data-livewire-csrf-endpoint="{{ route('capell-frontend.csrf-token', absolute: false) }}"
-            />
-        @endif
     @endif
 
     @if ($renderData->description)

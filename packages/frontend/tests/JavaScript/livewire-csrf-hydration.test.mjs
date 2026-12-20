@@ -9,80 +9,141 @@ const source = readFileSync(
 )
 
 // Mirrors Livewire 4's contract: interceptAction(callback) calls each callback per action with
-// {action}, and an action can defer(), then fire() or cancel(); interceptRequest(callback) calls each
-// per request with {request, onError}, and an error handler gets {response, preventDefault}.
-function fakeLivewire() {
+// {action, onError}, and an action can defer(), then fire(); an error handler gets {response,
+// preventDefault}; $wire.$call(name, ...params) makes a new action. interceptRequest(callback) calls
+// each per request with {request}. A request refused with a 419 that nobody prevented shows
+// Livewire's own "page expired" prompt, which is counted as `prompts`.
+function fakeLivewire({ refuse = () => false } = {}) {
     const actionInterceptors = []
     const requestInterceptors = []
-
-    return {
+    const livewire = {
+        prompts: 0,
+        sent: [],
         interceptAction: (callback) => actionInterceptors.push(callback),
         interceptRequest: (callback) => requestInterceptors.push(callback),
-        run() {
+        // A visitor's click: builds the action, runs the interceptors, sends it unless held.
+        run(name = 'save', params = [1]) {
+            const errorHandlers = []
+            const component = {
+                $wire: {
+                    $call: (method, ...args) => {
+                        livewire.run(method, args)
+
+                        return Promise.resolve()
+                    },
+                },
+            }
             const action = {
+                component,
+                name,
+                params,
                 deferred: false,
                 fired: 0,
-                cancelled: 0,
                 defer() {
                     this.deferred = true
                 },
                 fire() {
                     this.fired++
-                },
-                cancel() {
-                    this.cancelled++
+                    livewire.transmit(this, errorHandlers)
                 },
             }
-            actionInterceptors.forEach((callback) => callback({ action }))
+            actionInterceptors.forEach((callback) =>
+                callback({
+                    action,
+                    onError: (cb) => errorHandlers.push(cb),
+                }),
+            )
+
+            if (!action.deferred) {
+                action.fire()
+            }
 
             return action
         },
-        send(status) {
+        // What goes over the wire: a request interceptor sets headers, the server may answer 419.
+        transmit(action, errorHandlers) {
             const request = { options: { headers: {} } }
-            let handler = null
-            requestInterceptors.forEach((callback) =>
-                callback({ request, onError: (cb) => (handler = cb) }),
-            )
-            let prevented = false
-            if (status) {
-                handler?.({
-                    response: { status },
-                    preventDefault: () => (prevented = true),
-                })
+            requestInterceptors.forEach((callback) => callback({ request }))
+            livewire.sent.push({
+                name: action.name,
+                headers: request.options.headers,
+            })
+
+            const status = refuse(request.options.headers, livewire.sent.length)
+
+            if (!status) {
+                return
             }
 
-            return { request, prevented }
+            let prevented = false
+            errorHandlers.forEach((cb) =>
+                cb({
+                    response: { status },
+                    preventDefault: () => (prevented = true),
+                }),
+            )
+
+            if (!prevented && status === 419) {
+                livewire.prompts++
+            }
         },
     }
+
+    return livewire
 }
 
 function page({
     token = 'visitor-token',
     ok = true,
-    withMeta = true,
     hostMeta = false,
     livewireFirst = true,
+    endpoint = '/_capell/csrf-token',
+    refuse,
 } = {}) {
     const listeners = {}
     const requests = []
-    const livewire = fakeLivewire()
-    const meta = {
-        content: '',
-        getAttribute: (name) =>
-            name === 'data-livewire-csrf-endpoint'
-                ? '/_capell/csrf-token'
-                : meta.content,
-        setAttribute: (name, value) => {
-            if (name === 'content') meta.content = value
-        },
+    const livewire = fakeLivewire({ refuse })
+    const metas = []
+    const makeMeta = (attributes) => {
+        const element = {
+            attributes: { ...attributes },
+            getAttribute: (name) => element.attributes[name] ?? null,
+            setAttribute: (name, value) => (element.attributes[name] = value),
+        }
+
+        return element
+    }
+    if (hostMeta) {
+        metas.push(makeMeta({ name: 'csrf-token', content: 'host-token' }))
     }
     const window = {}
     if (livewireFirst) window.Livewire = livewire
+    const currentScript = {
+        getAttribute: (name) =>
+            name === 'data-livewire-csrf-endpoint' ? endpoint : null,
+    }
     const document = {
+        currentScript,
+        head: { appendChild: (element) => metas.push(element) },
+        createElement: () => makeMeta({}),
         querySelector: (selector) => {
-            if (selector.includes(':not(')) return hostMeta ? {} : null
+            if (selector.startsWith('script')) return currentScript
+            if (selector.includes(':not(')) {
+                return (
+                    metas.find(
+                        (m) => !m.attributes['data-livewire-csrf-endpoint'],
+                    ) ?? null
+                )
+            }
+            if (selector.includes('[data-livewire-csrf-endpoint]')) {
+                return (
+                    metas.find(
+                        (m) => m.attributes['data-livewire-csrf-endpoint'],
+                    ) ?? null
+                )
+            }
 
-            return withMeta ? meta : null
+            return metas[0] ?? null
         },
         addEventListener: (name, listener) => (listeners[name] = listener),
     }
@@ -98,7 +159,10 @@ function page({
     }
     const context = vm.createContext({ window, document, fetch })
     const run = () => vm.runInContext(source, context)
-    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+    const settle = async () => {
+        for (let i = 0; i < 5; i++)
+            await new Promise((resolve) => setTimeout(resolve, 0))
+    }
 
     run()
 
@@ -108,25 +172,37 @@ function page({
     }
 
     return {
-        meta,
+        metas,
+        get meta() {
+            return metas.find(
+                (m) => m.attributes['data-livewire-csrf-endpoint'],
+            )
+        },
         requests,
         listeners,
         livewire,
         run,
         settle,
         issue: (value) => (nextToken = value),
+        setOk: (value) => {
+            ok = value
+        },
     }
 }
 
-test('makes no request on page load, so a visit that never writes costs nothing', async () => {
+const content = (p) => p.meta.attributes.content
+
+test('makes the meta tag itself and no request on page load, so a visit that never writes costs nothing', async () => {
     const p = page()
     await p.settle()
 
     assert.equal(p.requests.length, 0)
-    assert.equal(p.meta.content, '')
+    assert.equal(p.metas.length, 1)
+    assert.equal(p.meta.attributes.name, 'csrf-token')
+    assert.equal(content(p), '')
 })
 
-test('holds the first action until the visitor token arrives, then fires it', async () => {
+test('holds the first action until the visitor token arrives, then sends it with the token', async () => {
     const p = page()
     const action = p.livewire.run()
 
@@ -138,9 +214,9 @@ test('holds the first action until the visitor token arrives, then fires it', as
     assert.equal(p.requests.length, 1)
     assert.equal(p.requests[0].url, '/_capell/csrf-token')
     assert.equal(p.requests[0].options.credentials, 'same-origin')
-    assert.equal(p.meta.content, 'visitor-token')
+    assert.equal(content(p), 'visitor-token')
     assert.equal(action.fired, 1)
-    assert.equal(action.cancelled, 0)
+    assert.equal(p.livewire.sent[0].headers['X-CSRF-TOKEN'], 'visitor-token')
 })
 
 test('shares one request between actions that fire together, and holds none afterwards', async () => {
@@ -166,64 +242,104 @@ test('works when Livewire starts after the script', async () => {
     assert.equal(action.fired, 1)
 })
 
-test('cancels an action when the token request fails, and asks again for the next one', async () => {
-    const p = page({ ok: false })
+test('does not drop the click when the first token request fails: it is sent, and Livewire shows its expired prompt', async () => {
+    const p = page({
+        ok: false,
+        refuse: (headers) => (headers['X-CSRF-TOKEN'] ? 0 : 419),
+    })
     const action = p.livewire.run()
     await p.settle()
 
-    assert.equal(action.cancelled, 1)
-    assert.equal(action.fired, 0)
-
-    p.livewire.run()
-    await p.settle()
-
-    assert.equal(p.requests.length, 2)
-})
-
-test('sends the token with each update request', async () => {
-    const p = page()
-    p.livewire.run()
-    await p.settle()
-
-    assert.equal(
-        p.livewire.send().request.options.headers['X-CSRF-TOKEN'],
-        'visitor-token',
-    )
-})
-
-test('refetches the token after a 419 so the next attempt works', async () => {
-    const p = page()
-    p.livewire.run()
-    await p.settle()
-    p.issue('renewed-token')
-
-    const { prevented } = p.livewire.send(419)
-    await p.settle()
-
-    assert.equal(prevented, true)
-    assert.equal(p.requests.length, 2)
-    assert.equal(p.meta.content, 'renewed-token')
-    assert.equal(p.livewire.run().deferred, false)
-})
-
-test('leaves other error statuses to Livewire', async () => {
-    const p = page()
-    p.livewire.run()
-    await p.settle()
-
-    assert.equal(p.livewire.send(500).prevented, false)
+    assert.equal(action.fired, 1)
+    assert.equal(p.livewire.sent.length, 1)
+    assert.equal(p.livewire.prompts, 1)
+    // Sent as it was: no second try on top of the failed fetch.
     assert.equal(p.requests.length, 1)
 })
 
-test('puts the token back after wire:navigate swaps the head for an empty one', async () => {
+test('asks for the token again on the next action after a failed request', async () => {
+    const p = page({ ok: false })
+    p.livewire.run()
+    await p.settle()
+    p.setOk(true)
+
+    const next = p.livewire.run()
+    await p.settle()
+
+    assert.equal(p.requests.length, 2)
+    assert.equal(content(p), 'visitor-token')
+    assert.equal(next.fired, 1)
+})
+
+test('on a 419, fetches a fresh token and sends the same action once more, with no prompt', async () => {
+    let accepted = 'visitor-token'
+    const p = page({
+        refuse: (headers) => (headers['X-CSRF-TOKEN'] === accepted ? 0 : 419),
+    })
+    p.livewire.run('save', [7])
+    await p.settle()
+
+    // The session expires: the server now accepts only a newly issued token.
+    accepted = 'renewed-token'
+    p.issue('renewed-token')
+    p.livewire.run('save', [8])
+    await p.settle()
+
+    assert.deepEqual(
+        p.livewire.sent.map((s) => [s.name, s.headers['X-CSRF-TOKEN']]),
+        [
+            ['save', 'visitor-token'],
+            ['save', 'visitor-token'],
+            ['save', 'renewed-token'],
+        ],
+    )
+    assert.equal(p.requests.length, 2)
+    assert.equal(p.livewire.prompts, 0)
+    assert.equal(content(p), 'renewed-token')
+})
+
+test('if the replayed action is refused too, leaves it to Livewire: one replay, then the prompt', async () => {
+    const p = page({ refuse: () => 419 })
+    p.livewire.run()
+    await p.settle()
+
+    assert.equal(p.livewire.sent.length, 2)
+    assert.equal(p.livewire.prompts, 1)
+})
+
+test('if the refetch after a 419 fails, sends the action once more anyway and leaves the prompt to Livewire', async () => {
+    const p = page({ refuse: () => 419 })
+    p.livewire.run()
+    await p.settle()
+    const before = p.livewire.sent.length
+    p.setOk(false)
+    p.livewire.run()
+    await p.settle()
+
+    assert.equal(p.livewire.sent.length - before, 2)
+    assert.equal(p.livewire.prompts, 2)
+})
+
+test('leaves other error statuses to Livewire', async () => {
+    const p = page({ refuse: () => 500 })
+    p.livewire.run()
+    await p.settle()
+
+    assert.equal(p.livewire.sent.length, 1)
+    assert.equal(p.requests.length, 1)
+    assert.equal(p.livewire.prompts, 0)
+})
+
+test('puts the token back, and the meta tag if it was dropped, after wire:navigate swaps the head', async () => {
     const p = page()
     p.livewire.run()
     await p.settle()
-    p.meta.content = ''
+    p.metas.length = 0
 
     p.listeners['livewire:navigated']()
 
-    assert.equal(p.meta.content, 'visitor-token')
+    assert.equal(p.metas.length, 1)
+    assert.equal(content(p), 'visitor-token')
     assert.equal(p.requests.length, 1)
 })
 
@@ -235,23 +351,38 @@ test('runs once per page load however many times wire:navigate re-runs it', asyn
     await p.settle()
 
     assert.equal(p.requests.length, 1)
+    assert.equal(p.metas.length, 1)
     assert.equal(action.fired, 1)
 })
 
-test('does nothing when the host application owns the csrf-token meta tag', async () => {
+test('does not make a meta tag, hold an action or fetch when the page already has a csrf-token meta tag', async () => {
     const p = page({ hostMeta: true })
     const action = p.livewire.run()
     await p.settle()
 
+    assert.equal(p.metas.length, 1)
+    assert.equal(p.metas[0].attributes.content, 'host-token')
     assert.equal(action.deferred, false)
+    assert.equal(p.requests.length, 0)
+    assert.equal(p.livewire.sent[0].headers['X-CSRF-TOKEN'], undefined)
+})
+
+test('does not touch a 419 on a page whose host owns the token', async () => {
+    const p = page({ hostMeta: true, refuse: () => 419 })
+    p.livewire.run()
+    await p.settle()
+
+    assert.equal(p.livewire.sent.length, 1)
+    assert.equal(p.livewire.prompts, 1)
     assert.equal(p.requests.length, 0)
 })
 
-test('does nothing on a page without the token meta tag', async () => {
-    const p = page({ withMeta: false })
+test('does nothing without an endpoint on its script tag', async () => {
+    const p = page({ endpoint: '' })
     const action = p.livewire.run()
     await p.settle()
 
+    assert.equal(p.metas.length, 0)
     assert.equal(action.deferred, false)
     assert.equal(p.requests.length, 0)
 })

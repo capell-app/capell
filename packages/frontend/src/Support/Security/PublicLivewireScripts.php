@@ -7,6 +7,7 @@ namespace Capell\Frontend\Support\Security;
 use Capell\Frontend\Support\Assets\LivewireCsrfHydrationScript;
 use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 
 /**
@@ -15,11 +16,12 @@ use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
  * Livewire bakes `csrf_token()` into the `data-csrf` attribute of its script tag. On a public page
  * that attribute is a baked session token: the shared HTML cache refuses to store the page, and a
  * copy that did escape would hand every visitor someone else's token. A page that can be shared is
- * therefore emitted with an empty `data-csrf` and an empty `<meta name="csrf-token">` (see the
- * public head), followed by the inline script that fetches the visitor's own token from the
- * never-cached `capell-frontend.csrf-token` endpoint when Livewire first needs it (see
- * resources/js/livewire-csrf-hydration.js). Livewire reads that meta tag before it falls back to
- * the script attribute, so its updates carry the visitor's own token.
+ * therefore emitted with an empty `data-csrf`, preceded by an inline script that fetches the
+ * visitor's own token from the never-cached `capell-frontend.csrf-token` endpoint when Livewire
+ * first needs it (see resources/js/livewire-csrf-hydration.js). That script creates the
+ * `<meta name="csrf-token">` Livewire reads before its script attribute, unless the page already
+ * has one. Nothing but this method prints that script or an empty token, so a layout that still
+ * uses the stock `@livewireScripts` keeps Livewire's own working token and is never half-converted.
  *
  * A signed-in visitor's page, or one marked private, is never stored, so it keeps Livewire's own
  * tag with the real token and needs no second request.
@@ -48,7 +50,14 @@ final class PublicLivewireScripts
             return $tag;
         }
 
-        return '<script>' . resolve(LivewireCsrfHydrationScript::class)->content() . '</script>' . "\n" . self::withoutSessionToken($tag);
+        // Livewire's own tag takes the same nonce, so a nonce-based policy that allows one allows both.
+        $nonce = $options['nonce'] ?? Vite::cspNonce();
+        $nonceAttribute = is_string($nonce) && $nonce !== '' ? ' nonce="' . e($nonce) . '"' : '';
+        $endpoint = route('capell-frontend.csrf-token', absolute: false);
+
+        return '<script' . $nonceAttribute . ' data-livewire-csrf-endpoint="' . e($endpoint) . '">'
+            . resolve(LivewireCsrfHydrationScript::class)->content()
+            . '</script>' . "\n" . self::withoutSessionToken($tag);
     }
 
     public static function withoutSessionToken(string $html): string

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
 use Capell\Frontend\Support\Security\PublicHtmlSafetyInspector;
 use Capell\Frontend\Support\Security\PublicLivewireScripts;
 
@@ -33,4 +34,38 @@ it('produces a tag the shared cache accepts', function (): void {
 
     expect($inspector->containsBakedCsrfToken($html))->toBeTrue()
         ->and($inspector->containsBakedCsrfToken(PublicLivewireScripts::withoutSessionToken($html)))->toBeFalse();
+});
+
+it('prints the fill-in script, naming the endpoint, ahead of an emptied Livewire tag', function (): void {
+    session()->start();
+    session()->regenerateToken();
+
+    $html = PublicLivewireScripts::render();
+
+    expect($html)
+        ->toMatch('/^<script data-livewire-csrf-endpoint="\/_capell\/csrf-token">.*capellLivewireCsrfHydration.*<\/script>\n<script\b[^>]*data-csrf=""/s')
+        ->not->toContain(csrf_token())
+        ->not->toMatch('/<meta\b/');
+});
+
+it('gives the fill-in script and the Livewire tag the same nonce', function (): void {
+    session()->start();
+
+    $html = PublicLivewireScripts::render(['nonce' => 'abc-nonce']);
+
+    expect($html)
+        ->toMatch('/^<script nonce="abc-nonce" data-livewire-csrf-endpoint=/')
+        ->toMatch('/<script\b[^>]*nonce="abc-nonce"[^>]*data-update-uri=/');
+});
+
+it("keeps Livewire's own tag and token, and prints nothing extra, for a private response", function (): void {
+    session()->start();
+    session()->regenerateToken();
+    PrivateFrontendResponse::mark(request());
+
+    $html = PublicLivewireScripts::render();
+
+    expect($html)->toContain('data-csrf="' . csrf_token() . '"')
+        ->not->toContain('capellLivewireCsrfHydration')
+        ->not->toContain('data-livewire-csrf-endpoint');
 });

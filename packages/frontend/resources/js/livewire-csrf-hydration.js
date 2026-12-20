@@ -1,32 +1,38 @@
-// A public page that runs Livewire is served with an empty CSRF token, so the shared HTML cache can
-// store one copy for every visitor. This fetches the visitor's own token from the never-cached
-// endpoint named on <meta name="csrf-token" data-livewire-csrf-endpoint>, only when Livewire first
-// has something to send. Livewire reads that meta tag before each update.
-//
-// An action that fires before the token is here is held until it arrives, or cancelled if the fetch
-// fails. An update refused with a 419 (the session expired) refetches the token, so the next try works.
-// If another script owns the page's csrf-token meta tag (the host application's own), this does nothing.
-//
-// wire:navigate re-runs body scripts and swaps the head, which puts the empty meta tag back. The
-// state lives on window and everything is registered once per full page load.
 ;(() => {
     if (window.capellLivewireCsrfHydration) {
         return
     }
 
+    const own = 'meta[name="csrf-token"][data-livewire-csrf-endpoint]'
+    const script =
+        document.currentScript ||
+        document.querySelector('script[data-livewire-csrf-endpoint]')
     const state = (window.capellLivewireCsrfHydration = {
         token: '',
         request: null,
+        endpoint: script?.getAttribute('data-livewire-csrf-endpoint') || '',
+        replaying: false,
     })
-    const ownMeta = () =>
-        document.querySelector(
-            'meta[name="csrf-token"][data-livewire-csrf-endpoint]',
-        )
-    const hostOwnsToken = () =>
-        document.querySelector(
-            'meta[name="csrf-token"]:not([data-livewire-csrf-endpoint])',
-        ) !== null
+    const retried = new WeakSet()
+    const ownMeta = () => document.querySelector(own)
+    const ensureMeta = () => {
+        if (
+            !state.endpoint ||
+            document.querySelector('meta[name="csrf-token"]')
+        ) {
+            return
+        }
+
+        const element = document.createElement('meta')
+
+        element.setAttribute('name', 'csrf-token')
+        element.setAttribute('content', state.token)
+        element.setAttribute('data-livewire-csrf-endpoint', state.endpoint)
+        document.head.appendChild(element)
+    }
     const current = () => {
+        ensureMeta()
+
         const element = ownMeta()
 
         if (!element) {
@@ -50,16 +56,13 @@
             return Promise.resolve(current())
         }
 
-        state.request ??= fetch(
-            element.getAttribute('data-livewire-csrf-endpoint'),
-            {
-                credentials: 'same-origin',
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
+        state.request ??= fetch(state.endpoint, {
+            credentials: 'same-origin',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
             },
-        )
+        })
             .then((response) => {
                 if (!response.ok) {
                     throw new Error('CSRF token request failed.')
@@ -79,11 +82,23 @@
 
         return state.request
     }
+    const replay = (action) => {
+        state.replaying = true
+
+        try {
+            Promise.resolve(
+                action.component.$wire.$call(action.name, ...action.params),
+            ).catch(() => {})
+        } catch {
+            state.replaying = false
+        } finally {
+            state.replaying = false
+        }
+    }
 
     const install = (livewire) => {
         if (
             state.installed ||
-            hostOwnsToken() ||
             typeof livewire?.interceptAction !== 'function'
         ) {
             return
@@ -91,7 +106,31 @@
 
         state.installed = true
 
-        livewire.interceptAction(({ action }) => {
+        livewire.interceptAction(({ action, onError }) => {
+            if (state.replaying) {
+                retried.add(action)
+            }
+
+            if (typeof onError === 'function') {
+                onError(({ response, preventDefault }) => {
+                    if (
+                        response?.status !== 419 ||
+                        retried.has(action) ||
+                        !ownMeta()
+                    ) {
+                        return
+                    }
+
+                    preventDefault()
+                    retried.add(action)
+                    state.token = ''
+                    ownMeta().setAttribute('content', '')
+                    hydrate({ force: true })
+                        .catch(() => '')
+                        .then(() => replay(action))
+                })
+            }
+
             if (!ownMeta() || current()) {
                 return
             }
@@ -99,36 +138,28 @@
             action.defer()
 
             hydrate()
-                .then((token) => (token ? action.fire() : action.cancel()))
-                .catch(() => action.cancel())
+                .catch(() => '')
+                .then((token) => {
+                    if (!token) {
+                        retried.add(action)
+                    }
+
+                    action.fire()
+                })
         })
 
         if (typeof livewire.interceptRequest === 'function') {
-            livewire.interceptRequest(({ request, onError }) => {
+            livewire.interceptRequest(({ request }) => {
                 const headers = request?.options?.headers
 
                 if (headers && current()) {
                     headers['X-CSRF-TOKEN'] = current()
                 }
-
-                if (typeof onError !== 'function') {
-                    return
-                }
-
-                onError(({ response, preventDefault }) => {
-                    if (response?.status !== 419) {
-                        return
-                    }
-
-                    preventDefault()
-                    state.token = ''
-                    ownMeta()?.setAttribute('content', '')
-                    hydrate({ force: true }).catch(() => {})
-                })
             })
         }
     }
 
+    ensureMeta()
     document.addEventListener('livewire:navigated', current)
 
     if (window.Livewire) {
