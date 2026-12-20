@@ -55,7 +55,7 @@
     // (10.0.0.5.nip.io), and a name under a common private or reserved suffix. The server's
     // ActivitySource::referrerKey is the authority: it keeps only names under top-level
     // domains delegated in the DNS root zone.
-    // No lookbehind: the beacon must parse on Safari 14 (see the beacon's baseline test).
+    // No lookbehind: the beacon must parse on Safari 16 (see the beacon's baseline test).
     const mayBePublicHost = (host) =>
         hostName.test(host) &&
         host.includes('.') &&

@@ -5,7 +5,7 @@ import test from 'node:test'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parse } from 'acorn'
 
-// Capell's public runtimes must parse and run on Safari and iOS Safari 14, the baseline in
+// Capell's public runtimes must parse and run on Safari and iOS Safari 16, the baseline in
 // docs/standards/frontend-browser-baseline.md. A script a browser cannot parse throws a
 // SyntaxError for the whole file, and a missing built-in throws a TypeError when it is
 // reached; either way the feature stops silently for those visitors.
@@ -17,20 +17,14 @@ import { parse } from 'acorn'
 
 const packageRoot = fileURLToPath(new URL('../..', import.meta.url))
 
-// Safari 14 parses all of ES2021. Newer syntax (class fields and private members, top-level
-// await, `#x in obj`, static blocks, the regex d and v flags) fails to parse at this version.
+// Safari 16.0 parses all of ES2021 but not all of ES2022: class static blocks arrived in 16.4.
+// So scripts stay at ES2021 syntax (no class fields, private members, top-level await,
+// `#x in obj` or static blocks), which acorn can check as a whole.
 const baselineEcmaVersion = 2021
 
-// Built-ins newer than Safari 14, flagged where they are called, by property name, so `?.at?.(`
+// Built-ins newer than Safari 16, flagged where they are called, by property name, so `?.at?.(`
 // and `['at'](` are caught as well as `.at(`. Vite does not polyfill them.
 const newerMethods = new Map([
-    ['at', 'Array and String at() (Safari 15.4)'],
-    ['findLast', 'findLast() (Safari 15.4)'],
-    ['findLastIndex', 'findLastIndex() (Safari 15.4)'],
-    ['hasOwn', 'Object.hasOwn() (Safari 15.4)'],
-    ['toSorted', 'Array toSorted() (Safari 16)'],
-    ['toReversed', 'Array toReversed() (Safari 16)'],
-    ['toSpliced', 'Array toSpliced() (Safari 16)'],
     ['fromAsync', 'Array.fromAsync() (Safari 16.4)'],
     ['union', 'Set union() (Safari 17)'],
     ['intersection', 'Set intersection() (Safari 17)'],
@@ -42,8 +36,6 @@ const newerMethods = new Map([
     ['groupBy', 'Object.groupBy() and Map.groupBy() (Safari 17.4)'],
     ['withResolvers', 'Promise.withResolvers() (Safari 17.4)'],
 ])
-// Array with() (Safari 16) is left out: `.with(` is a common method name in libraries, so a
-// name match would flag them. The baseline doc tells authors to avoid it.
 
 const relative = (filename) => path.relative(packageRoot, filename)
 
@@ -168,7 +160,6 @@ const staticText = (argument) => {
 const newerRegExp = (pattern, flags) => {
     const found = []
     if (/\(\?<[=!]/.test(pattern)) found.push('regex lookbehind (Safari 16.4)')
-    if (flags.includes('d')) found.push('the regex d flag (Safari 15)')
     if (flags.includes('v')) found.push('the regex v flag (Safari 17)')
     return found
 }
@@ -193,8 +184,6 @@ const newerBuiltIns = (script) => {
         // names only as members, since a minified bundle may name a local function `at`.
         const name = propertyName(callee)
         const global = callee.type === 'Identifier' ? callee.name : name
-        if (global === 'structuredClone')
-            report(node, 'structuredClone() (Safari 15.4)')
         if (global === 'RegExp') {
             const [pattern, flags] = node.arguments.map(staticText)
             newerRegExp(pattern ?? '', flags ?? '').forEach((feature) =>
@@ -203,9 +192,6 @@ const newerBuiltIns = (script) => {
         }
 
         if (newerMethods.has(name)) report(node, newerMethods.get(name))
-        // crypto.randomUUID?.() with a fallback is safe; a direct call is not.
-        if (name === 'randomUUID' && !node.optional)
-            report(node, 'crypto.randomUUID() without ?.() (Safari 15.4)')
     })
 
     return found
@@ -256,7 +242,7 @@ test('every Node-only exemption names a file the package still has', () => {
     }
 })
 
-test('every script parses as ES2021, which Safari 14 supports', () => {
+test('every script parses as ES2021, which Safari 16 supports', () => {
     const failures = allScripts.flatMap((script) => {
         try {
             parseScript(script, baselineEcmaVersion)
@@ -268,11 +254,11 @@ test('every script parses as ES2021, which Safari 14 supports', () => {
     assert.deepEqual(failures, [])
 })
 
-test('no script uses a built-in or regular expression feature newer than Safari 14', () => {
+test('no script uses a built-in or regular expression feature newer than Safari 16', () => {
     assert.deepEqual(allScripts.flatMap(newerBuiltIns), [])
 })
 
-test('the build lowers bundled scripts and styles to Safari 14', async () => {
+test('the build lowers bundled scripts and styles to Safari 16', async () => {
     const build = await viteBuildConfig()
     const targets = {
         'build.target': build.target,
@@ -281,7 +267,13 @@ test('the build lowers bundled scripts and styles to Safari 14', async () => {
     }
     for (const [setting, value] of Object.entries(targets)) {
         const list = [value].flat()
-        for (const browser of ['safari14', 'ios14']) {
+        for (const browser of [
+            'safari16',
+            'ios16',
+            'chrome110',
+            'edge110',
+            'firefox115',
+        ]) {
             assert.ok(
                 list.includes(browser),
                 `vite.config.js ${setting} lacks ${browser}: ${JSON.stringify(value)}`,
