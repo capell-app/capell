@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Public pages that run Livewire (the Sitemap and the Blog index, for example) no longer carry the visitor's session CSRF token in the Livewire script tag, so the shared HTML cache can store them. The tag is rendered with an empty `data-csrf` and an empty `<meta name="csrf-token">`, and the browser fills in the visitor's own token from the new never-cached `/_capell/csrf-token` endpoint before Livewire sends an update. Host layouts that still use `@livewireScripts` keep the old behaviour; render the tag with `Capell\Frontend\Support\Security\PublicLivewireScripts::render()` to get the new one.
 - A page type's **Allow editors to change layouts** switch becomes **Page form shows**, with three choices: **Title and content**, **Title, content and layout** (the default) and **Title and layout**, which leaves the content field out. A page can override its page type in its **Layout** tab. Code reads the choice with `Capell\Core\Enums\PageEditingMode::forPage()`; the `layout_editable` meta key is gone.
 - Settings has a search box that finds any setting by its label or help text, on every tab and package settings screen, and each tab can end with a collapsed **Advanced** section for options few sites change.
 - Eleven settings with only one sensible value are gone, and the upgrade deletes their stored values. Three of them change what an upgraded site does if it had switched them off:

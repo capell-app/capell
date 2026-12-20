@@ -183,6 +183,13 @@
 
     @if ($renderData->usesLivewire)
         @livewireStyles
+
+        {{-- Empty on purpose: the shared HTML cache must never hold a visitor's token. The browser fills it in from the endpoint. --}}
+        <meta
+            name="csrf-token"
+            content=""
+            data-csrf-endpoint="{{ route('capell-frontend.csrf-token', absolute: false) }}"
+        />
     @endif
 
     @if ($renderData->description)

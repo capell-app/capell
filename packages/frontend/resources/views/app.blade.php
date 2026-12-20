@@ -7,6 +7,7 @@
     use Capell\Frontend\Support\Render\RenderHookRegistry;
     use Capell\Frontend\Support\Render\HeadMetadataCollector;
     use Capell\Frontend\Support\Security\JsonLdScriptSanitizer;
+    use Capell\Frontend\Support\Security\PublicLivewireScripts;
 
     $documentLanguage = BuildPublicDocumentLanguageDataAction::run($language ?? null);
 
@@ -59,7 +60,7 @@
         @yield('scripts')
 
         @if ($usesLivewire)
-            @livewireScripts
+            {!! PublicLivewireScripts::render() !!}
         @endif
 
         @foreach ($siteSchema->schemaComponents as $schema)
