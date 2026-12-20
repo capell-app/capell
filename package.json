@@ -35,8 +35,7 @@
         "tailwindcss": "^4.3.3"
     },
     "dependencies": {
-        "@tailwindcss/forms": "^0.5.11",
-        "swiper": "^12.1.2"
+        "@tailwindcss/forms": "^0.5.11"
     },
     "overrides": {
         "@tailwindcss/cli": {
