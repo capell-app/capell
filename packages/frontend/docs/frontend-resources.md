@@ -163,7 +163,7 @@ Mix, loose `css()`/`js()` builders, `FrontendAssetRequirementData`, `FrontendAss
 
 ## Browser baseline
 
-Public runtimes must parse and run on Safari and iOS Safari 14. Vite lowers bundled syntax to that target, but it adds no missing built-ins, and scripts PHP inlines as written are not lowered at all. Read the [frontend browser baseline](../../../docs/standards/frontend-browser-baseline.md) before adding or changing a runtime; `tests/JavaScript/browser-baseline.test.mjs` enforces it.
+Public runtimes must parse and run on Safari and iOS Safari 16, Chrome and Edge 110 and Firefox 115. Vite lowers bundled syntax to that target, but it adds no missing built-ins, and scripts PHP inlines as written are not lowered at all. Read the [frontend browser baseline](../../../docs/standards/frontend-browser-baseline.md) before adding or changing a runtime; `tests/JavaScript/browser-baseline.test.mjs` enforces it.
 
 ## Verify published package assets
 

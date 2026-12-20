@@ -21,15 +21,15 @@ export default defineConfig(async () => {
             open: false,
         },
         build: {
-            // Public runtimes must run on Safari and iOS Safari 14; see
-            // docs/standards/frontend-browser-baseline.md. Vite's default target is newer.
+            // Public runtimes must run on Safari and iOS Safari 16, Chrome and Edge 110 and
+            // Firefox 115; see docs/standards/frontend-browser-baseline.md.
             target: [
                 'es2020',
-                'chrome87',
-                'edge88',
-                'firefox78',
-                'safari14',
-                'ios14',
+                'chrome110',
+                'edge110',
+                'firefox115',
+                'safari16',
+                'ios16',
             ],
             outDir: './publishes/build',
             rollupOptions: {
