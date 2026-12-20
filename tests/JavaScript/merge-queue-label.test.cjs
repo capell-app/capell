@@ -49,6 +49,20 @@ const gateRuns = (state) =>
             },
         ],
         none: [],
+        // A Dependabot head: most jobs skip, so these are every check that ran on it.
+        botPass: [
+            { name: 'Content guards', conclusion: 'success' },
+            { name: 'Fast PR gate', conclusion: 'skipped' },
+            { name: 'enqueue', conclusion: null },
+        ],
+        botFailed: [
+            { name: 'Content guards', conclusion: 'success' },
+            { name: 'build-frontend-package', conclusion: 'failure' },
+        ],
+        botRunning: [
+            { name: 'Content guards', conclusion: 'success' },
+            { name: 'build-frontend-package', conclusion: null },
+        ],
     })[state]
 
 async function run(pulls, options = {}) {
@@ -272,11 +286,34 @@ async function run(pulls, options = {}) {
         'auto-merge armed for an earlier head is disarmed',
     )
     const bot = pr(13, { user: { login: 'dependabot[bot]' } })
-    for (const gate of ['none', 'skipped']) {
+    for (const gate of ['botPass', 'skipped']) {
         assert.deepEqual((await run([bot], { number: 13, gate })).calls, [
             ['enable', 'PR_13', bot.head.sha],
         ])
     }
+    // Pull request 1910: a vite bump changed the published bundles and its asset
+    // check failed. That check is not required, so the queue alone would merge it.
+    const botFailed = await run([bot], { number: 13, gate: 'botFailed' })
+    assert.deepEqual(botFailed.calls, [], 'a failed Dependabot check must not enqueue')
+    assert.equal(botFailed.comments.length, 1)
+    assert.match(botFailed.comments[0][1], /build-frontend-package was failure/)
+    // Checks still running, or not yet registered after a push, are a wait without a comment.
+    for (const gate of ['botRunning', 'none']) {
+        const waiting = await run([bot], { number: 13, gate })
+        assert.deepEqual(waiting.calls, [], `gate ${gate} must not enqueue`)
+        assert.equal(waiting.comments.length, 0, `no comment for gate ${gate}`)
+    }
+    // A change Test All does not cover still waits for the checks a Dependabot head ran.
+    assert.deepEqual(
+        (
+            await run([bot], {
+                number: 13,
+                gate: 'botFailed',
+                files: ['packages/frontend/package-lock.json'],
+            })
+        ).calls,
+        [],
+    )
     // A person pushed a fix onto the Dependabot branch, so the gate ran and its result counts.
     assert.deepEqual(
         (await run([bot], { number: 13, gate: 'cancelled' })).calls,

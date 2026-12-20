@@ -98,7 +98,26 @@ jobs:
             };
             // `final` marks a result that will not change by itself: a push to a labelled pull request reaches
             // this worker before its gate has started, and that wait needs no comment.
+            // Most hosted jobs skip a Dependabot run, so the Fast PR gate is no evidence there: every check
+            // that did run on the head must pass, and the merge queue then runs the full matrix. A failed
+            // asset build (a bundler bump that changes the published bundles) holds it for a person.
+            const dependabotGate = async pr => {
+              const head = pr.head.sha.slice(0, 9);
+              const checks = (await github.paginate(github.rest.checks.listForRef, {
+                ...context.repo, ref: pr.head.sha, per_page: 100,
+              })).filter(run => run.name !== 'enqueue');
+              const bad = checks.filter(run => run.conclusion !== null && !['success', 'skipped', 'neutral'].includes(run.conclusion));
+              if (bad.length) {
+                return { ok: false, final: true, reason: `${bad[0].name} was ${bad[0].conclusion} on head ${head}.` };
+              }
+              const waiting = checks.filter(run => run.conclusion === null);
+              if (waiting.length || !checks.length) {
+                return { ok: false, final: false, reason: `${waiting[0]?.name ?? 'No check'} has not finished on head ${head}.` };
+              }
+              return { ok: true };
+            };
             const fastGate = async pr => {
+              if (pr.user?.login === 'dependabot[bot]') return dependabotGate(pr);
               const patterns = await gatePaths(pr);
               const files = await github.paginate(github.rest.pulls.listFiles, {
                 ...context.repo, pull_number: pr.number, per_page: 100,
@@ -110,8 +129,6 @@ jobs:
                 ...context.repo, ref: pr.head.sha, per_page: 100,
               })).filter(run => run.name.startsWith('Fast PR gate'));
               const runs = checks.filter(run => run.name.startsWith('Fast PR gate / Test'));
-              // Test All skips the gate for a Dependabot run, so those pull requests have no gate to wait for.
-              if (!runs.length && pr.user?.login === 'dependabot[bot]') return { ok: true };
               const head = pr.head.sha.slice(0, 9);
               if (!runs.length) {
                 return checks.length
