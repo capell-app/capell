@@ -22,12 +22,29 @@ function storeRawMeta(string $table, int $id, ?array $meta): void
     DB::table(TableName::resolve($table))->where('id', $id)->update(['meta' => $meta === null ? null : json_encode($meta)]);
 }
 
-/** @return array<string, mixed>|null */
+/**
+ * The stored meta with its keys sorted, so `toBe()` compares values and types but not key order:
+ * MySQL's JSON column reorders object keys when it stores them, while SQLite and MariaDB keep them.
+ *
+ * @return array<string, mixed>|null
+ */
 function readRawMeta(string $table, int $id): ?array
 {
     $meta = DB::table(TableName::resolve($table))->where('id', $id)->value('meta');
+    $decoded = is_string($meta) ? json_decode($meta, true) : null;
 
-    return is_string($meta) ? json_decode($meta, true) : null;
+    return is_array($decoded) ? sortRawMetaKeys($decoded) : null;
+}
+
+/**
+ * @param  array<array-key, mixed>  $meta
+ * @return array<array-key, mixed>
+ */
+function sortRawMetaKeys(array $meta): array
+{
+    ksort($meta);
+
+    return array_map(static fn (mixed $value): mixed => is_array($value) ? sortRawMetaKeys($value) : $value, $meta);
 }
 
 it('clears the saved editing mode from pages and page types and keeps their other meta', function (): void {
@@ -43,7 +60,7 @@ it('clears the saved editing mode from pages and page types and keeps their othe
 
     runClearPageEditingModeMigration();
 
-    expect(readRawMeta('blueprints', $blueprint->id))->toBe(['listable' => true, 'icon' => 'heroicon-o-document'])
+    expect(readRawMeta('blueprints', $blueprint->id))->toBe(['icon' => 'heroicon-o-document', 'listable' => true])
         ->and(readRawMeta('pages', $layoutFirstPage->id))->toBe(['noindex' => true, 'robots' => ['follow' => false]])
         ->and(readRawMeta('pages', $simplePage->id))->toBeNull()
         ->and(readRawMeta('pages', $untouchedPage->id))->toBe(['noindex' => false]);
@@ -51,7 +68,7 @@ it('clears the saved editing mode from pages and page types and keeps their othe
     // Running it again changes nothing and does not fail.
     runClearPageEditingModeMigration();
 
-    expect(readRawMeta('blueprints', $blueprint->id))->toBe(['listable' => true, 'icon' => 'heroicon-o-document'])
+    expect(readRawMeta('blueprints', $blueprint->id))->toBe(['icon' => 'heroicon-o-document', 'listable' => true])
         ->and(readRawMeta('pages', $layoutFirstPage->id))->toBe(['noindex' => true, 'robots' => ['follow' => false]])
         ->and(readRawMeta('pages', $simplePage->id))->toBeNull()
         ->and(readRawMeta('pages', $untouchedPage->id))->toBe(['noindex' => false]);
@@ -67,8 +84,8 @@ it('keeps the mode Capell seeds on the error and maintenance page types', functi
 
     runClearPageEditingModeMigration();
 
-    expect(readRawMeta('blueprints', $error->id))->toBe(['editing_mode' => 'simple', 'deletable' => false])
-        ->and(readRawMeta('blueprints', $maintenance->id))->toBe(['editing_mode' => 'simple', 'deletable' => false]);
+    expect(readRawMeta('blueprints', $error->id))->toBe(['deletable' => false, 'editing_mode' => 'simple'])
+        ->and(readRawMeta('blueprints', $maintenance->id))->toBe(['deletable' => false, 'editing_mode' => 'simple']);
 });
 
 it('leaves pages with no meta alone', function (): void {
