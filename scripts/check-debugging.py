@@ -17,7 +17,7 @@ CLI_SCRIPTS = frozenset({
     'check-queue-contract', 'check-readme-engineering-standards',
     'check-root-docs', 'check-support-contract', 'check-vendor-integrity',
     'check-test-weak-assertions', 'extract-pest-metrics', 'extract-phpstan-level',
-    'prepare-test-all-dependencies', 'propose-dependency-update', 'release-eligibility', 'release',
+    'prepare-test-all-dependencies', 'release-eligibility', 'release',
     'refresh-root-zone-tlds', 'release-preflight', 'retired-requirements', 'run-preflight', 'sync-split-repository-health',
     'run-test-all-cell', 'run-test-all-matrix', 'run-test-all-portability-cell',
 })

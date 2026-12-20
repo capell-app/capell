@@ -130,13 +130,10 @@ the lock: the Fast PR gate with a fresh update (no vendor cache) followed by
 passing run closes it. To reproduce one locally, run
 `scripts/latest-dependencies-check.sh <pest path>`.
 
-Dependency update pull request (`.github/workflows/dependency-update-pr.yml`)
-checks for new Filament releases every hour. Dependabot cannot update Filament,
-because each Filament plugin requires the exact Filament version. When the lock
-moves, the workflow opens one pull request per release from `main`, labelled
-`dependencies`, and dispatches the full Test All matrix on its branch. When a
-newer release or a change to the lock on `main` replaces a proposal, the
-workflow closes it and deletes its branch, unless someone else has pushed to it.
+Dependabot proposes Filament releases in the root composer group
+(`.github/dependabot.yml`), which covers `filament/*`, so every Filament package
+moves in one pull request; they require each other at exact versions and cannot
+update separately.
 
 ## Approval environments and workflow credentials
 
