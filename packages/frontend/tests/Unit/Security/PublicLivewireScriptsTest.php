@@ -43,7 +43,7 @@ it('prints the fill-in script, naming the endpoint, ahead of an emptied Livewire
     $html = PublicLivewireScripts::render();
 
     expect($html)
-        ->toMatch('/^<script data-livewire-csrf-endpoint="\/_capell\/csrf-token">.*capellLivewireCsrfHydration.*<\/script>\n<script\b[^>]*data-csrf=""/s')
+        ->toMatch('/^<script data-livewire-csrf-endpoint="\/_capell\/csrf-token">.*capellLivewireCsrfHydration.*<\/script>\n(?:<!--[^>]*-->\n)?<script\b[^>]*data-csrf=""/s')
         ->not->toContain(csrf_token())
         ->not->toMatch('/<meta\b/');
 });
