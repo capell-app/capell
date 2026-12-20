@@ -1,6 +1,6 @@
 # Deploy recipes
 
-Use one order for every routine deploy. The Deployer recipe below was run on a new Capell application. The Forge and Ploi scripts use the same commands but were not run on those hosts, so check the result with `capell:doctor` on yours. Back up the database first. The server needs Node 20 or later and npm.
+Use one order for every routine deploy on a server you manage. On Laravel Cloud, use [Deploy Capell on Laravel Cloud](deploy-on-laravel-cloud.md) instead: the Cloud runs the build and deploy steps for you and the release is immutable, so the commands below do not apply there. The Deployer recipe below was run on a new Capell application. The Forge and Ploi scripts use the same commands but were not run on those hosts, so check the result with `capell:doctor` on yours. Back up the database first. The server needs Node 20 or later and npm.
 
 ```bash
 composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
@@ -53,6 +53,10 @@ php artisan capell:runtime-refresh --no-interaction
 
 Do not leave the host's own `php artisan migrate --force` or `php artisan optimize` lines after these.
 
+## Laravel Cloud
+
+The Laravel Cloud guide was run on a real Laravel Cloud project. Its build and deploy commands, managed database, queue, scheduler and storage differ from the recipes above, so follow [Deploy Capell on Laravel Cloud](deploy-on-laravel-cloud.md) from creating the application to the checks after each deploy. Do not paste the Deployer, Forge or Ploi commands into Laravel Cloud.
+
 ## Check the deploy
 
 ```bash
@@ -62,4 +66,5 @@ php artisan capell:doctor
 ## Related guides
 
 - [Deploys and cache refresh](deploy-and-cache-refresh.md)
+- [Deploy Capell on Laravel Cloud](deploy-on-laravel-cloud.md)
 - [Upgrading Capell](upgrading.md)
