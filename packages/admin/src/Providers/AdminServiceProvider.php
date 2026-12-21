@@ -802,10 +802,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $hostDepth = self::hostNestingDepth(config('livewire.payload.max_nesting_depth'));
         config()->set('livewire.payload.max_nesting_depth', $hostDepth);
 
-        before('snapshot-verified', static function (array $snapshot) use ($hostDepth): void {
-            config()->set('livewire.payload.max_nesting_depth', self::nestingDepthFor($hostDepth, self::isAdminSnapshot($snapshot)));
-        });
-
         // A host route answering on an admin panel's path keeps serving, but shares the panel's URLs, so it is
         // reported. Only uncached boots check: a cached application reports it through the doctor check.
         $this->app->booted(static function (Application $app): void {
@@ -829,6 +825,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             }
 
             resolve(InstalledPanelRuntime::class)->reconcileLivewireReplay(request(), $path, $method, $snapshot['memo'][InstalledPanelRuntime::SNAPSHOT_MEMO] ?? null);
+        });
+        // Registered after the reconcile listener above: listeners run in order, and the panel serving an update
+        // is only known once that route has been reconciled.
+        before('snapshot-verified', static function (array $snapshot) use ($hostDepth): void {
+            config()->set('livewire.payload.max_nesting_depth', self::nestingDepthFor($hostDepth, self::isAdminSnapshot($snapshot)));
         });
         // Each snapshot is signed with the route that rendered its component, so an update is only
         // replayed through that same route.
