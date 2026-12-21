@@ -21,6 +21,8 @@ return [
     'status_needs_update_info' => 'The default language changed after this translation was saved. Check whether it needs the same change.',
     'status_copied' => 'Copied',
     'status_copied_info' => 'Still a copy of the default language. Visitors see the default content until it is translated.',
+    'status_incomplete' => 'Incomplete',
+    'status_incomplete_info' => 'This language has a row, but it has no title or content yet.',
     'status_missing' => 'Missing',
     'status_missing_info' => 'This page has no version in this language yet.',
 ];

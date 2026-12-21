@@ -33,19 +33,32 @@
             {{ $record->language->name }}
         @endif
     @elseif ($record->translations)
-        @php($languages = $record->translations->pluck('language'))
-        @foreach ($languages as $language)
-            @if ($language->flag)
-                {!!
-                    $flagIconRenderer->render(
-                        $language->flag,
-                        $language->name,
-                        attributes: ['x-tooltip.raw' => e($language->name)],
-                    )
-                !!}
-            @else
-                {{ $language->name }}
-            @endif
+        @php
+            // Each flag carries the language's status against the site's default language, from rows the list
+            // already loaded, so a longer list runs no more queries.
+            $translations = $record->translations;
+            $siteLanguageId = $record instanceof \Illuminate\Database\Eloquent\Model && $record->relationLoaded('site') ? $record->site?->language_id : null;
+            $defaultTranslation = $siteLanguageId === null ? null : $translations->firstWhere('language_id', $siteLanguageId);
+            $statusResolver = app(\Capell\Admin\Actions\Translations\ResolveTranslationBoardStatusAction::class);
+        @endphp
+        @foreach ($translations as $translation)
+            @php
+                $language = $translation->language;
+                $status = $defaultTranslation === null ? null : $statusResolver->handle($translation, $defaultTranslation);
+                $needsLook = $status !== null && $status !== \Capell\Admin\Enums\TranslationBoardStatus::Done;
+                $tooltip = $status === null ? $language->name : $language->name.': '.$status->label();
+            @endphp
+            <span
+                @class(['inline-flex items-center rounded-sm', 'ring-2 ring-warning-500' => $needsLook])
+                data-translation-status="{{ $status?->value }}"
+                x-tooltip.raw="{{ e($tooltip) }}"
+            >
+                @if ($language->flag)
+                    {!! $flagIconRenderer->render($language->flag, $language->name) !!}
+                @else
+                    {{ $language->name }}
+                @endif
+            </span>
         @endforeach
     @endif
 </div>

@@ -65,6 +65,14 @@ it('falls back to save times for a row saved before field tracking began', funct
     expect(ResolveTranslationBoardStatusAction::run($welshRow->refresh(), $default))->toBe(TranslationBoardStatus::Done);
 });
 
+it('reports a row with no title or content as incomplete, not done', function (): void {
+    [$page, $english, $welsh] = boardStatusPageForTest();
+    $default = boardStatusTranslationForTest($page, $english, 'Welcome');
+    $empty = boardStatusTranslationForTest($page, $welsh, '');
+
+    expect(ResolveTranslationBoardStatusAction::run($empty, $default))->toBe(TranslationBoardStatus::Incomplete);
+});
+
 /** @return array{0: Page, 1: Language, 2: Language} */
 function boardStatusPageForTest(): array
 {
