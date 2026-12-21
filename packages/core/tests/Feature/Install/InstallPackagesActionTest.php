@@ -780,6 +780,7 @@ it('only runs installer demos for the selected theme while keeping non-theme dem
         generateStaticSite: false,
         seedDefaultData: true,
         selectedThemeKey: 'foundation',
+        initialInstallation: true,
     );
 
     InstallPackagesAction::run($inputData, null, new NullProgressReporter);
@@ -792,6 +793,44 @@ it('only runs installer demos for the selected theme while keeping non-theme dem
     Artisan::call('capell:theme-agency-demo');
 
     expect(SharedTrackingCommand::$executionOrder)->toContain('capell:theme-agency-demo');
+});
+
+it('does not run the theme demo when a re-run installs onto an existing site, but still runs other demos', function (): void {
+    Storage::fake();
+    app()->instance(MigrationFilesystemInterface::class, new FakeMigrationFilesystem);
+
+    Artisan::registerCommand(new SharedTrackingCommand('capell:foundation-theme-demo'));
+    Artisan::registerCommand(new SharedTrackingCommand('capell:blog-demo'));
+    SharedTrackingCommand::reset();
+
+    CapellCore::registerPackage(name: 'capell-app/foundation-theme', type: PackageTypeEnum::Theme);
+    CapellCore::getPackage('capell-app/foundation-theme')->themeKey = 'foundation';
+    CapellCore::getPackage('capell-app/foundation-theme')->demoCommand = 'capell:foundation-theme-demo';
+
+    CapellCore::registerPackage(name: 'capell-app/blog');
+    CapellCore::getPackage('capell-app/blog')->demoCommand = 'capell:blog-demo';
+
+    $inputData = new InstallInputData(
+        siteUrl: 'https://demo.example.com',
+        packages: ['capell-app/foundation-theme', 'capell-app/blog'],
+        languages: ['en'],
+        demoContent: true,
+        cachesToClear: [],
+        generateSitemap: false,
+        generateStaticSite: false,
+        seedDefaultData: true,
+        selectedThemeKey: 'foundation',
+        initialInstallation: false,
+    );
+
+    InstallPackagesAction::run($inputData, null, new NullProgressReporter);
+
+    expect(SharedTrackingCommand::$executionOrder)->toContain('capell:blog-demo')
+        ->not->toContain('capell:foundation-theme-demo');
+
+    Artisan::call('capell:foundation-theme-demo');
+
+    expect(SharedTrackingCommand::$executionOrder)->toContain('capell:foundation-theme-demo');
 });
 
 it('calls setup command registered via registerPackage setupCommand param', function (): void {

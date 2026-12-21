@@ -21,6 +21,12 @@ final class PackageDemoLifecycle
             return true;
         }
 
+        // A theme demo seeds sample pages, so it only belongs on a new site. A re-run
+        // onto an existing site skips it; the package's own demo command still works.
+        if (! $inputData->initialInstallation) {
+            return false;
+        }
+
         return $inputData->selectedThemeKey !== null
             && $inputData->selectedThemeKey !== ''
             && $themeKey === $inputData->selectedThemeKey;

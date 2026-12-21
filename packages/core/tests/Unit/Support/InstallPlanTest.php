@@ -32,6 +32,7 @@ function makePlanInput(array $overrides = []): InstallInputData
         installDeveloperTooling: $overrides['installDeveloperTooling'] ?? false,
         configureBoostDeveloperTooling: $overrides['configureBoostDeveloperTooling'] ?? false,
         selectedThemeKey: $overrides['selectedThemeKey'] ?? null,
+        initialInstallation: $overrides['initialInstallation'] ?? false,
     );
 }
 
@@ -202,12 +203,32 @@ it('only includes the selected theme demo step while keeping non-theme demo step
         'packages' => ['capell-app/foundation-theme', 'capell-app/theme-agency', 'capell-app/blog'],
         'demoContent' => true,
         'selectedThemeKey' => 'foundation',
+        'initialInstallation' => true,
     ]));
 
     expect(array_column($plan, 'key'))->toContain(
         InstallPlan::packageDemoStepKey('capell-app/foundation-theme'),
         InstallPlan::packageDemoStepKey('capell-app/blog'),
     )->not->toContain(InstallPlan::packageDemoStepKey('capell-app/theme-agency'));
+});
+
+it('omits the theme demo step on a re-run but keeps non-theme demo steps', function (): void {
+    CapellCore::registerPackage(name: 'capell-app/foundation-theme', type: PackageTypeEnum::Theme);
+    CapellCore::getPackage('capell-app/foundation-theme')->themeKey = 'foundation';
+    CapellCore::getPackage('capell-app/foundation-theme')->demoCommand = 'capell:foundation-theme-demo';
+
+    CapellCore::registerPackage(name: 'capell-app/blog');
+    CapellCore::getPackage('capell-app/blog')->demoCommand = 'capell:blog-demo';
+
+    $plan = InstallPlan::build(makePlanInput([
+        'packages' => ['capell-app/foundation-theme', 'capell-app/blog'],
+        'demoContent' => true,
+        'selectedThemeKey' => 'foundation',
+        'initialInstallation' => false,
+    ]));
+
+    expect(array_column($plan, 'key'))->toContain(InstallPlan::packageDemoStepKey('capell-app/blog'))
+        ->not->toContain(InstallPlan::packageDemoStepKey('capell-app/foundation-theme'));
 });
 
 it('includes the developer tooling step when requested', function (): void {
