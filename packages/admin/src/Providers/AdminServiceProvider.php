@@ -414,6 +414,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 {
     public const string CSS_LAYER_ORDER_ASSET_ID = 'admin-layer-order';
 
+    private const int MIN_LIVEWIRE_NESTING_DEPTH = 16;
+
     public static string $name = 'capell-admin';
 
     public static string $packageName = 'capell-app/admin';
@@ -776,6 +778,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     #[Override]
     protected function bootPackage(): self
     {
+        // Livewire rejects any single property update whose dot path is deeper than payload.max_nesting_depth (10
+        // by default). The Replicate form nests a translation's rich-text document under mountedActions.0.data,
+        // so typing into an empty page's first paragraph needs eleven segments. A host that sets a higher limit
+        // keeps it; a lower or default one is raised to the depth the admin forms need.
+        $depth = config('livewire.payload.max_nesting_depth');
+        if (is_int($depth) && $depth < self::MIN_LIVEWIRE_NESTING_DEPTH) {
+            config()->set('livewire.payload.max_nesting_depth', self::MIN_LIVEWIRE_NESTING_DEPTH);
+        }
+
         // A host route answering on an admin panel's path keeps serving, but shares the panel's URLs, so it is
         // reported. Only uncached boots check: a cached application reports it through the doctor check.
         $this->app->booted(static function (Application $app): void {
