@@ -414,11 +414,28 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 {
     public const string CSS_LAYER_ORDER_ASSET_ID = 'admin-layer-order';
 
-    private const int MIN_LIVEWIRE_NESTING_DEPTH = 16;
+    /**
+     * Livewire's nesting limit for admin component updates. Rich text nests a block per level: a table cell typed
+     * into through the Replicate form is 17 segments, and a link inside a list inside a blockquote needs more, so
+     * the limit leaves room for roughly thirteen levels of rich-text blocks under the form's own prefix.
+     */
+    public const int MIN_LIVEWIRE_NESTING_DEPTH = 32;
 
     public static string $name = 'capell-admin';
 
     public static string $packageName = 'capell-app/admin';
+
+    /** The host's configured limit as an integer; env() hands back a numeric string. Null means no limit. */
+    public static function hostNestingDepth(mixed $configured): ?int
+    {
+        return is_numeric($configured) ? (int) $configured : null;
+    }
+
+    /** The limit for a component update: admin components get at least the minimum, others keep the host's. */
+    public static function nestingDepthFor(?int $hostDepth, bool $isAdmin): ?int
+    {
+        return $hostDepth === null || ! $isAdmin ? $hostDepth : max($hostDepth, self::MIN_LIVEWIRE_NESTING_DEPTH);
+    }
 
     public function configurePackage(Package $package): void
     {
@@ -779,13 +796,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     protected function bootPackage(): self
     {
         // Livewire rejects any single property update whose dot path is deeper than payload.max_nesting_depth (10
-        // by default). The Replicate form nests a translation's rich-text document under mountedActions.0.data,
-        // so typing into an empty page's first paragraph needs eleven segments. A host that sets a higher limit
-        // keeps it; a lower or default one is raised to the depth the admin forms need.
-        $depth = config('livewire.payload.max_nesting_depth');
-        if (is_int($depth) && $depth < self::MIN_LIVEWIRE_NESTING_DEPTH) {
-            config()->set('livewire.payload.max_nesting_depth', self::MIN_LIVEWIRE_NESTING_DEPTH);
-        }
+        // by default). Admin forms nest rich text under mountedActions.0.data, so the limit is raised for admin
+        // component updates only; public frontend components keep the host's own limit. A host that sets a higher
+        // limit keeps it, and a numeric string from env() counts.
+        $hostDepth = self::hostNestingDepth(config('livewire.payload.max_nesting_depth'));
+        config()->set('livewire.payload.max_nesting_depth', $hostDepth);
+
+        before('snapshot-verified', static function (array $snapshot) use ($hostDepth): void {
+            config()->set('livewire.payload.max_nesting_depth', self::nestingDepthFor($hostDepth, self::isAdminSnapshot($snapshot)));
+        });
 
         // A host route answering on an admin panel's path keeps serving, but shares the panel's URLs, so it is
         // reported. Only uncached boots check: a cached application reports it through the doctor check.
@@ -962,6 +981,32 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             'skip-permission-sync',
             'force',
         ];
+    }
+
+    /**
+     * Whether a Livewire snapshot belongs to an admin component: served by an admin panel route, or a
+     * Filament or Capell admin class.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    private static function isAdminSnapshot(array $snapshot): bool
+    {
+        if (resolve(InstalledPanelRuntime::class)->servingPanel(request()) !== null) {
+            return true;
+        }
+
+        $name = $snapshot['memo']['name'] ?? null;
+        if (! is_string($name)) {
+            return false;
+        }
+
+        try {
+            $class = resolve('livewire.factory')->resolveComponentClass($name);
+        } catch (Throwable) {
+            return false;
+        }
+
+        return str_starts_with($class, 'Filament\\') || str_starts_with($class, 'Capell\\Admin\\');
     }
 
     /**
