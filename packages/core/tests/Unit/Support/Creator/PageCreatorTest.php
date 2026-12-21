@@ -113,6 +113,26 @@ it('gives every default page a meta description in every language', function ():
     expect(data_get($home?->meta, 'description'))->toContain('Capell Cms');
 });
 
+it('keeps an edited description when default pages are seeded again', function (): void {
+    $english = Language::factory()->english()->create();
+    $site = Site::factory()->for($english, 'language')->create(['name' => 'capell cms']);
+    $creator = resolve(PageCreator::class);
+
+    $home = $creator->createHomePage($site, collect([$english]));
+    $translation = $home->translations()->firstWhere('language_id', $english->id);
+    assert($translation instanceof Translation);
+    $translation->update(['meta' => array_replace((array) $translation->meta, ['description' => 'Written by an editor.'])]);
+
+    $creator->createHomePage($site, collect([$english]));
+
+    expect(data_get($home->translations()->firstWhere('language_id', $english->id)?->meta, 'description'))->toBe('Written by an editor.');
+});
+
+it('does not tie the error page description to one status', function (): void {
+    expect(__('capell::generic.page_not_found_meta_description'))->not->toContain('does not exist')
+        ->and(__('capell::generic.home_meta_description', ['site' => 'X']))->not->toContain('get in touch');
+});
+
 it('does not create duplicate home page urls when default pages are seeded more than once', function (): void {
     $english = Language::factory()->english()->create();
     $site = Site::factory()->for($english, 'language')->create(['name' => 'capell cms']);
