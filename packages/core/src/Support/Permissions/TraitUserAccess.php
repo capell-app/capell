@@ -34,7 +34,10 @@ final class TraitUserAccess implements UserAccess
         }
 
         if (method_exists($user, 'isGlobalAdmin')) {
-            return $user->isGlobalAdmin() === true;
+            return RequestReadMemo::remember(
+                __METHOD__ . '|' . $user::class . '|' . $user->getAuthIdentifier(),
+                static fn (): bool => $user->isGlobalAdmin() === true,
+            );
         }
 
         if (! method_exists($user, 'hasRole')) {
