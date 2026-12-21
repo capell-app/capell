@@ -33,6 +33,12 @@ final class ImageUrlPolicy
             return false;
         }
 
+        // Browsers read a backslash as a slash and drop tabs and line breaks, so
+        // such an address can load from a different host than the one checked here.
+        if (preg_match('/[\\\\\x00-\x1F\x7F]/', $url) === 1) {
+            return false;
+        }
+
         $allowedDomains ??= $this->allowedDomains();
         $allowRelative ??= $this->allowsRelativeUrls();
 
@@ -177,10 +183,6 @@ final class ImageUrlPolicy
             return false;
         }
 
-        if (str_starts_with($url, '//')) {
-            return false;
-        }
-
-        return ! Str::contains($url, ['\\', "\n", "\r"]);
+        return ! str_starts_with($url, '//');
     }
 }
