@@ -89,6 +89,7 @@ return [
     'page_health_missing_title' => 'No title',
     'page_health_missing_url' => 'No URL',
     'page_needs_attention' => 'Needs attention',
+    'page_needs_attention_hint' => 'No meta description, layout or parent. Select to see which.',
     'page_type' => 'Page type',
     'page_status_days_short' => ':countd',
     'page_status_deleted' => 'Deleted',

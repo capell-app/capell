@@ -24,6 +24,8 @@ final class ListKitTile
 
     private string $color = 'primary';
 
+    private string $description = '';
+
     /** @var (Closure(Builder<Model>): Builder<Model>)|null */
     private ?Closure $query = null;
 
@@ -59,6 +61,14 @@ final class ListKitTile
         return $this;
     }
 
+    /** A short line under the count that says what the tile counts and what to do about it. */
+    public function description(string $description): self
+    {
+        $this->description = $description;
+
+        return $this;
+    }
+
     /** @param Closure(Builder<Model>): Builder<Model> $query */
     public function query(Closure $query): self
     {
@@ -88,6 +98,11 @@ final class ListKitTile
     public function getIcon(): string
     {
         return $this->icon;
+    }
+
+    public function getDescription(): string
+    {
+        return $this->description;
     }
 
     public function getColor(): string

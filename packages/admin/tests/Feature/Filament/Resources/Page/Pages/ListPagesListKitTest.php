@@ -89,6 +89,16 @@ it('counts pages needing attention and lists exactly those when the tile is foll
         ->assertCanNotSeeTableRecords([$healthy]);
 });
 
+it('explains the Needs attention tile in words and does not paint it as an error', function (): void {
+    Page::factory()->withTranslations(data: ['meta' => ['description' => '']])->createOne();
+
+    $html = renderPageListTiles();
+
+    expect($html)->toContain(__('capell-admin::table.page_needs_attention_hint'))
+        ->and(__('capell-admin::table.page_needs_attention_hint'))->not->toBe('capell-admin::table.page_needs_attention_hint')
+        ->and($html)->not->toContain('fi-color-danger');
+});
+
 it('keeps New page as the one primary action and puts contributed actions in the More actions menu', function (): void {
     // New page shows only when there is a page type to create.
     Blueprint::factory()->page()->default()->createOne();

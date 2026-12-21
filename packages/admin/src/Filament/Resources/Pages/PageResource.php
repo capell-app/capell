@@ -143,8 +143,9 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
             self::publishStatusTile(PublishVisibilityStateEnum::scheduled, (string) __('capell-admin::table.page_status_scheduled'), 'heroicon-o-calendar', 'info'),
             ListKitTile::make('needs_attention')
                 ->label(__('capell-admin::table.page_needs_attention'))
+                ->description(__('capell-admin::table.page_needs_attention_hint'))
                 ->icon('heroicon-o-exclamation-triangle')
-                ->color('danger')
+                ->color('warning')
                 ->query(static fn (Builder $query): Builder => ScopePagesNeedingAttentionAction::run($query, PageAttentionEnum::cases()))
                 ->filters(['needs_attention' => ['values' => PageAttentionEnum::values()]]),
         ];
