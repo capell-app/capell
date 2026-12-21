@@ -46,7 +46,7 @@ it('renders every generated maker path as plain text', function (string $kind, b
     'maker unsuccessful result' => ['maker', false],
 ]);
 
-it('renders maker exceptions as plain text and preserves the failure', function (string $kind): void {
+it('shows editors a fixed failure message, keeps the raw exception out of the notification and preserves the failure', function (string $kind): void {
     $message = 'Cannot create <b>oops</b>: <em>second & "quoted"</em>';
     app()->bind(RunMakerAction::class, fn (): object => new readonly class($message)
     {
@@ -65,10 +65,23 @@ it('renders maker exceptions as plain text and preserves the failure', function 
 
     $notification = FilamentNotificationSnapshots::pull()->sole();
 
-    assertMakerNotificationText($notification->toHtml(), $message);
     expect($notification->getStatus())->toBe('danger')
-        ->and($notification->getBody())->toBe(e($message));
+        ->and($notification->getBody())->toBe(__('capell-admin::generic.maker_failed_body'))
+        ->and($notification->toHtml())->not->toContain('oops');
 })->with(['component', 'configurator', 'maker']);
+
+it('never puts a raw exception message in a notification body in the maker and page-editor files', function (string $file): void {
+    $source = (string) file_get_contents(dirname(__DIR__, 3) . '/' . $file);
+
+    expect($source)->not->toMatch('/->body\((?:e\()?\$\w+->getMessage\(\)/');
+})->with([
+    'src/Filament/Actions/Makers/RunMakerFilamentAction.php',
+    'src/Filament/Components/Forms/ComponentSelect.php',
+    'src/Filament/Components/Forms/ConfiguratorSelect.php',
+    'src/Filament/Resources/Pages/Pages/EditPage.php',
+    'src/Filament/Resources/Pages/Pages/CreatePage.php',
+    'src/Actions/Pages/BulkMovePagesAction.php',
+]);
 
 function makerNotificationAction(string $kind): Action
 {
