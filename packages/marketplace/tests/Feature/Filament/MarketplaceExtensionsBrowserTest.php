@@ -1288,7 +1288,7 @@ it('redirects account verification required grouped installs through a hosted in
     grantMarketplaceBrowserManagementAccess();
 
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.instance.id' => 'instance-123',
         'capell-marketplace.marketplace.webhook_secret' => 'test-secret',
     ]);

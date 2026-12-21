@@ -70,8 +70,8 @@ it('creates an account connection session through the marketplace api', function
     ]);
 
     $response = resolve(MarketplaceClient::class)->createAccountConnectionSession([
-        'app_url' => 'http://capell-ruby.test',
-        'callback_url' => 'http://capell-ruby.test/admin/marketplace/connection/callback',
+        'app_url' => 'http://customer-site.test',
+        'callback_url' => 'http://customer-site.test/admin/marketplace/connection/callback',
     ]);
 
     expect($response['connection_session_id'])->toBe('mcs_123')
@@ -79,7 +79,7 @@ it('creates an account connection session through the marketplace api', function
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://capell.test/api/v1/marketplace/connections'
         && ! array_key_exists('claimed_domain', $request->data())
-        && $request->data()['app_url'] === 'http://capell-ruby.test');
+        && $request->data()['app_url'] === 'http://customer-site.test');
 });
 
 it('does not sign install flow requests using fallback instance credentials', function (): void {
@@ -99,7 +99,7 @@ it('does not sign install flow requests using fallback instance credentials', fu
 
     resolve(MarketplaceClient::class)->createInstallFlow([
         'state' => 'state_123',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
     ]);
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://marketplace.test/api/marketplace/install-flows'
@@ -121,7 +121,7 @@ it('rejects install flow approval redirects with a mismatched scheme or port', f
 
     expect(fn (): array => resolve(MarketplaceClient::class)->createInstallFlow([
         'state' => 'state_123',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
     ]))->toThrow(RuntimeException::class, 'Marketplace returned an invalid approval URL.');
 })->with([
     'scheme downgrade' => ['http://marketplace.test/marketplace/install-flows/mif_invalid_origin'],
@@ -149,7 +149,7 @@ it('signs install flow requests with a stored marketplace instance', function ()
 
     resolve(MarketplaceClient::class)->createInstallFlow([
         'state' => 'state_123',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
     ]);
 
     Http::assertSent(function ($request): bool {

@@ -23,7 +23,7 @@ beforeEach(function (): void {
     test()->actingAsAdmin();
 
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api/v1',
     ]);
 });
@@ -65,7 +65,7 @@ it('starts a hosted marketplace install flow for a selected premium basket', fun
         installOptions: [],
         dependencySnapshot: ['dependency_composer_names' => []],
         userContext: ['user_email' => 'admin@example.com'],
-        returnUrl: 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        returnUrl: 'http://customer-site.test/admin/marketplace/install-flow/callback',
     ));
 
     $session = MarketplaceInstallFlowSession::query()->where('remote_flow_id', 'mif_123')->firstOrFail();
@@ -84,8 +84,8 @@ it('starts a hosted marketplace install flow for a selected premium basket', fun
         ->and($session->code_verifier_encrypted)->not->toBe('');
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://marketplace.test/api/v1/marketplace/install-flows'
-        && $request->data()['app_url'] === 'http://capell-ruby.test'
-        && $request->data()['return_url'] === 'http://capell-ruby.test/admin/marketplace/install-flow/callback'
+        && $request->data()['app_url'] === 'http://customer-site.test'
+        && $request->data()['return_url'] === 'http://customer-site.test/admin/marketplace/install-flow/callback'
         && $request->data()['selected_extensions'][0]['composer_name'] === 'capell-marketplace/premium-seo'
         && is_string($request->data()['state'])
         && is_string($request->data()['code_challenge']));
@@ -235,7 +235,7 @@ it('checks out a premium extension through v2 hosted flow and queues the authori
         installOptions: [],
         dependencySnapshot: ['dependency_composer_names' => []],
         userContext: ['user_email' => 'admin@example.com'],
-        returnUrl: 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        returnUrl: 'http://customer-site.test/admin/marketplace/install-flow/callback',
     ));
 
     expect($approvalUrl)->toBe('https://marketplace.test/marketplace/install-flows/mif_checkout')
@@ -278,7 +278,7 @@ it('rejects install flow approval redirects outside the configured marketplace h
         installOptions: [],
         dependencySnapshot: [],
         userContext: [],
-        returnUrl: 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        returnUrl: 'http://customer-site.test/admin/marketplace/install-flow/callback',
     )))->toThrow(RuntimeException::class, 'Marketplace returned an invalid approval URL.');
 
     expect(MarketplaceInstallFlowSession::query()->first()?->status)
@@ -306,7 +306,7 @@ it('rejects install flow approval redirects with a mismatched scheme or port', f
         installOptions: [],
         dependencySnapshot: [],
         userContext: [],
-        returnUrl: 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        returnUrl: 'http://customer-site.test/admin/marketplace/install-flow/callback',
     )))->toThrow(RuntimeException::class, 'Marketplace returned an invalid approval URL.');
 
     expect(MarketplaceInstallFlowSession::query()->first()?->status)
@@ -335,7 +335,7 @@ it('stores a bounded failure code instead of the remote error text when the remo
         installOptions: [],
         dependencySnapshot: [],
         userContext: [],
-        returnUrl: 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        returnUrl: 'http://customer-site.test/admin/marketplace/install-flow/callback',
     )))->toThrow(RuntimeException::class);
 
     $session = MarketplaceInstallFlowSession::query()->sole();
@@ -361,7 +361,7 @@ it('completes a returned install flow and stores verified account credentials', 
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
         'expires_at' => now()->addMinutes(20),
     ]);
 
@@ -475,7 +475,7 @@ it('fails closed when a v2 returned paid flow is missing an entitlement id', fun
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
         'expires_at' => now()->addMinutes(20),
         'returned_at' => now(),
     ]);
@@ -505,7 +505,7 @@ it('marks a returned install flow failed when account credentials are not verifi
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
         'expires_at' => now()->addMinutes(20),
     ]);
 
@@ -562,7 +562,7 @@ it('resumes a returned flow using the listing composer name when authorization o
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
         'expires_at' => now()->addMinutes(20),
         'returned_at' => now(),
     ]);
@@ -652,7 +652,7 @@ it('validates the whole basket before queueing when a later selection is invalid
         'state_hash' => hash('sha256', 'state'),
         'code_verifier_hash' => hash('sha256', 'verifier'),
         'code_verifier_encrypted' => 'verifier',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
         'expires_at' => now()->addMinutes(20),
         'returned_at' => now(),
     ]);

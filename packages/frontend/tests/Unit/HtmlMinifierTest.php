@@ -25,12 +25,12 @@ it('returns an empty string for empty html', function (): void {
 });
 
 it('preserves absolute http and https urls', function (): void {
-    $html = '<a href="http://capell-ruby.test/en">Home</a><script type="module">import("https://cdn.example.test/app.js")</script>';
+    $html = '<a href="http://customer-site.test/en">Home</a><script type="module">import("https://cdn.example.test/app.js")</script>';
 
     $minified = (new HtmlMinifier)->minify($html);
 
     expect($minified)
-        ->toContain('href="http://capell-ruby.test/en"')
+        ->toContain('href="http://customer-site.test/en"')
         ->toContain('import("https://cdn.example.test/app.js")');
 });
 

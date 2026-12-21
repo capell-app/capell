@@ -27,9 +27,9 @@ it('completes account connection from the marketplace callback', function (): vo
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'claimed_domain' => 'capell-ruby.test',
-        'app_url' => 'http://capell-ruby.test',
-        'callback_url' => 'http://capell-ruby.test/admin/marketplace/connection/callback',
+        'claimed_domain' => 'customer-site.test',
+        'app_url' => 'http://customer-site.test',
+        'callback_url' => 'http://customer-site.test/admin/marketplace/connection/callback',
         'status' => MarketplaceAccountConnectionSessionStatus::Pending,
         'expires_at' => now()->addMinutes(10),
     ]);
@@ -85,8 +85,8 @@ it('does not store or log credentials echoed in a failed connection exchange', f
     $session = MarketplaceAccountConnectionSession::query()->create([
         'connection_session_id' => 'mcs_secret', 'state_hash' => hash('sha256', 'private_state'),
         'code_verifier_hash' => hash('sha256', 'private_verifier'), 'code_verifier_encrypted' => 'private_verifier',
-        'claimed_domain' => 'capell-ruby.test', 'app_url' => 'http://capell-ruby.test',
-        'callback_url' => 'http://capell-ruby.test/admin/marketplace/connection/callback',
+        'claimed_domain' => 'customer-site.test', 'app_url' => 'http://customer-site.test',
+        'callback_url' => 'http://customer-site.test/admin/marketplace/connection/callback',
         'status' => MarketplaceAccountConnectionSessionStatus::Pending, 'expires_at' => now()->addMinutes(10),
     ]);
     Http::fake(['*' => Http::response(['message' => 'private_state private_verifier'], 422)]);
