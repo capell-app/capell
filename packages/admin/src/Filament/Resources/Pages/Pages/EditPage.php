@@ -1091,7 +1091,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     /**
      * The one header layout: the save slot first (the primary button, then
-     * Save draft), then Preview, AI Assistant and More last. Within the save
+     * Save draft), then Preview, AI Assistant and Visual editor, and More last. Within the save
      * slot, the first visible action in {@see PRIMARY_PRIORITY} order is the
      * only coloured one.
      *

@@ -96,7 +96,16 @@ it('explains the Needs attention tile in words and does not paint it as an error
 
     expect($html)->toContain(__('capell-admin::table.page_needs_attention_hint'))
         ->and(__('capell-admin::table.page_needs_attention_hint'))->not->toBe('capell-admin::table.page_needs_attention_hint')
+        ->and($html)->toContain('fi-color-warning')
         ->and($html)->not->toContain('fi-color-danger');
+});
+
+it('keeps an empty Needs attention tile quiet, with no hint', function (): void {
+    // Bug caught: the hint showed under a 0 count, which is noise on a healthy site.
+    $html = renderPageListTiles();
+
+    expect(RenderedListKitTiles::counts($html)['Needs attention'])->toBe('0')
+        ->and($html)->not->toContain(__('capell-admin::table.page_needs_attention_hint'));
 });
 
 it('keeps New page as the one primary action and puts contributed actions in the More actions menu', function (): void {

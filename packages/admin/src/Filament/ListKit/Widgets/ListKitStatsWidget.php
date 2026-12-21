@@ -65,7 +65,7 @@ final class ListKitStatsWidget extends StatsOverviewWidget
             $value = $values[$tile->key] ?? 0;
 
             $stats[] = Stat::make($tile->getLabel(), number_format($value))
-                ->description($tile->getDescription() !== '' ? $tile->getDescription() : null)
+                ->description($value > 0 && $tile->getDescription() !== '' ? $tile->getDescription() : null)
                 ->icon($tile->getIcon())
                 ->color($value > 0 ? $tile->getColor() : 'gray')
                 ->url(ListKit::listUrl($resource, $tile->getFilters()))
