@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Pages\Pages;
 
 use Capell\Admin\Actions\EditorImpact\BuildRecordImpactPreviewAction;
 use Capell\Admin\Actions\MutateContentPresenterAction;
+use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
 use Capell\Admin\Actions\Pages\BuildPageEditorSessionAction;
 use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\DiscardPageEditorScratchDraftAction;
@@ -2526,6 +2527,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
                 return GetEditPageResourceUrlAction::run($this->record);
             })
+            ->modalContent(fn (): ViewContract => view('capell-admin::components.record-deletion-impact', [
+                'impact' => BuildPageDeletionImpactAction::run($this->record),
+            ]))
             ->before(function (self $livewire, DeletePageAction $action): void {
                 if (! $livewire->validateDelete($this->record)) {
                     $action->halt();
