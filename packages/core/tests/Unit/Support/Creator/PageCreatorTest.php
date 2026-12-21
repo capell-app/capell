@@ -85,6 +85,34 @@ it('creates home and error pages with translations for the supplied languages', 
         ]);
 });
 
+it('gives every default page a meta description in every language', function (): void {
+    $english = Language::factory()->english()->create();
+    $french = Language::factory()->french()->create();
+    $site = Site::factory()->for($english, 'language')->create(['name' => 'capell cms']);
+    $languages = collect([$english, $french]);
+
+    $creator = resolve(PageCreator::class);
+    $pages = [
+        $creator->createHomePage($site, $languages),
+        $creator->createErrorPage($site, $languages),
+        $creator->createMaintenancePage($site, $languages),
+        $creator->createWelcomePage($site, $languages),
+    ];
+
+    foreach ($pages as $page) {
+        $translations = $page->translations()->get();
+
+        expect($translations)->toHaveCount(2);
+
+        foreach ($translations as $translation) {
+            expect(data_get($translation->meta, 'description'))->toBeString()->not->toBeEmpty($page->name);
+        }
+    }
+
+    $home = $pages[0]->translations()->firstWhere('language_id', $english->id);
+    expect(data_get($home?->meta, 'description'))->toContain('Capell Cms');
+});
+
 it('does not create duplicate home page urls when default pages are seeded more than once', function (): void {
     $english = Language::factory()->english()->create();
     $site = Site::factory()->for($english, 'language')->create(['name' => 'capell cms']);

@@ -111,6 +111,7 @@ class PageCreator implements PageCreatable
                     'content' => __('capell::generic.page_not_found_content'),
                     'meta' => [
                         'slug' => 'not-found',
+                        'description' => __('capell::generic.page_not_found_meta_description', [], $language->code),
                         'error_status_copy' => $this->errorStatusCopyDefaults(),
                     ],
                 ]);
@@ -171,7 +172,10 @@ class PageCreator implements PageCreatable
                 ], [
                     'title' => __('capell::generic.maintenance'),
                     'content' => '<p>We are making a few updates. Please check back soon.</p>',
-                    'meta' => ['slug' => 'maintenance'],
+                    'meta' => [
+                        'slug' => 'maintenance',
+                        'description' => __('capell::generic.maintenance_meta_description', [], $language->code),
+                    ],
                 ]);
             });
 
@@ -225,6 +229,7 @@ class PageCreator implements PageCreatable
                     'content' => sprintf('<p>Welcome to %s</p>', $title),
                     'meta' => [
                         'slug' => '/',
+                        'description' => __('capell::generic.home_meta_description', ['site' => $title], $language->code),
                         'label' => __('capell::generic.home'),
                         'title' => ':site',
                         'hero' => sprintf('<p>Welcome to %s</p>', $title),
@@ -275,7 +280,10 @@ class PageCreator implements PageCreatable
                 ], [
                     'title' => __('capell::generic.welcome'),
                     'content' => __('capell::generic.welcome_content'),
-                    'meta' => ['slug' => 'welcome'],
+                    'meta' => [
+                        'slug' => 'welcome',
+                        'description' => __('capell::generic.welcome_meta_description', [], $language->code),
+                    ],
                 ]);
             });
 
