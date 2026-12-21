@@ -57,7 +57,7 @@
         <div
             class="divide-y divide-gray-200 overflow-hidden rounded-lg border border-gray-200 dark:divide-white/10 dark:border-white/10"
         >
-            @foreach ($impact->pages as $page)
+            @foreach (array_slice($impact->pages, 0, 50) as $page)
                 <div class="space-y-2 px-4 py-3">
                     <div
                         class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1"
@@ -91,6 +91,12 @@
                 </div>
             @endforeach
         </div>
+
+        @if ($impact->pageCount > 50)
+            <p class="text-sm text-gray-500 dark:text-gray-400">
+                {{ __('capell-admin::generic.layout_impact_preview_and_more', ['count' => $impact->pageCount - 50]) }}
+            </p>
+        @endif
 
         <div class="space-y-1 text-sm text-gray-600 dark:text-gray-300">
             <p>{{ $isTheme ? __('capell-admin::generic.theme_impact_preview_cache') : __('capell-admin::generic.layout_impact_preview_cache') }}</p>

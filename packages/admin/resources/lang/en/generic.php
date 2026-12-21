@@ -327,6 +327,7 @@ return [
     'layout_files_description' => 'Developer-facing Blade view overrides used by the frontend renderer.',
     'layout_group_info' => 'Group layouts by purpose, such as default, marketing, or system.',
     'layout_impact_preview' => 'Content impact before save',
+    'layout_impact_preview_and_more' => 'and :count more pages',
     'layout_impact_preview_cache' => 'Saving this layout invalidates the public cache for every site it affects.',
     'layout_impact_preview_description' => 'Review the saved pages, sites, languages and public URLs that use this layout before saving a change.',
     'layout_impact_preview_exact' => 'Exact for the current saved dependencies. The list updates when the page or layout data changes.',
