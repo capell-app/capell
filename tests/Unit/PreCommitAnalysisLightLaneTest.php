@@ -61,5 +61,5 @@ it('takes the heavy slot before the static lock, so a lock holder never queues b
     $process->run();
 
     expect($process->getExitCode())->toBe(0, $process->getOutput() . $process->getErrorOutput())
-        ->and($process->getOutput())->toContain('PROOF: with-lock.php takes the heavy slot before the static lock');
+        ->and($process->getOutput())->toContain('PROOF: an admitted run never waits on a lock whose holder queues for a slot, and PHPStan runs once per host');
 });

@@ -327,6 +327,21 @@ if (! flock($handle, LOCK_EX | LOCK_NB)) {
     flock($handle, LOCK_EX);
 }
 
+// One PHPStan at a time on the host, whichever checkout it is in. Only an admitted run takes this lock,
+// always after its slots and never in a queue again, so its holder cannot be waiting for a slot. The
+// queue's own directory names it, so runs in containers, which cannot see that directory, skip it.
+// Commit hooks (the light lane) check a few staged files under a short deadline and skip it too.
+if ($name === 'capell-static' && $admitted && getenv('HEAVY_LANE') !== 'light') {
+    $owner = json_decode((string) getenv('HEAVY_SLOT_OWNER'), true);
+    $pool = is_array($owner) && is_string($owner['root'] ?? null) ? $owner['root'] : '';
+    $phpstanHandle = $pool !== '' && is_dir($pool) ? @fopen($pool . '/.phpstan.lock', 'c') : false;
+
+    if ($phpstanHandle !== false && ! flock($phpstanHandle, LOCK_EX | LOCK_NB)) {
+        fwrite(STDERR, "with-lock: waiting for another checkout's PHPStan to end (one runs at a time)\n");
+        flock($phpstanHandle, LOCK_EX);
+    }
+}
+
 ftruncate($handle, 0);
 rewind($handle);
 fwrite($handle, sprintf('pid %d in %s', getmypid(), getcwd()));

@@ -105,6 +105,14 @@ class FoundationThemeConfigurator implements ConfiguratorInterface
                             View::make('capell-admin::filament.forms.theme-editor-preview'),
                         ]),
                 ]),
+            Section::make(__('capell-admin::generic.layout_impact_preview'))
+                ->description(__('capell-admin::generic.theme_impact_preview_description'))
+                ->columnSpanFull()
+                ->hiddenOn(['create', 'createOption', 'replicate'])
+                ->schema([
+                    View::make('capell-admin::filament.forms.layout-impact-preview')
+                        ->columnSpanFull(),
+                ]),
             Grid::make()
                 ->columnSpanFull()
                 ->schema([
