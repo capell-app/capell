@@ -361,6 +361,7 @@ return [
     'major' => 'Major',
     'maker_completed' => 'Maker completed',
     'maker_failed' => 'Maker failed',
+    'maker_failed_body' => 'Nothing was created. Check the file permissions and the name, then try again. The details are in the application log.',
     'manual' => 'Manual',
     'manual_required' => 'Manual required',
     'manual_upgrade_command' => 'Run the upgrade from the server instead',

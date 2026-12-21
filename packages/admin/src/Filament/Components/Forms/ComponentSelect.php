@@ -21,6 +21,7 @@ use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Override;
 use RuntimeException;
@@ -205,9 +206,11 @@ class ComponentSelect extends SelectField
                             ->success()
                             ->send();
                     } catch (Throwable $throwable) {
+                        Log::warning('capell-admin: maker failed', ['exception' => $throwable]);
+
                         Notification::make()
                             ->title(__('capell-admin::generic.maker_failed'))
-                            ->body(e($throwable->getMessage()))
+                            ->body(__('capell-admin::generic.maker_failed_body'))
                             ->danger()
                             ->send();
 

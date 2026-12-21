@@ -12,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Throwable;
 
@@ -53,9 +54,11 @@ class RunMakerFilamentAction
                         ->status($result->successful ? 'success' : 'danger')
                         ->send();
                 } catch (Throwable $throwable) {
+                    Log::warning('capell-admin: maker failed', ['exception' => $throwable]);
+
                     Notification::make()
                         ->title(__('capell-admin::generic.maker_failed'))
-                        ->body(e($throwable->getMessage()))
+                        ->body(__('capell-admin::generic.maker_failed_body'))
                         ->danger()
                         ->send();
 
