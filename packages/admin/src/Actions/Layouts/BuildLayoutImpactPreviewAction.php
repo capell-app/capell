@@ -17,7 +17,10 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Impact\ImpactPlanFingerprint;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -34,6 +37,20 @@ final class BuildLayoutImpactPreviewAction
             return null;
         }
 
+        return $this->previewFor(
+            $layout,
+            fn (Builder $query): Builder => $query->where('layout_id', $layout->getKey()),
+            $includeConsequences,
+        );
+    }
+
+    /**
+     * Lists the accessible, viewable pages the constraint selects, as the editor impact preview for $target.
+     *
+     * @param  Closure(Builder<Page>): Builder<Page>  $constrain
+     */
+    public function previewFor(Model $target, Closure $constrain, bool $includeConsequences = false): EditorImpactPreviewData
+    {
         /** @var Collection<int, Page> $pages */
         $pages = collect();
 
@@ -44,10 +61,9 @@ final class BuildLayoutImpactPreviewAction
 
             /** @var class-string<Page&Pageable> $pageClass */
             $pages = $pages->merge(
-                SiteAccess::current()->scope(
+                $constrain(SiteAccess::current()->scope(
                     SiteAccess::current()->query($pageClass),
-                )
-                    ->where('layout_id', $layout->getKey())
+                ))
                     ->with([
                         'site',
                         'pageUrls.language',
@@ -74,11 +90,11 @@ final class BuildLayoutImpactPreviewAction
         );
 
         $preview = $preview->withFingerprint(
-            ImpactPlanFingerprint::for($layout, $preview->planPayload()),
+            ImpactPlanFingerprint::for($target, $preview->planPayload()),
         );
 
         if ($includeConsequences) {
-            $preview->consequences = BuildEditorImpactConsequencesAction::run($layout);
+            $preview->consequences = BuildEditorImpactConsequencesAction::run($target);
         }
 
         return $preview;
