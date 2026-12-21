@@ -66,4 +66,36 @@ for ((n = 0; n < 600; n++)); do [ -f "$scratch/a-ran" ] && [ -f "$scratch/b-ran"
 [ -f "$scratch/b-ran" ] || fail 'job B, holding the slot, is stuck behind the static lock job A holds while it queues for that slot'
 [ -f "$scratch/a-ran" ] || fail 'job A never ran after job B released the slot'
 wait
-echo 'PROOF: with-lock.php takes the heavy slot before the static lock, so the two never deadlock'
+
+# PHPStan never runs twice on one host: admitted runs in two checkouts, each already holding its slots,
+# take turns on a lock beside the slots. Its holder never queues, so nobody can deadlock on it.
+for checkout in one two; do
+    mkdir -p "$scratch/$checkout/scripts"
+    cp "$root/scripts/with-lock.php" "$root/scripts/heavy-admission.php" "$scratch/$checkout/scripts/"
+done
+mkdir -p "$scratch/pool"
+owner="{\"root\": \"$scratch/pool\"}"
+# As in an admitted re-run: with-lock.php must not queue again, or a timed-out attempt leaves a child behind.
+export CAPELL_HEAVY_ADMITTED=1
+rm -f "$scratch/held" "$scratch/release"
+# shellcheck disable=SC2016 # $0 and $1 belong to the inner bash.
+(cd "$scratch/one" && HEAVY_SLOT_OWNER="$owner" php scripts/with-lock.php capell-static -- \
+    bash -c 'touch "$0"; while [ ! -f "$1" ]; do sleep .05; done' "$scratch/held" "$scratch/release") &
+for ((n = 0; n < 600; n++)); do [ -f "$scratch/held" ] && break; sleep .05; done
+[ -f "$scratch/held" ] || fail 'the first admitted PHPStan never started'
+set +m
+second="$(cd "$scratch/two" && HEAVY_SLOT_OWNER="$owner" perl -e 'alarm shift; exec @ARGV' 2 \
+    php scripts/with-lock.php capell-static -- echo ran 2> /dev/null || true)"
+staged="$(cd "$scratch/two" && HEAVY_LANE=light HEAVY_SLOT_OWNER="$owner" perl -e 'alarm shift; exec @ARGV' 10 \
+    php scripts/with-lock.php capell-static -- echo ran 2> /dev/null || true)"
+other="$(cd "$scratch/two" && HEAVY_SLOT_OWNER="$owner" perl -e 'alarm shift; exec @ARGV' 10 \
+    php scripts/with-lock.php capell-other -- echo ran 2> /dev/null || true)"
+set -m
+[ "$second" != ran ] || fail 'two admitted PHPStan runs in different checkouts ran at once'
+[ "$staged" = ran ] || fail 'a commit hook waited for another checkout PHPStan'
+[ "$other" = ran ] || fail 'a stage other than static analysis waited for PHPStan'
+touch "$scratch/release"
+wait
+second="$(cd "$scratch/two" && HEAVY_SLOT_OWNER="$owner" php scripts/with-lock.php capell-static -- echo ran)"
+[ "$second" = ran ] || fail 'PHPStan stayed blocked after the running one ended'
+echo 'PROOF: an admitted run never waits on a lock whose holder queues for a slot, and PHPStan runs once per host'
