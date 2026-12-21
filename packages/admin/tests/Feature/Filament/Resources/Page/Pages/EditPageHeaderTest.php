@@ -329,6 +329,19 @@ it('keeps the AI Assistant in the header in grey and moves every other contribut
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });
 
+it('keeps the Visual editor as a header button beside the AI Assistant, outside the More menu', function (): void {
+    test()->actingAsAdmin();
+    contributeEditPageHeaderActions([Action::make('openVisualEditor')->label('Visual editor')]);
+
+    $component = editorFor(unpublishedPage());
+
+    $topLevel = topLevelHeaderNames($component);
+
+    expect($topLevel)->toContain('openVisualEditor')
+        ->and(array_slice($topLevel, 0, (int) array_search('more', $topLevel, true)))->toContain('openVisualEditor')
+        ->and(moreMenuNames($component))->not->toContain('openVisualEditor');
+});
+
 it('moves a header action a subclass appends under More', function (): void {
     test()->actingAsAdmin();
 

@@ -1901,7 +1901,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return match ($action->getName()) {
-            'ai-assistant' => self::SLOT_ASSISTANT,
+            'ai-assistant', 'openVisualEditor' => self::SLOT_ASSISTANT,
             // Core's Save draft saves the page in place; a package that stages
             // edits elsewhere (a workspace) offers that under More.
             'saveAsDraft' => self::SLOT_MENU_CONTRIBUTED,
