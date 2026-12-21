@@ -32,6 +32,10 @@ final class ResolveTranslationBoardStatusAction
             return TranslationBoardStatus::Missing;
         }
 
+        if (! $translation->hasContent()) {
+            return TranslationBoardStatus::Incomplete;
+        }
+
         if (! $defaultTranslation instanceof Translation || $defaultTranslation->is($translation)) {
             return TranslationBoardStatus::Done;
         }
