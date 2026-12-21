@@ -42,7 +42,8 @@
                 id="capell-admin-user-menu-language"
                 name="preferred_admin_language_id"
                 class="focus:border-primary-500 focus:ring-primary-500 block w-full rounded-md border-gray-200 bg-white text-sm text-gray-950 transition duration-75 outline-none focus:ring-1 dark:border-white/10 dark:bg-gray-950 dark:text-white"
-                onchange="this.form.submit()"
+                x-data
+                x-on:change="$el.form.submit()"
             >
                 <option value="">
                     {{ __('capell-admin::form.application_locale', ['locale' => request()->attributes->get(\Capell\Admin\Http\Middleware\SetAdminLocale::APPLICATION_LOCALE_ATTRIBUTE, config('app.locale', 'en'))]) }}
