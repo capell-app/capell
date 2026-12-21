@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 const cmsUrl = (
-    process.env.CAPELL_MARKETPLACE_SMOKE_CMS_URL || 'http://capell-ruby.test'
+    process.env.CAPELL_MARKETPLACE_SMOKE_CMS_URL || 'http://customer-site.test'
 ).replace(/\/$/, '')
 const cmsBackendUrl =
     process.env.CAPELL_MARKETPLACE_SMOKE_CMS_BACKEND_URL?.replace(/\/$/, '')

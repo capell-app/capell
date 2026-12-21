@@ -12,8 +12,8 @@ use RuntimeException;
 final class PackageTestDatabaseGuard
 {
     private const array BLOCKED_DATABASES = [
-        'capell_ruby',
-        'capell_ruby_test',
+        'capell_app',
+        'capell_app_test',
     ];
 
     public static function assertEnvironmentIsSafe(): void

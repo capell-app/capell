@@ -347,7 +347,7 @@ it('redirects extension managers to the Capell account approval URL from the ins
     grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
 
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
     ]);
 
@@ -370,7 +370,7 @@ it('redirects extension managers to the Capell account approval URL from the Mar
     grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
 
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
     ]);
 
@@ -394,7 +394,7 @@ it('keeps extension managers in the workspace with safe recovery when the connec
     grantInstalledExtensionsPageManagementAccessForMarketplaceTest();
 
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
         'capell-marketplace.marketplace.web_url' => 'https://capell.test',
     ]);

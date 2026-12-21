@@ -21,7 +21,7 @@ uses(CreatesAdminUser::class);
 
 beforeEach(function (): void {
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://marketplace.test/api/v1',
         'capell-marketplace.marketplace.webhook_secret' => 'fallback-secret',
     ]);
@@ -62,7 +62,7 @@ it('shows a persistent success notification with queued extensions and support r
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
         'approval_url' => 'https://marketplace.test/marketplace/install-flows/mif_notify',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
         'expires_at' => now()->addMinutes(10),
         'redirected_at' => now(),
     ]);
@@ -225,7 +225,7 @@ it('keeps echoed exchange credentials out of failure records and logs', function
         'code_verifier_hash' => hash('sha256', 'private_verifier'),
         'code_verifier_encrypted' => 'private_verifier',
         'approval_url' => 'https://marketplace.test/approve',
-        'return_url' => 'http://capell-ruby.test/admin/marketplace/install-flow/callback',
+        'return_url' => 'http://customer-site.test/admin/marketplace/install-flow/callback',
         'expires_at' => now()->addMinutes(10), 'redirected_at' => now(),
     ]);
     Http::fake(['*' => Http::response(['message' => 'private_state private_verifier'], 422)]);

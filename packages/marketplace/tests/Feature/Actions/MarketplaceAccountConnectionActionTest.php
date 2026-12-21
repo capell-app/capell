@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
 
 it('starts an account connection without sending a claimed domain', function (): void {
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
     ]);
 
@@ -35,16 +35,16 @@ it('starts an account connection without sending a claimed domain', function ():
 
     expect($approvalUrl)->toBe('https://capell.test/marketplace/connect/mcs_123')
         ->and($session)->toBeInstanceOf(MarketplaceAccountConnectionSession::class)
-        ->and($session->claimed_domain)->toBe('capell-ruby.test')
-        ->and($session->app_url)->toBe('http://capell-ruby.test')
-        ->and($session->callback_url)->toBe('http://capell-ruby.test/admin/marketplace/connection/callback')
+        ->and($session->claimed_domain)->toBe('customer-site.test')
+        ->and($session->app_url)->toBe('http://customer-site.test')
+        ->and($session->callback_url)->toBe('http://customer-site.test/admin/marketplace/connection/callback')
         ->and($session->status)->toBe(MarketplaceAccountConnectionSessionStatus::Pending)
         ->and($session->code_verifier_encrypted)->not->toBe('');
 
     Http::assertSent(fn ($request): bool => $request->url() === 'https://capell.test/api/v1/marketplace/connections'
         && ! array_key_exists('claimed_domain', $request->data())
-        && $request->data()['app_url'] === 'http://capell-ruby.test'
-        && $request->data()['callback_url'] === 'http://capell-ruby.test/admin/marketplace/connection/callback'
+        && $request->data()['app_url'] === 'http://customer-site.test'
+        && $request->data()['callback_url'] === 'http://customer-site.test/admin/marketplace/connection/callback'
         && is_string($request->data()['state'])
         && is_string($request->data()['code_challenge']));
 });
@@ -57,9 +57,9 @@ it('completes an account connection and stores account identity', function (): v
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'claimed_domain' => 'capell-ruby.test',
-        'app_url' => 'http://capell-ruby.test',
-        'callback_url' => 'http://capell-ruby.test/admin/marketplace/connection/callback',
+        'claimed_domain' => 'customer-site.test',
+        'app_url' => 'http://customer-site.test',
+        'callback_url' => 'http://customer-site.test/admin/marketplace/connection/callback',
         'status' => MarketplaceAccountConnectionSessionStatus::Pending,
         'expires_at' => now()->addMinutes(10),
     ]);
@@ -86,7 +86,7 @@ it('completes an account connection and stores account identity', function (): v
         ->and($instance->instance_id)->toBe('00000000-0000-4000-8000-000000000123')
         ->and($instance->connection_mode)->toBe(MarketplaceConnectionMode::AccountLinked)
         ->and($instance->account_email)->toBe('ben@example.com')
-        ->and($instance->connection_metadata['app_url'])->toBe('http://capell-ruby.test')
+        ->and($instance->connection_metadata['app_url'])->toBe('http://customer-site.test')
         ->and($instance->connection_metadata['diagnostics_summary']['publicly_verifiable'])->toBeFalse()
         ->and($session->status)->toBe(MarketplaceAccountConnectionSessionStatus::Completed);
 
@@ -112,9 +112,9 @@ it('replaces connection identity without requiring domain data', function (): vo
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'claimed_domain' => 'capell-ruby.test',
-        'app_url' => 'http://capell-ruby.test',
-        'callback_url' => 'http://capell-ruby.test/admin/marketplace/connection/callback',
+        'claimed_domain' => 'customer-site.test',
+        'app_url' => 'http://customer-site.test',
+        'callback_url' => 'http://customer-site.test/admin/marketplace/connection/callback',
         'status' => MarketplaceAccountConnectionSessionStatus::Pending,
         'expires_at' => now()->addMinutes(10),
     ]);
@@ -135,12 +135,12 @@ it('replaces connection identity without requiring domain data', function (): vo
 
     expect($instance->connection_mode)->toBe(MarketplaceConnectionMode::AccountLinked)
         ->and($instance->account_id)->toBe('acct_123')
-        ->and($instance->connection_metadata['app_url'])->toBe('http://capell-ruby.test');
+        ->and($instance->connection_metadata['app_url'])->toBe('http://customer-site.test');
 });
 
 it('marks the local account session failed when marketplace cannot start the remote connection', function (): void {
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
     ]);
 
@@ -165,7 +165,7 @@ it('marks the local account session failed when marketplace cannot start the rem
 
 it('rejects account connection approval redirects outside the configured marketplace host', function (): void {
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
     ]);
 
@@ -188,7 +188,7 @@ it('rejects account connection approval redirects outside the configured marketp
 
 it('rejects account connection approval redirects with a mismatched scheme or port', function (string $approvalUrl): void {
     config([
-        'app.url' => 'http://capell-ruby.test',
+        'app.url' => 'http://customer-site.test',
         'capell-marketplace.marketplace.base_url' => 'https://capell.test/api/v1',
     ]);
 
@@ -220,9 +220,9 @@ it('rejects account connections without a verified email', function (): void {
         'state_hash' => hash('sha256', 'state_123'),
         'code_verifier_hash' => hash('sha256', 'verifier_123'),
         'code_verifier_encrypted' => 'verifier_123',
-        'claimed_domain' => 'capell-ruby.test',
-        'app_url' => 'http://capell-ruby.test',
-        'callback_url' => 'http://capell-ruby.test/admin/marketplace/connection/callback',
+        'claimed_domain' => 'customer-site.test',
+        'app_url' => 'http://customer-site.test',
+        'callback_url' => 'http://customer-site.test/admin/marketplace/connection/callback',
         'status' => MarketplaceAccountConnectionSessionStatus::Pending,
         'expires_at' => now()->addMinutes(10),
     ]);

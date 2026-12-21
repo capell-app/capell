@@ -20,7 +20,7 @@ on:
       demo_url:
         description: 'Public demo URL for frontend smoke'
         required: false
-        default: 'http://capell-ruby.test'
+        default: 'http://customer-site.test'
         type: string
       demo_backend_url:
         description: 'Optional backend URL used with the public demo Host header'
@@ -29,7 +29,7 @@ on:
       marketplace_cms_url:
         description: 'CMS URL for marketplace smoke'
         required: false
-        default: 'http://capell-ruby.test'
+        default: 'http://customer-site.test'
         type: string
       marketplace_app_url:
         description: 'Capell App URL for marketplace smoke'

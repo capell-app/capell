@@ -8,15 +8,15 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Connection;
 use Illuminate\Database\DatabaseManager;
 
-it('blocks package tests from using Capell Ruby application databases', function (?string $database, ?string $url): void {
+it('blocks package tests from using the Capell App databases', function (?string $database, ?string $url): void {
     expect(function () use ($database, $url): void {
         PackageTestDatabaseGuard::assertSafe('mysql', $database, $url, 'test');
     })
         ->toThrow(RuntimeException::class, 'Refusing to run Capell package Pest tests');
 })->with([
-    'shared app database' => ['capell_ruby', null],
-    'app test database' => ['capell_ruby_test', null],
-    'database url' => [null, 'mysql://root@127.0.0.1:3306/capell_ruby'],
+    'shared app database' => ['capell_app', null],
+    'app test database' => ['capell_app_test', null],
+    'database url' => [null, 'mysql://root@127.0.0.1:3306/capell_app'],
 ]);
 
 it('allows isolated package test databases', function (?string $connection, ?string $database, ?string $url): void {
