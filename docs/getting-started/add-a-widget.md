@@ -14,36 +14,36 @@ php artisan capell:extension-install capell-app/layout-builder
 
 Three things connect a widget: a Blade component, a renderable registered under a key, and a widget record that names that key. The layout must also print its containers.
 
-Create the Blade component `resources/views/components/widgets/project-note.blade.php`. The renderable's `blade` value is a component name, so the file belongs under `components`:
+Create the first two with one command:
+
+<!-- capell-docs-commands: optional-package -->
+
+```bash
+php artisan capell:make:widget ProjectNote
+```
+
+It writes:
+
+- `resources/views/components/widgets/project-note.blade.php`, the component you edit.
+- `app/Providers/Widgets/ProjectNoteWidgetServiceProvider.php`, which registers the renderable `widgets.project-note`, and adds it to `bootstrap/providers.php`.
+- `tests/Feature/Widgets/ProjectNoteWidgetTest.php`, which renders the component.
+
+It also prints a seeder snippet for the widget record. Edit the component to say what you want. Keep the class and the name, which the generated test looks for:
 
 ```blade
-<p class="project-note">Talk to us about a similar project.</p>
+<div class="capell-layout-widget capell-layout-widget-project-note">
+    {{ $widget->name ?? 'ProjectNote' }}
+    <p>Talk to us about a similar project.</p>
+</div>
 ```
 
-Add these imports to `app/Providers/AppServiceProvider.php`:
-
-```php
-use Capell\Core\Data\RenderableDefinitionData;
-use Capell\Core\Support\Renderables\RenderableRegistry;
-```
-
-Then register the renderable in its `boot()` method:
-
-```php
-app(RenderableRegistry::class)->register(new RenderableDefinitionData(
-    key: 'project-note',
-    type: 'layout-widget',
-    blade: 'widgets.project-note',
-));
-```
-
-Create the widget record and place it in the `main` container of the default layout:
+Create the widget record, as the printed snippet does, and place it in the `main` container of the default layout:
 
 ```bash
 php artisan tinker --execute='
-$blueprint = Capell\Core\Models\Blueprint::firstOrCreate(["key" => "note", "type" => Capell\LayoutBuilder\Enums\LayoutTypeEnum::Widget->value], ["name" => "Note", "default" => true]);
-$widget = Capell\LayoutBuilder\Models\Widget::firstOrCreate(["key" => "project-note"], ["name" => "Project note", "blueprint_id" => $blueprint->id, "status" => true]);
-$widget->update(["component" => "project-note"]);
+$blueprint = Capell\Core\Models\Blueprint::firstOrCreate(["key" => "project-note", "type" => Capell\LayoutBuilder\Enums\LayoutTypeEnum::Widget->value], ["name" => "Project Note", "status" => true]);
+$widget = Capell\LayoutBuilder\Models\Widget::firstOrCreate(["key" => "project-note"], ["name" => "Project Note", "blueprint_id" => $blueprint->id, "status" => true]);
+$widget->update(["component" => "widgets.project-note"]);
 $layout = Capell\Core\Models\Layout::query()->default()->firstOrFail();
 $containers = $layout->containers ?? [];
 $placed = collect($containers["main"]["widgets"] ?? [])->contains(fn ($item) => ($item["widget_key"] ?? null) === "project-note");
@@ -55,9 +55,9 @@ if (! $placed) {
 php artisan cache:clear
 ```
 
-Reload `/` and confirm the note appears. The placement is safe to run again, because it adds the widget only when the layout does not already contain it. To use another layout, replace `default()->firstOrFail()` with `where("key", "your-layout")->firstOrFail()`.
+Reload a page that uses the default layout, such as the one you made in [Create your first page](create-your-first-page.md), and confirm the note appears. The home page uses its own Home layout, so it does not change. The placement is safe to run again, because it adds the widget only when the layout does not already contain it. To use another layout, replace `default()->firstOrFail()` with `where("key", "your-layout")->firstOrFail()`.
 
-If the note does not appear, the layout view does not print its containers. In your application-owned layout view, add this inside `<main id="main">`. If the layout comes from an installed theme, register an application-owned view first, as [Display it in your layout](add-a-custom-page-field.md#4-display-it-in-your-layout) explains:
+If the note does not appear, check the application log: a widget whose renderable is not registered is left off the page and logged. Otherwise the layout view does not print its containers. In your application-owned layout view, add this inside `<main id="main">`. If the layout comes from an installed theme, register an application-owned view first, as [Display it in your layout](add-a-custom-page-field.md#4-display-it-in-your-layout) explains:
 
 ```blade
 <x-capell-layout-builder::layout.area :layout="$layout" :public-render-data="$publicRenderData" />
