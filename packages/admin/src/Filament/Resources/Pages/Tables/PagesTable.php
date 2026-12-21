@@ -57,6 +57,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page as PageModel;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\RequestReadMemo;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
@@ -355,7 +356,10 @@ class PagesTable implements TableConfigurator
     /** Language choices stay hidden until a site has a second language, so a link cannot ask this list for one. */
     public static function hasOneLanguagePerSite(): bool
     {
-        return ! SiteAccess::current()->query(Site::class)->has('languages', '>', 1)->exists();
+        return RequestReadMemo::remember(
+            __METHOD__ . '|' . auth()->id(),
+            static fn (): bool => ! SiteAccess::current()->query(Site::class)->has('languages', '>', 1)->exists(),
+        );
     }
 
     /** An account with no assigned site sees no records at all; say why instead of offering to create the first one. */
@@ -825,14 +829,14 @@ class PagesTable implements TableConfigurator
     /** Site choices stay hidden until there is a second site. */
     protected static function hasOneSite(): bool
     {
-        return SiteLoader::getTotalSites() <= 1;
+        return self::totalSites() <= 1;
     }
 
     protected static function shouldHideSiteColumn(HasTable $livewire): bool
     {
         return (($livewire instanceof ListRecords && filled($livewire->activeTab))
                 && ! in_array($livewire->getTableFilterState('site_id'), [null, []], true))
-            || SiteLoader::getTotalSites() <= 1;
+            || self::totalSites() <= 1;
     }
 
     protected static function currentSiteFilterDefault(): ?int
@@ -1080,6 +1084,12 @@ class PagesTable implements TableConfigurator
             ->get()
             ->pluck('name', 'id')
             ->all();
+    }
+
+    /** Counted once per request: the site column and its filters each ask on every row. */
+    private static function totalSites(): int
+    {
+        return RequestReadMemo::remember(__METHOD__ . '|' . auth()->id(), static fn (): int => SiteLoader::getTotalSites());
     }
 
     private static function getJourneyRecordUrl(PageModel $record, HasTable $livewire): ?string

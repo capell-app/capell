@@ -9,6 +9,7 @@ use Capell\Core\Models\Site;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Override;
 use Spatie\Permission\Contracts\Role;
 
@@ -34,7 +35,18 @@ final class TraitUserAccess implements UserAccess
         }
 
         if (method_exists($user, 'isGlobalAdmin')) {
-            return $user->isGlobalAdmin() === true;
+            $connection = DB::connection();
+
+            return RequestReadMemo::remember(
+                __METHOD__ . serialize([
+                    $connection->getName(),
+                    $connection->getDatabaseName(),
+                    $user::class,
+                    $user->getAuthIdentifier(),
+                    $this->superAdminRole(),
+                ]),
+                static fn (): bool => $user->isGlobalAdmin() === true,
+            );
         }
 
         if (! method_exists($user, 'hasRole')) {
