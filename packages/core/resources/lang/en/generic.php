@@ -24,10 +24,12 @@ return [
     'fragment' => 'Fragment',
     'gray' => 'Gray',
     'home' => 'Home',
+    'home_meta_description' => 'Welcome to :site. Find out what we do.',
     'hourly' => 'Hourly',
     'info' => 'Info',
     'light_gray' => 'Light gray',
     'maintenance' => 'Maintenance',
+    'maintenance_meta_description' => 'This site is being updated and will be back shortly.',
     'monthly' => 'Monthly',
     'never' => 'Never',
     'page' => 'Page',
@@ -36,6 +38,7 @@ return [
     // is the rendered per-status headline, and they must never disagree in
     // casing (see ErrorPageTranslationTest).
     'page_not_found' => 'Page not found',
+    'page_not_found_meta_description' => 'This page cannot be shown. Check the address or go to the homepage.',
     'page_not_found_content' => '<p>This page does not exist. Check the address for typos.</p><p>Go back, or <a href="/">go to the homepage</a>.</p>',
     'error_401_headline' => 'Sign in required',
     'error_401_description' => 'You need to be signed in to view this page. Please log in and try again.',
@@ -56,6 +59,7 @@ return [
     'pending' => 'Pending',
     'pending_description' => 'This content is scheduled for a future publish date.',
     'welcome' => 'Welcome',
+    'welcome_meta_description' => 'Your access is active. Welcome aboard.',
     'welcome_content' => '<p>Your access is active. Welcome aboard.</p>',
     'primary' => 'Primary',
     'public_action' => 'Public action',
