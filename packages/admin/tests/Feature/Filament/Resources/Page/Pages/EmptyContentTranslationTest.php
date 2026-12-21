@@ -13,17 +13,6 @@ use Livewire\Component;
 use Livewire\Exceptions\MaxNestingDepthExceededException;
 use Livewire\Livewire;
 
-final class PublicDeepComponent extends Component
-{
-    /** @var array<string, mixed> */
-    public array $a = [];
-
-    public function render(): string
-    {
-        return '<div></div>';
-    }
-}
-
 uses(CreatesAdminUser::class)->group('page');
 
 beforeEach(function (): void {
@@ -102,7 +91,17 @@ it('reads the host nesting limit from a numeric string and raises it for admin c
 });
 
 it('keeps the host nesting limit for a public component', function (): void {
-    Livewire::component('capell-test-public-deep', PublicDeepComponent::class);
+    $component = new class extends Component
+    {
+        /** @var array<string, mixed> */
+        public array $a = [];
+
+        public function render(): string
+        {
+            return '<div></div>';
+        }
+    };
+    Livewire::component('capell-test-public-deep', $component::class);
 
     expect(fn () => Livewire::test('capell-test-public-deep')
         ->set('a.b.c.d.e.f.g.h.i.j.k', 'x'))
