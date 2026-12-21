@@ -8,14 +8,18 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 
-function bindRoutedRequest(): Request
+function bindRoutedRequest(string $method = 'GET', array $headers = []): Request
 {
     foreach (DB::getConnections() as $connection) {
         $connection->forgetRecordModificationState();
     }
 
-    $request = Request::create('/admin', Symfony\Component\HttpFoundation\Request::METHOD_POST);
-    $request->setRouteResolver(static fn (): Route => new Route('POST', '/admin', []));
+    $request = Request::create('/admin', $method);
+    foreach ($headers as $name => $value) {
+        $request->headers->set($name, $value);
+    }
+
+    $request->setRouteResolver(static fn (): Route => new Route($method, '/admin', []));
 
     app()->instance('request', $request);
 
@@ -70,4 +74,48 @@ it('keeps nothing without a routed request', function (): void {
     $ask();
 
     expect($calls)->toBe(3);
+});
+
+it('keeps nothing for a plain POST', function (): void {
+    bindRoutedRequest('POST');
+    $calls = 0;
+    $ask = static function () use (&$calls): int {
+        return RequestReadMemo::remember('question', static function () use (&$calls): int {
+            return ++$calls;
+        });
+    };
+    $ask();
+    $ask();
+
+    expect($calls)->toBe(2);
+});
+
+it('answers once for a Livewire update that has not written', function (): void {
+    bindRoutedRequest('POST', ['X-Livewire' => 'true']);
+    $calls = 0;
+    $ask = static function () use (&$calls): int {
+        return RequestReadMemo::remember('question', static function () use (&$calls): int {
+            return ++$calls;
+        });
+    };
+    $ask();
+    $ask();
+
+    expect($calls)->toBe(1);
+});
+
+it('asks again when a connection reports a write even with no attribute set', function (): void {
+    bindRoutedRequest();
+    $calls = 0;
+    $ask = static function () use (&$calls): int {
+        return RequestReadMemo::remember('question', static function () use (&$calls): int {
+            return ++$calls;
+        });
+    };
+    $ask();
+    DB::connection()->recordsHaveBeenModified();
+    $ask();
+
+    expect($calls)->toBe(2);
+    DB::connection()->forgetRecordModificationState();
 });

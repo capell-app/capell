@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * Keeps the answer to a read-only question for the rest of one HTTP request, so a
  * table that asks it once per row runs the query once.
  *
- * Nothing is kept outside a routed request, or once the request has written to any
+ * Nothing is kept outside a routed GET or HEAD request (or a Livewire update, which
+ * posts but is a render of the same page), or once the request has written to any
  * database connection: the answer is then asked again, so it is never stale.
  */
 final class RequestReadMemo
@@ -32,6 +33,7 @@ final class RequestReadMemo
 
         if (! $request instanceof Request
             || $request->route() === null
+            || ! self::isReadRequest($request)
             || GlobalAdminRequestState::hasDatabaseWrite($request)
             || array_any(DB::getConnections(), static fn (Connection $connection): bool => $connection->hasModifiedRecords())) {
             return $resolve();
@@ -49,5 +51,11 @@ final class RequestReadMemo
         $answer = $memo[$key];
 
         return $answer;
+    }
+
+    private static function isReadRequest(Request $request): bool
+    {
+        return in_array($request->getRealMethod(), ['GET', 'HEAD'], true)
+            || $request->hasHeader('X-Livewire');
     }
 }

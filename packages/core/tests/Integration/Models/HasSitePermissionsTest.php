@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\TraitUserAccess;
 use Capell\Core\Tests\Support\Models\HasSitePermissionsTestUser;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -207,3 +208,55 @@ it('observes a global role revoked through a separate writer connection in the s
         DB::purge($writerName);
     }
 })->with(['ordinary write' => [false], 'stickiness preserved' => [true]]);
+
+it('observes a super-admin revoked during a POST or Livewire update through the access contract', function (array $headers, bool $writerConnection, bool $preserveStickiness): void {
+    config()->set('capell.roles.super_admin', 'render-admin');
+    $admin = makeSitePermissionUserForTest();
+    $admin->assignGlobalRole('render-admin');
+
+    $access = new TraitUserAccess;
+
+    $connection = DB::connection();
+    $connection->forgetRecordModificationState();
+
+    $writerName = DB::getDefaultConnection() . '::write';
+    $writer = DB::connection($writerName);
+    $writer->setPdo($connection->getPdo());
+
+    Route::post('/test-access-revocation', function () use ($admin, $access, $writer, $writerConnection, $preserveStickiness): array {
+        $before = $access->isGlobalAdministrator($admin);
+        $revoke = function () use ($admin, $writer, $writerConnection): void {
+            if (! $writerConnection) {
+                $admin->removeRole('render-admin');
+
+                return;
+            }
+
+            $writer->table('model_has_roles')
+                ->where('model_type', $admin->getMorphClass())
+                ->where('model_id', $admin->getKey())
+                ->whereNull('team_id')
+                ->delete();
+        };
+
+        if ($writerConnection && $preserveStickiness) {
+            $writer->withoutAffectingStickiness($revoke);
+        } else {
+            $revoke();
+        }
+
+        return [$before, $access->isGlobalAdministrator($admin)];
+    });
+
+    try {
+        $this->postJson('/test-access-revocation', [], $headers)->assertOk()->assertExactJson([true, false]);
+    } finally {
+        DB::purge($writerName);
+    }
+})->with([
+    'POST removeRole' => [[], false, false],
+    'Livewire removeRole' => [['X-Livewire' => 'true'], false, false],
+    'Livewire writer' => [['X-Livewire' => 'true'], true, false],
+    'Livewire writer, stickiness preserved' => [['X-Livewire' => 'true'], true, true],
+    'POST writer, stickiness preserved' => [[], true, true],
+]);
