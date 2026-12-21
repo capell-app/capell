@@ -5,10 +5,13 @@ declare(strict_types=1);
 use Capell\Core\Actions\Install\DetectInitialInstallationAction;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Enums\PackageTypeEnum;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallInputFactory;
 use Capell\Core\Support\Install\InstallRunState;
+use Capell\Core\Support\Install\PackageDemoLifecycle;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
 use Illuminate\Support\Facades\DB;
 
@@ -114,4 +117,30 @@ it('does not treat a database it cannot read as a first installation', function 
         DB::purge('unreadable');
         unlink($path);
     }
+});
+
+it('skips the theme demo on a re-run onto an installed site, but runs it when the install is fresh', function (): void {
+    CapellCore::registerPackage(name: 'capell-app/foundation-theme', type: PackageTypeEnum::Theme);
+    $package = CapellCore::getPackage('capell-app/foundation-theme');
+    $package->themeKey = 'foundation';
+    $package->demoCommand = 'capell:foundation-theme-demo';
+
+    CapellExtension::query()->create(['composer_name' => 'capell-app/admin', 'name' => 'Admin', 'status' => ExtensionStatusEnum::Enabled]);
+
+    $build = fn (bool $fresh): InstallInputData => new InstallInputFactory(new PackageWorkflowPlanner)->fromResolvedConsoleInput(
+        siteUrl: 'https://example.test',
+        packages: ['capell-app/foundation-theme'],
+        languages: ['en'],
+        demoContent: true,
+        cachesToClear: [],
+        generateSitemap: false,
+        generateStaticSite: false,
+        freshInstall: $fresh,
+        selectedThemeKey: 'foundation',
+    );
+
+    expect($build(false)->initialInstallation)->toBeFalse()
+        ->and(PackageDemoLifecycle::shouldRunDemo($build(false), $package))->toBeFalse()
+        ->and($build(true)->initialInstallation)->toBeFalse()
+        ->and(PackageDemoLifecycle::shouldRunDemo($build(true), $package))->toBeTrue();
 });
