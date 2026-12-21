@@ -23,7 +23,9 @@ final class PackageDemoLifecycle
 
         // A theme demo seeds sample pages, so it only belongs on a new site. A re-run
         // onto an existing site skips it; the package's own demo command still works.
-        if (! $inputData->initialInstallation) {
+        // A fresh install wipes the data first, so it counts as new even though the site
+        // existed when the input was built.
+        if (! $inputData->initialInstallation && ! $inputData->freshInstall) {
             return false;
         }
 

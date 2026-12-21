@@ -231,6 +231,22 @@ it('omits the theme demo step on a re-run but keeps non-theme demo steps', funct
         ->not->toContain(InstallPlan::packageDemoStepKey('capell-app/foundation-theme'));
 });
 
+it('keeps the theme demo step on a fresh install even when the site existed before the wipe', function (): void {
+    CapellCore::registerPackage(name: 'capell-app/foundation-theme', type: PackageTypeEnum::Theme);
+    CapellCore::getPackage('capell-app/foundation-theme')->themeKey = 'foundation';
+    CapellCore::getPackage('capell-app/foundation-theme')->demoCommand = 'capell:foundation-theme-demo';
+
+    $plan = InstallPlan::build(makePlanInput([
+        'packages' => ['capell-app/foundation-theme'],
+        'demoContent' => true,
+        'selectedThemeKey' => 'foundation',
+        'freshInstall' => true,
+        'initialInstallation' => false,
+    ]));
+
+    expect(array_column($plan, 'key'))->toContain(InstallPlan::packageDemoStepKey('capell-app/foundation-theme'));
+});
+
 it('includes the developer tooling step when requested', function (): void {
     $plan = InstallPlan::build(makePlanInput([
         'installDeveloperTooling' => true,
@@ -287,6 +303,7 @@ it('locks the release install order through package setup, demo, resources, and 
         'demoContent' => true,
         'rebuildResources' => true,
         'selectedThemeKey' => 'foundation',
+        'initialInstallation' => true,
     ])), 'key');
 
     expect(array_search(InstallPlan::packageInstallStepKey('capell-app/foundation-theme'), $stepKeys, true))
