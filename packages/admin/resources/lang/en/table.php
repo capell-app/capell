@@ -89,6 +89,7 @@ return [
     'page_health_missing_title' => 'No title',
     'page_health_missing_url' => 'No URL',
     'page_needs_attention' => 'Needs attention',
+    'page_needs_attention_hint' => 'No meta description or layout, or the parent page was deleted. Open to see which pages.',
     'page_type' => 'Page type',
     'page_status_days_short' => ':countd',
     'page_status_deleted' => 'Deleted',

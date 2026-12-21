@@ -1091,7 +1091,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     /**
      * The one header layout: the save slot first (the primary button, then
-     * Save draft), then Preview, AI Assistant and More last. Within the save
+     * Save draft), then Preview, AI Assistant and Visual editor, and More last. Within the save
      * slot, the first visible action in {@see PRIMARY_PRIORITY} order is the
      * only coloured one.
      *
@@ -1901,7 +1901,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return match ($action->getName()) {
-            'ai-assistant' => self::SLOT_ASSISTANT,
+            'ai-assistant', 'openVisualEditor' => self::SLOT_ASSISTANT,
             // Core's Save draft saves the page in place; a package that stages
             // edits elsewhere (a workspace) offers that under More.
             'saveAsDraft' => self::SLOT_MENU_CONTRIBUTED,
