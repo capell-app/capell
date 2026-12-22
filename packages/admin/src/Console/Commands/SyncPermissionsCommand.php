@@ -37,7 +37,11 @@ class SyncPermissionsCommand extends Command
 
         resolve(AdminRuntimeActivator::class)->activate();
 
-        SyncCapellPermissionsAction::run($modes[$requested]);
+        $gained = SyncCapellPermissionsAction::run($modes[$requested]);
+
+        if (is_array($gained) && $gained !== []) {
+            $this->line(__('capell-admin::message.administrator_permissions_gained', ['permissions' => implode(', ', $gained)]));
+        }
 
         $this->info('Capell admin permissions synced.');
 

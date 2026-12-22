@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The Administrator role can do everything an Author or Editor can, whichever packages are installed. A package's shipped permissions for Author or Editor now go to Administrator too: with Blog, view, create and update articles; with Layout Builder, view layouts and edit their content. Existing installs receive them once, on the next upgrade, and the upgrade output lists what was added. Nothing an owner added to Author or Editor is passed on, a permission the owner took from both stays away, and one removed from Administrator is not handed back. Custom and renamed roles do not change. Running the installer again now leaves Author, Editor and Administrator the permissions packages gave them. An upgrade task can report a change like this with `UpgradeContext::addNote()`.
 - Summaries, meta descriptions and other plain text taken from page content keep a space between paragraphs, list items, table cells and line breaks. "carry it in." followed by a new paragraph no longer reads "carry it in.And here is".
 - Packages can now tell Core that a page's own text is hidden from visitors (`HidesPublicPageText`). Core then leaves that text out of `llms.txt`, `llms-full.txt`, the page's meta description and the fields the headless API reads. The page body asks the same rule. A description an editor typed stays.
 - Activity Log opens again on a site where a media file or a language has a translation. It failed with a server error.

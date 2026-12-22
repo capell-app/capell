@@ -220,6 +220,12 @@ Administrator, and Developer becomes Administrator on every site with the develo
 tools switched on. A published `config/capell.php` that still lists the old `roles`
 keys should be updated to `super_admin`, `administrator`, `editor` and `author`.
 
+Administrator also receives, once, each permission an installed package ships for
+Author or Editor. With Blog that is viewing, creating and updating articles; with
+Layout Builder, viewing layouts and editing their content. The upgrade output lists
+what was added. If you later take one away from Administrator, upgrades do not give it
+back. A permission you had already taken from both Author and Editor is not added.
+
 Run the Core migrations before accepting domain writes or site restorations. The
 `site_domain_claim_locks` table contains a seeded mutex row used by domain saves,
 individual restores and site cascade restores in the same database transaction.

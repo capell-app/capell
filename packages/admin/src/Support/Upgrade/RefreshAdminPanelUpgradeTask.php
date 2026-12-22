@@ -49,7 +49,11 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
             ]);
         }
 
-        SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+        $gained = SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+
+        if (is_array($gained) && $gained !== []) {
+            $context->addNote(__('capell-admin::message.administrator_permissions_gained', ['permissions' => implode(', ', $gained)]));
+        }
 
         $this->call('filament:clear-cached-components');
         $this->call('filament:cache-components');

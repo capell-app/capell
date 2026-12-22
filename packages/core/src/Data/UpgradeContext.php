@@ -8,6 +8,9 @@ use Spatie\LaravelData\Data;
 
 final class UpgradeContext extends Data
 {
+    /** @var list<string> */
+    private array $notes = [];
+
     /**
      * @param  array<string, string>  $composerVersions
      * @param  array<string, string>  $ledgerVersions
@@ -20,6 +23,21 @@ final class UpgradeContext extends Data
         public readonly bool $dryRun = false,
         public readonly string $triggeredBy = 'upgrade',
     ) {}
+
+    /** Something a task changed that the person running the upgrade should see in its output. */
+    public function addNote(string $note): void
+    {
+        $this->notes[] = $note;
+    }
+
+    /** @return list<string> the notes added since this was last asked */
+    public function takeNotes(): array
+    {
+        $notes = $this->notes;
+        $this->notes = [];
+
+        return $notes;
+    }
 
     public function composerVersion(string $package): ?string
     {
