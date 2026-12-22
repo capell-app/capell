@@ -79,6 +79,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
+use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Support\PageRevisionBatch;
 use Capell\Core\Facades\CapellCore;
@@ -227,6 +228,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** When the record was last saved, as it was when this form was loaded from it. */
     #[Locked]
     public ?int $recordSavedAtOpen = null;
+
+    /** Who is editing the page now, while this person's own changes are refused because of it. */
+    #[Locked]
+    public ?string $notSavedBecauseOf = null;
+
+    /** Who saved the page after this form was loaded, once a save was refused because of it. */
+    #[Locked]
+    public ?string $newerSaveBy = null;
 
     protected bool $wasSavedInThisRequest = false;
 
@@ -488,7 +497,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // neither may someone whose changes to this page go to review.
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview()) {
             return;
         }
 
@@ -537,7 +546,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
             return;
         }
 
@@ -561,7 +570,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
             return;
         }
 
@@ -717,7 +726,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview()) {
             return;
         }
 
@@ -808,7 +817,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
             return;
         }
 
@@ -869,7 +878,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     {
         $this->authorizeAccess();
 
-        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveRefusedForReview()) {
+        if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview()) {
             return false;
         }
 
@@ -1623,10 +1632,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        if ($result->status === PageEditorScratchDraftStatus::Locked) {
+            $this->notSavedBecauseOf = ResolveContentLockHolderNameAction::run($this->conflictingContentLock()->owner());
+
+            return;
+        }
+
         if (! $result->wasSaved()) {
             return;
         }
 
+        $this->notSavedBecauseOf = null;
         $this->scratchDraftRevision = $result->revision;
         $this->autosavedAt = now()->toIso8601String();
         $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
@@ -1789,7 +1805,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $handler = PageReviewGuard::handler();
 
-        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock()) {
+        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
             return false;
         }
 
@@ -1831,10 +1847,76 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         ));
 
         if ($lock->isBlocked()) {
+            $this->notSavedBecauseOf = ResolveContentLockHolderNameAction::run($lock->owner());
             $this->notifyContentLockConflict($lock->owner(), saveBlocked: true);
         }
 
         return $lock->isBlocked();
+    }
+
+    /**
+     * Whether somebody else saved the page after this form was loaded, so saving the form
+     * would put older words over theirs. The lock alone does not say: they may have finished
+     * and left. The form is autosaved, and the reloaded editor asks which version to keep.
+     */
+    private function isSaveBlockedByNewerSave(): bool
+    {
+        $editor = $this->otherEditorSinceOpen();
+
+        if ($editor === null) {
+            return false;
+        }
+
+        $this->newerSaveBy = $editor;
+        $this->runInRecordContext(fn () => $this->saveScratchDraft());
+
+        Notification::make('page-saved-by-someone-else')
+            ->warning()
+            ->title(__('capell-admin::message.newer_save_blocked', ['name' => $editor]))
+            ->body(__('capell-admin::message.newer_save_blocked_body'))
+            ->actions([
+                Action::make('reload')
+                    ->label(__('capell-admin::button.reload_page'))
+                    ->button()
+                    ->url(static::getResource()::getUrl('edit', ['record' => $this->record])),
+            ])
+            ->persistent()
+            ->send();
+
+        return true;
+    }
+
+    /** The name of somebody else who saved the page after this form was loaded from it. */
+    private function otherEditorSinceOpen(): ?string
+    {
+        $editors = [];
+
+        if ($this->pageVersion() > 0) {
+            // Each version holds the whole page, so only who saved it is read.
+            $newerVersions = StoredEvent::query()
+                ->where('aggregate_uuid', $this->record->getAttribute('uuid'))
+                ->where('aggregate_version', '>', $this->pageVersionOpen ?? 0)
+                ->orderByDesc('aggregate_version')
+                ->toBase()
+                ->pluck('meta_data');
+
+            foreach ($newerVersions as $metaData) {
+                $metaData = is_string($metaData) ? json_decode($metaData, true) : null;
+                $editors[] = is_array($metaData) ? ($metaData[CapellAggregateRoot::META_ACTOR_ID] ?? null) : null;
+            }
+        } elseif ($this->recordSavedAt()?->getTimestamp() !== $this->recordSavedAtOpen) {
+            // Only pages record versions. An article or event goes by who last saved it.
+            $editors = [$this->record->getAttribute('updated_by')];
+        }
+
+        foreach ($editors as $editor) {
+            // A save nobody was signed in for, such as a scheduled job, is not another editor.
+            if ($editor !== null && (string) $editor !== (string) Auth::id()) {
+                return ResolveContentLockHolderNameAction::run(Auth::getProvider()->retrieveById($editor));
+            }
+        }
+
+        return null;
     }
 
     /** @return list<RecordStateData> */
@@ -2311,6 +2393,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 'config' => [
                     ...$session->configuration(),
                     'localDraftSession' => $this->scratchDraftContext,
+                    'offersOwnCopy' => true,
+                    'pageVersion' => $this->pageVersionOpen,
+                    'localDraftOlderMessage' => (string) __('capell-admin::scratch_drafts.local_older'),
+                    'notSavedMessage' => (string) __('capell-admin::message.content_lock_not_saved'),
+                    'notSavedHelp' => (string) __('capell-admin::message.content_lock_save_blocked'),
+                    'newerSaveMessage' => (string) __('capell-admin::message.newer_save_blocked'),
+                    'newerSaveHelp' => (string) __('capell-admin::message.newer_save_blocked_body'),
+                    'reloadLabel' => (string) __('capell-admin::button.reload_page'),
+                    'copyTextLabel' => (string) __('capell-admin::button.copy_my_text'),
+                    'textCopiedMessage' => (string) __('capell-admin::message.text_copied'),
+                    'copyTextFailedMessage' => (string) __('capell-admin::message.text_copy_failed'),
                     'localDraftChangedMessage' => (string) __('capell-admin::scratch_drafts.local_changed'),
                     'localDraftUnavailableMessage' => (string) __('capell-admin::scratch_drafts.local_unavailable'),
                     'localDraftDiscardConfirm' => (string) __('capell-admin::scratch_drafts.discard_confirm'),
@@ -2354,12 +2447,21 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     operation: PageEditorLockOperation::TakeOver,
                 ));
 
+                // Words refused while the other person was editing are kept before the form goes.
+                if ($this->notSavedBecauseOf !== null) {
+                    $this->runInRecordContext(fn () => $this->saveScratchDraft());
+                }
+
                 $this->dispatch('content-lock-taken-over', pageId: (int) $this->record->getKey());
 
                 Notification::make('content-lock-taken-over')
                     ->success()
                     ->title(__('capell-admin::message.content_lock_taken_over'))
                     ->send();
+
+                // The form was loaded before the other person's last save, so it starts again from the page.
+                $this->dispatch('content-lock-reloading', pageId: (int) $this->record->getKey());
+                $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
             });
     }
 
@@ -2494,6 +2596,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function catchUpAutosaveToPage(): void
     {
+        // Publishing or unpublishing does not bring somebody else's newer save into this form.
+        if ($this->otherEditorSinceOpen() !== null) {
+            return;
+        }
+
         $this->rememberSavedState();
 
         if (! $this->autosaveIsStale && $this->ownAutosave() instanceof EditorScratchDraft) {
@@ -2622,17 +2729,20 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->autosavedAt = null;
+        $this->notSavedBecauseOf = null;
 
         $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
     }
 
     private function notifyContentLockConflict(?Authenticatable $user, bool $saveBlocked = false): void
     {
+        $name = ResolveContentLockHolderNameAction::run($user);
+
         Notification::make($saveBlocked ? 'content-lock-save-blocked' : 'content-lock-active')
             ->warning()
-            ->title(__('capell-admin::message.content_lock_active', [
-                'name' => ResolveContentLockHolderNameAction::run($user),
-            ]))
+            ->title($saveBlocked
+                ? (string) __('capell-admin::message.content_lock_not_saved', ['name' => $name])
+                : (string) __('capell-admin::message.content_lock_active', ['name' => $name]))
             ->body($saveBlocked ? (string) __('capell-admin::message.content_lock_save_blocked') : null)
             ->persistent()
             ->send();

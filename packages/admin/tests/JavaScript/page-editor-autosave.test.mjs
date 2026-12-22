@@ -19,6 +19,7 @@ const editor = (t, { framed = false } = {}) => {
     const page = {
         addEventListener: (name, listener) => (listeners[name] = listener),
         querySelector: () => (framed ? {} : null),
+        visibilityState: 'visible',
     }
     let changed
     const $wire = {
@@ -51,6 +52,12 @@ const editor = (t, { framed = false } = {}) => {
 
     return {
         $wire,
+        state,
+        hide() {
+            page.visibilityState = 'hidden'
+            listeners.visibilitychange()
+        },
+        free: () => run(attribute('x-on:content-lock-free.window')),
         fire: (name, inside = '.fi-fo-rich-editor') =>
             listeners[name]({
                 target: {
@@ -150,4 +157,44 @@ test('text typed in the TinyMCE frame saves the draft, and text from the server 
     page.change('Typed in the frame')
     page.wait()
     assert.equal(page.$wire.saves, 1)
+})
+
+test('leaving the text box or the tab saves at once, and only once', async (t) => {
+    const page = editor(t)
+    page.fire('input')
+    page.fire('focusout')
+    assert.equal(page.$wire.saves, 1)
+    page.fire('focusout')
+    page.wait()
+    assert.equal(page.$wire.saves, 1)
+
+    page.fire('input')
+    page.hide()
+    assert.equal(page.$wire.saves, 2)
+})
+
+test('leaving the text box after moving around it saves nothing', (t) => {
+    const page = editor(t)
+    page.fire('keydown')
+    page.fire('focusout')
+    page.wait()
+    assert.equal(page.$wire.saves, 0)
+})
+
+test('a refused save is not called saved, and is tried again once the page is free', async (t) => {
+    const page = editor(t)
+    page.free()
+    assert.equal(page.$wire.saves, 0)
+
+    page.$wire.notSavedBecauseOf = 'Sam'
+    page.fire('input')
+    page.fire('focusout')
+    await new Promise(setImmediate)
+    assert.equal(page.state.unsaved, true)
+
+    page.$wire.notSavedBecauseOf = null
+    page.free()
+    await new Promise(setImmediate)
+    assert.equal(page.$wire.saves, 2)
+    assert.equal(page.state.unsaved, false)
 })

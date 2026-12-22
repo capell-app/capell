@@ -626,7 +626,7 @@ it('warns and blocks saves while another editor has an active page lock', functi
     $component
         ->set('data', [])
         ->call('save')
-        ->assertNotified(__('capell-admin::message.content_lock_active', ['name' => 'Ben']));
+        ->assertNotified(__('capell-admin::message.content_lock_not_saved', ['name' => 'Ben']));
 
     expect($page->refresh()->name)->toBe('Original Name')
         ->and(ContentLock::query()->first()?->user_id)->toBe($owner->getKey());
@@ -1907,7 +1907,7 @@ it('does not persist a content structure change for a locked-out editor', functi
         'record' => $page->getRouteKey(),
     ])
         ->call('pageTypeContentStructureUpdated', ContentStructure::Blocks)
-        ->assertNotified(__('capell-admin::message.content_lock_active', ['name' => 'Ben']));
+        ->assertNotified(__('capell-admin::message.content_lock_not_saved', ['name' => 'Ben']));
 
     expect($page->refresh()->content_structure_override)->toBeNull()
         ->and($page->content_structure)->toBe(ContentStructure::Html);
