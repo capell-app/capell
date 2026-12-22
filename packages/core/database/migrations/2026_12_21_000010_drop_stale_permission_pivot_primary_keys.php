@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Config;
@@ -18,6 +17,10 @@ use Illuminate\Support\Facades\Schema;
  * The key goes only while the per-site unique key is present, so the table is never left without a
  * uniqueness rule. On MySQL and MariaDB the legacy key can be the only index behind the pivot
  * foreign key, and dropping it would then fail, so the foreign key gets its own index first.
+ *
+ * There is no ownership check: only Capell adds the capell_team_scope_key unique key, so a table that
+ * has it is one Capell already changed. A check against the published create_permission_tables file
+ * would stop the upgrade of a site that edited, reformatted or pruned that file.
  */
 return new class extends Migration
 {
@@ -34,7 +37,7 @@ return new class extends Migration
         ] as [$key, $pivot]) {
             $table = is_array($tableNames) && is_string($tableNames[$key] ?? null) ? $tableNames[$key] : $key;
 
-            if (! TableName::externalExistsAndIsOwned($table, 'create_permission_tables')
+            if (! Schema::hasTable($table)
                 || ! Schema::hasIndex($table, [$pivot, $morphKey, 'model_type'], 'primary')
                 // A unique key on the nullable team column alone would let account-wide duplicates through.
                 || ! Schema::hasIndex($table, [self::SCOPE_COLUMN, $pivot, $morphKey, 'model_type'], 'unique')

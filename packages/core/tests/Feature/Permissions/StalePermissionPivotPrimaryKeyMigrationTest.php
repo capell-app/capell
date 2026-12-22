@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Exceptions\ForeignTableException;
+use Capell\Core\Support\TableName;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -88,6 +90,40 @@ it('leaves the stale key where the per-site key is missing, and runs twice', fun
         ->and(Schema::getColumns($table))->toBe($columns)
         ->and(Schema::hasIndex($table, [$pivot, 'model_id', 'model_type'], 'primary'))->toBeTrue();
 })->with([
+    'roles' => ['cap_sp_mhr', 'role_id'],
+    'permissions' => ['cap_sp_mhp', 'permission_id'],
+]);
+
+it('runs where the published permission tables migration no longer matches its record', function (bool $stale, string $table, string $pivot): void {
+    (require dirname(__DIR__, 3) . '/database/migrations/2026_07_23_000002_enforce_global_permission_team_uniqueness.php')->up();
+
+    if (! $stale) {
+        Schema::table($table, static fn (Blueprint $blueprint) => $blueprint->dropPrimary());
+    }
+
+    $indexes = Schema::getIndexes($table);
+
+    $recorded = DB::table('migrations')->where('migration', 'like', '%create_permission_tables')->get();
+    DB::table('migrations')->whereIn('id', $recorded->pluck('id'))->delete();
+
+    try {
+        expect(fn (): bool => TableName::externalExistsAndIsOwned($table, 'create_permission_tables'))->toThrow(ForeignTableException::class);
+
+        (require dirname(__DIR__, 3) . '/database/migrations/2026_12_21_000010_drop_stale_permission_pivot_primary_keys.php')->up();
+    } finally {
+        DB::table('migrations')->insert($recorded->map(static fn (object $row): array => (array) $row)->all());
+    }
+
+    expect(Schema::hasIndex($table, [$pivot, 'model_id', 'model_type'], 'primary'))->toBeFalse()
+        ->and(Schema::hasIndex($table, ['capell_team_scope_key', $pivot, 'model_id', 'model_type'], 'unique'))->toBeTrue();
+
+    if (! $stale) {
+        expect(Schema::getIndexes($table))->toBe($indexes);
+    }
+})->with([
+    'the old key is already gone' => [false],
+    'the old key is still there' => [true],
+])->with([
     'roles' => ['cap_sp_mhr', 'role_id'],
     'permissions' => ['cap_sp_mhp', 'permission_id'],
 ]);
