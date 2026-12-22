@@ -261,7 +261,7 @@ it('emails a two-factor reminder only to selected people who sign in without it,
     Notification::assertSentTo($unsecured, TwoFactorReminderNotification::class, function (TwoFactorReminderNotification $reminder) use ($unsecured): bool {
         $mail = $reminder->toMail($unsecured);
 
-        return $mail->subject === 'Turn on two-factor sign-in for ' . config('app.name')
+        return $mail->subject === 'Turn on two-factor sign-in for ' . parse_url((string) $mail->actionUrl, PHP_URL_HOST)
             && str_starts_with((string) $mail->actionUrl, 'http');
     });
     Notification::assertNotSentTo([$secured, $emailCodes, $invited], TwoFactorReminderNotification::class);

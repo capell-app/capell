@@ -22,8 +22,11 @@ use Capell\Core\Support\Json\JsonCodec;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Role;
 
 /** Exact file/method/origin exceptions; an unrelated query still fails closed. */
 final class SiteAccessQueryAllowList
@@ -338,7 +341,21 @@ final class SiteAccessQueryAllowList
                 'noSiteUserIdsQuery|' . DB::class . '::connection($model->getConnectionName())->table($pivot)->where(\'model_type\', $model->getMorphClass())->select(\'model_id\')',
                 'noSiteUserIdsQuery|' . Site::class . "::query()->select('id')",
             ],
+            'packages/admin/src/Support/Users/HiddenRoles.php' => [
+                // Whether one person holds the sign-in role anywhere: role assignments only, never site content.
+                'heldAnywhereBy|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereIn(\'role_id\', ' . Role::class . "::query()->whereIn('name', self::names())->pluck('id')->all())->exists()",
+            ],
+            'packages/admin/src/Support/Users/RolesHeldElsewhere.php' => [
+                // One person's assignments on sites the viewer's SiteAccess query does not return; read only for someone who sees every site.
+                'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, ' . SiteAccess::class . '::forActor($viewer, acrossAssignedSites: true)->query(' . Site::class . "::class)->select('id')->toBase())",
+            ],
+            'packages/admin/src/Support/Users/PersonSiteRoles.php' => [
+                // One person's role names on the sites the viewer may see: the site ids come from the viewer's SiteAccess query in seenBy().
+                'rolesBySite|' . DB::class . '::table($pivot)->join($roles, $roles . \'.id\', \'=\', $pivot . \'.role_id\')->whereIn($pivot . \'.model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where($pivot . \'.model_id\', $person->getKey())->whereIn($pivot . \'.\' . $team, $siteIds)->orderBy($roles . \'.name\')->get([$pivot . \'.\' . $team . \' as site_id\', $roles . \'.id as role_id\', $roles . \'.name as role_name\'])',
+            ],
             'packages/admin/src/Support/Users/AccountWideRoles.php' => [
+                // Reads and writes only this one person's roles held with no site (team) value, never site content.
+                'rows|' . DB::class . '::connection($connection)->table($pivot)->whereIn(\'model_type\', array_values(array_unique([$user::class, $user->getMorphClass()])))->where(\'model_id\', $user->getKey())->when(' . Schema::class . '::connection($connection)->hasColumn($pivot, $team), static fn(' . QueryBuilder::class . ' $query): ' . QueryBuilder::class . ' => $query->whereNull($team))',
                 // Reads only role names assigned with no site (team) value; this is the account-wide role list, not site content.
                 'namesForUser|' . DB::class . '::table($pivot)->join($roles, $roles . \'.id\', \'=\', $pivot . \'.role_id\')->whereIn($pivot . \'.model_type\', array_values(array_unique([$user::class, $user->getMorphClass()])))->where($pivot . \'.model_id\', $user->getKey())->whereNull($pivot . \'.\' . $team)->pluck($roles . \'.name\')->all()',
                 // Account keys holding a role with no site (team) value; the Users list only uses it to narrow its already site-scoped query.

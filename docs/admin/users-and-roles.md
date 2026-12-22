@@ -16,6 +16,8 @@ Leave **Sites they can work on** empty to give the role on every site you have n
 
 The person opens the link from their email and chooses their own password.
 
+The subject and the message name the site they will work on. For someone on two or three sites they name each one; for more, the first two and how many others, such as "Alpha, Beta and 3 more sites". A super admin works on every site, so all of them count. Someone with no site yet sees the address of your admin instead. The same goes for **Resend invitation** and for the reminder to turn on two-factor sign-in. Each email is in the admin language the person chose, where that language has the text, and otherwise in the language of whoever sends it.
+
 ![The page where an invited person chooses a password](../images/generated/admin/action-accept-invitation.png)
 
 ## Sign in with a link
@@ -120,7 +122,7 @@ You can change your own account if your role opens the **Users** screen. An Auth
 ## Manage roles
 
 - Open **Roles** to create roles and choose the permissions each role grants.
-- Assign roles to a user from the user's edit screen (**Roles** field), or per site from the **Manage site permissions** action on a site's edit page (see below).
+- Give a role on a site from the person's own page or the site's edit page (see below).
 
 ## Give someone access to one specific site
 
@@ -134,15 +136,33 @@ You can also open a user and choose **Give site access** to add roles on any sit
 
 The same person can hold a different role on each site, or none.
 
+## Change what someone can do, or take them off a site
+
+Open the person from the **Users** list. **What they can do** says it in words, such as "Editor on all 3 sites", and lists each site with their role there. You only see sites you work on yourself.
+
+A super admin also has these buttons:
+
+- **Change role on all sites** gives them one role on every site they work on, in one step. The sites stay the same.
+- **Change role** beside a site changes that site only.
+- **Remove from all sites** and **Remove access** take them off. They no longer open those sites, and still sign in if they could before. Nothing they wrote is deleted.
+
+The two "all sites" buttons also clear roles left on sites that are in the bin or deleted, so a site you bring back stays closed to them until you give access again. When roles are shared by every site, they clear the person's account-wide roles too, except **Super admin**.
+
+Each button says what will change, including each account-wide role it clears, and asks you to confirm. Either every site changes or none does. If someone else changes the person's access while the box is open, nothing is saved and you are asked to look again. You cannot use these buttons on your own account.
+
+Roles are shared by every site unless your developer has turned on roles per site. While they are shared, a person's roles count on all their sites: an Editor on one site and an Author on another can do an Editor's work on both. The page and the **Change role** box warn you when it matters. To let someone do less, use **Change role on all sites**.
+
 ### Someone who cannot open any site
 
 A role says what a person can do, not which sites they can open. Only a super admin can open every site. Anyone else with a role but no site signs in and sees no pages. This includes people invited to all sites before invitations gave the role on each site.
 
 The Users list says **Cannot open any site yet** under their status, and so does the top of their own page. Choose **Give site access** there, then pick each site and what they can do on it.
 
-### Roles without a site
+### Account-wide roles
 
-A role set on the user's own **Roles** field opens no site by itself, and stops applying on a site where that person has a site role. Capell scopes page permissions to the site being worked on, so give the person every role they need on that site, for example **Editor** as well as **Workspace editor**. Capell warns you when a grant would leave a role without a site behind.
+A role can also belong to the whole account instead of a site. Only **Super admin** needs this. Any other account-wide role opens no site by itself, but adds to what the person may do on every site they work on. With roles per site turned on, it stops applying on a site where that person has a site role. Capell warns you when a grant would leave a role without a site behind.
+
+A super admin finds these under **Account-wide roles** on the person's page, folded away when there are none. Changing them never adds or removes a site. You cannot change your own, and the last super admin keeps the role until someone else has it.
 
 ## Restrict a page type to certain roles
 
@@ -150,7 +170,7 @@ On a page type's configurator tab you can choose which roles may see and edit pa
 
 ## Offboard someone
 
-- Remove their roles to revoke access while keeping their account, or
+- Choose **Remove from all sites** on their page to keep the account but close every site to them, and clear any **Account-wide roles**, or
 - Delete the user from the **Users** list to remove the account entirely.
 
 ## Approval workflows and the RBAC model

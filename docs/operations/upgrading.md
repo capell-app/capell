@@ -40,6 +40,7 @@ The other limits of **Act as owner** apply too: see [who can act as whom](../adm
 
 This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role changes below. Take a backup first.
 
+<!-- prettier-ignore -->
 | What changed | What happens on upgrade | What you do |
 | --- | --- | --- |
 | `capell:admin-upgrade` is removed. | `capell:upgrade` now generates Shield permissions, syncs Capell permissions, and rebuilds Filament's cached components and assets. A failing step fails the upgrade with its output. | Replace `capell:admin-upgrade` in deploy scripts with `capell:upgrade`. |
@@ -55,6 +56,7 @@ This release removes options, screens and roles that overlapped, so people have 
 
 ### Install options
 
+<!-- prettier-ignore -->
 | Removed option | Use instead |
 | --- | --- |
 | `--email`, `--name`, `--password`, `--user`, `--allow-demo-credentials` | `--admin-email`. A new account gets a generated password and the install ends with a one-time sign-in link. Later, `php artisan capell:user <email>` prints a sign-in link. |
@@ -74,6 +76,7 @@ This release removes options, screens and roles that overlapped, so people have 
 
 The migration runs as part of `capell:upgrade`. Custom roles are not touched, and rolling back and migrating again moves nobody twice.
 
+<!-- prettier-ignore -->
 | Before | After |
 | --- | --- |
 | Standalone: the role named by `capell.roles.admin` (default `admin`) | Administrator. If both exist they are merged, and the role keeps what it held. |
@@ -381,6 +384,10 @@ php artisan capell:upgrade --force --no-clear-cache
 ```
 
 The dashboard Capell info widget also links to the Upgrades page so the upgrade path is visible immediately after signing in.
+
+## An Author role that can only change page addresses
+
+An earlier upgrade could create the Author role with nothing but the permissions for page addresses, so Authors could not open pages or media. A site without an Author role now gets the full one. The upgrade never changes an Author role that is already there, because it cannot tell whether someone chose those permissions. When yours holds only page addresses, the upgrade output says so. If you did not set it up that way, open **Roles**, edit **Author** and choose **Reset permissions**.
 
 ## Package permissions for Authors and Editors
 

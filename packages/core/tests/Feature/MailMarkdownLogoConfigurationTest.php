@@ -7,6 +7,10 @@ use Capell\Core\Actions\ConfigureMailMarkdownLogoAction;
 use Capell\Core\Database\Factories\MediaFactory;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\Site;
+use Illuminate\Mail\Markdown;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 beforeEach(function (): void {
     config(['mail.markdown.logo' => null]);
@@ -91,4 +95,28 @@ it('preserves explicitly configured markdown component paths after Capell compon
         dirname(__DIR__, 2) . '/resources/views/mail',
         '/app/mail/components',
     ]);
+});
+
+it('keeps the mail layout an application made its own', function (): void {
+    $views = sys_get_temp_dir() . '/capell-host-mail-' . Str::random(8);
+    File::ensureDirectoryExists($views . '/html');
+    File::put($views . '/html/layout.blade.php', '<html><body><p>Our own layout</p>{!! $header ?? "" !!}{!! $slot !!}</body></html>');
+    config(['mail.markdown.paths' => [$views]]);
+    ConfigureMailMarkdownComponentsAction::run();
+    app()->forgetInstance(Markdown::class);
+
+    try {
+        expect((string) new MailMessage()->line('Your order is on its way.')->render())->toContain('Our own layout')->toContain('Your order is on its way.');
+    } finally {
+        File::deleteDirectory($views);
+        app()->forgetInstance(Markdown::class);
+    }
+});
+
+it('names the site once and readably in the description of the logo', function (): void {
+    config(['app.name' => "Tom & Jerry's <b>", 'mail.markdown.logo' => 'https://cdn.example.test/logo.png']);
+
+    $html = html_entity_decode((string) new MailMessage()->line('Hello')->render(), ENT_QUOTES);
+
+    expect($html)->toContain('alt="Tom & Jerry\'s <b> Logo"');
 });

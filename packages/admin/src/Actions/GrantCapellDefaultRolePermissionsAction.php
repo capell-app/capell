@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions;
 
+use Capell\Admin\Actions\Users\SeedRolePresetRolesAction;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
@@ -48,6 +49,12 @@ class GrantCapellDefaultRolePermissionsAction
             pages: [PageEnum::DashboardTools],
             guardName: $guard,
         );
+
+        // A default role the site never had is created holding its whole default list. This comes first:
+        // the grants below would otherwise create it with only the few permissions an upgrade adds.
+        if ($mode === PermissionSyncMode::Upgrade) {
+            SeedRolePresetRolesAction::run(syncExisting: false);
+        }
 
         foreach ($this->rolePermissionMap($mode, $guard) as $roleKey => $permissionNames) {
             $role = Role::findOrCreate($this->roleName($roleKey), $guard);
@@ -118,7 +125,9 @@ class GrantCapellDefaultRolePermissionsAction
             $pageUrlPermissions = $existingPageUrlPermissions;
         }
 
-        foreach (['author', 'editor'] as $writer) {
+        // Every release that shipped Author gave it the page addresses, so an Author role without them was
+        // changed by the site and an upgrade leaves it alone. Early releases shipped Editor without them.
+        foreach ($mode === PermissionSyncMode::Upgrade ? ['editor'] : ['author', 'editor'] as $writer) {
             $rolePermissionMap[$writer] = [...$rolePermissionMap[$writer], ...$pageUrlPermissions];
         }
 

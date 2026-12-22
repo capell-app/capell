@@ -136,13 +136,13 @@ columns, filters, and actions.
 
 User hook values:
 
-| Hook                                     | Position                           |
-| ---------------------------------------- | ---------------------------------- |
-| `BeforeIdentity` / `AfterIdentity`       | Around identity fields.            |
-| `BeforeCredentials` / `AfterCredentials` | Around credential fields.          |
-| `BeforeRoles` / `AfterRoles`             | Around role and permission fields. |
-| `BeforeProfile` / `AfterProfile`         | Around profile fields.             |
-| `Footer`                                 | End of the form.                   |
+| Hook                                     | Position                              |
+| ---------------------------------------- | ------------------------------------- |
+| `BeforeIdentity` / `AfterIdentity`       | Around identity fields.               |
+| `BeforeCredentials` / `AfterCredentials` | Around credential fields.             |
+| `BeforeRoles` / `AfterRoles`             | In **Account settings**, below roles. |
+| `BeforeProfile` / `AfterProfile`         | Around profile fields.                |
+| `Footer`                                 | End of the form.                      |
 
 ## Other Admin Extenders
 

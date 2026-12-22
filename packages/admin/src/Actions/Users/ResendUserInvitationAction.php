@@ -7,6 +7,7 @@ namespace Capell\Admin\Actions\Users;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Notifications\UserInvitationNotification;
+use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -61,12 +62,14 @@ final class ResendUserInvitationAction
         $token = InvitationPasswordBroker::broker()->createToken($user);
         $email = (string) $user->getAttribute('email');
 
+        $acceptUrl = AcceptInvitation::acceptUrl($token, $email);
+
         $user->notify(new UserInvitationNotification(
-            acceptUrl: AcceptInvitation::acceptUrl($token, $email),
+            acceptUrl: $acceptUrl,
             inviterName: (string) $actor->getAttribute('name'),
-            siteName: (string) config('app.name'),
+            siteName: AccountEmail::siteName($user, $acceptUrl),
             preset: $this->presetFor($user),
-        ));
+        )->locale(AccountEmail::locale($user)));
     }
 
     /**

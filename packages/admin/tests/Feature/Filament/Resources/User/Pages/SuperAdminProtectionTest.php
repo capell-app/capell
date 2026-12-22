@@ -6,6 +6,7 @@ use Capell\Admin\Exceptions\ProtectedAccountException;
 use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
+use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Support\SiteScopedUserFactory;
 use Capell\Core\Models\Site;
@@ -79,29 +80,42 @@ it('still bulk deletes a super admin while another one remains', function (): vo
     assertModelMissing($otherSuperAdmin);
 });
 
-it('refuses to untick Super admin on the last super admin', function (): void {
+it('refuses to untick Super admin on your own account, even when it is not the last one', function (bool $another): void {
     test()->actingAsAdmin();
     $self = test()->authenticatedUser();
 
+    if ($another) {
+        test()->createUserWithRole('super_admin');
+    }
+
     Livewire::test(EditUser::class, ['record' => $self->getKey()])
+        ->assertFormFieldDisabled('roles')
         ->fillForm(['name' => $self->name, 'email' => $self->email, 'roles' => []])
         ->call('save')
         ->assertHasFormErrors(['roles']);
 
     expect(expectPresent($self->fresh())->hasRole('super_admin'))->toBeTrue();
-});
+})->with(['the last super admin' => [false], 'one of two super admins' => [true]]);
 
-it('lets a super admin hand the role over once someone else holds it', function (): void {
+it('lets another super admin take the role over once someone else holds it', function (): void {
     test()->actingAsAdmin();
-    $self = test()->authenticatedUser();
-    test()->createUserWithRole('super_admin');
+    $leaving = test()->createUserWithRole('super_admin');
 
-    Livewire::test(EditUser::class, ['record' => $self->getKey()])
-        ->fillForm(['name' => $self->name, 'email' => $self->email, 'roles' => []])
+    Livewire::test(EditUser::class, ['record' => $leaving->getKey()])
+        ->fillForm(['name' => $leaving->name, 'email' => $leaving->email, 'roles' => []])
         ->call('save')
         ->assertHasNoFormErrors();
 
-    expect(expectPresent($self->fresh())->hasRole('super_admin'))->toBeFalse();
+    expect(expectPresent($leaving->fresh())->hasRole('super_admin'))->toBeFalse();
+});
+
+it('refuses to take Super admin off the last person who holds it', function (): void {
+    test()->actingAsAdmin();
+    $only = test()->authenticatedUser();
+    $role = (int) Role::findByName('super_admin', 'web')->getKey();
+
+    expect(SuperAdminProtection::roleChangeRefusal($only, []))->toBe(__('capell-admin::users_list.protection.last_super_admin_role'))
+        ->and(SuperAdminProtection::roleChangeRefusal($only, [$role]))->toBeNull();
 });
 
 it('stops any signed-in delete of the last super admin at the model', function (): void {
