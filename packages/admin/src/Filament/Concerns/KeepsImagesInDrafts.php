@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Concerns;
 
-use AmidEsfahani\FilamentTinyEditor\TinyEditor;
 use Capell\Admin\Filament\Components\Forms\Editor\Concerns\PublishesDraftImages;
+use Capell\Admin\Filament\Components\Forms\Editor\RichEditor;
+use Capell\Admin\Filament\Components\Forms\Editor\TinyEditor;
 use Capell\Admin\Support\Editor\EditorImages;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
-use Filament\Forms\Components\RichEditor;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Arr;
 use Livewire\Attributes\Locked;
@@ -97,7 +97,10 @@ trait KeepsImagesInDrafts
         }
     }
 
-    /** An upload is only kept if the editor it was added to accepts its type and size. */
+    /**
+     * An upload is only kept if the editor it was added to accepts its type and size, and
+     * can publish the copy. Another editor would leave the copy's own address in the text.
+     */
     private function checkedUpload(string $statePath, string $key): ?TemporaryUploadedFile
     {
         $editor = $this->getSchema('form')?->getComponentByStatePath($statePath, withHidden: true, withAbsoluteStatePath: true);

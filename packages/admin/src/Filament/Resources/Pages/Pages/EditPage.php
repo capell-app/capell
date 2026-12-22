@@ -179,6 +179,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private const string AUTOSAVE_PAGE_VERSION_KEY = '_capell_page_version';
 
     /**
+     * Stored with an autosave of a record that records no versions, such as an article
+     * or event: when that record was last saved, as it was when the form was loaded.
+     */
+    private const string AUTOSAVE_RECORD_SAVED_AT_KEY = '_capell_record_saved_at';
+
+    /**
      * Stored with an autosave that has images added to its text: the draft's copy of
      * each, by upload key. The browser's own recovery still names them by that key.
      */
@@ -217,6 +223,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** The page's latest recorded version when this form was loaded from it, stored with each autosave. */
     #[Locked]
     public ?int $pageVersionOpen = null;
+
+    /** When the record was last saved, as it was when this form was loaded from it. */
+    #[Locked]
+    public ?int $recordSavedAtOpen = null;
 
     protected bool $wasSavedInThisRequest = false;
 
@@ -258,7 +268,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         parent::mount($record);
 
         $this->acquirePageLock();
-        $this->pageVersionOpen = $this->pageVersion();
+        $this->rememberSavedState();
         $this->runInRecordContext(fn () => $this->restoreOwnAutosave());
     }
 
@@ -1575,11 +1585,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $payload[self::AUTOSAVE_IMAGES_KEY] = $this->draftImages;
         }
 
+        $base = [self::AUTOSAVE_PAGE_VERSION_KEY => $this->pageVersionOpen];
+
+        if ($this->pageVersionOpen === 0) {
+            $base[self::AUTOSAVE_RECORD_SAVED_AT_KEY] = $this->recordSavedAtOpen;
+        }
+
         $result = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
             page: $this->record,
             user: $this->currentUser(),
             locale: app()->getLocale(),
-            payload: [...$payload, self::AUTOSAVE_PAGE_VERSION_KEY => $this->pageVersionOpen],
+            payload: [...$payload, ...$base],
             context: $this->scratchDraftContext,
             expectedRevision: $this->scratchDraftRevision,
         ));
@@ -2380,9 +2396,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Whether a version of the page was recorded after the form this autosave came
-     * from was loaded. An autosave without a stored version falls back to when it
-     * was written.
+     * Whether the record was saved after the form this autosave came from was loaded.
+     * An autosave that did not store what it started from falls back to when it was written.
      */
     private function autosaveIsOlderThanPage(EditorScratchDraft $draft): bool
     {
@@ -2395,10 +2410,23 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $savedAt = $this->recordSavedAt();
+        $savedAtOpen = is_array($draft->payload) ? ($draft->payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY] ?? null) : null;
+
+        // An editor left open can autosave after someone else's save, so when it was written says nothing.
+        if (is_int($savedAtOpen)) {
+            return $savedAtOpen !== $savedAt?->getTimestamp();
+        }
 
         // Drafts keep their time in UTC, whatever the site's own time zone is.
         return $savedAt instanceof DateTimeInterface
             && $savedAt > CarbonImmutable::parse((string) $draft->getRawOriginal('saved_at'), 'UTC');
+    }
+
+    /** What an autosave written from now on starts from. */
+    private function rememberSavedState(): void
+    {
+        $this->pageVersionOpen = $this->pageVersion();
+        $this->recordSavedAtOpen = $this->recordSavedAt()?->getTimestamp();
     }
 
     /** When the record or its text was last saved: a change to the text alone leaves the record's own time as it was. */
@@ -2421,7 +2449,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function withoutAutosaveMeta(array $payload): array
     {
-        unset($payload[self::AUTOSAVE_PAGE_VERSION_KEY], $payload[self::AUTOSAVE_IMAGES_KEY]);
+        unset(
+            $payload[self::AUTOSAVE_PAGE_VERSION_KEY],
+            $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY],
+            $payload[self::AUTOSAVE_IMAGES_KEY],
+        );
 
         return $payload;
     }
@@ -2447,7 +2479,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function catchUpAutosaveToPage(): void
     {
-        $this->pageVersionOpen = $this->pageVersion();
+        $this->rememberSavedState();
 
         if (! $this->autosaveIsStale && $this->ownAutosave() instanceof EditorScratchDraft) {
             $this->saveScratchDraft();
@@ -2497,7 +2529,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return false;
         }
 
-        $this->pageVersionOpen = $this->pageVersion();
+        $this->rememberSavedState();
         $this->saveScratchDraft();
 
         return true;
@@ -2511,7 +2543,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         $this->autosaveIsStale = false;
-        $this->pageVersionOpen = $this->pageVersion();
+        $this->rememberSavedState();
         $this->discardEditorScratchDraft();
     }
 

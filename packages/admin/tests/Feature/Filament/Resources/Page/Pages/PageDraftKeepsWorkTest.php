@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageSubclass;
+use Capell\Admin\Tests\Feature\Filament\Resources\Page\Pages\Fixtures\EditPageWithPluginEditor;
 use Capell\Core\Actions\EditorScratchDrafts\PruneEditorScratchDraftsAction;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
@@ -126,6 +127,24 @@ it('asks about an older draft of a record that records no versions when its text
     DB::table($translation->getTable())->where('id', $translation->getKey())->update(['updated_at' => now()]);
 
     Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+});
+
+it('asks about a draft typed after someone else saved the record it was opened on', function (): void {
+    // The editor was left open, so what is typed is newer than the save but starts from the older text.
+    [$page, $translation] = draftImagePage();
+    $leftOpen = Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()]);
+
+    $this->travel(5)->minutes();
+    $translation->update(['content' => '<p>Text a colleague saved</p>']);
+
+    $this->travel(5)->minutes();
+    $leftOpen->set('data.name', 'Typed later')->assertSet('pageVersionOpen', 0);
+
+    Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])
+        ->assertSet('autosaveIsStale', true)
+        ->assertNotSet('data.name', 'Typed later');
+
+    expect($translation->refresh()->content)->toContain('Text a colleague saved');
 });
 
 it('prints the autosave timer once in the page editor itself', function (): void {
@@ -299,6 +318,20 @@ it('takes no file from a recovery that names one outside the person’s own draf
         ])
         ->assertSet('draftImages', []);
 })->with(['private/report.jpg', EditorDraftImages::DIRECTORY . '/{user}/../../private/report.jpg']);
+
+it('keeps no copy for an editor that could not publish it', function (): void {
+    [$page] = draftImagePage();
+    $editor = Livewire::test(EditPageWithPluginEditor::class, ['record' => $page->getRouteKey()]);
+    $editor->set('data.meta.plugin_text', ['type' => 'doc', 'content' => [['type' => 'paragraph']]]);
+
+    $key = addImageToText($editor, 'data.meta.plugin_text');
+
+    $payload = EditorScratchDraft::query()->sole()->payload;
+
+    expect(imagesInDocument($payload)[0]['id'])->toBe($key)
+        ->and($payload)->not->toHaveKey('_capell_draft_images')
+        ->and(Storage::disk('public')->allFiles(EditorDraftImages::DIRECTORY))->toBe([]);
+});
 
 it('does not keep an upload its editor would refuse', function (): void {
     [$page, $translation] = draftImagePage();
