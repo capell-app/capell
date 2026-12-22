@@ -230,6 +230,25 @@ contains 'later steps are marked skipped' "$scratch/masked.md" '| Never reached 
 contains 'a normal run ends by proving a broken step is caught' "$scratch/steps-default.out" 'step_proof_broken_step'
 contains 'a normal run ends by proving a destructive migration is caught' "$scratch/steps-default.out" 'step_proof_destructive_migration'
 
+# A new site starts without the theme's sample pages, so the check adds them itself. Without them
+# it would have too few public pages to show that an upgrade broke one.
+mkdir -p "$scratch/sample-app/routes" "$scratch/sample-app/storage/app"
+(
+    # shellcheck source=/dev/null
+    source "$script"
+    parse_args --core-path "$root" --workdir "$scratch/sample-work"
+    prepare_workdir
+    APP_DIR="$scratch/sample-app"
+    artisan() {
+        printf '%s\n' "$*" >>"$scratch/sample-calls"
+        [[ "$*" != *--help* ]] || echo '--admin-email'
+    }
+    step_install_demo_site
+) >"$scratch/sample.out" 2>&1
+check 'the demo site step passes' 0 $?
+contains 'the demo site is given the sample pages an upgrade could break' "$scratch/sample-calls" 'capell:theme-foundation-demo --no-interaction --site=Upgrade Path Check'
+contains 'the demo site has the name its sample pages are added to' "$scratch/sample-calls" '--site-name=Upgrade Path Check'
+
 # A site made from the published skeleton still requires the installer, which this Core retired.
 # The upgrade must remove it as the upgrade guide says, or Composer cannot install this Core.
 mkdir -p "$scratch/retired-core/packages/core" "$scratch/retired-app/storage/logs" "$scratch/retired-bin"
