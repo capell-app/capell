@@ -14,6 +14,7 @@ use Capell\Admin\Filament\Resources\Activities\Pages\ListActivities;
 use Capell\Admin\Filament\Resources\Activities\Tables\ActivitiesTable;
 use Capell\Admin\Filament\Resources\SiteScopedResource;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
+use Capell\Core\Models\Contracts\Blueprintable;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -110,7 +111,7 @@ final class ActivityResource extends SiteScopedResource implements DeclaresListK
                         $relation->morphWith([
                             Translation::class => [
                                 'language',
-                                'translatable.blueprint',
+                                'translatable' => self::withBlueprintWhereItHasOne(...),
                             ],
                         ]);
                     }
@@ -169,5 +170,28 @@ final class ActivityResource extends SiteScopedResource implements DeclaresListK
         return [
             'index' => ListActivities::route('/'),
         ];
+    }
+
+    /**
+     * Many kinds of record can be translated, and only some of them (pages, sites, articles) have a blueprint.
+     * Asking for it on the others, such as a media file or a language, is an error.
+     *
+     * @template TRelation of Relation<Model, Model, mixed>
+     *
+     * @param  TRelation  $relation
+     * @return TRelation
+     */
+    private static function withBlueprintWhereItHasOne(Relation $relation): Relation
+    {
+        if ($relation instanceof MorphTo) {
+            $kindsWithBlueprint = array_filter(
+                Relation::morphMap(),
+                static fn (string $model): bool => is_subclass_of($model, Blueprintable::class),
+            );
+
+            $relation->morphWith(array_fill_keys($kindsWithBlueprint, ['blueprint']));
+        }
+
+        return $relation;
     }
 }
