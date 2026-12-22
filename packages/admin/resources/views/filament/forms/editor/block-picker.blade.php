@@ -15,7 +15,7 @@
 
 {{--
     Capell's searchable, categorised block picker. Replaces Filament's plain
-    dropdown list of block labels (CAP-0300) while keeping the same
+    dropdown list of block labels while keeping the same
     `wire:click` add-block action, dropdown chrome, and closing behaviour.
 
     Search and category filtering are Alpine-only (no round trip): every item

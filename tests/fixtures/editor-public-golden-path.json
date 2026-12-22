@@ -1,12 +1,12 @@
 {
     "admin": {
-        "name": "CAP-0266 CI Editor",
-        "email": "cap-0266-editor@example.test",
-        "password": "Capell-CAP-0266-only"
+        "name": "Golden Path CI Editor",
+        "email": "golden-path-editor@example.test",
+        "password": "Capell-golden-path-only"
     },
     "page": {
-        "draftTitle": "CAP-0266 Golden Path v1",
-        "republishedTitle": "CAP-0266 Golden Path v2",
-        "slug": "cap-0266-golden-path-v1"
+        "draftTitle": "Golden Path v1",
+        "republishedTitle": "Golden Path v2",
+        "slug": "golden-path-v1"
     }
 }

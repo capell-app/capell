@@ -11,7 +11,7 @@ it('pins the dependency-gated next-major decision without changing the 1.x line'
     $composer = json_decode(File::get($root . '/packages/core/composer.json'), true, flags: JSON_THROW_ON_ERROR);
 
     expect($decision['status'])->toBe('preparation-only')
-        ->and($decision['gate'])->toContain('CAP-0270')
+        ->and($decision['gate'])->toContain('Adoption proof')
         ->and($baseline['status'])->toBe('draft')
         ->and($composer['require']['filament/support'] ?? null)->toBe('^5.12.1');
 });

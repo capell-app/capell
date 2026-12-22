@@ -15,7 +15,7 @@ const artifactDir =
     process.env.CAPELL_GOLDEN_PATH_ARTIFACT_DIR ??
     path.resolve('test-results/editor-public-golden-path')
 
-test.describe('CAP-0266 editor to anonymous golden path', () => {
+test.describe('editor to anonymous golden path', () => {
     let diagnostics
 
     test.afterEach(async ({ browser }, testInfo) => {

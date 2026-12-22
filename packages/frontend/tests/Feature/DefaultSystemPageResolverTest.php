@@ -41,7 +41,7 @@ it('does not auto create a missing 404 page when disabled by config', function (
 });
 
 it('always serves Capell error and maintenance pages, with no setting to turn them off', function (string $type): void {
-    // custom_error_page_enabled and custom_maintenance_page_enabled were deleted (CAP-5148);
+    // custom_error_page_enabled and custom_maintenance_page_enabled were deleted;
     // a stale stored false must not switch the pages off.
     expect(property_exists(FrontendSettings::class, 'custom_error_page_enabled'))->toBeFalse()
         ->and(property_exists(FrontendSettings::class, 'custom_maintenance_page_enabled'))->toBeFalse();
