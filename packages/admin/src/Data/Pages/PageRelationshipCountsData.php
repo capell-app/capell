@@ -6,8 +6,9 @@ namespace Capell\Admin\Data\Pages;
 
 use Capell\Admin\Data\RecordRelationshipCountData;
 use Capell\Admin\Filament\Resources\PageUrls\PageUrlResource;
-use Capell\Core\Models\Page;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Illuminate\Database\Eloquent\Model;
 use Spatie\LaravelData\Data;
 
 final class PageRelationshipCountsData extends Data
@@ -18,12 +19,19 @@ final class PageRelationshipCountsData extends Data
         public readonly ?string $pageUrlsUrl = null,
     ) {}
 
-    public static function fromPage(Page $page): self
+    /**
+     * Blog articles and events are pages without being a Page model, and have no child pages.
+     *
+     * @param  Model&Pageable<covariant Model>  $page
+     */
+    public static function fromPage(Model&Pageable $page): self
     {
         $attributes = $page->getAttributes();
-        $childrenCount = is_numeric($attributes['children_count'] ?? null)
-            ? (int) $attributes['children_count']
-            : SiteAccess::current()->scope($page->children()->getQuery())->count();
+        $childrenCount = match (true) {
+            ! $page::hasPageHierarchy() => 0,
+            is_numeric($attributes['children_count'] ?? null) => (int) $attributes['children_count'],
+            default => SiteAccess::current()->scope($page->children()->getQuery())->count(),
+        };
         $urlCount = is_numeric($attributes['page_urls_count'] ?? null)
             ? (int) $attributes['page_urls_count']
             : ($page->relationLoaded('pageUrls') ? $page->pageUrls->count() : $page->pageUrls()->count());

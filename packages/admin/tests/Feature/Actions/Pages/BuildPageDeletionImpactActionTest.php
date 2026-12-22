@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
+use Capell\Admin\Tests\Unit\Support\Pages\Fixtures\NonPageablePageForResolverTest;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Models\ContentGraphEdge;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 uses(CreatesAdminUser::class);
 
@@ -78,4 +81,37 @@ it('does not claim links or a URL filter when nothing is affected', function ():
     expect($impact->knownReferenceCount)->toBe(0)
         ->and($impact->affectedLabel)->toBeNull()
         ->and($impact->referencesUrl)->toBeNull();
+});
+
+it('describes deleting a page type that is not a Page model, such as a blog article', function (): void {
+    $morphMap = Relation::morphMap();
+    Relation::morphMap(['custom-page-type' => NonPageablePageForResolverTest::class]);
+    $this->beforeApplicationDestroyed(static function () use ($morphMap): void {
+        Relation::morphMap($morphMap, false);
+    });
+
+    $this->actingAsAdmin();
+    $page = Page::factory()->createOne();
+    // Even if a Page happens to share its number as a parent, this page type has no child pages.
+    Page::factory()->createOne(['parent_id' => $page->getKey(), 'site_id' => $page->site_id]);
+
+    $article = NonPageablePageForResolverTest::query()->whereKey($page->getKey())->firstOrFail();
+    $article->setRelation('pageUrls', new Collection);
+
+    ContentGraphEdge::query()->create([
+        'source_type' => $page->getMorphClass(),
+        'source_id' => $page->getKey(),
+        'target_type' => $article->getMorphClass(),
+        'target_id' => $article->getKey(),
+        'kind' => ContentGraphEdgeKind::LinksToPage->value,
+        'strength' => 'strong',
+        'source_package' => 'capell/core',
+        'site_id' => $page->site_id,
+    ]);
+
+    $impact = BuildPageDeletionImpactAction::run($article);
+
+    expect($impact->knownReferenceCount)->toBe(1)
+        ->and($impact->affectedLabel)->toContain('1 page or menu links here')->not->toContain('child page')
+        ->and(resolve(BuildPageDeletionImpactAction::class)->handleMany([$article])->knownReferenceCount)->toBe(1);
 });
