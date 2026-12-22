@@ -36,7 +36,8 @@ final class BuildPublicPageResultsContentDataAction
             throw new InvalidArgumentException('Page results must provide an isEmpty method.');
         }
 
-        $renderItem = fn (object $item, mixed $loop): string => $this->renderItem($item, $loop, $componentItem, $withParent, $wireChildrenCount);
+        $hidden = is_iterable($results) ? ResolvePublicPageSummaryAction::make()->areTextsHidden($results) : [];
+        $renderItem = fn (object $item, mixed $loop): string => $this->renderItem($item, $loop, $hidden[$loop->index] ?? null, $componentItem, $withParent, $wireChildrenCount);
         $renderedItems = $empty ? '' : Blade::render(<<<'BLADE'
             @foreach ($results as $item)
                 {!! $renderItem($item, $loop) !!}
@@ -50,7 +51,7 @@ final class BuildPublicPageResultsContentDataAction
         return new PublicPageResultsContentData((int) $count, $empty, $renderedItems, $renderedNoResults, $renderedPagination);
     }
 
-    private function renderItem(object $item, mixed $loop, string $componentItem, bool $withParent, bool $wireChildrenCount): string
+    private function renderItem(object $item, mixed $loop, ?bool $hidden, string $componentItem, bool $withParent, bool $wireChildrenCount): string
     {
         $author = PublicPageRelations::loaded($item, 'creator');
         $image = PublicPageRelations::loaded($item, 'image');
@@ -63,7 +64,7 @@ final class BuildPublicPageResultsContentDataAction
         $before = $this->hooks->renderAll(RenderHookLocation::BeforeResult, $item);
         $count = $wireChildrenCount ? ($item->children_count ?? null) : null;
         $publishDate = method_exists($item, 'getPublishDate') ? $item->getPublishDate() : null;
-        $summary = $translation->summary ?? null;
+        $summary = ResolvePublicPageSummaryAction::run($item, $hidden);
         $title = $translation->title ?? null;
         $url = PublicPageRelations::loadedUrl($pageUrl);
         $renderedItem = Blade::render(<<<'BLADE'

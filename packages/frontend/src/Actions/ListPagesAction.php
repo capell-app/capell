@@ -12,6 +12,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Scopes\LanguagesOrderScope;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\PageListingRequestData;
 use Capell\Frontend\Data\PageListingSpec;
@@ -125,6 +126,7 @@ final class ListPagesAction
             withDate: $request->withDate,
             useCache: $useCache,
         );
+        $this->askWhetherTextIsHidden($pages);
 
         if ($useCache) {
             $this->trackModelOrCollection($pages);
@@ -168,6 +170,7 @@ final class ListPagesAction
             withDate: $withDate,
             useCache: $useCache,
         );
+        $this->askWhetherTextIsHidden($items);
 
         $paginator = new LengthAwarePaginator(
             items: $items,
@@ -278,6 +281,17 @@ final class ListPagesAction
         }
 
         $callable(...$arguments);
+    }
+
+    /**
+     * Asked while the list loads: a package may still query for its answer, which the
+     * cards need again once the page renders and no query may run.
+     *
+     * @param  Collection<int, PageModel>  $pages
+     */
+    private function askWhetherTextIsHidden(Collection $pages): void
+    {
+        resolve(PublicPageTextRegistry::class)->areHidden(array_values($pages->all()));
     }
 
     /**

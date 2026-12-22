@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Frontend\Support\Cache;
 
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
@@ -26,6 +27,9 @@ final class CacheInvalidationDependencyRegistry
         // A language's fallback chain decides which translation, system page and home
         // page every language renders, so a language change reaches all of them.
         Language::class => ['languages', 'page-*', 'site-*', 'system-page-*', 'homepage-*'],
+        // A page is cached with its layout, which says whether the page's text is hidden, and
+        // other pages are cached with it as their next or previous page.
+        Layout::class => ['page-*'],
         // Class-wide plans (invalidateForModel(Page::class), e.g. after a SiteSpec privacy
         // repair or a query-level change) retire every system page with the rest. A single
         // page save does not use these patterns: PageCacheInvalidator::planForPage forgets
