@@ -145,7 +145,7 @@ enum CacheEnum: string
      */
     public static function pageNext(string $pageType, int $pageId, int $siteId, int $languageId): string
     {
-        return sprintf('page-next-%s-%d-site-%d-lang-%d', $pageType, $pageId, $siteId, $languageId);
+        return sprintf('page-next-id-%s-%d-site-%d-lang-%d', $pageType, $pageId, $siteId, $languageId);
     }
 
     /**
@@ -277,7 +277,7 @@ enum CacheEnum: string
      */
     public static function pagePrevious(string $pageType, int $pageId, int $siteId, int $languageId): string
     {
-        return sprintf('page-previous-%s-%d-site-%d-lang-%d', $pageType, $pageId, $siteId, $languageId);
+        return sprintf('page-previous-id-%s-%d-site-%d-lang-%d', $pageType, $pageId, $siteId, $languageId);
     }
 
     public static function loadPage(string $type, int $pageId, int $siteId, int $languageId, string $prefix = 'page-relations'): string

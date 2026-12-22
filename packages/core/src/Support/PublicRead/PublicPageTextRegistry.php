@@ -31,6 +31,12 @@ final class PublicPageTextRegistry extends AbstractKeyedRegistry
         return $this;
     }
 
+    /** Whether nothing can hide a page's text. */
+    public function isEmpty(): bool
+    {
+        return $this->allItems() === [];
+    }
+
     /** @param  Pageable<Model>  $page */
     public function isHidden(Pageable $page): bool
     {

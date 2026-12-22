@@ -19,6 +19,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Cache\PublicReadRequestMemo;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Actions\ListPagesAction;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Capell\Frontend\Data\PageListingRequestData;
@@ -505,11 +506,8 @@ class PageLoader
             ? CacheEnum::pageNext($page->getMorphClass(), $page->getKey(), $site->id, $language->id)
             : CacheEnum::pagePrevious($page->getMorphClass(), $page->getKey(), $site->id, $language->id);
 
-        $fromCache = true;
-
-        $result = CapellCore::rememberCache($cacheKey, function () use ($page, $site, $language, $direction, $siblingMethod, &$fromCache): ?Pageable {
-            $fromCache = false;
-
+        // Only the neighbour's ID is kept, so its text, layout and URL are as fresh as anywhere else it is listed.
+        $siblingId = CapellCore::rememberCache($cacheKey, function () use ($page, $site, $language, $direction, $siblingMethod): ?int {
             $builder = $page->{$siblingMethod}();
 
             $siblingQuery = $builder
@@ -539,24 +537,22 @@ class PageLoader
 
             $siblingId = $siblingQuery->value('id');
 
-            if ($siblingId === null) {
-                return null;
-            }
-
-            $result = resolve(PageModelCache::class)->get($page::class, (int) $siblingId, $site, $language);
-
-            return $result instanceof Pageable ? $result : null;
+            return $siblingId === null ? null : (int) $siblingId;
         });
 
-        if ($result === null) {
+        if ($siblingId === null) {
+            return null;
+        }
+
+        $result = resolve(PageModelCache::class)->get($page::class, $siblingId, $site, $language);
+
+        if (! $result instanceof Pageable) {
             return null;
         }
 
         self::setPageRelations($result, $site, $language);
-
-        if ($fromCache) {
-            self::trackModelOrCollection($result);
-        }
+        // Asked while loading, when a package may still query: the link needs the answer once the page renders.
+        resolve(PublicPageTextRegistry::class)->isHidden($result);
 
         return $result;
     }
