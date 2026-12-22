@@ -193,7 +193,6 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
     {
         $errors = [];
         $sourcePackagesPath = $this->application->bootstrapPath('cache/packages.php');
-        $bootstrapProvidersPath = $this->application->bootstrapPath('providers.php');
         $expectedRoles = array_map(
             static fn (RuntimeRole $role): string => $role->value,
             RuntimeRole::deploymentRoles(),
@@ -210,11 +209,6 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
         if (is_file($sourcePackagesPath)
             && ($metadata['source_packages_sha256'] ?? null) !== hash_file('sha256', $sourcePackagesPath)) {
             $errors[] = 'The generated role manifests do not match bootstrap/cache/packages.php.';
-        }
-
-        if (is_file($bootstrapProvidersPath)
-            && ($metadata['bootstrap_providers_sha256'] ?? null) !== hash_file('sha256', $bootstrapProvidersPath)) {
-            $errors[] = 'The generated role manifests do not match bootstrap/providers.php.';
         }
 
         return $errors;

@@ -49,6 +49,10 @@ final class BuildRuntimeRoleProviderManifestsAction
 
         $sourcePackages = $this->requireArray($sourcePackagesPath);
         $bootstrapProvidersPath = $this->application->bootstrapPath('providers.php');
+        // Hashed before it is read: an edit made meanwhile leaves a mismatch, never a stale copy that looks current.
+        $bootstrapProvidersHash = is_file($bootstrapProvidersPath)
+            ? hash_file('sha256', $bootstrapProvidersPath)
+            : null;
         $bootstrapProviders = $this->providerList($bootstrapProvidersPath);
         $configuredProviders = $this->configuredProviders($bootstrapProviders);
 
@@ -72,9 +76,7 @@ final class BuildRuntimeRoleProviderManifestsAction
         $this->writePhpArray($this->paths->metadata(), [
             'schema_version' => 1,
             'source_packages_sha256' => hash_file('sha256', $sourcePackagesPath),
-            'bootstrap_providers_sha256' => is_file($bootstrapProvidersPath)
-                ? hash_file('sha256', $bootstrapProvidersPath)
-                : null,
+            'bootstrap_providers_sha256' => $bootstrapProvidersHash,
             'roles' => array_map(
                 static fn (RuntimeRole $role): string => $role->value,
                 RuntimeRole::deploymentRoles(),
@@ -162,14 +164,11 @@ final class BuildRuntimeRoleProviderManifestsAction
             }
         }
 
-        return array_values(array_filter(
-            array_unique([
-                ...$frameworkProviders,
-                ...$packageProviders,
-                ...$applicationProviders,
-            ]),
-            class_exists(...),
-        ));
+        return $this->policy->existingProviders(array_values(array_unique([
+            ...$frameworkProviders,
+            ...$packageProviders,
+            ...$applicationProviders,
+        ])));
     }
 
     /**

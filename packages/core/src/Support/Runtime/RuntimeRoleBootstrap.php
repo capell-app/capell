@@ -19,6 +19,7 @@ use Illuminate\Foundation\PackageManifest;
 use Illuminate\Support\Env;
 use ReflectionProperty;
 use Symfony\Component\Console\Input\ArgvInput;
+use Throwable;
 
 final class RuntimeRoleBootstrap
 {
@@ -205,15 +206,14 @@ final class RuntimeRoleBootstrap
             $configuredProviders = [];
         }
 
-        $generatedProviderManifest = $includeGeneratedProviders ? $paths->providers($role) : null;
-        $bootstrapProviderManifest = $application->bootstrapPath('providers.php');
-        $providers = is_string($generatedProviderManifest) && is_file($generatedProviderManifest)
-            ? self::providersFrom($generatedProviderManifest)
-            : self::providersFrom($bootstrapProviderManifest);
-
-        if (! $includeGeneratedProviders) {
-            $providers = [];
-        }
+        // Laravel ignores merged providers when the configuration came from its cache, which
+        // already holds the full list, so a config-cached site reads none of these files.
+        $providers = $includeGeneratedProviders && ! self::configurationLoadedFromCache($application)
+            ? $policy->existingProviders($policy->filterProviders(
+                self::applicationProviders($paths, $role, $application->bootstrapPath('providers.php')),
+                $role,
+            ))
+            : [];
 
         RegisterProviders::flushState();
         $providersToMerge = array_values(array_unique($policy->filterProviders(
@@ -238,18 +238,54 @@ final class RuntimeRoleBootstrap
             : [];
     }
 
-    /** @return list<string> */
-    private static function providersFrom(string $path): array
+    /**
+     * The application's own provider list, unfiltered. The generated copy is used only while its
+     * recorded hash matches bootstrap/providers.php, so an edit takes effect on the next boot.
+     *
+     * @return list<string>
+     */
+    private static function applicationProviders(RuntimeRoleCachePaths $paths, RuntimeRole $role, string $sourcePath): array
     {
-        if (! is_file($path)) {
+        if (! is_file($sourcePath)) {
             return [];
         }
 
-        $providers = require $path;
+        $recordedHash = self::generatedArray($paths->metadata())['bootstrap_providers_sha256'] ?? null;
+        $providers = is_string($recordedHash) && $recordedHash === hash_file('sha256', $sourcePath)
+            ? self::generatedArray($paths->providers($role))
+            : null;
+        $providers ??= require $sourcePath;
 
         return is_array($providers)
             ? array_values(array_filter($providers, is_string(...)))
             : [];
+    }
+
+    /**
+     * Read a generated file, treating a missing or half-written one as absent.
+     *
+     * @return array<mixed>|null
+     */
+    private static function generatedArray(string $path): ?array
+    {
+        if (! is_file($path)) {
+            return null;
+        }
+
+        try {
+            $value = require $path;
+        } catch (Throwable) {
+            return null;
+        }
+
+        return is_array($value) ? $value : null;
+    }
+
+    /** The same condition Laravel's RegisterProviders uses to skip merged providers. */
+    private static function configurationLoadedFromCache(Application $application): bool
+    {
+        return $application->bound('config_loaded_from_cache')
+            && $application->make('config_loaded_from_cache') !== false;
     }
 
     /**

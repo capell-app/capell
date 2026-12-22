@@ -10,6 +10,7 @@ use Capell\Tests\Fixtures\RuntimeRole\Filament\AuthoringRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\FrontendPreviewRuntimeRoleProvider;
 use Capell\Tests\Fixtures\RuntimeRole\RuntimeRoleOrderingProvider;
 use Carbon\CarbonImmutable;
+use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Application;
@@ -75,6 +76,58 @@ if ($useStaleGeneratedManifests) {
             ],
         ], true) . ';',
     );
+}
+
+if (is_string($fixtureState) && str_starts_with($fixtureState, 'app-list-')) {
+    // The generated copy records one app provider list; bootstrap/providers.php then changes, or
+    // names a class whose file is gone while an optimised Composer classmap still points at it.
+    $missingProvider = 'App\\Providers\\MissingRuntimeRoleProvider';
+    [$generatedList, $currentList] = match ($fixtureState) {
+        'app-list-provider-added' => [[FrontendPreviewRuntimeRoleProvider::class], [FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class]],
+        'app-list-authoring-provider-added' => [[FrontendPreviewRuntimeRoleProvider::class], [FrontendPreviewRuntimeRoleProvider::class, AuthoringRuntimeRoleProvider::class]],
+        'app-list-provider-deleted' => [[...$providers, $missingProvider], $providers],
+        'app-list-class-missing' => [[...$providers, $missingProvider], [...$providers, $missingProvider]],
+        'app-list-config-cached', 'app-list-no-manifest', 'app-list-half-written-manifest', 'app-list-half-written-list' => [[FrontendPreviewRuntimeRoleProvider::class], $providers],
+        default => throw new InvalidArgumentException(sprintf('Unknown app provider list state [%s].', $fixtureState)),
+    };
+    foreach (ClassLoader::getRegisteredLoaders() as $loader) {
+        $loader->addClassMap([$missingProvider => $basePath . '/app/Providers/MissingRuntimeRoleProvider.php']);
+    }
+
+    $export = static fn (array $value): string => '<?php return ' . var_export($value, true) . ';';
+    $runtimePath = $basePath . '/bootstrap/cache/capell-runtime';
+    $files->ensureDirectoryExists($runtimePath . '/' . $role);
+    $files->put($runtimePath . '/' . $role . '/providers.php', $export($generatedList));
+    $files->put($runtimePath . '/' . $role . '/services.php', $export([
+        'providers' => $generatedList,
+        'eager' => $generatedList,
+        'deferred' => [],
+        'when' => [],
+    ]));
+    $files->put($runtimePath . '/manifest.php', $export([
+        'schema_version' => 1,
+        'bootstrap_providers_sha256' => hash('sha256', $export($generatedList)),
+    ]));
+    $files->put($basePath . '/bootstrap/providers.php', $export($currentList));
+
+    if ($fixtureState === 'app-list-config-cached') {
+        // The cached configuration already holds the full list; reading the source file fails the boot.
+        $files->put($runtimePath . '/' . $role . '/config.php', $export(['app' => [
+            'aliases' => [],
+            'debug' => false,
+            'env' => 'testing',
+            'providers' => $currentList,
+            'timezone' => 'UTC',
+        ]]));
+        $files->put($basePath . '/bootstrap/providers.php', "<?php throw new RuntimeException('The provider list was read.');");
+    } elseif ($fixtureState === 'app-list-no-manifest') {
+        $files->delete($runtimePath . '/manifest.php');
+    } elseif ($fixtureState === 'app-list-half-written-manifest') {
+        $files->put($runtimePath . '/manifest.php', "<?php return ['bootstrap_providers_sha256' => '");
+    } elseif ($fixtureState === 'app-list-half-written-list') {
+        $files->put($runtimePath . '/manifest.php', $export(['bootstrap_providers_sha256' => hash('sha256', $export($currentList))]));
+        $files->put($runtimePath . '/' . $role . '/providers.php', '<?php return [');
+    }
 }
 
 if ($useRemovedDevPackage) {
