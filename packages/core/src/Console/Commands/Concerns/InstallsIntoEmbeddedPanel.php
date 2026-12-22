@@ -111,6 +111,9 @@ trait InstallsIntoEmbeddedPanel
             return CommandAlias::FAILURE;
         }
 
+        // This process booted without the plugin line, so it cannot find the panel from it as later ones do.
+        config(['capell-admin.panel.id' => $panelId]);
+
         $this->line((string) __('capell-core::install.embedded.intro', [
             'panel' => $panelId,
             'path' => str_replace(base_path() . DIRECTORY_SEPARATOR, '', $providerPath),

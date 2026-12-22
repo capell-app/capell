@@ -60,15 +60,17 @@ final class UserModelPatch implements ReviewableFilePatch
 {
     use PlansFilePatch;
 
-    private const string USER_MODEL_PATH = 'app/Models/User.php';
-
-    private const string CLASS_NAME = 'User';
+    public const string LOGGING_TRAIT = LogsActivity::class;
 
     // Named by string because Core must not import the admin package or Filament Shield.
     // The install command applies this patch only when the admin package is selected.
-    private const array ADMIN_TRAITS = [
-        'Capell\\Admin\\Models\\Concerns\\HasImpersonation',
-        'BezhanSalleh\\FilamentShield\\Traits\\HasPanelShield',
+    public const string IMPERSONATION_TRAIT = 'Capell\\Admin\\Models\\Concerns\\HasImpersonation';
+
+    public const string PANEL_ACCESS_TRAIT = 'BezhanSalleh\\FilamentShield\\Traits\\HasPanelShield';
+
+    public const array ADMIN_TRAITS = [
+        self::IMPERSONATION_TRAIT,
+        self::PANEL_ACCESS_TRAIT,
         HasRoles::class,
         // Site-scoped permission helpers (isGlobalAdmin(), etc.). Without this the
         // patched User 500s on admin requests that resolve global-admin status.
@@ -76,7 +78,25 @@ final class UserModelPatch implements ReviewableFilePatch
     ];
 
     // Named by string to keep Core's Filament imports inside its compatibility boundary.
-    private const string FILAMENT_USER_INTERFACE = 'Filament\\Models\\Contracts\\FilamentUser';
+    public const string FILAMENT_USER_INTERFACE = 'Filament\\Models\\Contracts\\FilamentUser';
+
+    private const string USER_MODEL_PATH = 'app/Models/User.php';
+
+    private const string CLASS_NAME = 'User';
+
+    /** The activity log method the User model needs, naming its classes in full unless imports are given. */
+    public static function activitylogOptionsMethod(?string $options = null, ?string $compat = null): string
+    {
+        $options ??= '\\' . LogOptions::class;
+        $compat ??= '\\' . ActivityLogCompat::class;
+
+        return <<<PHP
+public function getActivitylogOptions(): {$options}
+{
+    return {$compat}::options('user', ['email_verified_at', 'password', 'remember_token', 'updated_at', 'created_at']);
+}
+PHP;
+    }
 
     #[Override]
     public function id(): string
@@ -403,12 +423,7 @@ final class UserModelPatch implements ReviewableFilePatch
         // Create the method using raw PHP code parsing
         $optionsName = $this->referenceName($editor, LogOptions::class)->toCodeString();
         $compatName = $this->referenceName($editor, ActivityLogCompat::class)->toCodeString();
-        $methodCode = <<<PHP
-public function getActivitylogOptions(): {$optionsName}
-{
-    return {$compatName}::options('user', ['email_verified_at', 'password', 'remember_token', 'updated_at', 'created_at']);
-}
-PHP;
+        $methodCode = self::activitylogOptionsMethod($optionsName, $compatName);
 
         // Wrap in a temporary class so visibility modifiers parse correctly
         $parser = (new ParserFactory)->createForNewestSupportedVersion();

@@ -44,10 +44,27 @@ final class RootRouteEditor
 
             $first = $tokens[0];
             $last = $tokens[array_key_last($tokens)];
-            $content = substr_replace($content, '', $first->pos, $last->pos + strlen($last->text) - $first->pos);
+            $content = substr_replace($content, $this->namedRedirect($tokens), $first->pos, $last->pos + strlen($last->text) - $first->pos);
         }
 
         return $content;
+    }
+
+    /**
+     * Laravel's starter kits link to the welcome route by its name, so a named one leaves that name behind,
+     * pointing at the home page.
+     *
+     * @param  non-empty-list<PhpToken>  $tokens
+     */
+    private function namedRedirect(array $tokens): string
+    {
+        // The stock pattern allows one name, `home`, and one place for it: the end of the statement.
+        $named = array_any($tokens, static fn (PhpToken $token): bool => $token->id === T_STRING && strtolower($token->text) === 'name');
+
+        // Token text is normalised, so the facade is copied as the file writes it.
+        $facade = rtrim(substr($this->content, $tokens[0]->pos, $tokens[1]->pos - $tokens[0]->pos));
+
+        return $named ? $facade . "::redirect('/home', '/')->name('home');" : '';
     }
 
     /** @return list<non-empty-list<PhpToken>> */

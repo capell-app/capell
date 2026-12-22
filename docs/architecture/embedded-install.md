@@ -67,7 +67,7 @@ Resource permission names such as `Update:Page` follow Filament Shield's naming,
 
 ### The boundary test
 
-`packages/core/tests/Arch/UserAccessBoundaryTest.php` fails on a call to any of 27 role or permission methods (the eight in the command below plus `checkPermissionTo`, `getRoleNames`, `getAllPermissions`, `getAssignedSiteIds`, `syncRoles` and others) anywhere under `packages/*/src`, except in `TraitUserAccess`, `HasSitePermissions` and `HasImpersonation`. Calls on `$role` and `$package` are ignored, because those receivers are Spatie's `Role` model and Capell's package data, not a user.
+`packages/core/tests/Arch/UserAccessBoundaryTest.php` fails on a call to any of 27 role or permission methods (the eight in the command below plus `checkPermissionTo`, `getRoleNames`, `getAllPermissions`, `getAssignedSiteIds`, `syncRoles` and others) anywhere under `packages/*/src`, except in `TraitUserAccess` and `HasSitePermissions`. Calls on `$role` and `$package` are ignored, because those receivers are Spatie's `Role` model and Capell's package data, not a user.
 
 The test catches method calls only. It does not catch direct queries against Spatie's tables or the `roles` relation on the User model, which some Capell code still uses (gap 7 below).
 
@@ -99,7 +99,7 @@ The command returned 41 lines in 26 files. "Not a user" means the receiver is pa
 | `core/src/Models/Concerns/HasSitePermissions.php:38` | `$this->assignRole($role)` | Inside the trait itself. Allowed by the boundary test |
 | `core/src/Models/Concerns/HasSitePermissions.php:46` | `$this->assignRole(Role::findOrCreate(...))` | Inside the trait itself. Allowed |
 | `core/src/Models/Concerns/HasSitePermissions.php:97` | `$this->getRolesForSite($site)` | Inside the trait itself. Allowed |
-| `admin/src/Models/Concerns/HasImpersonation.php:44` | `$this->isGlobalAdmin()` | Inside the trait itself. Allowed. Impersonation is not offered in embedded mode |
+| `admin/src/Models/Concerns/HasImpersonation.php` | `$this->isGlobalAdmin()` | `TraitUserAccess`, from `ImpersonationRules`. Impersonation is not offered in embedded mode, and the host's own is not changed |
 | `admin/src/Actions/Notifications/ResolveDefaultPackageOperationRecipientsAction.php:62` | `$user->isGlobalAdmin()` | `UserAccess::isGlobalAdministrator()` |
 | `admin/src/Actions/Notifications/ResolveDefaultPackageOperationRecipientsAction.php:65` | `$user->hasRole($role)` | Folded into the same call |
 | `admin/src/Support/Workspace/AdminWorkspaceRegistry.php:112` | `$actor->isGlobalAdmin()` | `UserAccess::isGlobalAdministrator()` |
@@ -138,7 +138,6 @@ The command returns 14 lines. Each is allowed:
 | File and line | Why it stays |
 | --- | --- |
 | `core/src/Models/Concerns/HasSitePermissions.php:38`, `:46`, `:97` | The trait's own methods |
-| `admin/src/Models/Concerns/HasImpersonation.php:44` | The trait's own method |
 | `core/src/Support/Permissions/TraitUserAccess.php:37`, `:46`, `:56`, `:129`, `:145` | The standalone implementation of `UserAccess` |
 | `core/src/Support/Install/PackageWorkflowPlanner.php:262`, `ThemePackageCandidates.php:207`, `Support/Packages/PackageRoleResolver.php:48` | Package data, not a user |
 | `admin/src/Actions/GrantCapellDefaultRolePermissionsAction.php:35`, `GrantDeclaredPermissionRolesAction.php:84` | Spatie `Role` model; standalone only |
@@ -239,11 +238,12 @@ The rest of the option's contract:
 - Refuses unless `--admin-email` names an existing account, and refuses `--force`, `--demo`, `--theme`, `--site-type` and `--packages`. It installs Core and Admin only; themes and extensions are added from Admin afterwards. The theme prompt is not offered.
 - Refuses when the provider already adds `CapellAdminPlugin` without `->embedded()`, or when `panel()` is not a single `return $panel->...` chain, and asks for the line to be added by hand. It also refuses when the database already holds a standalone install.
 - Writes `CAPELL_PANEL_MODE=embedded` to `.env` before it touches the provider (`CapellAdminPlugin::make()->embedded()` refuses to boot without it). Without a `.env`, the environment must already set it.
-- Adds the plugin line and its import with `EmbeddedPanelPluginPatch`, the only install patch that runs in embedded mode. `UserModelPatch`, `AdminPanelThemePatch`, the runtime role patch and the welcome route are not run.
+- Adds the plugin line and its import with `EmbeddedPanelPluginPatch`, the only install patch that runs in embedded mode. `UserModelPatch`, `AdminPanelThemePatch`, the runtime role patch and the welcome route are not run. The doctor accepts the host's own `bootstrap/app.php` for the combined role.
 - Skips the panel scaffold, `filament:upgrade`, the permission sync, Shield, the Tailwind sources, the resource rebuild, the sitemap, developer tooling and every frontend after-install step.
 - Gives the named account the Administrator role on every site in `capell_role_assignments`.
 - A second run prints "already installed" and changes nothing.
 - `--plan` prints a plain list: the provider, `.env`, migrations, the storage link, every table Capell creates, the host tables it adds to (`users` columns, the `media` index and `deleted_at`, the activity log column, the sessions and notifications tables when missing), what it leaves alone, and the account. It does not check PHP, Laravel or Filament versions.
+- A run that stopped after its migrations can be run again: tables Capell's recorded embedded migration created are not a clash. A host table with one of those names, with no such record, is still refused.
 - A failed run's resume and `--plan` hints name `--panel`, not `--packages`, so following them never starts a standalone install.
 
 Known limits of the first version: `capell:uninstall --panel=<id>` is not built; the fixture runs on SQLite under Testbench, not MySQL; `capell:admin-install` still runs `filament:assets`, which writes Filament's assets into `public/`; `storage:link` and the sessions and notifications migrations run when missing; the host builds Capell's frontend stylesheet itself (`capell:frontend-after-install --apply`), and the doctor reports that instead of a missing stylesheet; the command refuses while the configuration is cached, because the install's child processes would read the cached standalone mode.

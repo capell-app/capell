@@ -50,7 +50,7 @@ final class AdminRouteProvenance
      */
     public static function entrypoint(Closure $routes, bool $guests = false): void
     {
-        self::panel(AdminPanelEntrypoint::PANEL, static function () use ($routes): void {
+        self::panel(AdminPanelEntrypoint::panel(), static function () use ($routes): void {
             $attributes = ['prefix' => AdminPanelEntrypoint::path()];
 
             if (($domain = AdminPanelEntrypoint::domain()) !== null) {

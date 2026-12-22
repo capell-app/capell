@@ -80,6 +80,7 @@ use Capell\Admin\Enums\TransferDownloadEnum;
 use Capell\Admin\Events\ServingAdmin;
 use Capell\Admin\Exceptions\PanelTopologyRefreshRequiredException;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Actions\Users\ImpersonateAction;
 use Capell\Admin\Filament\Components\Forms\CapellSelect;
 use Capell\Admin\Filament\Components\Forms\FileUpload as AdminFileUpload;
 use Capell\Admin\Filament\Components\Forms\SpatieMediaLibraryFileUpload as AdminSpatieMediaLibraryFileUpload;
@@ -244,6 +245,7 @@ use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
 use Capell\Admin\Support\Extensions\ExtensionsPageActionRegistry;
 use Capell\Admin\Support\Extensions\InRequestExtensionRemovalCoordinator;
 use Capell\Admin\Support\Icons\FlagIconRenderer;
+use Capell\Admin\Support\Impersonation\GuardedImpersonateManager;
 use Capell\Admin\Support\Impersonation\ImpersonationCeiling;
 use Capell\Admin\Support\ImportEntryRegistry;
 use Capell\Admin\Support\Install\AdminInstallState;
@@ -312,6 +314,7 @@ use Capell\Core\Contracts\Makers\MakerRegistryInterface;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Redirects\RedirectUrlRecorder;
 use Capell\Core\Enums\BlueprintSubjectEnum;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Events\InstalledRuntimeRefreshed;
 use Capell\Core\Events\InstallUserCreated;
@@ -412,6 +415,8 @@ use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\Permission\PermissionRegistrar;
+use STS\FilamentImpersonate\Actions\Impersonate;
+use STS\FilamentImpersonate\ImpersonateManager;
 use Throwable;
 
 class AdminServiceProvider extends AbstractPackageServiceProvider
@@ -466,7 +471,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             ->hasConfigFile(['capell-admin'])
             ->hasTranslations()
             ->hasMigrations(CapellAdmin::getMigrations())
-            ->hasRoute('web');
+            ->hasRoutes(['web', 'agent']);
 
         $this->optimizes(
             optimize: CacheConfiguratorsCommand::class,
@@ -533,6 +538,15 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             }
         });
 
+        // Every impersonation button asks Capell's rule and the application's, and so does the switch of session
+        // behind it. A manager of the application's own is left in place.
+        $this->app->bind(Impersonate::class, static fn (Application $app, array $parameters): Impersonate => InstallMode::isEmbedded()
+            ? new Impersonate(...$parameters)
+            : new ImpersonateAction(...$parameters));
+        $this->app->extend(ImpersonateManager::class, static fn (ImpersonateManager $manager): ImpersonateManager => $manager::class === ImpersonateManager::class
+            ? new GuardedImpersonateManager
+            : $manager);
+
         $this->registerAdminEventSystem();
         $this->registerShortCircuitingPersistentMiddleware();
 
@@ -552,7 +566,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(AgentAdminPropertyValuePresenter::class);
         $this->app->singleton(AgentAdminToolRegistry::class);
         $this->app->singleton(AgentAdminToolInvocationService::class);
-        $this->loadRoutesFrom(__DIR__ . '/../../routes/agent.php');
 
         $this->app->singleton(StaticSiteGenerationDispatcher::class, UnavailableStaticSiteGenerationDispatcher::class);
 

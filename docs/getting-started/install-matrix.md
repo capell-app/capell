@@ -36,13 +36,13 @@ The install asks nothing. It ends with the site link and a one-time sign-in link
 
 ## Existing Laravel applications
 
-An existing application requires an ownership review before installation:
+Capell installs into an existing Laravel 13 application. Upgrade an older application to Laravel 13 first. Review who owns what before installation:
 
 1. Back up the database and media, confirm that the backup can be read and record the restore command. Capell page history is not a substitute for that backup.
 2. Identify routes that must remain ahead of Capell's public routes, especially `/`.
 3. Identify the existing user model, authentication, Filament panels, roles, and policies.
 4. Decide whether Capell Frontend should own public page delivery or whether the app will integrate Core/Admin only.
-5. Run the install plan, which prints the changes without making them.
+5. Run the install plan, which prints the changes without making them. It says whether your own home page is kept, and which lines your User model needs if Capell cannot add them itself.
 
 Confirm that the application boots and reaches its database. Both commands must finish without an error:
 
@@ -57,6 +57,10 @@ Then add Capell and read the plan:
 composer require capell-app/capell
 php artisan capell:install --plan
 ```
+
+The install edits only a User model close to Laravel's own. When yours has a trait, interface or method of its own, the plan prints the class line and the lines to paste, and `capell:install` stops before it changes anything until they are there. If the plan tells you to run `composer require capell-app/admin -W`, do that before pasting.
+
+Laravel's welcome page is replaced by Capell's home page. When its route is named `home`, as Laravel's own sign-in pages expect, a redirect at `/home` keeps the name, so `route('home')` still works there. A `/` route you wrote yourself stays as it is and is served instead of Capell's home page.
 
 Then run `php artisan capell:install`. The site type you choose sets the packages; to name them yourself, pass `--packages`. Pass an existing account's email address with `--admin-email` when that person should become the global administrator and default author:
 

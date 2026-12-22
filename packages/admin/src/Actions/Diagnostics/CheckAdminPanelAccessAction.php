@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Diagnostics;
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
 use Filament\Facades\Filament;
@@ -28,7 +29,7 @@ final class CheckAdminPanelAccessAction
         $guard = (string) config('auth.defaults.guard', 'web');
         $roleModel = config('permission.models.role');
         $roleName = (string) config('filament-shield.super_admin.name', config('capell.roles.super_admin', 'super_admin'));
-        $panelId = (string) config('capell-admin.panel.id', 'admin');
+        $panelId = AdminPanelEntrypoint::panel();
         $baseEvidence = [
             'user_model' => is_string($userModel) ? $userModel : null,
             'role_model' => is_string($roleModel) ? $roleModel : null,

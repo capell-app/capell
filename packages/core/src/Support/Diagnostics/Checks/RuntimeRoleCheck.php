@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Diagnostics\Checks;
 
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Support\Runtime\ApplicationProviderList;
 use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
@@ -61,6 +62,12 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
                 sprintf('CAPELL_RUNTIME_ROLE [%s] is invalid; Capell fell back to the combined role.', $selection->configuredValue),
                 'Set CAPELL_RUNTIME_ROLE to combined, public, or authoring, then restart every PHP and Octane process.',
             );
+        }
+
+        // An embedded install leaves the host's bootstrap/app.php alone, so Laravel's own package manifest and cache
+        // paths are the right ones there and the generated role manifests go unused.
+        if ($role === RuntimeRole::Combined && InstallMode::isEmbedded() && ! RuntimeRoleBootstrap::isConfigured($this->application)) {
+            return $this->passed($evidence, 'Capell runs inside this application and uses its own provider list.');
         }
 
         $missingPaths = array_values(array_filter($requiredPaths, static fn (string $path): bool => ! is_file($path)));

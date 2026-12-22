@@ -110,7 +110,7 @@ final class ServeTransferDownloadAction
         $runtime = resolve(InstalledPanelRuntime::class);
         $guards = [];
         foreach (array_keys(Filament::getPanels()) as $id) {
-            $panel = $runtime->capellPanel($id);
+            $panel = $runtime->capellPanel((string) $id);
             if ($panel instanceof Panel) {
                 $guards[$panel->getAuthGuard()] = true;
             }
@@ -125,7 +125,7 @@ final class ServeTransferDownloadAction
      */
     private function signIn(): Response
     {
-        $panel = resolve(InstalledPanelRuntime::class)->capellPanel(AdminPanelEntrypoint::PANEL);
+        $panel = resolve(InstalledPanelRuntime::class)->capellPanel(AdminPanelEntrypoint::panel());
         abort_unless($panel instanceof Panel && $panel->hasLogin(), 403, __('capell-admin::message.transfer_sign_in_required'));
 
         return redirect()->guest((string) $panel->getLoginUrl());

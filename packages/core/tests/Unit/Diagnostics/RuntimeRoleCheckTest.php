@@ -50,6 +50,24 @@ it('keeps an unprepared combined role backward compatible', function (): void {
     $fixture['files']->deleteDirectory($fixture['path']);
 });
 
+it('accepts the bootstrap file of an application Capell is embedded in, but only for the combined role', function (string $role, string $mode, bool $passes): void {
+    config()->set('capell.install.mode', $mode);
+    $fixture = runtimeRoleDoctorFixture($role);
+    $paths = new RuntimeRoleCachePaths(app());
+    foreach ([$paths->packages(RuntimeRole::from($role)), $paths->services(RuntimeRole::from($role)), $paths->metadata()] as $path) {
+        $fixture['files']->ensureDirectoryExists(dirname($path));
+        $fixture['files']->put($path, '<?php return [];');
+    }
+
+    expect($fixture['check']->check()->passed)->toBe($passes);
+
+    $fixture['files']->deleteDirectory($fixture['path']);
+})->with([
+    'embedded' => ['combined', 'embedded', true],
+    'embedded with a split role' => ['public', 'embedded', false],
+    'full install' => ['combined', 'standalone', false],
+]);
+
 it(
     'checks prepared runtime role provider graphs and loaded providers',
     /**
