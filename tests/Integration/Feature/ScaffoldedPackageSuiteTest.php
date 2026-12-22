@@ -21,12 +21,13 @@ function useCapellCheckouts(string $directory, string $packagesRoot): void
     $composer = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
     $composer['minimum-stability'] = 'dev';
 
-    foreach ([dirname(__DIR__, 3) => ['core', 'admin', 'frontend', 'marketplace'], $packagesRoot => ['layout-builder', 'block-library', 'navigation', 'theme-foundation']] as $root => $names) {
-        foreach ($names as $name) {
+    foreach ([dirname(__DIR__, 3), $packagesRoot] as $root) {
+        foreach (File::glob($root . '/packages/*/composer.json') as $manifest) {
+            $name = json_decode(File::get($manifest), true, flags: JSON_THROW_ON_ERROR)['name'];
             $composer['repositories'][] = [
                 'type' => 'path',
-                'url' => $root . '/packages/' . $name,
-                'options' => ['symlink' => false, 'versions' => ['capell-app/' . $name => '1.x-dev']],
+                'url' => dirname((string) $manifest),
+                'options' => ['symlink' => false, 'versions' => [$name => '1.x-dev']],
             ];
         }
     }

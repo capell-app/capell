@@ -56,7 +56,7 @@ add_capell_repositories() {
             "{\"type\":\"path\",\"url\":\"${repository_root}/packages/${core_package}\",\"options\":{\"symlink\":false,\"versions\":{\"capell-app/${core_package}\":\"1.x-dev\"}}}"
     done
 
-    for packages_package in layout-builder block-library navigation theme-foundation; do
+    for packages_package in layout-builder navigation theme-foundation; do
         composer config "repositories.capell-${packages_package}" --json \
             "{\"type\":\"path\",\"url\":\"${packages_root}/packages/${packages_package}\",\"options\":{\"symlink\":false,\"versions\":{\"capell-app/${packages_package}\":\"1.x-dev\"}}}"
     done
