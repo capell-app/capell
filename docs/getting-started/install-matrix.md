@@ -60,7 +60,7 @@ php artisan capell:install --plan
 
 The install edits only a User model close to Laravel's own. When yours has a trait, interface or method of its own, the plan prints the class line and the lines to paste, and `capell:install` stops before it changes anything until they are there. If the plan tells you to run `composer require capell-app/admin -W`, do that before pasting.
 
-Laravel's welcome page is replaced by Capell's home page. When its route is named `home`, as in the Livewire starter kit, a redirect at `/home` keeps the name, so `route('home')` still works in your sign-in pages. A `/` route you wrote yourself stays as it is and is served instead of Capell's home page.
+Laravel's welcome page is replaced by Capell's home page. When its route is named `home`, as Laravel's own sign-in pages expect, a redirect at `/home` keeps the name, so `route('home')` still works there. A `/` route you wrote yourself stays as it is and is served instead of Capell's home page.
 
 Then run `php artisan capell:install`. The site type you choose sets the packages; to name them yourself, pass `--packages`. Pass an existing account's email address with `--admin-email` when that person should become the global administrator and default author:
 
