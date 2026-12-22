@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Page health** in a page's **More** menu opens again and lists the styles and scripts the page loads. A page you took off the site shows one grey **Unpublished** badge in the page list, not **Blocked** and **Expired**.
 - Typing or pasting a page's title straight after its name no longer leaves both in the title. Leaving the name fills an empty title with the same words; clicking into the title now selects them, so what you write replaces them. The same goes for the other forms that copy a name into a title.
 - After you restore an earlier version of a page, the editor says so. The message was sent just before the editor reloaded, so it disappeared before anyone could read it.
 - A theme's own views now show on public pages. A view at the same path as one in the parent theme replaces it; before, the theme was live but its views were never read. `capell:make:theme` ships one view that does this, the footer, instead of two that nothing used. Views your application overrides still come first, whether it adds them with `View::prependNamespace('capell', …)`, `View::addNamespace('capell', …)` or `resources/views/vendor/capell`. **Check before you upgrade:** view files that were ignored can start to show. These are views in a theme package at its parent's paths, in `resources/themes/<theme key>`, and in `resources/views/vendor/capell` where the theme has the same view. [Theme and application views](docs/operations/upgrading.md#theme-and-application-views) shows how to find them.
