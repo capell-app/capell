@@ -60,7 +60,7 @@ it('asks the shared rule before a system page layout prints the text', function 
         ->and($shell->pageContent)->toBe($hidden ? '' : '<p>Public body</p>');
 })->with(['hidden' => true, 'shown' => false]);
 
-it('asks before a page renders, when a package may still query', function (string $path): void {
+it('asks before a page renders, when a package may still query', function (string $path, int $status): void {
     config(['capell-frontend.html_cache' => false, 'capell-frontend.write_html_cache' => false]);
     Cache::flush();
     $site = Site::factory()->withTranslations(siteDomainData: [
@@ -70,8 +70,9 @@ it('asks before a page renders, when a package may still query', function (strin
     $rule = hiddenPageBodyRule(false);
     resolve(PublicPageTextRegistry::class)->register($rule);
 
-    $this->get($path, ['HTTP_HOST' => 'localhost']);
+    // A full address: a relative one takes the port of the test application's own address, and a redirect renders nothing.
+    $this->get('http://localhost' . $path)->assertStatus($status);
 
     expect($rule->askedWhileRendering)->toContain(true)
         ->and($rule->askedWhileRendering[0])->toBeFalse();
-})->with(['a page' => '/', 'an error page' => '/a-missing-page']);
+})->with(['a page' => ['/', 200], 'an error page' => ['/a-missing-page', 404]]);
