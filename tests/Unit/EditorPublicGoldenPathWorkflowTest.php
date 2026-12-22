@@ -8,13 +8,19 @@ use Dotenv\Dotenv;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
 
-it('schedules the editor journey only on tags or explicit requests and retains bounded failure evidence', function (): void {
+it('runs the editor journey on tags, nightly on main and on request, and retains bounded failure evidence', function (): void {
     /** @var array<string, mixed> $workflow */
     $workflow = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/editor-public-golden-path.yml');
-    expect(array_keys($workflow['on']))->toEqualCanonicalizing(['push', 'workflow_dispatch'])
-        ->and($workflow['on']['push'])->toBe(['tags' => ['*']]);
+    expect(array_keys($workflow['on']))->toEqualCanonicalizing(['push', 'schedule', 'workflow_dispatch'])
+        ->and($workflow['on']['push'])->toBe(['tags' => ['*']])
+        ->and($workflow['on']['schedule'])->toHaveCount(1)
+        // Every night, not on chosen days.
+        ->and($workflow['on']['schedule'][0]['cron'])->toMatch('/^\d+ \d+ \* \* \*$/');
     $job = $workflow['jobs']['editor-public-golden-path'];
+    // A condition could skip the nightly run, and a skipped run reads as a green one.
+    expect($job)->not->toHaveKey('if');
     expect($job['defaults']['run']['working-directory'])->toBe('repositories/capell');
+
     $checkouts = array_values(array_filter($job['steps'], static fn (array $step): bool => str_starts_with($step['uses'] ?? '', 'actions/checkout@')));
     expect($checkouts)->toHaveCount(3);
     foreach ($checkouts as $checkout) {

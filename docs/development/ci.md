@@ -111,8 +111,9 @@ A new leaf in any `packages/*/config/*.php` must be documented in `docs/developm
 ## Hosted workflow triggers
 
 Test All and PHP Quality run on pull requests to `main`, without duplicate
-post-merge runs. CodeQL runs weekly or by manual dispatch. Coverage runs on tags
-or by manual dispatch. Core Screenshots runs by manual dispatch; screenshots
+post-merge runs. CodeQL runs weekly or by manual dispatch. Coverage and Editor to
+public golden path run on tags, every night on `main` and by manual dispatch: a
+pull request runs neither, so read their newest `main` runs before a release. Core Screenshots runs by manual dispatch; screenshots
 also run during release deployment. Existing release and dispatch entry points
 remain available. The Test All engineering-metrics job is still push-only and
 has no automatic trigger after the main push trigger is removed.
@@ -217,6 +218,13 @@ before the affected Pest path; an already-warm vendor or cache directory can
 hide a clean-install failure. Keep the configured parallel worker count when
 checking an isolation problem, but do not rerun the whole package matrix just
 to rediscover one shard failure.
+
+Coverage sets `CAPELL_TESTBENCH_RUNTIME_ROLE=true` and optimises the Testbench
+skeleton first; pull request runs do neither. To reproduce a failure that only
+Coverage shows, set that variable. Test cases must hand Testbench an application
+that has not booted (`RuntimeRoleSingleBootTest`), and a test that starts an
+Artisan process must not pass on the worker's `APP_*_CACHE` paths, or that
+process overwrites the worker's cache.
 
 Two small Testbench details are easy to miss. A route-isolation fixture that
 replaces a Laravel `RouteCollection` must leave both the router and

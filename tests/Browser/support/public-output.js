@@ -132,6 +132,13 @@ async function expectSafePublicHtml(page, forbiddenValues, options = {}) {
     expect(inspectPublicHtml(html, forbiddenValues, options)).toEqual([])
 }
 
+// Wait for every file and font the page asked for: leaving it earlier cancels a
+// download, which the journey then reports as a failed request.
+async function expectFullyLoaded(page) {
+    await page.waitForLoadState('load')
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+}
+
 async function expectPublicPage({
     page,
     response,
@@ -156,6 +163,7 @@ async function expectPublicPage({
     }
 
     await expectSafePublicHtml(page, forbiddenValues)
+    await expectFullyLoaded(page)
 }
 
 async function expectDraftIsPrivate({
@@ -168,10 +176,12 @@ async function expectDraftIsPrivate({
     expect(response.status(), 'draft public status').toBe(404)
     await expect(page.getByText(title, { exact: true })).toHaveCount(0)
     await expectSafePublicHtml(page, forbiddenValues)
+    await expectFullyLoaded(page)
 }
 
 module.exports = {
     expectDraftIsPrivate,
+    expectFullyLoaded,
     expectPublicPage,
     expectSafePublicHtml,
     inspectPublicHtml,

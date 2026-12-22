@@ -282,6 +282,66 @@ test('ignores an allowed Livewire POST cancellation only after its successful re
     assert.equal(diagnostics.failures.length, 0)
 })
 
+test('forgives checks cut off by an editor reload only when that reload succeeded', () => {
+    const failuresAfter = ({
+        reloadStatus = 200,
+        reloadPath = '/admin/pages/2/edit',
+        errorText = 'net::ERR_ABORTED',
+        pathname = '/admin/api/pages/2/content-lock/heartbeat',
+        begins = 'before',
+    } = {}) => {
+        const diagnostics = new JourneyDiagnostics({
+            artifactDir: 'unused',
+            secretValues: [],
+        })
+        const page = new EventEmitter()
+        const mainFrame = {}
+        page.url = () => 'https://example.test/admin/pages/2/edit'
+        page.mainFrame = () => mainFrame
+        diagnostics.registerPage(page, 'admin')
+        diagnostics.allowEditorReloadOnce({ page })
+
+        const request = {
+            method: () => 'POST',
+            failure: () => ({ errorText }),
+            url: () => `https://example.test${pathname}`,
+            isNavigationRequest: () => false,
+        }
+        const reload = () =>
+            page.emit('response', {
+                status: () => reloadStatus,
+                url: () => `https://example.test${reloadPath}`,
+                request: () => ({
+                    method: () => 'GET',
+                    frame: () => mainFrame,
+                    isNavigationRequest: () => true,
+                }),
+            })
+
+        if (begins === 'after') reload()
+        page.emit('request', request)
+        page.emit('requestfailed', request)
+        if (begins === 'before') reload()
+
+        try {
+            diagnostics.assertHealthy('reload')
+        } catch {
+            // Counted below.
+        }
+
+        return diagnostics.failures.filter(({ type }) => type === 'network')
+            .length
+    }
+
+    assert.equal(failuresAfter(), 0)
+    assert.equal(failuresAfter({ pathname: '/livewire-59e7f451/update' }), 0)
+    assert.equal(failuresAfter({ reloadStatus: 500 }), 1)
+    assert.equal(failuresAfter({ reloadPath: '/admin/login' }), 1)
+    assert.equal(failuresAfter({ begins: 'after' }), 1)
+    assert.equal(failuresAfter({ errorText: 'net::ERR_CONNECTION_REFUSED' }), 1)
+    assert.equal(failuresAfter({ pathname: '/admin/api/pages/2/other' }), 1)
+})
+
 test('ignores the current admin page Livewire POST cancelled by successful create-page navigation', () => {
     const diagnostics = new JourneyDiagnostics({
         artifactDir: '/tmp/not-used',

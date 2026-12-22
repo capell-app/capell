@@ -6,6 +6,7 @@ const fixture = require('../fixtures/editor-public-golden-path.json')
 const { JourneyDiagnostics } = require('./support/failure-evidence')
 const {
     expectDraftIsPrivate,
+    expectFullyLoaded,
     expectPublicPage,
     expectSafePublicHtml,
 } = require('./support/public-output')
@@ -36,7 +37,12 @@ test.describe('editor to anonymous golden path', () => {
         const pageFixture = fixture.page
         const publicPath = `/${pageFixture.slug}`
         const publicUrl = new URL(publicPath, baseUrl).toString()
-        const forbiddenValues = [admin.name, admin.email, admin.password]
+        const forbiddenValues = [
+            admin.name,
+            admin.email,
+            admin.password,
+            pageFixture.internalName,
+        ]
 
         diagnostics = new JourneyDiagnostics({
             artifactDir,
@@ -87,19 +93,29 @@ test.describe('editor to anonymous golden path', () => {
                 waitUntil: 'domcontentloaded',
             })
             const nameInput = adminPage.locator('input[id="form.name"]').first()
-            // The form keeps a recovery copy a moment after typing stops. Let that
-            // finish, or the redirect after saving cuts its request off.
-            const recoverySaved = adminPage.waitForResponse((response) =>
-                /^\/livewire-[a-z0-9-]+\/update$/i.test(
-                    new URL(response.url()).pathname,
-                ),
+            // The form keeps a recovery copy a moment after the last change, and leaving
+            // a changed field counts as one. Let the copy with the title finish before
+            // saving, or the redirect cuts it off.
+            const recoverySaved = adminPage.waitForResponse(
+                (response) =>
+                    /^\/livewire-[a-z0-9-]+\/update$/i.test(
+                        new URL(response.url()).pathname,
+                    ) &&
+                    (response.request().postData() ?? '').includes(
+                        pageFixture.draftTitle,
+                    ),
             )
-            await nameInput.fill(pageFixture.draftTitle)
-            // Leaving the name copies it into the empty title.
-            await nameInput.blur()
-            await expect(
-                adminPage.getByLabel('Page title', { exact: true }).first(),
-            ).toHaveValue(pageFixture.draftTitle)
+            const titleInput = adminPage
+                .getByLabel('Page title', { exact: true })
+                .first()
+            await nameInput.fill(pageFixture.internalName)
+            // Leaving the name copies it into the empty title. Click and paste as a
+            // person does: their own title must replace the copy, not follow it.
+            await titleInput.click()
+            await adminPage.keyboard.insertText(pageFixture.draftTitle)
+            await titleInput.blur()
+            await expect(titleInput).toHaveValue(pageFixture.draftTitle)
+            await expect(nameInput).toHaveValue(pageFixture.internalName)
             expect((await recoverySaved).ok()).toBe(true)
             diagnostics.allowLivewireRedirectOnce({
                 page: adminPage,
@@ -182,6 +198,7 @@ test.describe('editor to anonymous golden path', () => {
             expect(previewHeaders['cache-control']).toContain('private')
             expect(previewHeaders['cache-control']).toContain('no-store')
             expect(previewHeaders['x-robots-tag']).toBe('noindex, nofollow')
+            await expectFullyLoaded(previewPage)
             diagnostics.assertHealthy('draft preview checkpoint')
             await previewPage.close()
         })
@@ -289,10 +306,16 @@ test.describe('editor to anonymous golden path', () => {
 
         await diagnostics.step('restore original revision', async () => {
             await adminPage.bringToFront()
+            // Restoring reloads the editor, whatever checks it has in flight.
+            diagnostics.allowEditorReloadOnce({ page: adminPage })
             // Version history opens from the link in the publish panel.
             await adminPage.locator('[data-version-history-link]').click()
-            await expect(adminPage.locator('.fi-modal .fi-ta')).toBeVisible()
-            const rollbackActions = adminPage.getByRole('button', {
+            // The same window lists the page's activity below its versions.
+            const versions = adminPage
+                .getByRole('dialog', { name: 'History' })
+                .getByRole('table', { name: 'Versions' })
+            await expect(versions).toBeVisible()
+            const rollbackActions = versions.getByRole('button', {
                 name: 'Restore',
                 exact: true,
             })
@@ -321,6 +344,9 @@ test.describe('editor to anonymous golden path', () => {
                     .getByText('The page was rolled back.', { exact: true })
                     .last(),
             ).toBeVisible()
+            await expect(
+                adminPage.getByLabel('Page title', { exact: true }).first(),
+            ).toHaveValue(pageFixture.draftTitle)
             diagnostics.assertHealthy('revision restore')
         })
 
@@ -351,7 +377,7 @@ test.describe('editor to anonymous golden path', () => {
             await adminPage.bringToFront()
             await adminPage.locator('.fi-user-menu-trigger').click()
             await adminPage
-                .getByRole('button', { name: 'Sign out', exact: true })
+                .getByRole('menuitem', { name: 'Sign out', exact: true })
                 .click()
             await adminPage.waitForURL(/\/admin\/login$/)
             diagnostics.assertHealthy('sign out')

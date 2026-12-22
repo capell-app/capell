@@ -163,6 +163,21 @@ it('dispatches coverage and mutation workers with the coverage configuration', f
     }
 })->with(['coverage', 'coverage-report', 'coverage:blade', 'test:mutate', 'test:mutate:ci']);
 
+it('runs on release tags, nightly on main and on request, and never skips a job', function (): void {
+    $workflow = coverageWorkflow();
+
+    expect(array_keys($workflow['on']))->toEqualCanonicalizing(['push', 'schedule', 'workflow_dispatch'])
+        ->and($workflow['on']['push'])->toBe(['tags' => ['*']])
+        ->and($workflow['on']['schedule'])->toHaveCount(1)
+        // Every night, not on chosen days.
+        ->and($workflow['on']['schedule'][0]['cron'])->toMatch('/^\d+ \d+ \* \* \*$/');
+
+    // A condition could skip the nightly run, and a skipped run reads as a green one.
+    foreach ($workflow['jobs'] as $job) {
+        expect($job)->not->toHaveKey('if');
+    }
+});
+
 it('dispatches one independent Clover report per release shard before merging and publication', function (): void {
     $workflow = coverageWorkflow();
     $environment = array_replace($workflow['env'], $workflow['jobs']['generate-coverage']['env']);
