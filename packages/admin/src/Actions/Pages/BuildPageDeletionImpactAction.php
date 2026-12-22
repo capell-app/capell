@@ -7,11 +7,12 @@ namespace Capell\Admin\Actions\Pages;
 use Capell\Admin\Data\Pages\PageRelationshipCountsData;
 use Capell\Admin\Data\RecordDeletionImpactData;
 use Capell\Admin\Data\RecordRelationshipCountData;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Models\ContentGraphEdge;
-use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use LogicException;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -21,7 +22,8 @@ final class BuildPageDeletionImpactAction
     use AsFake;
     use AsObject;
 
-    public function handle(Page $page): RecordDeletionImpactData
+    /** @param  Model&Pageable<covariant Model>  $page */
+    public function handle(Model&Pageable $page): RecordDeletionImpactData
     {
         $counts = PageRelationshipCountsData::fromPage($page);
         $urls = $this->relationship($counts, 'urls');
@@ -34,7 +36,7 @@ final class BuildPageDeletionImpactAction
         );
     }
 
-    /** @param iterable<Page> $pages */
+    /** @param iterable<Model&Pageable<covariant Model>> $pages */
     public function handleMany(iterable $pages): RecordDeletionImpactData
     {
         $children = 0;
@@ -74,11 +76,11 @@ final class BuildPageDeletionImpactAction
     /**
      * Distinct pages, menus and content that link to the selected pages, limited to sites the editor can use.
      *
-     * @param  list<Page>  $pages
+     * @param  list<Model&Pageable<covariant Model>>  $pages
      */
     private function incomingLinkCount(array $pages): int
     {
-        $ids = array_values(array_unique(array_map(static fn (Page $page): int => (int) $page->getKey(), $pages)));
+        $ids = array_values(array_unique(array_map(static fn (Model $page): int => (int) $page->getKey(), $pages)));
 
         if ($ids === []) {
             return 0;
@@ -86,7 +88,7 @@ final class BuildPageDeletionImpactAction
 
         $edges = SiteAccess::current()->scope(
             ContentGraphEdge::query()
-                ->where('target_type', $pages[0]->getMorphClass())
+                ->where('target_type', $pages[0]::class)
                 ->whereIn('target_id', $ids)
                 ->whereIn('kind', [
                     ContentGraphEdgeKind::LinksToPage->value,
@@ -96,7 +98,7 @@ final class BuildPageDeletionImpactAction
                 ])
                 // A page does not count as affected by itself or by another page in the same delete.
                 ->where(fn (Builder $query): Builder => $query
-                    ->where('source_type', '!=', $pages[0]->getMorphClass())
+                    ->where('source_type', '!=', $pages[0]::class)
                     ->orWhereNotIn('source_id', $ids)),
         )->get(['source_type', 'source_id']);
 
