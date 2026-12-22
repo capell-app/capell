@@ -6,8 +6,8 @@ namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Actions\Packages\FindUnmetPackageRequirementsAction;
 use Capell\Core\Contracts\UpgradeReporter;
-use Capell\Core\Data\PackageData;
 use Capell\Core\Data\VersionAudit;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Exceptions\ForeignTableException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Extensions\CapellExtensionApi;
@@ -18,7 +18,6 @@ use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migrator;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
-use ReflectionObject;
 use Throwable;
 
 final class ReportCapellUpgradeDryRunAction
@@ -45,13 +44,9 @@ final class ReportCapellUpgradeDryRunAction
         $this->reportInstalledVersions($composerVersions, $reporter);
         $this->reportUpgradeGuide($composerVersions, $reporter);
         $this->reportPendingSchemaMigrations($reporter);
-        $this->reportUnknownSettingsMigrations('Pending core settings migrations', $reporter);
-        $this->reportPackageMigrations($reporter);
-        $this->reportRegisteredStepBindings($reporter);
         $this->reportManifestAudit($composerVersions, $versionAudit, $manifestFindings, $reporter);
         $this->reportPublishedAdminViews($reporter);
-        $reporter->warn('Backup prerequisite: unknown — no verified backup health signal is available to Capell Core.');
-        $reporter->warn('Migration irreversibility: unknown — migrations do not declare reversibility metadata.');
+        $reporter->line('Back up the database before you upgrade. This report does not check for a backup.');
 
         return $strict && ($requirements !== [] || $manifestFindings !== [] || ($versionAudit instanceof VersionAudit && $versionAudit->hasIssues()))
             ? Command::FAILURE
@@ -128,8 +123,15 @@ final class ReportCapellUpgradeDryRunAction
     {
         $reporter->line('<fg=blue;options=bold>Installed Composer versions</>');
 
+        try {
+            $previous = ReadLatestInstalledVersionsAction::run(array_keys($composerVersions));
+        } catch (Throwable) {
+            $previous = [];
+        }
+
         foreach ($composerVersions as $package => $version) {
-            $reporter->line(sprintf('  %s => %s', $package, $version));
+            $from = $previous[$package] ?? $version;
+            $reporter->line(sprintf('  %s => %s', $package, $version) . ($from === $version ? '' : sprintf(' (was %s)', $from)));
         }
 
         if ($composerVersions === []) {
@@ -171,6 +173,30 @@ final class ReportCapellUpgradeDryRunAction
         $this->reportMigrationNames($pending->core, $reporter);
         $reporter->line('<fg=blue;options=bold>Pending published host/application and package schema migrations</>');
         $this->reportMigrationNames($pending->published, $reporter);
+        $reporter->line('<fg=blue;options=bold>Pending settings migrations</>');
+        $this->reportMigrationNames($this->pendingSettingsMigrations($repository->getRan()), $reporter);
+    }
+
+    /**
+     * The settings migrations the upgrade publishes and then runs: Core's, each installed package's and any already
+     * in the application. They are recorded beside the schema migrations.
+     *
+     * @param  array<array-key, string>  $ran
+     * @return array<string, string>
+     */
+    private function pendingSettingsMigrations(array $ran): array
+    {
+        $names = [...CapellCore::getSettingMigrations(), ...MigrationFileScanner::names(database_path('settings'), includeStubs: false)];
+        foreach (CapellCore::getInstalledPackages() as $package) {
+            if ($package->path !== null) {
+                array_push($names, ...MigrationFileScanner::names($package->path . '/database/settings'));
+            }
+        }
+
+        $pending = array_values(array_diff(InstallMode::withoutHostPermissionMigrations(array_values(array_unique($names))), $ran));
+        sort($pending);
+
+        return array_combine($pending, $pending);
     }
 
     /** @param array<string, string> $migrations */
@@ -182,54 +208,6 @@ final class ReportCapellUpgradeDryRunAction
 
         foreach (array_keys($migrations) as $migration) {
             $reporter->line('  ' . $migration);
-        }
-
-        $reporter->newLine();
-    }
-
-    private function reportUnknownSettingsMigrations(string $heading, UpgradeReporter $reporter): void
-    {
-        $reporter->line(sprintf('<fg=blue;options=bold>%s</>', $heading));
-        $reporter->warn('  Unknown — settings migrations use a separate repository that has no read-only status contract.');
-        $reporter->newLine();
-    }
-
-    private function reportPackageMigrations(UpgradeReporter $reporter): void
-    {
-        $reporter->line('<fg=blue;options=bold>Installed package migrations</>');
-        $packages = CapellCore::getInstalledPackages();
-
-        if ($packages->isEmpty()) {
-            $reporter->line('  None.');
-            $reporter->newLine();
-
-            return;
-        }
-
-        foreach ($packages as $package) {
-            $schemaMigrations = $this->packageMigrationNames($package, 'migrations');
-            $settingsMigrations = $this->packageMigrationNames($package, 'settings');
-            $schemaStatus = $schemaMigrations === [] ? 'none discovered' : 'unknown pending status';
-            $settingsStatus = $settingsMigrations === [] ? 'none discovered' : 'unknown pending status';
-
-            $reporter->line(sprintf('  %s — schema: %s; settings: %s', $package->name, $schemaStatus, $settingsStatus));
-        }
-
-        $reporter->newLine();
-    }
-
-    private function reportRegisteredStepBindings(UpgradeReporter $reporter): void
-    {
-        $reporter->line('<fg=blue;options=bold>Pending upgrade steps</>');
-
-        $bindings = $this->registeredUpgradeStepBindings();
-
-        if ($bindings === []) {
-            $reporter->line('  No declarative upgrade step bindings are registered.');
-        }
-
-        foreach ($bindings as $binding) {
-            $reporter->line('  ' . $binding . ' — id, label, and pending status unknown without resolving extension code.');
         }
 
         $reporter->newLine();
@@ -293,6 +271,11 @@ final class ReportCapellUpgradeDryRunAction
         $findings = [];
 
         foreach ($this->manifestDirectories() as $directory) {
+            // A package such as the capell-app/capell bundle is not an extension, so it has nothing to declare.
+            if (! is_file($directory . '/capell.json')) {
+                continue;
+            }
+
             $manifest = $this->readJsonFile($directory . '/capell.json');
             $composer = $this->readJsonFile($directory . '/composer.json');
             $package = is_string($manifest['name'] ?? null) ? $manifest['name'] : (is_string($composer['name'] ?? null) ? $composer['name'] : basename($directory));
@@ -368,34 +351,6 @@ final class ReportCapellUpgradeDryRunAction
         }
 
         return is_array($data) ? $data : null;
-    }
-
-    /** @return list<string> */
-    private function registeredUpgradeStepBindings(): array
-    {
-        try {
-            $reflection = new ReflectionObject(app());
-            $property = $reflection->getProperty('tags');
-            $tags = $property->getValue(app());
-        } catch (Throwable) {
-            return [];
-        }
-
-        if (! is_array($tags) || ! is_array($tags['capell.upgrade-steps'] ?? null)) {
-            return [];
-        }
-
-        return array_values(array_filter($tags['capell.upgrade-steps'], is_string(...)));
-    }
-
-    /** @return list<string> */
-    private function packageMigrationNames(PackageData $package, string $type): array
-    {
-        if ($package->path === null) {
-            return [];
-        }
-
-        return MigrationFileScanner::names($package->path . '/database/' . $type);
     }
 
     /** @param array<string, string> $composerVersions */

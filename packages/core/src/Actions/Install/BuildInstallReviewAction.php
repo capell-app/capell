@@ -15,6 +15,7 @@ use Capell\Core\Support\Install\Cli\InstallCacheOptionCatalog;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\MissingSqliteDatabase;
 use Capell\Core\Support\Install\PackageWorkflowPlanner;
+use Capell\Core\Support\Install\WelcomeRouteInstaller;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -104,7 +105,7 @@ final class BuildInstallReviewAction
             $changes[] = __('capell-core::install.review.admin_navigation');
         }
 
-        $changes[] = $input->installWelcomeRoute ? __('capell-core::install.review.homepage_capell') : __('capell-core::install.review.homepage_existing');
+        $changes[] = $this->homepage($input);
         array_push($changes, ...$patchLabels);
         $after = [__('capell-core::install.review.package_cache')];
         $cacheOptions = [...InstallCacheOptionCatalog::baseOptions(), ...array_map(fn (array $option): string => $option['label'], InstallCacheOptionCatalog::optionalOptions())];
@@ -172,6 +173,19 @@ final class BuildInstallReviewAction
             __('capell-core::install.review.developer_tooling') => $this->entries($toolingEntries),
             __('capell-core::install.review.after_install') => $this->entries($after),
         ]);
+    }
+
+    /** The install removes only Laravel's own welcome route, so a home page the application wrote stays. */
+    private function homepage(InstallInputData $input): string
+    {
+        $routes = resolve(WelcomeRouteInstaller::class);
+
+        return (string) match (true) {
+            ! $input->installWelcomeRoute => __('capell-core::install.review.homepage_existing'),
+            $routes->hasStockWelcomeRoute() => __('capell-core::install.review.homepage_welcome'),
+            $routes->hasRootRoute() => __('capell-core::install.review.homepage_kept'),
+            default => __('capell-core::install.review.homepage_capell'),
+        };
     }
 
     private function databaseAction(InstallInputData $input): string

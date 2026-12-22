@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Data\Install\InstallReadinessCheckData;
 use Capell\Core\Data\Install\InstallReadinessReportData;
+use Capell\Core\Data\Install\UserModelInstructionsData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Enums\Install\InstallReadinessOutcome;
 use Capell\Core\Enums\Install\InstallReadinessStage;
@@ -104,6 +105,17 @@ final class RunInstallPreflightChecksAction
             message: 'The site URL is a valid absolute URL.',
             remediation: 'Set the site URL to an absolute URL, including the scheme.',
         );
+
+        $userModel = ResolveUserModelInstructionsAction::run([...$inputData->packages, ...$inputData->extraPackages]);
+        if ($userModel instanceof UserModelInstructionsData) {
+            $checks[] = $this->check(
+                key: 'user-model',
+                category: 'configuration',
+                failures: [$userModel->message],
+                message: $userModel->message,
+                remediation: implode("\n", $userModel->lines),
+            );
+        }
 
         if ($inputData->extraPackages !== []) {
             $checks[] = $this->selectedPackageCheck($inputData->extraPackages);

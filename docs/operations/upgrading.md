@@ -124,7 +124,9 @@ is created, and refuses anything it cannot prove.
   `AdminRouteProvenance::host(static function (): void { ... })`. These declared host routes run their
   own middleware and are reported as collisions in the boot log and by `capell:doctor`
   (`admin.routes.ownership`). A `Route::livewire()` page is classified by its resolved component,
-  rather than Livewire's page controller: application components keep serving as ordinary application
+  rather than Livewire's page controller, and a `Volt::route()` page by its Volt component (class-based,
+  functional or anonymous). A Volt page whose component cannot be found is refused. Application
+  components keep serving as ordinary application
   routes, subject to the same panel-path rule. Pages, controllers and components in admin code still
   require panel ownership, including inside a host declaration; recorded ownership, panel names and
   panel middleware continue to protect panel routes.
@@ -531,7 +533,7 @@ Writes a `rolled_back` row, then marks the original `success` row as `superseded
 
 `capell_upgrade_runs` and `capell_upgrade_run_events` are append-only operational records. Capell v1 does not prune them automatically. Keep successful dry-run records for at least 30 days, successful production records for at least 180 days, and failed/manual-required records until an operator has reviewed or exported them.
 
-A normal dry run returns success when the report is generated. Add `--strict` to return a failure for actionable findings; unknown backup, migration or version-history status is reported as a warning and does not itself fail strict mode. A successful report does not establish that a backup exists or that migrations are reversible.
+A normal dry run returns success when the report is generated. Add `--strict` to return a failure for actionable findings; a migration table or version history that cannot be read is reported as a warning and does not itself fail strict mode. The report lists the version changes and the migrations that will run. It does not check that a backup exists or that a migration can be reversed, and it does not list upgrade steps, because only running their code can say which are needed.
 
 ## CI / automated deploys
 

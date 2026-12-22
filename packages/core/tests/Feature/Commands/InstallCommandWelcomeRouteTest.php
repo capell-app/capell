@@ -429,7 +429,7 @@ function assertWelcomeRouteAbsent(string $path): void
         ->toThrow(NotFoundHttpException::class);
 }
 
-it('removes only the top level stock welcome statement and preserves grouped routes byte for byte', function (string $welcome): void {
+it('removes only the top level stock welcome statement and preserves grouped routes byte for byte', function (string $welcome, string $left = ''): void {
     $routesPath = welcomeRouteTestRoutesPath();
     if (! is_dir(dirname($routesPath))) {
         mkdir(dirname($routesPath), 0755, true);
@@ -454,7 +454,7 @@ PHP;
     expect($installer->hasRootRoute())->toBeTrue()
         ->and($installer->hasStockWelcomeRoute())->toBeTrue()
         ->and($installer->install())->toBeTrue()
-        ->and(file_get_contents($routesPath))->toBe($before . $after);
+        ->and(file_get_contents($routesPath))->toBe($before . $left . $after);
 
     $routes = patchedCoreWelcomeRoutes($routesPath);
     expect($routes->match(Request::create('/_local/email-previews/stock'))->defaults['view'])->toBe('welcome')
@@ -465,14 +465,14 @@ PHP;
     expect($installer->hasRootRoute())->toBeFalse()
         ->and($installer->hasStockWelcomeRoute())->toBeFalse()
         ->and($installer->install())->toBeFalse()
-        ->and(file_get_contents($routesPath))->toBe($before . $after);
+        ->and(file_get_contents($routesPath))->toBe($before . $left . $after);
 })->with([
     'closure' => "Route::get('/', function () { return view('welcome'); });",
     'static closure' => "Route::get('/', static function () { return view('welcome'); });",
     'arrow' => "Route::get('/', fn () => view('welcome'));",
     'static arrow' => 'Route::get("/", static fn () => view("welcome"));',
     'view' => "Route::view('/', 'welcome');",
-    'named view' => "Route::view('/', 'welcome')->name('home');",
+    'named view' => ["Route::view('/', 'welcome')->name('home');", "Route::redirect('/home', '/')->name('home');"],
 ]);
 
 it('ignores group relative root routes and leaves the file unchanged', function (): void {

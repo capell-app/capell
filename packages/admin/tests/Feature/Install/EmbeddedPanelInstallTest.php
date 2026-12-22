@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Schema;
 use Iterator;
 use Override;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\Console\Output\BufferedOutput;
@@ -253,6 +254,39 @@ PHP;
         $this->assertSame($copies, array_values(array_filter($names, static fn (string $name): bool => File::exists(database_path('migrations/' . $name . '.php')))));
     }
 
+    public function test_an_install_that_stopped_before_its_site_existed_can_be_run_again(): void
+    {
+        User::factory()->createOne(['email' => 'owner@acme.test']);
+        // A new host never records these; the test database was built with all of them recorded.
+        DB::table('migrations')->whereIn('migration', InstallMode::HOST_TABLE_MIGRATIONS)->delete();
+        $this->bindExecutor(stopBeforeSite: true);
+
+        [$stopped, $stoppedOutput] = $this->install();
+
+        $this->assertNotSame(0, $stopped, $stoppedOutput);
+        $this->assertSame(0, Site::query()->count());
+        $this->assertTrue(Schema::hasTable('page_role_restrictions'));
+
+        $this->bindExecutor();
+        [$exit, $output] = $this->install();
+
+        $this->assertSame(0, $exit, $output);
+        $this->assertSame(1, Site::query()->count());
+    }
+
+    public function test_a_host_table_with_one_of_capells_names_is_still_refused(): void
+    {
+        User::factory()->createOne(['email' => 'owner@acme.test']);
+        // Nothing records Capell making the table, so it is the host's.
+        DB::table('migrations')->whereIn('migration', [...InstallMode::HOST_TABLE_MIGRATIONS, InstallMode::EMBEDDED_TABLES_MIGRATION])->delete();
+
+        [$exit, $output] = $this->install();
+
+        $this->assertNotSame(0, $exit);
+        $this->assertStringContainsString((string) __('capell-core::install.tables.choice_required', ['tables' => 'page_role_restrictions']), $output);
+        $this->assertSame(0, Site::query()->count());
+    }
+
     #[Override]
     protected function getPackageProviders(mixed $app): array
     {
@@ -288,17 +322,19 @@ PHP;
      * The real executor runs every step except the admin setup subprocess, whose job here (creating the
      * first site) is done in place, and the database seeder, which the host application owns.
      */
-    private function bindExecutor(): void
+    private function bindExecutor(bool $stopBeforeSite = false): void
     {
         $real = new InstallStepExecutor;
 
-        $this->app->instance(InstallStepExecutor::class, new readonly class($real)
+        $this->app->instance(InstallStepExecutor::class, new readonly class($real, $stopBeforeSite)
         {
-            public function __construct(private InstallStepExecutor $real) {}
+            public function __construct(private InstallStepExecutor $real, private bool $stopBeforeSite) {}
 
             public function execute(string $stepKey, InstallRunState $state): InstallRunState
             {
                 if ($stepKey === InstallPlan::STEP_SETUP_PACKAGE_PREFIX . 'capell-app/admin') {
+                    throw_if($this->stopBeforeSite, RuntimeException::class, 'Stopped before the site was created.');
+
                     Site::factory()->default()->createOne();
                     InstallRunState::checkpointInitialInstallation();
 

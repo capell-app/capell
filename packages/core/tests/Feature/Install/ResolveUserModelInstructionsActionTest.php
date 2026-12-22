@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+use Capell\Core\Actions\Install\ResolveUserModelInstructionsAction;
+use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
+use Capell\Core\Data\Install\UserModelInstructionsData;
+use Capell\Core\Data\InstallInputData;
+use Filament\Models\Contracts\FilamentUser;
+use Illuminate\Support\Facades\File;
+use Spatie\Permission\Traits\HasRoles;
+
+beforeEach(function (): void {
+    $this->directory = sys_get_temp_dir() . '/capell-user-instructions-' . bin2hex(random_bytes(6));
+    File::makeDirectory($this->directory);
+});
+
+afterEach(function (): void {
+    File::deleteDirectory($this->directory);
+});
+
+/** Declares a User model of its own namespace from the source and makes it the application's. */
+function useApplicationUserModel(string $directory, string $source): string
+{
+    $namespace = 'AcmeUsers' . bin2hex(random_bytes(6));
+    $path = $directory . '/' . $namespace . '.php';
+    File::put($path, str_replace('namespace App\\Models;', 'namespace ' . $namespace . ';', $source));
+    require $path;
+    config()->set('auth.providers.users.model', $namespace . '\\User');
+
+    return $namespace . '\\User';
+}
+
+function starterKitUserSource(string $implements = ' implements MustVerifyEmail'): string
+{
+    return <<<PHP
+<?php
+
+namespace App\Models;
+
+use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+
+class User extends Authenticatable{$implements}
+{
+    use Notifiable;
+
+    public function initials(): string
+    {
+        return 'AB';
+    }
+}
+PHP;
+}
+
+it('names the lines a User model with its own code needs, and is satisfied once they are pasted', function (string $implements, string $classLine): void {
+    $source = starterKitUserSource($implements);
+    useApplicationUserModel($this->directory, $source);
+
+    $instructions = ResolveUserModelInstructionsAction::run(['capell-app/admin']);
+
+    // The admin package is already here, so there is nothing to download first.
+    expect($instructions)->toBeInstanceOf(UserModelInstructionsData::class)
+        ->and($instructions->lines)->toContain('    ' . $classLine)
+        ->and($instructions->lines)->not->toContain(__('capell-core::install.user_model.download'));
+
+    // Follow the instructions to the letter: replace the class line, then paste the rest at the top of the body.
+    $start = (int) array_search(__('capell-core::install.user_model.body'), $instructions->lines, true);
+    $end = (int) array_search(__('capell-core::install.user_model.rerun'), $instructions->lines, true);
+    $body = implode("\n", array_slice($instructions->lines, $start + 1, $end - $start - 1));
+    $model = useApplicationUserModel($this->directory, str_replace(
+        'class User extends Authenticatable' . $implements . "\n{\n",
+        $classLine . "\n{\n" . $body . "\n",
+        $source,
+    ));
+
+    expect(is_a($model, FilamentUser::class, true))->toBeTrue()
+        ->and(class_uses_recursive($model))->toHaveKey(HasRoles::class)
+        ->and(new ReflectionMethod($model, 'getActivitylogOptions')->invoke(new $model)->logName)->toBe('user')
+        ->and(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull();
+})->with([
+    'interfaces already' => [' implements MustVerifyEmail, \JsonSerializable', 'class User extends Authenticatable implements MustVerifyEmail, \JsonSerializable, \Filament\Models\Contracts\FilamentUser'],
+    'no interface' => ['', 'class User extends Authenticatable implements \Filament\Models\Contracts\FilamentUser'],
+    'an interface in a comment' => [' // implements MustVerifyEmail', 'class User extends Authenticatable implements \Filament\Models\Contracts\FilamentUser'],
+]);
+
+it('asks for nothing when the admin is not installed, or joins a panel the application already runs', function (): void {
+    useApplicationUserModel($this->directory, starterKitUserSource());
+
+    expect(ResolveUserModelInstructionsAction::run(['capell-app/core']))->toBeNull();
+
+    config()->set('capell.install.mode', 'embedded');
+    expect(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull();
+});
+
+it('leaves activity logging the application already has alone', function (): void {
+    useApplicationUserModel($this->directory, str_replace('use Notifiable;', 'use Notifiable; public function getActivitylogOptions(): array { return []; }', starterKitUserSource()));
+
+    expect(implode("\n", ResolveUserModelInstructionsAction::run(['capell-app/admin'])->lines))
+        ->toContain('HasRoles')
+        ->not->toContain('LogsActivity');
+});
+
+it('fails the first install step, which the browser installer also runs, with the same lines', function (): void {
+    useApplicationUserModel($this->directory, starterKitUserSource());
+    $report = resolve(RunInstallPreflightChecksAction::class)->report(new InstallInputData(
+        siteUrl: 'https://example.test',
+        packages: ['capell-app/admin'],
+        languages: ['en'],
+        demoContent: false,
+        cachesToClear: [],
+        generateSitemap: false,
+        generateStaticSite: false,
+    ));
+    $check = collect($report->blockingChecks())->firstWhere('key', 'user-model');
+
+    expect($check?->remediation)->toContain('use \\' . HasRoles::class . ';');
+});
+
+it('does not load a User model the install is about to edit', function (): void {
+    $basePath = base_path();
+    app()->setBasePath($this->directory);
+    File::ensureDirectoryExists($this->directory . '/app/Models');
+    File::put($this->directory . '/app/Models/User.php', str_replace(
+        [' implements MustVerifyEmail', "    use Notifiable;\n\n    public function initials(): string\n    {\n        return 'AB';\n    }\n"],
+        ['', "    use Notifiable;\n"],
+        starterKitUserSource(),
+    ));
+    config()->set('auth.providers.users.model', 'App\\Models\\User');
+    $asked = [];
+    $loader = static function (string $class) use (&$asked): void {
+        $asked[] = $class;
+    };
+    spl_autoload_register($loader, prepend: true);
+
+    try {
+        expect(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull()
+            ->and($asked)->not->toContain('App\\Models\\User');
+    } finally {
+        spl_autoload_unregister($loader);
+        app()->setBasePath($basePath);
+    }
+});

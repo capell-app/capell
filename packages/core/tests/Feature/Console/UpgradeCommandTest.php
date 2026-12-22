@@ -176,7 +176,7 @@ it('skips already-applied steps on re-run', function (): void {
 it('dry-run does not execute steps or write any upgrade state', function (): void {
     artisanCommand('capell:upgrade', ['--dry-run' => true, '--force' => true, '--no-clear-cache' => true])
         ->expectsOutputToContain('DRY RUN')
-        ->expectsOutputToContain('Backup prerequisite: unknown')
+        ->expectsOutputToContain('Back up the database before you upgrade.')
         ->assertSuccessful();
 
     expect(CmdTrackedStep::$runs)->toBe(0)
@@ -195,13 +195,11 @@ it('reports readiness warnings successfully without creating upgrade state', fun
     artisanCommand('capell:upgrade', ['--dry-run' => true])
         ->expectsOutputToContain('Installed Composer versions')
         ->expectsOutputToContain('Pending core schema migrations')
-        ->expectsOutputToContain('Pending core settings migrations')
-        ->expectsOutputToContain('Installed package migrations')
-        ->expectsOutputToContain('Pending upgrade steps')
+        ->expectsOutputToContain('Pending settings migrations')
         ->expectsOutputToContain('Manifest audit')
         ->expectsOutputToContain('Published Admin views')
-        ->expectsOutputToContain('Backup prerequisite: unknown')
-        ->expectsOutputToContain('Migration irreversibility: unknown')
+        ->expectsOutputToContain('Back up the database before you upgrade.')
+        ->doesntExpectOutputToContain('pending status')
         ->assertSuccessful();
 
     expect(CmdTrackedStep::$runs)->toBe(0)
@@ -249,10 +247,17 @@ it('reports published Admin view differences during a dry run without changing t
     }
 });
 
-it('reports an unregistered package source migration as pending', function (): void {
+it('names the package migrations and version change it knows about, and nothing it does not', function (): void {
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn(['capell-app/core' => '1.2.0']);
+    UpgradeLogEntry::query()->create([
+        'type' => 'version_snapshot', 'key' => 'capell-app/core', 'package' => 'capell-app/core',
+        'status' => 'recorded', 'ran_at' => now()->subDay(), 'meta' => ['to_version' => '1.1.0'],
+    ]);
     $packagePath = sys_get_temp_dir() . '/capell-report-only-migration-' . uniqid();
     $migrationDirectory = $packagePath . '/database/migrations';
     mkdir($migrationDirectory, 0777, true);
+    mkdir($packagePath . '/database/settings', 0777, true);
+    file_put_contents($packagePath . '/database/settings/2099_01_01_000001_report_only_settings_fixture.php', "<?php\n");
     $migrationPath = $migrationDirectory . '/2099_01_01_000000_report_only_source_fixture.php';
     file_put_contents($migrationPath, "<?php\n\ndeclare(strict_types=1);\n");
     CapellCore::forcePackageInstalled('vendor/report-only-migration');
@@ -260,13 +265,13 @@ it('reports an unregistered package source migration as pending', function (): v
 
     try {
         artisanCommand('capell:upgrade', ['--dry-run' => true])
-            ->expectsOutputToContain('vendor/report-only-migration — schema: unknown pending status')
+            ->expectsOutputToContain('capell-app/core => 1.2.0 (was 1.1.0)')
+            ->expectsOutputToContain('2099_01_01_000000_report_only_source_fixture')
+            ->expectsOutputToContain('2099_01_01_000001_report_only_settings_fixture')
+            ->doesntExpectOutputToContain('nknown')
             ->assertSuccessful();
     } finally {
-        @unlink($migrationPath);
-        @rmdir($migrationDirectory);
-        @rmdir($packagePath . '/database');
-        @rmdir($packagePath);
+        File::deleteDirectory($packagePath);
     }
 });
 
@@ -317,6 +322,38 @@ it('audits manifest declarations without autoloading extension classes', functio
         InstalledVersions::reload($originalInstalledVersions);
     }
 });
+
+it('skips an installed package that has no manifest and still reports one it cannot read', function (?string $manifest, int $exit): void {
+    ResolveInstalledComposerVersionsAction::mock()->shouldReceive('handle')->andReturn([]);
+    $original = InstalledVersions::getAllRawData()[0];
+    $packagePath = sys_get_temp_dir() . '/capell-manifest-presence-' . uniqid();
+    File::ensureDirectoryExists($packagePath);
+    File::put($packagePath . '/composer.json', '{"name":"capell-app/manifest-presence"}');
+    if ($manifest !== null) {
+        File::put($packagePath . '/capell.json', $manifest);
+    }
+
+    $installed = $original;
+    $installed['versions']['capell-app/manifest-presence'] = [
+        'pretty_version' => '1.0.0', 'version' => '1.0.0.0', 'reference' => null, 'type' => 'library',
+        'install_path' => $packagePath, 'aliases' => [], 'dev_requirement' => false,
+    ];
+    InstalledVersions::reload($installed);
+
+    try {
+        $command = artisanCommand('capell:upgrade', ['--dry-run' => true, '--strict' => true]);
+        $manifest === null
+            ? $command->doesntExpectOutputToContain('capell-app/manifest-presence')
+            : $command->expectsOutputToContain('capell-app/manifest-presence: capell.json is unreadable JSON.');
+        $command->assertExitCode($exit)->run();
+    } finally {
+        File::deleteDirectory($packagePath);
+        InstalledVersions::reload($original);
+    }
+})->with([
+    'no manifest' => [null, 0],
+    'broken manifest' => ['{', 1],
+]);
 
 it('reports unknown version compatibility when the upgrade ledger is unavailable', function (): void {
     Schema::dropIfExists('capell_upgrade_log');

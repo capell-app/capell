@@ -167,6 +167,7 @@ return $configuration
             // These strings are PHP source for generated User fixtures: a
             // ::class concatenation would change the source under test.
             __DIR__ . '/packages/core/tests/Feature/Install/Patches/UserModelPatchTest.php',
+            __DIR__ . '/packages/core/tests/Unit/Support/Patching/RootRouteEditorTest.php',
         ],
         StringClassNameToClassConstantRector::class => [
             // Only one activitylog major exists at runtime. Keep absent-major
@@ -176,6 +177,8 @@ return $configuration
             __DIR__ . '/packages/core/src/Support/Install/Patches/UserModelPatch.php',
             // Core does not require Admin, so the plugin it writes into a host panel stays a string.
             __DIR__ . '/packages/core/src/Support/Install/Patches/EmbeddedPanelPluginPatch.php',
+            // Volt is the application's own choice; Admin does not require it.
+            __DIR__ . '/packages/admin/src/Support/VoltRouteComponent.php',
             __DIR__ . '/packages/core/tests/Feature/Install/Patches/UserModelPatchTest.php',
             __DIR__ . '/packages/core/src/Actions/Extensions/BuildExtensionSurfaceCatalogAction.php',
             // Tests of @deprecated 1.x adapters live under a Legacy/ directory and
