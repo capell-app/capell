@@ -6,7 +6,9 @@ use Capell\Core\Actions\Install\ResolveUserModelInstructionsAction;
 use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
 use Capell\Core\Data\Install\UserModelInstructionsData;
 use Capell\Core\Data\InstallInputData;
+use Capell\Tests\Fixtures\Models\User;
 use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Support\Facades\File;
 use Spatie\Permission\Traits\HasRoles;
 
@@ -141,4 +143,50 @@ it('does not load a User model the install is about to edit', function (): void 
         spl_autoload_unregister($loader);
         app()->setBasePath($basePath);
     }
+});
+
+it('gives lines that load beside a trait with methods of the same names', function (): void {
+    $trait = <<<'PHP'
+trait OpensTheOffice
+{
+    public function canAccessPanel(\Filament\Panel $panel): bool { return $this->email === 'boss@example.test'; }
+
+    public function canImpersonate(): bool { throw new \LogicException('The admin needs its own version.'); }
+
+    public function hasRole($roles, ?string $guard = null): bool { throw new \LogicException('The admin needs its own version.'); }
+}
+
+trait OpensTheWarehouse
+{
+    public function canImpersonate(): bool { return true; }
+}
+
+PHP;
+    $source = str_replace(['class User', 'use Notifiable;'], [$trait . 'class User', 'use Notifiable, OpensTheOffice, OpensTheWarehouse { OpensTheOffice::canImpersonate insteadof OpensTheWarehouse; }'], starterKitUserSource());
+    useApplicationUserModel($this->directory, $source);
+    $lines = ResolveUserModelInstructionsAction::run(['capell-app/admin'])->lines;
+
+    $classLine = 'class User extends Authenticatable implements MustVerifyEmail';
+    $start = (int) array_search(__('capell-core::install.user_model.body'), $lines, true);
+    $end = (int) array_search(__('capell-core::install.user_model.rerun'), $lines, true);
+    // The lines name the traits as the first model declared them, so the pasted copy keeps that namespace.
+    preg_match('/insteadof \\\\(AcmeUsers\w+)\\\\/', implode("\n", $lines), $matches);
+    $body = implode("\n", array_slice($lines, $start + 1, $end - $start - 1));
+    $pasted = str_replace($classLine . "\n{\n", $classLine . ", \\Filament\\Models\\Contracts\\FilamentUser\n{\n" . $body . "\n", $source);
+    $path = $this->directory . '/Pasted.php';
+    $namespace = 'AcmeUsers' . bin2hex(random_bytes(6));
+    File::put($path, str_replace(['namespace App\\Models;', $matches[1] ?? 'none'], ['namespace ' . $namespace . ';', $namespace], $pasted));
+    require $path;
+    $model = $namespace . '\\User';
+    config()->set('auth.providers.users.model', $model);
+    /** @var User $user */
+    $user = new $model;
+    $user->setRelation('roles', $user->newCollection());
+
+    expect($matches)->not->toBe([])
+        ->and($user->canImpersonate())->toBeFalse()
+        ->and($user->hasRole('missing'))->toBeFalse()
+        ->and($user->forceFill(['email' => 'boss@example.test'])->canAccessPanel(Panel::make()))->toBeTrue()
+        ->and($user->forceFill(['email' => 'other@example.test'])->canAccessPanel(Panel::make()))->toBeFalse()
+        ->and(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull();
 });

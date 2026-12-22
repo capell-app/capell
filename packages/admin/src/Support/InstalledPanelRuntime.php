@@ -756,7 +756,7 @@ final class InstalledPanelRuntime
         // Laravel gathers middleware again during termination, even after the match listener returns
         // 503. A broken controller must not throw a second time while terminating that refusal.
         $route->computedMiddleware = [];
-        $id = PanelOwnership::of($route)->panel ?? AdminPanelEntrypoint::PANEL;
+        $id = PanelOwnership::of($route)->panel ?? AdminPanelEntrypoint::panel();
         // Keyed by route, so a refused route never masks a later failure of the panel itself.
         resolve(InstalledRuntimeLifecycle::class)->recordFailure($throwable, 'capell-app/admin', self::class, 'admin', 'panel-route-coverage', $id . ':' . ($route->getName() ?? $route->uri()));
         Log::warning(__('capell-admin::message.extension_panel_route_refused', ['route' => $route->getName() ?? $route->uri()]), [
@@ -822,6 +822,8 @@ final class InstalledPanelRuntime
 
         $authenticated = $declaredAuthentication
             || $this->runsAdminCode($instance)
+            // A Volt page here runs the panel's sign-in unless it is declared with `guests: true`.
+            || VoltRouteComponent::nameOf($instance) !== null
             || $provenance['panels'] !== [];
         // Retain declared authentication only: admin-code inference must not turn a public framework
         // action into an authenticated-group route on the next reconciliation.
@@ -1160,7 +1162,7 @@ final class InstalledPanelRuntime
                 $route->domain($domain);
             }
 
-            return PanelOwnership::panel(AdminPanelEntrypoint::PANEL, $domain, false);
+            return PanelOwnership::panel(AdminPanelEntrypoint::panel(), $domain, false);
         }
 
         // Volt may not have its folders yet, so a Volt page is judged by its component once the route is finished,
@@ -1409,6 +1411,11 @@ final class InstalledPanelRuntime
             // classification waits for the finished action; it never exempts a panel-owned route.
             if ($component === null) {
                 return [null, null];
+            }
+
+            // A single-file page compiles to a file elsewhere, so the view it was written in is the one judged.
+            if (is_string($component)) {
+                return VoltRouteComponent::source($component);
             }
 
             $class = LivewireRouteComponentClass::of($component);

@@ -64,9 +64,13 @@ final class UserModelPatch implements ReviewableFilePatch
 
     // Named by string because Core must not import the admin package or Filament Shield.
     // The install command applies this patch only when the admin package is selected.
+    public const string IMPERSONATION_TRAIT = 'Capell\\Admin\\Models\\Concerns\\HasImpersonation';
+
+    public const string PANEL_ACCESS_TRAIT = 'BezhanSalleh\\FilamentShield\\Traits\\HasPanelShield';
+
     public const array ADMIN_TRAITS = [
-        'Capell\\Admin\\Models\\Concerns\\HasImpersonation',
-        'BezhanSalleh\\FilamentShield\\Traits\\HasPanelShield',
+        self::IMPERSONATION_TRAIT,
+        self::PANEL_ACCESS_TRAIT,
         HasRoles::class,
         // Site-scoped permission helpers (isGlobalAdmin(), etc.). Without this the
         // patched User 500s on admin requests that resolve global-admin status.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Pages\Actions;
 
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Page;
@@ -26,7 +27,7 @@ class RevisionsHeaderAction extends Action
         ]))
             ->icon('heroicon-o-clock')
             ->url(fn (Pageable $record): string => AdminSurfaceLookup::resource(ResourceEnum::Page)::getUrl('history', ['record' => $record]))
-            ->visible(fn (Pageable $record): bool => Route::has('filament.admin.resources.pages.history') && $this->revisionCount($record) > 0);
+            ->visible(fn (Pageable $record): bool => Route::has('filament.' . AdminPanelEntrypoint::panel() . '.resources.pages.history') && $this->revisionCount($record) > 0);
     }
 
     public static function getDefaultName(): ?string

@@ -466,7 +466,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             ->hasConfigFile(['capell-admin'])
             ->hasTranslations()
             ->hasMigrations(CapellAdmin::getMigrations())
-            ->hasRoute('web');
+            ->hasRoutes(['web', 'agent']);
 
         $this->optimizes(
             optimize: CacheConfiguratorsCommand::class,
@@ -552,7 +552,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(AgentAdminPropertyValuePresenter::class);
         $this->app->singleton(AgentAdminToolRegistry::class);
         $this->app->singleton(AgentAdminToolInvocationService::class);
-        $this->loadRoutesFrom(__DIR__ . '/../../routes/agent.php');
 
         $this->app->singleton(StaticSiteGenerationDispatcher::class, UnavailableStaticSiteGenerationDispatcher::class);
 

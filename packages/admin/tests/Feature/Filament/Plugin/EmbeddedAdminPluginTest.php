@@ -18,10 +18,12 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Filament\Widgets\Dashboard\FirstRunChecklistFilamentWidget;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
+use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Security\LockdownStore;
@@ -35,6 +37,7 @@ use Filament\Widgets\WidgetConfiguration;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 use LogicException;
 use Override;
@@ -241,6 +244,34 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->assertSame('Public site', CapellAdminPlugin::make()->embedded()->getEmbeddedNavigationGroup());
         $this->assertSame('Website', CapellAdminPlugin::make()->embedded('Website')->getEmbeddedNavigationGroup());
         $this->assertSame(HostNavigationGroup::Website, CapellAdminPlugin::make()->embedded(HostNavigationGroup::Website)->getEmbeddedNavigationGroup());
+    }
+
+    /** Capell's own routes belong to the panel Capell was added to, whatever its id is. */
+    public function test_capells_own_routes_are_served_by_the_host_panel(): void
+    {
+        $this->assertSame([], resolve(InstalledPanelRuntime::class)->refusedRoutes());
+        $this->get(route('capell-admin.agent.tools'))->assertRedirect('/backoffice/login');
+        $this->getJson(route('capell-admin.api.page-tree'))->assertUnauthorized();
+
+        $page = Page::factory()->createOne();
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator))
+            ->getJson(route('capell-admin.api.page-tree', ['site_id' => $page->site_id]))
+            ->assertOk()
+            ->assertSee('backoffice');
+        $this->getJson(route('capell-admin.agent.tools'))->assertOk();
+    }
+
+    /** A panel looked up by a fixed id is missing where the application's panel has another one. */
+    public function test_no_admin_code_looks_the_panel_up_by_a_fixed_id(): void
+    {
+        $fixed = [];
+        foreach (File::allFiles(dirname(__DIR__, 4) . '/src') as $file) {
+            if (preg_match("/FilamentPanels::get\('admin'|getPanel\('admin'|'filament\.admin\./", (string) $file->getContents()) === 1) {
+                $fixed[] = $file->getRelativePathname();
+            }
+        }
+
+        $this->assertSame([], $fixed);
     }
 
     public function test_embedded_needs_the_embedded_install_mode(): void

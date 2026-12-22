@@ -84,6 +84,7 @@ return [
         'download' => 'First download the admin package, which some of the lines below come from:',
         'interface' => 'Change the line that declares the class to:',
         'body' => 'Paste these lines at the top of the class body:',
+        'replaces' => 'Your own trait has these methods too. The admin needs these versions.',
         'rerun' => 'Then run php artisan capell:install again.',
     ],
     'failure' => [

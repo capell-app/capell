@@ -91,6 +91,7 @@ is created, and refuses anything it cannot prove.
   sign-in controllers outside admin code keep serving guests unless they declare authentication.
   Panel-owned admin pages and controllers require the panel's authentication even in this group,
   including application and plugin subclasses of `Filament\Pages\SimplePage` or other Filament pages.
+  The application's Volt pages registered in this group require it too.
   Filament's `Login`, `RequestPasswordReset`, `ResetPassword` and `Register` pages (and their subclasses)
   keep serving guests. Public framework endpoints keep their exemption only outside authenticated groups.
   Custom magic-link or OTP sign-in, invitation acceptance and SSO provider picker pages must explicitly
@@ -114,8 +115,9 @@ is created, and refuses anything it cannot prove.
     exclusions that remove required security refuse the route with 503.
     A package route that the Capell admin serves outside Filament's pages registers through
     `AdminRouteProvenance::entrypoint()`, which places it under the admin path and on the admin domain
-    and runs the admin panel's stack and sign-in. `AdminRouteProvenance::panel($id, ...)` declares a
-    different panel. Both declarations refuse requests until Capell has synchronised that panel;
+    and runs the admin panel's stack and sign-in. In an embedded install that is the panel Capell was
+    added to, whatever its id is. Call it from a route file or a provider's `boot()`, not `register()`.
+    `AdminRouteProvenance::panel($id, ...)` declares a different panel. Both declarations refuse requests until Capell has synchronised that panel;
     registering it with Filament alone is insufficient. `guests: true` skips sign-in for routes
     credentialed by a URL signature, while retaining package middleware.
 

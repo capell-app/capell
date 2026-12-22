@@ -7,6 +7,7 @@ namespace Capell\Admin\Support;
 use Closure;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\RouteAction;
+use Livewire\Component;
 use Livewire\Finder\Finder;
 use PhpToken;
 use ReflectionClass;
@@ -97,10 +98,12 @@ final class VoltRouteComponent
             return [$class, self::realPath($path)];
         }
 
+        // The name `queue` also matches the Queue facade. Livewire passes over a class that is not a component.
         $class = $finder->resolveClassComponentClassName($name);
+        $class = is_subclass_of((string) $class, Component::class) ? $class : null;
         if ($class === null || is_subclass_of($class, self::FUNCTIONAL)) {
             $path = self::mountedPath($name);
-            if ($path !== null && ! self::createsObjects($path)) {
+            if ($path !== null && ! self::declaresClass($path)) {
                 // A functional component has no class of its own. Reading it here would run its code on every
                 // request, before the visitor's session has started, so only its file is looked at.
                 return [null, $path];
@@ -109,14 +112,14 @@ final class VoltRouteComponent
             $class = $path === null ? LivewireRouteComponentClass::of($component) : self::declaredClass($name, $path);
         }
 
-        throw_if($class === null || ! class_exists($class) || ($path === null && is_subclass_of($class, self::FUNCTIONAL)), RuntimeException::class, sprintf('The Volt component [%s] could not be found.', $component));
+        throw_if($class === null || ! class_exists($class) || ($path === null && is_subclass_of($class, self::FUNCTIONAL)), RuntimeException::class, sprintf('The component [%s] could not be found.', $component));
 
         if ($path !== null && is_subclass_of($class, self::FUNCTIONAL)) {
             return [null, $path];
         }
 
         $file = new ReflectionClass($class)->getFileName();
-        throw_if($file === false, RuntimeException::class, sprintf('The Volt component [%s] has no source file.', $component));
+        throw_if($file === false, RuntimeException::class, sprintf('The component [%s] has no source file.', $component));
 
         return [$class, self::realPath($file)];
     }
@@ -124,6 +127,10 @@ final class VoltRouteComponent
     /** The view Volt shows for the name: the first match in the folders the application mounted. */
     private static function mountedPath(string $name): ?string
     {
+        if (! app()->bound(self::DIRECTORIES)) {
+            return null;
+        }
+
         foreach (resolve(self::DIRECTORIES)->paths() as $directory) {
             $path = $directory->path . '/' . str_replace('.', '/', $name) . '.blade.php';
             if (is_file($path)) {
@@ -134,10 +141,31 @@ final class VoltRouteComponent
         return null;
     }
 
-    /** Only a view that creates an object can declare a component class; any other is functional. */
-    private static function createsObjects(string $path): bool
+    /** Only a view with a `new class` declares a component class of its own; any other is functional. */
+    private static function declaresClass(string $path): bool
     {
-        return array_any(PhpToken::tokenize((string) file_get_contents($path)), static fn (PhpToken $token): bool => $token->id === T_NEW);
+        $attribute = 0;
+        $new = false;
+        foreach (PhpToken::tokenize((string) file_get_contents($path)) as $token) {
+            if ($token->isIgnorable()) {
+                continue;
+            }
+
+            if ($token->is(T_NEW)) {
+                $new = true;
+                $attribute = 0;
+            } elseif ($new && ($token->is(T_ATTRIBUTE) || ($attribute > 0 && $token->is('[')))) {
+                $attribute++;
+            } elseif ($attribute > 0) {
+                $attribute -= (int) $token->is(']');
+            } elseif ($new && $token->is(T_CLASS)) {
+                return true;
+            } else {
+                $new = $new && $token->is(T_READONLY);
+            }
+        }
+
+        return false;
     }
 
     /** Volt declares another anonymous class each time it reads the file, which PHP never frees, so ask once. */

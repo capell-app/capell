@@ -6,6 +6,7 @@ namespace Capell\Admin\Http\Controllers;
 
 use Capell\Admin\Actions\HeaderNavigation\LoadHeaderNavigationChildrenAction;
 use Capell\Admin\Actions\PageTree\LoadPageTreeBranchAction;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Core\Models\Page;
@@ -113,7 +114,7 @@ class PageTreeController
         abort_if(! $actor instanceof Authenticatable || ! $actor instanceof FilamentUser, 403);
 
         abort_unless(
-            $actor->canAccessPanel(FilamentPanels::get('admin'))
+            $actor->canAccessPanel(FilamentPanels::get(AdminPanelEntrypoint::panel()))
             && Gate::forUser($actor)->allows('viewAny', Page::class),
             403,
         );
@@ -135,7 +136,7 @@ class PageTreeController
     private function resolveEditUrl(Page $page): ?string
     {
         try {
-            return route('filament.admin.resources.pages.edit', ['record' => $page->id]);
+            return route('filament.' . AdminPanelEntrypoint::panel() . '.resources.pages.edit', ['record' => $page->id]);
         } catch (Throwable) {
             return null;
         }

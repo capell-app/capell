@@ -26,6 +26,11 @@ final class ResolveUserModelInstructionsAction
     use AsFake;
     use AsObject;
 
+    /** The methods of a trait the lines may name before its package is downloaded. */
+    private const array METHODS_BEFORE_DOWNLOAD = [
+        UserModelPatch::IMPERSONATION_TRAIT => ['canImpersonate', 'canBeImpersonated'],
+    ];
+
     private const string ADMIN_PACKAGE = 'capell-app/admin';
 
     /** The only model the install edits, by the name it must have. */
@@ -57,7 +62,11 @@ final class ResolveUserModelInstructionsAction
             return null;
         }
 
-        $missing = array_values(array_filter(UserModelPatch::ADMIN_TRAITS, static fn (string $trait): bool => ! isset($traits[$trait])));
+        // The application's own rule for who opens the panel stays, so Shield's is not added over it.
+        $missing = array_values(array_filter(
+            UserModelPatch::ADMIN_TRAITS,
+            static fn (string $trait): bool => ! isset($traits[$trait]) && ($trait !== UserModelPatch::PANEL_ACCESS_TRAIT || ! $class->hasMethod('canAccessPanel')),
+        ));
 
         return new UserModelInstructionsData(
             message: (string) __('capell-core::install.user_model.message', ['model' => $model]),
@@ -139,7 +148,10 @@ final class ResolveUserModelInstructionsAction
     {
         // Logging the application already set up is its own, so nothing is added beside it.
         $logs = $class->hasMethod('getActivitylogOptions') || $class->hasMethod('activitiesAsSubject') || $class->hasMethod('activities');
-        $body = array_map(static fn (string $trait): string => '    use \\' . $trait . ';', $logs ? $missing : [...$missing, UserModelPatch::LOGGING_TRAIT]);
+        $body = array_merge(...array_map(
+            fn (string $trait): array => $this->traitLines($class, $trait),
+            $logs ? $missing : [...$missing, UserModelPatch::LOGGING_TRAIT],
+        ));
         if (! $logs) {
             array_push($body, '', ...array_map(
                 static fn (string $line): string => $line === '' ? '' : '    ' . $line,
@@ -148,5 +160,61 @@ final class ResolveUserModelInstructionsAction
         }
 
         return $body === [] ? [] : ['', (string) __('capell-core::install.user_model.body'), '', ...$body];
+    }
+
+    /**
+     * Two traits with a method of the same name stop PHP from loading the class, unless one is chosen. Capell's
+     * is, because the admin relies on it. A method written in the class itself needs no choice and stays.
+     *
+     * @param  ReflectionClass<object>  $class
+     * @return list<string>
+     */
+    private function traitLines(ReflectionClass $class, string $trait): array
+    {
+        $methods = trait_exists($trait)
+            ? array_column(new ReflectionClass($trait)->getMethods(), 'name')
+            : (self::METHODS_BEFORE_DOWNLOAD[$trait] ?? []);
+        $choices = [];
+        foreach ($methods as $method) {
+            // Only the trait the class took it from: naming one the class already passed over is an error too.
+            $owners = array_keys(array_filter(
+                $class->getTraits(),
+                fn (ReflectionClass $own): bool => $this->suppliesMethod($own, $class, $method),
+            ));
+            if ($owners === []) {
+                continue;
+            }
+
+            $choices[] = '        \\' . $trait . '::' . $method . ' insteadof \\' . implode(', \\', $owners) . ';';
+        }
+
+        return $choices === []
+            ? ['    use \\' . $trait . ';']
+            : [
+                '    // ' . __('capell-core::install.user_model.replaces'),
+                '    use \\' . $trait . ' {',
+                ...$choices,
+                '    }',
+            ];
+    }
+
+    /**
+     * Whether the class took the method from the trait, rather than from another one or by writing its own.
+     *
+     * @param  ReflectionClass<object>  $trait
+     * @param  ReflectionClass<object>  $class
+     */
+    private function suppliesMethod(ReflectionClass $trait, ReflectionClass $class, string $method): bool
+    {
+        if (! $trait->hasMethod($method) || ! $class->hasMethod($method)) {
+            return false;
+        }
+
+        $supplied = $trait->getMethod($method);
+        $used = $class->getMethod($method);
+
+        return ! $supplied->isAbstract()
+            && $supplied->getFileName() === $used->getFileName()
+            && $supplied->getStartLine() === $used->getStartLine();
     }
 }

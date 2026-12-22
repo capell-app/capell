@@ -182,6 +182,9 @@ PHP;
         [$exit, $output] = $this->install();
 
         $this->assertSame(0, $exit, $output);
+        // This process started before the provider had the plugin line, so the install names the panel itself.
+        $this->assertSame('backoffice', config('capell-admin.panel.id'));
+        $this->assertMatchesRegularExpression('~Sign in +http://\S+/backoffice\b~', $output);
         $provider = File::get(app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php'));
         $this->assertStringContainsString('use Capell\Admin\Filament\Plugin\CapellAdminPlugin;', $provider);
         $this->assertSame(1, substr_count($provider, '->plugin(CapellAdminPlugin::make()->embedded())'));

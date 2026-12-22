@@ -4,10 +4,37 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support;
 
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
+use Capell\Core\Enums\Install\InstallMode;
+use Filament\Facades\Filament;
+
 final class AdminPanelEntrypoint
 {
-    /** The id of the panel serving the Capell admin entrypoint, which serves Capell's own admin routes. */
+    /** The id of the panel a full install creates. */
     public const string PANEL = 'admin';
+
+    /**
+     * The id of the panel serving Capell's own admin routes: the configured one, or in an embedded install the
+     * application's panel that Capell was added to. Filament builds its panels here, so ask only once every
+     * provider has registered.
+     */
+    public static function panel(): string
+    {
+        $configured = config('capell-admin.panel.id');
+        if (is_string($configured) && $configured !== '') {
+            return $configured;
+        }
+
+        if (InstallMode::isEmbedded()) {
+            foreach (Filament::getPanels() as $id => $panel) {
+                if ($panel->hasPlugin(CapellAdminPlugin::ID)) {
+                    return $id;
+                }
+            }
+        }
+
+        return self::PANEL;
+    }
 
     public static function domain(): ?string
     {

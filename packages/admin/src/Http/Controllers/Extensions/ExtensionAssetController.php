@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Http\Controllers\Extensions;
 
 use Capell\Admin\Actions\Extensions\ResolveExtensionAssetPathAction;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\Extensions\ExtensionAssetUrl;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Filament\Facades\Filament;
@@ -17,7 +18,7 @@ final class ExtensionAssetController
 {
     public function __invoke(Request $request, CapellPackageRegistry $registry): BinaryFileResponse
     {
-        $panel = Filament::getPanel('admin');
+        $panel = Filament::getPanel(AdminPanelEntrypoint::panel());
         abort_unless($panel !== null, 403);
 
         $actor = $panel->auth()->user();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Http\Controllers\Themes;
 
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Models\Page;
@@ -50,7 +51,7 @@ final class ThemePreviewController extends BaseController
         }
 
         abort_unless(
-            $actor->canAccessPanel(FilamentPanels::get('admin')),
+            $actor->canAccessPanel(FilamentPanels::get(AdminPanelEntrypoint::panel())),
             SymfonyResponse::HTTP_FORBIDDEN,
         );
 
