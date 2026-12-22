@@ -45,8 +45,8 @@ final class ResolvePendingUpgradeMigrationsAction
         }
 
         // The preview and both runners read this list, so what is left out here never runs in an upgrade.
-        $core = $this->withoutHostPermissionMigrations($core);
-        $published = $this->withoutHostPermissionMigrations($published);
+        $core = InstallMode::withoutHostPermissionMigrationFiles($core);
+        $published = InstallMode::withoutHostPermissionMigrationFiles($published);
 
         // Core runs first; its published copies share the same ledger names.
         $published = array_diff_key($published, $core, $ran);
@@ -69,14 +69,5 @@ final class ResolvePendingUpgradeMigrationsAction
         ksort($published);
 
         return new PendingUpgradeMigrations($core, $published);
-    }
-
-    /**
-     * @param  array<string, string>  $files  Migration paths by name.
-     * @return array<string, string>
-     */
-    private function withoutHostPermissionMigrations(array $files): array
-    {
-        return array_intersect_key($files, array_flip(InstallMode::withoutHostPermissionMigrations(array_keys($files))));
     }
 }

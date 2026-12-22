@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions;
 
 use Capell\Core\Data\MigrationPublishCommandResultData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Dataset\DatasetPublisher;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Migration\MigrationPublishManifest;
@@ -81,6 +82,14 @@ final class PublishMigrationsAction
             }
 
             [$source, $targetName] = $sourceAndTarget;
+
+            // Every Capell publisher ends here. A copy in an embedded host's folder would change the host's own
+            // permission tables on its next plain `php artisan migrate`.
+            if ($type === 'migrations' && InstallMode::withoutHostPermissionMigrations([basename($targetName, '.php')]) === []) {
+                $lines[] = sprintf("Left out '%s': it changes tables that belong to your application.", $targetName);
+
+                continue;
+            }
 
             $destination = database_path($type) . DIRECTORY_SEPARATOR . $targetName;
 

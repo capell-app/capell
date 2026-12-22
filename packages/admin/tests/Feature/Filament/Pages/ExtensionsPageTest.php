@@ -48,6 +48,7 @@ use Capell\Core\Enums\ExtensionHealthAlertCategory;
 use Capell\Core\Enums\ExtensionHealthAlertSeverity;
 use Capell\Core\Enums\ExtensionProviderRecoveryStateEnum;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PackageScaffoldProfile;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
@@ -72,6 +73,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\Column;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\ServiceProvider;
@@ -2452,6 +2454,37 @@ it('offers to run the migrations from the admin when the site allows server comm
 
     expect(RunPendingMigrationsAction::run())->toBe(__('capell-admin::message.extension_migrations_not_allowed'));
 });
+
+it('does not run leftover copies of the host permission migrations from the admin on an embedded install', function (InstallMode $mode): void {
+    config(['capell.server_side_tooling' => true, 'capell.install.mode' => $mode->value]);
+    $leftover = InstallMode::HOST_PERMISSION_MIGRATIONS[2];
+    $directory = sys_get_temp_dir() . '/capell-admin-leftovers-' . bin2hex(random_bytes(8));
+    $original = database_path();
+    File::ensureDirectoryExists($directory . '/migrations');
+    foreach ([$leftover, '2099_01_01_000001_ordinary'] as $name) {
+        File::put($directory . '/migrations/' . $name . '.php', '<?php');
+    }
+
+    app()->useDatabasePath($directory);
+    $artisan = Mockery::mock(ConsoleKernel::class);
+    $artisan->shouldReceive('call')->once()->withArgs(function (string $command, array $parameters) use ($mode, $directory, $leftover): bool {
+        if ($mode === InstallMode::Standalone) {
+            return $command === 'migrate' && $parameters === ['--force' => true];
+        }
+
+        return $command === 'migrate' && $parameters['--realpath'] === true
+            && in_array($directory . '/migrations/2099_01_01_000001_ordinary.php', $parameters['--path'], true)
+            && ! in_array($directory . '/migrations/' . $leftover . '.php', $parameters['--path'], true);
+    })->andReturn(0);
+    app()->instance(ConsoleKernel::class, $artisan);
+
+    try {
+        expect(RunPendingMigrationsAction::run())->toBeNull();
+    } finally {
+        app()->useDatabasePath($original);
+        File::deleteDirectory($directory);
+    }
+})->with(['embedded' => InstallMode::Embedded, 'standalone' => InstallMode::Standalone]);
 
 it('links an installed extension to the admin screens it adds, with what each is for', function (): void {
     grantExtensionsPageManagementAccess();
