@@ -29,6 +29,8 @@ class PublishPanelViewData extends Data
         public readonly ?bool $enabled = null,
         // false for Statusable-only records that have no publish lifecycle.
         public readonly bool $publishable = true,
+        // The zone people read and choose this record's publishing dates in.
+        public readonly string $timezone = 'UTC',
     ) {}
 
     public function isStatusable(): bool

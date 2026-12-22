@@ -19,6 +19,8 @@ use Capell\Admin\Contracts\Extenders\PublishPanelExtender;
 use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
+use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
 use Capell\Core\Models\AssetAttachment;
@@ -33,7 +35,6 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
 use Filament\Actions\Contracts\HasActions;
-use Filament\Forms\Components\DateTimePicker;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Concerns\InteractsWithSchemas;
 use Filament\Schemas\Contracts\HasSchemas;
@@ -243,12 +244,9 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
                 'publish_at' => $this->viewData()->goesLiveAt?->toDateTimeString(),
             ])
             ->schema([
-                DateTimePicker::make('publish_at')
+                ScheduleDateTimePicker::make('publish_at')
                     ->label(__('capell-admin::publish_panel.schedule'))
-                    ->seconds(false)
-                    ->required()
-                    ->minDate(now())
-                    ->rules(['after:now']),
+                    ->zone(fn (): string => $this->viewData()->timezone),
             ])
             ->action(function (array $data): void {
                 $this->perform(
@@ -258,6 +256,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
                         CarbonImmutable::parse((string) $data['publish_at']),
                     ),
                     'scheduled_publish_notification',
+                    (string) $data['publish_at'],
                 );
             });
     }
@@ -505,12 +504,9 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
                 'unpublish_at' => $this->viewData()->expiresAt?->toDateTimeString(),
             ])
             ->schema([
-                DateTimePicker::make('unpublish_at')
+                ScheduleDateTimePicker::make('unpublish_at')
                     ->label(__('capell-admin::publish_panel.expires'))
-                    ->seconds(false)
-                    ->required()
-                    ->minDate(now())
-                    ->rules(['after:now']),
+                    ->zone(fn (): string => $this->viewData()->timezone),
             ])
             ->action(function (array $data): void {
                 $this->perform(
@@ -520,6 +516,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
                         CarbonImmutable::parse((string) $data['unpublish_at']),
                     ),
                     'scheduled_unpublish_notification',
+                    (string) $data['unpublish_at'],
                 );
             });
     }
@@ -559,7 +556,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
      *
      * @param  callable(Model&Publishable, AuthenticatedUser): (PublicationTransitionResultData|PublishVisibilityActionResultData)  $runner
      */
-    private function perform(callable $runner, string $messageKey): void
+    private function perform(callable $runner, string $messageKey, ?string $scheduledFor = null): void
     {
         $actor = $this->actor();
 
@@ -573,7 +570,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             return;
         }
 
-        $this->afterChange($runner($record, $actor), $messageKey);
+        $this->afterChange($runner($record, $actor), $messageKey, $scheduledFor);
     }
 
     private function invalidateComputedState(): void
@@ -584,6 +581,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
     private function afterChange(
         PublicationTransitionResultData|PublishVisibilityActionResultData $result,
         string $messageKey,
+        ?string $scheduledFor = null,
     ): void {
         $changed = $result instanceof PublicationTransitionResultData
             ? $result->changed()
@@ -597,6 +595,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
         Notification::make()
             ->title(__('capell-admin::message.' . $messageKey))
+            ->body($scheduledFor === null ? null : ScheduleTime::confirm(CarbonImmutable::parse($scheduledFor), $this->viewData()->timezone))
             ->success()
             ->send();
 

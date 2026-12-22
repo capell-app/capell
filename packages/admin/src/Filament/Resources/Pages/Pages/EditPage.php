@@ -52,6 +52,7 @@ use Capell\Admin\Filament\Actions\Page\FrontendResourceDiagnosticsHeaderAction;
 use Capell\Admin\Filament\Actions\Page\FrontendSourceMapHeaderAction;
 use Capell\Admin\Filament\Actions\Page\ReplicatePageAction;
 use Capell\Admin\Filament\Actions\RestorePageAction;
+use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
 use Capell\Admin\Filament\Concerns\HasAncestorBreadcrumbs;
 use Capell\Admin\Filament\Concerns\HasBlueprintRelationManagers;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
@@ -73,6 +74,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\PageUrlPresenter;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\GetResourceFromBlueprintAction;
@@ -101,7 +103,6 @@ use DateTimeInterface;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Facades\Filament;
-use Filament\Forms\Components\DateTimePicker;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Filament\Resources\RelationManagers\RelationGroup;
@@ -1336,12 +1337,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 && ! $this->publishView()->isExpired())
             ->fillForm(fn (): array => ['publish_at' => $this->publishView()->goesLiveAt?->toDateTimeString()])
             ->schema([
-                DateTimePicker::make('publish_at')
+                ScheduleDateTimePicker::make('publish_at')
                     ->label(__('capell-admin::publish_panel.schedule'))
-                    ->seconds(false)
-                    ->required()
-                    ->minDate(now())
-                    ->rules(['after:now']),
+                    ->zone(fn (): string => $this->publishView()->timezone),
             ])
             ->action(fn (array $data) => $this->recordingOneVersion(function () use ($data): void {
                 if ($this->isDraftRecord() && ! $this->saveFormOnly()) {
@@ -1358,6 +1356,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                         CarbonImmutable::parse((string) $data['publish_at']),
                     ),
                     __('capell-admin::message.scheduled_publish_notification'),
+                    (string) $data['publish_at'],
                 );
             }));
     }
@@ -1387,12 +1386,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 && ($this->publishView()->isLive() || $this->publishView()->isScheduled()))
             ->fillForm(fn (): array => ['unpublish_at' => $this->publishView()->expiresAt?->toDateTimeString()])
             ->schema([
-                DateTimePicker::make('unpublish_at')
+                ScheduleDateTimePicker::make('unpublish_at')
                     ->label(__('capell-admin::publish_panel.expires'))
-                    ->seconds(false)
-                    ->required()
-                    ->minDate(now())
-                    ->rules(['after:now']),
+                    ->zone(fn (): string => $this->publishView()->timezone),
             ])
             ->action(fn (array $data) => $this->changePublication(
                 fn (Model&Publishable $record, User $actor): PublicationTransitionResultData => ScheduleRecordUnpublishAction::run(
@@ -1401,6 +1397,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     CarbonImmutable::parse((string) $data['unpublish_at']),
                 ),
                 __('capell-admin::message.scheduled_unpublish_notification'),
+                (string) $data['unpublish_at'],
             ));
     }
 
@@ -2245,7 +2242,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /**
      * @param  callable(Model&Publishable, User): (PublicationTransitionResultData|PublishVisibilityActionResultData)  $runner
      */
-    private function changePublication(callable $runner, string $message): void
+    private function changePublication(callable $runner, string $message, ?string $scheduledFor = null): void
     {
         $actor = Auth::user();
         $record = $this->record;
@@ -2273,6 +2270,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         Notification::make()
             ->success()
             ->title($message)
+            ->body($scheduledFor === null ? null : ScheduleTime::confirm(CarbonImmutable::parse($scheduledFor), $this->publishView()->timezone))
             ->send();
 
         $this->dispatch('page-publish-state-changed', pageId: (int) $this->record->getKey());
