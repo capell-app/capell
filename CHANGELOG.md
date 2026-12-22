@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The publish panel shows an article, event or other record as **Published** as soon as its editor publishes it, without a reload. The editor links to the page's address, and offers **View page**, only while visitors can open it.
 - **Page health** in a page's **More** menu opens again and lists the styles and scripts the page loads. A page you took off the site shows one grey **Unpublished** badge in the page list, not **Blocked** and **Expired**.
 - Typing or pasting a page's title straight after its name no longer leaves both in the title. Leaving the name fills an empty title with the same words; clicking into the title now selects them, so what you write replaces them. The same goes for the other forms that copy a name into a title.
 - After you restore an earlier version of a page, the editor says so. The message was sent just before the editor reloaded, so it disappeared before anyone could read it.

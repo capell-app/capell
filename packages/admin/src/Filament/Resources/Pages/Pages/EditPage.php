@@ -458,7 +458,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Override]
     public function getSubheading(): string|Htmlable|null
     {
-        $fullUrl = PageUrlPresenter::fullUrl($this->record->pageUrl);
         $summary = view('capell-admin::components.record-state-summary', [
             'states' => $this->recordStates(),
             // Children/hierarchy counts are Page-specific (nested-set behaviour
@@ -475,7 +474,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $this->subheadingMetaChipLink(
                 (string) __('capell-admin::table.url'),
                 $this->pageDisplayUrl(),
-                $fullUrl,
+                $this->liveUrl(),
             ),
         ));
     }
@@ -866,7 +865,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->send();
 
         $this->dispatch('page-publish-state-changed', pageId: (int) $this->record->getKey());
-        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey());
+        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
         $this->dispatch('refresh-alerts');
     }
 
@@ -971,9 +970,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return null;
         }
 
-        $pageUrlString = PageUrlPresenter::fullUrl($this->record->pageUrl);
+        $pageUrlString = $this->liveUrl();
 
-        if (is_string($pageUrlString) && $pageUrlString !== '') {
+        if ($pageUrlString !== null) {
             $notification->actions(
                 array_merge(
                     $notification->getActions(),
@@ -2277,7 +2276,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->send();
 
         $this->dispatch('page-publish-state-changed', pageId: (int) $this->record->getKey());
-        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey());
+        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
         $this->dispatch('refresh-alerts');
     }
 
@@ -2346,6 +2345,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $title = $this->getRecordTitle();
 
         return $title instanceof Htmlable ? $title->toHtml() : $title;
+    }
+
+    /** The address to open the page at, only while visitors can open it too: before that it is a missing page. */
+    private function liveUrl(): ?string
+    {
+        if (! $this->hasVisibilityState(PublishVisibilityStateEnum::published)) {
+            return null;
+        }
+
+        $url = PageUrlPresenter::fullUrl($this->record->pageUrl);
+
+        return is_string($url) && $url !== '' ? $url : null;
     }
 
     private function pageDisplayUrl(): string
@@ -2490,7 +2501,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function notifyEditorSaved(): void
     {
-        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey());
+        $this->dispatch('page-editor-saved', pageId: (int) $this->record->getKey(), recordClass: $this->record::class);
         $this->dispatch('page-editor-save-acknowledged', pageId: (int) $this->record->getKey(), data: is_array($this->data) ? $this->data : null);
     }
 

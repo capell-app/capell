@@ -83,10 +83,13 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         $this->recordId = $recordId;
     }
 
+    /** An editor that does not name its kind of record is the page editor. */
     #[On('page-editor-saved')]
-    public function refreshAfterPageSaved(int $pageId): void
+    public function refreshAfterPageSaved(int $pageId, ?string $recordClass = null): void
     {
-        if (! is_a($this->recordClass, Page::class, true) || $pageId !== $this->recordId) {
+        $recordClass ??= Page::class;
+
+        if ($pageId !== $this->recordId || (! is_a($recordClass, $this->recordClass, true) && ! is_a($this->recordClass, $recordClass, true))) {
             $this->skipRender();
 
             return;
