@@ -29,6 +29,7 @@ const editorHtml = `<!doctype html>
 <html><body>
     <form id="form">
         <div><input name="title" aria-label="Title" value="Original"></div>
+        <div><div contenteditable="true" role="textbox" aria-label="Content"></div></div>
         <div data-capell-content-lock-exempt>
             <button type="button" onclick="window.dispatchEvent(new CustomEvent('open-version-history'))">Version history</button>
         </div>
@@ -132,6 +133,19 @@ async function mount(page) {
     )
 }
 
+// The page locks on the second failed check in a row, not the first.
+async function failSecondCheck(page) {
+    await expect
+        .poll(() => page.evaluate(() => window.component.failedChecks))
+        .toBe(1)
+    expect(await page.evaluate(() => window.component.readOnly)).toBe(false)
+
+    await page.evaluate(() => window.component.heartbeat())
+    await expect
+        .poll(() => page.evaluate(() => window.component.heartbeatUnavailable))
+        .toBe(true)
+}
+
 const stored = (page) => page.evaluate(() => Object.keys(localStorage).sort())
 
 const names = (...list) => list.map((name) => keys[name]).sort()
@@ -201,15 +215,37 @@ for (const answer of [500, 'abort']) {
     }) => {
         await open(page, answer)
         await mount(page)
-        await expect
-            .poll(() =>
-                page.evaluate(() => window.component.heartbeatUnavailable),
-            )
-            .toBe(true)
+        await failSecondCheck(page)
 
         expect(await stored(page)).toEqual(Object.values(keys).sort())
     })
 }
+
+test('the text box takes typing again after the connection drops and comes back', async ({
+    page,
+}) => {
+    await open(page, 200)
+    await mount(page)
+    const text = page.getByRole('textbox', { name: 'Content' })
+    await text.pressSequentially('Before')
+
+    heartbeat = 'abort'
+    await page.evaluate(() => window.component.heartbeat())
+    await expect
+        .poll(() => page.evaluate(() => window.component.failedChecks))
+        .toBe(1)
+    await text.pressSequentially(', during')
+
+    await failSecondCheck(page)
+    await expect(text).toHaveAttribute('contenteditable', 'false')
+
+    heartbeat = 200
+    await page.evaluate(() => window.component.heartbeat())
+    await expect(text).toHaveAttribute('contenteditable', 'true')
+    await text.press('End')
+    await text.pressSequentially(', after')
+    await expect(text).toHaveText('Before, during, after')
+})
 
 test('read-only mode keeps the version history button usable and locks the title field', async ({
     page,

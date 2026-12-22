@@ -423,6 +423,16 @@
             "contractTestId": "core.reporting-operator-routing"
         },
         {
+            "id": "core.action.resolve-public-page-text",
+            "kind": "action",
+            "identifier": "Capell\\Core\\Actions\\PublicRead\\ResolvePublicPageTextAction",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "The body, summary and description of a page that may be published outside the rendered page.",
+            "contractTestId": null
+        },
+        {
             "id": "core.action.validate-project-build-bundle",
             "kind": "action",
             "identifier": "Capell\\Core\\Actions\\ProjectBuild\\ValidateProjectBuildManifestBundleAction",
@@ -610,6 +620,16 @@
             "stability": "experimental",
             "introducedVersion": "1.0.0",
             "summary": "Typed extension health checks.",
+            "contractTestId": null
+        },
+        {
+            "id": "core.contract.hides-public-page-text",
+            "kind": "contract",
+            "identifier": "Capell\\Core\\Contracts\\PublicRead\\HidesPublicPageText",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Package-owned answer to whether a page's own text is hidden from visitors.",
             "contractTestId": null
         },
         {
@@ -1051,6 +1071,16 @@
             "introducedVersion": "1.0.0",
             "summary": "Typed portable project build SiteSpec reference.",
             "contractTestId": "core.project-build-manifest-data"
+        },
+        {
+            "id": "core.dto.public-page-text",
+            "kind": "dto",
+            "identifier": "Capell\\Core\\Data\\PublicRead\\PublicPageTextData",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Page text visitors may read.",
+            "contractTestId": null
         },
         {
             "id": "core.dto.public-read-reconciliation",
@@ -1570,6 +1600,16 @@
             "stability": "experimental",
             "introducedVersion": "1.0.0",
             "summary": "Fail-closed public-read eligibility registry consulted by public page projections.",
+            "contractTestId": null
+        },
+        {
+            "id": "core.registry.public-page-text",
+            "kind": "registry",
+            "identifier": "Capell\\Core\\Support\\PublicRead\\PublicPageTextRegistry",
+            "ownerPackage": "capell-app/core",
+            "stability": "experimental",
+            "introducedVersion": "1.0.0",
+            "summary": "Fail-closed registry of packages that can hide a page's own text.",
             "contractTestId": null
         },
         {

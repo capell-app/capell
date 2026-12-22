@@ -402,11 +402,14 @@ it('binds Cmd/Ctrl+S only to the button that saves without publishing', function
     $draft = editorFor(unpublishedPage());
     $live = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]));
     $scheduled = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->addWeek(), 'visible_until' => null]));
+    $offSite = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()]));
 
     expect($draft->getAction('save')?->getKeyBindings())->toBeNull()
         ->and($draft->getAction('saveDraft')?->getKeyBindings())->toBe(['mod+s'])
         ->and($live->getAction('save')?->getKeyBindings())->toBe(['mod+s'])
-        ->and($scheduled->getAction('save')?->getKeyBindings())->toBe(['mod+s']);
+        ->and($scheduled->getAction('save')?->getKeyBindings())->toBe(['mod+s'])
+        ->and($offSite->getAction('save')?->getKeyBindings())->toBeNull()
+        ->and($offSite->getAction('saveDraft')?->getKeyBindings())->toBe(['mod+s']);
 });
 
 it('never binds Cmd/Ctrl+S to a contributed Publish or Submit for review', function (): void {

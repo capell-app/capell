@@ -30,6 +30,7 @@ use Capell\Core\Actions\Redirects\CreateAutomaticRedirectAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PageTypeEnum;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\ContentLock;
 use Capell\Core\Models\Language;
@@ -440,10 +441,9 @@ it('labels the primary button Publish only on a draft page', function (): void {
         ->assertActionVisible('saveDraft');
 });
 
-it('saves a scheduled or expired page with Publish and leaves its schedule and expiry alone', function (array $dates): void {
-    $page = Page::factory()->withTranslations()->createOne($dates);
+it('saves a scheduled page with Publish and leaves its date alone', function (): void {
+    $page = Page::factory()->withTranslations()->createOne(['visible_from' => now()->addWeek()->startOfMinute(), 'visible_until' => null]);
     $visibleFrom = $page->visible_from?->toDateTimeString();
-    $visibleUntil = $page->visible_until?->toDateTimeString();
 
     Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
@@ -460,11 +460,32 @@ it('saves a scheduled or expired page with Publish and leaves its schedule and e
 
     expect($page->name)->toBe('Edited without publishing')
         ->and($page->visible_from?->toDateTimeString())->toBe($visibleFrom)
-        ->and($page->visible_until?->toDateTimeString())->toBe($visibleUntil);
-})->with([
-    'scheduled' => [fn (): array => ['visible_from' => now()->addWeek()->startOfMinute(), 'visible_until' => null]],
-    'expired' => [fn (): array => ['visible_from' => now()->subMonth()->startOfMinute(), 'visible_until' => now()->subDay()->startOfMinute()]],
-]);
+        ->and($page->visible_until)->toBeNull();
+});
+
+it('puts an expired page back on the site with Publish, clearing its end date', function (): void {
+    $page = Page::factory()->withTranslations()->createOne([
+        'visible_from' => now()->subMonth()->startOfMinute(),
+        'visible_until' => now()->subDay()->startOfMinute(),
+    ]);
+
+    Livewire::test(EditPage::class, [
+        'record' => $page->getRouteKey(),
+    ])
+        ->assertActionVisible('save')
+        ->assertActionHasLabel('save', __('capell-admin::button.publish'))
+        ->assertActionVisible('saveDraft')
+        ->fillForm(['name' => 'Edited and published'])
+        ->callAction('save')
+        ->assertHasNoFormErrors()
+        ->assertNotified(__('capell-admin::message.published_notification'));
+
+    $page->refresh();
+
+    expect($page->name)->toBe('Edited and published')
+        ->and($page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published)
+        ->and($page->visible_until)->toBeNull();
+});
 
 // Unpublish / cancel-scheduled-unpublish moved off the EditPage form into the
 // standalone PublishStatusPanel Livewire component; that behaviour and its
@@ -605,7 +626,7 @@ it('warns and blocks saves while another editor has an active page lock', functi
     $component
         ->set('data', [])
         ->call('save')
-        ->assertNotified(__('capell-admin::message.content_lock_active', ['name' => 'Ben']));
+        ->assertNotified(__('capell-admin::message.content_lock_not_saved', ['name' => 'Ben']));
 
     expect($page->refresh()->name)->toBe('Original Name')
         ->and(ContentLock::query()->first()?->user_id)->toBe($owner->getKey());
@@ -1886,7 +1907,7 @@ it('does not persist a content structure change for a locked-out editor', functi
         'record' => $page->getRouteKey(),
     ])
         ->call('pageTypeContentStructureUpdated', ContentStructure::Blocks)
-        ->assertNotified(__('capell-admin::message.content_lock_active', ['name' => 'Ben']));
+        ->assertNotified(__('capell-admin::message.content_lock_not_saved', ['name' => 'Ben']));
 
     expect($page->refresh()->content_structure_override)->toBeNull()
         ->and($page->content_structure)->toBe(ContentStructure::Html);

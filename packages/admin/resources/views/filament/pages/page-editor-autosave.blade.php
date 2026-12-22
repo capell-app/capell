@@ -1,6 +1,7 @@
 {{--
     The page editor autosaves this person's draft a few seconds after they stop changing
-    it. It only keeps the draft: the page changes when they publish. The status stays quiet.
+    it, or at once when they leave the text box or the tab. It only keeps the draft: the
+    page changes when they publish. The status stays quiet.
 
     Typing fires an input event. An image, a link, a format or a pasted passage does not,
     so those are watched for as well. Most of them also happen without changing anything
@@ -12,6 +13,7 @@
 <div
     x-data="{
         saving: false,
+        unsaved: false,
         timer: null,
         before: null,
         ignores(event) {
@@ -41,15 +43,7 @@
 
             this.before ??= JSON.stringify($wire.data)
             clearTimeout(this.timer)
-            this.timer = setTimeout(() => {
-                const changed = JSON.stringify($wire.data) !== this.before
-
-                this.before = this.timer = null
-
-                if (changed) {
-                    this.save()
-                }
-            }, 3000)
+            this.timer = setTimeout(() => this.flush(), 3000)
         },
         queueFrameText(page) {
             const sent = $wire.__instance?.canonical?.data
@@ -64,14 +58,31 @@
         saveSoon() {
             this.before = null
             clearTimeout(this.timer)
-            this.timer = setTimeout(() => {
-                this.timer = null
+            this.timer = setTimeout(() => this.flush(), 3000)
+        },
+        flush() {
+            if (this.timer === null) {
+                return
+            }
+
+            const before = this.before
+
+            clearTimeout(this.timer)
+            this.before = this.timer = null
+
+            if (before === null || JSON.stringify($wire.data) !== before) {
                 this.save()
-            }, 3000)
+            }
         },
         save() {
-            this.saving = true
-            $wire.autosave().finally(() => (this.saving = false))
+            this.saving = this.unsaved = true
+            $wire
+                .autosave()
+                .then(
+                    () => (this.unsaved = Boolean($wire.notSavedBecauseOf)),
+                    () => {},
+                )
+                .finally(() => (this.saving = false))
         },
     }"
     x-init="
@@ -82,9 +93,15 @@
         ;['keydown', 'paste', 'cut', 'drop', 'click'].forEach((name) =>
             page.addEventListener(name, (event) => queueIfChanged(event), true),
         )
+        page.addEventListener('focusout', () => flush())
+        document.addEventListener(
+            'visibilitychange',
+            () => document.visibilityState === 'hidden' && flush(),
+        )
         $wire.$watch('data', () => queueFrameText(page))
     "
     x-on:run-rich-editor-commands.window="$event.detail.livewireId === $wire.id && saveSoon()"
+    x-on:content-lock-free.window="unsaved && save()"
     class="flex items-center text-xs text-gray-500 dark:text-gray-400"
     role="status"
     aria-live="polite"
@@ -97,7 +114,12 @@
     >
     <span
         x-cloak
-        x-show="! saving && $wire.autosavedAt"
+        x-show="! saving && unsaved"
+        >{{ __('capell-admin::scratch_drafts.not_autosaved') }}</span
+    >
+    <span
+        x-cloak
+        x-show="! saving && ! unsaved && $wire.autosavedAt"
         x-bind:title="$wire.autosavedAt ? new Date($wire.autosavedAt).toLocaleString() : ''"
         >{{ __('capell-admin::scratch_drafts.autosaved') }}</span
     >

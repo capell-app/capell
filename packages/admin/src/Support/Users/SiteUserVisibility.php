@@ -86,6 +86,26 @@ final class SiteUserVisibility
     }
 
     /**
+     * Whether the actor works on every one of these sites, whichever is selected. With one set
+     * of roles for every site a permission check alone cannot tell sites apart, so anything
+     * that decides about a person's whole account asks this as well.
+     *
+     * @param  iterable<int>  $siteIds
+     */
+    public static function worksOnEverySite(Authenticatable $actor, iterable $siteIds): bool
+    {
+        $access = SiteAccess::forActor($actor, acrossAssignedSites: true);
+
+        foreach ($siteIds as $siteId) {
+            if (! $access->canSiteId($siteId)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * Whether a specific account is one the actor may never attach or change.
      */
     public static function isGlobalAccount(User $user): bool

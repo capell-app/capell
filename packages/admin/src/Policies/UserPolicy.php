@@ -6,6 +6,7 @@ namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Admin\Support\Users\AccountWideRoles;
+use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
@@ -108,7 +109,7 @@ class UserPolicy
      * Someone may change or remove another person's account (and so their email and password)
      * only when that person reaches nowhere the actor does not already run. The person outranks
      * the actor when they are a super admin, hold a role account-wide, or hold any role on a site
-     * where the actor may not do the same to people. A super admin outranks nobody.
+     * where the actor does not work or may not do the same to people. A super admin outranks nobody.
      */
     private function outranks(Model $record, User $user, string $affix): bool
     {
@@ -127,9 +128,15 @@ class UserPolicy
             return true;
         }
 
+        $siteIds = $access->assignedSiteIds($record, acrossAllSites: true);
+
+        if (! SiteUserVisibility::worksOnEverySite($user, $siteIds)) {
+            return true;
+        }
+
         $permission = self::permission($affix, self::SUBJECT);
 
-        foreach ($access->assignedSiteIds($record, acrossAllSites: true) as $siteId) {
+        foreach ($siteIds as $siteId) {
             if (! PermissionTeamContext::run($siteId, static fn (): bool => $access->hasPermission($user, $permission), $user)) {
                 return true;
             }
