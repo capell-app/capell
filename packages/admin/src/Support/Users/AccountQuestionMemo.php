@@ -19,8 +19,9 @@ use Spatie\Permission\PermissionRegistrar;
  *
  * The answers live on the request itself, so the next request on the same worker starts
  * empty, and a queue job or console command keeps nothing. Every database write, commit or
- * rollback, on any table and any connection, drops them all: a permission taken away is seen
- * by the very next question, even when it went through a raw query that fires no model event.
+ * rollback, on any table and any connection, and the start of every queued job, drops them
+ * all: a permission taken away is seen by the very next question, even when it went through
+ * a raw query that fires no model event.
  *
  * Its limit: a change made by another process is not seen until the next request. Code that
  * takes a lock and then checks again must read the tables itself, not ask through here.

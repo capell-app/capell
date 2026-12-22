@@ -381,6 +381,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Cache;
@@ -1733,7 +1734,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         Event::listen('eloquent.deleting: ' . $roleModel, RolePermissionCeiling::guardRoleDeleting(...));
 
         Event::listen(QueryExecuted::class, AccountQuestionMemo::forgetAfterWrite(...));
-        Event::listen([TransactionCommitted::class, TransactionRolledBack::class], AccountQuestionMemo::forget(...));
+        // A page request can also run queued jobs, and another process may change a role between two of them.
+        Event::listen([TransactionCommitted::class, TransactionRolledBack::class, JobProcessing::class], AccountQuestionMemo::forget(...));
 
         return $this;
     }

@@ -39,6 +39,8 @@ use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -466,6 +468,62 @@ it('keeps an answer for one request only, and none for a queue worker', function
     DB::connection()->unsetEventDispatcher();
     expect($ask())->toBe(5)->and($ask())->toBe(6);
     DB::connection()->setEventDispatcher(resolve(Dispatcher::class));
+});
+
+it('answers for the person signed in now, on the site open now, as roles stand now', function (): void {
+    rolesPerSite(true);
+    $helperRole = Role::query()->create(['name' => 'people_helper', 'guard_name' => 'web']);
+    $helperRole->givePermissionTo('Update:User');
+
+    $administrator = personHolding($this->administrator);
+    $helper = personHolding($helperRole);
+    $editor = personHolding($this->editor);
+    $otherSite = Site::factory()->createOne();
+    $mayUpdate = static fn (Person $signedIn): bool => tap(auth())->setUser($signedIn)->user()?->can('update', $editor) === true;
+    $openSite = static fn (Site $site) => resolve(PermissionRegistrar::class)->setPermissionsTeamId($site->getKey());
+
+    // One container throughout, as on a worker that stays up between requests.
+    beginAdminRequest();
+    expect($mayUpdate($administrator))->toBeTrue()
+        ->and($mayUpdate($helper))->toBeFalse('signed in as someone else, as when impersonating')
+        ->and($mayUpdate($administrator))->toBeTrue('back to the first person');
+
+    $openSite($otherSite);
+    expect($mayUpdate($administrator))->toBeFalse('on a site where neither works');
+    $openSite($this->site);
+    expect($mayUpdate($administrator))->toBeTrue('back on the first site');
+
+    // The two swap roles part-way through the request.
+    DB::table('model_has_roles')->where('model_id', $administrator->getKey())->update(['role_id' => $helperRole->getKey()]);
+    DB::table('model_has_roles')->where('model_id', $helper->getKey())->update(['role_id' => $this->administrator->getKey()]);
+    $administrator->unsetRelations();
+    $helper->unsetRelations();
+    expect($mayUpdate($administrator))->toBeFalse('after the swap')
+        ->and($mayUpdate($helper))->toBeTrue('after the swap');
+
+    beginAdminRequest();
+    expect($mayUpdate($administrator))->toBeFalse('in the next request')
+        ->and($mayUpdate($helper))->toBeTrue('in the next request');
+});
+
+it('asks again for each job, even when a page request runs the queue', function (): void {
+    $actor = personHolding($this->administrator);
+    $asked = 0;
+    $ask = static function () use ($actor, &$asked): int {
+        AccountQuestionMemo::remember('test', [$actor], [], static function () use (&$asked): bool {
+            $asked++;
+
+            return true;
+        });
+
+        return $asked;
+    };
+
+    beginAdminRequest();
+    expect($ask())->toBe(1)->and($ask())->toBe(1);
+
+    event(new JobProcessing('sync', new FakeJob));
+    expect($ask())->toBe(2)->and($ask())->toBe(2);
 });
 
 it('lets an Administrator change an Editor again once a new package permission reaches both roles', function (): void {
