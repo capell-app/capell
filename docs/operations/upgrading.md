@@ -423,7 +423,7 @@ The upgrade pipeline runs once and walks every installed package — core and ap
 
 ## Upgrading an embedded install
 
-This applies when Capell runs inside your own Filament panel (`CAPELL_PANEL_MODE=embedded`). Capell does not copy or run Core's and Admin's migrations that change your roles, permission and users tables. An upgrade from before this rule may have copied some of them into `database/migrations` and then stopped. Capell leaves those files where they are and does not run them, but a plain `php artisan migrate` would.
+This applies when Capell runs inside your own Filament panel (`CAPELL_PANEL_MODE=embedded`). Capell does not copy or run Core's and Admin's migrations that change your roles and permission tables, or that rebuild your users table, link it to Capell's tables or rewrite its rows. It still adds its own columns to users, such as `bio`, `dismissed_hints` and `last_signed_in_at`. An upgrade from before this rule may have copied some of them into `database/migrations` and then stopped. Capell leaves those files where they are and does not run them, but a plain `php artisan migrate` would.
 
 Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. It names any of these files that are present and have not run. Delete the ones it names from `database/migrations`:
 
