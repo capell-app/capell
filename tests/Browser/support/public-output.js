@@ -1,8 +1,11 @@
 const { expect } = require('@playwright/test')
 
+// Keep both lists the same as PublicOutputLeakPolicy in Core.
 const ALLOWED_CAPELL_ATTRIBUTES = new Set([
     'data-capell-agent-schema',
     'data-capell-agent-tools',
+    'data-capell-consent',
+    'data-capell-consent-placeholder',
     'data-capell-cookie',
     'data-capell-interaction',
     'data-capell-origin-cookie',
@@ -11,6 +14,7 @@ const ALLOWED_CAPELL_ATTRIBUTES = new Set([
     'data-capell-stylesheet-fallback-active',
     'data-capell-stylesheet-recovery',
     'data-capell-stylesheet-recovery-runtime',
+    'data-capell-track',
 ])
 
 const ALLOWED_CAPELL_ATTRIBUTE_PREFIXES = [

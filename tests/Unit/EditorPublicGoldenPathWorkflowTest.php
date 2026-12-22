@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Support\Security\PublicOutputLeakPolicy;
 use Capell\Tests\Support\CommandFixture;
 use Dotenv\Dotenv;
 use Symfony\Component\Process\Process;
@@ -26,6 +27,20 @@ it('schedules the editor journey only on tags or explicit requests and retains b
         ->and($uploads[0]['if'])->toBe('failure()')
         ->and($uploads[0]['with']['retention-days'])->toBe(7)
         ->and($uploads[0]['with']['path'])->toBe('${{ runner.temp }}/editor-public-golden-path');
+});
+
+it('allows the same public attributes in the journey as the public output policy does', function (): void {
+    $source = (string) file_get_contents(dirname(__DIR__) . '/Browser/support/public-output.js');
+    $listed = static function (string $constant) use ($source): array {
+        expect(preg_match('/const ' . $constant . ' = (?:new Set\()?\[(.*?)\]/s', $source, $list))->toBe(1);
+        preg_match_all("/'([^']+)'/", $list[1], $names);
+
+        return $names[1];
+    };
+    $policy = new PublicOutputLeakPolicy;
+
+    expect($listed('ALLOWED_CAPELL_ATTRIBUTES'))->toEqualCanonicalizing($policy->allowedCapellRuntimeAttributes())
+        ->and($listed('ALLOWED_CAPELL_ATTRIBUTE_PREFIXES'))->toEqualCanonicalizing($policy->allowedCapellRuntimeAttributePrefixes());
 });
 
 it('prepares an isolated cache-enabled consumer and dispatches the public lifecycle journey', function (): void {
