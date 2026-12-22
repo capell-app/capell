@@ -7,8 +7,12 @@ namespace Capell\Admin\Tests\Feature\Filament\Plugin;
 use Acme\HostPanel\HostDashboard;
 use Acme\HostPanel\HostNavigationGroup;
 use Acme\HostPanel\HostPanelProvider;
+use Acme\HostPanel\HostRotaPage;
 use Acme\HostPanel\HostUserResource;
 use Acme\HostPanel\HostUserResource\ListHostUsers;
+use Acme\HostPanel\VendorOwnItemsPage;
+use Acme\HostPanel\VendorToolsPage;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Concerns\GatedByRoleAndSettings;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
@@ -124,6 +128,24 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->assertSame([HostUserResource::LABEL], $groups->get(HostUserResource::GROUP));
         // The host's dashboard (ungrouped), the host's group and Capell's group: none of Capell's own groups.
         $this->assertEqualsCanonicalizing(['', HostUserResource::GROUP, HostPanelProvider::GROUP], $groups->keys()->all());
+    }
+
+    /** A package page from outside Capell's namespace is hidden too, and the host's own plain page is not. */
+    public function test_the_hosts_own_page_stays_in_the_menu_when_a_package_page_is_registered(): void
+    {
+        $panel = $this->hostPanel()->pages([HostRotaPage::class, VendorToolsPage::class, VendorOwnItemsPage::class]);
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
+        CapellAdmin::registerExtensionPage('vendor/tools', VendorToolsPage::class);
+        CapellAdmin::registerExtensionPage('vendor/tools', VendorOwnItemsPage::class);
+        // Serving a page boots the panel, which wraps the host's navigation manager.
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))
+            ->assertOk()
+            ->assertSee(HostRotaPage::LABEL)
+            ->assertDontSee('Vendor Tools Page')
+            ->assertDontSee('Vendor Own Items Page');
+
+        $this->assertInstanceOf(EmbeddedNavigationManager::class, resolve(NavigationManager::class));
+        $this->assertContains(VendorToolsPage::class, $panel->getPages());
     }
 
     public function test_capell_screens_answer_to_capells_role_store(): void

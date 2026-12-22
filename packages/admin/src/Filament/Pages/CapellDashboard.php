@@ -58,6 +58,7 @@ use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Dashboard\AdminDashboardDataRequestCache;
+use Capell\Admin\Support\Navigation\ExtensionPageMenu;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Core\Actions\FirstRun\ResolveGuidedSetupStateAction;
@@ -1435,6 +1436,10 @@ class CapellDashboard extends Dashboard
             }
 
             if (! $pageClass::canAccess()) {
+                continue;
+            }
+
+            if (resolve(ExtensionPageMenu::class)->hides($pageClass)) {
                 continue;
             }
 

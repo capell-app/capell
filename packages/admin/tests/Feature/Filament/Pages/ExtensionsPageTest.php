@@ -33,6 +33,7 @@ use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
 use Capell\Admin\Support\Extensions\InRequestExtensionRemovalCoordinator;
+use Capell\Admin\Support\Navigation\ExtensionPageMenu;
 use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageTestSchema;
 use Capell\Admin\Tests\Fixtures\Autoload\AbstractPackageSettingsPageTestSettings;
 use Capell\Admin\Tests\Fixtures\Autoload\TestDashboardFilamentWidgetForRegistrar;
@@ -122,17 +123,6 @@ function extensionLifecycleState(string $packageName): array
     ];
 }
 
-function restorePageNavigation(string $page): void
-{
-    if (! class_exists($page)) {
-        throw new RuntimeException(sprintf('Extension page [%s] is not autoloadable.', $page));
-    }
-
-    $reflectionClass = new ReflectionClass($page);
-    $reflectionProperty = $reflectionClass->getProperty('shouldRegisterNavigation');
-    $reflectionProperty->setValue(null, $reflectionProperty->getDefaultValue());
-}
-
 function extensionPackagePath(): string
 {
     return __DIR__;
@@ -170,26 +160,6 @@ function fakeExtensionsPageComposerAvailability(): void
         }
     });
 }
-
-afterEach(function (): void {
-    restorePageNavigation(SettingsPage::class);
-    restorePageNavigation(UpgradePage::class);
-    restorePageNavigation(ExampleExtensionPage::class);
-    restorePageNavigation(PlainRegisteredExtensionPage::class);
-    restorePageNavigation(FixtureClusteredPage::class);
-});
-
-it('puts each screen back in or out of the menu as it was declared', function (): void {
-    // Catches: a screen that starts out of the menu being left in it for the tests that run next.
-    foreach ([SettingsPage::class => true, UpgradePage::class => false] as $page => $declared) {
-        $property = new ReflectionProperty($page, 'shouldRegisterNavigation');
-        $property->setValue(null, ! $declared);
-
-        restorePageNavigation($page);
-
-        expect($property->getValue())->toBe($declared);
-    }
-});
 
 it('uses extensions naming for the local extensions page', function (): void {
     expect(ExtensionsPage::getNavigationLabel())->toBe(__('capell-admin::navigation.extensions'))
@@ -1691,32 +1661,28 @@ it('opens primary extension settings through a direct settings link', function (
         version: '1.2.3',
     );
     CapellCore::forcePackageInstalled('vendor/local-extension');
-    try {
-        Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
-        Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
-        test()->authenticatedUser()->givePermissionTo('View:SettingsPage', 'View:UpgradePage');
-        CapellAdmin::registerExtensionPage('vendor/local-extension', SettingsPage::class);
-        CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
+    Permission::create(['name' => 'View:SettingsPage', 'guard_name' => 'web']);
+    Permission::create(['name' => 'View:UpgradePage', 'guard_name' => 'web']);
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage', 'View:UpgradePage');
+    CapellAdmin::registerExtensionPage('vendor/local-extension', SettingsPage::class);
+    CapellAdmin::registerExtensionPage('vendor/local-extension', UpgradePage::class);
 
-        $extensionRecord = collect((new InstalledExtensionsFilamentWidget)->getExtensionsData())
-            ->firstWhere('id', 'vendor/local-extension');
+    $extensionRecord = collect((new InstalledExtensionsFilamentWidget)->getExtensionsData())
+        ->firstWhere('id', 'vendor/local-extension');
 
-        Livewire::test(InstalledExtensionsFilamentWidget::class)
-            ->assertSuccessful()
-            ->assertTableActionExists('viewExtensionDetails')
-            ->mountTableAction('viewExtensionDetails', 'vendor/local-extension')
-            ->assertMountedActionModalSee(SettingsPage::getUrl())
-            ->assertMountedActionModalSee(UpgradePage::getUrl())
-            ->unmountTableAction()
-            ->assertTableActionHasUrl('openExtension', SettingsPage::getUrl(), record: 'vendor/local-extension');
+    Livewire::test(InstalledExtensionsFilamentWidget::class)
+        ->assertSuccessful()
+        ->assertTableActionExists('viewExtensionDetails')
+        ->mountTableAction('viewExtensionDetails', 'vendor/local-extension')
+        ->assertMountedActionModalSee(SettingsPage::getUrl())
+        ->assertMountedActionModalSee(UpgradePage::getUrl())
+        ->unmountTableAction()
+        ->assertTableActionHasUrl('openExtension', SettingsPage::getUrl(), record: 'vendor/local-extension');
 
-        expect($extensionRecord['secondaryPages'] ?? [])->toHaveCount(1)
-            ->and($extensionRecord['primaryUrl'] ?? null)->toBe(SettingsPage::getUrl())
-            ->and($extensionRecord['secondaryPages'][0]['label'] ?? null)->toBe(__('capell-admin::navigation.upgrade'))
-            ->and($extensionRecord['secondaryPages'][0]['url'] ?? null)->toBe(UpgradePage::getUrl());
-    } finally {
-        restorePageNavigation(UpgradePage::class);
-    }
+    expect($extensionRecord['secondaryPages'] ?? [])->toHaveCount(1)
+        ->and($extensionRecord['primaryUrl'] ?? null)->toBe(SettingsPage::getUrl())
+        ->and($extensionRecord['secondaryPages'][0]['label'] ?? null)->toBe(__('capell-admin::navigation.upgrade'))
+        ->and($extensionRecord['secondaryPages'][0]['url'] ?? null)->toBe(UpgradePage::getUrl());
 });
 
 it('opens package settings as a native extension management modal', function (): void {
@@ -2067,8 +2033,9 @@ it('does not suppress core page navigation when registering extension pages', fu
 
     CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
 
-    // The plain page inherits Filament's flag, so hiding it silences that shared flag; core pages declare their own.
-    expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse()
+    // The plain page inherits Filament's flag, so hiding it must leave that shared flag on.
+    expect(resolve(ExtensionPageMenu::class)->hides(PlainRegisteredExtensionPage::class))->toBeTrue()
+        ->and(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeTrue()
         ->and(CapellDashboard::shouldRegisterNavigation())->toBeTrue()
         ->and(ExtensionsPage::shouldRegisterNavigation())->toBeTrue()
         ->and(ReportsPage::shouldRegisterNavigation())->toBeFalse()
@@ -2077,13 +2044,14 @@ it('does not suppress core page navigation when registering extension pages', fu
         ->and(TranslationBoardPage::shouldRegisterNavigation())->toBeTrue();
 });
 
-it('keeps a clustered extension page in its cluster while silencing an unclustered one', function (): void {
+it('keeps a clustered extension page in its cluster while hiding an unclustered one', function (): void {
     CapellAdmin::registerExtensionPage('vendor/clustered-extension', FixtureClusteredPage::class);
     CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
 
-    // The cluster opens its first visible tab; a silenced clustered page has no tab, so the cluster shows a blank page.
+    // The cluster opens its first visible tab; a hidden clustered page has no tab, so the cluster shows a blank page.
     expect(FixtureClusteredPage::shouldRegisterNavigation())->toBeTrue()
-        ->and(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse();
+        ->and(resolve(ExtensionPageMenu::class)->hides(FixtureClusteredPage::class))->toBeFalse()
+        ->and(resolve(ExtensionPageMenu::class)->hides(PlainRegisteredExtensionPage::class))->toBeTrue();
 });
 
 it('leaves the shared navigation flag alone when registering a clustered page that inherits it', function (): void {
@@ -2548,6 +2516,24 @@ it('does not claim the whole admin for a package registered at or above the app 
 
     expect(collect(ResolveExtensionAdminLinksAction::run($record))->pluck('url')->all())
         ->not->toContain(RoleResource::getUrl());
+});
+
+it('does not list a registered extension page a second time among the screens a package adds', function (): void {
+    grantExtensionsPageAccess();
+    $pageFile = new ReflectionClass(SettingsPage::class)->getFileName();
+    assert(is_string($pageFile));
+    CapellCore::registerPackage(name: 'vendor/settings-page', path: dirname($pageFile), version: '1.0.0');
+    Permission::findOrCreate('View:SettingsPage', 'web');
+    test()->authenticatedUser()->givePermissionTo('View:SettingsPage');
+    // The extension's own record already links to its registered page.
+    $record = ['packageName' => 'vendor/settings-page', 'label' => 'Settings page', 'installed' => true];
+    $urls = fn (): array => array_column(ResolveExtensionAdminLinksAction::run($record), 'url');
+
+    expect($urls())->toContain(SettingsPage::getUrl());
+
+    CapellAdmin::registerExtensionPage('vendor/settings-page', SettingsPage::class);
+
+    expect($urls())->not->toContain(SettingsPage::getUrl());
 });
 
 it('shows an uninstalled extension without admin links and offers to install it', function (): void {
