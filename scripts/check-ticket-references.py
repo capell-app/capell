@@ -37,9 +37,6 @@ def violations(path, contents):
         return []
     name = path.decode(errors='replace')
     found = [f'{name}: the path carries a ticket number'] if PATH.search(path) else []
-    # Images and other binary files hold no text to read.
-    if b'\0' in contents:
-        return found
     if path in ALLOWED_TEXT:
         contents = contents.replace(ALLOWED_TEXT[path], b'')
     if not TEXT.search(contents):

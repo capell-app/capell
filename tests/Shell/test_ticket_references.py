@@ -84,8 +84,13 @@ class TicketReferenceTest(unittest.TestCase):
         self.write('docs/local/notes.md', NUMBER, track=False)
         self.assertEqual(self.check().returncode, 0)
 
-    def test_binary_files_are_not_read_as_text(self):
-        self.write('docs/image.png', b'\x89PNG\0' + NUMBER.encode())
+    def test_a_number_inside_a_binary_file_is_rejected(self):
+        # An image can carry the path it was made from in its metadata.
+        self.write('docs/image.png', b'\x89PNG\0' + NUMBER.encode() + b'\0\xff')
+        self.assertIn(f'docs/image.png:1: {NUMBER}', self.check().stdout)
+
+    def test_an_ordinary_path_passes(self):
+        self.write('src/Capabilities.php', '')
         self.assertEqual(self.check().returncode, 0)
 
     def test_checking_nothing_is_a_failure(self):
