@@ -34,7 +34,6 @@ it('keeps generated host providers out of a copied package test application', fu
     $originalPath = $preparedPath->getValue();
     $bootstrapFile = new ReflectionProperty(AbstractTestCase::class, 'cacheApplicationBootstrapFile');
     $originalBootstrapFile = $bootstrapFile->getValue();
-    $runtimeRole = getenv('CAPELL_TESTBENCH_RUNTIME_ROLE');
     $runtimeRoleCachePaths = [
         'APP_CONFIG_CACHE',
         'APP_PACKAGES_CACHE',
@@ -58,11 +57,6 @@ it('keeps generated host providers out of a copied package test application', fu
     file_put_contents($path, $contents);
 
     try {
-        // The coverage process boots through the runtime-role application, which
-        // intentionally consumes generated host providers. This assertion covers
-        // the ordinary package-test bootstrap, so select it explicitly instead of
-        // inheriting the job-wide runtime role and its cached app.php path.
-        putenv('CAPELL_TESTBENCH_RUNTIME_ROLE=false');
         foreach ($runtimeRoleCachePaths as $key) {
             putenv($key);
             unset($environment[$key], $server[$key]);
@@ -86,7 +80,6 @@ it('keeps generated host providers out of a copied package test application', fu
             ->and(app()->getProvider(CapellServiceProvider::class))->toBeInstanceOf(CapellServiceProvider::class)
             ->and(file_get_contents($path))->toBe($contents);
     } finally {
-        putenv($runtimeRole === false ? 'CAPELL_TESTBENCH_RUNTIME_ROLE' : 'CAPELL_TESTBENCH_RUNTIME_ROLE=' . $runtimeRole);
         foreach ($originalCachePaths as $key => $value) {
             unset($environment[$key], $server[$key]);
 

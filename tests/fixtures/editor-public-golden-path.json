@@ -5,6 +5,7 @@
         "password": "Capell-golden-path-only"
     },
     "page": {
+        "internalName": "Journey internal reference",
         "draftTitle": "Golden Path v1",
         "republishedTitle": "Golden Path v2",
         "slug": "golden-path-v1"

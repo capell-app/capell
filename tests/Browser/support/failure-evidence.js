@@ -160,6 +160,7 @@ class JourneyDiagnostics {
         this.trace = []
         this.allowedResponses = []
         this.allowedLivewireRedirects = []
+        this.allowedReloads = []
     }
 
     registerPage(page, label) {
@@ -187,6 +188,7 @@ class JourneyDiagnostics {
 
         page.on('request', (request) => {
             this.bindAllowedLivewireRedirectRequest(request, page)
+            this.bindAllowedReloadRequest(request, page)
         })
 
         page.on('requestfailed', (request) => {
@@ -207,6 +209,13 @@ class JourneyDiagnostics {
             }
 
             if (
+                message.includes('ERR_ABORTED') &&
+                this.isLockReleaseBeacon(request)
+            ) {
+                return
+            }
+
+            if (
                 this.deferAllowedLivewireRedirectFailure(
                     request,
                     page,
@@ -217,11 +226,16 @@ class JourneyDiagnostics {
                 return
             }
 
+            if (this.deferAllowedReloadFailure(request, page, label, message)) {
+                return
+            }
+
             this.recordFailure('network', label, message, request.url())
         })
 
         page.on('response', (response) => {
             this.consumeAllowedLivewireRedirect(response, page)
+            this.completeAllowedReload(response, page)
 
             if (
                 response.status() < 400 ||
@@ -286,6 +300,23 @@ class JourneyDiagnostics {
         })
     }
 
+    // The page editor reloads itself, for example after a version is restored. Checks it
+    // had in flight are then cut off by the browser. They are forgiven only when they
+    // began before the reload answered, and only if the reload succeeded.
+    allowEditorReloadOnce({ page }) {
+        if (!page) {
+            throw new Error('Expected editor reloads must be page-bound')
+        }
+
+        this.allowedReloads.push({
+            page,
+            pathname: new URL(page.url()).pathname,
+            requests: new Set(),
+            failures: [],
+            succeeded: false,
+        })
+    }
+
     async step(label, callback) {
         const entry = {
             label,
@@ -314,6 +345,7 @@ class JourneyDiagnostics {
 
     assertHealthy(checkpoint) {
         this.flushUnresolvedLivewireRedirectFailures()
+        this.flushAllowedReloads()
 
         if (this.failures.length === 0) {
             return
@@ -328,6 +360,7 @@ class JourneyDiagnostics {
 
     async captureFailure(testInfo) {
         this.flushUnresolvedLivewireRedirectFailures()
+        this.flushAllowedReloads()
         fs.mkdirSync(this.artifactDir, { recursive: true })
 
         const diagnosticsPath = path.join(
@@ -609,6 +642,91 @@ class JourneyDiagnostics {
         }
 
         this.allowedLivewireRedirects = active
+    }
+
+    bindAllowedReloadRequest(request, page) {
+        if (
+            !this.isLivewireUpdateRequest(request) &&
+            !this.isLockHeartbeatRequest(request)
+        ) {
+            return
+        }
+
+        this.allowedReloads
+            .filter((allowed) => allowed.page === page && !allowed.succeeded)
+            .forEach((allowed) => allowed.requests.add(request))
+    }
+
+    deferAllowedReloadFailure(request, page, label, message) {
+        const allowed = this.allowedReloads.find(
+            (candidate) =>
+                candidate.page === page && candidate.requests.has(request),
+        )
+
+        if (!allowed || !message.includes('ERR_ABORTED')) {
+            return false
+        }
+
+        if (!allowed.succeeded) {
+            allowed.failures.push([label, message, request.url()])
+        }
+
+        return true
+    }
+
+    completeAllowedReload(response, page) {
+        if (
+            response.status() >= 400 ||
+            response.request().isNavigationRequest?.() !== true ||
+            response.request().frame?.() !== page.mainFrame?.()
+        ) {
+            return
+        }
+
+        const pathname = new URL(response.url()).pathname
+        const allowed = this.allowedReloads.find(
+            (candidate) =>
+                candidate.page === page &&
+                candidate.pathname === pathname &&
+                !candidate.succeeded,
+        )
+
+        if (allowed) {
+            allowed.succeeded = true
+        }
+    }
+
+    // Each allowance ends at the next checkpoint, whether or not the page reloaded.
+    flushAllowedReloads() {
+        for (const allowed of this.allowedReloads) {
+            if (!allowed.succeeded) {
+                allowed.failures.forEach((failure) =>
+                    this.recordFailure('network', ...failure),
+                )
+            }
+        }
+
+        this.allowedReloads = []
+    }
+
+    isLockHeartbeatRequest(request) {
+        return (
+            request.method?.() === 'POST' &&
+            /^\/admin\/api\/pages\/\d+\/content-lock\/heartbeat$/.test(
+                new URL(request.url()).pathname,
+            )
+        )
+    }
+
+    // The page editor gives up its lock with a beacon as the person leaves. The
+    // browser still sends it, but reports it as aborted because its page is gone.
+    isLockReleaseBeacon(request) {
+        return (
+            request.resourceType?.() === 'ping' &&
+            /^\/admin\/api\/pages\/\d+\/content-lock\/release$/.test(
+                new URL(request.url()).pathname,
+            )
+        )
     }
 
     isLivewireUpdateRequest(request) {

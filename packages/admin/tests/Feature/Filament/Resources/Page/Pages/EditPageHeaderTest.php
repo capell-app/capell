@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\Extenders\PagePreviewActionExtender;
 use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
+use Capell\Admin\Enums\RollbackDirection;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\LandingPageConfigurator;
 use Capell\Admin\Filament\Configurators\Pages\ResultsPageConfigurator;
@@ -464,6 +465,23 @@ it('reloads the editor after a version is restored from the drawer', function ()
         ->dispatch('page-version-restored', pageId: (int) $page->getKey())
         ->assertRedirect(PageResource::getUrl('edit', ['record' => $page]));
 });
+
+it('says a version was restored on the page that reloads', function (RollbackDirection $direction, string $message): void {
+    test()->actingAsAdmin();
+    $page = unpublishedPage();
+    $other = unpublishedPage();
+
+    // A message sent before this request belongs to the page being left, so the
+    // reload would take it away before anyone could read it.
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->dispatch('page-version-restored', pageId: (int) $other->getKey(), direction: $direction->value)
+        ->assertNotNotified(__($message))
+        ->dispatch('page-version-restored', pageId: (int) $page->getKey(), direction: $direction->value)
+        ->assertNotified(__($message));
+})->with([
+    'back' => [RollbackDirection::Back, 'capell-admin::event-sourcing.rollback_done'],
+    'forward' => [RollbackDirection::Forward, 'capell-admin::event-sourcing.roll_forward_done'],
+]);
 
 it('keeps one Preview in the header, preferring a package live preview, and puts the other under More', function (): void {
     test()->actingAsAdmin();

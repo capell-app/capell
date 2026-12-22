@@ -35,15 +35,6 @@ it('rejects reserved frontend paths before resolving public themes', function (s
 
     $response = $this->get('/' . $reservedPath . '/extensions/marketplace');
 
-    // The runtime-role coverage fixture registers the real Filament admin panel,
-    // whose auth middleware correctly redirects an unauthenticated admin request.
-    // The important boundary is that it never reaches the public frontend route.
-    if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $reservedPath === 'admin') {
-        $response->assertRedirect();
-
-        return;
-    }
-
     $response
         ->assertNotFound()
         ->assertDontSee('Frontend unavailable')
@@ -60,12 +51,6 @@ it('rejects the configured admin path before resolving public themes', function 
     expect(resolve(ReservedFrontendPathRegistry::class)->isReserved('admin/pages/125/edit'))->toBeTrue();
 
     $response = $this->get('/admin/pages/125/edit');
-
-    if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true') {
-        $response->assertRedirect();
-
-        return;
-    }
 
     $response
         ->assertNotFound()

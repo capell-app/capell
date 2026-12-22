@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Capell\Admin\Data\Activity\ActivityFieldDiffData;
 use Capell\Admin\Data\Activity\ActivityNestedFieldDiffData;
+use Capell\Admin\Enums\RollbackDirection;
 use Capell\Admin\Filament\RelationManagers\EventSourcedHistoryRelationManager;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\EventSourcing\Actions\RecordPageVersionAction;
@@ -90,8 +91,9 @@ it('rolls a page back to an earlier revision from the timeline', function (): vo
         'pageClass' => EditPage::class,
     ])
         ->callAction(TestAction::make('rollback')->table($targetRevision))
-        ->assertNotified()
-        ->assertDispatched('page-version-restored', pageId: (int) $page->getKey());
+        // The editor confirms it after reloading; see EditPageHeaderTest.
+        ->assertNotNotified()
+        ->assertDispatched('page-version-restored', pageId: (int) $page->getKey(), direction: RollbackDirection::Back->value);
 
     expect($translation->fresh()->title)->toBe('First');
 });
@@ -221,7 +223,7 @@ it('rolls a page forward to undone content from the timeline', function (): void
         'pageClass' => EditPage::class,
     ])
         ->callAction(TestAction::make('rollback')->table($secondRevision))
-        ->assertNotified();
+        ->assertDispatched('page-version-restored', pageId: (int) $page->getKey(), direction: RollbackDirection::Forward->value);
 
     expect($translation->fresh()->title)->toBe('Second');
 
