@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Sites that started on an early release can give one person the same role or permission account-wide and on a site. An old primary key on `model_has_roles` and `model_has_permissions` refused it with `Duplicate entry … for key 'PRIMARY'`; the upgrade drops that key and keeps every assignment. Other sites are not changed.
 - Links added in the page editor's text box work on the public page. The link box finds a page of the site by its title, turns `www.example.com`, an email address, a phone number or a page's name into an address that works, and says what is wrong before a link that would not work is added. Public pages now keep `tel:` links to a real phone number, except in visitors' comments. "Open in new tab" is gone from the box because it never had an effect: links to other sites open in a new tab and links within the site do not.
 - Summaries, meta descriptions and other plain text taken from page content keep a space between paragraphs, list items, table cells and line breaks. "carry it in." followed by a new paragraph no longer reads "carry it in.And here is".
 - Packages can now tell Core that a page's own text is hidden from visitors (`HidesPublicPageText`). Core then leaves that text out of `llms.txt`, `llms-full.txt`, the page's meta description and the fields the headless API reads. The page body asks the same rule. A description an editor typed stays.
