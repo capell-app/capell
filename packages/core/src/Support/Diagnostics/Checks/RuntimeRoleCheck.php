@@ -14,9 +14,9 @@ use Capell\Core\Support\Runtime\RuntimeRolePackageManifest;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Core\Support\Runtime\RuntimeRoleResolver;
 use Composer\InstalledVersions;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\PackageManifest;
+use Illuminate\Support\Arr;
 use Override;
 use Throwable;
 
@@ -195,12 +195,19 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
 
     private function providerListEditedSinceConfigCache(): bool
     {
-        if (! $this->application->configurationIsCached()) {
+        $path = $this->application->getCachedConfigPath();
+
+        if (! is_file($path)) {
             return false;
         }
 
+        // Read from the file, not the loaded configuration: this process may have cached it again since it booted.
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($path, true);
+        }
+
         // Absent from a cache written before this was recorded, or by a web request.
-        $cachedHash = $this->application->make(Repository::class)->get(ApplicationProviderList::CONFIG_HASH_KEY);
+        $cachedHash = Arr::get($this->readArray($path) ?? [], ApplicationProviderList::CONFIG_HASH_KEY);
 
         return is_string($cachedHash) && $cachedHash !== new ApplicationProviderList($this->application)->hash();
     }

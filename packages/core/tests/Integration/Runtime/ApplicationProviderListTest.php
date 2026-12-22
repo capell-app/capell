@@ -110,6 +110,46 @@ it('warns in Doctor only when the list was edited after the configuration was ca
     expect($doctor())->outcome->toBe('passed');
 });
 
+it('does not warn in Doctor when the same process cached the configuration again after the edit', function (): void {
+    $this->files->put($this->basePath . '/bootstrap/app.php', <<<'PHP'
+        <?php
+        $app = Illuminate\Foundation\Application::configure(basePath: dirname(__DIR__))->create();
+        Capell\Core\Support\Runtime\RuntimeRoleBootstrap::configure($app);
+        return $app;
+        PHP);
+    writeApplicationProviderList($this->basePath, '[App\Providers\SiteProvider::class]');
+    writeApplicationProviderList($this->basePath, '[App\Providers\SiteProvider::class]', 'providers.next.php');
+    runApplicationProviderFixture($this->basePath, 'build', 'combined')->mustRun();
+    runApplicationProviderFixture($this->basePath, 'recache-doctor', 'combined')->mustRun();
+    writeApplicationProviderList($this->basePath, '[App\Providers\SiteProvider::class, App\Providers\ExtraProvider::class]', 'providers.next.php');
+
+    $output = runApplicationProviderFixture($this->basePath, 'recache-doctor', 'combined')->mustRun()->getOutput();
+
+    expect(json_decode($output, true, 512, JSON_THROW_ON_ERROR)['doctor'])->outcome->toBe('passed')
+        ->and(bootedApplicationProviders($this->basePath, 'combined'))->toContain('App\Providers\ExtraProvider');
+});
+
+it('deletes only the provider list copies an earlier version left when it builds', function (): void {
+    writeApplicationProviderList($this->basePath, '[App\Providers\SiteProvider::class]');
+    $runtimePath = $this->basePath . '/bootstrap/cache/capell-runtime';
+
+    foreach (['combined', 'public', 'authoring', 'other'] as $directory) {
+        $this->files->ensureDirectoryExists($runtimePath . '/' . $directory);
+        $this->files->put($runtimePath . '/' . $directory . '/providers.php', '<?php return [];');
+        $this->files->put($runtimePath . '/' . $directory . '/routes-v7.php', '<?php');
+    }
+
+    runApplicationProviderFixture($this->basePath, 'build', 'combined')->mustRun();
+
+    foreach (['combined', 'public', 'authoring'] as $role) {
+        expect($runtimePath . '/' . $role . '/providers.php')->not->toBeFile()
+            ->and($runtimePath . '/' . $role . '/routes-v7.php')->toBeFile();
+    }
+
+    expect($runtimePath . '/other/providers.php')->toBeFile()
+        ->and($this->basePath . '/bootstrap/providers.php')->toBeFile();
+});
+
 function writeApplicationProviderList(string $basePath, string $expression, string $file = 'providers.php'): void
 {
     file_put_contents($basePath . '/bootstrap/' . $file, '<?php return ' . $expression . ';');

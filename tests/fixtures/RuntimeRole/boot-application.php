@@ -10,6 +10,7 @@ declare(strict_types=1);
  * build          boot it, then build the role manifests
  * edit-and-build boot it, replace bootstrap/providers.php with providers.next.php, then build
  * doctor         boot it, then run the runtime role check
+ * recache-doctor boot it, replace the list as above, run config:cache, then run the runtime role check
  */
 
 use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
@@ -17,6 +18,7 @@ use Capell\Core\Support\Diagnostics\Checks\RuntimeRoleCheck;
 use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Config\Repository;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Contracts\Foundation\Application as ApplicationContract;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\BootProviders;
@@ -42,9 +44,16 @@ $mergeOnly = new class extends RegisterProviders
     }
 };
 
-$application = new Application($basePath);
+// config:cache boots a fresh application from bootstrap/app.php, so that action needs a real one.
+$application = is_file($basePath . '/bootstrap/app.php')
+    ? require $basePath . '/bootstrap/app.php'
+    : new Application($basePath);
 $application->instance($mergeOnly::class, $mergeOnly);
-RuntimeRoleBootstrap::configure($application);
+
+if (! is_file($basePath . '/bootstrap/app.php')) {
+    RuntimeRoleBootstrap::configure($application);
+}
+
 $application->bootstrapWith([
     LoadEnvironmentVariables::class,
     LoadConfiguration::class,
@@ -52,7 +61,7 @@ $application->bootstrapWith([
     ...($action === 'list' ? [$mergeOnly::class] : [RegisterProviders::class, BootProviders::class]),
 ]);
 
-if ($action === 'edit-and-build') {
+if (in_array($action, ['edit-and-build', 'recache-doctor'], true)) {
     copy($basePath . '/bootstrap/providers.next.php', $basePath . '/bootstrap/providers.php');
 }
 
@@ -60,8 +69,12 @@ if (in_array($action, ['build', 'edit-and-build'], true)) {
     $application->make(BuildRuntimeRoleProviderManifestsAction::class)->handle();
 }
 
+if ($action === 'recache-doctor') {
+    $application->make(Kernel::class)->call('config:cache');
+}
+
 $configuration = $application->make(Repository::class)->all();
-$check = $action === 'doctor' ? $application->make(RuntimeRoleCheck::class)->check() : null;
+$check = in_array($action, ['doctor', 'recache-doctor'], true) ? $application->make(RuntimeRoleCheck::class)->check() : null;
 
 echo json_encode([
     'providers' => array_values(array_filter(

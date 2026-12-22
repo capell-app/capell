@@ -57,6 +57,9 @@ final class BuildRuntimeRoleProviderManifestsAction
         foreach (RuntimeRole::deploymentRoles() as $role) {
             $this->files->ensureDirectoryExists(dirname($this->paths->packages($role)));
 
+            // Earlier versions boot from this copy of the provider list, so a rollback must not find an old one.
+            $this->files->delete(dirname($this->paths->packages($role)) . '/providers.php');
+
             $packages = $this->filterPackages($sourcePackages, $role);
             $allProviders = $this->laravelProviderList($configuredProviders, $packages, $role);
 
