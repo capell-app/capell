@@ -357,7 +357,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
 
             throw_unless($finder instanceof FileViewFinder, RuntimeException::class, 'The configured view finder must support theme namespaces.');
 
-            return new ThemeViewRegistrar($finder, [], $app->make(RecordsExtensionContributionReceipt::class));
+            return new ThemeViewRegistrar($finder, receipts: $app->make(RecordsExtensionContributionReceipt::class));
         });
         $this->app->singleton(ThemeChainResolver::class);
         $this->app->singleton(FrontendCachePolicy::class);

@@ -24,11 +24,11 @@ final class ThemeViewRegistrar implements Resettable
     private array $sharedPaths = [];
 
     /**
-     * @param  list<string>|null  $fallbackPaths
+     * @param  list<string>|null  $fallbackPaths  Exactly these go below the theme. Null keeps what the application and other packages registered.
      */
     public function __construct(
         private readonly FileViewFinder $finder,
-        private ?array $fallbackPaths = null,
+        private readonly ?array $fallbackPaths = null,
         private readonly ?RecordsExtensionContributionReceipt $receipts = null,
     ) {}
 
@@ -50,7 +50,6 @@ final class ThemeViewRegistrar implements Resettable
 
         $paths = array_values(array_unique(array_filter([
             ...$paths,
-            ...$this->sharedPaths(),
             ...$this->fallbackPaths(),
         ], fn (string $path): bool => $path !== '')));
 
@@ -74,7 +73,7 @@ final class ThemeViewRegistrar implements Resettable
 
     public function flushOctaneState(): void
     {
-        $paths = array_values(array_unique([...$this->sharedPaths(), ...$this->fallbackPaths()]));
+        $paths = $this->fallbackPaths();
 
         $this->replaceNamespace($paths);
         $this->registeredKey = null;
@@ -105,7 +104,7 @@ final class ThemeViewRegistrar implements Resettable
             return $this->fallbackPaths;
         }
 
-        return $this->fallbackPaths = [dirname(__DIR__, 3) . '/resources/views'];
+        return array_values(array_unique([...$this->sharedPaths(), dirname(__DIR__, 3) . '/resources/views']));
     }
 
     /** @param list<string> $paths */

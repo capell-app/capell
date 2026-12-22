@@ -127,18 +127,28 @@ it('keeps the views other packages register, below the theme, through theme chan
     $viewFinder = new FileViewFinder(new Filesystem, []);
     $viewFinder->addNamespace('capell', '/package/views');
 
-    $registrar = makeThemeViewRegistrar($viewFinder);
+    $registrar = new ThemeViewRegistrar($viewFinder);
+    $frontendViews = dirname(__DIR__, 3) . '/resources/views';
 
     $registrar->register(['/first/views'], 'first');
 
     $viewFinder->addNamespace('capell', '/late/views');
     $registrar->register(['/second/views'], 'second');
 
-    expect($viewFinder->getHints()['capell'])->toBe(['/second/views', '/package/views', '/late/views', '/frontend/views']);
+    expect($viewFinder->getHints()['capell'])->toBe(['/second/views', '/package/views', '/late/views', $frontendViews]);
 
     $registrar->flushOctaneState();
 
-    expect($viewFinder->getHints()['capell'])->toBe(['/package/views', '/late/views', '/frontend/views']);
+    expect($viewFinder->getHints()['capell'])->toBe(['/package/views', '/late/views', $frontendViews]);
+});
+
+it('uses only the fallback paths it is given', function (): void {
+    $viewFinder = new FileViewFinder(new Filesystem, []);
+    $viewFinder->addNamespace('capell', '/package/views');
+
+    makeThemeViewRegistrar($viewFinder)->register(['/theme/views'], 'theme');
+
+    expect($viewFinder->getHints()['capell'])->toBe(['/theme/views', '/frontend/views']);
 });
 
 it('registers the theme again when its paths were replaced in the meantime', function (): void {
