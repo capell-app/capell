@@ -86,15 +86,13 @@ test.describe('editor to anonymous golden path', () => {
             await adminPage.goto(`${baseUrl}/admin/pages/create`, {
                 waitUntil: 'domcontentloaded',
             })
-            await adminPage
-                .locator('input[id="form.name"]')
-                .first()
-                .fill(pageFixture.draftTitle)
-            const titleInput = adminPage
-                .getByLabel('Page title', { exact: true })
-                .first()
-            await titleInput.fill(pageFixture.draftTitle)
-            await expect(titleInput).toHaveValue(pageFixture.draftTitle)
+            const nameInput = adminPage.locator('input[id="form.name"]').first()
+            await nameInput.fill(pageFixture.draftTitle)
+            // Leaving the name copies it into the empty title.
+            await nameInput.blur()
+            await expect(
+                adminPage.getByLabel('Page title', { exact: true }).first(),
+            ).toHaveValue(pageFixture.draftTitle)
             diagnostics.allowLivewireRedirectOnce({
                 page: adminPage,
                 destinationPathname: /^\/admin\/pages\/\d+\/edit$/,
@@ -182,13 +180,11 @@ test.describe('editor to anonymous golden path', () => {
 
         await diagnostics.step('publish', async () => {
             await adminPage
-                .getByRole('button', {
-                    name: 'Publishing actions',
-                    exact: true,
-                })
+                .getByRole('button', { name: 'Publish', exact: true })
                 .click()
             await adminPage
-                .getByRole('button', { name: 'Publish now', exact: true })
+                .getByRole('dialog')
+                .getByRole('button', { name: 'Publish', exact: true })
                 .click()
             await expect(
                 adminPage.getByText('Published.', { exact: true }).last(),
@@ -234,11 +230,14 @@ test.describe('editor to anonymous golden path', () => {
                 .first()
                 .fill(pageFixture.republishedTitle)
             await adminPage
-                .getByRole('button', { name: 'Save', exact: true })
-                .last()
+                .getByRole('button', { name: 'Publish', exact: true })
                 .click()
+            // Autosave also shows "Saved", so look in the notifications.
             await expect(
-                adminPage.getByText('Saved', { exact: true }).last(),
+                adminPage
+                    .locator('.fi-no-notification')
+                    .getByText('Saved', { exact: true })
+                    .last(),
             ).toBeVisible()
             diagnostics.assertHealthy('republish')
         })
@@ -286,7 +285,7 @@ test.describe('editor to anonymous golden path', () => {
             await adminPage.locator('[data-version-history-link]').click()
             await expect(adminPage.locator('.fi-modal .fi-ta')).toBeVisible()
             const rollbackActions = adminPage.getByRole('button', {
-                name: 'Roll back to here',
+                name: 'Restore',
                 exact: true,
             })
 
@@ -300,7 +299,7 @@ test.describe('editor to anonymous golden path', () => {
             await rollbackActions.nth(rollbackActionCount - 2).click()
             await expect(
                 adminPage.getByRole('heading', {
-                    name: /Roll back to version \d+/,
+                    name: /Restore version \d+/,
                 }),
             ).toBeVisible()
             await adminPage
