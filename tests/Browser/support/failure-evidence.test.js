@@ -203,6 +203,44 @@ test('only ignores ERR_ABORTED for navigation cancellations', () => {
     assert.equal(diagnostics.failures.length, 1)
 })
 
+test('ignores only the page editor lock release beacon that ends with its page', () => {
+    const abortedRequest = (type, pathname) => ({
+        failure: () => ({ errorText: 'net::ERR_ABORTED' }),
+        method: () => 'POST',
+        resourceType: () => type,
+        url: () => `https://example.test${pathname}`,
+        isNavigationRequest: () => false,
+    })
+    const failuresFor = (request) => {
+        const diagnostics = new JourneyDiagnostics({
+            artifactDir: 'unused',
+            secretValues: [],
+        })
+        const page = new EventEmitter()
+        diagnostics.registerPage(page, 'admin')
+        page.emit('requestfailed', request)
+
+        return diagnostics.failures.length
+    }
+    const release = '/admin/api/pages/2/content-lock/release'
+
+    assert.equal(failuresFor(abortedRequest('ping', release)), 0)
+    assert.equal(failuresFor(abortedRequest('fetch', release)), 1)
+    assert.equal(
+        failuresFor(
+            abortedRequest('ping', '/admin/api/pages/2/content-lock/heartbeat'),
+        ),
+        1,
+    )
+    assert.equal(
+        failuresFor({
+            ...abortedRequest('ping', release),
+            failure: () => ({ errorText: 'net::ERR_CONNECTION_REFUSED' }),
+        }),
+        1,
+    )
+})
+
 test('ignores an allowed Livewire POST cancellation only after its successful redirect navigation', () => {
     const diagnostics = new JourneyDiagnostics({
         artifactDir: '/tmp/not-used',

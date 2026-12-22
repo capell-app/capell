@@ -87,12 +87,20 @@ test.describe('editor to anonymous golden path', () => {
                 waitUntil: 'domcontentloaded',
             })
             const nameInput = adminPage.locator('input[id="form.name"]').first()
+            // The form keeps a recovery copy a moment after typing stops. Let that
+            // finish, or the redirect after saving cuts its request off.
+            const recoverySaved = adminPage.waitForResponse((response) =>
+                /^\/livewire-[a-z0-9-]+\/update$/i.test(
+                    new URL(response.url()).pathname,
+                ),
+            )
             await nameInput.fill(pageFixture.draftTitle)
             // Leaving the name copies it into the empty title.
             await nameInput.blur()
             await expect(
                 adminPage.getByLabel('Page title', { exact: true }).first(),
             ).toHaveValue(pageFixture.draftTitle)
+            expect((await recoverySaved).ok()).toBe(true)
             diagnostics.allowLivewireRedirectOnce({
                 page: adminPage,
                 destinationPathname: /^\/admin\/pages\/\d+\/edit$/,

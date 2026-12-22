@@ -207,6 +207,13 @@ class JourneyDiagnostics {
             }
 
             if (
+                message.includes('ERR_ABORTED') &&
+                this.isLockReleaseBeacon(request)
+            ) {
+                return
+            }
+
+            if (
                 this.deferAllowedLivewireRedirectFailure(
                     request,
                     page,
@@ -609,6 +616,17 @@ class JourneyDiagnostics {
         }
 
         this.allowedLivewireRedirects = active
+    }
+
+    // The page editor gives up its lock with a beacon as the person leaves. The
+    // browser still sends it, but reports it as aborted because its page is gone.
+    isLockReleaseBeacon(request) {
+        return (
+            request.resourceType?.() === 'ping' &&
+            /^\/admin\/api\/pages\/\d+\/content-lock\/release$/.test(
+                new URL(request.url()).pathname,
+            )
+        )
     }
 
     isLivewireUpdateRequest(request) {
