@@ -1,6 +1,6 @@
 # Extension stability
 
-The extension surface catalogue has 214 entries: 45 stable, 167 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
+The extension surface catalogue has 218 entries: 45 stable, 171 experimental and 2 internal. Generated from the [extension surface catalogue](extension-surface-catalog.md) by `scripts/build-extension-surface-catalog.php`; do not edit it by hand.
 
 Build on a stable surface and it follows the deprecation promise in [Extension API versioning](extension-api-versioning.md). An experimental surface can change in a minor release, so depend on it only when you accept that. An internal surface is not an extension API.
 
@@ -102,6 +102,7 @@ A registry marked as planned works with contracts that may still be experimental
 | `HeaderMenuItem`                                    | contract       | `capell-app/admin`       | No plan                  |
 | `HealthCheck`                                       | contract       | `capell-app/core`        | No plan                  |
 | `HealthCheckRegistry`                               | registry       | `capell-app/core`        | Planned, no date         |
+| `HidesPublicPageText`                               | contract       | `capell-app/core`        | No plan                  |
 | `InteractionTargetCapabilityContributor`            | contract       | `capell-app/core`        | No plan                  |
 | `MarketplaceComposerChangePublisher`                | contract       | `capell-app/marketplace` | No plan                  |
 | `MarketplaceComposerRemovalAuthorizer`              | contract       | `capell-app/marketplace` | No plan                  |
@@ -111,6 +112,7 @@ A registry marked as planned works with contracts that may still be experimental
 | `PublicArtefactFence`                               | contract       | `capell-app/core`        | No plan                  |
 | `PublicPageReadEligibility`                         | contract       | `capell-app/core`        | No plan                  |
 | `PublicPageReadEligibilityRegistry`                 | registry       | `capell-app/core`        | No plan                  |
+| `PublicPageTextRegistry`                            | registry       | `capell-app/core`        | No plan                  |
 | `PublicRenderDataCacheDependencyRegistry`           | registry       | `capell-app/frontend`    | No plan                  |
 | `PublicRenderDataContributor`                       | contract       | `capell-app/frontend`    | No plan                  |
 | `PublicRenderDataContributorRegistry`               | registry       | `capell-app/frontend`    | Planned, no date         |
