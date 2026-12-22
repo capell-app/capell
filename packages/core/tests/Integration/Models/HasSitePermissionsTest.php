@@ -109,6 +109,9 @@ it('assigns removes and lists roles within a temporary site permission scope', f
 
     expect($registrar->getPermissionsTeamId())->toBe($otherSite->getKey())
         ->and($user->getRolesForSite($site)->pluck('name')->all())->toBe(['site-reviewer'])
+        ->and((new TraitUserAccess)->rolesOnSite($user, $site)->pluck('name')->all())->toBe(['site-reviewer'])
+        ->and((new TraitUserAccess)->rolesOnSite($user, $otherSite))->toHaveCount(0)
+        ->and((new TraitUserAccess)->rolesOnSite(null, $site))->toHaveCount(0)
         ->and($user->hasRoleForSite($site, 'site-reviewer'))->toBeTrue()
         ->and($user->getAssignedSiteIds()->all())->toBe([$site->getKey()])
         ->and($user->isGlobalAdmin())->toBeFalse();

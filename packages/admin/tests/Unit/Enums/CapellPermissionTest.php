@@ -61,5 +61,5 @@ it('defines install and upgrade grants separately', function (): void {
         ->and(CapellPermission::PublishPage->installRoles())->toBe(['editor', 'administrator', 'super_admin'])
         ->and(CapellPermission::PublishPage->upgradeRoles())->toBe(['super_admin'])
         ->and(CapellPermission::RollbackPage->installRoles())->toBe(['editor', 'administrator', 'super_admin'])
-        ->and(CapellPermission::RollbackPage->upgradeRoles())->toBe(['editor', 'administrator', 'super_admin']);
+        ->and(CapellPermission::RollbackPage->upgradeRoles())->toBe(['editor', 'super_admin']);
 });

@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Impersonation;
 
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
@@ -20,17 +22,11 @@ use Spatie\Permission\PermissionRegistrar;
  * the target belongs to must be one the actor can access, and in each of those
  * contexts (and account-wide) the target may hold no permission the actor lacks.
  *
- * Bound per request: the Users table asks once per row, and the actor's own
- * permissions are read once for all of them.
+ * The Users table asks several times per row, so each verdict and each person's
+ * permissions are kept for the request by AccountQuestionMemo, and never here.
  */
 final class ImpersonationCeiling
 {
-    /** @var array<string, array<int|string, array<string, true>>> */
-    private array $actorPermissions = [];
-
-    /** @var array<string, bool> */
-    private array $superAdmins = [];
-
     public function permits(Authenticatable $actor, Authenticatable $target): bool
     {
         if (! $actor instanceof Model || ! $target instanceof Model) {
@@ -55,33 +51,27 @@ final class ImpersonationCeiling
             return false;
         }
 
-        // Without site teams every permission lives in the one account-wide context.
-        if (! resolve(PermissionRegistrar::class)->teams) {
+        return $this->coversPermissionsOf($actor, $target, $siteIds);
+    }
+
+    /**
+     * Whether the actor holds every permission the target holds, account-wide and on each of
+     * these sites. Equal permissions are covered. It compares permissions only: whether the
+     * actor works on the sites, or is a super admin, is for the caller to decide first.
+     *
+     * @param  iterable<int>  $siteIds
+     */
+    public function coversPermissionsOf(Model $actor, Model $target, iterable $siteIds): bool
+    {
+        // Without site teams every permission lives in the one account-wide context. An
+        // embedded install keeps its own assignments, which are always per site.
+        if (! InstallMode::isEmbedded() && ! resolve(PermissionRegistrar::class)->teams) {
             $siteIds = [];
         }
 
-        $targetGlobal = $this->permissionNames($target, null);
+        $siteIds = array_values(collect($siteIds)->unique()->sort()->all());
 
-        if ($targetGlobal === null) {
-            return false;
-        }
-
-        $actorGlobal = $this->actorPermissionNames($actor, null);
-
-        if (array_diff_key($targetGlobal, $actorGlobal) !== []) {
-            return false;
-        }
-
-        foreach ($siteIds as $siteId) {
-            $held = $this->permissionNames($target, $siteId);
-
-            // Null marks a super admin role, which bypasses every permission check.
-            if ($held === null || array_diff_key($held, $this->actorPermissionNames($actor, $siteId) + $actorGlobal) !== []) {
-                return false;
-            }
-        }
-
-        return true;
+        return AccountQuestionMemo::remember('covers', [$actor, $target], $siteIds, fn (): bool => $this->comparePermissions($actor, $target, $siteIds));
     }
 
     /**
@@ -96,7 +86,7 @@ final class ImpersonationCeiling
             return $actor instanceof Model ? null : [];
         }
 
-        $global = $this->actorPermissionNames($actor, null);
+        $global = $this->permissionNames($actor, null) ?? [];
 
         if ($teamId === null || ! resolve(PermissionRegistrar::class)->teams) {
             return $global;
@@ -107,13 +97,34 @@ final class ImpersonationCeiling
         return $held === null ? null : $held + $global;
     }
 
-    /** @return array<string, true> */
-    private function actorPermissionNames(Model $actor, ?int $teamId): array
+    /** @param  list<int>  $siteIds */
+    private function comparePermissions(Model $actor, Model $target, array $siteIds): bool
     {
-        $key = $actor->getMorphClass() . ':' . $actor->getKey();
-        $team = $teamId === null ? '' : (string) $teamId;
+        // Reading permissions reloads the model's roles, which a table row may still need.
+        $target = clone $target;
 
-        return $this->actorPermissions[$key][$team] ??= $this->permissionNames($actor, $teamId) ?? [];
+        $targetGlobal = $this->permissionNames($target, null);
+
+        if ($targetGlobal === null) {
+            return false;
+        }
+
+        $actorGlobal = $this->permissionNames($actor, null) ?? [];
+
+        if (array_diff_key($targetGlobal, $actorGlobal) !== []) {
+            return false;
+        }
+
+        foreach ($siteIds as $siteId) {
+            $held = $this->permissionNames($target, $siteId);
+
+            // Null marks a super admin role, which bypasses every permission check.
+            if ($held === null || array_diff_key($held, ($this->permissionNames($actor, $siteId) ?? []) + $actorGlobal) !== []) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -124,6 +135,12 @@ final class ImpersonationCeiling
      */
     private function permissionNames(Model $user, ?int $teamId): ?array
     {
+        return AccountQuestionMemo::remember('permissions', [$user], [$teamId], fn (): ?array => $this->readPermissionNames($user, $teamId));
+    }
+
+    /** @return array<string, true>|null */
+    private function readPermissionNames(Model $user, ?int $teamId): ?array
+    {
         return PermissionTeamContext::run($teamId, function () use ($user): ?array {
             $access = resolve(UserAccess::class);
 
@@ -132,8 +149,11 @@ final class ImpersonationCeiling
             }
 
             // Loaded here, inside the team, because these models come from a table
-            // query and Capell refuses lazy loading.
-            $user->load(['roles.permissions', 'permissions']);
+            // query and Capell refuses lazy loading. An embedded install reads its own
+            // assignments and never the host's roles.
+            if (! InstallMode::isEmbedded()) {
+                $user->load(['roles.permissions', 'permissions']);
+            }
 
             if ($access->holdsAnyRole($user, $this->superAdminRole())) {
                 return null;
@@ -145,7 +165,7 @@ final class ImpersonationCeiling
 
     private function isSuperAdmin(Model $user): bool
     {
-        return $this->superAdmins[$user->getMorphClass() . ':' . $user->getKey()] ??= PermissionTeamContext::run(null, function () use ($user): bool {
+        return AccountQuestionMemo::remember('super admin', [$user], [], fn (): bool => PermissionTeamContext::run(null, function () use ($user): bool {
             $access = resolve(UserAccess::class);
 
             if (! $user instanceof Authenticatable || ! $access->managesRoles($user)) {
@@ -155,7 +175,7 @@ final class ImpersonationCeiling
             $user->load('roles');
 
             return $access->holdsAnyRole($user, $this->superAdminRole());
-        }, $user);
+        }, $user));
     }
 
     private function superAdminRole(): string

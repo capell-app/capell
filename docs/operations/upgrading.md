@@ -234,11 +234,13 @@ Administrator, and Developer becomes Administrator on every site with the develo
 tools switched on. A published `config/capell.php` that still lists the old `roles`
 keys should be updated to `super_admin`, `administrator`, `editor` and `author`.
 
-Administrator also receives, once, each permission an installed package ships for
-Author or Editor. With Blog that is viewing, creating and updating articles; with
-Layout Builder, viewing layouts and editing their content. The upgrade output lists
-what was added. If you later take one away from Administrator, upgrades do not give it
-back. A permission you had already taken from both Author and Editor is not added.
+Administrator also receives, once, each permission the upgrade gives Author or Editor,
+such as those for page addresses, and each one an installed package ships for them.
+With Blog that is viewing, creating and updating articles; with Layout Builder, viewing
+layouts and editing their content. The upgrade output lists what was added. If you later
+take one away from Administrator, upgrades do not give it back. One you took away before
+this upgrade may be given back this once, so check the list. A package permission you had
+already taken from both Author and Editor is not added.
 
 Run the Core migrations before accepting domain writes or site restorations. The
 `site_domain_claim_locks` table contains a seeded mutex row used by domain saves,
@@ -336,6 +338,18 @@ php artisan capell:upgrade --force --no-clear-cache
 ```
 
 The dashboard Capell info widget also links to the Upgrades page so the upgrade path is visible immediately after signing in.
+
+## Package permissions for Authors and Editors
+
+A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps a permission the role holds from a package, and never adds one. Administrator also keeps any package permission that Editor or Author still holds. A permission an owner added by hand goes, unless a package lists it without saying which roles it is for.
+
+An Administrator also needs permission to edit people. On a site first installed with 1.0.91 or earlier the role may not hold it, and the upgrade does not add it. A super admin can add it with **Reset permissions**, which gives the role its current defaults and removes anything else added by hand.
+
+The upgrade does not change a role your site made itself. Someone whose own role is a site-made administrator role cannot change an Editor's account until a super admin adds the new permission to that role, or gives them the Administrator role as well. If the Roles screen does not list the permission, use the second way. See [who can change whom](../admin/users-and-roles.md#who-can-change-whom).
+
+Publishing Studio adds roles of its own, such as Workspace editor (`workspace_editor`) and Page reviewer (`page_reviewer`). An Administrator who does not hold those permissions cannot change the account of someone with one of these roles. A super admin can change it, or can give the Administrator the same role on that site with **Give site access**, and then the Administrator can.
+
+If your site has no super admin, someone with command-line access can make one. For a new account, run `php artisan capell:user you@example.com --create`. It needs sign-in links to be on (`CAPELL_ADMIN_LOGIN_LINKS_ENABLED`). For an existing account, follow [Admin access](troubleshooting.md#admin-access), which uses `php artisan shield:super-admin`. A super admin can open every site and every setting, so choose the person who owns the installation.
 
 ## Durable Operation Tracking
 

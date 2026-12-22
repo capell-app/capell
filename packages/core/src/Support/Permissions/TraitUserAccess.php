@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Permissions;
 
+use Capell\Core\Contracts\Permissions\ListsSiteRoles;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Site;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,7 @@ use Spatie\Permission\Contracts\Role;
  * Answers through the role methods Capell's HasSitePermissions and Spatie's
  * HasRoles traits add to the User model. A model without them holds no roles.
  */
-final class TraitUserAccess implements UserAccess
+final class TraitUserAccess implements ListsSiteRoles, UserAccess
 {
     #[Override]
     public function managesRoles(?Authenticatable $user): bool
@@ -78,6 +80,16 @@ final class TraitUserAccess implements UserAccess
         return array_values($user->getRoleNames()
             ->filter(fn (mixed $name): bool => is_string($name) && $name !== '')
             ->all());
+    }
+
+    #[Override]
+    public function rolesOnSite(?Authenticatable $user, Site $site): EloquentCollection
+    {
+        if (! $user instanceof Authenticatable || ! method_exists($user, 'getRolesForSite')) {
+            return new EloquentCollection;
+        }
+
+        return $user->getRolesForSite($site);
     }
 
     #[Override]

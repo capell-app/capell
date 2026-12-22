@@ -32,6 +32,7 @@ use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\Reports\ReportRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\VoltRouteComponent;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Support\Workspace\AdminWorkspaceRegistry;
@@ -286,6 +287,7 @@ final class SingletonLifetimeInventory
     {
         return [
             SiteOwnedHosts::class => 'Site-domain answers live in a WeakMap keyed by the request object and are dropped by the tagged per-operation reset, which also runs before every queued job because a worker keeps one request object for all of them.',
+            AccountQuestionMemo::class => 'The only static is a counter that goes up at every database write, commit, rollback and queued job, and holds no answer. Answers are kept on the request object under the ids of the people asked about, so the next request starts empty; a counter carried over can only make an answer be asked again, never reused.',
             SignalDispatchGuard::class => 'Weak application and fibre keys isolate in-flight reporting; finally releases completed dispatches without retaining request containers.',
             HasModelRelations::class => 'This trait provides a deliberate boot registry shared by every operation.',
             ActivityMaintenanceLock::class => 'The still-held check is set only while run() holds the lock and cleared before it returns or throws, so nothing outlives a rollup or prune or crosses requests.',

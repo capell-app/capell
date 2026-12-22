@@ -42,7 +42,7 @@ The interface (`packages/core/src/Contracts/Permissions/UserAccess.php`):
 | `assignedSiteIds(?Authenticatable, bool $acrossAllSites)` | Sites where the user holds a role |
 | `assign`, `assignGlobally`, `assignOnSite` | Gives a role in the active scope, on every site, or on one site |
 
-Two implementations exist. `CapellServiceProvider` binds one with `bindIf`, so an application can replace it:
+Two implementations exist. `CapellServiceProvider` binds one with `bindIf`, so an application can replace it. A replacement may also implement `Capell\Core\Contracts\Permissions\ListsSiteRoles`, so the Users list can name the role that stops an edit; without it, the list says only that the account cannot be changed:
 
 - `TraitUserAccess` (standalone, the default) delegates to the methods that `HasSitePermissions` and Spatie's `HasRoles` add to the model, guarded by `method_exists`. A standalone install behaves as it did before the service existed.
 - `EmbeddedUserAccess` (when `capell.install.mode` is `embedded`) answers from `capell_role_assignments` only. It never reads the host's roles, permissions or traits.
