@@ -239,11 +239,15 @@ mkdir -p "$scratch/sample-app/routes" "$scratch/sample-app/storage/app"
     parse_args --core-path "$root" --workdir "$scratch/sample-work"
     prepare_workdir
     APP_DIR="$scratch/sample-app"
-    artisan() { printf '%s\n' "$*" >>"$scratch/sample-calls"; }
+    artisan() {
+        printf '%s\n' "$*" >>"$scratch/sample-calls"
+        [[ "$*" != *--help* ]] || echo '--admin-email'
+    }
     step_install_demo_site
 ) >"$scratch/sample.out" 2>&1
 check 'the demo site step passes' 0 $?
-contains 'the demo site is given the sample pages an upgrade could break' "$scratch/sample-calls" 'capell:theme-foundation-demo'
+contains 'the demo site is given the sample pages an upgrade could break' "$scratch/sample-calls" 'capell:theme-foundation-demo --no-interaction --site=Upgrade Path Check'
+contains 'the demo site has the name its sample pages are added to' "$scratch/sample-calls" '--site-name=Upgrade Path Check'
 
 # A site made from the published skeleton still requires the installer, which this Core retired.
 # The upgrade must remove it as the upgrade guide says, or Composer cannot install this Core.

@@ -523,8 +523,14 @@ step_install_demo_site() {
     # The check signs in through its own route, so the generated password is never needed.
     if [[ "$(artisan capell:install --help)" == *--admin-email* ]]; then
         artisan capell:install --no-interaction --demo \
+            --site-name="Upgrade Path Check" \
             --url="http://127.0.0.1:$PORT" \
             --admin-email="$ADMIN_EMAIL" >"$LOG_DIR/install.log" 2>&1
+        # A new site starts without the theme's sample pages, so add them: an upgrade that breaks
+        # published pages shows only on a site that has some.
+        artisan capell:theme-foundation-demo --no-interaction \
+            --site="Upgrade Path Check" \
+            --url="http://127.0.0.1:$PORT" >"$LOG_DIR/sample-pages.log" 2>&1
     else
         artisan capell:install --no-interaction --demo \
             --url="http://127.0.0.1:$PORT" \
@@ -532,10 +538,6 @@ step_install_demo_site() {
             --email="$ADMIN_EMAIL" \
             --password="$(openssl rand -hex 16)" >"$LOG_DIR/install.log" 2>&1
     fi
-    # A new site starts without the theme's sample pages, so add them: an upgrade that breaks
-    # published pages shows only on a site that has some.
-    artisan capell:theme-foundation-demo --no-interaction \
-        --url="http://127.0.0.1:$PORT" >"$LOG_DIR/sample-pages.log" 2>&1
     # The scratch app gains two routes that let the check act as this administrator; see the
     # fixture for why. They exist on both sides of the upgrade, so they cannot mask a change.
     cp "$HELPERS/fixtures/sign-in-route.php" "$APP_DIR/routes/upgrade-path-sign-in.php"
