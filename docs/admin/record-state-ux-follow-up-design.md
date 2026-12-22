@@ -1,6 +1,5 @@
 # Admin Record State UX Follow-up Design
 
-**Task:** CAP-0080
 **Date:** 2026-08-01
 **Status:** Implemented and locally verified — 2026-08-02
 

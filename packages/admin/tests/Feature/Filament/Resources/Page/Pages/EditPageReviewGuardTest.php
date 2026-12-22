@@ -440,7 +440,7 @@ it('guards nothing when the installed handler cannot stage edits for review', fu
  * The Pages list, and the agent tools, reach a page without the editor: each must ask the same
  * question as the editor does. Without that, an editor who cannot publish takes a live page down
  * from the list (delete, restore, force delete, move) or rewrites it through an agent, with no
- * review (CAP-5005).
+ * review.
  *
  * @return list<string>
  */
@@ -552,7 +552,7 @@ it('refuses an agent write onto a live page from an editor whose changes need re
 ]);
 
 // Catches: deleting or moving a never-published parent taking its live children with it, because the delete and
-// move checks only looked at the page acted on and a draft parent has nothing to review (CAP-5005).
+// move checks only looked at the page acted on and a draft parent has nothing to review.
 it('refuses deleting or moving a draft parent that has a live page beneath it, for an editor whose changes need review', function (): void {
     bindReviewStagingHandler();
     $parent = livePageForReviewGuard(['visible_from' => PublishSentinel::draftValue()]);
@@ -608,7 +608,7 @@ function editPageTranslationKey(Testable $component): string
 }
 
 // Catches: a never-published parent being edited through the page editor (new slug or new parent) rewriting the
-// addresses of the live pages beneath it, because the save only asked about the page being edited (CAP-5005).
+// addresses of the live pages beneath it, because the save only asked about the page being edited.
 it('refuses a new slug or parent for a never-published page while a live page sits beneath it', function (string $change): void {
     bindReviewStagingHandler();
     [$parent, $child, $newParent] = draftParentWithLiveChild();

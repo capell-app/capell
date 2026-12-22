@@ -63,3 +63,12 @@ richContentPlugins.forEach((plugin) => {
         outfile: `./publishes/build/js/filament/rich-content-plugins/${plugin}.js`,
     })
 })
+
+// A plain script, loaded once by the text box itself.
+compile({
+    ...defaultOptions,
+    platform: 'browser',
+    format: 'iife',
+    entryPoints: ['./resources/js/filament/text-images.js'],
+    outfile: './publishes/build/js/filament/text-images.js',
+})

@@ -46,7 +46,7 @@ final class TransitionPublicationAction
             return $result;
         }
 
-        // CAP-0460: a page moving into a publicly-visible window is hard-gated
+        // A page moving into a publicly-visible window is hard-gated
         // by `required: publish` property completeness. Pages are the only
         // model property values attach to, and only transitions that make the
         // record MORE visible are gated — narrowing visibility (unpublish,

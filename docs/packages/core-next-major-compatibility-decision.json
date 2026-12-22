@@ -17,6 +17,6 @@
         ],
         "separateDecision": "Livewire/Blaze runtime choice"
     },
-    "gate": "CAP-0270 adoption proof and a real 2.x compatibility line",
+    "gate": "Adoption proof and a real 2.x compatibility line",
     "rollback": "configuration-only on 1.x; do not remove stable adapters before the gate passes"
 }

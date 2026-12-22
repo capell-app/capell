@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * (title/content on {@see Translation}) has none either: visibility is a
  * read-time gate against the owning page's `visible_from`/`visible_until`
  * (see {@see HasPublishDates}), not a stored
- * projection. See the CAP-0460 Task 0 assumption-check note.
+ * projection.
  *
  * @property int $id
  * @property int $site_id

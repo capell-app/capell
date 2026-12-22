@@ -18,11 +18,14 @@ test('discovers only durable JSON receipts below the repository receipt director
             root,
             'docs',
             'screenshot-receipts',
-            'cap0133',
+            'admin-screens',
         )
         fs.mkdirSync(receiptDirectory, { recursive: true })
         fs.writeFileSync(path.join(receiptDirectory, 'valid.json'), '{}')
-        fs.writeFileSync(path.join(receiptDirectory, 'notes.md'), 'not evidence')
+        fs.writeFileSync(
+            path.join(receiptDirectory, 'notes.md'),
+            'not evidence',
+        )
 
         assert.deepEqual(discoverReceiptFiles(root), [
             path.join(receiptDirectory, 'valid.json'),

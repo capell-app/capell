@@ -446,6 +446,34 @@
             ]
         },
         {
+            "id": "admin-text-box-image",
+            "title": "Add image box in the page's text box.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "PageResource/EditPage/attachFiles",
+            "scenario": "admin-index",
+            "url": "/pages/{first-record}/edit",
+            "waitFor": ".fi-modal-open .filepond--root",
+            "beforeWait": [
+                {
+                    "type": "scrollIntoView",
+                    "selector": ".fi-fo-rich-editor:has(.tiptap[aria-label='Content'])"
+                },
+                {
+                    "type": "click",
+                    "selector": ".fi-fo-rich-editor:has(.tiptap[aria-label='Content']) [data-rich-editor-tool='attachFiles']"
+                }
+            ],
+            "docsPage": "docs/admin/media-management.md",
+            "output": "packages/admin/docs/images/screenshots/admin-text-box-image.png",
+            "required": false,
+            "notes": "Shows adding a photo to the text, with the largest size the site takes and a description.",
+            "covers": [
+                "packages/admin/src/Filament/Components/Forms/Editor/ImageBox.php"
+            ]
+        },
+        {
             "id": "admin-user-give-site-access",
             "title": "Give site access action on the user edit page.",
             "package": "admin",

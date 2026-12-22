@@ -12,7 +12,7 @@ Use **Invite someone** at the top of the Users list to send a link instead of se
 
 ![The invitation form on the Users list](../images/generated/admin/action-invite-user.png)
 
-Leave **Sites they can work on** empty to give the role on every site. Choose one or more sites to give it on those sites only, so the person sees pages on each.
+Leave **Sites they can work on** empty to give the role on every site you have now, or choose the sites to give it on. The sites are fixed when you send the invitation. If you make another site later, open the person from the Users list and choose **Give site access** to add it.
 
 The person opens the link from their email and chooses their own password.
 
@@ -45,7 +45,7 @@ People join by invitation, so nobody sets or shares a password for someone else.
 2. Click **Invite someone**.
 3. Fill **Name** and **Email address**.
 4. Choose what they can do. Each role is one line; **See what they can do** opens the full list.
-5. Optionally choose the sites they can work on.
+5. Choose the sites they can work on, or leave the field empty for all the sites you have now. Sites you make later are not included.
 6. Click **Send invitation**. They get an email with a link to choose their own password.
 
 ### The first person, and getting back in
@@ -101,7 +101,15 @@ You can also open a user and choose **Give site access** to add roles on any sit
 
 The same person can hold a different role on each site, or none.
 
-A role held account-wide (set on the user's own **Roles** field) stops applying on a site where that person has a site role. Capell scopes page permissions to the site being worked on, so give the person every role they need on that site, for example **Editor** as well as **Workspace editor**. Capell warns you when a grant would leave an account-wide role behind.
+### Someone who cannot open any site
+
+A role says what a person can do, not which sites they can open. Only a super admin can open every site. Anyone else with a role but no site signs in and sees no pages. This includes people invited to all sites before invitations gave the role on each site.
+
+The Users list says **Cannot open any site yet** under their status, and so does the top of their own page. Choose **Give site access** there, then pick each site and what they can do on it.
+
+### Roles without a site
+
+A role set on the user's own **Roles** field opens no site by itself, and stops applying on a site where that person has a site role. Capell scopes page permissions to the site being worked on, so give the person every role they need on that site, for example **Editor** as well as **Workspace editor**. Capell warns you when a grant would leave a role without a site behind.
 
 ## Restrict a page type to certain roles
 
