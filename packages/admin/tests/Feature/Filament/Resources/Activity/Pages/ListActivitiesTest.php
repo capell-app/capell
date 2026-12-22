@@ -14,9 +14,12 @@ use Capell\Admin\Tests\Fixtures\Activity\GlobalAuditUser;
 use Capell\Admin\Tests\Fixtures\Autoload\PackageActivityChangeSetBuilderForListTest;
 use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -101,6 +104,42 @@ it('links translation activity to the translatable resource', function (): void 
         ->assertSee('updated translation')
         ->assertSee('Translation')
         ->assertSeeHtml('href="' . e(PageResource::getUrl('edit', ['record' => $page])) . '"');
+});
+
+it('opens when translations of a media file, a language and a page are in the log', function (): void {
+    $french = Language::factory()->createOne(['name' => 'French']);
+
+    $page = Page::factory()->createOne(['name' => 'Opening times']);
+
+    foreach ([
+        Media::factory()->createOne(['name' => 'Farm shop photo', 'model_type' => $page->getMorphClass(), 'model_id' => $page->getKey()]),
+        Language::factory()->createOne(['name' => 'Welsh']),
+        $page,
+    ] as $record) {
+        $translation = Translation::factory()->language($french)->translatable($record)->createOne();
+        activity()->performedOn($translation)->event('updated')->log('updated translation');
+    }
+
+    Livewire::test(ListActivities::class)
+        ->assertSuccessful()
+        ->assertSee('Farm shop photo')
+        ->assertSee('Welsh')
+        ->assertSee('Opening times');
+
+    $loadedBlueprints = ActivityResource::getEloquentQuery()->get()
+        ->map(fn (Model $activity): mixed => $activity->getRelationValue('subject'))
+        ->whereInstanceOf(Translation::class)
+        ->mapWithKeys(fn (Translation $translation): array => [
+            $translation->translatable::class => $translation->translatable->relationLoaded('blueprint'),
+        ]);
+
+    expect($loadedBlueprints->all())->toEqual([
+        Media::class => false,
+        Language::class => false,
+        Page::class => true,
+        // Creating the page also created its site, whose translation is in the log too.
+        Site::class => true,
+    ]);
 });
 
 it('does not expose an open resource action for activity without a linked subject', function (): void {
