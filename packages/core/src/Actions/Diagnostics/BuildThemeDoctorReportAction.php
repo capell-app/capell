@@ -120,7 +120,7 @@ final class BuildThemeDoctorReportAction
         $viewsPath = rtrim($themePath, DIRECTORY_SEPARATOR) . '/resources/views';
 
         if (! File::isDirectory($viewsPath)) {
-            return new DoctorCheckResultData('Theme views', false, 'Missing resources/views directory.', 'Add a page wrapper and section views.');
+            return new DoctorCheckResultData('Theme views', false, 'Missing resources/views directory.', 'Add at least one view that replaces a view of the parent theme, at the same path.');
         }
 
         return new DoctorCheckResultData('Theme views', true, 'Theme views directory exists.');

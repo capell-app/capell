@@ -190,7 +190,7 @@ These commercial fields are proposals; Marketplace review decides the certificat
 `performance.cacheSafety.cacheable` is `true` when your output is stored in Capell's public page cache. A cacheable surface must list at least one invalidation source, each one of:
 
 - `{ "model": "<ModelClass>", "events": ["created", "updated"] }` for a model whose changes alter the output.
-- `{ "settings": "<SettingsClass>" }` for output driven by a settings class.
+- `{ "settings": "<SettingsClass>" }` for output driven by a settings class. Saving it refreshes the stored public pages of every site.
 - `{ "event": "<EventClass>" }` for output that changes when an event fires.
 
 `capell.json` may start with `"$schema": "https://capell.app/schema/capell-manifest-v3.schema.json"` so editors can offer completion. Capell ignores the key.

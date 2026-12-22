@@ -224,7 +224,7 @@ final class MakeThemeCommand extends Command
 
         $this->newLine();
         $this->info(sprintf('%s is installed and is the live theme of the default site.', $input->displayName));
-        $this->line(sprintf('Edit the templates in %s/resources/views, then reload the site to see your changes.', $input->packageDirectory()));
+        $this->line(sprintf('Edit the footer view and stylesheet in %s/resources, run php artisan capell:frontend-after-install --apply, then reload the site to see your changes.', $input->packageDirectory()));
 
         return CommandAlias::SUCCESS;
     }

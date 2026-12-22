@@ -80,6 +80,33 @@ it('uses an existing direct application dependency as the explicit resolution', 
         ->and($plan->diagnostics)->toHaveCount(1);
 });
 
+it('keeps exact versions exact and ranges as ranges for each manager', function (FrontendPackageManager $manager, array $expected): void {
+    $path = dependencyPlanPath();
+    File::put($path . '/package.json', json_encode([
+        'packageManager' => $manager->value . '@1.0.0',
+        'dependencies' => ['swiper' => '12.0.3'],
+        'devDependencies' => ['vite' => '8.3.5', 'tailwindcss' => '^4.3.0'],
+    ], JSON_THROW_ON_ERROR));
+    $registry = new FrontendPackageDependencyRegistry;
+    $registry->register(new FrontendPackageDependencyData('swiper', '^12.0.0', FrontendPackageDependencyType::Runtime, 'capell-app/gallery'));
+    $registry->register(new FrontendPackageDependencyData('vite', '^8.0.0', FrontendPackageDependencyType::Development, 'capell-app/frontend'));
+    $registry->register(new FrontendPackageDependencyData('tailwindcss', '^4.0.0', FrontendPackageDependencyType::Development, 'capell-app/frontend'));
+
+    $plan = runBoundAction(ResolveFrontendDependencyPlanAction::class, new ResolveFrontendDependencyPlanAction($registry), $path);
+
+    expect($plan->installCommands())->toBe($expected);
+})->with([
+    // npm alone saves an exact version with a caret, and --save-exact would also pin the ranges beside it.
+    'npm' => [FrontendPackageManager::Npm, [
+        ['npm', 'install', '--save-dev', 'tailwindcss@^4.3.0'],
+        ['npm', 'install', '--save-exact', 'swiper@12.0.3'],
+        ['npm', 'install', '--save-dev', '--save-exact', 'vite@8.3.5'],
+    ]],
+    'pnpm' => [FrontendPackageManager::Pnpm, [['pnpm', 'add', 'swiper@12.0.3'], ['pnpm', 'add', '--save-dev', 'tailwindcss@^4.3.0', 'vite@8.3.5']]],
+    'yarn' => [FrontendPackageManager::Yarn, [['yarn', 'add', 'swiper@12.0.3'], ['yarn', 'add', '--dev', 'tailwindcss@^4.3.0', 'vite@8.3.5']]],
+    'bun' => [FrontendPackageManager::Bun, [['bun', 'add', 'swiper@12.0.3'], ['bun', 'add', '--dev', 'tailwindcss@^4.3.0', 'vite@8.3.5']]],
+]);
+
 function dependencyPlanPath(): string
 {
     $path = sys_get_temp_dir() . '/capell-dependency-plan-test';

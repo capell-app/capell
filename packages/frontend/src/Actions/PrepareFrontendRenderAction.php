@@ -16,6 +16,7 @@ use Capell\Frontend\Events\FrontendRenderPreparing;
 use Capell\Frontend\Support\Cache\PublicPageRenderDataCache;
 use Capell\Frontend\Support\Loader\PageLoader;
 use Capell\Frontend\Support\Render\FrontendResponseRendererRegistry;
+use Capell\Frontend\Support\View\ThemeViewRegistrar;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -41,6 +42,7 @@ final class PrepareFrontendRenderAction
             ->remember($renderContext, fn (): PublicPageRenderData => BuildPublicPageRenderDataAction::run($renderContext));
 
         Event::dispatch(new FrontendRenderPreparing($context, $renderContext));
+        resolve(ThemeViewRegistrar::class)->refresh();
 
         $context->setFrontendData('runtimeManifest', $runtimeResolution->runtimeManifest);
         $context->setFrontendData('publicPageRenderData', $renderContext->publicRenderData);

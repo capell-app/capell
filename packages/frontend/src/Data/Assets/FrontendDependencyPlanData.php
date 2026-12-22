@@ -14,6 +14,7 @@ final class FrontendDependencyPlanData extends Data
      * @param  array<int, string>  $developmentCommand
      * @param  array<string, array<string, mixed>>  $requirements
      * @param  array<int, array<string, mixed>>  $diagnostics
+     * @param  list<array<int, string>>  $exactCommands  Installs for exact versions the manager would otherwise loosen.
      */
     public function __construct(
         public readonly FrontendPackageManager $manager,
@@ -21,5 +22,15 @@ final class FrontendDependencyPlanData extends Data
         public readonly array $developmentCommand,
         public readonly array $requirements,
         public readonly array $diagnostics,
+        public readonly array $exactCommands = [],
     ) {}
+
+    /** @return list<array<int, string>> */
+    public function installCommands(): array
+    {
+        return array_values(array_filter(
+            [$this->runtimeCommand, $this->developmentCommand, ...$this->exactCommands],
+            static fn (array $command): bool => $command !== [],
+        ));
+    }
 }

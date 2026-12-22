@@ -305,6 +305,25 @@ migration.
 Marketplace acquisition runs Composer without plugins or scripts, then checks the requested package and new or version-changed dependencies before lifecycle work, migrations and provider activation. This does not isolate Composer's own execution or prevent other processes observing the changed vendor tree before verification.
 A failed check stops the operation and restores Composer state. See [install verification](../packages/extension-lifecycle.md#install-verification) for policy and recovery guidance.
 
+## Theme and application views
+
+Public pages now read the live theme's own views. Before, a theme could be live while its views were ignored. For every `capell::` view, the first match in this order is shown:
+
+1. views your application adds with `View::prependNamespace('capell', …)`, `View::addNamespace('capell', …)` or `resources/views/vendor/capell`
+2. `resources/themes/<theme key>` in your application
+3. the live theme's `resources/views`, then its parent themes'
+4. views from other packages, then Capell's own
+
+View files that were ignored can therefore start to show. Before you upgrade, list the ones your application holds:
+
+```bash
+find resources/themes resources/views/vendor/capell -name '*.blade.php' 2>/dev/null
+```
+
+Files under `resources/themes/<theme key>` count only for sites whose live theme has that key. If you maintain a theme package, also list its `resources/views`. Each file whose path matches a `capell::` view replaces that view: `resources/themes/acme/components/footer/index.blade.php` replaces the footer. Move or delete the ones you do not want. After the upgrade, open the pages that use the rest and check them.
+
+A view inside a Composer package counts as that package's, even when the package lives in your repository, so it comes below the theme. To override a theme's view, keep the file in your application or in a [child theme](../packages/creating-custom-themes.md#public-theme-views).
+
 ## Admin view escaping fixes
 
 If your application overrides Capell Admin Blade views under

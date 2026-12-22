@@ -72,7 +72,7 @@
             "cacheable": false,
             "variesBy": [],
             "sensitiveOutput": false,
-            "invalidationSources": [],
+            "invalidationSources": [{ "settings": "{{ escapedNamespace }}\\Settings\\PackageSettings" }],
             "queueInvalidation": false
         }
     },
