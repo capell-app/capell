@@ -1148,7 +1148,7 @@ final class InstalledPanelRuntime
         }
 
         if ($panels !== []) {
-            return PanelOwnership::panel(array_key_first($panels), $route->getDomain(), $declared['guests'] || $this->isSignInPage($route));
+            return PanelOwnership::panel((string) array_key_first($panels), $route->getDomain(), $declared['guests'] || $this->isSignInPage($route));
         }
 
         if ($this->isPublicAction($route) || $this->isPublicRouteFile($route)) {
@@ -1280,7 +1280,7 @@ final class InstalledPanelRuntime
      * The panels the route names (`filament.{panel}.`) or whose panel middleware it declares. As a route is
      * registered these come only from its route groups; as it is matched, from all it declares now.
      *
-     * @return array<string, true>
+     * @return array<array-key, true> PHP keeps a numeric id as an integer key.
      */
     private function panelsNamedBy(Route $route, bool $asMatched, bool $includeUnknown = false): array
     {

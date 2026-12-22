@@ -84,7 +84,8 @@ return [
         'download' => 'First download the admin package, which some of the lines below come from:',
         'interface' => 'Change the line that declares the class to:',
         'body' => 'Paste these lines at the top of the class body:',
-        'replaces' => 'Your own trait has these methods too. The admin needs these versions.',
+        'both' => 'Your own trait has this method too. Both your rule and the one the admin needs apply.',
+        'replaces' => 'Your own trait has these methods too, and the admin needs its versions. What yours do stops applying: :methods.',
         'rerun' => 'Then run php artisan capell:install again.',
     ],
     'failure' => [

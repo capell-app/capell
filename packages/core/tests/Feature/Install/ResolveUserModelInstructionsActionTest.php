@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Enums\CapellPermission;
 use Capell\Core\Actions\Install\ResolveUserModelInstructionsAction;
 use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
 use Capell\Core\Data\Install\UserModelInstructionsData;
@@ -9,7 +10,9 @@ use Capell\Core\Data\InstallInputData;
 use Capell\Tests\Fixtures\Models\User;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\File;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Traits\HasRoles;
 
 beforeEach(function (): void {
@@ -151,7 +154,7 @@ trait OpensTheOffice
 {
     public function canAccessPanel(\Filament\Panel $panel): bool { return $this->email === 'boss@example.test'; }
 
-    public function canImpersonate(): bool { throw new \LogicException('The admin needs its own version.'); }
+    public function canImpersonate(): bool { return true; }
 
     public function hasRole($roles, ?string $guard = null): bool { throw new \LogicException('The admin needs its own version.'); }
 }
@@ -189,4 +192,68 @@ PHP;
         ->and($user->forceFill(['email' => 'boss@example.test'])->canAccessPanel(Panel::make()))->toBeTrue()
         ->and($user->forceFill(['email' => 'other@example.test'])->canAccessPanel(Panel::make()))->toBeFalse()
         ->and(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull();
+});
+
+/**
+ * A model whose trait has the methods given, as it is once the printed lines are pasted into it.
+ *
+ * @return array{0: string, 1: string}
+ */
+function pastedUserModel(string $directory, string $methods): array
+{
+    $source = str_replace(
+        ['class User', 'use Notifiable;'],
+        ["trait HouseRules\n{\n" . $methods . "\n}\n\nclass User", 'use Notifiable, HouseRules;'],
+        starterKitUserSource(),
+    );
+    $first = str_replace('\\User', '', useApplicationUserModel($directory, $source));
+    $lines = ResolveUserModelInstructionsAction::run(['capell-app/admin'])->lines;
+    $start = (int) array_search(__('capell-core::install.user_model.body'), $lines, true);
+    $end = (int) array_search(__('capell-core::install.user_model.rerun'), $lines, true);
+    $body = str_replace($first . '\\', 'App\\Models\\', implode("\n", array_slice($lines, $start + 1, $end - $start - 1)));
+    $pasted = str_replace("implements MustVerifyEmail\n{\n", "implements MustVerifyEmail, \\Filament\\Models\\Contracts\\FilamentUser\n{\n" . $body . "\n", $source);
+    $namespace = 'AcmeUsers' . bin2hex(random_bytes(6));
+    $path = $directory . '/' . $namespace . '.php';
+    File::put($path, str_replace(['namespace App\\Models;', '\\App\\Models\\'], ['namespace ' . $namespace . ';', '\\' . $namespace . '\\'], $pasted));
+    require $path;
+    config()->set('auth.providers.users.model', $namespace . '\\User');
+
+    return [implode("\n", $lines), $namespace . '\\User'];
+}
+
+it('keeps the rules of the application about who may be impersonated beside its own', function (bool $own, bool $capell): void {
+    [, $model] = pastedUserModel($this->directory, <<<'PHP'
+    public function canImpersonate(): bool { return $this->email !== 'trainee@example.test'; }
+
+    public function canBeImpersonated(?User $actor = null): bool { return $actor?->email !== 'trainee@example.test' && $this->email !== 'director@example.test'; }
+PHP);
+    Relation::morphMap(['acme-user' => $model]);
+    $permission = Permission::findOrCreate(CapellPermission::ImpersonateUsers->name(), 'web');
+    $person = static function (string $email, bool $allowed) use ($model, $permission) {
+        /** @var User $user */
+        $user = new $model;
+        $user->forceFill(['name' => 'Someone', 'email' => $email, 'password' => 'secret'])->save();
+
+        return $allowed ? $user->givePermissionTo($permission) : $user;
+    };
+    // Capell lets people with the permission act as others, and nobody act as them.
+    $actor = $person($own ? 'helper@example.test' : 'trainee@example.test', $capell);
+    $target = $person($own ? 'staff@example.test' : 'director@example.test', ! $capell);
+
+    expect($actor->canImpersonate())->toBe($own && $capell)
+        ->and($target->canBeImpersonated($actor))->toBe($own && $capell)
+        ->and(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull();
+})->with([
+    'both allow it' => [true, true],
+    'only the application allows it' => [true, false],
+    'only Capell allows it' => [false, true],
+]);
+
+it('says which rules stop applying when a method cannot be kept beside its own', function (): void {
+    [$lines, $model] = pastedUserModel($this->directory, <<<'PHP'
+    public function canBeImpersonated(string $reason): bool { return $reason === 'support'; }
+PHP);
+
+    expect($lines)->toContain(__('capell-core::install.user_model.replaces', ['methods' => 'canBeImpersonated']))
+        ->and(method_exists($model, 'canBeImpersonated'))->toBeTrue();
 });

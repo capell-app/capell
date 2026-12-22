@@ -41,6 +41,7 @@ use Capell\Admin\Http\Middleware\RunOnCapellScreens;
 use Capell\Admin\Http\Middleware\SetAdminLocale;
 use Capell\Admin\Http\Middleware\ShowInstallCommandWhenCapellIsNotInstalled;
 use Capell\Admin\Providers\AdminServiceProvider;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Embedded\EmbeddedSiteScope;
@@ -211,6 +212,11 @@ class CapellAdminPlugin implements Plugin
     #[Override]
     public function register(Panel $panel): void
     {
+        // Installed packages start next, and some register admin routes at once.
+        if ($this->embedded) {
+            AdminPanelEntrypoint::embedIn($panel);
+        }
+
         if (! app()->isBooted()) {
             resolve(InstalledRuntimeLifecycle::class)->refreshForBootstrap();
         }

@@ -8,10 +8,13 @@ use Capell\Core\Data\Install\UserModelInstructionsData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\Patches\UserModelPatch;
 use Capell\Core\Support\Patching\PatchStatus;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use PhpToken;
 use ReflectionClass;
+use ReflectionMethod;
+use ReflectionNamedType;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -26,8 +29,8 @@ final class ResolveUserModelInstructionsAction
     use AsFake;
     use AsObject;
 
-    /** The methods of a trait the lines may name before its package is downloaded. */
-    private const array METHODS_BEFORE_DOWNLOAD = [
+    /** Whether someone may be impersonated, named here because the admin package may not be downloaded yet. */
+    private const array IMPERSONATION_METHODS = [
         UserModelPatch::IMPERSONATION_TRAIT => ['canImpersonate', 'canBeImpersonated'],
     ];
 
@@ -152,6 +155,10 @@ final class ResolveUserModelInstructionsAction
             fn (string $trait): array => $this->traitLines($class, $trait),
             $logs ? $missing : [...$missing, UserModelPatch::LOGGING_TRAIT],
         ));
+        foreach ($this->combinedMethods($class, $missing) as $method => $trait) {
+            array_push($body, '', ...$this->combinedMethodLines($trait->getMethod($method)));
+        }
+
         if (! $logs) {
             array_push($body, '', ...array_map(
                 static fn (string $line): string => $line === '' ? '' : '    ' . $line,
@@ -163,39 +170,129 @@ final class ResolveUserModelInstructionsAction
     }
 
     /**
-     * Two traits with a method of the same name stop PHP from loading the class, unless one is chosen. Capell's
-     * is, because the admin relies on it. A method written in the class itself needs no choice and stays.
+     * Two traits with a method of the same name stop PHP from loading the class, unless one is chosen. Where both
+     * can apply, each is kept under a name of its own for the method that asks them both; otherwise Capell's is
+     * chosen, because the admin relies on it. A method written in the class itself needs no choice and stays.
      *
      * @param  ReflectionClass<object>  $class
      * @return list<string>
      */
     private function traitLines(ReflectionClass $class, string $trait): array
     {
-        $methods = trait_exists($trait)
-            ? array_column(new ReflectionClass($trait)->getMethods(), 'name')
-            : (self::METHODS_BEFORE_DOWNLOAD[$trait] ?? []);
+        $combined = $this->combinedMethods($class, [$trait]);
         $choices = [];
-        foreach ($methods as $method) {
-            // Only the trait the class took it from: naming one the class already passed over is an error too.
-            $owners = array_keys(array_filter(
-                $class->getTraits(),
-                fn (ReflectionClass $own): bool => $this->suppliesMethod($own, $class, $method),
-            ));
-            if ($owners === []) {
+        $replaced = [];
+        foreach ($this->methodsOf($trait) as $method) {
+            $owner = $this->supplier($class, $method);
+            if (! $owner instanceof ReflectionClass) {
                 continue;
             }
 
-            $choices[] = '        \\' . $trait . '::' . $method . ' insteadof \\' . implode(', \\', $owners) . ';';
+            if (isset($combined[$method])) {
+                $choices[] = '        \\' . $trait . '::' . $method . ' as capell' . ucfirst($method) . ';';
+                $choices[] = '        \\' . $owner->getName() . '::' . $method . ' as own' . ucfirst($method) . ';';
+
+                continue;
+            }
+
+            $choices[] = '        \\' . $trait . '::' . $method . ' insteadof \\' . $owner->getName() . ';';
+            $replaced[] = $method;
         }
 
-        return $choices === []
-            ? ['    use \\' . $trait . ';']
-            : [
-                '    // ' . __('capell-core::install.user_model.replaces'),
-                '    use \\' . $trait . ' {',
-                ...$choices,
-                '    }',
-            ];
+        if ($choices === []) {
+            return ['    use \\' . $trait . ';'];
+        }
+
+        return [
+            ...($replaced === [] ? [] : ['    // ' . __('capell-core::install.user_model.replaces', ['methods' => implode(', ', $replaced)])]),
+            '    use \\' . $trait . ' {',
+            ...$choices,
+            '    }',
+        ];
+    }
+
+    /** @return list<string> */
+    private function methodsOf(string $trait): array
+    {
+        return trait_exists($trait)
+            ? array_column(new ReflectionClass($trait)->getMethods(), 'name')
+            : (self::IMPERSONATION_METHODS[$trait] ?? []);
+    }
+
+    /**
+     * The application's own rules about impersonation that can be asked beside Capell's, with the trait each is in:
+     * they can be called with the signed-in person, or with nothing.
+     *
+     * @param  ReflectionClass<object>  $class
+     * @param  list<string>  $missing
+     * @return array<string, ReflectionClass<object>>
+     */
+    private function combinedMethods(ReflectionClass $class, array $missing): array
+    {
+        $combined = [];
+        foreach (array_intersect_key(self::IMPERSONATION_METHODS, array_flip($missing)) as $methods) {
+            foreach ($methods as $method) {
+                $owner = $this->supplier($class, $method);
+                if (! $owner instanceof ReflectionClass) {
+                    continue;
+                }
+
+                $own = $owner->getMethod($method);
+                if ($own->isStatic()) {
+                    continue;
+                }
+
+                if ($own->getNumberOfRequiredParameters() > ($this->takesActor($own) ? 1 : 0)) {
+                    continue;
+                }
+
+                $combined[$method] = $owner;
+            }
+        }
+
+        return $combined;
+    }
+
+    /** Whether the application's own `canBeImpersonated()` can be passed the person asking, who may be unknown. */
+    private function takesActor(ReflectionMethod $own): bool
+    {
+        $parameter = $own->getParameters()[0] ?? null;
+        $type = $parameter?->getType();
+
+        return $own->getName() === 'canBeImpersonated' && $parameter !== null && ! $parameter->isPassedByReference()
+            && ($type === null || ($type instanceof ReflectionNamedType && $type->allowsNull()
+                && ($type->getName() === 'mixed' || is_a(Authenticatable::class, $type->getName(), true) || is_a($type->getName(), Authenticatable::class, true))));
+    }
+
+    /**
+     * The method that allows only what both Capell and the application allow.
+     *
+     * @return list<string>
+     */
+    private function combinedMethodLines(ReflectionMethod $own): array
+    {
+        $method = $own->getName();
+        $asked = $method === 'canBeImpersonated';
+
+        return [
+            '    // ' . __('capell-core::install.user_model.both'),
+            '    public function ' . $method . '(' . ($asked ? '?\\' . Authenticatable::class . ' $actor = null' : '') . '): bool',
+            '    {',
+            '        return $this->capell' . ucfirst($method) . '(' . ($asked ? '$actor' : '') . ')'
+                . ' && $this->own' . ucfirst($method) . '(' . ($this->takesActor($own) ? '$actor' : '') . ');',
+            '    }',
+        ];
+    }
+
+    /**
+     * The trait the class takes the method from. Naming one it already passed over is an error too.
+     *
+     * @param  ReflectionClass<object>  $class
+     * @return ReflectionClass<object>|null
+     */
+    private function supplier(ReflectionClass $class, string $method): ?ReflectionClass
+    {
+        return array_find($class->getTraits(), fn (ReflectionClass $trait): bool => $this->suppliesMethod($trait, $class, $method));
     }
 
     /**

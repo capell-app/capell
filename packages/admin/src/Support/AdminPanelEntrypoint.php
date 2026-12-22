@@ -4,14 +4,27 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support;
 
-use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
+use Filament\Panel;
 
 final class AdminPanelEntrypoint
 {
     /** The id of the panel a full install creates. */
     public const string PANEL = 'admin';
+
+    private const string EMBEDDED_PANEL = 'capell-admin.embedded-panel';
+
+    /**
+     * Capell is being added to this panel. Packages register their admin routes while it is still being built,
+     * before Filament lists it. The first panel serves Capell's own routes.
+     */
+    public static function embedIn(Panel $panel): void
+    {
+        if (! app()->bound(self::EMBEDDED_PANEL)) {
+            app()->instance(self::EMBEDDED_PANEL, $panel);
+        }
+    }
 
     /**
      * The id of the panel serving Capell's own admin routes: the configured one, or in an embedded install the
@@ -21,19 +34,19 @@ final class AdminPanelEntrypoint
     public static function panel(): string
     {
         $configured = config('capell-admin.panel.id');
-        if (is_string($configured) && $configured !== '') {
-            return $configured;
+        if ((is_string($configured) || is_int($configured)) && $configured !== '') {
+            return (string) $configured;
         }
 
-        if (InstallMode::isEmbedded()) {
-            foreach (Filament::getPanels() as $id => $panel) {
-                if ($panel->hasPlugin(CapellAdminPlugin::ID)) {
-                    return $id;
-                }
-            }
+        if (! InstallMode::isEmbedded()) {
+            return self::PANEL;
         }
 
-        return self::PANEL;
+        if (! app()->bound(self::EMBEDDED_PANEL)) {
+            Filament::getPanels();
+        }
+
+        return app()->bound(self::EMBEDDED_PANEL) ? resolve(self::EMBEDDED_PANEL)->getId() : self::PANEL;
     }
 
     public static function domain(): ?string

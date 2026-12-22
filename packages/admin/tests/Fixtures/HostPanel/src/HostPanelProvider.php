@@ -28,6 +28,8 @@ final class HostPanelProvider extends PanelProvider
     /** Whether the host adds Capell embedded, or as today's standalone plugin. */
     public static bool $embedded = true;
 
+    public static string $id = 'backoffice';
+
     #[Override]
     public function panel(Panel $panel): Panel
     {
@@ -35,7 +37,7 @@ final class HostPanelProvider extends PanelProvider
 
         return $panel
             ->default()
-            ->id('backoffice')
+            ->id(self::$id)
             ->path('backoffice')
             ->login()
             ->brandName(self::BRAND)

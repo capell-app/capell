@@ -110,7 +110,7 @@ final class ServeTransferDownloadAction
         $runtime = resolve(InstalledPanelRuntime::class);
         $guards = [];
         foreach (array_keys(Filament::getPanels()) as $id) {
-            $panel = $runtime->capellPanel($id);
+            $panel = $runtime->capellPanel((string) $id);
             if ($panel instanceof Panel) {
                 $guards[$panel->getAuthGuard()] = true;
             }
