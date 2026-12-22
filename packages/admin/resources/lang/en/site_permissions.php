@@ -30,5 +30,7 @@ return [
     'confirm_revocations' => 'I have reviewed these access changes and confirm any role removals.',
     'review_required' => 'Review and confirm the access changes before removing any roles.',
     'user_not_available' => 'You can only change site access for people who already have it. To add someone new, invite them from the Users page.',
+    'role_beyond_yours' => 'Nothing was saved. You cannot give or remove a role that allows more than you can do on this site: :roles.',
+    'locked_roles' => 'Also has: :roles. You cannot change this, because it allows more than you can do on this site.',
     'stale' => 'Site access, users or roles have changed. Close this form and review the current assignments before saving again.',
 ];

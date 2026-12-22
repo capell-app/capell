@@ -99,6 +99,8 @@ it('ignores roles and permissions the host gave the user in its own Spatie table
     $user->assignRole($hostRole);
     $user->assignRole(Role::findOrCreate('super_admin', 'web'));
 
+    expect(resolve(EmbeddedUserAccess::class)->rolesOnSite($user, $site))->toHaveCount(0);
+
     onSite($site, function () use ($user): void {
         expect(embeddedAccess()->hasPermission($user, 'Update:Page'))->toBeFalse()
             ->and(embeddedAccess()->holdsAnyRole($user, ['host-manager', 'super_admin']))->toBeFalse()

@@ -96,7 +96,8 @@ enum CapellPermission
             self::ManageSitePermissions,
             self::ManagePageRestrictions => ['administrator', 'super_admin'],
             self::ManageAdvancedPresentationSettings => ['super_admin'],
-            self::RollbackPage => ['editor', 'administrator', 'super_admin'],
+            // Administrator gets what Author and Editor get, once: see GrantAdministratorPackageDefaultsAction.
+            self::RollbackPage => ['editor', 'super_admin'],
             default => ['super_admin'],
         };
     }

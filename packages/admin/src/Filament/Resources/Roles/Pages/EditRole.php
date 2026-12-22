@@ -9,6 +9,7 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\Shield\BuildRolePermissionChangeSetAction;
 use Capell\Admin\Actions\Shield\LogRolePermissionChangesAction;
 use Capell\Admin\Actions\Shield\ResetRoleToDefaultPermissionsAction;
+use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
 use Capell\Admin\Data\Shield\RolePermissionChangeSetData;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
@@ -18,6 +19,7 @@ use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Component;
@@ -25,6 +27,7 @@ use Filament\Schemas\Components\Text;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 use Override;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
@@ -41,8 +44,6 @@ class EditRole extends ShieldEditRole
      * @var list<string>|null
      */
     private ?array $permissionNamesBeforeSave = null;
-
-    private ?string $guardNameBeforeSave = null;
 
     #[Override]
     public function getFormActionsContentComponent(): Component
@@ -91,6 +92,13 @@ class EditRole extends ShieldEditRole
                 ->authorize('update')
                 ->action(function (): void {
                     $actor = auth()->user();
+                    $role = $this->roleRecord();
+
+                    $this->refuseRoleBeyondTheEditors($role);
+                    $this->refusePermissionsBeyondTheEditors(
+                        ResolveDefaultRolePermissionsAction::run($role->name, $role->guard_name),
+                        $role->getAttribute((string) config('permission.column_names.team_foreign_key', 'team_id')),
+                    );
 
                     ResetRoleToDefaultPermissionsAction::run(
                         $this->getRecord(),
@@ -104,8 +112,8 @@ class EditRole extends ShieldEditRole
                         ->success()
                         ->send();
                 }),
-            // The built-in roles stay: the list hides their delete action, so the page does too.
-            DeleteAction::make()->hidden(fn (): bool => RoleResource::isSystemRole($this->roleRecord())),
+            // The list hides the delete action by the same rule.
+            DeleteAction::make()->hidden(fn (): bool => ! RoleResource::canBeDeletedBySignedInPerson($this->roleRecord())),
         ];
     }
 
@@ -116,20 +124,21 @@ class EditRole extends ShieldEditRole
     #[Override]
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        $this->guardNameBeforeSave = $this->roleRecord()->guard_name;
+        $this->refuseAnotherGuard($data);
+        $this->refuseRoleBeyondTheEditors($this->roleRecord());
+
         $this->permissionNamesBeforeSave = $this->permissionNamesForRole();
 
         $mutated = parent::mutateFormDataBeforeSave($data);
 
         // A default role shows no permission grid, so it keeps exactly what it holds.
-        if (RoleResource::isDefaultRole($this->roleRecord())) {
-            $this->permissions = collect($this->permissionNamesBeforeSave);
-        }
+        $this->permissions = RoleResource::isDefaultRole($this->roleRecord())
+            ? collect($this->permissionNamesBeforeSave)
+            : $this->permissions->merge($this->permissionNamesNotOnTheForm())->unique()->values();
 
         $this->refusePermissionsBeyondTheEditors(
             $this->permissions,
             $this->roleRecord()->getAttribute((string) config('permission.column_names.team_foreign_key', 'team_id')),
-            $this->permissionNamesBeforeSave,
         );
 
         return $mutated;
@@ -140,16 +149,12 @@ class EditRole extends ShieldEditRole
     {
         parent::afterSave();
 
-        if ($this->permissionNamesBeforeSave !== null && $this->guardNameBeforeSave !== null) {
+        if ($this->permissionNamesBeforeSave !== null) {
             $this->getRecord()->refresh()->load('permissions');
-            $guardNameAfterSave = $this->roleRecord()->guard_name;
 
             LogRolePermissionChangesAction::run(
                 $this->getRecord(),
-                $this->buildPermissionChangeSet(
-                    $this->permissionIdentities($this->permissionNamesBeforeSave, $this->guardNameBeforeSave, $guardNameAfterSave),
-                    $this->permissionIdentities($this->permissionNamesForRole(), $guardNameAfterSave, $this->guardNameBeforeSave),
-                ),
+                $this->buildPermissionChangeSet($this->permissionNamesBeforeSave, $this->permissionNamesForRole()),
                 auth()->user() instanceof Model ? auth()->user() : null,
             );
         }
@@ -182,14 +187,12 @@ class EditRole extends ShieldEditRole
     {
         $formState = is_array($this->data) ? $this->data : [];
         $changeSet = BuildRolePermissionChangeSetAction::run($this->getRecord(), $formState);
-        $guardNameBeforeSave = $this->roleRecord()->guard_name;
-        $guardNameAfterSave = $this->guardNameFromFormState($formState);
-        $after = $this->selectedPermissionNamesFromFormState($formState);
+        $after = $this->normalizePermissionNames([
+            ...$this->selectedPermissionNamesFromFormState($formState),
+            ...$this->permissionNamesNotOnTheForm(),
+        ]);
 
-        return $this->buildPermissionChangeSet(
-            $this->permissionIdentities($changeSet->before, $guardNameBeforeSave, $guardNameAfterSave),
-            $this->permissionIdentities($after, $guardNameAfterSave, $guardNameBeforeSave),
-        );
+        return $this->buildPermissionChangeSet($changeSet->before, $after);
     }
 
     /**
@@ -208,22 +211,6 @@ class EditRole extends ShieldEditRole
     }
 
     /**
-     * @param  list<string>  $permissionNames
-     * @return list<string>
-     */
-    private function permissionIdentities(array $permissionNames, string $guardName, string $comparisonGuardName): array
-    {
-        if ($guardName === $comparisonGuardName) {
-            return $permissionNames;
-        }
-
-        return array_map(
-            fn (string $permissionName): string => $guardName . ':' . $permissionName,
-            $permissionNames,
-        );
-    }
-
-    /**
      * @param  Collection<int, string>|array<int, string>  $permissionNames
      * @return list<string>
      */
@@ -238,15 +225,40 @@ class EditRole extends ShieldEditRole
     }
 
     /**
-     * @param  array<string, mixed>  $formState
+     * What the role holds but no list on the form shows, such as a package's own permission. The
+     * person saving cannot see it, so a save never takes it away.
+     *
+     * @return list<string>
      */
-    private function guardNameFromFormState(array $formState): string
+    private function permissionNamesNotOnTheForm(): array
     {
-        $guardName = $formState['guard_name'] ?? null;
+        $shown = [];
 
-        return is_string($guardName) && $guardName !== ''
-            ? $guardName
-            : $this->roleRecord()->guard_name;
+        foreach ($this->form->getFlatComponents() as $component) {
+            if ($component instanceof CheckboxList) {
+                $shown = [...$shown, ...array_map(strval(...), array_keys($component->getOptions()))];
+            }
+        }
+
+        return array_values(array_diff($this->permissionNamesForRole(), $shown));
+    }
+
+    /**
+     * A role stays on the guard it was made for, because the people who hold it hold it there. The
+     * form keeps the guard in a hidden field.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function refuseAnotherGuard(array $data): void
+    {
+        $guardName = $this->roleRecord()->guard_name;
+
+        // Shield reads the raw form state when it saves the permissions, so both are checked.
+        if (($data['guard_name'] ?? null) === $guardName && ($this->data['guard_name'] ?? null) === $guardName) {
+            return;
+        }
+
+        throw ValidationException::withMessages(['data.name' => (string) __('capell-admin::generic.role_guard_fixed')]);
     }
 
     /**

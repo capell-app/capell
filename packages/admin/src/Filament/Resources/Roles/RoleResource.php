@@ -13,7 +13,9 @@ use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
 use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Roles\Pages\ViewRole;
 use Capell\Admin\Filament\Resources\Roles\Schemas\RolePermissionPresetsSchema;
+use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Admin\Support\Users\HiddenRoles;
+use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
@@ -186,7 +188,7 @@ class RoleResource extends ShieldRoleResource
                 ActionGroup::make([
                     self::updatePermissionsAction(),
                     DeleteAction::make()
-                        ->hidden(fn (Role $record): bool => self::isSystemRole($record)),
+                        ->hidden(fn (Role $record): bool => ! self::canBeDeletedBySignedInPerson($record)),
                 ])->color('gray'),
             ])
             ->toolbarActions([
@@ -196,6 +198,19 @@ class RoleResource extends ShieldRoleResource
                         if ($records->contains(fn (Role $role): bool => self::isSystemRole($role))) {
                             Notification::make()
                                 ->title(__('capell-admin::generic.role_system_not_deletable'))
+                                ->warning()
+                                ->send();
+
+                            $action->cancel();
+                        }
+
+                        $beyond = $records->reject(fn (Role $role): bool => resolve(RolePermissionCeiling::class)->covers(auth()->user(), $role));
+
+                        if ($beyond->isNotEmpty()) {
+                            Notification::make()
+                                ->title(__('capell-admin::generic.role_delete_beyond_your_own', [
+                                    'roles' => $beyond->map(fn (Role $role): string => RoleLabel::label($role->name))->implode(', '),
+                                ]))
                                 ->warning()
                                 ->send();
 
@@ -267,6 +282,12 @@ class RoleResource extends ShieldRoleResource
             UserListState::superAdminRoleName(),
             Utils::getPanelUserRoleName(),
         ], true);
+    }
+
+    /** The built-in roles stay, and nobody deletes a role that allows more than their own. */
+    public static function canBeDeletedBySignedInPerson(Role $role): bool
+    {
+        return ! self::isSystemRole($role) && resolve(RolePermissionCeiling::class)->covers(auth()->user(), $role);
     }
 
     /** What a default role can do, in plain words, in place of the permission grid. */

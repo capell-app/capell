@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Shield;
 
+use Capell\Admin\Exceptions\ProtectedAccountException;
 use Capell\Admin\Support\Impersonation\ImpersonationCeiling;
+use Capell\Admin\Support\Users\RoleLabel;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Spatie\Permission\Models\Role;
 
 /**
  * The most a role editor may put on a role: only permissions the editor holds
@@ -15,6 +18,28 @@ use Illuminate\Contracts\Auth\Authenticatable;
 final readonly class RolePermissionCeiling
 {
     public function __construct(private ImpersonationCeiling $held) {}
+
+    /** Model-level backstop for a signed-in delete, whichever screen or action it came from. */
+    public static function guardRoleDeleting(Role $role): void
+    {
+        $actor = auth()->user();
+
+        if (! $actor instanceof Authenticatable || resolve(self::class)->covers($actor, $role)) {
+            return;
+        }
+
+        throw new ProtectedAccountException((string) __('capell-admin::generic.role_delete_beyond_your_own', ['roles' => RoleLabel::label($role->name)]));
+    }
+
+    /** Whether the actor holds everything this role allows, and so may change or delete it. */
+    public function covers(?Authenticatable $actor, Role $role): bool
+    {
+        return $this->exceeding(
+            $actor,
+            $role->permissions()->pluck('name'),
+            $role->getAttribute((string) config('permission.column_names.team_foreign_key', 'team_id')),
+        ) === [];
+    }
 
     /**
      * @param  iterable<mixed>  $requested

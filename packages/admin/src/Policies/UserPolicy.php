@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
+use Capell\Admin\Support\Impersonation\ImpersonationCeiling;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Contracts\Permissions\UserAccess;
@@ -69,7 +71,7 @@ class UserPolicy
 
     public function restore(User $user, Model $record): bool
     {
-        return $this->hasPermission($user, 'restore') && $this->canAccessRecordSite($user, $record);
+        return $this->hasPermission($user, 'restore') && $this->canAccessRecordSite($user, $record) && ! $this->outranks($record, $user, 'restore');
     }
 
     public function restoreAny(User $user): bool
@@ -92,7 +94,7 @@ class UserPolicy
 
     public function replicate(User $user, Model $record): bool
     {
-        return $this->hasPermission($user, 'replicate') && $this->canAccessRecordSite($user, $record);
+        return $this->hasPermission($user, 'replicate') && $this->canAccessRecordSite($user, $record) && ! $this->outranks($record, $user, 'replicate');
     }
 
     public function reorder(User $user): bool
@@ -106,18 +108,27 @@ class UserPolicy
     }
 
     /**
-     * Someone may change or remove another person's account (and so their email and password)
-     * only when that person reaches nowhere the actor does not already run. The person outranks
-     * the actor when they are a super admin, hold a role account-wide, or hold any role on a site
-     * where the actor does not work or may not do the same to people. A super admin outranks nobody.
+     * Someone may change, remove, restore or copy another person's account (and so their email and
+     * password) only when that person reaches nowhere the actor does not already run and may do
+     * nothing the actor may not. The person outranks the actor when they are a super admin, hold a
+     * role account-wide, hold any role on a site where the actor does not work or may not do the
+     * same to people, or hold a permission the actor lacks. A super admin is never outranked, and
+     * nobody outranks themselves.
      */
     private function outranks(Model $record, User $user, string $affix): bool
     {
         $access = resolve(UserAccess::class);
 
-        if (! $record instanceof Authenticatable || $access->isGlobalAdministrator($user)) {
+        if (! $record instanceof Authenticatable || $this->isOwnRecord($user, $record) || $access->isGlobalAdministrator($user)) {
             return false;
         }
+
+        return AccountQuestionMemo::remember('outranks', [$user, $record], [$affix], fn (): bool => $this->reachesFurther($record, $user, $affix));
+    }
+
+    private function reachesFurther(Model&Authenticatable $record, User $user, string $affix): bool
+    {
+        $access = resolve(UserAccess::class);
 
         if ($access->isGlobalAdministrator($record)) {
             return true;
@@ -142,7 +153,7 @@ class UserPolicy
             }
         }
 
-        return false;
+        return ! resolve(ImpersonationCeiling::class)->coversPermissionsOf($user, $record, $siteIds);
     }
 
     private function isOwnRecord(User $user, Model $record): bool
