@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Navigation;
 
 use Capell\Admin\Support\Embedded\CapellScreen;
+use Closure;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
@@ -15,7 +16,8 @@ use UnitEnum;
  * Wraps the host's navigation manager in a panel Capell is embedded in. Everything passes
  * through unchanged except the items Capell's own resources and pages register for
  * themselves: those are dropped, because the plugin lists Capell's screens as ordinary
- * items under one group instead. The host's items, groups and order are left as they are.
+ * items under one group instead. A package's registered extension pages are left out too,
+ * as they are in Capell's own panel. The host's items, groups and order are left as they are.
  */
 final class EmbeddedNavigationManager extends NavigationManager
 {
@@ -28,13 +30,13 @@ final class EmbeddedNavigationManager extends NavigationManager
     #[Override]
     public function get(): array
     {
-        return $this->host->get();
+        return $this->withoutExtensionPages($this->host->get(...));
     }
 
     #[Override]
     public function mountNavigation(): void
     {
-        $this->host->mountNavigation();
+        $this->withoutExtensionPages($this->host->mountNavigation(...));
     }
 
     /** @param array<string|int, NavigationGroup|string>|class-string<UnitEnum>  $groups */
@@ -70,5 +72,31 @@ final class EmbeddedNavigationManager extends NavigationManager
     public function getNavigationItems(): array
     {
         return $this->host->getNavigationItems();
+    }
+
+    /**
+     * The host's manager reads the pages from its panel, so it is given a copy without the extension
+     * pages while it builds the menu.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $build
+     * @return TResult
+     */
+    private function withoutExtensionPages(Closure $build): mixed
+    {
+        // A host's own wrapper may hold no panel of its own.
+        if (! isset($this->host->panel)) {
+            return $build();
+        }
+
+        $panel = $this->host->panel;
+        $this->host->panel = resolve(ExtensionPageMenu::class)->panelForMenu($panel);
+
+        try {
+            return $build();
+        } finally {
+            $this->host->panel = $panel;
+        }
     }
 }

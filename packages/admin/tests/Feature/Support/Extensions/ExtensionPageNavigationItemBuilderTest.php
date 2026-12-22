@@ -7,6 +7,7 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Extensions\ExtensionPageNavigationItemBuilder;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
+use Capell\Admin\Support\Navigation\ExtensionPageMenu;
 use Capell\Admin\Tests\Feature\Support\Extensions\Fixtures\BuilderBrokenUrlExtensionPage;
 use Capell\Admin\Tests\Feature\Support\Extensions\Fixtures\BuilderExampleExtensionPage;
 use Capell\Admin\Tests\Feature\Support\Extensions\Fixtures\BuilderInaccessibleExtensionPage;
@@ -121,6 +122,9 @@ it('preserves native navigation only for explicit site health subpages', functio
     CapellAdmin::registerExtensionPage('vendor/health-tools', BuilderSiteHealthExtensionPage::class);
     CapellAdmin::registerExtensionPage('vendor/health-tools', BuilderPlainExtensionPage::class);
 
+    $menu = resolve(ExtensionPageMenu::class);
+
     expect(BuilderSiteHealthExtensionPage::shouldRegisterNavigation())->toBeTrue()
-        ->and(BuilderPlainExtensionPage::shouldRegisterNavigation())->toBeFalse();
+        ->and($menu->hides(BuilderSiteHealthExtensionPage::class))->toBeFalse()
+        ->and($menu->hides(BuilderPlainExtensionPage::class))->toBeTrue();
 });
