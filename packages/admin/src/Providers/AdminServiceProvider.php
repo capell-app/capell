@@ -294,6 +294,7 @@ use Capell\Admin\Support\Upgrade\RefreshAdminPanelUpgradeTask;
 use Capell\Admin\Support\Upgrade\RequireRecordedRouteCacheStep;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemResolver;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Support\Workspace\AdminWorkspaceNavigator;
@@ -371,6 +372,7 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
@@ -1727,6 +1729,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $roleModel = resolve(PermissionRegistrar::class)->getRoleClass();
         Event::listen('eloquent.updating: ' . $roleModel, SuperAdminProtection::guardRoleUpdating(...));
+
+        Event::listen(QueryExecuted::class, AccountQuestionMemo::forgetAfterWrite(...));
+        Event::listen([TransactionCommitted::class, TransactionRolledBack::class], AccountQuestionMemo::forget(...));
 
         return $this;
     }

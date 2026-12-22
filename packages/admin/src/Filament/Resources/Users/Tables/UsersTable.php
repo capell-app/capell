@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
 use Capell\Admin\Support\Users\HiddenRoles;
+use Capell\Admin\Support\Users\OutrankingRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
@@ -191,7 +192,10 @@ class UsersTable implements TableConfigurator
             ])
             ->recordActions([
                 ...self::extenderRecordActions(),
-                EditAction::make()->label(__('capell-admin::button.edit_user')),
+                EditAction::make()
+                    ->label(__('capell-admin::button.edit_user'))
+                    ->authorizationTooltip()
+                    ->authorizationMessage(fn (Model $record): ?string => OutrankingRoles::notice(auth()->user(), $record)),
                 UserAccountActions::group(),
             ])
             ->toolbarActions([

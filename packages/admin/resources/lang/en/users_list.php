@@ -75,6 +75,7 @@ return [
             'how_sign_in' => 'After signing in, open your profile and set up two-factor sign-in.',
         ],
     ],
+    'role_beyond_yours' => 'You cannot change this account, because it has a role that allows more than yours: :roles.',
     'protection' => [
         'own_account' => 'You cannot delete your own account. Ask another super admin to do it.',
         'last_super_admin' => 'This would remove the last super admin, and nobody could manage the site. Give someone else the Super admin role first.',
