@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Impersonation;
 
+use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
-use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Spatie\Permission\PermissionRegistrar;
@@ -45,18 +45,14 @@ final class ImpersonationCeiling
             return true;
         }
 
-        $access = SiteAccess::forActor($actor, true);
-
         if (! method_exists($target, 'getAllAssignedSiteIds')) {
             return false;
         }
 
         $siteIds = array_map(intval(...), resolve(UserAccess::class)->assignedSiteIds($target, acrossAllSites: true)->all());
 
-        foreach ($siteIds as $siteId) {
-            if (! $access->canSiteId($siteId)) {
-                return false;
-            }
+        if (! SiteUserVisibility::worksOnEverySite($actor, $siteIds)) {
+            return false;
         }
 
         // Without site teams every permission lives in the one account-wide context.

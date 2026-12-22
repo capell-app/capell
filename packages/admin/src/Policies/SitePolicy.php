@@ -54,7 +54,7 @@ class SitePolicy
 
     public function view(User $user, Site $site): bool
     {
-        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
+        if (! $this->worksOnSite($user, $site)) {
             return false;
         }
 
@@ -91,7 +91,7 @@ class SitePolicy
 
     public function update(User $user, Site $site): bool
     {
-        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
+        if (! $this->worksOnSite($user, $site)) {
             return false;
         }
 
@@ -106,7 +106,7 @@ class SitePolicy
 
     public function delete(User $user, Site $site): bool
     {
-        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
+        if (! $this->worksOnSite($user, $site)) {
             return false;
         }
 
@@ -120,7 +120,7 @@ class SitePolicy
 
     public function restore(User $user, Site $site): bool
     {
-        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
+        if (! $this->worksOnSite($user, $site)) {
             return false;
         }
 
@@ -138,7 +138,7 @@ class SitePolicy
             return false;
         }
 
-        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
+        if (! $this->worksOnSite($user, $site)) {
             return false;
         }
 
@@ -160,11 +160,27 @@ class SitePolicy
     /** Manage which users/roles are assigned to this site (custom permission). */
     public function managePermissions(User $user, Site $site): bool
     {
-        if ($this->sitesAreScoped() && ! SiteAccess::forActor($user)->can($site)) {
+        if (! $this->worksOnSite($user, $site)) {
             return false;
         }
 
         return $this->hasPermissionOnSite($user, $site, CapellPermission::ManageSitePermissions->name());
+    }
+
+    /**
+     * Someone given roles on certain sites works only on those, whatever their permissions say.
+     * With one set of roles for every site, a person with no site of their own is held to their
+     * permissions alone.
+     */
+    private function worksOnSite(User $user, Site $site): bool
+    {
+        $access = SiteAccess::forActor($user);
+
+        if ($access->can($site)) {
+            return true;
+        }
+
+        return ! $this->sitesAreScoped() && $access->allowedSiteIds() === [];
     }
 
     /** Roles are per site with Spatie teams on, and always in an embedded install. */
