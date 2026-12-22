@@ -2,6 +2,18 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## Block Library moves into Layout Builder
+
+Layout Builder 1.0.65 and later include Block Library. A site whose `composer.json` still requires `capell-app/block-library` can stay on Layout Builder 1.0.64.1 and Theme Foundation 1.0.63, even after `composer update`. This happens once the requirements are in alphabetical order, which `composer require` does when `sort-packages` is on. To move on, run this command, leaving out any package your `composer.json` does not already require, because Composer would install it. If your site pins Capell packages to exact versions, raise those pins first.
+
+```bash
+composer require "capell-app/layout-builder:^1.0.65" "capell-app/theme-foundation:^1.0.64" "capell-app/marketplace:^1.0" --with-all-dependencies
+```
+
+Composer removes the Block Library package, and naming Marketplace keeps the Foundation packages on one release. Then run `php artisan capell:upgrade`. The `capell-app/block-library` line in `composer.json` is no longer needed; `composer remove capell-app/block-library` deletes it.
+
+A site created from the Capell skeleton also reads Block Library views in `resources/css/filament/admin/theme.css`. Change `vendor/capell-app/block-library/resources/views/` to `vendor/capell-app/layout-builder/resources/modules/block-library/views/`, then run `npm run build`.
+
 ## Upgrading to 1.0.92
 
 This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role changes below. Take a backup first.
