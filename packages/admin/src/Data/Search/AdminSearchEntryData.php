@@ -7,17 +7,21 @@ namespace Capell\Admin\Data\Search;
 use Spatie\LaravelData\Data;
 
 /**
- * A settings screen or an action the admin search box can open. Entries are built for the
+ * A screen, a settings tab or an action the admin search box can open. Entries are built for the
  * person searching, so each one is already something they are allowed to open.
  */
 final class AdminSearchEntryData extends Data
 {
-    /** @param  list<string>  $keywords  extra words the entry is found by, besides its label */
+    /**
+     * @param  list<string>  $keywords  extra words the entry is found by, besides its label
+     * @param  string|null  $about  what it is for, shown under the label; the search does not look in it
+     */
     public function __construct(
         public readonly string $label,
         public readonly string $url,
         public readonly ?string $description = null,
         public readonly array $keywords = [],
+        public readonly ?string $about = null,
     ) {}
 
     /**
@@ -49,5 +53,11 @@ final class AdminSearchEntryData extends Data
             str_contains($label, $search) => 1,
             default => 2,
         };
+    }
+
+    /** @return array<string> the lines shown under the label, without a name of their own */
+    public function details(): array
+    {
+        return $this->about === null ? [] : [$this->about];
     }
 }

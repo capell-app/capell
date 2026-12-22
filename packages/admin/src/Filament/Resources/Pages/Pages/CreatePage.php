@@ -13,6 +13,7 @@ use Capell\Admin\Data\Pages\PageAuthoringInputData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
+use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Resources\Languages\LanguageResource;
@@ -50,6 +51,7 @@ use Override;
 class CreatePage extends CreateRecord implements HasPageResource
 {
     use HasConfigurableFormActionPosition;
+    use KeepsImagesInDrafts;
     use RestoresRecoveredFormState;
 
     #[Url]
@@ -157,13 +159,14 @@ class CreatePage extends CreateRecord implements HasPageResource
             $this->creationRecoverySite = $site;
         }
 
+        $data = $this->withKeptImages($this->data);
         $revision = resolve(PageCreationRecovery::class)->save(
             $this->recoveryUser(),
             $site,
             app()->getLocale(),
             $this->creationRecoveryContext,
             $this->creationRecoveryRevision,
-            $this->data,
+            $data,
         );
         if ($revision === null) {
             $newContext = 'page-create:' . Str::uuid();
@@ -173,7 +176,7 @@ class CreatePage extends CreateRecord implements HasPageResource
                 app()->getLocale(),
                 $newContext,
                 null,
-                $this->data,
+                $data,
             );
             if ($revision !== null) {
                 $this->creationRecoveryContext = $newContext;

@@ -2,44 +2,10 @@
 
 This is the first getting-started page: **install**, [first page](create-your-first-page.md), [your theme](your-theme.md), [a widget](add-a-widget.md), [go live](go-live.md).
 
-Install Capell into a Laravel application with two commands:
+Create a Laravel application with the free Capell 1.x CMS packages and sign in to its admin.
 
-```bash
-composer require capell-app/capell
-php artisan capell:install
-```
-
-`capell-app/capell` brings the free Capell 1.x CMS packages: Core, Admin, Frontend and Marketplace. `capell:install` asks for the site name, the site type and your email, runs the packages' lifecycle commands, configures editing and public rendering, and creates the first site and user. It reports success once the required health checks pass.
-
-For a step-by-step install on a new Laravel application, follow [Fresh Laravel application](#fresh-laravel-application). For an application you already run, start at [Existing Laravel applications](#existing-laravel-applications). For a throwaway look around, [try the demo](#try-the-demo).
-
-Working locally? Start with [Mac and Windows local development](local-development.md) for Docker setup and links to the container recipe.
-
-## Try the demo
-
-For a disposable Capell 1.x demo with sample content in a new Laravel application:
-
-```bash
-composer create-project laravel/laravel capell-site
-cd capell-site
-touch database/database.sqlite
-```
-
-Set `APP_URL=http://localhost:8000`, `DB_CONNECTION=sqlite` and `QUEUE_CONNECTION=sync` in `.env`, then:
-
-```bash
-composer require capell-app/capell
-php artisan capell:install
-php artisan serve
-```
-
-Or run it as one command. `--open` starts `php artisan serve` when the install finishes and opens your one-time sign-in link in the browser; press Ctrl+C to stop the site:
-
-```bash
-composer create-project laravel/laravel capell-site && cd capell-site && composer require capell-app/capell && php artisan capell:install --site-type=marketing --url=http://localhost:8000 --open
-```
-
-The install asks for the site name, the site type and your email, then sets up everything else, including the frontend build. It reads the site address from `APP_URL` and asks only when that is not a usable address. It ends with the site link and a one-time sign-in link for your account. Leave read-only sample records alone and [create your own page](create-your-first-page.md).
+- **You already run a Laravel application:** follow [Existing Laravel applications](install-matrix.md#existing-laravel-applications) instead, and back up first.
+- **You want to use Docker:** follow [Mac and Windows local development](local-development.md).
 
 ## Requirements
 
@@ -54,234 +20,54 @@ The install asks for the site name, the site type and your email, then sets up e
 
 Required PHP extensions: `fileinfo`, `intl`, `mbstring`, `openssl`, `curl`, `simplexml`, `PDO`, and either `gd` or `imagick`. Enable the PDO driver for the database you selected: `pdo_sqlite` for SQLite, `pdo_mysql` for MySQL or MariaDB, or `pdo_pgsql` for PostgreSQL.
 
-Run `php -m` with the PHP binary used for Composer and Artisan to check the CLI extensions. Check the web server's PHP configuration separately, and the queue worker's runtime if it uses another PHP binary or configuration; they may not use the CLI settings.
+<a id="fresh-laravel-application"></a>
+<a id="1-create-and-configure-laravel"></a>
+<a id="2-install-the-free-capell-cms-packages"></a>
 
-Before changing an existing application, back up its database and media and confirm that the backup can be read. Capell page history is not a substitute for that backup.
+## Install
 
-### Hosting checklist
+Run this one command. It creates a Laravel application that uses SQLite, adds Capell, installs it and opens it in your browser:
 
-- Capell supports immutable 128 MB shared-hosting limits by running bounded, resumable install steps. It does not inspect or change PHP's `memory_limit`.
-- A non-`sync` queue needs a persistent queue worker. Laravel's scheduler is separate and needs `php artisan schedule:run` every minute in production.
-- Keep `storage/` and `bootstrap/cache/` writable by the web and worker users, and know where the host records PHP and web-server errors.
-- Process execution (`proc_open`) is required for local automated Composer and package lifecycle work. Marketplace readiness reports this before confirmation and changes the call to action to deployment/manual instructions when the limitation is deliberate. Do not bypass the check or increase browser timeouts; enable the process API, use a deployment publisher, or apply the recorded commands during deployment. Database backup commands have their own binary checks.
-- Database backups shell out to `mysqldump` or `pg_dump`. Slim containers usually ship neither — install them, point `capell-backup.binaries.*` at them, or use SQLite, which needs no external binary.
-- Installing extensions from the admin UI runs Composer against the application root, so it cannot work on a read-only or immutable deployment. Install extensions during your build instead. Paid packages need a Capell-issued Composer credential that expires 30 minutes after issue (and, when issued for an installation, is bound to that instance and domain), so request it immediately before the build and never bake it into a reusable image or long-lived CI secret. See [Paid package access](#paid-package-access).
-- Rebuilding frontend assets from the admin UI needs Node and npm on the server. If your image has neither, build assets in CI and deploy the output.
-- Marketplace installs use their own queue. A plain `php artisan queue:work` will not process them — see [configuration](../development/configuration.md#marketplace-config).
-- Host-specific Marketplace capability tiers and every readiness remediation are documented in [Marketplace hosting](../operations/marketplace-hosting.md).
-- Running more than one application node adds requirements of its own, including a shared cache store. Read [web server configuration](../operations/web-server.md#multiple-nodes) first.
+```bash
+composer create-project laravel/laravel capell-site && cd capell-site && composer require capell-app/capell && php artisan capell:install --open
+```
 
-Run `php artisan capell:doctor` after installing to confirm the environment.
+The install asks what the site is called, what you are building and your email. It then sets up everything else, including the frontend build.
 
-See [hosting and installation troubleshooting](../operations/troubleshooting.md#install-and-hosting) for the exact errors, checks, worker setup, scheduler command, and log locations.
-
-## Fresh Laravel application
-
-### 1. Create and configure Laravel
+To use another database, or to stop between steps, run the parts yourself. Set `APP_URL` and the database, cache, session and queue values in `.env` before the last command:
 
 ```bash
 composer create-project laravel/laravel capell-site
 cd capell-site
-cp .env.example .env
-php artisan key:generate
-```
-
-Set `APP_URL`, database credentials, cache, session, and queue values in `.env`, then confirm the application can boot and reach its database:
-
-```bash
-php artisan about
-php artisan migrate:status
-```
-
-### 2. Install the free Capell CMS packages
-
-The free Capell CMS packages are MIT-licensed. Capell Core, Admin, Frontend and Marketplace install from public Packagist repositories without a Capell account or Marketplace credentials.
-
-Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access. A customer organisation uses those credentials to install its protected packages.
-
-```bash
 composer require capell-app/capell
-```
-
-`php artisan capell:install` adds the Admin and Frontend packages you choose in the next step.
-
-#### Paid package access
-
-Paid packages are served from `https://capell.app/composer` with a short-lived bearer credential that Capell issues for a purchase. The customer account does not reveal one: its **Packages** page lists the credentials already issued to an organisation (package, creation date, last use, expiry) and lets you revoke them. That section is shown to Owners, Billing members, and members with private Composer access. Credentials are issued by one of two flows:
-
-- **Site builder handoff.** After purchase, the handoff for the site build lists the commands to run in order: `composer config repositories.capell composer <repository-url>`, `composer config bearer.<host> <token>`, `composer require` for the purchased packages at exact versions, then `php artisan capell:install --theme=<theme>` followed by `php artisan capell:site-spec-import <file> --overwrite-shared`. Run those commands as given rather than assembling repository credentials by hand.
-- **Marketplace in Admin.** Installing a paid package from Marketplace requests a credential for that installation and passes it to Composer for you, so there is nothing to copy.
-
-To install a purchased package by hand, require that package, not the root package, then run its install step:
-
-```bash
-composer require <vendor>/<purchased-package>
-php artisan capell:extension-install <vendor>/<purchased-package>
-```
-
-Themes need one further step in Admin: open **Sites**, edit the site, choose the installed theme in the **Theme** field, and save.
-
-The credential expires 30 minutes after it is issued and is stored only as a hash by Capell. A credential issued for a single package installation is also bound to that installation's instance and domain, so it cannot be reused for another site. Composer may retain the supplied credential in its local authentication configuration, so keep that file out of source control and replace the credential when it expires. Never put the token in deployment output, support requests, queue payloads, or application logs.
-
-Do not run `filament:install --panels` first. `capell:install` requires and configures the selected Admin package in the correct lifecycle order.
-
-### 3. Run the CLI installer
-
-```bash
 php artisan capell:install
 ```
 
-The default interactive flow asks three questions:
+The free Capell CMS packages are MIT-licensed. They install from public Packagist repositories without a Capell account or Marketplace credentials.
 
-1. **What is the site called?** Defaults to `APP_NAME`.
-2. **What are you building?** Brochure, Blog, Product or app site, Help centre, or Agency,
-   multi-site. It sets the packages, the free extensions that suit it and the theme: the free
-   Blog theme for a blog, the free Foundation theme for the others. Pass `--theme=<key>` to start
-   from another theme. You can change the theme later in the admin.
-3. **Email.** An existing account with that address is used as it is. Otherwise install creates your account, with a generated password, and ends with a one-time sign-in link. Signing in
-   opens the homepage editor until someone has edited the home page.
+<a id="4-read-the-result-correctly"></a>
+<a id="5-open-admin-and-the-public-page"></a>
 
-The site's address is read from `APP_URL`, or, in the `local` environment only,
-`http://localhost:8000` when `APP_URL` is empty; it is asked only when it is not usable.
-The install starts as soon as the third question is answered, and prints what it is installing.
-Over a site that already holds data it asks first. When the site is addressed on `localhost` and
-nothing is serving it yet, the install ends with the `php artisan serve` command to run.
+## Check that it worked
 
-Sample content is added only when you pass `--demo`.
-
-The flow keeps existing data and skips application seeders. It removes Laravel's stock
-welcome route when a frontend is installed, clears Capell caches at the end, generates
-sitemaps when the sitemap package is installed, and installs frontend dependencies and
-builds the assets, so `php artisan serve` needs no second Capell command. Non-interactive
-runs (`--no-interaction`, CI) do the same.
-
-When Capell is already installed, an interactive run asks whether to delete everything and
-install again, and an unattended run stops without changing anything. Pass `--force` to
-delete all tables and data and install without asking; it is refused when `APP_ENV` is
-`production`. To update an installed site, run `php artisan capell:upgrade` instead.
-
-For the smallest working site, pass
-`--packages=capell-app/admin,capell-app/frontend --theme=foundation`. It installs Core,
-Admin, Frontend and the Foundation theme only. Pass `--packages=all` to install every
-catalogue-visible Capell package. Pass `--site-name=...` to answer the site name without a prompt. Interactive installs ask
-for it, defaulting to `APP_NAME`.
-
-To skip the "What are you building?" question, pass `--site-type=<name>`. A preset is
-one of the five site types the installer offers: `marketing` (Brochure), `blog`, `product`
-(Product or app site), `docs` (Help centre) or `agency` (Agency, multi-site). The list is fixed
-in Capell; it cannot be changed in configuration. It installs that site type's
-packages, its free recommended extensions and its starter theme; add `--demo` for sample
-content. An unknown name stops the install before anything changes and lists the valid names.
-`--packages` and `--theme` still override the preset.
-
-The install leaves the sample pages as drafts. Publish them from the admin when you are
-ready. To build a site from a site spec file, install first, then import the spec, and add
-`--site=<id> --publish` to apply it to an existing site and publish its pages:
-
-```bash
-php artisan capell:install --site-type=marketing
-php artisan capell:site-spec-import site-spec.json --overwrite-shared
-```
-
-When `--url` names a different address from `APP_URL`, the install updates `APP_URL` to
-match.
-
-Frontend builds use the existing frontend installation workflow to detect npm, pnpm,
-Yarn or Bun, install required dependencies and build assets. Failed installation steps
-report completed work and a read-only inspection command. An asset failure gives a
-frontend-only retry command, without repeating package or demo setup. Where Frontend
-is unavailable, the existing npm build fallback retains its npm recovery command.
-
-When `--url` is omitted and `APP_URL` is not a usable address, interactive installation asks for the first site's full URL,
-using `APP_URL` as the default, or `http://localhost:8000` when `APP_URL` is empty in the `local` environment (`http://localhost` under Laravel Sail). Include any port and mount path, for example
-`https://example.test:8443/blog`; site creation stores the scheme, hostname, port and
-path separately. Plan previews and unattended installs use that same default without a prompt. Outside `local`, an unattended install with an empty `APP_URL` stops and asks you to set `APP_URL` or pass `--url`.
-
-Extension choices show explicit catalogue states: **Free**, **Capell licence required**,
-**Licence status unavailable**, or **Currently unavailable**. **Already downloaded**
-is a separate status and does not imply that an extension is free. Recommended free
-or already downloaded extensions are selected by default; other downloads require a
-deliberate choice. For selected paid downloads, an available account connection checks
-licence coverage for the chosen hostname. An unverified connection can fall back to
-the Composer access check; a confirmed denial offers retry or deselection. Purchase
-links are shown for reference, without starting a purchase.
-
-The review separates selected packages from already downloaded dependencies,
-counts requested downloads, and lists database, administrator and application changes.
-The default flow prints it and carries on. With `--packages`, `--demo` or `--force`, it ends
-with **Install Capell with these settings?**, which defaults to **Yes**; choosing **No** exits
-without applying the installation. Composer checks downloads before application
-preparation or database changes, with its diagnostic output retained below actionable
-access, licence, compatibility or connectivity guidance. For a local Core path
-repository, targeted downloads explicitly include Core with the application's
-existing constraint so Composer can resolve the path package during its partial update.
-
-For a fresh install of the full free Capell CMS, select:
-
-- all the free CMS packages;
-- the Capell Foundation theme, or no theme when the host application already owns presentation;
-- the public site URL;
-- a new first administrator.
-
-Before migrations, the installer checks the selected packages' table names against the database. If a table already exists without its creation migration, choose a prefix or names for the colliding tables. The installer records your choices in published configuration before migrations. On a clean database, it writes table-name configuration only if you supply a prefix or aliases. For unattended installs, set the table prefix or aliases in the `capell.database` configuration first. Without a choice the command stops and names any collisions. External packages use their own table configuration where available; see the [configuration reference](../development/configuration.md#core-config).
-
-The installer may change `composer.json`, `composer.lock`, `app/Models/User.php`, the Filament Admin panel provider, `routes/web.php`, configuration, migrations, and generated frontend assets. Review the printed plan before accepting changes in an established repository.
-
-For an unattended disposable smoke install:
-
-```bash
-php artisan capell:install \
-  --force \
-  --demo \
-  --packages=all \
-  --theme=default \
-  --url=http://localhost:8000 \
-  --admin-email=owner@example.test \
-  --no-interaction
-php artisan db:seed --force
-```
-
-`--force` deletes existing database data. Keep it out of real environments. Run `db:seed` only when the application has seeders of its own. The administrator signs in with the one-time link the install prints; run `php artisan capell:user owner@example.test` for a fresh one.
-
-### 4. Read the result correctly
-
-A successful install ends with this summary; the package list, URLs and warning count are yours:
+A successful install prints this summary, then your next steps. Your packages and addresses may differ:
 
 ```text
 Installation complete
 
- Installed capell-app/admin, capell-app/layout-builder, ...
- Site http://localhost:8000/
- Admin http://localhost:8000/admin
- Checks Migrations completed, setup completed, doctor passed
- Warnings 16. List them with php artisan capell:doctor --warnings
-
-Next steps
- 1. Sign in http://localhost:8000/admin as owner@example.test
+  Installed  capell-app/admin, capell-app/frontend, capell-app/html-cache,
+             capell-app/navigation, capell-app/site-discovery,
+             capell-app/theme-foundation
+  Site       http://localhost:8000/
+  Sign in    http://localhost:8000/admin/sign-in-link?...
+             The link works once. For a new one, run php artisan capell:user owner@example.test
+  Home page  Published. Admin will offer its edit link from the next request
+  Checks     Migrations completed, setup completed, doctor passed
 ```
 
-`doctor passed` means no health check failed. The `Warnings` line appears only when a check reported one, and a fresh install can still list a few. A warning does not stop the install or make the site unusable. Run `php artisan capell:doctor --warnings` to read each one and its `Fix:` line. A never-scanned security posture shows as a note, not a warning, in a `local` environment.
-
-The extension selector uses the current marketplace catalogue, including package names, licence tiers and advertised versions. Selected packages that are absent from Composer are required before fresh-install data deletion, migrations or account creation. The Composer preflight and download use the same constraints; a published beta is requested explicitly for that package rather than lowering the application’s minimum stability. Custom catalogues remain configurable with `CAPELL_PLUGINS_SOURCE_URL`; changing the source invalidates the old catalogue cache.
-
-Required lifecycle, asset, permission, and health failures stop the command with a non-zero exit code. The installer prints a separate `Fix:` line for actionable failures and does not print the final success message.
-
-Rerunning `capell:install` is supported after correcting a failed step.
-
-### 5. Open Admin and the public page
-
-Before opening either page, apply the Frontend dependency plan and build production assets unless the installer recorded a successful resource rebuild:
-
-```bash
-php artisan capell:frontend-after-install --apply --no-interaction
-```
-
-This supported command installs registered dependencies using the application's detected package manager, prepares the asset inputs, and builds once. After it succeeds, start the application; a second npm build is unnecessary. If the installer already recorded a successful rebuild, start the application directly.
-
-Run the Laravel application with your normal local workflow, then open:
-
-- `/admin` for the admin where editors work;
-- `/` for the Capell-owned public page when the welcome route was replaced.
+1. With `--open`, the site starts and your browser opens the sign-in link. Without it, run `php artisan serve` and open the link yourself. Press **Sign in**. The link works once; `php artisan capell:user owner@example.test` prints a new one.
+2. You land in the editor for your home page. **Pages** in the sidebar lists every page.
+3. Open `http://localhost:8000` in a private window. You see your home page without signing in.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="../images/admin-pages-list-dark.png">
@@ -292,223 +78,24 @@ Run the Laravel application with your normal local workflow, then open:
 
 _A healthy install reaches the styled Pages resource with the expected records, state, and actions; this is separate from command success alone._
 
-Sign in with the created administrator, then:
+`doctor passed` means no health check failed. The summary adds a `Warnings` line when a check reports one. Warnings do not stop the site working: `php artisan capell:doctor --warnings` lists each one with its fix.
 
-1. Select the intended site and open **Pages**. Open a seeded page to edit, or choose **New page** to create an About or Contact page.
-2. Follow [Create your first page](create-your-first-page.md) to add useful content, optionally add an image, and save a draft.
-3. [Preview and publish](create-your-first-page.md#preview-and-publish), then open the canonical public URL in a private browser window. Your new text should appear without needing an Admin login.
-
-Reaching `/admin` or seeing a draft preview confirms only that part of the journey. The anonymous public page is the publication check. If it does not appear, follow the recovery links in the first-page guide.
-
-## Existing Laravel applications
-
-An existing application requires an ownership review before installation:
-
-1. Back up the database and media and record the restore command.
-2. Identify routes that must remain ahead of Capell's public routes, especially `/`.
-3. Identify the existing user model, authentication, Filament panels, roles, and policies.
-4. Decide whether Capell Frontend should own public page delivery or whether the app will integrate Core/Admin only.
-5. Run the install plan without changing the application.
-
-```bash
-composer require capell-app/capell
-php artisan capell:install --plan
-```
-
-Then run `php artisan capell:install` and select the Capell CMS packages your application needs. Pass an existing account's email address with `--admin-email` when that person should become the global administrator and default author:
-
-```bash
-php artisan capell:install \
-  --admin-email=admin@example.com \
-  --url=https://your-site.test
-```
-
-When an account with that email address exists, the install uses it as it is: its login credentials do not change. It is granted the global administrator role, so name only the person who should own the installation. When no account has that address, the install creates one with a generated password and ends with a one-time sign-in link.
-
-Review the install's changes to the user model and Filament panel provider before committing them. Preserve host authentication, existing routes, policies, middleware, and frontend assets that Capell does not own.
-
-### Install into an existing Filament panel
-
-When the application already runs its own Filament panel, users and roles, install Capell into that panel instead:
-
-```bash
-php artisan capell:install --panel=backoffice --admin-email=you@example.com --plan
-php artisan capell:install --panel=backoffice --admin-email=you@example.com
-```
-
-`--panel` takes the panel ID, the provider class or the provider file in `app/Providers/Filament`. `--admin-email` must name an account that already exists: it gets Capell's Administrator role on every site, and the install never creates accounts.
-
-The install changes two of your files: it adds `->plugin(CapellAdminPlugin::make()->embedded())` and its import to that panel provider, and sets `CAPELL_PANEL_MODE=embedded` in `.env`. It leaves your User model, your roles and permission tables, your existing users' details and passwords, your theme and your `/` route alone. Capell's roles are kept in its own `capell_role_assignments` table, so your other accounts can reach your panel but not Capell's screens until they are given a Capell role.
-
-It installs Core and Admin only, so it cannot be combined with `--force`, `--demo`, `--theme`, `--site-type` or `--packages`; add themes and extensions from Admin afterwards. It does not build frontend assets: run `php artisan capell:frontend-after-install --apply` when the application serves Capell pages. `--plan` lists every file and table the install would change without changing anything. Running the command again reports that Capell is already installed and changes nothing. If the provider already registers Capell, or its `panel()` method is not a single `return $panel->...` chain, the command stops and asks you to add the plugin line by hand.
-
-## Manual package selection
-
-Use this path when a build pipeline must pin the package set before Artisan runs. Capell Core provides the shared CMS model. Admin handles editing, Frontend delivers the public site, and Marketplace manages extensions.
-
-```bash
-# Install the free Capell CMS packages directly with Composer
-composer require \
-  capell-app/core \
-  capell-app/admin \
-  capell-app/frontend \
-  capell-app/marketplace \
-  -W
-
-php artisan capell:install --packages=all
-```
-
-For an internal application that deliberately has no Capell public delivery layer:
-
-```bash
-composer require capell-app/core capell-app/admin -W
-php artisan capell:install --packages=capell-app/admin --theme=none
-```
-
-This is a Core/Admin installation, not a headless CMS product and not a public content API. The host application owns any content integration it builds around Core.
-
-## Installer options
-
-`capell:install` takes ten options:
-
-| Option                  | Purpose                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------- |
-| `--site-type=name`         | Install a site type's packages and theme; add `--demo` for its sample content             |
-| `--packages=...`        | Select Capell package names explicitly, or `all` for every catalogue-visible package      |
-| `--theme=key`           | Theme to activate (`default`, or `none` to install without a theme)                       |
-| `--site-name=name`      | Name the first site without a prompt (defaults to `APP_NAME`)                             |
-| `--url=https://...`     | Set the site URL without a prompt; updates `APP_URL` when it differs                      |
-| `--admin-email=email`   | Administrator account: a new one gets a sign-in link, an existing one is used as it is    |
-| `--demo`                | Add sample content: one site in the application language                                  |
-| `--force`               | Delete all tables and data, then install, without asking; refused in production           |
-| `--plan`                | Print the resolved install plan without changing the application                          |
-| `--panel=id`            | Install into an existing Filament panel; needs `--admin-email` of an existing account     |
-
-Other steps that used to be install options are separate commands now:
-
-- Run the application's own seeders with `php artisan db:seed --force` after the install.
-- Import a site spec with `php artisan capell:site-spec-import <path> --overwrite-shared` after the install, so the spec's language and theme replace the defaults the install created.
-- Add developer tooling with `composer require --dev laravel/boost capell-app/agent-bridge`, then `php artisan boost:install`.
-- Set table name prefixes or aliases in the `capell.database` configuration before installing.
-
-The install runs unattended with `--no-interaction` or when `APP_ENV` is `production`.
-
-Use `php artisan capell:install --help` for the authoritative option list in the installed release.
-
-The install shows a progress bar across its steps. In CI, pipes and `--no-interaction` runs it prints one plain line per step instead, with no terminal control codes. The run ends with a summary of 60 lines or fewer: what was installed, the site and Admin addresses, any warnings and the next steps. If a step fails, the output names that step and prints the command that resumes the install. Add `-v` for the detailed install log and the full handoff.
-
-A successful run also prints an install handoff (**Installation complete**) with the selected packages, verified outcomes, safe Admin/public URLs, first-page state, warnings, a short **What next** list and one next action. The list is shaped by the install: where to sign in and with which account (never the password), how to edit or create the first page, which theme is active, and which installed content packages still need their first record. Until frontend assets are built, it shows the build command instead. Every install also writes the same versioned, redacted handoff as JSON to `storage/app/capell/install-handoff.json` for release automation. It does not connect a Capell account or submit a telemetry identity.
-
-## Themes and frontend assets
-
-The default install runs the Frontend lifecycle and generates Capell's Tailwind entry assets. If an existing application needs to regenerate them explicitly:
-
-```bash
-php artisan capell:frontend-install
-```
-
-The Frontend after-install lifecycle prepares registered dependencies in `package.json`, generated CSS, and the Vite input manifest. Preparation does not install Node dependencies or build assets. For an optional prepared CI or host asset pipeline, first ensure that the registered dependency plan has been written to `package.json` and the generated CSS/Vite input manifest is present. Then run the application's package manager install and production build. For npm:
-
-```bash
-npm install
-npm run build
-```
-
-When preparation has not already completed, explicitly run `php artisan capell:frontend-after-install --apply --no-interaction`. This applies registered dependencies and builds assets; without `--apply`, non-interactive use is report-only. A completed setup/doctor handoff alone does not verify built assets.
-
-### Recover missing frontend CSS
-
-Use a writable build environment with Node.js 20+ and the package manager selected by the application. First print the dependency and build plan without changing files:
-
-```bash
-php artisan capell:frontend-after-install --no-interaction
-```
-
-If the command stops on conflicting lockfiles, a `packageManager` declaration, or dependency constraints, resolve the reported conflict and run it again. The Vite integration advice is printed only after the dependency plan can be resolved.
-
-If the plan says Vite integration is missing, add its exact import and input snippet to the application's Vite configuration while preserving existing inputs. Capell looks for `vite.config.js`, `vite.config.mjs` or `vite.config.ts` in the application root. If none exists, create a supported Laravel Vite configuration before adding the snippet. Both `frontend-install` and Frontend preparation require a supported configuration; a custom build pipeline does not remove that requirement.
-
-Review the Frontend lifecycle writes before regenerating assets: it publishes settings migrations, force-publishes Frontend assets and configuration, generates CSS and a Vite input manifest, and may edit the Vite configuration. Keep the lockfile and existing Vite inputs under version control, then run:
-
-```bash
-php artisan capell:frontend-install
-php artisan capell:frontend-after-install --no-interaction
-```
-
-If `frontend-install` cannot update a customised Vite configuration, apply the printed integration manually and rerun the command. Review the fresh plan and its package-manager commands. If the application dependencies have not been installed, run the selected package manager's install command first. Apply the reviewed plan and check that its production build completes successfully:
-
-```bash
-php artisan capell:frontend-after-install --apply --no-interaction
-```
-
-The apply step prepares registered dependencies, installs those required by the plan, and runs the selected package manager's build. A custom build pipeline can run the package-manager install and production build after the Frontend lifecycle and preparation have completed with a supported, integrated Vite configuration. Apply the reviewed dependency plan in that pipeline and deploy its output. Generated input files or a printed plan alone do not prove a successful build. Reload the Admin and public pages and confirm that the expected styling is present.
-
-Do not copy package-specific Tailwind paths from an unrelated project. Use the generated entry file and the installed package's documented integration.
-
-Choose optional themes only from a listing that states a released Composer path, compatible Capell line, screenshots, install command, support boundary, and removal path. Source-only examples and Labs packages are not part of this installation guide.
-
-<a id="file-permissions"></a>
-
-## Install-time write permissions
-
-The install user needs write access to the paths selected by the plan. Common paths are:
-
-- `.env`;
-- `composer.json` and `composer.lock` when packages are added or removed;
-- `app/Models/User.php`;
-- `app/Providers/Filament/AdminPanelProvider.php`;
-- `config/`, `routes/web.php`, and `database/migrations/`;
-- `resources/css/filament/admin/` and generated frontend CSS;
-- `storage/`, `bootstrap/cache/`, and `public/` asset links.
-
-Prefer running Composer and Artisan as the deployment user that owns the release. Do not make the whole application writable by the web process. After installation, retain only normal Laravel runtime write access to `storage/`, `bootstrap/cache/`, and any configured generated-output directories.
-
-Set `CAPELL_RELEASE_ROOT_MODE` to match the deployed layout:
-
-- `mutable` accepts a directly addressed checkout or build root when every target path is writable. Set `CAPELL_SERVER_SIDE_TOOLING=true` as well only when the running server is deliberately allowed to install Marketplace extensions itself.
-- `immutable` covers read-only containers and serverless-style releases. Runtime Composer and migration publication are blocked; apply them while building the next image or release.
-- `atomic` covers a `current` symlink pointing at versioned releases. Runtime release-root writes are blocked even when the target directory is writable, preventing a long-running request from modifying the old release after promotion.
-
-Capell also detects symlink components in a root declared `mutable` and blocks the write. Do not work around this protection by making versioned release directories writable.
-
-## Production verification
-
-Putting the installation on a public domain — DNS records, TLS, trusted proxies behind a CDN, and the queue worker and scheduler as supervised processes — is covered in [Going live](../operations/going-live.md). Work through that page first; the checks below assume it is done.
-
-Before sending traffic to the installation:
-
-```bash
-php artisan optimize:clear
-php artisan capell:doctor
-php artisan capell:upgrade --dry-run
-```
-
-Also verify:
-
-- the administrator can sign in and the Pages workspace is styled;
-- a published page returns 200 on the canonical domain;
-- the queue worker and scheduler are running when the selected packages need them;
-- database and media backups are enabled, offsite, monitored, and restorable;
-- no optional package reports an unresolved health, compatibility, or removal issue.
-
-Read [Site Health](../operations/site-health.md), [Upgrading](../operations/upgrading.md), and [Backups](../operations/backups.md) before launch.
-
-## Troubleshooting
-
-| Symptom                                         | First action                                                                                         |
-| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Install cannot write a file                     | Correct ownership for the specific path, then rerun `php artisan capell:install`                     |
-| `/admin` asks you to run `capell:install`       | Capell is not installed yet. Run `php artisan capell:install` from the application directory         |
-| Admin command or page is missing after Composer | `composer dump-autoload && php artisan optimize:clear`                                               |
-| Frontend CSS is missing                         | Follow the [frontend asset recovery steps](#recover-missing-frontend-css) and verify the styled page |
-| Public content is stale                         | Use **Tools > Clear all site caches** in Admin, then inspect the installed cache package             |
-| A queued task never finishes                    | Follow the [queue worker checks](../operations/troubleshooting.md#queue-worker)                      |
-| Scheduled work never runs                       | Configure the [Laravel scheduler](../operations/troubleshooting.md#scheduler)                        |
-| PHP reports `Allowed memory size ... exhausted` | Rerun `capell:install`, identify the failing step in its output, and report it as a batching defect  |
-| Install health remains red                      | Run the printed `Fix:` command and `php artisan capell:doctor`                                       |
-
-Continue with [Operations troubleshooting](../operations/troubleshooting.md) when the first action does not resolve the cause.
+If the install stops, it names the step and prints what to do. Fix that, then run `php artisan capell:install` again. [Install and hosting problems](../operations/troubleshooting.md#install-and-hosting) covers the common causes.
 
 ## Related guides
 
-- [Create your first page](create-your-first-page.md)
+| I need to...                                                                                               | Read                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| <a id="try-the-demo"></a>Look around a site with sample content                                            | [Try the demo](install-matrix.md#try-the-demo)                                                         |
+| <a id="existing-laravel-applications"></a>Add Capell to an application I already run                       | [Existing Laravel applications](install-matrix.md#existing-laravel-applications)                       |
+| <a id="install-into-an-existing-filament-panel"></a>Use my own Filament panel                              | [Install into an existing Filament panel](install-matrix.md#install-into-an-existing-filament-panel)   |
+| <a id="3-run-the-cli-installer"></a>Know what the install asks and changes                                 | [What the install asks and changes](install-matrix.md#what-the-install-asks-and-changes)               |
+| <a id="installer-options"></a>Run the install with options, or in CI                                       | [Installer options](install-matrix.md#installer-options)                                               |
+| <a id="manual-package-selection"></a>Choose the packages myself                                            | [Manual package selection](install-matrix.md#manual-package-selection)                                 |
+| <a id="paid-package-access"></a>Install a paid package                                                     | [Paid package access](install-matrix.md#paid-package-access)                                           |
+| <a id="hosting-checklist"></a>Check a host before I install                                                | [Hosting checklist](../operations/production-checklist.md#hosting-checklist)                           |
+| <a id="file-permissions"></a><a id="install-time-write-permissions"></a>See which files the install writes | [Install-time write permissions](../operations/production-checklist.md#install-time-write-permissions) |
+| <a id="themes-and-frontend-assets"></a>Rebuild themes and frontend assets                                  | [Themes and frontend assets](../operations/troubleshooting.md#themes-and-frontend-assets)              |
+| <a id="recover-missing-frontend-css"></a>Fix a page with no styling                                        | [Recover missing frontend CSS](../operations/troubleshooting.md#recover-missing-frontend-css)          |
+| <a id="production-verification"></a>Check a site before it goes live                                       | [Verify before traffic](../operations/going-live.md#verify-before-traffic)                             |
+| <a id="troubleshooting"></a>Fix an install that failed                                                     | [Troubleshooting](../operations/troubleshooting.md)                                                    |

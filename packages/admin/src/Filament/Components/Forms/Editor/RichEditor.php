@@ -4,19 +4,23 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Editor;
 
+use Capell\Admin\Filament\Components\Forms\Editor\Concerns\PublishesDraftImages;
 use Filament\Forms;
 use Filament\Forms\Components\RichEditor\ToolbarButtonGroup;
 use Override;
 
 class RichEditor extends Forms\Components\RichEditor
 {
+    use PublishesDraftImages;
+
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
         $this->label(__('capell-admin::form.content'))
-            ->textColors([]);
+            ->textColors([])
+            ->refuseLostImages();
     }
 
     /**
