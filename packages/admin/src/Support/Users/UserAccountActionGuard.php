@@ -34,7 +34,7 @@ final class UserAccountActionGuard
         return $actor instanceof Authenticatable
             && $user instanceof Authenticatable
             && self::canManage($actor, $user)
-            && resolve(ImpersonationRules::class)->allow($actor, $user);
+            && resolve(ImpersonationRules::class)->allow($actor, $user, AdminLoginLinks::panel()->getAuthGuard());
     }
 
     /** Why this person cannot be given a sign-in link, or null when they can. */

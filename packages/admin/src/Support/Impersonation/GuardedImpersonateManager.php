@@ -21,7 +21,7 @@ final class GuardedImpersonateManager extends ImpersonateManager
         // In an embedded install the application's panel and accounts are its own.
         if (! InstallMode::isEmbedded()
             && (! ImpersonationRules::carriedBy($from) || ! ImpersonationRules::carriedBy($to))
-            && ! resolve(ImpersonationRules::class)->allow($from, $to)) {
+            && ! resolve(ImpersonationRules::class)->allow($from, $to, $guardName)) {
             return false;
         }
 

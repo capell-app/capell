@@ -14,6 +14,28 @@ Composer removes the Block Library package, and naming Marketplace keeps the Fou
 
 A site created from the Capell skeleton also reads Block Library views in `resources/css/filament/admin/theme.css`. Change `vendor/capell-app/block-library/resources/views/` to `vendor/capell-app/layout-builder/resources/modules/block-library/views/`, then run `npm run build`.
 
+## Impersonation needs a permission
+
+This applies to a standalone site whose User model does not have Capell's `HasImpersonation` trait and that has its own impersonation button, or its own code that calls `Impersonation::enter()`. An embedded install, and a site that uses only **Act as owner** with the trait, need no change.
+
+From the moment Composer installs this release, staff who use the site's own button to act as a user need the **Impersonate Users** permission (`impersonate_users`). Your own rule, if you have one, still applies as well. Without the permission the button is hidden.
+
+To give it, as a super admin:
+
+1. Open **Roles** and create a role, or edit one of your own. Author, Editor and Administrator cannot be changed this way.
+2. Under **Custom Permissions**, tick **Impersonate Users** and save.
+3. Open each person from **Users** and choose the role in the **Roles** field.
+
+Use the **Roles** field, not **Manage site permissions**. Your own panel has no selected site, so only a role held for the whole account counts there. In Capell's admin, a role held for the whole account stops applying on a site where the person has a site role, so give them the role on that site too if they also use **Act as owner**.
+
+The other limits of **Act as owner** apply too: see [who can act as whom](../admin/users-and-roles.md#who-can-act-as-whom).
+
+**Staff who sign in with another model**, such as an `Operator` with a guard of its own and no roles, cannot hold the permission, so they can no longer act as a user. Give them an account of your User model with the permission. They can still act as people of another model, such as customers, under your own rule.
+
+**A button for people of another model** needs their guard, for example `Impersonate::make()->guard('customer')`. Without one it signs in to the panel's guard, which loads the user with the same number, so both rules are asked about that user.
+
+**A model with the trait** keeps its own answers. If you replaced `canBeImpersonated()` with a rule that favours some people who ask, it is now given the person who is signed in. It used to be given nobody, so check that it says what you want.
+
 ## Upgrading to 1.0.92
 
 This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role changes below. Take a backup first.

@@ -8,7 +8,9 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Models\Concerns\HasImpersonation;
 use Capell\Core\Support\Permissions\TraitUserAccess;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Auth\EloquentUserProvider;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Auth;
 use ReflectionIntersectionType;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -38,11 +40,17 @@ final readonly class ImpersonationRules
         return in_array(HasImpersonation::class, class_uses_recursive($person), true);
     }
 
-    public function allow(Authenticatable $actor, Authenticatable $target): bool
+    /** @param string|null $guard The guard that signs the person in, or null for the default one. */
+    public function allow(Authenticatable $actor, Authenticatable $target, ?string $guard = null): bool
     {
-        return $this->capellAllows($actor, $target)
-            && $this->modelAllows($actor, 'canImpersonate', $target)
-            && $this->modelAllows($target, 'canBeImpersonated', $actor);
+        if (! $this->allowPerson($actor, $target)) {
+            return false;
+        }
+
+        $signedIn = $this->signedInBy($guard, $target);
+
+        return $signedIn === $target
+            || ($signedIn instanceof Authenticatable && $this->allowPerson($actor, $signedIn));
     }
 
     /** Capell's rule about the person who asks. */
@@ -60,9 +68,36 @@ final readonly class ImpersonationRules
             && $this->ceiling->permits($actor, $target);
     }
 
+    private function allowPerson(Authenticatable $actor, Authenticatable $person): bool
+    {
+        return $this->capellAllows($actor, $person)
+            && $this->modelAllows($actor, 'canImpersonate', $person)
+            && $this->modelAllows($person, 'canBeImpersonated', $actor);
+    }
+
+    /**
+     * Who the guard signs in: it is given only the number of the target and loads its own model by it. That is the
+     * target itself, unless the target is of another model than the guard for users loads.
+     */
+    private function signedInBy(?string $guard, Authenticatable $target): ?Authenticatable
+    {
+        $users = config('auth.providers.users.model');
+        $provider = Auth::createUserProvider(config('auth.guards.' . ($guard ?? Auth::getDefaultDriver()) . '.provider'));
+
+        if ($provider instanceof EloquentUserProvider && is_string($users)) {
+            $model = ltrim($provider->getModel(), '\\');
+
+            if ($target::class === $model || ! is_a($model, $users, true)) {
+                return $target;
+            }
+        }
+
+        return $provider?->retrieveById($target->getAuthIdentifier());
+    }
+
     private function capellAllows(Authenticatable $actor, Authenticatable $target): bool
     {
-        // Acting as an account that cannot hold access to Capell, such as a shop's customer, gives none.
+        // Someone of another model, such as a shop's customer, has no access to Capell for its rule to decide about.
         $account = config('auth.providers.users.model');
         if (is_string($account) && ! $target instanceof $account) {
             return true;
@@ -78,7 +113,6 @@ final readonly class ImpersonationRules
      */
     private function modelAllows(Authenticatable $person, string $method, Authenticatable $other): bool
     {
-        // Unlike method_exists(), this also finds a private method of a parent class, as the installer does.
         $model = new ReflectionObject($person);
         if (! $model->hasMethod($method)) {
             return true;

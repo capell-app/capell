@@ -29,6 +29,6 @@ class ImpersonateAction extends Impersonate
             && ! ($actor instanceof Model && $target instanceof Model && $actor->is($target))
             && ! Impersonation::isImpersonating()
             && (! $this->isSoftDeleted($target) || config('filament-impersonate.allow_soft_deleted'))
-            && resolve(ImpersonationRules::class)->allow($actor, $target);
+            && resolve(ImpersonationRules::class)->allow($actor, $target, $this->getGuard());
     }
 }

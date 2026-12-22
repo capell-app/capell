@@ -9,28 +9,34 @@ use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Models\Concerns\HasImpersonation;
 use Capell\Admin\Policies\RolePolicy;
 use Capell\Admin\Policies\UserPolicy;
+use Capell\Admin\Support\Impersonation\GuardedImpersonateManager;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Tests\Support\PrintedUserModel;
 use Filament\Actions\Action;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
+use Spatie\Permission\Contracts\Role as RoleContract;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use STS\FilamentImpersonate\Actions\Impersonate;
 use STS\FilamentImpersonate\Facades\Impersonation;
+use STS\FilamentImpersonate\ImpersonateManager;
 
 uses()->group('user');
 
 /*
  * Who may act as someone else is decided twice: by Capell, and by the application when its User model has a rule.
- * Everything here goes through the button on the Users screen or the action a forged request would reach, as the
- * person who is signed in. Nothing calls the rules by hand.
+ * Everything here goes through the button on the Users screen or the action behind it, as the person who is
+ * signed in. Nothing calls the rules by hand.
  */
 beforeEach(function (): void {
     config(['permission.teams' => true]);
@@ -129,7 +135,7 @@ function expectRefused(User $actor, User $target, string $why): void
 
     Livewire::test(ListUsers::class)->assertTableActionHidden('impersonate', $target);
 
-    // A forged request reaches the action without the button.
+    // The action decides for itself, whether or not the button is shown.
     expect(Impersonate::make()->impersonate($target))->toBeFalse($why)
         ->and(Impersonation::isImpersonating())->toBeFalse($why)
         ->and(auth()->id())->toBe($actor->getKey(), $why);
@@ -204,6 +210,8 @@ it('refuses when a rule of the application cannot be answered', function (string
 })->with([
     'it needs something other than a person' => ['    public function canBeImpersonated(string $reason): bool { return $reason !== ""; }'],
     'it judges another kind of person' => ['    public function canBeImpersonated(?\Capell\Tests\Fixtures\Models\User $actor = null): bool { return $actor === null; }'],
+    'it answers with a list' => ['    public function canBeImpersonated() { return ["no"]; }'],
+    'it answers with an object' => ['    public function canBeImpersonated() { return new \stdClass; }'],
     'it answers with a refusal' => ['    public function canBeImpersonated(): \\' . Response::class . ' { return \\' . Response::class . '::deny(); }'],
 ]);
 
@@ -260,23 +268,297 @@ it('asks Capell when the application starts it with an action or code of its own
         ->and(session('impersonated_by'))->toBe($helper->getKey());
 });
 
-it('leaves accounts that are not Capell accounts to the application', function (): void {
-    $model = PrintedUserModel::paste(test()->directory, applicationUser(HOUSE_RULES . "\n}\n\nclass Customer extends Authenticatable\n{\n    protected \$table = 'users';\n\n    public function canBeImpersonated(): bool { return \$this->email !== 'private@example.test'; }"))->class;
-    useAsCapellAccounts($model);
+/**
+ * An application with a second model for signing in, on a table of its own or on the users table, and a guard for it.
+ *
+ * @return array{class-string<User>, class-string<User>}
+ */
+function applicationWithCustomers(string $table, string $extends = 'Authenticatable'): array
+{
+    $model = PrintedUserModel::paste(test()->directory, applicationUser(HOUSE_RULES . <<<PHP
+
+}
+
+class Customer extends {$extends}
+{
+    protected \$table = '{$table}';
+
+    public function canBeImpersonated(?\Illuminate\Contracts\Auth\Authenticatable \$actor = null): bool { return \$this->email !== 'private@example.test'; }
+PHP))->class;
     $customer = str_replace('\\User', '\\Customer', $model);
     throw_unless(is_a($customer, User::class, true), RuntimeException::class, 'Expected a customer model.');
+    useAsCapellAccounts($model);
     Relation::morphMap([$customer => $customer]);
-    $make = static function (string $email) use ($customer): User {
-        $person = new $customer;
-        $person->forceFill(['name' => 'Customer', 'email' => $email, 'password' => 'secret'])->save();
+    config()->set('auth.guards.customer', ['driver' => 'session', 'provider' => 'customers']);
+    config()->set('auth.providers.customers', ['driver' => 'eloquent', 'model' => $customer]);
 
-        return $person;
+    if ($table === 'customers') {
+        Schema::create('customers', function (Blueprint $table): void {
+            $table->temporary();
+            $table->id();
+            $table->string('name');
+            $table->string('email');
+            $table->string('password');
+            $table->rememberToken();
+            $table->timestamps();
+        });
+    }
+
+    return [$model, $customer];
+}
+
+/**
+ * The customer with the same id as the person: the same row on the users table, another one on a table of its own.
+ *
+ * @param  class-string<User>  $customer
+ */
+function customerNumbered(string $customer, User $person): User
+{
+    if (new $customer()->getTable() === 'customers') {
+        new $customer()->forceFill(['id' => $person->getKey(), 'name' => 'Customer', 'email' => $person->email, 'password' => 'secret'])->save();
+    }
+
+    return $customer::query()->whereKey($person->getKey())->sole();
+}
+
+const CUSTOMER_TABLES = ['a table of their own' => ['customers'], 'the users table' => ['users']];
+
+it('leaves a button that signs in to a guard for customers to the application', function (string $table, bool $embedded): void {
+    [$model, $customer] = applicationWithCustomers($table);
+    $visitor = personOf($model, 'visitor@example.test');
+    $private = customerNumbered($customer, personOf($model, 'private@example.test'));
+    $shopper = customerNumbered($customer, personOf($model, 'shopper@example.test'));
+    config()->set('capell.install.mode', $embedded ? 'embedded' : 'standalone');
+    test()->actingAs($visitor, 'web');
+
+    expect(Impersonate::make()->guard('customer')->impersonate($private))->toBeFalse()
+        ->and(Impersonation::isImpersonating())->toBeFalse()
+        ->and(Impersonate::make()->guard('customer')->impersonate($shopper))->toBeTruthy()
+        ->and(session('impersonated_by'))->toBe($visitor->getKey())
+        ->and(auth('customer')->user())->toBeInstanceOf($customer)
+        ->and(auth('customer')->id())->toBe($shopper->getKey());
+})->with(CUSTOMER_TABLES)->with(['standalone' => [false], 'embedded' => [true]]);
+
+it('asks about the person who is signed in when the guard is the one for users', function (string $table, string $extends, ?string $guard): void {
+    [$model, $customer] = applicationWithCustomers($table, $extends);
+    $visitor = personOf($model, 'visitor@example.test');
+    $helper = supportPerson($model);
+    $staff = customerNumbered($customer, personOf($model, 'staff@example.test'));
+    $director = customerNumbered($customer, personOf($model, 'director@example.test'));
+    $colleague = customerNumbered($customer, supportPerson($model, 'colleague@example.test'));
+    if ($table === 'customers') {
+        // Nothing about the customer says that the user with their number is the director.
+        $director->forceFill(['email' => 'shopper@example.test'])->save();
+    }
+
+    $button = static function () use ($guard): Impersonate {
+        $button = Impersonate::make();
+
+        return $guard === null ? $button : $button->guard($guard);
     };
+    $own = static function () use ($guard): Impersonate {
+        $own = new class('own') extends Impersonate {};
+
+        return $guard === null ? $own : $own->guard($guard);
+    };
+    $refused = static function (User $actor, User $target) use ($button, $own, $guard): void {
+        test()->actingAs($actor, 'web');
+
+        expect($button()->record($target)->isVisible())->toBeFalse()
+            ->and($button()->impersonate($target))->toBeFalse()
+            ->and($own()->impersonate($target))->toBeFalse()
+            ->and(Impersonation::enter($actor, $target, $guard))->toBeFalse()
+            ->and(Impersonation::isImpersonating())->toBeFalse()
+            ->and(auth('web')->id())->toBe($actor->getKey());
+    };
+
+    $refused($visitor, $staff);
+    $refused($helper, $director);
+    $refused($helper, $colleague);
+
+    test()->actingAs($helper, 'web');
+    expect($button()->impersonate($staff))->toBeTruthy()
+        ->and(session('impersonated_by'))->toBe($helper->getKey())
+        ->and(auth('web')->user())->toBeInstanceOf($model)
+        ->and(auth('web')->id())->toBe($staff->getKey());
+})->with([
+    'a table of their own' => ['customers', 'Authenticatable'],
+    'a table of their own, extending the users model' => ['customers', 'User'],
+    'the users table' => ['users', 'Authenticatable'],
+])->with(['no guard named' => [null], 'the guard for users named' => ['web']]);
+
+it('refuses a customer whose number no user has when the guard is the one for users', function (): void {
+    [$model, $customer] = applicationWithCustomers('customers');
+    $shopper = new $customer;
+    $shopper->forceFill(['id' => 987654, 'name' => 'Customer', 'email' => 'shopper@example.test', 'password' => 'secret'])->save();
+    test()->actingAs($helper = supportPerson($model), 'web');
+
+    expect(Impersonate::make()->impersonate($shopper))->toBeFalse()
+        ->and(auth('web')->id())->toBe($helper->getKey());
+});
+
+it('asks Capell for a user whichever guard is named', function (): void {
+    [$model] = applicationWithCustomers('users');
     test()->actingAs(personOf($model, 'visitor@example.test'), 'web');
 
-    expect(Impersonate::make()->impersonate($make('private@example.test')))->toBeFalse()
-        ->and(Impersonate::make()->impersonate($make('shopper@example.test')))->toBeTruthy()
-        ->and(Impersonation::isImpersonating())->toBeTrue();
+    expect(Impersonate::make()->guard('customer')->impersonate(personOf($model, 'staff@example.test')))->toBeFalse();
+});
+
+it('leaves a button for customers without a guard to the application in an embedded install', function (string $table): void {
+    [$model, $customer] = applicationWithCustomers($table);
+    $visitor = personOf($model, 'visitor@example.test');
+    $staff = customerNumbered($customer, personOf($model, 'staff@example.test'));
+    config()->set('capell.install.mode', 'embedded');
+    test()->actingAs($visitor, 'web');
+
+    // Capell's own action asks in every install mode.
+    expect(ImpersonateAction::make()->impersonate($staff))->toBeFalse()
+        ->and(Impersonate::make()->impersonate($staff))->toBeTruthy()
+        ->and(session('impersonated_by'))->toBe($visitor->getKey());
+})->with(CUSTOMER_TABLES);
+
+function makeSuperAdmin(User $user): User
+{
+    $role = PermissionTeamContext::run(null, static fn (): RoleContract => Role::findOrCreate((string) config('capell.roles.super_admin', 'super_admin'), 'web'));
+    resolve(UserAccess::class)->assignGlobally($user, $role);
+
+    return $user->refresh();
+}
+
+/**
+ * A super admin who may impersonate: no comparison of permissions or sites limits them.
+ *
+ * @param  class-string<User>  $model
+ */
+function superAdmin(string $model, string $email = 'boss@example.test'): User
+{
+    return makeSuperAdmin(supportPerson($model, $email));
+}
+
+it('never offers a super admin', function (): void {
+    $model = PrintedUserModel::paste(test()->directory, applicationUser())->class;
+    useAsCapellAccounts($model);
+    $target = makeSuperAdmin(personOf($model, 'owner@example.test'));
+
+    $boss = superAdmin($model);
+
+    expectRefused($boss, $target, 'a super admin is asking, and does not hold the permission that is refused');
+    expectAllowed($boss, personOf($model, 'staff@example.test'));
+});
+
+it('never offers an extension author', function (): void {
+    $model = PrintedUserModel::paste(test()->directory, applicationUser(<<<'PHP'
+    public function authorProfile(): object
+    {
+        return new class($this->email === 'author@example.test')
+        {
+            public function __construct(private bool $published) {}
+
+            public function exists(): bool { return $this->published; }
+        };
+    }
+PHP))->class;
+    useAsCapellAccounts($model);
+    $boss = superAdmin($model);
+
+    expectRefused($boss, personOf($model, 'author@example.test'), 'they publish extensions');
+    expectAllowed($boss, personOf($model, 'staff@example.test'));
+});
+
+/**
+ * The model allows everyone, so only the action itself can refuse.
+ *
+ * @return class-string<User>
+ */
+function modelThatAllowsEveryone(string $body = ''): string
+{
+    $model = PrintedUserModel::declare(test()->directory, applicationUser(ROLE_TRAITS . <<<'PHP'
+    use \Capell\Admin\Models\Concerns\HasImpersonation;
+
+    public function canImpersonate(): bool { return true; }
+
+    public function canBeImpersonated(): bool { return true; }
+
+PHP . $body));
+    useAsCapellAccounts($model);
+
+    return $model;
+}
+
+it('does not start while someone is already acting as another person', function (): void {
+    $model = modelThatAllowsEveryone();
+    $helper = supportPerson($model);
+    $trainer = supportPerson($model, 'trainer@example.test');
+    $staff = personOf($model, 'staff@example.test');
+    expectAllowed($helper, $trainer);
+
+    Livewire::test(ListUsers::class)->assertTableActionHidden('impersonate', $staff);
+    expect(Impersonate::make()->impersonate($staff))->toBeFalse()
+        ->and(auth()->id())->toBe($trainer->getKey())
+        ->and(session('impersonated_by'))->toBe($helper->getKey());
+});
+
+it('does not offer someone their own account', function (): void {
+    $helper = supportPerson(modelThatAllowsEveryone());
+
+    expectRefused($helper, $helper, 'they are already signed in');
+});
+
+it('offers a deleted person only when the application asks for it', function (): void {
+    $model = modelThatAllowsEveryone("    public function trashed(): bool { return \$this->email === 'gone@example.test'; }");
+    $helper = supportPerson($model);
+    $gone = personOf($model, 'gone@example.test');
+
+    expectRefused($helper, $gone, 'they are deleted');
+
+    config()->set('filament-impersonate.allow_soft_deleted', true);
+    expectAllowed($helper, $gone);
+});
+
+it('counts a role held for the whole account in a panel of the application, and not one held on a site', function (): void {
+    $model = PrintedUserModel::paste(test()->directory, applicationUser(HOUSE_RULES))->class;
+    useAsCapellAccounts($model);
+    $onSite = supportPerson($model);
+    $permission = Permission::findOrCreate(CapellPermission::ImpersonateUsers->name(), 'web');
+    // A panel of the application has no selected site.
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
+    $role = Role::findOrCreate('support', 'web')->givePermissionTo($permission);
+    [$account, $member] = array_map(static function (string $email) use ($model): User {
+        $user = new $model;
+        $user->forceFill(['name' => 'Someone', 'email' => $email, 'password' => 'secret'])->save();
+
+        return $user;
+    }, ['account@example.test', 'member@example.test']);
+    resolve(UserAccess::class)->assignGlobally($account, $role);
+
+    test()->actingAs($onSite->refresh(), 'web');
+    expect(Impersonate::make()->impersonate($member))->toBeFalse();
+
+    test()->actingAs($account->refresh(), 'web');
+    expect(Impersonate::make()->impersonate($member))->toBeTruthy()
+        ->and(auth()->id())->toBe($member->getKey());
+});
+
+it('leaves a manager of the application in place', function (): void {
+    $manager = new class extends ImpersonateManager {};
+    app()->scoped(ImpersonateManager::class, static fn (): ImpersonateManager => $manager);
+
+    expect(resolve(ImpersonateManager::class))->toBe($manager);
+
+    app()->scoped(ImpersonateManager::class);
+
+    expect(resolve(ImpersonateManager::class))->toBeInstanceOf(GuardedImpersonateManager::class);
+});
+
+it('leaves code of the application that starts it for models with the trait as it was', function (): void {
+    $model = PrintedUserModel::paste(test()->directory, applicationUser())->class;
+    useAsCapellAccounts($model);
+    $visitor = personOf($model, 'visitor@example.test');
+    $staff = personOf($model, 'staff@example.test');
+    test()->actingAs($visitor, 'web');
+
+    expect(Impersonation::enter($visitor, $staff, 'web'))->toBeTrue()
+        ->and(auth()->id())->toBe($staff->getKey());
 });
 
 it('hands over a sign-in link only when both rules allow acting as the person', function (): void {
@@ -292,6 +574,8 @@ it('hands over a sign-in link only when both rules allow acting as the person', 
     $hidden(supportPerson($model, 'trainee@example.test'), $staff);
     $hidden(supportPerson($model, 'newcomer@example.test'), $staff);
     $hidden($helper = supportPerson($model), personOf($model, 'director@example.test'));
+    // Acting as them would be allowed, changing their account is not.
+    $hidden(personOf($model, 'reader@example.test', [CapellPermission::ImpersonateUsers->name(), 'ViewAny:User']), $staff);
 
     test()->actingAs($helper, 'web');
     Livewire::test(ListUsers::class)->assertTableActionVisible('copy-sign-in-link', $staff);

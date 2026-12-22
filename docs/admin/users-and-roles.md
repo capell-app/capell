@@ -80,7 +80,7 @@ You cannot use these on your own account, and you need to be able to edit the pe
 
 ## Who can act as whom
 
-**Act as owner** needs the `impersonate_users` permission. You cannot act as a super admin, an extension author, someone who has that permission too, or someone who may do more than you or works on a site you do not.
+**Act as owner** needs the **Impersonate Users** permission (`impersonate_users`). You cannot act as a super admin, an extension author, someone who has that permission too, or someone who may do more than you or works on a site you do not.
 
 If your application has a rule of its own, Capell asks it as well, and both must allow it. Write it as `canImpersonate()` and `canBeImpersonated()` on the User model, a parent class or a trait:
 
@@ -93,7 +93,13 @@ public function canBeImpersonated(?User $actor = null): bool
 
 `canBeImpersonated()` is given the person who is signed in, and `canImpersonate()` the person they want to act as, when the method accepts one. If a method needs anything else, nobody can be impersonated until it is changed. Copying a sign-in link follows the same two rules.
 
-On a standalone install this holds for every impersonation button in the application, including one in another panel, when it opens an account of your User model. Accounts of another model, such as customers, follow only your own rule.
+On a standalone install this holds for every impersonation button in the application that signs in a user, including one in another panel. What counts is who the button's guard signs in. A button for people of another model, such as customers, follows only your own rule when it names their guard: `Impersonate::make()->guard('customer')`. Without a guard it signs in a user, so both rules are asked about that user.
+
+Three things to know when you write your own:
+
+- Calling `Impersonation::enter()` directly for models with the trait, or replacing the package's `ImpersonateManager` with your own, skips the check. Ask `canImpersonate()` and `canBeImpersonated($actor)` first.
+- Only one of the two methods may ask the other about the other person. Two rules that ask each other never finish.
+- A rule that favours some people who ask is given the person who is signed in, so it answers for them.
 
 The installer adds the `HasImpersonation` trait to a User model that has neither method. With the trait, the two methods are Capell's rule, so replacing one in the class replaces Capell's answer. To add a condition and keep Capell's, give the trait's method another name and call it from yours.
 
