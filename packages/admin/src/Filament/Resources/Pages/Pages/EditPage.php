@@ -44,6 +44,7 @@ use Capell\Admin\Enums\ListenerEnum;
 use Capell\Admin\Enums\PageEditorLockOperation;
 use Capell\Admin\Enums\PageEditorScratchDraftStatus;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\RollbackDirection;
 use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\Page\CreatePageAction;
 use Capell\Admin\Filament\Actions\Page\DeletePageAction;
@@ -893,9 +894,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * Restoring a version from the History drawer replaces the page's
      * content, so the editor reloads rather than keep the old content in its
      * form, where a later save would write it back over the restored version.
+     * The confirmation is sent with the redirect, so it shows once it has reloaded.
      */
     #[On('page-version-restored')]
-    public function reloadAfterVersionRestore(int $pageId): void
+    public function reloadAfterVersionRestore(int $pageId, string $direction = RollbackDirection::Back->value): void
     {
         if ($pageId !== (int) $this->record->getKey()) {
             return;
@@ -905,6 +907,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if (! $this->autosaveIsStale) {
             $this->discardEditorScratchDraft();
         }
+
+        Notification::make()
+            ->success()
+            ->title(__((RollbackDirection::tryFrom($direction) ?? RollbackDirection::Back)->doneKey()))
+            ->send();
 
         $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
     }
