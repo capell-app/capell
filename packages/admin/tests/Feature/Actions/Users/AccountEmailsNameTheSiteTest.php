@@ -48,7 +48,7 @@ beforeEach(function (): void {
         Schema::table('users', fn (Blueprint $table) => $table->text('app_authentication_secret')->nullable());
     }
 
-    test()->actingAs(personHolding('super_admin', [null], ['name' => 'Olive Owner']));
+    test()->actingAs(accountEmailPerson('super_admin', [null], ['name' => 'Olive Owner']));
 });
 
 afterEach(function (): void {
@@ -59,7 +59,7 @@ afterEach(function (): void {
  * @param  list<int|null>  $siteIds  Where they hold the role: a site, or null for the whole account.
  * @param  array<string, mixed>  $attributes
  */
-function personHolding(string $role, array $siteIds, array $attributes = []): Person
+function accountEmailPerson(string $role, array $siteIds, array $attributes = []): Person
 {
     $person = Person::query()->whereKey(test()->createUser($attributes)->getKey())->firstOrFail();
 
@@ -102,8 +102,8 @@ function emailReceived(string $email, array $siteNames, array $attributes = [], 
         InviteUserAction::run(new UserInvitationData('Sam Jones', 'sam@example.test', RolePreset::Editor, $siteIds), $owner);
     } else {
         $person = $superAdmin
-            ? personHolding('super_admin', [null], ['name' => 'Sam Jones', ...$attributes])
-            : personHolding('editor', $siteIds, ['name' => 'Sam Jones', ...$attributes]);
+            ? accountEmailPerson('super_admin', [null], ['name' => 'Sam Jones', ...$attributes])
+            : accountEmailPerson('editor', $siteIds, ['name' => 'Sam Jones', ...$attributes]);
 
         if ($email === 'resend') {
             InvitationPasswordBroker::broker()->createToken($person);
