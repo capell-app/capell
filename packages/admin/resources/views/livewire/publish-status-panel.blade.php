@@ -58,6 +58,8 @@
                 >
                     @if ($view->isScheduled() && $view->goesLiveAt !== null)
                         {{ __('capell-admin::publish_panel.summary_scheduled', ['date' => $view->goesLiveAt->translatedFormat('j M Y, H:i')]) }}
+                    @elseif ($view->isExpired())
+                        {{ __('capell-admin::publish_panel.summary_off_site') }}
                     @else
                         {{ __('capell-admin::publish_panel.summary_not_live') }}
                     @endif

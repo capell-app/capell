@@ -418,6 +418,34 @@
             ]
         },
         {
+            "id": "admin-text-box-link",
+            "title": "Link box in the page's text box.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "PageResource/EditPage/link",
+            "scenario": "admin-index",
+            "url": "/pages/{first-record}/edit",
+            "waitFor": ".fi-modal-open .fi-select-input-btn",
+            "beforeWait": [
+                {
+                    "type": "scrollIntoView",
+                    "selector": ".fi-fo-rich-editor:has(.tiptap[aria-label='Content'])"
+                },
+                {
+                    "type": "click",
+                    "selector": ".fi-fo-rich-editor:has(.tiptap[aria-label='Content']) [data-rich-editor-tool='link']"
+                }
+            ],
+            "docsPage": "docs/admin/interface.md",
+            "output": "packages/admin/docs/images/screenshots/admin-text-box-link.png",
+            "required": false,
+            "notes": "Shows finding a page of the site by its title, or typing an address, to link the selected words.",
+            "covers": [
+                "packages/admin/src/Filament/Components/Forms/Editor/LinkBox.php"
+            ]
+        },
+        {
             "id": "admin-user-give-site-access",
             "title": "Give site access action on the user edit page.",
             "package": "admin",

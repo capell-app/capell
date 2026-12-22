@@ -83,7 +83,11 @@ Changes to a published page create a new draft version. Publishing the draft upd
 
 ### Scheduled publishing
 
-Set **Visible from** to a future date and time to schedule a page. Capell makes the page visible when that time arrives. Leave **Visible from** empty and use **Publish now** to publish immediately.
+Set **Visible from** to a future date and time to schedule a page. Capell makes the page visible when that time arrives. Leave **Visible from** empty and use **Publish** to publish immediately.
+
+### Putting a page back on the site
+
+A page that was unpublished, or whose end date has passed, says "Not on your site" in the Publish panel. **Publish** asks for the same confirmation as a draft, clears the end date and puts the page back. **Save version** keeps your changes and leaves the page off the site.
 
 ### Draft previews
 
@@ -92,6 +96,12 @@ While a page has a [Publishing Studio](../../admin/docs/permissions-and-approval
 ### Editor locks
 
 When an editor opens a page in the admin panel, Capell creates a timed content lock for that page. If another editor opens the same page while the lock is active, they see a warning naming the current editor. Saves from another editor are blocked until the lock expires, preventing stale admin forms from overwriting newer changes.
+
+If an editor's connection drops, the page stays open for the first missed check and pauses on the second. It tells them their text is kept, and editing carries on once the connection is back.
+
+Another editor can choose **Take over editing**. Their editor reloads, so it starts from the latest saved version. The first editor sees "Not saved" with the new editor's name. Their text stays on screen, and **Copy my text** copies it.
+
+A save or publish is also refused when somebody else has saved the page since the form was opened, even if they have left. The editor's changes are kept, and reloading the page asks which version to use. Someone who closes the tab before their last words were saved is offered them when they open the page again in the same browser.
 
 Locks are stored in the `content_locks` table with the owning user, model identity, and `expires_at` timestamp. Opening or saving the page as the owning editor renews the lock; expired locks are automatically replaced by the next editor who opens the page.
 

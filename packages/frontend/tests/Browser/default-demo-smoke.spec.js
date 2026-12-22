@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 const baseUrl = (
-    process.env.CAPELL_SMOKE_URL || 'http://capell-ruby.test'
+    process.env.CAPELL_SMOKE_URL || 'http://customer-site.test'
 ).replace(/\/$/, '')
 const backendUrl = process.env.CAPELL_SMOKE_BACKEND_URL?.replace(/\/$/, '')
 const adminBaseUrl = backendUrl || baseUrl

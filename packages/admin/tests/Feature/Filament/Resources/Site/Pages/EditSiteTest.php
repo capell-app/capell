@@ -125,9 +125,9 @@ it('can edit database-backed site fields from the admin form', function (): void
         ->theme($theme)
         ->withTranslations([$language, $newLanguage])
         ->create([
-            'name' => 'Capell Ruby',
+            'name' => 'Example Site',
             'meta' => [
-                'business_name' => 'Capell Ruby Ltd',
+                'business_name' => 'Example Site Ltd',
                 'email' => 'hello@example.com',
                 'phone' => '0123456789',
                 'footer_content' => 'Footer content here',
@@ -153,10 +153,10 @@ it('can edit database-backed site fields from the admin form', function (): void
     ])
         ->assertSuccessful()
         ->assertSchemaStateSet(function (array $state) use ($language, $theme): array {
-            expect($state['name'])->toBe('Capell Ruby')
+            expect($state['name'])->toBe('Example Site')
                 ->and((int) $state['theme_id'])->toBe($theme->getKey())
                 ->and((int) $state['language_id'])->toBe($language->getKey())
-                ->and($state['meta']['business_name'])->toBe('Capell Ruby Ltd')
+                ->and($state['meta']['business_name'])->toBe('Example Site Ltd')
                 ->and($state['meta']['email'])->toBe('hello@example.com')
                 ->and($state['meta']['phone'])->toBe('0123456789')
                 ->and($state['meta']['footer_content'])->toBe('Footer content here')
@@ -169,11 +169,11 @@ it('can edit database-backed site fields from the admin form', function (): void
             return [];
         })
         ->fillForm([
-            'name' => 'Capell Ruby Edited',
+            'name' => 'Example Site Edited',
             'theme_id' => $newTheme->getKey(),
             'language_id' => $newLanguage->getKey(),
             'meta' => [
-                'business_name' => 'Capell Ruby Studio',
+                'business_name' => 'Example Site Studio',
                 'email' => 'studio@example.com',
                 'phone' => '02000000000',
                 'footer_content' => 'Updated footer content.',
@@ -198,14 +198,14 @@ it('can edit database-backed site fields from the admin form', function (): void
         ->assertHasNoFormErrors();
 
     expect($site->refresh())
-        ->name->toBe('Capell Ruby Edited')
+        ->name->toBe('Example Site Edited')
         ->theme_id->toBe($newTheme->getKey())
         ->language_id->toBe($newLanguage->getKey())
         ->order->toBe(8)
         ->default->toBeFalse()
         ->status->toBeFalse()
         ->meta->toMatchArray([
-            'business_name' => 'Capell Ruby Studio',
+            'business_name' => 'Example Site Studio',
             'email' => 'studio@example.com',
             'phone' => '02000000000',
             'footer_content' => 'Updated footer content.',

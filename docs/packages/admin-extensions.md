@@ -502,6 +502,15 @@ not People; Reports, not Insights. Do not use category words such as Content,
 Growth, Publishing, Operations, Integrations, Settings or Tools as group names. The
 navigation tests reject these labels.
 
+### Admin search
+
+The admin search lists every screen in the sidebar that the person may open, by
+its navigation label. A package screen needs nothing extra. It is left out for
+anyone who fails its `canAccess()` check, and whenever the package keeps it out
+of the menu. Search never calls `getNavigationBadge()`, so a badge that runs a
+query does not slow it down. Screens inside a cluster are found through the
+cluster's own item.
+
 ### Moving from the old groups
 
 Earlier releases let packages return any translated group label and register

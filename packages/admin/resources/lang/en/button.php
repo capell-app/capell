@@ -107,6 +107,8 @@ return [
     'site_tools' => 'Tools',
     'sitemap' => 'Sitemap',
     'take_over_content_lock' => 'Take over editing',
+    'copy_my_text' => 'Copy my text',
+    'reload_page' => 'Reload the page',
     'unpublish' => 'Unpublish',
     'uninstall_confirmed_extensions' => 'Uninstall confirmed extensions',
     'uninstall_extension' => 'Uninstall',

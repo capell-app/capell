@@ -6,12 +6,14 @@ namespace Capell\Frontend\Actions;
 
 use Capell\Core\Actions\Content\ExtractTextContentAction;
 use Capell\Core\Actions\PublicRead\PageUrlsArePubliclyReadableAction;
+use Capell\Core\Actions\PublicRead\ResolvePublicPageTextAction;
 use Capell\Core\Data\LlmsTxtEntryData;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Illuminate\Contracts\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -90,7 +92,7 @@ final class GenerateLlmsTxtAction
             ->whereNull('type')
             ->whereHas('siteDomain', static fn (Builder $domain): Builder => $domain->where('status', true))
             ->whereHasMorph('pageable', [Page::class], $this->publishedPages(...))
-            ->with(['siteDomain', 'pageable.translations'])
+            ->with(['siteDomain', 'pageable.translations', 'pageable.layout'])
             ->orderBy('id')
             ->limit(self::MAX_PAGES)
             ->get()
@@ -98,6 +100,8 @@ final class GenerateLlmsTxtAction
         $urls = array_values($urls);
 
         $readable = PageUrlsArePubliclyReadableAction::run($urls);
+        $pages = array_filter(array_map(static fn (PageUrl $url): mixed => $url->pageable, $urls), static fn (mixed $page): bool => $page instanceof Page);
+        $hidden = array_combine(array_keys($pages), resolve(PublicPageTextRegistry::class)->areHidden(array_values($pages)));
         $entries = [];
 
         foreach ($urls as $position => $url) {
@@ -129,11 +133,13 @@ final class GenerateLlmsTxtAction
                 continue;
             }
 
+            $text = ResolvePublicPageTextAction::run($page, $translation, $hidden[$position] ?? true);
+
             $entries[] = [
                 'title' => $title,
                 'url' => $url->full_url,
-                'description' => $this->line($translation->meta_description),
-                'text' => trim((string) ExtractTextContentAction::run($translation->content)),
+                'description' => $this->line($text->description),
+                'text' => trim((string) ExtractTextContentAction::run($text->content)),
             ];
         }
 

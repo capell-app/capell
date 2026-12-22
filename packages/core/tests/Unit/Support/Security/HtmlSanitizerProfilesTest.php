@@ -176,6 +176,55 @@ it('refuses links and images whose URL a browser would read as another host', fu
     'tab inside an absolute url' => ['https://good.example&#9;.evil.example/'],
 ]);
 
+it("keeps a link to a phone number, except in visitors' comments", function (string $url): void {
+    $html = '<a href="' . $url . '">Call us</a>';
+
+    expect(profileSanitizer()->sanitize($html, HtmlSanitizerProfile::RichText))->toContain('href="tel:')
+        ->and(profileSanitizer()->sanitize($html))->toContain('href="tel:')
+        ->and(profileSanitizer()->sanitize($html, HtmlSanitizerProfile::Comment))->toBe('<a>Call us</a>');
+})->with([
+    'international' => ['tel:+441234567890'],
+    'national with spaces' => ['tel:01234 567 890'],
+    'brackets, dots and dashes' => ['tel:+44 (0)20-7946.0958'],
+    'short number' => ['tel:999'],
+]);
+
+it('removes a link that only looks like a phone number or hides another scheme', function (HtmlSanitizerProfile $profile, string $url): void {
+    expect(profileSanitizer()->sanitize('<a href="' . $url . '">Go</a>', $profile))->toBe('<a>Go</a>');
+})->with('html profiles')->with([
+    'no number' => ['tel:'],
+    'plus sign only' => ['tel:+'],
+    'too short' => ['tel:12'],
+    'too long' => ['tel:+1234567890123456'],
+    'words' => ['tel:call-us'],
+    'script after the scheme' => ['tel:javascript:alert(1)'],
+    'script after a number' => ['tel:01234567890;javascript:alert(1)'],
+    'phone settings code' => ['tel:*%2306%23'],
+    'phone settings code, unescaped' => ['tel:*#06#'],
+    'escaped digits' => ['tel:%30%31%32%33%34%35'],
+    'non-Latin digits' => ['tel:٠١٢٣٤٥٦٧٨٩'],
+    'new line in the number' => ['tel:01234&#10;567890'],
+    'new line at the end, encoded twice' => ['tel:01234567890&amp;#10;x'],
+    'tab in the scheme' => ['te&#9;l:01234567890'],
+    'null in the scheme' => ['tel&#0;:01234567890'],
+    'two slashes' => ['tel://01234567890'],
+    'space before the colon' => ['tel :01234567890'],
+    'script in capitals' => ['JAVASCRIPT:alert(1)'],
+    'script after a space' => [' javascript:alert(1)'],
+    'script split by a tab' => ['java&#9;script:alert(1)'],
+    'script split by a new line' => ['java&#10;script:alert(1)'],
+    'script after a control character' => ['&#1;javascript:alert(1)'],
+    'script encoded' => ['&#106;avascript:alert(1)'],
+    'script encoded twice' => ['&amp;#106;avascript:alert(1)'],
+    'script with an encoded colon' => ['javascript&colon;alert(1)'],
+    'script percent encoded' => ['%6aavascript:alert(1)'],
+    'data' => ['DaTa:text/html,x'],
+    'data split by a tab' => ['da&#9;ta:text/html,x'],
+    'vbscript' => ['VbScript:msgbox(1)'],
+    'vbscript split by a new line' => ['vb&#10;script:msgbox(1)'],
+    'another app' => ['sms:01234567890'],
+]);
+
 it('keeps ids from the newer profiles to lower-case slugs, sections included', function (HtmlSanitizerProfile $profile): void {
     expect(profileSanitizer()->sanitize('<section id="Livewire">a</section><section id="pricing">b</section>', $profile))
         ->toBe('<section>a</section><section id="pricing">b</section>');

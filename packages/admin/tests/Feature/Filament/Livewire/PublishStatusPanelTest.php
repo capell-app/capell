@@ -474,14 +474,21 @@ it('says nothing about publishing checks when they pass', function (bool $schedu
         ->assertDontSee('Page type chosen');
 })->with([false, true]);
 
-it('lists an expired publish window as a blocker and says how to fix it', function (): void {
+it('says a page past its end date is not on the site, and lists nothing to fix before publishing it again', function (): void {
     test()->actingAsAdmin();
-    $page = Page::factory()->create(['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()]);
+    $site = Site::factory()->hasSiteDomains()->create();
+    $site->update(['language_id' => $site->siteDomains->first()->language_id]);
+
+    $page = Page::factory()->site($site)->home()->create(['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()]);
+    foreach ($site->siteDomains as $domain) {
+        $page->translations()->save(Translation::factory()->make(['language_id' => $domain->language_id]));
+    }
 
     panelFor($page)
-        ->assertSeeHtml('data-publish-blockers')
-        ->assertSee(__('capell-admin::reports.publishing_readiness_expired_title'))
-        ->assertSee('Publish it again with Publish now.')
+        ->assertSee('Not on your site.')
+        ->assertDontSee('Not live yet')
+        ->assertDontSee('Publish now.')
+        ->assertDontSeeHtml('data-publish-blockers')
         ->assertActionVisible('publishNow');
 });
 

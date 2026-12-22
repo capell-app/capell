@@ -12,6 +12,7 @@ use Capell\Core\Actions\ProjectBuild\VerifyProjectBuildTargetCompatibilityAction
 use Capell\Core\Actions\PublicRead\PublishPublicArtefactAction;
 use Capell\Core\Actions\PublicRead\ReconcilePublicReadProjectionsAction;
 use Capell\Core\Actions\PublicRead\RecordPublicReadEligibilityChangeAction;
+use Capell\Core\Actions\PublicRead\ResolvePublicPageTextAction;
 use Capell\Core\Actions\Publishing\BuildPublicationLocaleStatusAction;
 use Capell\Core\Actions\PublishOutboundEventAction;
 use Capell\Core\Actions\Reporting\DispatchSignalAction;
@@ -43,6 +44,7 @@ use Capell\Core\Contracts\ProjectBuild\ProjectBuildManifestMigration;
 use Capell\Core\Contracts\ProjectBuild\ProjectBuildPackageInstaller;
 use Capell\Core\Contracts\PublicRead\EvaluatesPublicPageReadCandidatesIndividually;
 use Capell\Core\Contracts\PublicRead\FingerprintsPublicReadRules;
+use Capell\Core\Contracts\PublicRead\HidesPublicPageText;
 use Capell\Core\Contracts\PublicRead\PublicArtefactFence;
 use Capell\Core\Contracts\PublicRead\PublicPageReadEligibility;
 use Capell\Core\Contracts\PublicRead\SchedulesPublicReadTransitions;
@@ -81,6 +83,7 @@ use Capell\Core\Data\ProjectBuild\ProjectBuildRouteData;
 use Capell\Core\Data\ProjectBuild\ProjectBuildSignatureData;
 use Capell\Core\Data\ProjectBuild\ProjectBuildSiteData;
 use Capell\Core\Data\ProjectBuild\ProjectBuildSiteSpecReferenceData;
+use Capell\Core\Data\PublicRead\PublicPageTextData;
 use Capell\Core\Data\PublicRead\PublicReadReconciliationData;
 use Capell\Core\Data\PublicRead\PublicReadStampData;
 use Capell\Core\Data\Publishing\PublicationLocaleStatusContextData;
@@ -135,6 +138,7 @@ use Capell\Core\Support\ProjectBuild\ProjectBuildArtifactHandlerRegistry;
 use Capell\Core\Support\ProjectBuild\ProjectBuildManifestSchema;
 use Capell\Core\Support\PublicRead\PublicArtefactPermit;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityRevision;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityState;
 use Capell\Core\Support\PublicRead\PublicReadProjectionHeaders;
@@ -225,6 +229,10 @@ final class BuildExtensionSurfaceCatalogAction
             $this->entry('core.contract.database-schema-dialect', 'contract', DatabaseSchemaDialect::class, ExtensionSurfaceStability::Experimental, 'Portable database schema capability boundary.'),
             $this->entry('core.contract.public-page-read-eligibility', 'contract', PublicPageReadEligibility::class, ExtensionSurfaceStability::Experimental, 'Package-owned anonymous public-read eligibility for page addresses in public projections.'),
             $this->entry('core.registry.public-page-read-eligibility', 'registry', PublicPageReadEligibilityRegistry::class, ExtensionSurfaceStability::Experimental, 'Fail-closed public-read eligibility registry consulted by public page projections.'),
+            $this->entry('core.contract.hides-public-page-text', 'contract', HidesPublicPageText::class, ExtensionSurfaceStability::Experimental, "Package-owned answer to whether a page's own text is hidden from visitors."),
+            $this->entry('core.registry.public-page-text', 'registry', PublicPageTextRegistry::class, ExtensionSurfaceStability::Experimental, "Fail-closed registry of packages that can hide a page's own text."),
+            $this->entry('core.action.resolve-public-page-text', 'action', ResolvePublicPageTextAction::class, ExtensionSurfaceStability::Experimental, 'The body, summary and description of a page that may be published outside the rendered page.'),
+            $this->entry('core.dto.public-page-text', 'dto', PublicPageTextData::class, ExtensionSurfaceStability::Experimental, 'Page text visitors may read.'),
             $this->entry('core.contract.evaluates-public-page-read-candidates-individually', 'contract', EvaluatesPublicPageReadCandidatesIndividually::class, ExtensionSurfaceStability::Experimental, 'Default one-at-a-time batch evaluation for public-read eligibility contributors.'),
             $this->entry('core.action.record-public-read-eligibility-change', 'action', RecordPublicReadEligibilityChangeAction::class, ExtensionSurfaceStability::Experimental, 'Advances the public-read eligibility revision when access rules change without a page save.'),
             $this->entry('core.action.publish-public-artefact', 'action', PublishPublicArtefactAction::class, ExtensionSurfaceStability::Experimental, 'Only path for writing copies served without Laravel; checks eligibility under the store lock.'),

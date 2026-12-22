@@ -246,6 +246,8 @@ final class SiteAccessQueryAllowList
                 'resolvePageRecord|$query->with([\'blueprint\', \'translations.language\'])',
                 // Filament's Livewire hydrate hook, not Model::hydrate(): it re-authorises the editor on every update.
                 'hydrate|parent::hydrate()',
+                // Filament resolves and authorises this record; only the save time of its own translations is read.
+                'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
                 // The caller supplies the scoped PageResource query; translation predicates stay correlated to those pages.
@@ -291,6 +293,10 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Data/Pages/PageAvailabilityData.php' => [
                 // The supplied page is authorised by its Admin caller; pageUrls is bounded to that exact page morph/key.
                 'fromPage|$page->pageUrls()->get()',
+            ],
+            'packages/admin/src/Data/Pages/PageRelationshipCountsData.php' => [
+                // The supplied record is authorised by its Admin caller; only that record's own addresses are counted.
+                'fromPage|$page->pageUrls()->count()',
             ],
             'packages/admin/src/Filament/Imports/RedirectImporter.php' => [
                 // This is a LanguageSelect query returning global language definitions only; its site predicate exposes no site content or count.

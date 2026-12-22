@@ -137,7 +137,7 @@ it('keeps the SQLite and production-shaped compose fixtures operationally distin
 });
 
 it('describes --admin-email as using an existing account as it is', function (): void {
-    $installGuide = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/getting-started/install.md');
+    $installGuide = (string) file_get_contents(dirname(__DIR__, 2) . '/docs/getting-started/install-matrix.md');
 
     expect($installGuide)
         ->toContain('An existing account with that address is used as it is')

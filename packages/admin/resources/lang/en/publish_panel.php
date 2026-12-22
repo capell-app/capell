@@ -19,6 +19,7 @@ return [
     'readiness_to_fix' => ':count thing to fix before publishing|:count things to fix before publishing',
     'summary_scheduled' => 'Scheduled to go live on :date.',
     'summary_not_live' => 'Not live yet. Visitors cannot see this page.',
+    'summary_off_site' => 'Not on your site. Visitors cannot see this page until it is published again.',
     'created' => 'Created',
     'deactivate' => 'Deactivate',
     'edit' => 'Edit',

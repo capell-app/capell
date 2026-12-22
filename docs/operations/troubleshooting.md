@@ -15,13 +15,20 @@ Deeper runbooks:
 
 Start with the symptom you can see:
 
-| Symptom                                       | Start here                                          |
-| --------------------------------------------- | --------------------------------------------------- |
-| An install or other job remains queued        | [Queue worker](#queue-worker)                       |
-| Scheduled work never runs                     | [Scheduler](#scheduler)                             |
-| You need the useful error rather than the UI  | [Installation logs](#installation-logs)             |
-| A page or screen fails with "table not found" | [Missing migrations](#missing-migrations)           |
-| Pages lack their inline critical CSS          | [Failed critical CSS job](#failed-critical-css-job) |
+| Symptom                                         | Start here                                                                                                                                                                   |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An install or other job remains queued          | [Queue worker](#queue-worker)                                                                                                                                                |
+| Scheduled work never runs                       | [Scheduler](#scheduler)                                                                                                                                                      |
+| You need the useful error rather than the UI    | [Installation logs](#installation-logs)                                                                                                                                      |
+| A page or screen fails with "table not found"   | [Missing migrations](#missing-migrations)                                                                                                                                    |
+| Pages lack their inline critical CSS            | [Failed critical CSS job](#failed-critical-css-job)                                                                                                                          |
+| Install cannot write a file                     | Correct ownership for the specific path in [Install-time write permissions](production-checklist.md#install-time-write-permissions), then rerun `php artisan capell:install` |
+| `/admin` asks you to run `capell:install`       | Capell is not installed yet. Run `php artisan capell:install` from the application directory                                                                                 |
+| Admin command or page is missing after Composer | Run `composer dump-autoload && php artisan optimize:clear`                                                                                                                   |
+| Frontend CSS is missing                         | [Recover missing frontend CSS](#recover-missing-frontend-css)                                                                                                                |
+| Public content is stale                         | Use **Tools > Clear all site caches** in Admin, then see [Published pages still show old content](#published-pages-still-show-old-content)                                   |
+| PHP reports `Allowed memory size ... exhausted` | Rerun `capell:install`, identify the failing step in its output, and report it as a batching defect                                                                          |
+| Install health remains red                      | Run the printed `Fix:` command and `php artisan capell:doctor`                                                                                                               |
 
 ## Install and hosting
 
@@ -174,6 +181,54 @@ php artisan capell:admin-install
 
 ## Frontend and publishing
 
+### Themes and frontend assets
+
+The default install runs the Frontend lifecycle and generates Capell's Tailwind entry assets. If an existing application needs to regenerate them explicitly:
+
+```bash
+php artisan capell:frontend-install
+```
+
+The Frontend after-install lifecycle prepares registered dependencies in `package.json`, generated CSS, and the Vite input manifest. Preparation does not install Node dependencies or build assets. For an optional prepared CI or host asset pipeline, first ensure that the registered dependency plan has been written to `package.json` and the generated CSS/Vite input manifest is present. Then run the application's package manager install and production build. For npm:
+
+```bash
+npm install
+npm run build
+```
+
+When preparation has not already completed, explicitly run `php artisan capell:frontend-after-install --apply --no-interaction`. This applies registered dependencies and builds assets; without `--apply`, non-interactive use is report-only. A completed setup/doctor handoff alone does not verify built assets.
+
+### Recover missing frontend CSS
+
+Use a writable build environment with Node.js 20+ and the package manager selected by the application. First print the dependency and build plan without changing files:
+
+```bash
+php artisan capell:frontend-after-install --no-interaction
+```
+
+If the command stops on conflicting lockfiles, a `packageManager` declaration, or dependency constraints, resolve the reported conflict and run it again. The Vite integration advice is printed only after the dependency plan can be resolved.
+
+If the plan says Vite integration is missing, add its exact import and input snippet to the application's Vite configuration while preserving existing inputs. Capell looks for `vite.config.js`, `vite.config.mjs` or `vite.config.ts` in the application root. If none exists, create a supported Laravel Vite configuration before adding the snippet. Both `frontend-install` and Frontend preparation require a supported configuration; a custom build pipeline does not remove that requirement.
+
+Review the Frontend lifecycle writes before regenerating assets: it publishes settings migrations, force-publishes Frontend assets and configuration, generates CSS and a Vite input manifest, and may edit the Vite configuration. Keep the lockfile and existing Vite inputs under version control, then run:
+
+```bash
+php artisan capell:frontend-install
+php artisan capell:frontend-after-install --no-interaction
+```
+
+If `frontend-install` cannot update a customised Vite configuration, apply the printed integration manually and rerun the command. Review the fresh plan and its package-manager commands. If the application dependencies have not been installed, run the selected package manager's install command first. Apply the reviewed plan and check that its production build completes successfully:
+
+```bash
+php artisan capell:frontend-after-install --apply --no-interaction
+```
+
+The apply step prepares registered dependencies, installs those required by the plan, and runs the selected package manager's build. A custom build pipeline can run the package-manager install and production build after the Frontend lifecycle and preparation have completed with a supported, integrated Vite configuration. Apply the reviewed dependency plan in that pipeline and deploy its output. Generated input files or a printed plan alone do not prove a successful build. Reload the Admin and public pages and confirm that the expected styling is present.
+
+Do not copy package-specific Tailwind paths from an unrelated project. Use the generated entry file and the installed package's documented integration.
+
+Choose optional themes only from a listing that states a released Composer path, compatible Capell line, screenshots, install command, support boundary, and removal path. Source-only examples and Labs packages are not part of this installation guide.
+
 ### Published pages still show old content
 
 **Why:** The optional HTML Cache package may still be serving stale public HTML. Clearing it marks URLs stale; it does not regenerate them.
@@ -256,7 +311,7 @@ If it still fails, add Vite aliases as described in [Tailwind vendor CSS](../fro
 
 **Why:** Your Filament theme is not scanning Capell's Blade views.
 
-**Fix:** Add the Capell sources from [themes and frontend assets](../getting-started/install.md#themes-and-frontend-assets) to `resources/css/filament/admin/theme.css`, then run:
+**Fix:** Add the Capell sources from [themes and frontend assets](#themes-and-frontend-assets) to `resources/css/filament/admin/theme.css`, then run:
 
 ```bash
 npm run build

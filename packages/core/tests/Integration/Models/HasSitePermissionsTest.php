@@ -148,6 +148,29 @@ it('checks permissions against the requested site and restores the previous team
         ->and($registrar->getPermissionsTeamId())->toBe($otherSite->getKey());
 });
 
+it('answers a site permission only for the sites a person works on', function (): void {
+    [$site, $otherSite] = Site::factory()->count(2)->create()->all();
+    $role = Role::query()->create(['name' => 'site-publisher', 'guard_name' => 'web']);
+    $role->givePermissionTo(Permission::query()->create(['name' => 'publish pages', 'guard_name' => 'web']));
+
+    [$siteUser, $accountUser, $superAdmin] = [makeSitePermissionUserForTest(), makeSitePermissionUserForTest(), makeSitePermissionUserForTest()];
+    foreach ([[$siteUser, $site->getKey()], [$accountUser, null], [$superAdmin, $site->getKey()]] as [$user, $siteId]) {
+        DB::table('model_has_roles')->insert([
+            'role_id' => $role->getKey(),
+            'model_type' => $user->getMorphClass(),
+            'model_id' => $user->getKey(),
+            'team_id' => $siteId,
+        ]);
+    }
+
+    $superAdmin->assignGlobalRole('super_admin');
+
+    expect($siteUser->hasPermissionForSite($site, 'publish pages'))->toBeTrue()
+        ->and($siteUser->hasPermissionForSite($otherSite, 'publish pages'))->toBeFalse()
+        ->and($accountUser->hasPermissionForSite($otherSite, 'publish pages'))->toBeTrue()
+        ->and($superAdmin->hasPermissionForSite($otherSite, 'publish pages'))->toBeTrue();
+});
+
 it('reuses the global admin lookup during rendering but observes a revocation immediately', function (): void {
     config()->set('capell.roles.super_admin', 'render-admin');
     $admin = makeSitePermissionUserForTest();
