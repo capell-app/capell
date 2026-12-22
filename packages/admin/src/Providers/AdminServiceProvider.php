@@ -285,6 +285,7 @@ use Capell\Admin\Support\Routing\AdminFrontendRouteReservationContributor;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Security\ScopedPeekPreviewTokens;
 use Capell\Admin\Support\Security\ShieldPanelUserDefault;
+use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Admin\Support\Subscribers\ActAsOwnerEventSubscriber;
 use Capell\Admin\Support\Subscribers\AdminConfiguratorsSubscriber;
 use Capell\Admin\Support\Themes\ThemeLibraryRuntime;
@@ -294,6 +295,7 @@ use Capell\Admin\Support\Upgrade\RefreshAdminPanelUpgradeTask;
 use Capell\Admin\Support\Upgrade\RequireRecordedRouteCacheStep;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemResolver;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Support\Workspace\AdminWorkspaceNavigator;
@@ -371,6 +373,7 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Events\TransactionRolledBack;
@@ -378,6 +381,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Cache;
@@ -1727,6 +1731,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $roleModel = resolve(PermissionRegistrar::class)->getRoleClass();
         Event::listen('eloquent.updating: ' . $roleModel, SuperAdminProtection::guardRoleUpdating(...));
+        Event::listen('eloquent.deleting: ' . $roleModel, RolePermissionCeiling::guardRoleDeleting(...));
+
+        Event::listen(QueryExecuted::class, AccountQuestionMemo::forgetAfterWrite(...));
+        // A page request can also run queued jobs, and another process may change a role between two of them.
+        Event::listen([TransactionCommitted::class, TransactionRolledBack::class, JobProcessing::class], AccountQuestionMemo::forget(...));
 
         return $this;
     }
