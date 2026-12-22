@@ -96,6 +96,22 @@ final class RuntimeRoleProviderPolicy
         )));
     }
 
+    /**
+     * Drop classes that do not exist, as Laravel does for bootstrap/providers.php. An optimised
+     * Composer classmap still names a deleted file and warns when it cannot be included; the
+     * class is reported missing either way, so that warning must not reach the response.
+     *
+     * @param  list<string>  $providers
+     * @return list<string>
+     */
+    public function existingProviders(array $providers): array
+    {
+        return array_values(array_filter(
+            $providers,
+            static fn (string $provider): bool => @class_exists($provider),
+        ));
+    }
+
     /** @return list<class-string> */
     public function extensionProviders(ExtensionProviderData $providers, RuntimeRole $role): array
     {
