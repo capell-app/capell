@@ -413,7 +413,7 @@ it('rejects duplicate and invalid contributor keys', function (): void {
     new PublicRenderDataContributorRegistry([$contributor], new ExtensionContributionReceiptRegistry);
 })->throws(InvalidArgumentException::class, 'stable identifiers');
 
-it('records contributor registration through the CAP-0467 receipt registry', function (): void {
+it('records contributor registration through the receipt registry', function (): void {
     $receipts = new ExtensionContributionReceiptRegistry;
     $contributor = new class implements PublicRenderDataContributor
     {

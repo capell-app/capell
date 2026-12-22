@@ -19,5 +19,5 @@
         "full-aggregate",
         "public-only"
     ],
-    "activationGate": "CAP-0270 adoption proof plus an explicit 2.x release decision"
+    "activationGate": "Adoption proof plus an explicit 2.x release decision"
 }

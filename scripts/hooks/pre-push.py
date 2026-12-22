@@ -142,7 +142,7 @@ def stray_link(vendor):
 
     Composer's own links (vendor/bin, relative and inside the tree) stay. A link into another worktree's vendor/ is
     copied as a link by clone_tree (cp -P): once that worktree is deleted every clone of the entry crashes on it
-    (2026-12-09: composer.lock 2e60dfe6 held links into a removed .capell-wt/cap5105/vendor/filament)."""
+    (2026-12-09: composer.lock 2e60dfe6 held links into a removed worktree's vendor/filament)."""
     root = os.path.realpath(vendor)
     for directory, names, files in os.walk(vendor):
         for name in names + files:

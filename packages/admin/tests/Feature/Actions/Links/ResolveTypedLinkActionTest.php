@@ -134,3 +134,41 @@ it('offers only pages of this site that the person may see', function (): void {
 
     expect(pagesOffered('contact'))->toBe([]);
 });
+
+it('links a phone number that starts with neither 0 nor +', function (string $typed, string $address): void {
+    expect(ResolveTypedLinkAction::run($typed, (int) $this->site->getKey())->address)->toBe($address);
+})->with([
+    'three groups' => ['555 123 4567', 'tel:5551234567'],
+    'brackets and a dash' => ['(555) 123-4567', 'tel:5551234567'],
+    'a leading 1' => ['1 800 555 0100', 'tel:18005550100'],
+    'dots' => ['555.123.4567', 'tel:5551234567'],
+    'the fewest digits' => ['555-0100', 'tel:5550100'],
+    'the most digits' => ['123456789012345', 'tel:123456789012345'],
+]);
+
+it('does not take other figures for a phone number', function (string $typed): void {
+    linkPage('Prices', '/prices');
+    $link = ResolveTypedLinkAction::run($typed, (int) $this->site->getKey());
+
+    expect($link->address)->toBeNull()->and($link->problem)->not->toBeNull();
+})->with([
+    'a year' => ['2026'],
+    'two years' => ['2026-2027'],
+    'a date, year first' => ['2026-12-22'],
+    'a date, day first' => ['22.12.2026'],
+    'a date that starts with 0' => ['01.02.2026'],
+    'a short date that starts with 0' => ['01-02-26'],
+    'a date with spaces' => ['22 12 2026'],
+    'a date without spaces' => ['20261222'],
+    'too few digits' => ['555 010'],
+    'too many digits' => ['1234567890123456'],
+    'a computer address' => ['192.168.10.20'],
+    'digits and words' => ['555 123 4567 ext 2'],
+]);
+
+it('prefers a live page to a phone number, even when its name is a number', function (): void {
+    linkPage('555 0100', '/our-story');
+
+    expect(ResolveTypedLinkAction::run('555 0100', (int) $this->site->getKey())->address)->toBe('/our-story')
+        ->and(ResolveTypedLinkAction::run('555 0101', (int) $this->site->getKey())->address)->toBe('tel:5550101');
+});

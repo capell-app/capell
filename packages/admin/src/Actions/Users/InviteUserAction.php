@@ -11,6 +11,7 @@ use Capell\Admin\Notifications\UserInvitationNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\CanResetPassword;
@@ -153,8 +154,10 @@ final class InviteUserAction
             ]);
         }
 
+        $siteIds = $invitation->siteIds === [] ? $this->everySiteId($actor) : $invitation->siteIds;
+
         /** @var Authenticatable&CanResetPassword $user */
-        $user = DB::transaction(function () use ($userModel, $invitation, $role, $actor): Model {
+        $user = DB::transaction(function () use ($userModel, $invitation, $role, $actor, $siteIds): Model {
             $user = new $userModel;
             $user->forceFill([
                 'name' => $invitation->name,
@@ -163,15 +166,16 @@ final class InviteUserAction
                 'password' => Hash::make(Str::random(64)),
             ])->save();
 
-            if ($invitation->siteIds === []) {
+            if ($siteIds === []) {
+                // There is no site to give the role on yet, so record it on the account alone.
                 resolve(UserAccess::class)->assign($user, $role);
             } else {
-                // Given on the chosen sites only. An account-wide role would stop applying on a site
-                // where the person holds a site role, leaving them with no pages.
+                // Given site by site, because an account-wide role opens no site: only a super admin
+                // has every site. The grant checks the inviter on each site before writing anything.
                 GrantUserSiteAccessAction::run(
                     $actor,
                     $user,
-                    array_map(static fn (int $siteId): array => ['site_id' => $siteId, 'role_ids' => [(int) $role->getKey()]], $invitation->siteIds),
+                    array_map(static fn (int $siteId): array => ['site_id' => $siteId, 'role_ids' => [(int) $role->getKey()]], $siteIds),
                 );
             }
 
@@ -191,5 +195,21 @@ final class InviteUserAction
         ));
 
         return $user;
+    }
+
+    /**
+     * Every site the inviter can open at this moment, which for the global inviters canInvite()
+     * admits is every site there is. Read when the invitation is sent, while the inviter's own
+     * access can still be checked; a site made later is given from the person's page.
+     *
+     * @return list<int>
+     */
+    private function everySiteId(Authenticatable $actor): array
+    {
+        return array_values(SiteAccess::forActor($actor, acrossAssignedSites: true)->query(Site::class)
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all());
     }
 }

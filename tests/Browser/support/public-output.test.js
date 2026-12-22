@@ -17,12 +17,12 @@ test('rejects authoring metadata, admin URLs, and authenticated values', () => {
     const html = `
         <main data-capell-model-id="42" data-capell-internal-state="draft">
             <a href="/admin/pages/42/edit?signature=private">Edit</a>
-            CAP-0266 CI Editor
+            Golden Path CI Editor
         </main>
     `
 
     assert.deepEqual(
-        inspectPublicHtml(html, ['CAP-0266 CI Editor']).sort(),
+        inspectPublicHtml(html, ['Golden Path CI Editor']).sort(),
         [
             'admin or authoring runtime URL',
             'authenticated or authoring-only value',
@@ -65,12 +65,12 @@ test('keeps authoring checks but permits session state in private previews', () 
     const html = `
         <meta name="csrf-token" content="session-bound">
         <div wire:snapshot="{}" data-capell-editor-state="draft">
-            CAP-0266 CI Editor
+            Golden Path CI Editor
         </div>
     `
 
     assert.deepEqual(
-        inspectPublicHtml(html, ['CAP-0266 CI Editor'], {
+        inspectPublicHtml(html, ['Golden Path CI Editor'], {
             cacheable: false,
         }).sort(),
         [

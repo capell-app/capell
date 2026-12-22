@@ -53,26 +53,19 @@ final class SyncSitePermissionsAction
         $userId = (int) $user->getKey();
 
         // Current roles are read after the site lock is taken: reading them first would let a
-        // concurrent role removal be written straight back.
+        // concurrent role removal be written straight back. Only this person's are read, so giving
+        // someone many sites does not load everyone who works on each of them.
         $this->synchronise($actor, $site, function () use ($site, $userId, $roleIds): SyncSitePermissionsData {
-            $assignments = [];
-            foreach ($this->currentRows($site, lock: true) as $row) {
-                $assignments[$row['model_id']][] = $row['role_id'];
-            }
-
-            $assignments[$userId] = [...($assignments[$userId] ?? []), ...$roleIds];
+            $heldRoleIds = array_column($this->currentRows($site, lock: true, onlyUserId: $userId), 'role_id');
 
             return SyncSitePermissionsData::fromArray([
-                'assignments' => array_map(
-                    static fn (int $memberId, array $memberRoleIds): array => ['user_id' => $memberId, 'role_ids' => $memberRoleIds],
-                    array_keys($assignments),
-                    array_values($assignments),
-                ),
+                'assignments' => [['user_id' => $userId, 'role_ids' => [...$heldRoleIds, ...$roleIds]]],
             ]);
-        });
+        }, onlyUserId: $userId);
     }
 
-    public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false): SitePermissionsReviewData
+    /** @param  int|null  $onlyUserId  Compare this one person's roles and leave everyone else's out of the review. */
+    public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false, ?int $onlyUserId = null): SitePermissionsReviewData
     {
         $freshActor = $actor->newQuery()->whereKey($actor->getKey())->when($lock, fn ($query) => $query->lockForUpdate())->first();
         if (! $freshActor instanceof User || ! $freshActor->can('managePermissions', $site)) {
@@ -83,7 +76,7 @@ final class SyncSitePermissionsAction
             throw new AuthorizationException;
         }
 
-        $rows = $this->currentRows($site, $lock);
+        $rows = $this->currentRows($site, $lock, $onlyUserId);
         if ($baseline !== null) {
             $this->assertCurrentToken($baseline, $this->fingerprint($rows));
         }
@@ -190,14 +183,14 @@ final class SyncSitePermissionsAction
     }
 
     /** @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments. */
-    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null): void
+    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null, ?int $onlyUserId = null): void
     {
-        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken): bool {
+        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken, $onlyUserId): bool {
             // Serialise this workflow even when the site currently has no assignments.
             $site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
             $input = $resolveInput();
             try {
-                $review = $this->review($actor, $site, $input, lock: true);
+                $review = $this->review($actor, $site, $input, lock: true, onlyUserId: $onlyUserId);
             } catch (AuthorizationException $authorizationException) {
                 if ($confirmationToken !== null) {
                     $this->stale();
@@ -217,7 +210,7 @@ final class SyncSitePermissionsAction
                 ]);
             }
 
-            return $this->reconcileRows($site, $input);
+            return $this->reconcileRows($site, $input, $onlyUserId);
         });
 
         if ($changed) {
@@ -288,7 +281,7 @@ final class SyncSitePermissionsAction
         }
     }
 
-    private function reconcileRows(Site $site, SyncSitePermissionsData $input): bool
+    private function reconcileRows(Site $site, SyncSitePermissionsData $input, ?int $onlyUserId = null): bool
     {
         $userModel = $this->userModelClass();
         $modelType = (new $userModel)->getMorphClass();
@@ -302,7 +295,7 @@ final class SyncSitePermissionsAction
         }
 
         $existing = [];
-        foreach ($this->currentRows($site, lock: true) as $row) {
+        foreach ($this->currentRows($site, lock: true, onlyUserId: $onlyUserId) as $row) {
             $existing[$row['model_id'] . ':' . $row['role_id'] . ':' . $row['model_type']] = $row;
         }
 
@@ -329,13 +322,14 @@ final class SyncSitePermissionsAction
     }
 
     /** @return list<array{model_id: int, role_id: int, model_type: string}> */
-    private function currentRows(Site $site, bool $lock = false): array
+    private function currentRows(Site $site, bool $lock = false, ?int $onlyUserId = null): array
     {
         $userModel = $this->userModelClass();
 
         return array_values(DB::table($this->modelHasRolesTable())
             ->where($this->teamColumn(), $site->getKey())
             ->whereIn('model_type', array_values(array_unique([$userModel, (new $userModel)->getMorphClass()])))
+            ->when($onlyUserId !== null, fn ($query) => $query->where('model_id', $onlyUserId))
             ->orderBy('model_id')->orderBy('role_id')->orderBy('model_type')
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get(['model_id', 'role_id', 'model_type'])

@@ -1,6 +1,5 @@
 # Admin Record State UX Design
 
-**Task:** CAP-0080
 **Date:** 2026-08-01
 **Status:** Approved design; implementation planning pending
 

@@ -162,7 +162,7 @@ it('resolves the value for the requested language when a localised value exists 
 
 it('resolves no value for a language with no localised row of its own (no cross-language leakage)', function (): void {
     // SetPagePropertyValuesAction requires an explicit translation for every
-    // localised value (CAP-0460 Task 5), so a page-level "default" row can
+    // localised value, so a page-level "default" row can
     // never exist for a localised property under this write path — the
     // fallback branch in ResolveAgentPropertyValuesAction exists for forward
     // compatibility but has nothing to fall back to today. A language with
