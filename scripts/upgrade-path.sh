@@ -343,6 +343,12 @@ database_tool() {
     )
 }
 
+# Records the database and which pages have a stored copy, as evidence named after the moment.
+snapshot_site() { # before, after or after-fault
+    php "$HELPERS/stored-pages.php" "$APP_DIR" "$EVIDENCE_DIR/stored-pages-$1.json"
+    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-$1.json" "$HELPERS/allowed-changes.json" "$EVIDENCE_DIR/stored-pages-$1.json"
+}
+
 cleanup() {
     stop_server
     stop_database
@@ -585,7 +591,7 @@ step_record_before() {
         echo "only $rendering admin page(s) render on the published release; the check needs an admin to protect"
         return 1
     }
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-before.json" "$HELPERS/allowed-changes.json"
+    snapshot_site before
 }
 
 # Packages the site requires that this Core retired. Core conflicts with them, so the upgrade
@@ -650,7 +656,7 @@ step_upgrade_is_settled() {
 }
 
 step_data_survived() {
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after.json" "$HELPERS/allowed-changes.json"
+    snapshot_site after
     database_tool compare "$EVIDENCE_DIR/database-before.json" "$EVIDENCE_DIR/database-after.json" "$HELPERS/allowed-changes.json"
 }
 
@@ -728,13 +734,18 @@ step_proof_broken_step() {
 }
 
 step_proof_destructive_migration() {
+    local table column
+    read -r table column < <(database_tool pick-column "$EVIDENCE_DIR/database-before.json" "$HELPERS/allowed-changes.json")
     run_destructive_migration
-    database_tool snapshot "$(database_dsn)" "$EVIDENCE_DIR/database-after-fault.json" "$HELPERS/allowed-changes.json" >/dev/null
+    snapshot_site after-fault >/dev/null
     if database_tool compare "$EVIDENCE_DIR/database-before.json" "$EVIDENCE_DIR/database-after-fault.json" "$HELPERS/allowed-changes.json" >"$LOG_DIR/proof-destructive-migration.log" 2>&1; then
         echo "a migration dropped a populated column and the data check still passed"
         return 1
     fi
-    grep 'LOST' "$LOG_DIR/proof-destructive-migration.log"
+    grep -F "LOST: column $table.$column has gone" "$LOG_DIR/proof-destructive-migration.log" || {
+        echo "the data check did not report the dropped column $table.$column"
+        return 1
+    }
 }
 
 write_summary() { # result line
