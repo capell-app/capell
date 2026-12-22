@@ -374,13 +374,13 @@ it('tells Composer that the retired web installer cannot be installed beside Cap
 it('documents the verified dual installation paths without exposing a real credential', function (): void {
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');
-    $installGuide = file_get_contents($root . '/docs/getting-started/install.md');
+    $installMatrix = file_get_contents($root . '/docs/getting-started/install-matrix.md');
 
     expect($readme)->toContain("composer require capell-app/capell\nphp artisan capell:install\n")
         ->toContain('short-lived credential')
-        ->toContain('docs/getting-started/install.md#paid-package-access')
+        ->toContain('docs/getting-started/install-matrix.md#paid-package-access')
         ->not->toMatch('/capell_membership_[A-Za-z0-9]{20,}/')
-        ->and($installGuide)->toContain('https://capell.app/composer')
+        ->and($installMatrix)->toContain('https://capell.app/composer')
         ->toContain('capell:site-spec-import')
         ->toContain('expires 30 minutes after it is issued')
         ->toContain('Owners, Billing members, and members with private Composer access')
@@ -417,6 +417,7 @@ it('documents one public distribution and commercial licensing story', function 
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');
     $install = file_get_contents($root . '/docs/getting-started/install.md');
+    $installMatrix = file_get_contents($root . '/docs/getting-started/install-matrix.md');
     $supportPolicy = file_get_contents($root . '/packages/core/README.md');
 
     expect($readme)
@@ -427,19 +428,20 @@ it('documents one public distribution and commercial licensing story', function 
         ->not->toContain('not published through a public source repository')
         ->not->toContain('distributed through private Composer access')
         ->and($install)
-        ->toContain('Capell 1.x demo')
-        ->toContain('Install the free Capell CMS packages')
         ->toContain('free Capell 1.x CMS packages')
         ->toContain('The free Capell CMS packages are MIT-licensed')
         ->toContain('install from public Packagist repositories without a Capell account or Marketplace credentials')
-        ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access')
         ->not->toContain('Configure private Capell access')
         ->not->toContain('Do not substitute public Packagist')
+        ->and($installMatrix)
+        ->toContain('Capell 1.x demo')
+        ->toContain('Install the free Capell CMS packages')
+        ->toContain('Paid Marketplace packages use separate commercial terms and entitlement-scoped Composer access')
         ->and($supportPolicy)
         ->toContain('Each Capell 1.x minor receives security fixes for at least 24 months from its release date')
         ->toContain('at least 12 months after the next major release');
 
-    foreach ([$readme, $install, $supportPolicy] as $publicDocument) {
+    foreach ([$readme, $install, $installMatrix, $supportPolicy] as $publicDocument) {
         expect($publicDocument)->not->toContain('0.0.x');
     }
 });

@@ -20,7 +20,7 @@ Capell is a Laravel application you own, so most CMS ideas map to Laravel code p
 For a site with a **Service** post type, a `price` custom field and posts at addresses such as `/services/logo-design/`:
 
 1. Create the page type and field by following [Build your first page type](build-your-first-page-type.md). That guide seeds a **Brand Sprint** service page at `/services/brand-sprint`. Do not import a post that has the same address, because the page you already have serves it and no redirect is made.
-2. To keep old addresses, install URL Manager before you import. It is a paid package, so you need the Composer repository and credential described in [Paid package access](install.md#paid-package-access) before `composer require` can find it. Require WordPress Importer in the same step, because it is paid too. Without URL Manager the import still succeeds, but it creates no redirects and old addresses return 404:
+2. To keep old addresses, install URL Manager before you import. It is a paid package, so you need the Composer repository and credential described in [Paid package access](install-matrix.md#paid-package-access) before `composer require` can find it. Require WordPress Importer in the same step, because it is paid too. Without URL Manager the import still succeeds, but it creates no redirects and old addresses return 404:
 
    ```bash
    composer require capell-app/url-manager capell-app/wordpress-importer

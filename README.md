@@ -56,11 +56,11 @@ composer require capell-app/capell
 php artisan capell:install
 ```
 
-The install asks for the site name, the site type and your email, then sets up everything else. It ends with the site link and a sign-in link. It needs PHP 8.4+ and a database Laravel can reach. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install.md#existing-laravel-applications).
+The install asks for the site name, the site type and your email, then sets up everything else. It ends with the site link and a sign-in link. It needs PHP 8.4+ and a database Laravel can reach. On an application you already run, back up the database first and see [Existing Laravel applications](docs/getting-started/install-matrix.md#existing-laravel-applications).
 
-[Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
+[Open the guided demo](https://capell.app/demo) · [Try a disposable demo locally](docs/getting-started/install-matrix.md#try-the-demo) · [Create your first page](docs/getting-started/create-your-first-page.md) · [Add a custom page field](docs/getting-started/add-a-custom-page-field.md) · [Documentation](docs/README.md)
 
-Paid extensions install from Marketplace in Admin, or by hand with a short-lived credential. See [Paid package access](docs/getting-started/install.md#paid-package-access). Need JSON for a separate frontend? See the [API package](https://docs.capell.app/packages/).
+Paid extensions install from Marketplace in Admin, or by hand with a short-lived credential. See [Paid package access](docs/getting-started/install-matrix.md#paid-package-access). Need JSON for a separate frontend? See the [API package](https://docs.capell.app/packages/).
 
 ## Screenshots from capell.app
 
