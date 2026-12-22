@@ -2,6 +2,18 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## Block Library moves into Layout Builder
+
+Layout Builder 1.0.65 and later include Block Library. A site whose `composer.json` still requires `capell-app/block-library` can stay on Layout Builder 1.0.64.1 and Theme Foundation 1.0.63, even after `composer update`. This happens once the requirements are in alphabetical order, which `composer require` does when `sort-packages` is on. To move on, run this command, leaving out any package your `composer.json` does not already require, because Composer would install it. If your site pins Capell packages to exact versions, raise those pins first.
+
+```bash
+composer require "capell-app/layout-builder:^1.0.65" "capell-app/theme-foundation:^1.0.64" "capell-app/marketplace:^1.0" --with-all-dependencies
+```
+
+Composer removes the Block Library package, and naming Marketplace keeps the Foundation packages on one release. Then run `php artisan capell:upgrade`. The `capell-app/block-library` line in `composer.json` is no longer needed; `composer remove capell-app/block-library` deletes it.
+
+A site created from the Capell skeleton also reads Block Library views in `resources/css/filament/admin/theme.css`. Change `vendor/capell-app/block-library/resources/views/` to `vendor/capell-app/layout-builder/resources/modules/block-library/views/`, then run `npm run build`.
+
 ## Upgrading to 1.0.92
 
 This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role changes below. Take a backup first.
@@ -436,6 +448,7 @@ Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. 
 - `2026_12_02_000010_add_first_sign_in_columns_to_users_table.php`
 - `2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php`
 - `2026_12_10_000030_move_standalone_roles_to_the_three_default_roles.php`
+- `2026_12_21_000010_drop_stale_permission_pivot_primary_keys.php`
 
 Keep these files on a standalone install, where Capell needs them.
 
@@ -557,6 +570,8 @@ do not delete a lock while an upgrade could still be active.
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
 
 **"Downgrade detected"** — Composer has an older version than the log. Usually a deployment mistake. Restore the newer version, or pass `--force-downgrade` if truly intentional.
+
+**MySQL refuses `2026_12_21_000010_drop_stale_permission_pivot_primary_keys`** — a MySQL server with `sql_require_primary_key` switched on does not let the upgrade drop the old primary key on the permission tables (error 3750); switch the setting off, run `capell:upgrade` again, then switch it back on.
 
 ## Private SiteSpec imports and static route manifests
 

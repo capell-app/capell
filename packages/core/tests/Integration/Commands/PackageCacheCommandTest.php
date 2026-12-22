@@ -11,6 +11,7 @@ use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Frontend\Support\View\ThemeChainResolver;
+use Composer\Autoload\ClassLoader;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 
@@ -48,7 +49,6 @@ it('capell:package-cache writes package and theme chain cache files', function (
 
     foreach (RuntimeRole::deploymentRoles() as $role) {
         expect(file_exists($runtimePaths->packages($role)))->toBeTrue()
-            ->and(file_exists($runtimePaths->providers($role)))->toBeTrue()
             ->and(file_exists($runtimePaths->services($role)))->toBeTrue();
     }
 
@@ -80,6 +80,19 @@ it('capell:package-cache writes package and theme chain cache files', function (
         expect($key)->toBeString();
         expect($paths)->toBeArray();
     }
+});
+
+it('capell:package-cache skips a listed provider whose file was deleted under an optimised classmap', function (): void {
+    $missingProvider = 'App\\Providers\\DeletedPackageCacheProvider';
+    $runtimePaths = resolve(RuntimeRoleCachePaths::class);
+    file_put_contents($this->app->bootstrapPath('providers.php'), '<?php return ' . var_export([$missingProvider], return: true) . ';');
+
+    foreach (ClassLoader::getRegisteredLoaders() as $loader) {
+        $loader->addClassMap([$missingProvider => $this->app->bootstrapPath('DeletedPackageCacheProvider.php')]);
+    }
+
+    expect(Artisan::call('capell:package-cache'))->toBe(0)
+        ->and((require $runtimePaths->services(RuntimeRole::Combined))['providers'])->not->toContain($missingProvider);
 });
 
 it('recovers from leaked placeholder cache content during the next bootstrap', function (): void {

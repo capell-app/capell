@@ -99,10 +99,10 @@ final class RuntimeRoleBootstrap
      */
     public static function configureResolvedConfiguration(
         Application $application,
-        bool $includeGeneratedProviders = true,
+        bool $includeApplicationProviders = true,
         bool $includeAdditionalProviders = true,
     ): void {
-        self::configureAfterConfiguration($application, $includeGeneratedProviders, $includeAdditionalProviders);
+        self::configureAfterConfiguration($application, $includeApplicationProviders, $includeAdditionalProviders);
     }
 
     private static function configureAfterEnvironment(Application $application): void
@@ -127,17 +127,16 @@ final class RuntimeRoleBootstrap
 
     private static function configureAfterConfiguration(
         Application $application,
-        bool $includeGeneratedProviders = true,
+        bool $includeApplicationProviders = true,
         bool $includeAdditionalProviders = true,
     ): void {
         $resolver = $application->make(RuntimeRoleResolver::class);
 
         self::configureApplicationProviders(
             $application,
-            $application->make(RuntimeRoleCachePaths::class),
             $resolver->role(),
             $application->make(RuntimeRoleProviderPolicy::class),
-            $includeGeneratedProviders,
+            $includeApplicationProviders,
             $includeAdditionalProviders,
         );
     }
@@ -184,10 +183,9 @@ final class RuntimeRoleBootstrap
 
     private static function configureApplicationProviders(
         Application $application,
-        RuntimeRoleCachePaths $paths,
         RuntimeRole $role,
         RuntimeRoleProviderPolicy $policy,
-        bool $includeGeneratedProviders = true,
+        bool $includeApplicationProviders = true,
         bool $includeAdditionalProviders = true,
     ): void {
         $additionalProviders = $includeAdditionalProviders ? self::additionalProviders() : [];
@@ -205,14 +203,18 @@ final class RuntimeRoleBootstrap
             $configuredProviders = [];
         }
 
-        $generatedProviderManifest = $includeGeneratedProviders ? $paths->providers($role) : null;
-        $bootstrapProviderManifest = $application->bootstrapPath('providers.php');
-        $providers = is_string($generatedProviderManifest) && is_file($generatedProviderManifest)
-            ? self::providersFrom($generatedProviderManifest)
-            : self::providersFrom($bootstrapProviderManifest);
+        $providers = [];
 
-        if (! $includeGeneratedProviders) {
-            $providers = [];
+        // Laravel ignores merged providers when the configuration came from its cache, which
+        // already holds the full list.
+        if ($includeApplicationProviders && ! self::configurationLoadedFromCache($application)) {
+            $list = new ApplicationProviderList($application);
+            $providers = $policy->existingProviders($policy->filterProviders($list->providers(), $role));
+
+            if ($application->runningInConsole()) {
+                // config:cache stores this, so Doctor can tell when the list was edited afterwards.
+                $application->make(Repository::class)->set(ApplicationProviderList::CONFIG_HASH_KEY, $list->hash());
+            }
         }
 
         RegisterProviders::flushState();
@@ -238,18 +240,11 @@ final class RuntimeRoleBootstrap
             : [];
     }
 
-    /** @return list<string> */
-    private static function providersFrom(string $path): array
+    /** The same condition Laravel's RegisterProviders uses to skip merged providers. */
+    private static function configurationLoadedFromCache(Application $application): bool
     {
-        if (! is_file($path)) {
-            return [];
-        }
-
-        $providers = require $path;
-
-        return is_array($providers)
-            ? array_values(array_filter($providers, is_string(...)))
-            : [];
+        return $application->bound('config_loaded_from_cache')
+            && $application->make('config_loaded_from_cache') !== false;
     }
 
     /**

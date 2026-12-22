@@ -84,7 +84,7 @@ final class RuntimeRoleTestbenchApplication extends TestbenchApplication
         // the resolved runtime configuration after that swap so the provider registration phase
         // and every diagnostic use the role-aware manifest.
         RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-        RuntimeRoleBootstrap::configureResolvedConfiguration($app, includeGeneratedProviders: false);
+        RuntimeRoleBootstrap::configureResolvedConfiguration($app, includeApplicationProviders: false);
     }
 
     private static function registerGeneratedApplicationNamespace(?string $basePath): void

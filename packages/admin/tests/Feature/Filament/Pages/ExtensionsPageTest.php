@@ -130,7 +130,7 @@ function restorePageNavigation(string $page): void
 
     $reflectionClass = new ReflectionClass($page);
     $reflectionProperty = $reflectionClass->getProperty('shouldRegisterNavigation');
-    $reflectionProperty->setValue(null, true);
+    $reflectionProperty->setValue(null, $reflectionProperty->getDefaultValue());
 }
 
 function extensionPackagePath(): string
@@ -177,6 +177,18 @@ afterEach(function (): void {
     restorePageNavigation(ExampleExtensionPage::class);
     restorePageNavigation(PlainRegisteredExtensionPage::class);
     restorePageNavigation(FixtureClusteredPage::class);
+});
+
+it('puts each screen back in or out of the menu as it was declared', function (): void {
+    // Catches: a screen that starts out of the menu being left in it for the tests that run next.
+    foreach ([SettingsPage::class => true, UpgradePage::class => false] as $page => $declared) {
+        $property = new ReflectionProperty($page, 'shouldRegisterNavigation');
+        $property->setValue(null, ! $declared);
+
+        restorePageNavigation($page);
+
+        expect($property->getValue())->toBe($declared);
+    }
 });
 
 it('uses extensions naming for the local extensions page', function (): void {

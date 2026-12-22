@@ -123,10 +123,6 @@ it(
 
         $files->put($paths->packages($role), '<?php return [];');
         $files->put(
-            $paths->providers($role),
-            '<?php return ' . var_export($providers, true) . ';',
-        );
-        $files->put(
             $paths->services($role),
             '<?php return ' . var_export([
                 'providers' => $providers,
@@ -140,7 +136,6 @@ it(
             '<?php return ' . var_export([
                 'schema_version' => 1,
                 'source_packages_sha256' => hash_file('sha256', $basePath . '/bootstrap/cache/packages.php'),
-                'bootstrap_providers_sha256' => hash_file('sha256', $basePath . '/bootstrap/providers.php'),
                 'roles' => array_map(
                     static fn (RuntimeRole $role): string => $role->value,
                     RuntimeRole::deploymentRoles(),

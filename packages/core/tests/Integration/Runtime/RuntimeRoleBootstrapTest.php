@@ -55,6 +55,46 @@ it('re-filters stale generated manifests before public provider registration', f
         ->not->toContain(AuthoringRuntimeRoleProvider::class);
 });
 
+it('loads a provider added to bootstrap/providers.php after the manifests were generated', function (string $role): void {
+    $result = bootRuntimeRoleFixture($role, 'app-list-provider-added');
+
+    expect($result['loaded_providers'])
+        ->toContain(FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class)
+        ->and($result['services_providers'])->toContain(RuntimeRoleOrderingProvider::class);
+})->with(['combined', 'public', 'authoring']);
+
+it('boots when a listed provider was removed or its class does not exist', function (string $state): void {
+    $result = bootRuntimeRoleFixture('combined', $state);
+
+    expect($result['loaded_providers'])
+        ->toContain(FrontendPreviewRuntimeRoleProvider::class, AuthoringRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class)
+        ->and($result['services_providers'])->not->toContain('App\\Providers\\MissingRuntimeRoleProvider');
+})->with([
+    'removed from the list and deleted' => 'app-list-provider-deleted',
+    'still listed, but the class does not exist' => 'app-list-class-missing',
+]);
+
+it('keeps an authoring provider added after the manifests were generated out of the public role', function (): void {
+    expect(bootRuntimeRoleFixture('public', 'app-list-authoring-provider-added')['loaded_providers'])
+        ->toContain(FrontendPreviewRuntimeRoleProvider::class)
+        ->not->toContain(AuthoringRuntimeRoleProvider::class)
+        ->and(bootRuntimeRoleFixture('authoring', 'app-list-authoring-provider-added')['loaded_providers'])
+        ->toContain(AuthoringRuntimeRoleProvider::class);
+});
+
+it('ignores a damaged provider list copy left by an earlier version', function (): void {
+    expect(bootRuntimeRoleFixture('public', 'app-list-damaged-old-copy')['loaded_providers'])
+        ->toContain(FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class)
+        ->not->toContain(AuthoringRuntimeRoleProvider::class);
+});
+
+it('filters a cached configuration for the role without reading the provider list', function (): void {
+    expect(bootRuntimeRoleFixture('public', 'app-list-config-cached'))
+        ->not->toHaveKey('error')
+        ->loaded_providers->toContain(FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class)
+        ->loaded_providers->not->toContain(AuthoringRuntimeRoleProvider::class);
+});
+
 it('boots after a dev-only package disappears from the Composer install set', function (string $state): void {
     $result = bootRuntimeRoleFixture('public', $state);
 

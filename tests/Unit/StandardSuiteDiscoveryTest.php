@@ -107,7 +107,7 @@ final class StandardSuiteDiscoveryTest extends TestCase
             }
         }
 
-        $this->assertSame(['packages/frontend/tests/MariaDB/NotFoundActivityCollationTest.php', $proof, 'packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest.php', 'packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php', 'packages/core/tests/MariaDB/AssetAttachmentKeysTest.php'], $declaredFiles);
+        $this->assertSame(['packages/frontend/tests/MariaDB/NotFoundActivityCollationTest.php', $proof, 'packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest.php', 'packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php', 'packages/core/tests/MariaDB/StalePermissionPivotPrimaryKeyTest.php', 'packages/core/tests/MariaDB/AssetAttachmentKeysTest.php'], $declaredFiles);
     }
 
     private function matchesPath(string $path, string $pattern): bool
@@ -130,6 +130,7 @@ final class StandardSuiteDiscoveryTest extends TestCase
             '~^packages/core/tests/MariaDB/ImplicitTimestampRepairTest\.php$~' => 'Opt-in MariaDB legacy implicit timestamp proof in phpunit.mariadb.xml',
             '~^packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest\.php$~' => 'Opt-in MariaDB editor recovery lock proofs in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest\.php$~' => 'Opt-in MariaDB package admission lock proofs in phpunit.mariadb.xml',
+            '~^packages/core/tests/MariaDB/StalePermissionPivotPrimaryKeyTest\.php$~' => 'Opt-in MariaDB stale permission key proof in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/AssetAttachmentKeysTest\.php$~' => 'Opt-in mariadb driver asset attachment key proof in phpunit.mariadb.xml',
             '~(?:^|/)[Ff]ixtures/~' => 'Autoloaded fixture classes, not test cases',
         ];

@@ -135,6 +135,45 @@ settings_after plain-removal "DELETE FROM settings WHERE name = 'hide_info_banne
 php "$database" compare "$scratch/settings-before.json" "$scratch/plain-removal.json" "$scratch/none.json" >"$scratch/plain-removal.out" 2>&1
 check 'the same removal fails when the allowed changes do not declare it' 1 $?
 
+# The HTML cache lists the models behind every page it renders, including pages it refuses to store.
+# Regenerating the stored pages drops the list of a page with no copy, which read as lost site data.
+# A page that was stored must still be stored afterwards, with every link it had.
+echo '{"tables": {}, "columns": {}, "stored_page_links": {"links": {"key": ["url", "type", "model"], "reason": "a page with no copy has nothing to refresh"}}}' >"$scratch/allowed-links.json"
+sqlite "$scratch/links.sqlite" "
+    CREATE TABLE links (id INTEGER PRIMARY KEY, url TEXT, type TEXT, model INTEGER, note TEXT);
+    INSERT INTO links (url, type, model, note) VALUES ('/', 'page', 1, 'x'), ('/', 'theme', 1, NULL), ('/about', 'page', 2, 'x'), ('/live', 'page', 3, 'x'), ('/live', 'theme', 1, NULL);
+"
+links_snapshot() { # name, JSON list of the pages with a stored copy
+    echo "$2" >"$scratch/$1-stored.json"
+    php "$database" snapshot "sqlite:$scratch/$1.sqlite" "$scratch/$1.json" "$scratch/allowed-links.json" "$scratch/$1-stored.json" >/dev/null
+}
+links_after() { # name, pages with a stored copy, SQL applied to a copy of the links database
+    cp "$scratch/links.sqlite" "$scratch/$1.sqlite"
+    sqlite "$scratch/$1.sqlite" "$3"
+    links_snapshot "$1" "$2"
+    php "$database" compare "$scratch/links.json" "$scratch/$1.json" "$scratch/allowed-links.json" >"$scratch/$1.out" 2>&1
+}
+links_snapshot links '["/", "/about"]'
+links_after live-page '["/", "/about"]' "DELETE FROM links WHERE url = '/live';"
+check 'links of a page that had no stored copy may go' 0 $?
+php "$database" compare "$scratch/links.json" "$scratch/live-page.json" "$scratch/none.json" >"$scratch/live-undeclared.out" 2>&1
+check 'the same links are a loss when the allowed changes do not declare the table' 1 $?
+links_after lost-link '["/", "/about"]' "DELETE FROM links WHERE url = '/' AND type = 'theme'; INSERT INTO links (url, type, model, note) VALUES ('/about', 'theme', 1, 'x'), ('/about', 'site', 1, 'x');"
+check 'a stored page that lost a link fails, although other pages gained links' 1 $?
+contains 'the stored page and its link are named' "$scratch/lost-link.out" 'stored page / lost its link in table links (url / type / model: / / theme / 1)'
+links_after unstored-page '["/"]' "UPDATE links SET note = 'y' WHERE url = '/about';"
+check 'a page stored before and not after fails, although its links remain' 1 $?
+contains 'the page that is no longer stored is named' "$scratch/unstored-page.out" 'page /about was stored before the upgrade and is not stored now'
+links_after blanked-link '["/", "/about"]' "DELETE FROM links WHERE url = '/live'; UPDATE links SET note = NULL WHERE url = '/about';"
+check 'links that may go do not excuse a value blanked in a kept row' 1 $?
+cp "$scratch/links.json" "$scratch/links-kept.json"
+links_snapshot links '[]'
+links_after nothing-stored '[]' "DELETE FROM links WHERE url = '/live';"
+check 'links are not excused when no page at all was found stored' 1 $?
+php "$database" snapshot "sqlite:$scratch/live-page.sqlite" "$scratch/live-page.json" "$scratch/allowed-links.json" >/dev/null
+php "$database" compare "$scratch/links-kept.json" "$scratch/live-page.json" "$scratch/allowed-links.json" >"$scratch/stored-unknown.out" 2>&1
+check 'links are not excused when a snapshot does not say which pages are stored' 1 $?
+
 php "$database" pick-column "$scratch/before.json" "$scratch/none.json" >"$scratch/pick.out" 2>&1
 check 'a droppable populated column is found for the seeded fault' 'pages summary' "$(cat "$scratch/pick.out")"
 
@@ -254,6 +293,39 @@ if grep '^create-project' "$scratch/published-calls.txt" | grep -q -- '--stabili
 else
     printf 'ok   the published site is created from the released skeleton\n'
 fi
+
+# The closing proof must see the column the seeded migration dropped, not any other loss: a data
+# check that always reported something else would otherwise pass as able to catch the fault.
+destructive_proof() { # what the data check reports
+    (
+        # shellcheck source=/dev/null
+        source "$script"
+        parse_args --core-path "$root" --workdir "$scratch/proof-work"
+        prepare_workdir
+        # shellcheck disable=SC2329 # replace the real steps step_proof_destructive_migration calls
+        run_destructive_migration() { :; }
+        # shellcheck disable=SC2329
+        snapshot_site() { :; }
+        # shellcheck disable=SC2329
+        database_dsn() { :; }
+        # shellcheck disable=SC2329
+        database_tool() {
+            case "$1" in
+                pick-column) echo 'pages summary' ;;
+                compare)
+                    echo "$reported"
+                    return 1
+                    ;;
+            esac
+        }
+        reported="$1"
+        step_proof_destructive_migration
+    )
+}
+destructive_proof 'LOST: column pages.summary has gone (2 values before the upgrade)' >"$scratch/proof-seen.out" 2>&1
+check 'the proof passes when the dropped column is reported' 0 $?
+destructive_proof 'LOST: table links links stored pages, but a snapshot does not say which pages are stored' >"$scratch/proof-other.out" 2>&1
+check 'the proof fails when only another loss is reported' 1 $?
 
 sign_in_case() { # status before the upgrade, status after it
     (
