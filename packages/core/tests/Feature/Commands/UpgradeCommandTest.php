@@ -171,6 +171,7 @@ it('runs every tagged upgrade task on each complete upgrade', function (): void 
         public function run(UpgradeContext $context): bool
         {
             $this->runs++;
+            $context->addNote('Two caches were refreshed.');
 
             return true;
         }
@@ -180,6 +181,7 @@ it('runs every tagged upgrade task on each complete upgrade', function (): void 
 
     artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])
         ->expectsOutput('  Running: Refresh generated caches')
+        ->expectsOutput('    Two caches were refreshed.')
         ->assertExitCode(0);
     artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])->assertExitCode(0);
     artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true, '--only-migrations' => true])->assertExitCode(0);

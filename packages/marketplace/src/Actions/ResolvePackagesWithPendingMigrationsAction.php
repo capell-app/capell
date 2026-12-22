@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Actions;
 
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Migration\MigrationFileScanner;
 use Capell\Marketplace\Support\MarketplaceMigrationLedger;
@@ -59,7 +60,8 @@ final class ResolvePackagesWithPendingMigrationsAction
             // which is a broken gate rather than a cautious one. They also carry
             // less: a settings migration seeds rows, it does not move the schema
             // out from under restored code.
-            $migrationNames = $this->migrationNames($package->path . '/database/migrations');
+            // An embedded install never runs the ones that change the host's permission tables, so they are not pending.
+            $migrationNames = InstallMode::withoutHostPermissionMigrations($this->migrationNames($package->path . '/database/migrations'));
 
             if ($migrationNames === []) {
                 continue;

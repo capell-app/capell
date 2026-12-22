@@ -57,7 +57,7 @@ final class BuildPublicPageAssetDataAction
         $count = $withChildCount ? ($asset->children_count ?? null) : null;
         $linkText = $withLinkText ? PublicModelMeta::get($translation, 'link_text', __('capell-frontend::generic.read_more')) : null;
         $publishDate = $withDate && method_exists($asset, 'getPublishDate') ? $asset->getPublishDate() : null;
-        $summary = $withSummary ? ($translation->summary ?? null) : null;
+        $summary = $withSummary ? ResolvePublicPageSummaryAction::run($asset) : null;
         $title = $translation->label ?? null;
         $url = $withUrl ? PublicPageRelations::fullUrl($asset) : null;
 

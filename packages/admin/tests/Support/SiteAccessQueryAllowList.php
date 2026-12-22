@@ -119,6 +119,14 @@ final class SiteAccessQueryAllowList
                 'grantToRolesCreatedSince|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->first()',
                 'recordRoleGrant|' . DB::class . '::table($table)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
             ],
+            'packages/admin/src/Actions/GrantAdministratorPackageDefaultsAction.php' => [
+                'give|' . DB::class . '::table($recordTable)->where(\'guard_name\', $guard)->where(\'role_name\', $roleName)->pluck(\'permission\')->all()',
+                'give|' . DB::class . '::table($recordTable)->insertOrIgnore([\'permission\' => $permission, \'guard_name\' => $guard, \'role_name\' => $roleName, \'granted_at\' => now()])',
+                'role|' . Utils::class . '::getRoleModel()::query()->where(\'name\', $name)->where(\'guard_name\', $guard)->get()',
+            ],
+            'packages/admin/src/Actions/Shield/ResolvePackagePermissionsHeldByRoleAction.php' => [
+                'fromPackages|' . DB::class . '::table($table)->where(\'guard_name\', $role->guard_name)->whereIn(\'role_name\', $names)->pluck(\'permission\')->all()',
+            ],
             'packages/admin/src/Actions/AssignPermissionsToRole.php' => [
                 'grantSuperAdminPermissions|$permissionModel::query()->where(\'guard_name\', $guardName)->whereIn(\'name\', $permissions)->pluck($this->modelKeyName($permissionModel))->all()',
                 'grantSuperAdminPermissions|' . Utils::class . "::getRoleModel()::firstOrCreate(['name' => " . Utils::class . '::getSuperAdminName(), \'guard_name\' => $guardName, ' . Utils::class . '::getTenantModelForeignKey() => $tenantId])->permissions()->syncWithoutDetaching($permissionIds)',

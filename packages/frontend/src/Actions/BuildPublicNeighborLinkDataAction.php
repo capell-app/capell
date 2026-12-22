@@ -36,6 +36,6 @@ final class BuildPublicNeighborLinkDataAction
             $renderedImage = Blade::render('<x-capell::media :media="$image" :alt="$title" fit="crop" :width="200" :class="$class" loading="lazy" />', ['image' => $image, 'title' => $title, 'class' => $class]);
         }
 
-        return new PublicNeighborLinkData($url, $neighbor, $title, $translation->label ?? $title, $withSummary ? ($translation->summary ?? null) : null, $renderedImage);
+        return new PublicNeighborLinkData($url, $neighbor, $title, $translation->label ?? $title, $withSummary ? ResolvePublicPageSummaryAction::run($neighborPage) : null, $renderedImage);
     }
 }

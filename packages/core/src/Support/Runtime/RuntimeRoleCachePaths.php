@@ -30,11 +30,6 @@ final readonly class RuntimeRoleCachePaths
         return $this->roleDirectory($role) . '/config.php';
     }
 
-    public function providers(RuntimeRole $role): string
-    {
-        return $this->roleDirectory($role) . '/providers.php';
-    }
-
     public function services(RuntimeRole $role): string
     {
         return $this->roleDirectory($role) . '/services.php';
@@ -87,20 +82,6 @@ final readonly class RuntimeRoleCachePaths
     public function stagedRoutes(RuntimeRole $role, string $build): string
     {
         return $this->stagingDirectory($role, $build) . '/' . basename($this->routes($role));
-    }
-
-    /** @return list<string> */
-    public function generatedProviderPaths(): array
-    {
-        $paths = [$this->metadata()];
-
-        foreach (RuntimeRole::deploymentRoles() as $role) {
-            $paths[] = $this->packages($role);
-            $paths[] = $this->providers($role);
-            $paths[] = $this->services($role);
-        }
-
-        return $paths;
     }
 
     private function roleDirectory(RuntimeRole $role): string

@@ -18,6 +18,7 @@ use Filament\Actions\ActionsServiceProvider;
 use Filament\FilamentServiceProvider;
 use Filament\Forms\FormsServiceProvider;
 use Filament\Notifications\NotificationsServiceProvider;
+use Filament\Pages\Page;
 use Filament\Schemas\SchemasServiceProvider;
 use Filament\Support\SupportServiceProvider;
 use Filament\Tables\TablesServiceProvider;
@@ -30,6 +31,7 @@ use LaraZeus\SpatieTranslatable\SpatieTranslatableServiceProvider;
 use Livewire\LivewireServiceProvider;
 use Override;
 use Pboivin\FilamentPeek\FilamentPeekServiceProvider;
+use ReflectionProperty;
 use Saade\FilamentAdjacencyList\FilamentAdjacencyListServiceProvider;
 use STS\FilamentImpersonate\FilamentImpersonateServiceProvider;
 use Tanmuhittin\LaravelGoogleTranslate\LaravelGoogleTranslateServiceProvider;
@@ -40,6 +42,10 @@ class AdminTestCase extends AbstractTestCase
 
     protected function setUp(): void
     {
+        // Registering a plain extension page switches off the menu flag that every page inherits from Filament, and a
+        // static value outlives the test. Before boot, so what the app registers itself still counts.
+        new ReflectionProperty(Page::class, 'shouldRegisterNavigation')->setValue(null, true);
+
         parent::setUp();
 
         // Dashboard tests expect the dashboard; the guided setup redirect has its own tests.

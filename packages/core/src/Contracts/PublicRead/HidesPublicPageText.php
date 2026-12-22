@@ -18,9 +18,9 @@ use Illuminate\Database\Eloquent\Model;
  * Answer for the whole list at once. Each page's layout is loaded beforehand,
  * and nothing else is. A layout names its widgets but does not say whether they
  * are switched on, so read them when that matters, with a fixed number of
- * queries for each call and never one for each page. The served page is asked
- * about again while it renders, when no query may run, so keep what was read
- * until the request ends.
+ * queries for each call and never one for each page. The served page and the
+ * pages it lists are asked about again while it renders, when no query may run,
+ * so keep what was read until the request ends.
  *
  * Do not catch an error: Core withholds the text and reports it.
  *

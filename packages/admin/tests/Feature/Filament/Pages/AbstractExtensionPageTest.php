@@ -78,3 +78,13 @@ it('leaves the shared navigation flag alone when registering an extension page',
     expect(ExampleExtensionPage::shouldRegisterNavigation())->toBeFalse()
         ->and(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeTrue();
 });
+
+it('hides a plain extension page through the menu flag it shares', function (): void {
+    CapellAdmin::registerExtensionPage('vendor/plain-extension', PlainRegisteredExtensionPage::class);
+
+    expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeFalse();
+});
+
+it('starts each test with that menu flag on, whatever the test before did', function (): void {
+    expect(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeTrue();
+});

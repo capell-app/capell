@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\PublishMigrationsAction;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Dataset\DatasetPublisher;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Tests\Support\Stubs\FakeMigrationFilesystem;
@@ -325,3 +326,20 @@ it('publishes direct stub paths and stops immediately on direct missing files', 
     expect($missing->successful())->toBeFalse()
         ->and($missing->errors)->toBe(["File '/fake/missing.php' does not exist."]);
 });
+
+it('leaves the migrations that change host permissions out of an embedded host, whoever publishes them', function (InstallMode $mode, string $expected): void {
+    config(['capell.install.mode' => $mode->value]);
+    $source = $this->temporaryBasePath . '/package';
+    $name = InstallMode::HOST_PERMISSION_MIGRATIONS[2];
+    File::ensureDirectoryExists($source);
+    File::put($source . '/' . $name . '.php', '<?php');
+
+    artisanCommand('capell:publish-migrations', ['--items' => [$name], '--path' => $source])
+        ->assertExitCode(0)
+        ->expectsOutputToContain($expected);
+
+    expect(File::exists(database_path('migrations/' . $name . '.php')))->toBe($mode === InstallMode::Standalone);
+})->with([
+    'embedded' => [InstallMode::Embedded, 'Left out'],
+    'standalone' => [InstallMode::Standalone, 'Publish report: 1 applied, 0 blocked.'],
+]);

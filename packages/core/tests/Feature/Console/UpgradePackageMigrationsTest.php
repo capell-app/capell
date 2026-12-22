@@ -5,9 +5,11 @@ declare(strict_types=1);
 use Capell\Core\Actions\Upgrade\RunDatabaseMigrationsAction;
 use Capell\Core\Actions\Upgrade\RunPublishedDatabaseMigrationsAction;
 use Capell\Core\Data\MigrationRunResult;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Models\UpgradeRun;
+use Capell\Core\Support\Migration\CoreSchemaMigrations;
 use Capell\Core\Tests\Feature\Console\Fixtures\CmdTrackedStep;
 use Illuminate\Console\Command;
 use Illuminate\Database\Migrations\Migrator;
@@ -368,3 +370,49 @@ it('does not fall back to registered uninstalled sources when no schema migratio
             ->and(DB::table('migrations')->where('migration', '2099_01_01_000001_uninstalled_fallback')->exists())->toBeFalse();
     });
 });
+
+it('leaves the migrations that change host tables out of an embedded upgrade and keeps them in a standalone one', function (InstallMode $mode, array $hostMigrations): void {
+    config(['capell.install.mode' => $mode->value]);
+
+    withUpgradePackageMigrationFixture(function (string $root) use ($mode, $hostMigrations): void {
+        $embedded = $mode === InstallMode::Embedded;
+        $fromCore = array_values(array_filter($hostMigrations, static fn (string $name): bool => File::exists(CoreSchemaMigrations::path() . '/' . $name . '.php')));
+        $fromPackage = array_values(array_diff($hostMigrations, $fromCore));
+        expect($fromCore)->not->toBeEmpty()->and($fromPackage)->not->toBeEmpty();
+
+        DB::table('migrations')->whereIn('migration', $hostMigrations)->delete();
+
+        foreach ($fromPackage as $migration) {
+            writeUpgradePackageMigration($root . '/package/database/migrations/' . $migration . '.php', $migration);
+        }
+
+        // An earlier upgrade can have left copies of either kind in the host's folder.
+        writeUpgradePackageMigration($root . '/database/migrations/2026_07_23_000002_enforce_global_permission_team_uniqueness.php', 'published core copy');
+        writeUpgradePackageMigration($root . '/package/database/migrations/2099_01_01_000001_package_table.php', 'package');
+        CapellCore::forcePackageInstalled('vendor/upgrade-host-tables');
+        CapellCore::registerPackage('vendor/upgrade-host-tables', path: $root . '/package');
+
+        expect(Artisan::call('capell:upgrade', ['--dry-run' => true]))->toBe(Command::SUCCESS);
+        preg_match_all('/^\s+(\d{4}_\d{2}_\d{2}_\w+)\s*$/m', Artisan::output(), $matches);
+        $previewed = array_values(array_intersect($hostMigrations, $matches[1]));
+
+        expect($matches[1])->toContain('2099_01_01_000001_package_table')
+            ->and($previewed)->toBe($embedded ? [] : $hostMigrations);
+
+        Artisan::command('settings:migrate {--force}', fn (): int => Command::SUCCESS);
+        artisanCommand('capell:upgrade', ['--force' => true, '--no-clear-cache' => true])->assertSuccessful();
+
+        expect(DB::table('migrations')->whereIn('migration', $hostMigrations)->count())->toBe($embedded ? 0 : count($hostMigrations))
+            ->and(DB::table('upgrade_package_migration_order')->orderBy('id')->pluck('name')->all())
+            ->toBe($embedded ? ['package'] : [...$fromPackage, 'package']);
+
+        foreach ($fromPackage as $migration) {
+            expect(File::exists(database_path('migrations/' . $migration . '.php')))->toBe(! $embedded);
+        }
+    });
+})->with([
+    'embedded, only the permission migrations unrecorded' => [InstallMode::Embedded, InstallMode::HOST_PERMISSION_MIGRATIONS],
+    // Here Capell's page_role_restrictions table exists without its own create migration being recorded.
+    'embedded, as a new install leaves it' => [InstallMode::Embedded, [...InstallMode::HOST_PERMISSION_MIGRATIONS, ...InstallMode::HOST_TABLE_MIGRATIONS]],
+    'standalone' => [InstallMode::Standalone, InstallMode::HOST_PERMISSION_MIGRATIONS],
+]);

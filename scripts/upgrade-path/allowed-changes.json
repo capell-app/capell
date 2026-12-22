@@ -101,6 +101,16 @@
             ]
         }
     },
+    "stored_page_links": {
+        "cached_model_urls": {
+            "key": [
+                "url",
+                "cacheable_type",
+                "cacheable_id"
+            ],
+            "reason": "The HTML cache's list of the models behind each page, kept so an edit refreshes the page's stored copy. It also lists pages the cache refuses to store, and regenerating the stored pages drops those: with no copy there is nothing to refresh, and the next visit lists the page again. A page that was stored must still be stored, with every link it had."
+        }
+    },
     "pages": {
         "/admin/install-guide": "The web installer's guide page; Core removed the web installer and capell:install is the only install route.",
         "/admin/users/create": "Invite someone is the one way to add a person, so the New user page was removed."

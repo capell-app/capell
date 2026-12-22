@@ -18,20 +18,23 @@ use Throwable;
  * Collects the typed permissions every enabled package declares through a
  * permission contribution that implements DeclaresPermissions.
  *
- * @method static array<string, PermissionSetData> run()
+ * @method static array<string, PermissionSetData> run(bool $includeDisabled = false)
  */
 final class ResolveDeclaredPermissionsAction
 {
     use AsFake;
     use AsObject;
 
-    /** @return array<string, PermissionSetData> package name => declared permissions */
-    public function handle(): array
+    /**
+     * @param  bool  $includeDisabled  also read packages that are on the site but switched off
+     * @return array<string, PermissionSetData> package name => declared permissions
+     */
+    public function handle(bool $includeDisabled = false): array
     {
         $declared = [];
 
         $packages = CapellCore::getPackages(withoutCore: false)
-            ->filter(static fn (PackageData $package): bool => CapellCore::isPackageEnabled($package->name));
+            ->filter(static fn (PackageData $package): bool => $includeDisabled || CapellCore::isPackageEnabled($package->name));
 
         foreach ($packages as $package) {
             try {

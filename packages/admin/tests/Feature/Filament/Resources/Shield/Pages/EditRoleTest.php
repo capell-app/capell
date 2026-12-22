@@ -124,48 +124,6 @@ it('logs role permission changes after saving the role form', function (): void 
     expect($roleActivityCount())->toBe(1);
 });
 
-it('logs role permission identity changes when the role guard changes', function (): void {
-    $role = Role::findOrCreate('content_manager', 'web');
-    $webPermission = Permission::findOrCreate('View:Page', 'web');
-    $role->givePermissionTo($webPermission);
-
-    $roleActivityCount = fn (): int => Activity::query()
-        ->where('subject_type', $role::class)
-        ->where('subject_id', $role->getKey())
-        ->count();
-
-    expect($roleActivityCount())->toBe(0);
-
-    Livewire::test(EditRole::class, ['record' => $role->getKey()])
-        ->fillForm([
-            'name' => 'content_manager',
-            'guard_name' => 'admin',
-            'resources_tab' => ['View:Page'],
-        ])
-        ->call('save')
-        ->assertHasNoFormErrors();
-
-    expect(Permission::query()->where('name', 'View:Page')->where('guard_name', 'admin')->exists())->toBeTrue()
-        ->and($roleActivityCount())->toBe(1);
-
-    $activity = Activity::query()
-        ->where('subject_type', $role::class)
-        ->where('subject_id', $role->getKey())
-        ->firstOrFail();
-
-    expect($activity)->not->toBeNull()
-        ->and($activity->event)->toBe('updated')
-        ->and(ActivityLogCompat::attributeValues($activity, 'old'))->toBe(['permissions' => ['web:View:Page']])
-        ->and(ActivityLogCompat::attributeValues($activity, 'attributes'))->toBe(['permissions' => ['admin:View:Page']]);
-
-    $changeSet = BuildActivityChangeSetAction::run($activity);
-
-    expect($changeSet->fields)->toHaveCount(1)
-        ->and($changeSet->fields[0]->path)->toBe('permissions')
-        ->and($changeSet->fields[0]->beforeValue)->toBe(['web:View:Page'])
-        ->and($changeSet->fields[0]->afterValue)->toBe(['admin:View:Page']);
-});
-
 it('shows a permission diff preview while editing a role', function (): void {
     $role = Role::findOrCreate('content_manager', 'web');
     Permission::findOrCreate('View:Page', 'web');
@@ -199,21 +157,6 @@ it('previews valid shield custom permissions before they are persisted', functio
     Livewire::test(EditRole::class, ['record' => $role->getKey()])
         ->set('data.custom_permissions_tab', [$permissionName])
         ->assertSee('1 added, 0 removed');
-});
-
-it('previews permission identity changes when the role guard changes', function (): void {
-    $role = Role::findOrCreate('content_manager', 'web');
-    $permission = Permission::findOrCreate('View:Page', 'web');
-    $role->givePermissionTo($permission);
-
-    Livewire::test(EditRole::class, ['record' => $role->getKey()])
-        ->fillForm([
-            'name' => 'content_manager',
-            'guard_name' => 'admin',
-            'resources_tab' => ['View:Page'],
-        ])
-        ->assertSee('1 added, 1 removed')
-        ->assertDontSee(__('capell-admin::generic.role_permissions_no_changes'));
 });
 
 it('previews permissions added by the select all toggle', function (): void {

@@ -21,6 +21,24 @@ class GrantCapellDefaultRolePermissionsAction
     use AsObject;
     use ResolvesShieldPermission;
 
+    /**
+     * What an upgrade gives Author or Editor, which Administrator then receives too.
+     *
+     * @return list<string>
+     */
+    public static function upgradeDefaultsForWriters(): array
+    {
+        $permissions = self::pageUrlPermissions();
+
+        foreach (CapellPermission::cases() as $permission) {
+            if (array_intersect(['author', 'editor'], $permission->upgradeRoles()) !== []) {
+                $permissions[] = $permission->name();
+            }
+        }
+
+        return $permissions;
+    }
+
     public function handle(PermissionSyncMode $mode): void
     {
         $guard = config('auth.defaults.guard', 'web');
@@ -42,6 +60,12 @@ class GrantCapellDefaultRolePermissionsAction
         }
 
         resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /** @return list<string> */
+    private static function pageUrlPermissions(): array
+    {
+        return array_map(ResourceEnum::PageUrl->permission(...), ['view_any', 'view', 'create', 'update']);
     }
 
     /** The configured name of a `capell.roles` key, so a host that renames a role keeps its permissions. */
@@ -82,12 +106,7 @@ class GrantCapellDefaultRolePermissionsAction
             ResourceEnum::PageUrl->permission('delete'),
         ];
 
-        $pageUrlPermissions = [
-            ResourceEnum::PageUrl->permission('view_any'),
-            ResourceEnum::PageUrl->permission('view'),
-            ResourceEnum::PageUrl->permission('create'),
-            ResourceEnum::PageUrl->permission('update'),
-        ];
+        $pageUrlPermissions = self::pageUrlPermissions();
 
         if ($mode === PermissionSyncMode::Upgrade) {
             $existingPageUrlPermissions = Permission::query()

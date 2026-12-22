@@ -78,6 +78,14 @@ Every row on the Users list has a **More actions** menu, and the same menu sits 
 
 You cannot use these on your own account, and you need to be able to edit the person and sit at or above them: someone who can only edit users cannot reach a super admin this way. Someone who has signed in before is emailed whenever their password changes, whether they, an administrator or a reset link changed it, so a change they did not expect is noticed. Choosing a first password after an invitation sends no email.
 
+## Who can change whom
+
+You can change, delete or copy someone's account when you work on every site they work on, and their roles allow nothing that yours do not. An Administrator can change another Administrator, an Editor or an Author. If someone has a role that allows more than yours, **Edit** is greyed out on the Users list and its tooltip names the role. Ask a super admin to make the change.
+
+The same goes for roles. On a site you can give or remove only roles that allow no more than your own, and a stronger role someone already has is shown but stays as it is. On the **Roles** screen you can change, reset or delete only a role that allows no more than yours, and add to it only permissions you hold yourself. If a role allows more, saving it changes nothing and the message says to ask a super admin. A role can hold a permission the screen does not show, such as one from a package. It counts too, and it stays on the role whenever the role is saved.
+
+You can change your own account if your role opens the **Users** screen. An Author or Editor cannot open it, so someone who can changes their account for them. A super admin can change anyone.
+
 ## Change a user's password
 
 1. Open **Users** and edit the user.

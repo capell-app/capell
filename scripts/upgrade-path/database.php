@@ -7,7 +7,7 @@ declare(strict_types=1);
  * and whether all of it is still there afterwards. Works on SQLite and on MySQL or MariaDB.
  *
  * Usage:
- *   database.php snapshot <dsn> <snapshot.json> [<allowed-changes.json>]
+ *   database.php snapshot <dsn> <snapshot.json> [<allowed-changes.json> [<stored-pages.json>]]
  *   database.php compare <before.json> <after.json> <allowed-changes.json>
  *   database.php pick-column <snapshot.json> <allowed-changes.json>
  *   database.php page-paths <dsn>
@@ -24,6 +24,10 @@ declare(strict_types=1);
  * its key columns (for settings, group and name) with a reason. Given that file, `snapshot` records
  * those tables' row keys and which columns each row filled, and `compare` fails on any other row
  * that went, naming it. A removed row excuses only the values it held.
+ * A table under "stored_page_links" links stored pages to the models they show. Given the list
+ * stored-pages.php writes, `snapshot` records which pages had a stored copy. `compare` fails when
+ * a page stored before is not stored after, or lost any of its links; links of a page that had no
+ * stored copy may go, because there is no copy for them to keep up to date.
  * `pick-column` names a populated column that a migration can drop, for the seeded
  * destructive-migration fault. `page-paths` lists the addresses the site's pages are published
  * at, so pages no menu links to are checked too. `ready` exits 0 once the server accepts a
@@ -48,9 +52,10 @@ function isSqlite(PDO $pdo): bool
 
 /**
  * @param  array<string, list<string>>  $keyed  key columns of the tables whose row keys are recorded
- * @return array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>, keys?: array<string, list<string>>}>
+ * @param  array<string, list<string>>  $storedPages  addresses of the pages with a stored copy, by the table that links them
+ * @return array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>, keys?: array<string, list<string>>, stored_pages?: list<string>}>
  */
-function snapshot(PDO $pdo, array $keyed = []): array
+function snapshot(PDO $pdo, array $keyed = [], array $storedPages = []): array
 {
     $snapshot = [];
 
@@ -73,6 +78,10 @@ function snapshot(PDO $pdo, array $keyed = []): array
         $keyColumns = $keyed[$table] ?? [];
         if ($keyColumns !== [] && array_diff($keyColumns, array_keys($columns)) === []) {
             $snapshot[$table]['keys'] = rowKeys($pdo, $quotedTable, $keyColumns);
+        }
+
+        if (array_key_exists($table, $storedPages)) {
+            $snapshot[$table]['stored_pages'] = $storedPages[$table];
         }
     }
 
@@ -220,7 +229,7 @@ function quoteIdentifier(PDO $pdo, string $identifier): string
 /**
  * @param  array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>}>  $before
  * @param  array<string, array{rows: int, columns: array<string, array{values: int, droppable: bool}>}>  $after
- * @param  array{tables: array<string, string>, columns: array<string, string>, renamed_tables: array<string, string>}  $allowed
+ * @param  array{tables: array<string, string>, columns: array<string, string>, renamed_tables: array<string, string>, removed_rows: array<string, mixed>, stored_page_links: array<string, list<string>>}  $allowed
  * @return list<string>
  */
 function losses(array $before, array $after, array $allowed): array
@@ -272,6 +281,15 @@ function losses(array $before, array $after, array $allowed): array
             }
         }
 
+        if (array_key_exists($table, $allowed['stored_page_links']) && $tableBefore['rows'] > 0) {
+            $links = storedPageLinkLosses($tableBefore, $after[$target], $target, $allowed['stored_page_links'][$table]);
+            $losses = [...$losses, ...$links['losses']];
+            $removedOnPurpose += count($links['excused']);
+            foreach (array_merge(...array_values($links['excused'])) as $column) {
+                $valuesRemovedOnPurpose[$column] = ($valuesRemovedOnPurpose[$column] ?? 0) + 1;
+            }
+        }
+
         $rowsExpected = $tableBefore['rows'] - $removedOnPurpose;
         if ($after[$target]['rows'] < $rowsExpected) {
             $losses[] = sprintf('table %s lost rows: %d before, %d after', $target, $tableBefore['rows'], $after[$target]['rows']);
@@ -297,6 +315,48 @@ function losses(array $before, array $after, array $allowed): array
     }
 
     return $losses;
+}
+
+/**
+ * What went from a table that links stored pages to the models they show, and the links that may
+ * go because their page had no stored copy, each with the columns it filled.
+ *
+ * @param  array<string, mixed>  $before
+ * @param  array<string, mixed>  $after
+ * @param  list<string>  $keyColumns  the page's address column first
+ * @return array{losses: list<string>, excused: array<string, list<string>>}
+ */
+function storedPageLinkLosses(array $before, array $after, string $table, array $keyColumns): array
+{
+    if (! isset($before['keys'], $after['keys'], $before['stored_pages'], $after['stored_pages'])) {
+        return ['losses' => [sprintf('table %s links stored pages, but a snapshot does not say which pages are stored', $table)], 'excused' => []];
+    }
+
+    // No stored page at all means the copies were looked for in the wrong place, not that every link may go.
+    if ($before['stored_pages'] === []) {
+        return ['losses' => [sprintf('table %s links pages, but none of them was found stored before the upgrade', $table)], 'excused' => []];
+    }
+
+    $losses = [];
+    $excused = [];
+
+    foreach (array_diff($before['stored_pages'], $after['stored_pages']) as $page) {
+        $losses[] = sprintf('page %s was stored before the upgrade and is not stored now', $page);
+    }
+
+    foreach (array_diff_key($before['keys'], $after['keys']) as $key => $filledColumns) {
+        $page = json_decode((string) $key, true, flags: JSON_THROW_ON_ERROR)[0];
+
+        if (in_array($page, $before['stored_pages'], true)) {
+            $losses[] = sprintf('stored page %s lost its link in table %s (%s: %s)', $page, $table, implode(' / ', $keyColumns), describeRowKey($key));
+
+            continue;
+        }
+
+        $excused[$key] = $filledColumns;
+    }
+
+    return ['losses' => $losses, 'excused' => $excused];
 }
 
 /**
@@ -350,7 +410,7 @@ function readJson(string $path): array
 }
 
 /**
- * @return array{tables: array<string, string>, columns: array<string, string>, renamed_tables: array<string, string>, removed_rows: array<string, array{key: list<string>, rows: array<string, string>}>}
+ * @return array{tables: array<string, string>, columns: array<string, string>, renamed_tables: array<string, string>, removed_rows: array<string, array{key: list<string>, rows: array<string, string>}>, stored_page_links: array<string, list<string>>}
  */
 function readAllowedChanges(string $path): array
 {
@@ -372,11 +432,19 @@ function readAllowedChanges(string $path): array
         }
     }
 
+    $storedPageLinks = [];
+    foreach (is_array($allowed['stored_page_links'] ?? null) ? $allowed['stored_page_links'] : [] as $table => $links) {
+        if (is_string($table) && is_array($links) && is_array($links['key'] ?? null) && is_string($links['reason'] ?? null)) {
+            $storedPageLinks[$table] = array_values(array_map(strval(...), $links['key']));
+        }
+    }
+
     return [
         'tables' => is_array($allowed['tables'] ?? null) ? $allowed['tables'] : [],
         'columns' => is_array($allowed['columns'] ?? null) ? $allowed['columns'] : [],
         'renamed_tables' => $renamed,
         'removed_rows' => $removedRows,
+        'stored_page_links' => $storedPageLinks,
     ];
 }
 
@@ -387,9 +455,16 @@ function main(array $arguments): int
 {
     $command = $arguments[1] ?? '';
 
-    if ($command === 'snapshot' && in_array(count($arguments), [4, 5], true)) {
-        $keyed = isset($arguments[4]) ? array_map(static fn (array $removal): array => $removal['key'], readAllowedChanges($arguments[4])['removed_rows']) : [];
-        $snapshot = snapshot(connect($arguments[2]), $keyed);
+    if ($command === 'snapshot' && in_array(count($arguments), [4, 5, 6], true)) {
+        $keyed = [];
+        $storedPages = [];
+        if (isset($arguments[4])) {
+            $allowed = readAllowedChanges($arguments[4]);
+            $keyed = array_map(static fn (array $removal): array => $removal['key'], $allowed['removed_rows']) + $allowed['stored_page_links'];
+            $storedPages = isset($arguments[5]) ? array_fill_keys(array_keys($allowed['stored_page_links']), readJson($arguments[5])) : [];
+        }
+
+        $snapshot = snapshot(connect($arguments[2]), $keyed, $storedPages);
         file_put_contents($arguments[3], json_encode($snapshot, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
         printf("%d tables, %d rows\n", count($snapshot), array_sum(array_column($snapshot, 'rows')));
 

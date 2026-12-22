@@ -2,6 +2,18 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## Block Library moves into Layout Builder
+
+Layout Builder 1.0.65 and later include Block Library. A site whose `composer.json` still requires `capell-app/block-library` can stay on Layout Builder 1.0.64.1 and Theme Foundation 1.0.63, even after `composer update`. This happens once the requirements are in alphabetical order, which `composer require` does when `sort-packages` is on. To move on, run this command, leaving out any package your `composer.json` does not already require, because Composer would install it. If your site pins Capell packages to exact versions, raise those pins first.
+
+```bash
+composer require "capell-app/layout-builder:^1.0.65" "capell-app/theme-foundation:^1.0.64" "capell-app/marketplace:^1.0" --with-all-dependencies
+```
+
+Composer removes the Block Library package, and naming Marketplace keeps the Foundation packages on one release. Then run `php artisan capell:upgrade`. The `capell-app/block-library` line in `composer.json` is no longer needed; `composer remove capell-app/block-library` deletes it.
+
+A site created from the Capell skeleton also reads Block Library views in `resources/css/filament/admin/theme.css`. Change `vendor/capell-app/block-library/resources/views/` to `vendor/capell-app/layout-builder/resources/modules/block-library/views/`, then run `npm run build`.
+
 ## Upgrading to 1.0.92
 
 This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role changes below. Take a backup first.
@@ -220,6 +232,14 @@ Administrator, and Developer becomes Administrator on every site with the develo
 tools switched on. A published `config/capell.php` that still lists the old `roles`
 keys should be updated to `super_admin`, `administrator`, `editor` and `author`.
 
+Administrator also receives, once, each permission the upgrade gives Author or Editor,
+such as those for page addresses, and each one an installed package ships for them.
+With Blog that is viewing, creating and updating articles; with Layout Builder, viewing
+layouts and editing their content. The upgrade output lists what was added. If you later
+take one away from Administrator, upgrades do not give it back. One you took away before
+this upgrade may be given back this once, so check the list. A package permission you had
+already taken from both Author and Editor is not added.
+
 Run the Core migrations before accepting domain writes or site restorations. The
 `site_domain_claim_locks` table contains a seeded mutex row used by domain saves,
 individual restores and site cascade restores in the same database transaction.
@@ -316,6 +336,18 @@ php artisan capell:upgrade --force --no-clear-cache
 ```
 
 The dashboard Capell info widget also links to the Upgrades page so the upgrade path is visible immediately after signing in.
+
+## Package permissions for Authors and Editors
+
+A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps a permission the role holds from a package, and never adds one. Administrator also keeps any package permission that Editor or Author still holds. A permission an owner added by hand goes, unless a package lists it without saying which roles it is for.
+
+An Administrator also needs permission to edit people. On a site first installed with 1.0.91 or earlier the role may not hold it, and the upgrade does not add it. A super admin can add it with **Reset permissions**, which gives the role its current defaults and removes anything else added by hand.
+
+The upgrade does not change a role your site made itself. Someone whose own role is a site-made administrator role cannot change an Editor's account until a super admin adds the new permission to that role, or gives them the Administrator role as well. If the Roles screen does not list the permission, use the second way. See [who can change whom](../admin/users-and-roles.md#who-can-change-whom).
+
+Publishing Studio adds roles of its own, such as Workspace editor (`workspace_editor`) and Page reviewer (`page_reviewer`). An Administrator who does not hold those permissions cannot change the account of someone with one of these roles. A super admin can change it, or can give the Administrator the same role on that site with **Give site access**, and then the Administrator can.
+
+If your site has no super admin, someone with command-line access can make one. For a new account, run `php artisan capell:user you@example.com --create`. It needs sign-in links to be on (`CAPELL_ADMIN_LOGIN_LINKS_ENABLED`). For an existing account, follow [Admin access](troubleshooting.md#admin-access), which uses `php artisan shield:super-admin`. A super admin can open every site and every setting, so choose the person who owns the installation.
 
 ## Durable Operation Tracking
 
@@ -414,6 +446,27 @@ php artisan capell:upgrade --force --no-clear-cache
 ```
 
 The upgrade pipeline runs once and walks every installed package — core and approved add-ons alike. You don't need a separate command per package.
+
+## Upgrading an embedded install
+
+This applies when Capell runs inside your own Filament panel (`CAPELL_PANEL_MODE=embedded`). Capell does not copy or run Core's and Admin's migrations that change your roles and permission tables, or that rebuild your users table, link it to Capell's tables or rewrite its rows. It still adds its own columns to users, such as `bio`, `dismissed_hints` and `last_signed_in_at`. An upgrade from before this rule may have copied some of them into `database/migrations` and then stopped. Capell leaves those files where they are and does not run them, but a plain `php artisan migrate` would.
+
+Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. It names any of these files that are present and have not run. Delete the ones it names from `database/migrations`:
+
+- `2026_05_10_190832_19_add_team_id_to_permission_tables.php`
+- `2026_05_10_190832_20_create_page_role_restrictions_table.php`
+- `2026_05_10_190832_22_add_preferred_admin_language_to_users_table.php`
+- `2026_07_23_000002_enforce_global_permission_team_uniqueness.php`
+- `2026_10_29_000002_repair_ancillary_user_columns.php`
+- `2026_11_14_000001_grant_publish_page_where_update_page_is_granted.php`
+- `2026_12_02_000010_add_first_sign_in_columns_to_users_table.php`
+- `2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php`
+- `2026_12_10_000030_move_standalone_roles_to_the_three_default_roles.php`
+- `2026_12_21_000010_drop_stale_permission_pivot_primary_keys.php`
+
+Keep these files on a standalone install, where Capell needs them.
+
+The rule covers Core and Admin only. HTML Cache, Layout Builder, Payments and Publishing Studio have their own migrations that grant permissions in your tables, and those run when you install or upgrade the package. If a migration of this kind has already run, upgrading does not undo it.
 
 ## Why this future-proofs installs
 
@@ -531,6 +584,8 @@ do not delete a lock while an upgrade could still be active.
 **A step failed mid-run** — find it with `SELECT * FROM capell_upgrade_log WHERE type='step' AND status='failed';`. Re-running `capell:upgrade` retries it — failures are not considered "applied".
 
 **"Downgrade detected"** — Composer has an older version than the log. Usually a deployment mistake. Restore the newer version, or pass `--force-downgrade` if truly intentional.
+
+**MySQL refuses `2026_12_21_000010_drop_stale_permission_pivot_primary_keys`** — a MySQL server with `sql_require_primary_key` switched on does not let the upgrade drop the old primary key on the permission tables (error 3750); switch the setting off, run `capell:upgrade` again, then switch it back on.
 
 ## Private SiteSpec imports and static route manifests
 

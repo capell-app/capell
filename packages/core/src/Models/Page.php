@@ -400,6 +400,8 @@ class Page extends Model implements Blueprintable, DraftableContract, EventSourc
                     fn (Builder $query): BuilderContract => LanguagesOrderScope::applyTo($query, $languageIds),
                 ),
             'blueprint',
+            // Says whether the page's text is hidden, which a card must know without a query.
+            'layout',
             'pageUrl' => fn (BuilderContract $query): BuilderContract => $query->with('siteDomain')
                 ->tap(
                     fn (Builder $query): BuilderContract => LanguagesOrderScope::applyTo($query, $languageIds),

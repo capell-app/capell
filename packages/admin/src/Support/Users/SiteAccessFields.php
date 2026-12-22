@@ -41,24 +41,31 @@ final class SiteAccessFields
     }
 
     /**
+     * The roles the signed-in person may give on a site: none that allows more than their own there.
+     *
      * @return array<int, string> role id => label and description
      */
     public static function roleOptions(int|string|null $siteId): array
     {
-        if (blank($siteId)) {
+        $actor = auth()->user();
+        $site = $actor instanceof User ? SiteAccess::forActor($actor, acrossAssignedSites: true)->site($siteId, fallbackToDefault: false) : null;
+
+        if (! $actor instanceof User || ! $site instanceof Site) {
             return [];
         }
 
         $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
         $superAdmin = (string) config('filament-shield.super_admin.name', 'super_admin');
 
-        return Role::query()
+        $roles = Role::query()
             ->where('name', '!=', $superAdmin)
             ->where('guard_name', 'web')
-            ->where(fn ($query) => $query->whereNull($team)->orWhere($team, $siteId))
+            ->where(fn ($query) => $query->whereNull($team)->orWhere($team, $site->getKey()))
             ->orderBy('name')
-            ->pluck('name', 'id')
-            ->mapWithKeys(fn (string $name, mixed $roleId): array => [(int) $roleId => RoleLabel::option($name)])
+            ->get();
+
+        return resolve(RoleGrantGuard::class)->grantableOnSite($actor, $site, $roles)
+            ->mapWithKeys(fn (Role $role): array => [(int) $role->getKey() => RoleLabel::option($role->name)])
             ->all();
     }
 
