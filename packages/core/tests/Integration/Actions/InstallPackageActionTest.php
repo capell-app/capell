@@ -11,6 +11,7 @@ use Capell\Core\Data\Extensions\ExtensionVerificationReportData;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\CacheEnum;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Exceptions\ExtensionVerificationFailedException;
 use Capell\Core\Facades\CapellCore;
@@ -26,6 +27,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\ServiceProvider;
 use Spatie\Permission\Models\Permission;
@@ -823,3 +825,35 @@ it('creates the declared permissions when a package is enabled and keeps grants 
         ->and(Role::findByName('editor', 'web')->hasPermissionTo('View:EnabledThing'))->toBeTrue()
         ->and(Permission::query()->where('name', 'View:EnabledThing')->count())->toBe(1);
 });
+
+it('installs an extension on an embedded host without publishing or running the migrations that change host permissions', function (InstallMode $mode): void {
+    config(['capell.install.mode' => $mode->value]);
+    [$fromPackage, $leftover] = ['2026_11_14_000001_grant_publish_page_where_update_page_is_granted', '2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted'];
+    $ordinary = '2099_01_01_000001_ordinary_package_change';
+    $all = [$fromPackage, $leftover, $ordinary];
+    $source = "<?php\n\nreturn new class extends Illuminate\\Database\\Migrations\\Migration\n{\n    public function up(): void {}\n};\n";
+    $packagePath = makeInstallActionDatabasePackageFixture(composerName: 'vendor/host-permission-package', declaresSchema: true, declaresSettings: false);
+    $databasePath = database_path();
+    File::ensureDirectoryExists($packagePath . '/database/migrations');
+    File::ensureDirectoryExists($packagePath . '/host/migrations');
+    File::put($packagePath . '/database/migrations/' . $fromPackage . '.php', $source);
+    File::put($packagePath . '/database/migrations/' . $ordinary . '.php', $source);
+    // An upgrade that stopped after publishing left this one in the host's folder.
+    File::put($packagePath . '/host/migrations/' . $leftover . '.php', $source);
+    app()->useDatabasePath($packagePath . '/host');
+    DB::table('migrations')->whereIn('migration', $all)->delete();
+
+    try {
+        CapellCore::registerPackage('vendor/host-permission-package', path: $packagePath, version: '1.0.0');
+        InstallPackageAction::run(CapellCore::getPackage('vendor/host-permission-package'));
+
+        $embedded = $mode === InstallMode::Embedded;
+        expect(DB::table('migrations')->whereIn('migration', $all)->orderBy('migration')->pluck('migration')->all())->toBe($embedded ? [$ordinary] : $all)
+            ->and(File::exists(database_path('migrations/' . $fromPackage . '.php')))->toBe(! $embedded)
+            ->and(File::exists(database_path('migrations/' . $leftover . '.php')))->toBeTrue()
+            ->and(File::exists(database_path('migrations/' . $ordinary . '.php')))->toBeTrue();
+    } finally {
+        app()->useDatabasePath($databasePath);
+        File::deleteDirectory($packagePath);
+    }
+})->with(['embedded' => InstallMode::Embedded, 'standalone' => InstallMode::Standalone]);

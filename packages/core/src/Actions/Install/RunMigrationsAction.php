@@ -8,6 +8,7 @@ use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Events\DatabaseSchemaChanged;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Migration\MigrateParameters;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
@@ -34,14 +35,14 @@ final class RunMigrationsAction
         $reporter->step('Running migrations…');
 
         try {
-            $parameters = ['--force' => true];
-            if ($includeSchema !== $includeSettings) {
-                $parameters['--path'] = $includeSchema ? $this->schemaMigrationPaths() : database_path('settings');
-                $parameters['--realpath'] = true;
-            }
+            $parameters = MigrateParameters::for(match (true) {
+                $includeSchema && $includeSettings => null,
+                $includeSchema => $this->schemaMigrationPaths(),
+                default => database_path('settings'),
+            });
 
-            $exitCode = Artisan::call('migrate', $parameters);
-            $output = trim(Artisan::output());
+            $exitCode = $parameters === null ? 0 : Artisan::call('migrate', $parameters);
+            $output = $parameters === null ? '' : trim(Artisan::output());
 
             if ($output !== '') {
                 $reporter->report($output);

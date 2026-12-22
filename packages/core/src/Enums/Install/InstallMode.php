@@ -81,4 +81,13 @@ enum InstallMode: string
 
         return array_values(array_diff($migrations, self::HOST_PERMISSION_MIGRATIONS, self::HOST_TABLE_MIGRATIONS));
     }
+
+    /**
+     * @param  array<string, string>  $files  Migration paths by name.
+     * @return array<string, string>
+     */
+    public static function withoutHostPermissionMigrationFiles(array $files): array
+    {
+        return array_intersect_key($files, array_flip(self::withoutHostPermissionMigrations(array_keys($files))));
+    }
 }

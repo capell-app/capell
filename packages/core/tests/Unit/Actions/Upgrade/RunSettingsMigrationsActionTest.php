@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Upgrade\RunSettingsMigrationsAction;
+use Capell\Core\Enums\Install\InstallMode;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
@@ -130,3 +131,29 @@ it('runs settings migrations Capell published to database/settings when Spatie p
         File::delete($file);
     }
 });
+
+it('leaves copies of the host permission migrations unrun when the settings paths include the host migrations folder', function (InstallMode $mode, bool $onlyLeftover): void {
+    $leftover = InstallMode::HOST_PERMISSION_MIGRATIONS[2];
+    $ordinary = '2099_01_01_000004_ordinary_change';
+    $names = $onlyLeftover ? [$leftover] : [$leftover, $ordinary];
+    $original = database_path();
+    $directory = sys_get_temp_dir() . '/capell-settings-leftovers-' . bin2hex(random_bytes(8));
+    File::ensureDirectoryExists($directory . '/migrations');
+    foreach ($names as $name) {
+        File::put($directory . '/migrations/' . $name . '.php', "<?php\n\nreturn new class extends Illuminate\\Database\\Migrations\\Migration\n{\n    public function up(): void {}\n};\n");
+    }
+
+    DB::table('migrations')->whereIn('migration', $names)->delete();
+    app()->useDatabasePath($directory);
+    config(['capell.install.mode' => $mode->value, 'settings.migrations_path' => null, 'settings.migrations_paths' => [$directory . '/migrations']]);
+
+    try {
+        expect(RunSettingsMigrationsAction::run(includePublished: true)->exitCode)->toBe(0)
+            ->and(DB::table('migrations')->whereIn('migration', $names)->orderBy('migration')->pluck('migration')->all())
+            ->toBe($mode === InstallMode::Embedded ? array_slice($names, 1) : $names)
+            ->and(File::exists($directory . '/migrations/' . $leftover . '.php'))->toBeTrue();
+    } finally {
+        app()->useDatabasePath($original);
+        File::deleteDirectory($directory);
+    }
+})->with(['embedded' => InstallMode::Embedded, 'standalone' => InstallMode::Standalone])->with(['with another migration' => false, 'alone' => true]);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Data\MigrationRunResult;
+use Capell\Core\Support\Migration\MigrateParameters;
 use Illuminate\Support\Facades\Artisan;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -44,11 +45,14 @@ class RunSettingsMigrationsAction
             return new MigrationRunResult(0, 'No settings migration paths are configured.');
         }
 
-        $exit = Artisan::call('migrate', [
-            '--force' => true,
-            '--path' => $paths,
-            '--realpath' => true,
-        ]);
+        // Spatie's paths can include the host's own migrations folder.
+        $parameters = MigrateParameters::for($paths);
+
+        if ($parameters === null) {
+            return new MigrationRunResult(0, 'No settings migrations to run.');
+        }
+
+        $exit = Artisan::call('migrate', $parameters);
 
         return new MigrationRunResult($exit, Artisan::output());
     }

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Tests\Feature\Install;
 
 use Acme\HostPanel\HostPanelProvider;
+use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Tests\AdminTestCase;
 use Capell\Core\Actions\Install\ClearCachesAction;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Install\InstallPlan;
 use Capell\Core\Support\Install\InstallRunState;
@@ -24,7 +26,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
+use Iterator;
 use Override;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Process\Process;
@@ -152,6 +157,13 @@ PHP;
         parent::tearDown();
     }
 
+    /** @return Iterator<string, array{bool}> */
+    public static function leftoverCopies(): Iterator
+    {
+        yield 'no copies in the host folder' => [false];
+        yield 'copies left by a stopped upgrade' => [true];
+    }
+
     public function test_it_adds_capell_to_the_host_panel_and_leaves_the_host_application_alone(): void
     {
         $panelRole = Role::findOrCreate('panel_user', 'web');
@@ -202,6 +214,43 @@ PHP;
         $this->assertStringContainsString((string) __('capell-core::install.embedded.already_installed', ['panel' => 'backoffice']), $secondOutput);
         $this->assertSame($provider, File::get(app_path('Providers/Filament/EmbeddedInstallBackofficePanelProvider.php')));
         $this->assertEquals($hostTables, $this->hostTables());
+    }
+
+    #[DataProvider('leftoverCopies')]
+    public function test_it_never_publishes_or_runs_the_migrations_that_change_host_permissions(bool $leftover): void
+    {
+        $admin = User::factory()->createOne(['email' => 'owner@acme.test']);
+        $role = Role::findOrCreate('host_editor', 'web');
+        $role->givePermissionTo(Permission::findOrCreate(ResourceEnum::Page->permission('update'), 'web'));
+
+        $admin->assignRole($role);
+
+        // A new host has no record of these; the test database was built with all of them recorded.
+        $names = InstallMode::HOST_PERMISSION_MIGRATIONS;
+        DB::table('migrations')->whereIn('migration', $names)->delete();
+        $copies = [];
+        if ($leftover) {
+            File::ensureDirectoryExists(database_path('migrations'));
+            foreach ($names as $name) {
+                $source = dirname(__DIR__, 3) . '/database/migrations/' . $name . '.php';
+                if (File::exists($source)) {
+                    File::copy($source, database_path('migrations/' . $name . '.php'));
+                    $copies[] = $name;
+                }
+            }
+
+            $this->assertCount(3, $copies);
+        }
+
+        $hostTables = $this->hostTables();
+
+        [$exit, $output] = $this->install();
+
+        $this->assertSame(0, $exit, $output);
+        $this->assertEquals($hostTables, $this->hostTables());
+        $this->assertSame([], DB::table('migrations')->whereIn('migration', $names)->pluck('migration')->all());
+        // Capell adds no copy, and never deletes one that is in the host's folder.
+        $this->assertSame($copies, array_values(array_filter($names, static fn (string $name): bool => File::exists(database_path('migrations/' . $name . '.php')))));
     }
 
     #[Override]

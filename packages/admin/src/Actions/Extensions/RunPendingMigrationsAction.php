@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Extensions;
 
+use Capell\Core\Support\Migration\MigrateParameters;
 use Illuminate\Contracts\Console\Kernel;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -12,7 +13,8 @@ use Throwable;
 /**
  * Runs `php artisan migrate` from the admin panel. Only allowed when the site
  * has opted in to server-side tooling, the same switch that lets the panel
- * install and remove extensions.
+ * install and remove extensions. On an embedded install it leaves out copies of
+ * the migrations that change the host's own permission tables.
  *
  * @method static string|null run()
  */
@@ -38,7 +40,8 @@ final class RunPendingMigrationsAction
         }
 
         try {
-            $exitCode = $this->artisan->call('migrate', ['--force' => true]);
+            $parameters = MigrateParameters::for();
+            $exitCode = $parameters === null ? 0 : $this->artisan->call('migrate', $parameters);
         } catch (Throwable $throwable) {
             return $throwable->getMessage();
         }

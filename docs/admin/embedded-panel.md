@@ -10,7 +10,7 @@ If your application already runs a Filament panel, you can add Capell's screens 
     CAPELL_PANEL_MODE=embedded
     ```
 
-    In embedded mode Capell keeps its role assignments in its own `capell_role_assignments` table and never runs the migrations that change Spatie's permission tables. See [Configuration](../development/configuration.md) for the setting.
+    In embedded mode Capell keeps its role assignments in its own `capell_role_assignments` table and never runs Core's or Admin's migrations that change Spatie's permission tables. Some other packages have their own: see [Upgrading an embedded install](../operations/upgrading.md#upgrading-an-embedded-install). See [Configuration](../development/configuration.md) for the setting.
 
 2. Add the plugin to your panel provider:
 
