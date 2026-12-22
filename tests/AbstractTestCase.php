@@ -14,6 +14,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Media;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Cache\CapellCacheManager;
+use Capell\Core\Support\Marketplace\TrustedMarketplaceIssuerKeys;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
 use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
 use Capell\Tests\Fixtures\Components\Headers\CustomHeader as FakeCustomHeader;
@@ -298,6 +299,14 @@ abstract class AbstractTestCase extends TestCase
     #[Override]
     protected function resolveApplicationBootstrappers(mixed $app): void
     {
+        // Trust no Marketplace issuer key unless a test pins one. Fixture packages carry no
+        // issuer-signed receipt, so the keys committed with Core would otherwise switch on
+        // enforcement for every test. Bound before provider registration, because Core reads
+        // the keys while it registers packages. Tests about trust bind their own keys.
+        if ($app instanceof Application) {
+            $app->instance(TrustedMarketplaceIssuerKeys::class, new TrustedMarketplaceIssuerKeys(keys: []));
+        }
+
         if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
             // Testbench has assembled the complete provider list by this point. Re-apply
             // the role filter immediately before provider registration so the outer
