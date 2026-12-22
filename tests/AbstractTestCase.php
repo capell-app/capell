@@ -25,7 +25,6 @@ use Capell\Tests\Support\WorkerCompiledViewPath;
 use Filament\SpatieLaravelSettingsPluginServiceProvider;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -242,10 +241,6 @@ abstract class AbstractTestCase extends TestCase
             return __DIR__ . '/fixtures/bootstrap/providers.php';
         }
 
-        if ($filename === 'app.php' && getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true') {
-            return __DIR__ . '/../tests/Support/runtime-role-testbench-bootstrap.php';
-        }
-
         return parent::getApplicationBootstrapFile($filename);
     }
 
@@ -255,10 +250,8 @@ abstract class AbstractTestCase extends TestCase
         parent::resolveApplicationResolvingCallback($app);
 
         if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench creates the application in the runtime-role bootstrap file and
-            // then runs its own resolving callback around that returned instance. The
-            // latter swaps in Testbench's generic package manifest; restore the role-aware
-            // binding before the outer configuration and provider phases continue.
+            // Testbench's own callback binds a generic package manifest. Bind the
+            // role-aware one again before configuration and providers resolve.
             RuntimeRoleBootstrap::configureResolvedEnvironment($app);
         }
     }
@@ -267,29 +260,11 @@ abstract class AbstractTestCase extends TestCase
     protected function resolveApplicationConfiguration(mixed $app): void
     {
         if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench creates AND FULLY BOOTS the application inside the runtime-role
-            // bootstrap file (config resolved, providers registered, config merged by
-            // those providers), then runs this same resolveApplicationConfiguration()
-            // step again around that already-booted instance. Testbench's own
-            // LoadConfiguration bootstrap (Orchestra\Testbench\Bootstrap\LoadConfiguration)
-            // unconditionally rebuilds the config repository from an empty array and
-            // reloads only the skeleton's config/*.php files — it has no knowledge of
-            // config merged by already-registered service providers via
-            // mergeConfigFrom(). Because those providers (Filament's SupportServiceProvider
-            // included) already registered during the first boot, Laravel never re-runs
-            // their register() method on this second pass, so package config merged
-            // in the first boot (e.g. filament.default_filesystem_disk) is silently
-            // dropped and never restored. ImageColumn::getDiskName()
-            // then reads a null default disk and throws a TypeError, but only when this
-            // runtime-role bootstrap runs the app through two config-loading passes,
-            // which is only wired up when CAPELL_TESTBENCH_RUNTIME_ROLE is set (the
-            // Coverage CI job). Re-running configuration resolution here would
-            // reproduce that data loss, so skip it and just keep the role-specific
-            // cache paths pinned on the environment, mirroring what
-            // resolveApplicationBootstrappers() already does for the provider phase.
+            // Set the role's cache paths before configuration loads. Never boot an
+            // application here or in a bootstrap file: Testbench boots this one later,
+            // and what a test declares for boot would reach an application that has
+            // already booted.
             RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-
-            return;
         }
 
         parent::resolveApplicationConfiguration($app);
@@ -299,11 +274,10 @@ abstract class AbstractTestCase extends TestCase
     protected function resolveApplicationBootstrappers(mixed $app): void
     {
         if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench has assembled the complete provider list by this point. Re-apply
-            // the role filter immediately before provider registration so the outer
-            // test-case providers are retained in the selected graph.
+            // Testbench reads the skeleton's config files, never the role's config cache,
+            // so package providers must still merge their configuration. The provider
+            // list is complete here: filter it for the role just before registration.
             $app->instance('config_loaded_from_cache', false);
-            $app->make(Repository::class)->set('app.providers', $this->getPackageProviders($app));
             RuntimeRoleBootstrap::configureResolvedEnvironment($app);
             RuntimeRoleBootstrap::configureResolvedConfiguration(
                 $app,
@@ -481,13 +455,6 @@ abstract class AbstractTestCase extends TestCase
         }
 
         $this->registerPublishConfig('core');
-
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true') {
-            $this->registerPackageConfig(
-                'capell',
-                require __DIR__ . '/../packages/core/config/capell.php',
-            );
-        }
 
         foreach ($packages as $package_key => $package) {
             $config = require dirname(__DIR__) . $this->getPackageFile($package);
@@ -732,10 +699,15 @@ abstract class AbstractTestCase extends TestCase
 
     private function clearTestbenchConfigCacheFile(): void
     {
-        $configCachePath = static::applicationBasePath() . '/bootstrap/cache/config.php';
+        // Coverage optimises the skeleton first, which also caches configuration for the
+        // runtime role. Tests never load that file, but code that looks for it, and any
+        // command a test starts, would take the application for a cached one.
+        foreach (['config.php', 'capell-runtime/combined/config.php'] as $file) {
+            $configCachePath = static::applicationBasePath() . '/bootstrap/cache/' . $file;
 
-        if (is_file($configCachePath)) {
-            unlink($configCachePath);
+            if (is_file($configCachePath)) {
+                unlink($configCachePath);
+            }
         }
     }
 

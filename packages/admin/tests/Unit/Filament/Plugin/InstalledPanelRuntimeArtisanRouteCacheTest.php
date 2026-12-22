@@ -44,7 +44,14 @@ final class InstalledPanelRuntimeArtisanRouteCacheTest extends AdminTestCase
         $file = storage_path('framework/testing-artisan-routes-' . bin2hex(random_bytes(6)) . '.php');
         File::ensureDirectoryExists(dirname($file));
         $root = dirname(__DIR__, 6);
-        $process = new Process([PHP_BINARY, $root . '/vendor/bin/testbench', 'route:cache'], $root, ['APP_ROUTES_CACHE' => $file]);
+        $process = new Process([PHP_BINARY, $root . '/vendor/bin/testbench', 'route:cache'], $root, [
+            // This test's own cache paths: the command would write its package list there for every later test.
+            'APP_CONFIG_CACHE' => false,
+            'APP_PACKAGES_CACHE' => false,
+            'APP_SERVICES_CACHE' => false,
+            'APP_EVENTS_CACHE' => false,
+            'APP_ROUTES_CACHE' => $file,
+        ]);
         $process->setTimeout(300)->run();
         $this->assertTrue($process->isSuccessful(), $process->getErrorOutput() . $process->getOutput());
 
