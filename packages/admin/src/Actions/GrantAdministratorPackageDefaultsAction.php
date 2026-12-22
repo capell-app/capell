@@ -37,15 +37,15 @@ final class GrantAdministratorPackageDefaultsAction
     {
         $guard = $guardName ?? Utils::getFilamentAuthGuard();
         $roleName = RolePreset::Administrator->roleName();
-        $administrator = $this->role($roleName, $guard);
+        $role = $this->role($roleName, $guard);
         $recordTable = TableName::resolve('admin_permission_default_role_grants');
 
-        if (! $administrator instanceof Role || ! Schema::hasTable($recordTable)) {
+        if (! $role instanceof Role || ! Schema::hasTable($recordTable)) {
             return [];
         }
 
         $recorded = DB::table($recordTable)->where('guard_name', $guard)->where('role_name', $roleName)->pluck('permission')->all();
-        $held = $administrator->permissions()->pluck('name')->all();
+        $held = $role->permissions()->pluck('name')->all();
         $heldByWriters = $this->heldByWriters($guard);
         $gained = [];
 
@@ -59,7 +59,7 @@ final class GrantAdministratorPackageDefaultsAction
             }
 
             if (! in_array($permission, $held, true)) {
-                $administrator->givePermissionTo($permission);
+                $role->givePermissionTo($permission);
                 $gained[] = $permission;
             }
 
