@@ -550,6 +550,8 @@ do not delete a lock while an upgrade could still be active.
 
 **"Downgrade detected"** — Composer has an older version than the log. Usually a deployment mistake. Restore the newer version, or pass `--force-downgrade` if truly intentional.
 
+**MySQL refuses `2026_12_21_000010_drop_stale_permission_pivot_primary_keys`** — a MySQL server with `sql_require_primary_key` switched on does not let the upgrade drop the old primary key on the permission tables (error 3750); switch the setting off, run `capell:upgrade` again, then switch it back on.
+
 ## Private SiteSpec imports and static route manifests
 
 Before reopening an upgraded installation, drain workers from the previous release
