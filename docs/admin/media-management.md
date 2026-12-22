@@ -78,6 +78,7 @@ original exception from a failed replacement.
 ## Limits
 
 - Allowed file types and size limits come from your media configuration and host upload limits (`upload_max_filesize`, `post_max_size`). Ask your developer if an upload is rejected.
+- A photo added to a page's text, with **Add image** or by pasting or dropping it, is checked before it is sent. One that is too big is refused with its size and the site's limit. The limit is the smallest of the host upload limits, Livewire's temporary upload rule (12 MB unless changed) and `files.max_upload_mb`.
 
 ## How it works (developers)
 
