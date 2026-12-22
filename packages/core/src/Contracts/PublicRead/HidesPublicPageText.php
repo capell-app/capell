@@ -15,8 +15,14 @@ use Illuminate\Database\Eloquent\Model;
  * (llms.txt, Markdown copies, search, the headless API, the page's
  * description) cannot see that, so packages that can hide it answer here.
  *
- * It is asked once for each page in a list. The page's layout is loaded
- * beforehand; an implementation must not run a query of its own.
+ * Answer for the whole list at once. Each page's layout is loaded beforehand,
+ * and nothing else is. A layout names its widgets but does not say whether they
+ * are switched on, so read them when that matters, with a fixed number of
+ * queries for each call and never one for each page. The served page is asked
+ * about again while it renders, when no query may run, so keep what was read
+ * until the request ends.
+ *
+ * Do not catch an error: Core withholds the text and reports it.
  *
  * @experimental
  */
@@ -24,6 +30,9 @@ interface HidesPublicPageText
 {
     public function key(): string;
 
-    /** @param  Pageable<Model>  $page */
-    public function hidesPublicPageText(Pageable $page): bool;
+    /**
+     * @param  list<Pageable<Model>>  $pages
+     * @return list<bool> one answer per page, in order
+     */
+    public function hidesPublicPageText(array $pages): array;
 }

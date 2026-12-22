@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\ContentStructure;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Data\MainContentRenderHookData;
 use Capell\Frontend\Data\PublicMainLayoutData;
 use Capell\Frontend\Enums\RenderHookLocation;
@@ -21,7 +23,10 @@ final class BuildPublicMainLayoutDataAction
     use AsFake;
     use AsObject;
 
-    public function __construct(private readonly RenderHookRegistry $hooks) {}
+    public function __construct(
+        private readonly RenderHookRegistry $hooks,
+        private readonly PublicPageTextRegistry $pageText,
+    ) {}
 
     public function handle(
         mixed $layout,
@@ -53,10 +58,11 @@ final class BuildPublicMainLayoutDataAction
         if ($content === '') {
             $translation = PublicPageRelations::loaded($page, 'translation');
             $blueprint = PublicPageRelations::loaded($page, 'blueprint');
+            $textHidden = $page instanceof Pageable && $this->pageText->isHidden($page);
             $content = Blade::render(
                 '<x-capell::content :content="$content" :content-type="$type" :title="$title" heading-tag="h1" />',
                 [
-                    'content' => $translation->content ?? '',
+                    'content' => $textHidden ? '' : ($translation->content ?? ''),
                     'type' => $blueprint->content_structure ?? ContentStructure::Html,
                     'title' => $translation->title ?? '',
                 ],

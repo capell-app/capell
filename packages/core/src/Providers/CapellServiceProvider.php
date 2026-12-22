@@ -292,6 +292,7 @@ use Capell\Core\Support\ProjectBuild\ProjectBuildManifestMigrationRegistry;
 use Capell\Core\Support\ProjectBuild\SiteSpecProjectBuildArtifactHandler;
 use Capell\Core\Support\Properties\PropertyBreachReports;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
+use Capell\Core\Support\PublicRead\PublicPageTextFailures;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityRevision;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityState;
@@ -944,6 +945,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(SiteAccessPolicyRegistry::class);
         $this->app->singleton(PublicPageReadEligibilityRegistry::class);
         $this->app->singleton(PublicPageTextRegistry::class);
+        $this->app->scoped(PublicPageTextFailures::class);
         $this->app->singleton(PublicReadWithdrawalSteps::class);
         $this->app->scoped(PublicReadEligibilityRevision::class);
         $this->app->scoped(PublicReadEligibilityState::class);

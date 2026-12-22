@@ -20,9 +20,11 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * body is hidden; one that would be made from the body is not. The models are
  * never changed, so hidden text cannot be lost by a later save.
  *
+ * For a list, ask PublicPageTextRegistry::areHidden() once and pass each answer.
+ *
  * @experimental
  *
- * @method static PublicPageTextData run(Pageable<Model> $page, ?Translation $translation)
+ * @method static PublicPageTextData run(Pageable<Model> $page, ?Translation $translation, ?bool $hidden = null)
  */
 final class ResolvePublicPageTextAction
 {
@@ -32,13 +34,13 @@ final class ResolvePublicPageTextAction
     public function __construct(private readonly PublicPageTextRegistry $registry) {}
 
     /** @param  Pageable<Model>  $page */
-    public function handle(Pageable $page, ?Translation $translation): PublicPageTextData
+    public function handle(Pageable $page, ?Translation $translation, ?bool $hidden = null): PublicPageTextData
     {
         if (! $translation instanceof Translation) {
             return new PublicPageTextData;
         }
 
-        if ($this->registry->isHidden($page)) {
+        if ($hidden ?? $this->registry->isHidden($page)) {
             return new PublicPageTextData(
                 summary: $this->typed($translation, 'summary'),
                 description: $this->typed($translation, 'description'),

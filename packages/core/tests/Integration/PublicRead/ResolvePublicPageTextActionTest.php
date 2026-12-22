@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 use Capell\Core\Actions\PublicRead\ResolvePublicPageTextAction;
 use Capell\Core\Actions\ResolvePublicPageByUrlAction;
-use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\PublicRead\HidesPublicPageText;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -13,22 +12,27 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Illuminate\Support\Facades\Exceptions;
 
-function publicPageTextRule(bool|Throwable $answer): HidesPublicPageText
+/** @param  bool|list<bool>|Throwable  $answer  one answer for every page, the exact answers, or an error */
+function publicPageTextRule(bool|array|Throwable $answer): HidesPublicPageText
 {
-    return new readonly class($answer) implements HidesPublicPageText
+    return new class($answer) implements HidesPublicPageText
     {
-        public function __construct(private bool|Throwable $answer) {}
+        public int $calls = 0;
+
+        /** @param  bool|list<bool>|Throwable  $answer */
+        public function __construct(private readonly bool|array|Throwable $answer) {}
 
         public function key(): string
         {
             return 'test';
         }
 
-        public function hidesPublicPageText(Pageable $page): bool
+        public function hidesPublicPageText(array $pages): array
         {
+            $this->calls++;
             throw_if($this->answer instanceof Throwable, $this->answer);
 
-            return $this->answer;
+            return is_array($this->answer) ? $this->answer : array_fill(0, count($pages), $this->answer);
         }
     };
 }
@@ -87,6 +91,37 @@ it('withholds the text and reports the error when a package cannot answer', func
 
     expect(ResolvePublicPageTextAction::run($page, $translation)->content)->toBeNull();
     Exceptions::assertReported(static fn (RuntimeException $exception): bool => $exception->getMessage() === 'Unreadable layout.');
+});
+
+it('answers for a list of pages in one call to each package', function (): void {
+    $pages = [publicPageTextFixture()[0], publicPageTextFixture()[0], publicPageTextFixture()[0]];
+    $rule = publicPageTextRule([false, true, false]);
+    $registry = resolve(PublicPageTextRegistry::class)->register($rule);
+
+    expect($registry->areHidden($pages))->toBe([false, true, false])
+        ->and($rule->calls)->toBe(1)
+        ->and($registry->areHidden([]))->toBe([]);
+});
+
+it('hides the text of every page in a list when a package answers for too few of them', function (): void {
+    Exceptions::fake();
+    $registry = resolve(PublicPageTextRegistry::class)->register(publicPageTextRule([false]));
+
+    expect($registry->areHidden([publicPageTextFixture()[0], publicPageTextFixture()[0]]))->toBe([true, true]);
+    Exceptions::assertReported(UnexpectedValueException::class);
+});
+
+it('reports a package that cannot answer once for each run, however many pages it is asked about', function (): void {
+    Exceptions::fake();
+    $registry = resolve(PublicPageTextRegistry::class)->register(publicPageTextRule(new RuntimeException('Unreadable layout.')));
+    [$page] = publicPageTextFixture();
+
+    expect([$registry->isHidden($page), $registry->isHidden($page), $registry->areHidden([$page, $page])])->toBe([true, true, [true, true]]);
+    Exceptions::assertReportedCount(1);
+
+    app()->forgetScopedInstances();
+    $registry->isHidden($page);
+    Exceptions::assertReportedCount(2);
 });
 
 it('gives a resolved page address no hidden text while the page itself still resolves', function (bool $hidden): void {
