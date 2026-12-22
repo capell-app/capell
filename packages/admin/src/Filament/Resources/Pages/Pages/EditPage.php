@@ -1241,11 +1241,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * The one primary button, "Publish". On a draft it saves, then makes the page
-     * live, and only people who can publish see it. On a live, scheduled or
-     * expired page it puts the autosaved changes on the page, leaving the
-     * schedule and expiry as they are. Someone whose changes go to review sees
-     * Send for review instead, and a workspace copy the workspace's own buttons.
+     * The one primary button, "Publish". On a page visitors cannot see (a draft, or
+     * one that was unpublished or reached its end date) it saves, then makes the page
+     * live, and only people who can publish see it. On a live or scheduled page it
+     * puts the autosaved changes on the page and leaves its dates as they are.
+     * Someone whose changes go to review sees Send for review instead, and a
+     * workspace copy the workspace's own buttons.
      */
     protected function getPageSaveFormAction(): Action
     {
@@ -1253,13 +1254,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->label(__('capell-admin::button.publish'))
             ->disabled(fn (): bool => $this->autosaveIsStale)
             // Cmd/Ctrl+S only ever saves: it is bound here only where this button saves.
-            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() || $this->editsNeedReview() ? null : ['mod+s'])
+            ->keyBindings(fn (): ?array => $this->needsPublishing() || $this->isWorkspaceRow() || $this->editsNeedReview() ? null : ['mod+s'])
             ->visible(fn (): bool => ! $this->isTrashedRecord()
                 && ! $this->isWorkspaceRow()
                 && ! $this->editsNeedReview()
-                && (! $this->isDraftRecord() || ($this->canPublishRecord() && ! $this->isHeaderActionVisible('publish'))))
+                && (! $this->needsPublishing() || ($this->canPublishRecord() && (! $this->isDraftRecord() || ! $this->isHeaderActionVisible('publish')))))
             ->action(function (): void {
-                if ($this->isDraftRecord()) {
+                if ($this->needsPublishing()) {
                     $this->saveAndPublish();
 
                     return;
@@ -1270,9 +1271,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * "Save version" in the Publish button's menu. On a draft or a staged copy it
-     * saves the record where it is as one version, with no dialog, never changes
-     * its publish dates and clears the autosave. For someone whose changes go to
+     * "Save version" in the Publish button's menu. On a page visitors cannot see, or
+     * a staged copy, it saves the record where it is as one version, with no dialog,
+     * never changes its publish dates and clears the autosave. For someone whose changes go to
      * review it keeps them in a staged copy for review instead. Anyone else has
      * no Save version on a page visitors see: saving it would change what they
      * see, which only Publish does. Content lock, update authorisation, validation and the impact
@@ -1284,9 +1285,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             ->label(__('capell-admin::button.save_version'))
             ->disabled(fn (): bool => $this->autosaveIsStale)
             ->icon('heroicon-m-bookmark')
-            ->keyBindings(fn (): ?array => $this->isDraftRecord() || $this->isWorkspaceRow() || $this->editsNeedReview() ? ['mod+s'] : null)
+            ->keyBindings(fn (): ?array => $this->needsPublishing() || $this->isWorkspaceRow() || $this->editsNeedReview() ? ['mod+s'] : null)
             ->visible(fn (): bool => ! $this->isTrashedRecord()
-                && ($this->isDraftRecord() || $this->editsNeedReview() || ($this->isWorkspaceRow() && $this->canSaveWorkspaceRow())))
+                && ($this->needsPublishing() || $this->editsNeedReview() || ($this->isWorkspaceRow() && $this->canSaveWorkspaceRow())))
             ->action(function (): void {
                 if ($this->editsNeedReview()) {
                     $this->stageEditsForReview(submit: false);
@@ -2079,9 +2080,23 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function isDraftRecord(): bool
     {
+        return $this->hasVisibilityState(PublishVisibilityStateEnum::draft);
+    }
+
+    /**
+     * Whether Publish has to put the page on the site: it has never been published, was
+     * unpublished, or has reached its end date. A scheduled page goes live by itself.
+     */
+    private function needsPublishing(): bool
+    {
+        return $this->hasVisibilityState(PublishVisibilityStateEnum::draft, PublishVisibilityStateEnum::expired);
+    }
+
+    private function hasVisibilityState(PublishVisibilityStateEnum ...$states): bool
+    {
         return ! $this->isWorkspaceRow()
             && method_exists($this->record, 'publishVisibilityState')
-            && $this->record->publishVisibilityState() === PublishVisibilityStateEnum::draft;
+            && in_array($this->record->publishVisibilityState(), $states, true);
     }
 
     /**
@@ -2200,7 +2215,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function withImpactConfirmation(Action $action, bool $confirmsPublish = false): Action
     {
         $action
-            ->modalHidden(fn (): bool => ! $this->saveAffectsOtherContent() && (! $confirmsPublish || ! $this->isDraftRecord()))
+            ->modalHidden(fn (): bool => ! $this->saveAffectsOtherContent() && (! $confirmsPublish || ! $this->needsPublishing()))
             ->modalHeading(fn (): string => $this->saveAffectsOtherContent() ? __('capell-admin::impact.heading') : __('capell-admin::impact.publish_heading'))
             ->modalDescription(fn (): string => $this->saveAffectsOtherContent() ? __('capell-admin::impact.description') : __('capell-admin::impact.publish_description'))
             ->modalContent(function (): ?ViewContract {

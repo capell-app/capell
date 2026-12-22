@@ -53,6 +53,15 @@ function publishButtonDraftPage(): Page
     ]);
 }
 
+function publishButtonOffSitePage(): Page
+{
+    return Page::factory()->withTranslations()->createOne([
+        'name' => 'Off site name',
+        'visible_from' => now()->subMonth(),
+        'visible_until' => now()->subDay(),
+    ]);
+}
+
 function publishButtonVersions(Page $page): int
 {
     return DB::table('stored_events')
@@ -160,6 +169,83 @@ it('unpublishes a live page from the Publish menu', function (): void {
         ->assertHasNoActionErrors();
 
     expect($page->refresh()->isExpired() || $page->isPending())->toBeTrue();
+});
+
+it('publishes an unpublished page again from the same editor, after the same confirmation as a draft', function (): void {
+    $page = publishButtonLivePage();
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->callAction('unpublishPage')
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::expired);
+    $versions = publishButtonVersions($page);
+
+    $editor->mountAction('save')
+        ->assertMountedActionModalSee(__('capell-admin::impact.publish_heading'))
+        ->assertMountedActionModalSee(__('capell-admin::impact.publish_description'));
+
+    expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::expired);
+
+    $editor->callMountedAction()
+        ->assertHasNoActionErrors()
+        ->assertNotified(__('capell-admin::message.published_notification'))
+        ->assertActionVisible('unpublishPage');
+
+    expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published)
+        ->and($page->visible_until)->toBeNull()
+        ->and(publishButtonVersions($page))->toBe($versions + 1);
+});
+
+it('saves a version of an unpublished page without putting it back on the site', function (): void {
+    $page = publishButtonOffSitePage();
+    $visibleUntil = $page->visible_until?->toDateTimeString();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->set('data.name', 'Kept for later')
+        ->callAction('saveDraft')
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh()->name)->toBe('Kept for later')
+        ->and($page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::expired)
+        ->and($page->visible_until?->toDateTimeString())->toBe($visibleUntil);
+});
+
+it('refuses to put an unpublished page back for someone who cannot publish, who can still save it', function (): void {
+    $page = publishButtonOffSitePage();
+    signInPublishButtonContributor($page);
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionHidden('save')
+        ->assertActionVisible('saveDraft')
+        ->set('data.name', 'Not allowed')
+        ->call('saveAndPublish')
+        ->assertNotified(__('capell-admin::message.publish_not_allowed'));
+
+    expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::expired)
+        ->and($page->name)->toBe('Off site name');
+
+    $editor->set('data.name', 'Contributor version')
+        ->callAction('saveDraft')
+        ->assertHasNoActionErrors();
+
+    expect($page->refresh()->name)->toBe('Contributor version')
+        ->and($page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::expired);
+});
+
+it('refuses Publish on an unpublished page once the person loses the permission to publish', function (): void {
+    $page = publishButtonOffSitePage();
+    $editor = signInPublishButtonContributor($page);
+    $editor->givePermissionTo(CapellPermission::PublishPage->name());
+
+    $component = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertActionVisible('save')
+        ->mountAction('save');
+
+    $editor->revokePermissionTo(CapellPermission::PublishPage->name());
+    $component->call('callMountedAction');
+
+    expect($page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::expired);
 });
 
 it('leaves the publish actions out of a page publish panel, which the Publish menu now holds', function (): void {

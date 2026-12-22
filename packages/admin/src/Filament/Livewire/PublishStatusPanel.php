@@ -138,6 +138,11 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         foreach ($findings as $finding) {
             $check = (string) ($finding->evidence['check'] ?? '');
 
+            // Publishing puts the page back, so an end date that has passed stops nothing. The summary says it.
+            if ($check === 'publishing.expired') {
+                continue;
+            }
+
             if (! in_array($check, $checks, true)) {
                 $blockers[] = ['message' => $finding->title, 'fix' => $this->blockerFix($check, $finding->remediation)];
             }
