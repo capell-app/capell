@@ -73,9 +73,12 @@
         aria-live="assertive"
     >
         <p
-            x-show="heartbeatUnavailable"
+            x-show="heartbeatUnavailable && !signedOut"
             x-text="contentLockUnavailableMessage"
         ></p>
+        <p x-show="heartbeatUnavailable && signedOut">
+            {{ __('capell-admin::message.content_lock_signed_out') }}
+        </p>
         <p
             x-show="permissionBlocked"
             x-text="contentLockPermissionMessage"

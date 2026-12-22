@@ -1,6 +1,21 @@
 // Only for read-only actions (opening history, say): never mark a control that changes the page.
 const CONTENT_LOCK_EXEMPT_SELECTOR = '[data-capell-content-lock-exempt]'
 
+// The last entry finds a text box that locking turned off: its contenteditable is then
+// "false", so the two before it no longer match and unlocking would pass it by.
+const CONTENT_LOCK_CONTROL_SELECTOR = [
+    'input',
+    'textarea',
+    'select',
+    'button',
+    '[contenteditable="true"]',
+    '[contenteditable=""]',
+    '[data-capell-content-lock-original-contenteditable]',
+].join(', ')
+
+// One failed check is often a blip, so the editor only stops for the second in a row.
+const FAILED_CHECKS_BEFORE_LOCK = 2
+
 export default function capellContentLockHeartbeat(config) {
     return {
         heartbeatUrl: config.heartbeatUrl ?? '',
@@ -48,6 +63,8 @@ export default function capellContentLockHeartbeat(config) {
         conflict: Boolean(config.initialConflict),
         permissionBlocked: false,
         heartbeatUnavailable: false,
+        failedChecks: 0,
+        signedOut: false,
         readOnly: Boolean(config.initialConflict),
         canRequestTakeover: Boolean(config.initialConflict),
         released: false,
@@ -265,13 +282,21 @@ export default function capellContentLockHeartbeat(config) {
                         return
                     }
 
-                    this.setUnavailable()
+                    this.countFailedCheck()
                 })
                 .catch(() => {
                     if (requestId === this.heartbeatRequestId) {
-                        this.setUnavailable()
+                        this.countFailedCheck()
                     }
                 })
+        },
+
+        countFailedCheck() {
+            this.failedChecks++
+
+            if (this.failedChecks >= FAILED_CHECKS_BEFORE_LOCK) {
+                this.setUnavailable()
+            }
         },
 
         isSessionGoneStatus(status) {
@@ -281,6 +306,7 @@ export default function capellContentLockHeartbeat(config) {
         // The session ended: nothing this browser kept for the user may stay.
         handleSessionGone() {
             this.clearLocalDrafts('user')
+            this.signedOut = true
             this.setUnavailable()
         },
 
@@ -361,6 +387,8 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         setConflict() {
+            this.failedChecks = 0
+            this.signedOut = false
             this.conflict = true
             this.permissionBlocked = false
             this.heartbeatUnavailable = false
@@ -396,6 +424,8 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         setPermissionBlocked() {
+            this.failedChecks = 0
+            this.signedOut = false
             this.conflict = false
             this.permissionBlocked = true
             this.heartbeatUnavailable = false
@@ -413,6 +443,8 @@ export default function capellContentLockHeartbeat(config) {
 
         clearHeartbeatState() {
             if (this.draftsCleared === 'page') this.draftsCleared = false
+            this.failedChecks = 0
+            this.signedOut = false
             this.conflict = false
             this.permissionBlocked = false
             this.heartbeatUnavailable = false
@@ -452,9 +484,7 @@ export default function capellContentLockHeartbeat(config) {
             )
 
             this.form
-                .querySelectorAll(
-                    'input, textarea, select, button, [contenteditable="true"], [contenteditable=""]',
-                )
+                .querySelectorAll(CONTENT_LOCK_CONTROL_SELECTOR)
                 .forEach((control) => {
                     if (control.closest(CONTENT_LOCK_EXEMPT_SELECTOR)) {
                         return
