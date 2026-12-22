@@ -201,7 +201,7 @@ it('says in the invite box that an empty field means the sites there are now', f
 
     Livewire::test(ListUsers::class)
         ->mountAction('inviteUser')
-        ->assertMountedActionModalSee('Leave empty for all the sites you have now. You can add later sites from their user page.');
+        ->assertMountedActionModalSee('Leave empty for all the sites you have now. Sites you make later are not included.');
 });
 
 it('shows on the list who holds a role but cannot open any site', function (): void {

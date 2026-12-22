@@ -25,7 +25,7 @@ return [
         'preset' => 'What they can do',
         'see_what_they_can_do' => 'See what they can do',
         'sites' => 'Sites they can work on',
-        'sites_help' => 'Leave empty for all the sites you have now. You can add later sites from their user page.',
+        'sites_help' => 'Leave empty for all the sites you have now. Sites you make later are not included.',
         'sites_placeholder' => 'All current sites',
     ],
     'validation' => [
@@ -34,7 +34,7 @@ return [
     'mail' => [
         'subject' => 'You have been invited to edit :site',
         'greeting' => 'Hello,',
-        'intro' => ':inviter has invited you to help look after :site as a :role.',
+        'intro' => ':inviter has invited you to help look after :site. Your role is :role.',
         'intro_without_role' => ':inviter has sent you a link to choose your password for :site.',
         'action' => 'Choose your password',
         'expiry' => 'This link works once and expires in :days days. If it has expired, ask the person who invited you to send a new one.',

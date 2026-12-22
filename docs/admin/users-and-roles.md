@@ -45,7 +45,7 @@ People join by invitation, so nobody sets or shares a password for someone else.
 2. Click **Invite someone**.
 3. Fill **Name** and **Email address**.
 4. Choose what they can do. Each role is one line; **See what they can do** opens the full list.
-5. Choose the sites they can work on, or leave the field empty for all the sites you have now.
+5. Choose the sites they can work on, or leave the field empty for all the sites you have now. Sites you make later are not included.
 6. Click **Send invitation**. They get an email with a link to choose their own password.
 
 ### The first person, and getting back in

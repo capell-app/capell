@@ -8,14 +8,17 @@ use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Actions\Users\AcceptUserInvitationAction;
 use Capell\Admin\Actions\Users\GrantUserSiteAccessAction;
 use Capell\Admin\Actions\Users\InviteUserAction;
+use Capell\Admin\Actions\Users\ResendUserInvitationAction;
 use Capell\Admin\Data\Users\UserInvitationData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Notifications\UserInvitationNotification;
+use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -245,6 +248,81 @@ it('checks the inviter again on each site, so one who loses their access while i
     expect(fn (): RealSiteScopedAdminResourceUser => invite($actor))->toThrow(AuthorizationException::class)
         ->and(invitedColleague())->toBeNull();
     Notification::assertNothingSent();
+});
+
+it('lets only someone who works on every site change the account of a person invited to all sites', function (): void {
+    foreach (['View:User', 'Update:User', 'Delete:User'] as $permission) {
+        InviteUserAction::roleFor(RolePreset::Administrator)->givePermissionTo(Permission::findOrCreate($permission, 'web'));
+    }
+
+    $inviter = globalInviter();
+    $oneSite = administratorOf($this->first);
+    $bothSites = administratorOf($this->first);
+    GrantUserSiteAccessAction::run($inviter, $bothSites, [['site_id' => $this->second->getKey(), 'role_ids' => [(int) InviteUserAction::roleFor(RolePreset::Administrator)->getKey()]]]);
+    $invitee = invite($inviter);
+    InvitationPasswordBroker::revoke($invitee);
+
+    foreach (['update', 'delete'] as $ability) {
+        expect(Gate::forUser($oneSite->refresh())->allows($ability, $invitee))->toBeFalse()
+            ->and(Gate::forUser($bothSites->refresh())->allows($ability, $invitee))->toBeTrue()
+            ->and(Gate::forUser($inviter)->allows($ability, $invitee))->toBeTrue();
+    }
+
+    test()->actingAs($oneSite);
+    Livewire::test(EditUser::class, ['record' => $invitee->getKey()])->assertForbidden();
+});
+
+it('names the role and what it allows when an invitation is sent again', function (bool $teams, bool $chosen): void {
+    siteRolesPerTeam($teams);
+    $inviter = globalInviter();
+    $invitee = invite($inviter, $chosen ? [(int) $this->first->getKey()] : []);
+    Notification::fake();
+
+    ResendUserInvitationAction::run($invitee, $inviter);
+
+    Notification::assertSentTo($invitee, UserInvitationNotification::class, function (UserInvitationNotification $notification) use ($invitee): bool {
+        $lines = implode(' ', array_map(strval(...), $notification->toMail($invitee)->introLines));
+
+        expect($lines)->toContain('Your role is Editor.')
+            ->toContain(RolePreset::Editor->canDo()[0]);
+
+        return true;
+    });
+})->with(['roles apply everywhere' => [false], 'roles apply per site' => [true]])->with(['all sites' => [false], 'one site' => [true]]);
+
+it('names no single role when the person has a different one on each site', function (): void {
+    $inviter = globalInviter();
+    $invitee = invite($inviter, [(int) $this->first->getKey()]);
+    GrantUserSiteAccessAction::run($inviter, $invitee, [['site_id' => $this->second->getKey(), 'role_ids' => [(int) InviteUserAction::roleFor(RolePreset::Author)->getKey()]]]);
+    Notification::fake();
+
+    ResendUserInvitationAction::run($invitee, $inviter);
+
+    Notification::assertSentTo($invitee, UserInvitationNotification::class, fn (UserInvitationNotification $notification): bool => ! str_contains(implode(' ', array_map(strval(...), $notification->toMail($invitee)->introLines)), 'Your role is'));
+});
+
+it('sends an invitation to all sites without reading everyone who works on them', function (): void {
+    $inviter = globalInviter();
+    $count = function (string $email) use ($inviter): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        InviteUserAction::run(new UserInvitationData('New Colleague', $email, RolePreset::Editor, []), $inviter);
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+    $count('warm-up@example.test');
+    $quiet = $count('quiet@example.test');
+
+    $role = InviteUserAction::roleFor(RolePreset::Editor);
+    for ($people = 0; $people < 10; $people++) {
+        $member = plainAccount();
+        foreach ([$this->first, $this->second] as $site) {
+            DB::table('model_has_roles')->insert(['role_id' => $role->getKey(), 'model_type' => $member->getMorphClass(), 'model_id' => $member->getKey(), 'team_id' => $site->getKey()]);
+        }
+    }
+
+    expect($count('busy@example.test'))->toBe($quiet);
 });
 
 it('keeps the role on the account when there is no site to give it on', function (): void {

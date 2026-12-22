@@ -9,9 +9,10 @@ use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Notifications\UserInvitationNotification;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
-use Capell\Core\Contracts\Permissions\UserAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -50,13 +51,7 @@ final class ResendUserInvitationAction
             return false;
         }
 
-        foreach ($user->roles()->get() as $role) {
-            if ($role instanceof Role && ! resolve(RoleGrantGuard::class)->canGrant($actor, $role)) {
-                return false;
-            }
-        }
-
-        return true;
+        return self::heldRoles($user)->every(static fn (Role $role): bool => resolve(RoleGrantGuard::class)->canGrant($actor, $role));
     }
 
     public function handle(Authenticatable $user, Authenticatable $actor): void
@@ -74,16 +69,29 @@ final class ResendUserInvitationAction
         ));
     }
 
+    /**
+     * Every role the person holds, on the account and on any site, whichever site is selected.
+     *
+     * @return Collection<int, Role>
+     */
+    private static function heldRoles(Authenticatable $user): Collection
+    {
+        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
+
+        return Role::query()->whereIn('id', DB::table($pivot)
+            ->whereIn('model_type', array_values(array_unique([$user::class, $user->getMorphClass()])))
+            ->where('model_id', $user->getKey())
+            ->select('role_id'))->get();
+    }
+
+    /** The one default role they hold, wherever they hold it; none when it differs from site to site. */
     private function presetFor(Authenticatable $user): ?RolePreset
     {
-        foreach (resolve(UserAccess::class)->roleNames($user) as $roleName) {
-            $preset = RolePreset::forRoleName($roleName);
+        $presets = self::heldRoles($user)
+            ->map(static fn (Role $role): ?RolePreset => RolePreset::forRoleName($role->name))
+            ->filter()
+            ->unique(static fn (RolePreset $preset): string => $preset->value);
 
-            if ($preset instanceof RolePreset) {
-                return $preset;
-            }
-        }
-
-        return null;
+        return $presets->count() === 1 ? $presets->first() : null;
     }
 }
