@@ -25,7 +25,7 @@ use Lorisleiva\Actions\Concerns\AsObject;
 /**
  * Writes a page's property values.
  *
- * Values are single-copy (see the CAP-0460 Task 0 note: Core's page content
+ * Values are single-copy (Core's page content
  * has no draft/published duality, so property values don't either) and take
  * effect immediately, exactly like editing a page's title or content. The
  * write rides the SAME revision-recording bridge every other page save

@@ -520,7 +520,7 @@ tracked uses`, not `Unused`.
 - [x] **Step 4: Reconcile documentation and ledger**
 
     Mark completed plan checkboxes, update the design status to implemented, and
-    add exact commits/test output/review result to CAP-0080. Preserve the primary
+    add exact commits/test output/review result to the ledger entry. Preserve the primary
     ledger checkout's unrelated changes by using a dedicated ledger branch or
     worktree; do not push, open a PR, merge, release, deploy, seed, or migrate.
 
@@ -531,6 +531,6 @@ tracked uses`, not `Unused`.
     git commit -m "docs(admin): record state UX follow-up verification"
     ```
 
-    Commit the ledger only on its dedicated branch with a CAP-0080-specific
+    Commit the ledger only on its dedicated branch with a task-specific
     message. Keep Core/Admin and Layout Builder commits focused; do not combine
     companion changes with the existing unrelated release-catalogue history.

@@ -16,15 +16,15 @@ it('rolls back to the first complete authoring revision without wiping its uncha
     $site = Site::factory()->createOne();
     $language = Language::factory()->createOne();
     $page = Page::factory()->site($site)->createOne([
-        'name' => 'CAP-0266 Golden Path v1',
+        'name' => 'Golden Path v1',
         'visible_from' => null,
     ]);
     $translation = Translation::factory()
         ->translatable($page)
         ->language($language)
-        ->slug('cap-0266-golden-path-v1')
+        ->slug('golden-path-v1')
         ->createOne([
-            'title' => 'CAP-0266 Golden Path v1',
+            'title' => 'Golden Path v1',
             'content' => '<p>original body</p>',
         ]);
 
@@ -32,7 +32,7 @@ it('rolls back to the first complete authoring revision without wiping its uncha
     $page->save();
     PageAggregate::retrieve($page->uuid)->publishNow()->persist();
 
-    $translation->forceFill(['title' => 'CAP-0266 Golden Path v2'])->save();
+    $translation->forceFill(['title' => 'Golden Path v2'])->save();
     $page->load(['translations', 'pageUrls']);
     $page->save();
 
@@ -41,14 +41,14 @@ it('rolls back to the first complete authoring revision without wiping its uncha
         ->orderBy('version')
         ->firstOrFail()
         ->version;
-    $canonicalUrl = '/cap-0266-golden-path-v1';
+    $canonicalUrl = '/golden-path-v1';
     $publishedResolution = ResolvePublicPageByUrlAction::run($site, $language, $canonicalUrl);
 
     expect($targetVersion)->toBe(1)
         ->and(resolve(RollbackService::class)->currentVersion($page->uuid))->toBeGreaterThan($targetVersion)
         ->and($page->pageUrls()->where('url', $canonicalUrl)->exists())->toBeTrue()
         ->and($publishedResolution->found())->toBeTrue()
-        ->and($publishedResolution->fields->title)->toBe('CAP-0266 Golden Path v2');
+        ->and($publishedResolution->fields->title)->toBe('Golden Path v2');
 
     ApplyRollbackAction::run($page->fresh(), $targetVersion);
 
@@ -58,5 +58,5 @@ it('rolls back to the first complete authoring revision without wiping its uncha
         ->and($restoredResolution->found())->toBeTrue()
         ->and($restoredResolution->page?->getKey())->toBe($page->getKey())
         ->and($restoredResolution->fields->url)->toBe($canonicalUrl)
-        ->and($restoredResolution->fields->title)->toBe('CAP-0266 Golden Path v1');
+        ->and($restoredResolution->fields->title)->toBe('Golden Path v1');
 });

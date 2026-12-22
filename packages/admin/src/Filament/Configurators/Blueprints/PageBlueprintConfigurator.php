@@ -73,7 +73,7 @@ class PageBlueprintConfigurator extends DefaultBlueprintConfigurator
     }
 
     /**
-     * CAP-0460: attach Property Sets to this Page blueprint, with a raw
+     * Attach Property Sets to this Page blueprint, with a raw
      * per-property override editor. Overrides are clamped against each
      * property's `locked` floor by {@see ResolveEffectiveDefinitionsAction}
      * at read time — this form intentionally does not duplicate that

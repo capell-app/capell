@@ -176,10 +176,10 @@ it('creates a new user from NewUserData when no userId given', function (): void
 });
 
 it('creates additional install users with their configured roles', function (): void {
-    // permission.teams is false in production today (CAP-0532's cutover
+    // permission.teams is false in production today (the cutover
     // hasn't happened yet); enabling it here proves this action's site-scoped
     // assignRoleForSite() call actually scopes correctly once it does, the
-    // same way PagePolicyTest already does for its own CAP-0532 proof.
+    // same way PagePolicyTest does.
     // Restored in finally so the rest of this suite is unaffected.
     $originalUserModel = config('auth.providers.users.model');
     config([

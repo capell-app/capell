@@ -28,7 +28,8 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * Visibility gate: returns an empty bag entirely for a page that is not
  * currently in a published visibility window ({@see HasPublishDates}) —
  * property values are single-copy, so "published" is checked against the
- * page itself, not a stored per-value state (see the CAP-0460 Task 0 note).
+ * page itself, not a stored per-value state (Core's page content has no
+ * draft/published copies either).
  *
  * Collision rules (locked in the spec): a page-level value always wins over
  * any term-carried value for the same property. Among terms, the term whose
