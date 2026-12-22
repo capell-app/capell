@@ -268,18 +268,7 @@ it('registers contributed clustered resources with their cluster so it shows in 
 
     Filament::setCurrentPanel($panel);
 
-    // Core silences the shared page flag for every contributed page that does not redeclare it, and that
-    // state outlives a test. Poison it here so the result never depends on which test ran first: a
-    // cluster keeps its own navigation by redeclaring the flag, as package clusters do.
-    $shared = new ReflectionProperty(FilamentPage::class, 'shouldRegisterNavigation');
-    $previous = $shared->getValue();
-    $shared->setValue(null, false);
-
-    try {
-        expect(FixtureCluster::shouldRegisterNavigation())->toBeTrue();
-    } finally {
-        $shared->setValue(null, $previous);
-    }
+    expect(FixtureCluster::shouldRegisterNavigation())->toBeTrue();
 });
 
 it('drops a resource from its cluster when it stops registering with the panel', function (): void {
@@ -296,17 +285,10 @@ it('drops a resource from its cluster when it stops registering with the panel',
     expect($panel->getClusteredComponents(FixtureCluster::class))->toBe([]);
 });
 
-it('does not silence the shared navigation flag when an extension page is a cluster', function (): void {
-    $flag = new ReflectionProperty(FilamentPage::class, 'shouldRegisterNavigation');
-    $original = $flag->getValue();
+it('leaves the shared navigation flag on when a cluster or a plain page is registered', function (): void {
+    CapellAdmin::registerExtensionPage('vendor/cluster-fixture', FixtureCluster::class);
+    // This page inherits the flag, so a write to it would reach every other page that does.
+    CapellAdmin::registerExtensionPage('vendor/cluster-fixture', TestLatePage::class);
 
-    try {
-        $flag->setValue(null, true);
-
-        CapellAdmin::registerExtensionPage('vendor/cluster-fixture', FixtureCluster::class);
-
-        expect($flag->getValue())->toBeTrue();
-    } finally {
-        $flag->setValue(null, $original);
-    }
+    expect(new ReflectionProperty(FilamentPage::class, 'shouldRegisterNavigation')->getValue())->toBeTrue();
 });

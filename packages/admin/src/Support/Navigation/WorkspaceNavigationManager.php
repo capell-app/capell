@@ -53,6 +53,26 @@ final class WorkspaceNavigationManager extends NavigationManager
         return resolve(AdminNavigationOrganiser::class)->organise($groups);
     }
 
+    #[Override]
+    public function mountNavigation(): void
+    {
+        $panel = $this->panel;
+
+        if (! $panel->hasPlugin(CapellAdminPlugin::ID)) {
+            parent::mountNavigation();
+
+            return;
+        }
+
+        $this->panel = resolve(ExtensionPageMenu::class)->panelForMenu($panel);
+
+        try {
+            parent::mountNavigation();
+        } finally {
+            $this->panel = $panel;
+        }
+    }
+
     /** @param array<string, true> $keys */
     private function collectKeys(NavigationItem $item, array &$keys): void
     {

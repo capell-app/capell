@@ -12,7 +12,6 @@ use Capell\Admin\Concerns\HasPaletteCommands;
 use Capell\Admin\Concerns\HasWelcomeTours;
 use Capell\Admin\Concerns\HasWidgets;
 use Capell\Admin\Contracts\Bridges\AdminBridge;
-use Capell\Admin\Contracts\Diagnostics\SiteHealthSubpage;
 use Capell\Admin\Data\AdminSurfaceContributionData;
 use Capell\Admin\Data\AdminWorkspaceItemData;
 use Capell\Admin\Data\Bridges\AdminBridgeContextData;
@@ -28,9 +27,7 @@ use Capell\Admin\Enums\DashboardRegionEnum;
 use Capell\Admin\Enums\DashboardWidgetSectionEnum;
 use Capell\Admin\Enums\FilamentWidgetEnum;
 use Capell\Admin\Enums\ReportHomeEnum;
-use Capell\Admin\Filament\Pages\AbstractExtensionPage;
 use Capell\Admin\Filament\Pages\CapellDashboard;
-use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\Reports\AbstractReportPage;
 use Capell\Admin\Providers\AdminServiceProvider;
 use Capell\Admin\Settings\AdminSettings;
@@ -55,16 +52,13 @@ use Capell\Core\Support\Packages\TrustedCorePackages;
 use Closure;
 use Exception;
 use Filament\Actions\Action;
-use Filament\Clusters\Cluster;
 use Filament\Pages\Page;
 use Filament\Resources\Resource as FilamentResource;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\Widget;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
-use ReflectionProperty;
 use RuntimeException;
-use Throwable;
 
 class CapellAdminManager
 {
@@ -78,16 +72,6 @@ class CapellAdminManager
 
     /** @var array<string, true> */
     private array $bootedAdminBridges = [];
-
-    /**
-     * Extension page classes whose native navigation has already been
-     * suppressed. A page registered by more than one package (or re-registered
-     * on an Octane worker that reuses this manager across requests) must not
-     * pay the reflection cost twice for the same class.
-     *
-     * @var array<class-string<Page>, true>
-     */
-    private array $suppressedExtensionPageNavigation = [];
 
     /** @var class-string<Page> */
     private string $dashboardPage = CapellDashboard::class;
@@ -407,7 +391,6 @@ class CapellAdminManager
     public function registerExtensionPage(string $packageName, string $page): void
     {
         $this->adminSurfaceRegistry->register(AdminSurfaceContributionData::page($page));
-        $this->suppressExtensionPageNativeNavigation($page);
 
         resolve(ExtensionPageRegistry::class)->register($packageName, $page);
         $this->adminReceipt(
@@ -674,49 +657,5 @@ class CapellAdminManager
         if (app()->bound(AdminRuntimeActivator::class)) {
             resolve(AdminRuntimeActivator::class)->prepare();
         }
-    }
-
-    /**
-     * @param  class-string<Page>  $page
-     */
-    private function suppressExtensionPageNativeNavigation(string $page): void
-    {
-        // A cluster is the parent of its resources' navigation. Silencing it, when it does not
-        // redeclare the flag, would also silence the shared flag of every other page. An
-        // AbstractExtensionPage already hides itself through shouldRegisterNavigation() and
-        // inherits Filament's flag, so writing it would take Reports and every other page that
-        // shares the flag out of the sidebar.
-        if ($page === ExtensionsPage::class
-            || is_subclass_of($page, AbstractExtensionPage::class)
-            || is_subclass_of($page, Cluster::class)
-            || is_subclass_of($page, SiteHealthSubpage::class)
-            || isset($this->suppressedExtensionPageNavigation[$page])) {
-            return;
-        }
-
-        // A page inside a cluster is never in the sidebar: its navigation entry is a tab in the
-        // cluster's sub-navigation, and the cluster opens its first tab. Silencing it removes the
-        // tab, so a cluster whose other tabs the person cannot open shows a blank page. Writing
-        // the flag of a clustered page that inherits it would also silence every page sharing it.
-        if (is_subclass_of($page, Page::class) && filled($page::getCluster())) {
-            return;
-        }
-
-        // A direct ReflectionProperty avoids constructing a ReflectionClass and
-        // walking hasProperty()/getProperty()/isStatic() just to reach the one
-        // property we need. The static property is protected, so a plain
-        // "$page::$shouldRegisterNavigation = false" from outside the class is
-        // not legal PHP; reflection remains required to bypass that visibility.
-        // Both "property does not exist" and "property is not static" fail as
-        // exceptions here (ReflectionException / TypeError respectively), which
-        // the catch below turns into the same silent no-op the previous
-        // hasProperty()/isStatic() guards produced.
-        try {
-            new ReflectionProperty($page, 'shouldRegisterNavigation')->setValue(null, false);
-        } catch (Throwable) {
-            return;
-        }
-
-        $this->suppressedExtensionPageNavigation[$page] = true;
     }
 }

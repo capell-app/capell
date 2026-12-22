@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Extensions;
 
+use Capell\Admin\Support\Navigation\ExtensionPageMenu;
 use Capell\Core\Facades\CapellCore;
 use Composer\InstalledVersions;
 use Filament\Facades\Filament;
@@ -164,7 +165,7 @@ final class ResolveExtensionAdminLinksAction
         }
 
         try {
-            if (! $page::shouldRegisterNavigation() || ! $page::canAccess()) {
+            if (resolve(ExtensionPageMenu::class)->hides($page) || ! $page::shouldRegisterNavigation() || ! $page::canAccess()) {
                 return null;
             }
 
