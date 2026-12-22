@@ -285,6 +285,7 @@ use Capell\Admin\Support\Routing\AdminFrontendRouteReservationContributor;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Security\ScopedPeekPreviewTokens;
 use Capell\Admin\Support\Security\ShieldPanelUserDefault;
+use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Admin\Support\Subscribers\ActAsOwnerEventSubscriber;
 use Capell\Admin\Support\Subscribers\AdminConfiguratorsSubscriber;
 use Capell\Admin\Support\Themes\ThemeLibraryRuntime;
@@ -1729,6 +1730,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $roleModel = resolve(PermissionRegistrar::class)->getRoleClass();
         Event::listen('eloquent.updating: ' . $roleModel, SuperAdminProtection::guardRoleUpdating(...));
+        Event::listen('eloquent.deleting: ' . $roleModel, RolePermissionCeiling::guardRoleDeleting(...));
 
         Event::listen(QueryExecuted::class, AccountQuestionMemo::forgetAfterWrite(...));
         Event::listen([TransactionCommitted::class, TransactionRolledBack::class], AccountQuestionMemo::forget(...));

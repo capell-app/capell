@@ -10,9 +10,9 @@ use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Data\SitePermissions\UserSiteRoleAssignmentData;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\RoleGrantGuard;
+use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Models\Site;
-use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -91,7 +91,7 @@ final class SyncSitePermissionsAction
             ->when($lock, fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
 
         $this->assertAssignmentsExcludeReservedRoles($input, $site);
-        $this->assertActorMayChangeMembers($freshActor, $users, $input, $rows);
+        $this->assertActorMayChangeMembers($freshActor, $site, $users, $roles, $input, $rows);
 
         $desired = [];
         foreach ($input->assignments as $assignment) {
@@ -170,16 +170,21 @@ final class SyncSitePermissionsAction
      */
     private function refuseRolesBeyondTheActor(User $actor, Site $site, array $roleIds): void
     {
-        $guard = resolve(RoleGrantGuard::class);
-        $roles = Role::query()->whereKey($roleIds)->get();
-
-        $allowed = PermissionTeamContext::run(
-            $site->getKey(),
-            static fn (): bool => $roles->every(static fn (Role $role): bool => $guard->canGrant($actor, $role)),
-            $actor,
+        throw_if(
+            $this->rolesBeyondTheActor($actor, $site, Role::query()->whereKey($roleIds)->get())->isNotEmpty(),
+            AuthorizationException::class,
         );
+    }
 
-        throw_unless($allowed, AuthorizationException::class);
+    /**
+     * @param  Collection<int, Role>  $roles
+     * @return Collection<int, Role>
+     */
+    private function rolesBeyondTheActor(User $actor, Site $site, Collection $roles): Collection
+    {
+        $grantable = resolve(RoleGrantGuard::class)->grantableOnSite($actor, $site, $roles)->pluck('id')->all();
+
+        return $roles->reject(static fn (Role $role): bool => in_array($role->getKey(), $grantable, true));
     }
 
     /** @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments. */
@@ -223,12 +228,14 @@ final class SyncSitePermissionsAction
      * A site manager may only attach, or change the roles of, accounts they can
      * already see in the Users resource, and never an account holding an
      * installation-wide role. Otherwise attaching a stranger would create the
-     * site overlap that lets a site administrator edit that account.
+     * site overlap that lets a site administrator edit that account. The roles
+     * they add or remove carry only permissions they hold on this site themselves.
      *
      * @param  Collection<int, User>  $users
+     * @param  Collection<int, Role>  $roles
      * @param  list<array{model_id: int, role_id: int, model_type: string}>  $rows
      */
-    private function assertActorMayChangeMembers(User $actor, Collection $users, SyncSitePermissionsData $input, array $rows): void
+    private function assertActorMayChangeMembers(User $actor, Site $site, Collection $users, Collection $roles, SyncSitePermissionsData $input, array $rows): void
     {
         if (SiteAccess::forActor($actor)->isGlobal()) {
             return;
@@ -245,6 +252,7 @@ final class SyncSitePermissionsAction
         }
 
         $changed = [];
+        $changedRoleIds = [];
         foreach (array_keys($desired + $existing) as $userId) {
             $before = $existing[$userId] ?? [];
             $after = $desired[$userId] ?? [];
@@ -253,6 +261,11 @@ final class SyncSitePermissionsAction
 
             if ($before !== $after) {
                 $changed[$userId] = $after !== [];
+
+                // Roles left on an account that no longer exists give nobody anything.
+                if ($users->has($userId)) {
+                    $changedRoleIds = [...$changedRoleIds, ...array_diff($after, $before), ...array_diff($before, $after)];
+                }
             }
         }
 
@@ -278,6 +291,16 @@ final class SyncSitePermissionsAction
                     'assignments' => __('capell-admin::site_permissions.user_not_available'),
                 ]);
             }
+        }
+
+        $beyond = $this->rolesBeyondTheActor($actor, $site, $roles->whereIn('id', $changedRoleIds));
+
+        if ($beyond->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'assignments' => __('capell-admin::site_permissions.role_beyond_yours', [
+                    'roles' => $beyond->map(static fn (Role $role): string => RoleLabel::label($role->name))->unique()->implode(', '),
+                ]),
+            ]);
         }
     }
 

@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Sites\SyncSitePermissionsAction;
 use Capell\Admin\Data\SitePermissions\SitePermissionsReviewData;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Support\Users\RoleLabel;
+use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Core\Models\Site;
 use Closure;
@@ -17,6 +18,7 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\View;
@@ -35,6 +37,12 @@ use Spatie\Permission\Models\Role;
 
 final class ManageSitePermissionsAction extends Action
 {
+    /** @var array<int, array<int, string>> */
+    private array $roleOptions = [];
+
+    /** @var array<int, array<int, list<int>>> */
+    private array $lockedRoles = [];
+
     #[Override]
     protected function setUp(): void
     {
@@ -47,7 +55,7 @@ final class ManageSitePermissionsAction extends Action
             ->visible(fn (?Model $record): bool => $record instanceof Site
                 && auth()->user()?->can('managePermissions', $record) === true)
             ->fillForm(fn (Site $record): array => [
-                'assignments' => $this->assignmentsFor($record),
+                'assignments' => $this->editableAssignments($record),
                 'baseline' => resolve(SyncSitePermissionsAction::class)->baseline($record),
             ])
             ->steps([
@@ -70,7 +78,11 @@ final class ManageSitePermissionsAction extends Action
                                     ->label(__('capell-admin::form.site_permissions_roles'))
                                     ->options(fn (Site $record): array => $this->roleOptions($record))
                                     ->multiple()
-                                    ->required(),
+                                    ->required(fn (Site $record, Get $get): bool => $this->lockedRolesNotice($record, $get('user_id')) === null),
+                                Text::make(fn (Site $record, Get $get): ?string => $this->lockedRolesNotice($record, $get('user_id')))
+                                    ->color('gray')
+                                    ->columnSpanFull()
+                                    ->visible(fn (Site $record, Get $get): bool => $this->lockedRolesNotice($record, $get('user_id')) !== null),
                             ]),
                     ])
                     ->afterValidation(function (Site $record, Get $get, Set $set): void {
@@ -79,7 +91,7 @@ final class ManageSitePermissionsAction extends Action
                         $review = $this->withFormErrors(fn (): SitePermissionsReviewData => resolve(SyncSitePermissionsAction::class)->review(
                             $actor,
                             $record,
-                            SyncSitePermissionsData::fromArray(['assignments' => $get('assignments')]),
+                            $this->input($record, (array) $get('assignments')),
                             baseline: (string) $get('baseline'),
                         ));
                         $set('review_token', $review->confirmationToken());
@@ -110,7 +122,7 @@ final class ManageSitePermissionsAction extends Action
                 $this->withFormErrors(fn () => SyncSitePermissionsAction::run(
                     actor: $actor,
                     site: $record,
-                    input: SyncSitePermissionsData::fromArray($data),
+                    input: $this->input($record, (array) ($data['assignments'] ?? [])),
                     confirmationToken: is_string($data['review_token'] ?? null) ? $data['review_token'] : null,
                 ));
             });
@@ -223,26 +235,76 @@ final class ManageSitePermissionsAction extends Action
             ->all();
     }
 
-    /**
-     * @return array<int, string>
-     */
+    /** @return array<int, string> */
     private function roleOptions(Site $site): array
     {
-        return Role::query()
-            ->where('name', '!=', $this->superAdminRoleName())
-            ->where('guard_name', 'web')
-            ->where(fn ($query) => $query->whereNull($this->teamColumn())->orWhere($this->teamColumn(), $site->getKey()))
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->mapWithKeys(fn (string $name, mixed $roleId): array => [
-                (int) $roleId => RoleLabel::option($name),
-            ])
-            ->all();
+        return $this->roleOptions[(int) $site->getKey()] ??= SiteAccessFields::roleOptions($site->getKey());
     }
 
-    private function superAdminRoleName(): string
+    /**
+     * The roles each person holds here that allow more than the signed-in person's own. The form
+     * shows them but cannot change them, and a save keeps them.
+     *
+     * @return array<int, list<int>> user id => role ids
+     */
+    private function lockedRoles(Site $site): array
     {
-        return (string) config('filament-shield.super_admin.name', 'super_admin');
+        if (isset($this->lockedRoles[(int) $site->getKey()])) {
+            return $this->lockedRoles[(int) $site->getKey()];
+        }
+
+        $locked = [];
+
+        foreach ($this->assignmentsFor($site) as $assignment) {
+            $roleIds = array_values(array_diff($assignment['role_ids'], array_keys($this->roleOptions($site))));
+
+            if ($roleIds !== []) {
+                $locked[$assignment['user_id']] = $roleIds;
+            }
+        }
+
+        return $this->lockedRoles[(int) $site->getKey()] = $locked;
+    }
+
+    /** @return list<array{user_id: int, role_ids: list<int>}> */
+    private function editableAssignments(Site $site): array
+    {
+        $locked = $this->lockedRoles($site);
+
+        return array_values(array_map(static fn (array $assignment): array => [
+            'user_id' => $assignment['user_id'],
+            'role_ids' => array_values(array_diff($assignment['role_ids'], $locked[$assignment['user_id']] ?? [])),
+        ], $this->assignmentsFor($site)));
+    }
+
+    /** @param  array<array-key, mixed>  $assignments */
+    private function input(Site $site, array $assignments): SyncSitePermissionsData
+    {
+        $locked = $this->lockedRoles($site);
+
+        return SyncSitePermissionsData::fromArray(['assignments' => array_map(static function (mixed $assignment) use ($locked): mixed {
+            if (! is_array($assignment)) {
+                return $assignment;
+            }
+
+            $assignment['role_ids'] = [
+                ...(is_array($assignment['role_ids'] ?? null) ? $assignment['role_ids'] : []),
+                ...($locked[(int) ($assignment['user_id'] ?? 0)] ?? []),
+            ];
+
+            return $assignment;
+        }, $assignments)]);
+    }
+
+    private function lockedRolesNotice(Site $site, mixed $userId): ?string
+    {
+        $roleIds = is_numeric($userId) ? $this->lockedRoles($site)[(int) $userId] ?? [] : [];
+
+        return $roleIds === [] ? null : (string) __('capell-admin::site_permissions.locked_roles', [
+            'roles' => Role::query()->whereKey($roleIds)->orderBy('name')->pluck('name')
+                ->map(static fn (string $name): string => RoleLabel::label($name))
+                ->implode(', '),
+        ]);
     }
 
     private function modelHasRolesTable(): string

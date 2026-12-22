@@ -323,6 +323,12 @@ php artisan capell:upgrade --force --no-clear-cache
 
 The dashboard Capell info widget also links to the Upgrades page so the upgrade path is visible immediately after signing in.
 
+## Package permissions for Authors and Editors
+
+A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account.
+
+The upgrade does not change a role your site made itself. Someone whose own role is a site-made administrator role cannot change an Editor's account until a super admin adds the new permission to that role. See [who can change whom](../admin/users-and-roles.md#who-can-change-whom).
+
 ## Durable Operation Tracking
 
 Upgrade state is split between two responsibilities:
