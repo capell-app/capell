@@ -119,6 +119,12 @@ final class ScaffoldThemePackageAction
             'scripts' => [
                 'test' => 'pest',
             ],
+            // Composer refuses to install Pest until its plugin is allowed.
+            'config' => [
+                'allow-plugins' => [
+                    'pestphp/pest-plugin' => true,
+                ],
+            ],
             'extra' => [
                 'laravel' => [
                     'providers' => [

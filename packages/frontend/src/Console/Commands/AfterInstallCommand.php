@@ -85,6 +85,11 @@ final class AfterInstallCommand extends Command
         $this->line('- Package manager: ' . $plan->manager->value);
         $this->line('- Runtime dependencies: ' . ($plan->runtimeCommand === [] ? 'none' : implode(' ', $plan->runtimeCommand)));
         $this->line('- Development dependencies: ' . ($plan->developmentCommand === [] ? 'none' : implode(' ', $plan->developmentCommand)));
+
+        foreach ($plan->exactCommands as $exactCommand) {
+            $this->line('- Exact versions: ' . implode(' ', $exactCommand));
+        }
+
         $this->line('- Generated Vite inputs: ' . implode(', ', $viteInputs));
         $this->line('- Published assets: package-owned public/vendor files remain outside Vite');
         $this->line('- Build command: ' . implode(' ', $buildCommand));

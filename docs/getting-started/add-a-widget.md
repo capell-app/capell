@@ -2,7 +2,7 @@
 
 Put your own Blade component on a page. This is the fourth getting-started page: [install](install.md), [first page](create-your-first-page.md), [your theme](your-theme.md), **a widget**, [go live](go-live.md).
 
-The record below places the widget in your site's default layout.
+By the end, the widget shows on your home page.
 
 Widgets need the Layout Builder package. Every site type in [`capell:install`](install.md) adds it. If `composer show capell-app/layout-builder` finds nothing, install it first:
 
@@ -37,14 +37,14 @@ It also prints a seeder snippet for the widget record. Edit the component to say
 </div>
 ```
 
-Create the widget record, as the printed snippet does, and place it in the `main` container of the default layout:
+Create the widget record, as the printed snippet does, and place it in the `main` container of the Home layout:
 
 ```bash
 php artisan tinker --execute='
 $blueprint = Capell\Core\Models\Blueprint::firstOrCreate(["key" => "project-note", "type" => Capell\LayoutBuilder\Enums\LayoutTypeEnum::Widget->value], ["name" => "Project Note", "status" => true]);
 $widget = Capell\LayoutBuilder\Models\Widget::firstOrCreate(["key" => "project-note"], ["name" => "Project Note", "blueprint_id" => $blueprint->id, "status" => true]);
 $widget->update(["component" => "widgets.project-note"]);
-$layout = Capell\Core\Models\Layout::query()->default()->firstOrFail();
+$layout = Capell\Core\Models\Layout::query()->where("key", "home")->firstOrFail();
 $containers = $layout->containers ?? [];
 $placed = collect($containers["main"]["widgets"] ?? [])->contains(fn ($item) => ($item["widget_key"] ?? null) === "project-note");
 if (! $placed) {
@@ -55,12 +55,17 @@ if (! $placed) {
 php artisan cache:clear
 ```
 
-Reload a page that uses the default layout, such as the one you made in [Create your first page](create-your-first-page.md), and confirm the note appears. The home page uses its own Home layout, so it does not change. The placement is safe to run again, because it adds the widget only when the layout does not already contain it. To use another layout, replace `default()->firstOrFail()` with `where("key", "your-layout")->firstOrFail()`.
+Reload the home page and confirm the note appears. The placement is safe to run again, because it adds the widget only when the layout does not already contain it.
+
+Every page that uses the Home layout shows the widget. For other pages, such as the one you made in [Create your first page](create-your-first-page.md), replace `where("key", "home")->firstOrFail()` with `default()->firstOrFail()` and run it again.
 
 If the note does not appear, check the application log: a widget whose renderable is not registered is left off the page and logged. Otherwise the layout view does not print its containers. In your application-owned layout view, add this inside `<main id="main">`. If the layout comes from an installed theme, register an application-owned view first, as [Display it in your layout](add-a-custom-page-field.md#4-display-it-in-your-layout) explains:
 
 ```blade
-<x-capell-layout-builder::layout.area :layout="$layout" :public-render-data="$publicRenderData" />
+<x-capell-layout-builder::layout.area
+    :layout="$layout"
+    :public-render-data="$publicRenderData"
+/>
 ```
 
 ## Next steps

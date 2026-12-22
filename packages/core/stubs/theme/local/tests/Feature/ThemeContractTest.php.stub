@@ -17,10 +17,7 @@ it('has a valid Capell theme manifest', function (): void {
     $this->addToAssertionCount(1);
 });
 
-it('renders the generated theme page', function (): void {
-    $html = view('{{ slug }}::page', ['content' => '<p>Generated theme content</p>'])->render();
-
-    expect($html)
-        ->toContain('{{ themeKey }}-page')
-        ->toContain('<p>Generated theme content</p>');
+it('renders the footer that replaces the parent theme footer', function (): void {
+    expect(view('{{ slug }}::components.footer.index')->render())
+        ->toContain('{{ themeKey }}-footer');
 });

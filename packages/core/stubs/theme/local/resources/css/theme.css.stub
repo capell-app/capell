@@ -2,12 +2,12 @@
     --{{ themeKey }}-section-gap: clamp(3rem, 6vw, 6rem);
 }
 
-.{{ themeKey }}-page {
+.{{ themeKey }}-footer {
+    display: grid;
+    gap: 1rem;
+    justify-items: center;
+    padding: var(--{{ themeKey }}-section-gap) 1.5rem;
     color: var(--theme-foreground);
     background: var(--theme-surface);
     font-family: var(--theme-body-font);
-}
-
-.{{ themeKey }}-section {
-    padding-block: var(--{{ themeKey }}-section-gap);
 }

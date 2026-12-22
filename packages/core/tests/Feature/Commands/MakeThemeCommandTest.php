@@ -16,6 +16,7 @@ use Capell\Tests\Support\Fakes\FakeProcessFactory;
 use Capell\Tests\Support\OwnedApplicationPaths;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\File;
 use Symfony\Component\Console\Command\Command;
 
 beforeEach(function (): void {
@@ -46,7 +47,7 @@ it('creates a project-local theme package scaffold', function (): void {
 
     $themeDirectory = $packagesDirectory . '/equidynamics-theme';
     $providerPath = $themeDirectory . '/src/EquidynamicsThemeServiceProvider.php';
-    $heroViewPath = $themeDirectory . '/resources/views/sections/hero.blade.php';
+    $footerViewPath = $themeDirectory . '/resources/views/components/footer/index.blade.php';
     $manifest = json_decode((string) file_get_contents($themeDirectory . '/capell.json'), true, flags: JSON_THROW_ON_ERROR);
     $composer = json_decode((string) file_get_contents($themeDirectory . '/composer.json'), true, flags: JSON_THROW_ON_ERROR);
     $lintOutput = [];
@@ -55,8 +56,9 @@ it('creates a project-local theme package scaffold', function (): void {
     exec(sprintf('%s -l %s', escapeshellarg(PHP_BINARY), escapeshellarg($providerPath)), $lintOutput, $lintExitCode);
 
     expect($providerPath)->toBeFile()
-        ->and($themeDirectory . '/resources/views/page.blade.php')->toBeFile()
-        ->and($heroViewPath)->toBeFile()
+        // The only view is one that replaces a view of the parent theme, at the same path.
+        ->and(array_map(static fn (SplFileInfo $view): string => $view->getPathname(), File::allFiles($themeDirectory . '/resources/views')))
+        ->toBe([$footerViewPath])
         ->and($themeDirectory . '/resources/css/theme.css')->toBeFile()
         ->and($themeDirectory . '/resources/dist/preview.svg')->toBeFile()
         ->and($themeDirectory . '/tests/Feature/ThemeContractTest.php')->toBeFile()
@@ -76,15 +78,11 @@ it('creates a project-local theme package scaffold', function (): void {
         ->and($composer['require-dev'])->toHaveKeys(['orchestra/testbench', 'pestphp/pest', 'pestphp/pest-plugin-laravel'])
         ->and($composer['scripts']['test'])->toBe('pest');
 
-    $hero = Blade::render((string) file_get_contents($heroViewPath), [
-        'heading' => 'Launch heading', 'eyebrow' => 'Public eyebrow', 'body' => '<script>private-content</script>',
+    $footer = Blade::render((string) file_get_contents($footerViewPath), [
+        'footerMenuItems' => [(object) ['label' => '<script>Menu label</script>', 'data' => ['url' => 'javascript:alert(1)']]],
     ]);
-    expect($hero)->toContain('Launch heading', '&lt;script&gt;private-content&lt;/script&gt;')
-        ->not->toContain('Public eyebrow')->not->toContain('<script>')->not->toContain('data-capell-edit')->not->toContain('wire:')->not->toContain('signed');
-    $page = Blade::render((string) file_get_contents($themeDirectory . '/resources/views/page.blade.php'), [
-        'content' => 'Hydrated page content',
-    ]);
-    expect($page)->toContain('Hydrated page content')->not->toContain('@frontendAsset');
+    expect($footer)->toContain('equidynamics-footer', '&lt;script&gt;Menu label&lt;/script&gt;')
+        ->not->toContain('<script>')->not->toContain('javascript:')->not->toContain('data-capell-edit')->not->toContain('wire:')->not->toContain('signed');
 
     require $providerPath;
     $providerClass = $manifest['providers']['runtime'][0];
@@ -121,7 +119,7 @@ it('gives a scaffolded theme a test that fails when its layout prints a page id'
     ])->assertExitCode(Command::SUCCESS);
 
     $themeDirectory = $packagesDirectory . '/leaky-theme';
-    $layout = $themeDirectory . '/resources/views/page.blade.php';
+    $layout = $themeDirectory . '/resources/views/components/footer/index.blade.php';
     $original = (string) file_get_contents($layout);
 
     expect((string) file_get_contents($themeDirectory . '/tests/Feature/ThemeContractTest.php'))
@@ -131,7 +129,7 @@ it('gives a scaffolded theme a test that fails when its layout prints a page id'
     file_put_contents($layout, $original . '<span>{{ $page->id }}</span>' . PHP_EOL);
 
     expect(fn (): ExtensionTestHarness => ExtensionTestHarness::forPath($themeDirectory)->assertPublicOutputRules())
-        ->toThrow(AssertionError::class, 'record-details: resources/views/page.blade.php prints a record key: {{ $page->id }}');
+        ->toThrow(AssertionError::class, 'record-details: resources/views/components/footer/index.blade.php prints a record key: {{ $page->id }}');
 
     file_put_contents($layout, $original);
 
@@ -358,7 +356,7 @@ it('sets the new theme up in one command: adds it, installs it, builds its style
 
     artisanCommand('capell:make:theme', ['theme' => 'launch', '--path' => $workbench])
         ->expectsOutputToContain('Launch is installed and is the live theme of the default site.')
-        ->expectsOutputToContain('Edit the templates in ' . $directory . '/resources/views')
+        ->expectsOutputToContain('Edit the footer view and stylesheet in ' . $directory . '/resources')
         ->assertExitCode(Command::SUCCESS);
 
     $commands = array_map(
