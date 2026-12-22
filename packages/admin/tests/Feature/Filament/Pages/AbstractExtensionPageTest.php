@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Support\Navigation\ExtensionPageMenu;
 use Capell\Core\Facades\CapellCore;
 use Capell\Tests\Fixtures\Filament\Pages\ExampleExtensionPage;
 use Capell\Tests\Fixtures\Filament\Pages\PlainRegisteredExtensionPage;
@@ -73,8 +74,16 @@ it('omits the documentation header action when the package has no documentation 
 it('leaves the shared navigation flag alone when registering an extension page', function (): void {
     CapellAdmin::registerExtensionPage('vendor/inheriting-extension', ExampleExtensionPage::class);
 
-    // ExampleExtensionPage inherits Filament's flag and hides itself through shouldRegisterNavigation(), so writing
-    // the flag would silence every other page that inherits it for the rest of the process.
+    // ExampleExtensionPage inherits Filament's flag and hides itself through shouldRegisterNavigation().
     expect(ExampleExtensionPage::shouldRegisterNavigation())->toBeFalse()
+        ->and(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeTrue();
+});
+
+it('hides a plain extension page without touching the menu flag it shares', function (): void {
+    expect(resolve(ExtensionPageMenu::class)->hides(PlainRegisteredExtensionPage::class))->toBeFalse();
+
+    CapellAdmin::registerExtensionPage('vendor/plain-extension', PlainRegisteredExtensionPage::class);
+
+    expect(resolve(ExtensionPageMenu::class)->hides(PlainRegisteredExtensionPage::class))->toBeTrue()
         ->and(PlainRegisteredExtensionPage::shouldRegisterNavigation())->toBeTrue();
 });
