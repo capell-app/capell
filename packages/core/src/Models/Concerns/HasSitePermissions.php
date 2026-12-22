@@ -101,9 +101,20 @@ trait HasSitePermissions
      * Returns true when the user has the given permission in the context of
      * the active site (team). The SetSitePermissionScope middleware must have
      * already called setPermissionsTeamId() for this to work correctly.
+     *
+     * Without site teams a permission check cannot tell sites apart, so someone
+     * given roles on certain sites is held to those sites here.
      */
     public function hasPermissionForSite(Site $site, string $permission): bool
     {
+        if (! resolve(PermissionRegistrar::class)->teams && ! $this->isGlobalAdmin()) {
+            $siteIds = $this->getAllAssignedSiteIds();
+
+            if ($siteIds->isNotEmpty() && ! $siteIds->contains((int) $site->getKey())) {
+                return false;
+            }
+        }
+
         return PermissionTeamContext::run(
             $site->getKey(),
             fn (): bool => $this->checkPermissionTo($permission),
