@@ -17,7 +17,7 @@ return [
     'own_role_removed' => 'One of your own roles will be removed.',
     'account_wide_notice' => 'The :roles role does not open any site by itself, and stops applying on a site where this person has a site role. Choose every role they need on each site.',
     'account_wide_review' => ':user also holds :roles without a site. That role will not apply on this site, so add any role they still need here.',
-    'account_roles_help' => 'A role decides what this person can do, not which sites they can open. Only a super admin can open every site. Give anyone else site access as well.',
+    'account_roles_help' => 'Only a super admin can open every site. Give anyone else site access as well as a role.',
     'add_site' => 'Add a site',
     'site_roles_help' => 'These roles apply on this site only.',
     'create_section_description' => 'Choose the sites this person can work on and what they can do there. Change this later from Sites, under Manage site permissions.',
