@@ -19,6 +19,15 @@ use Illuminate\Support\Facades\Schema;
  */
 final class SuperAdminProtection
 {
+    /** Whether this is the signed-in person's own account: nobody changes what they can do themselves. */
+    public static function isOwnAccount(?Authenticatable $actor, Model $user): bool
+    {
+        return $actor instanceof Model
+            && $user->exists
+            && $user->getTable() === $actor->getTable()
+            && (string) $user->getKey() === (string) $actor->getKey();
+    }
+
     /**
      * Why deleting these accounts is refused, or null when it may go ahead.
      *
@@ -59,13 +68,8 @@ final class SuperAdminProtection
     {
         $superAdminRoleId = UserListState::globalRoleId(UserListState::superAdminRoleName());
 
+        // superAdminKeys() reads the account-wide role alone, whatever site is selected.
         if ($superAdminRoleId === null || in_array((string) $superAdminRoleId, array_map(strval(...), $roleIds), true)) {
-            return null;
-        }
-
-        // With site roles on, the roles relation holds only the selected site's roles,
-        // so a sync from there never touches the account-wide super admin role.
-        if (! method_exists($user, 'roles') || ! $user->roles()->whereKey($superAdminRoleId)->exists()) {
             return null;
         }
 

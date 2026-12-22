@@ -64,6 +64,31 @@ final class SyncSitePermissionsAction
         }, onlyUserId: $userId);
     }
 
+    /**
+     * Gives one person exactly these roles on a site they already work on, or takes them off it
+     * when there are none, and leaves everyone else's access as it is. The person asking has
+     * confirmed what is taken away; the same checks still apply to the actor, the person and the roles.
+     *
+     * @param  list<int>  $roleIds
+     */
+    public function replace(User $actor, Site $site, User $user, array $roleIds): void
+    {
+        $this->refuseRolesBeyondTheActor($actor, $site, $roleIds);
+
+        $userId = (int) $user->getKey();
+
+        $this->synchronise($actor, $site, function () use ($site, $userId, $roleIds): SyncSitePermissionsData {
+            // Someone else may have taken this person off the site since the page was opened: never put them back.
+            if ($this->currentRows($site, lock: true, onlyUserId: $userId) === []) {
+                $this->stale();
+            }
+
+            return SyncSitePermissionsData::fromArray([
+                'assignments' => $roleIds === [] ? [] : [['user_id' => $userId, 'role_ids' => $roleIds]],
+            ]);
+        }, onlyUserId: $userId, revocationsConfirmed: true);
+    }
+
     /** @param  int|null  $onlyUserId  Compare this one person's roles and leave everyone else's out of the review. */
     public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false, ?int $onlyUserId = null): SitePermissionsReviewData
     {
@@ -188,9 +213,9 @@ final class SyncSitePermissionsAction
     }
 
     /** @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments. */
-    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null, ?int $onlyUserId = null): void
+    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null, ?int $onlyUserId = null, bool $revocationsConfirmed = false): void
     {
-        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken, $onlyUserId): bool {
+        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken, $onlyUserId, $revocationsConfirmed): bool {
             // Serialise this workflow even when the site currently has no assignments.
             $site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
             $input = $resolveInput();
@@ -209,7 +234,7 @@ final class SyncSitePermissionsAction
                 if (! hash_equals($review->fingerprint, $confirmed->fingerprint)) {
                     $this->stale();
                 }
-            } elseif ($review->revocations !== []) {
+            } elseif ($review->revocations !== [] && ! $revocationsConfirmed) {
                 throw ValidationException::withMessages([
                     'assignments' => __('capell-admin::site_permissions.review_required'),
                 ]);

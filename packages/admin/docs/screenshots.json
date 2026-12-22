@@ -505,6 +505,21 @@
             ]
         },
         {
+            "id": "admin-user-site-roles",
+            "title": "What a person can do on each site, on the user edit page.",
+            "package": "admin",
+            "surface": "admin",
+            "targetType": "admin-action-modal",
+            "target": "UserResource/EditUser/changeRoleOnAllSites",
+            "docsPage": "docs/admin/users-and-roles.md",
+            "output": "packages/admin/docs/images/screenshots/admin-user-site-roles.png",
+            "required": false,
+            "notes": "Shows a super admin changing someone's role on all their sites, with the change named before it is confirmed.",
+            "covers": [
+                "packages/admin/src/Filament/Resources/Users/Actions/SiteRoleActions.php"
+            ]
+        },
+        {
             "id": "admin-user-account-actions",
             "title": "More actions menu on the Users list and the user page.",
             "package": "admin",

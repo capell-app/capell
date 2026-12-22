@@ -36,21 +36,4 @@ final class HiddenRoles
     {
         return $query->whereNotIn($query->qualifyColumn('name'), self::names());
     }
-
-    /**
-     * The hidden roles this person already holds, so a form that never showed them does not take them away.
-     *
-     * @return list<int|string>
-     */
-    public static function heldRoleIds(Model $user): array
-    {
-        if (! method_exists($user, 'roles')) {
-            return [];
-        }
-
-        /** @var list<int|string> $ids */
-        $ids = $user->roles()->whereIn('name', self::names())->pluck($user->roles()->getRelated()->getQualifiedKeyName())->all();
-
-        return $ids;
-    }
 }

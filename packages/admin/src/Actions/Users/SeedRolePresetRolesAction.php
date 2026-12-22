@@ -7,11 +7,13 @@ namespace Capell\Admin\Actions\Users;
 use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
 use Capell\Admin\Actions\Shield\ResolvePackagePermissionsHeldByRoleAction;
 use Capell\Admin\Enums\RolePreset;
+use Illuminate\Database\Eloquent\Builder;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Creates a role for every shipped preset.
@@ -28,11 +30,14 @@ final class SeedRolePresetRolesAction
     public function handle(bool $syncExisting = true): void
     {
         $guardName = (string) config('auth.defaults.guard', 'web');
+        $registrar = resolve(PermissionRegistrar::class);
 
         foreach (RolePreset::cases() as $preset) {
             $exists = Role::query()
                 ->where('name', $preset->roleName())
                 ->where('guard_name', $guardName)
+                // With roles kept per site, one site's own role of this name is not the default role.
+                ->when($registrar->teams, fn (Builder $query): Builder => $query->whereNull($registrar->teamsKey))
                 ->exists();
 
             if ($exists && ! $syncExisting) {

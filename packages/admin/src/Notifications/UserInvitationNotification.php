@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Notifications;
 
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Notifications\Concerns\NamesTheSite;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -13,6 +14,7 @@ use SensitiveParameter;
 
 final class UserInvitationNotification extends Notification
 {
+    use NamesTheSite;
     use Queueable;
 
     public function __construct(
@@ -33,20 +35,20 @@ final class UserInvitationNotification extends Notification
 
     public function toMail(object $notifiable): MailMessage
     {
-        $message = (new MailMessage)
+        $message = $this->mailFromSite($this->siteName, $this->acceptUrl)
             ->subject((string) __('capell-admin::invitations.mail.subject', ['site' => $this->siteName]))
             ->greeting((string) __('capell-admin::invitations.mail.greeting'));
 
         if (! $this->preset instanceof RolePreset) {
             $message->line((string) __('capell-admin::invitations.mail.intro_without_role', [
-                'inviter' => $this->inviterName,
-                'site' => $this->siteName,
+                'inviter' => $this->markdownText($this->inviterName),
+                'site' => $this->markdownText($this->siteName),
             ]));
         } else {
             $message
                 ->line((string) __('capell-admin::invitations.mail.intro', [
-                    'inviter' => $this->inviterName,
-                    'site' => $this->siteName,
+                    'inviter' => $this->markdownText($this->inviterName),
+                    'site' => $this->markdownText($this->siteName),
                     'role' => $this->preset->label(),
                 ]))
                 ->line((string) __('capell-admin::role_presets.can_heading'));

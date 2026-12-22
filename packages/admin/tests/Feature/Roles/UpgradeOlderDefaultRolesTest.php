@@ -2,12 +2,21 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
+use Capell\Admin\Actions\Users\GrantPanelAccessAction;
 use Capell\Admin\Enums\PermissionSyncMode;
+use Capell\Admin\Filament\Resources\Media\MediaResource;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Support\Upgrade\RefreshAdminPanelUpgradeTask;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
+use Capell\Core\Data\UpgradeContext;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\TableName;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Permission;
@@ -178,3 +187,72 @@ it('leaves the roles of an embedded host alone', function (): void {
 
     expect(storedRolePermissions())->toEqual($before);
 });
+
+it('gives a site that had no Author role one that can do everything a new Author can', function (array $rolePermissions, bool $perSite): void {
+    useRolesPerSite($perSite);
+    installedWith($rolePermissions);
+    expect(Role::query()->where('name', 'author')->exists())->toBeFalse();
+
+    upgradeFrom($rolePermissions);
+
+    expect(roleHolds('author'))->toEqualCanonicalizing(ResolveDefaultRolePermissionsAction::run('author', 'web'))
+        ->and(array_values(array_diff(AUTHOR_FROM_1_0_92, roleHolds('author'))))->toBe([]);
+
+    $author = personOnSiteWith('author');
+    $page = Page::factory()->for(test()->site)->createOne();
+    GrantPanelAccessAction::run($author);
+    useRolesPerSite($perSite);
+    test()->actingAs($author);
+
+    expect(test()->get(PageResource::getUrl('edit', ['record' => $page, 'site' => $page->site_id]))->status())->toBe(200)
+        ->and(test()->get(MediaResource::getUrl('index', ['site' => $page->site_id]))->status())->toBe(200);
+})->with([
+    '1.0.12' => [['admin' => ADMIN_TO_1_0_91, 'editor' => [...WRITES_PAGES, ...SEES_MENUS, ...WRITES_MEDIA]]],
+    '1.0.81 to 1.0.91' => [['admin' => ADMIN_TO_1_0_91, 'editor' => [...WRITES_PAGES, ...PAGE_ADDRESSES, 'page.rollback', ...SEES_MENUS, ...WRITES_MEDIA]]],
+])->with(['roles shared by every site' => false, 'roles per site' => true]);
+
+it('gives a missing Author role its permissions even when one site made a role of the same name', function (): void {
+    useRolesPerSite(true);
+    installedWith(['admin' => ADMIN_TO_1_0_91, 'editor' => WRITES_PAGES]);
+    $onlyHere = Role::query()->create(['name' => 'author', 'guard_name' => 'web', 'team_id' => test()->site->getKey()]);
+
+    upgradeFrom(['admin' => ADMIN_TO_1_0_91]);
+
+    $shared = Role::query()->where('name', 'author')->whereNull('team_id')->firstOrFail();
+    expect($shared->permissions()->pluck('name')->all())->toEqualCanonicalizing(ResolveDefaultRolePermissionsAction::run('author', 'web'))
+        ->and($onlyHere->permissions()->count())->toBe(0);
+});
+
+it('leaves an Author role exactly as the site set it', function (array $chosen): void {
+    installedWith([
+        'administrator' => ADMINISTRATOR_1_0_92,
+        'editor' => EDITOR_FROM_1_0_92,
+        'author' => array_values(array_filter($chosen, is_string(...))),
+    ]);
+
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+
+    expect(roleHolds('author'))->toEqualCanonicalizing($chosen);
+})->with([
+    'without page addresses' => [[...WRITES_PAGES, ...WRITES_MEDIA]],
+    'without media, and may publish' => [[...WRITES_PAGES, ...PAGE_ADDRESSES, 'Publish:Page']],
+    'nothing at all' => [[]],
+    'only page addresses, which an owner could have chosen' => [PAGE_ADDRESSES],
+]);
+
+it('tells the owner how to put right an Author role that can only change page addresses', function (array $chosen, bool $told): void {
+    installedWith(['administrator' => ADMINISTRATOR_1_0_92, 'editor' => EDITOR_FROM_1_0_92, 'author' => array_values(array_filter($chosen, is_string(...)))]);
+    Artisan::swap(Mockery::mock(Kernel::class, ['call' => 0, 'output' => '']));
+    $context = new UpgradeContext([], [], []);
+
+    resolve(RefreshAdminPanelUpgradeTask::class)->run($context);
+
+    $notes = implode(' ', $context->takeNotes());
+    expect(str_contains($notes, 'open Roles, edit Author and choose Reset permissions'))->toBe($told)
+        ->and(roleHolds('author'))->toEqualCanonicalizing($chosen);
+})->with([
+    'only page addresses' => [PAGE_ADDRESSES, true],
+    'the full list' => [AUTHOR_FROM_1_0_92, false],
+    'nothing at all' => [[], false],
+]);

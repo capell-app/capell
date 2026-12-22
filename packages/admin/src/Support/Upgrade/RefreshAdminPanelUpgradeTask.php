@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Upgrade;
 
+use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
 use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Enums\PermissionSyncMode;
+use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Support\AdminRuntimeActivator;
 use Capell\Core\Contracts\UpgradeTaskContract;
 use Capell\Core\Data\UpgradeContext;
@@ -14,6 +17,7 @@ use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Artisan;
 use Override;
 use RuntimeException;
+use Spatie\Permission\Models\Role;
 
 /**
  * An upgrade can add resources, pages, widgets and permissions, so every upgrade regenerates the
@@ -55,11 +59,36 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
             $context->addNote(__('capell-admin::message.administrator_permissions_gained', ['permissions' => implode(', ', $gained)]));
         }
 
+        if ($gained !== null && $this->authorOnlyChangesPageAddresses()) {
+            $context->addNote(__('capell-admin::message.author_only_changes_page_addresses'));
+        }
+
         $this->call('filament:clear-cached-components');
         $this->call('filament:cache-components');
         $this->call('filament:assets');
 
         return true;
+    }
+
+    /**
+     * An earlier upgrade could create the Author role with page addresses only. An owner could also have
+     * unticked everything else, and nothing stored tells the two apart, so this only says what to do.
+     */
+    private function authorOnlyChangesPageAddresses(): bool
+    {
+        $roleName = RolePreset::Author->roleName();
+        $guard = (string) config('auth.defaults.guard', 'web');
+        $role = Role::query()->where('name', $roleName)->where('guard_name', $guard)->first();
+
+        if (! $role instanceof Role) {
+            return false;
+        }
+
+        $addresses = array_map(ResourceEnum::PageUrl->permission(...), ['view_any', 'view', 'create', 'update']);
+        $defaults = ResolveDefaultRolePermissionsAction::run($roleName, $guard);
+        $held = array_intersect($role->permissions()->pluck('name')->all(), $defaults);
+
+        return $held !== [] && array_diff($held, $addresses) === [];
     }
 
     /** @param array<string, mixed> $arguments */

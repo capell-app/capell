@@ -708,7 +708,7 @@ return [
     'user_password_info' => 'Leave blank to keep the current password.',
     'user_password_info_create' => 'Choose a password and share it with them securely. To let them choose their own, use Invite someone on the Users list instead.',
     'user_profile_description' => 'Add optional profile details used by package features and admin context.',
-    'user_roles_description' => 'Roles decide what this person can do. Someone with no role can sign in but cannot manage pages or settings.',
+    'account_wide_roles_description' => 'These belong to the whole account, not to a site. Super admin opens every site. Any other role here opens none, so give people a role on each site instead.',
     'show_developer_tools_info' => 'Shows blueprints, layouts, themes, extensions and the site checks to this person. Only a super admin can change this.',
     'user_roles_info' => 'These roles apply across the whole account. To give a role on one site only, use site access.',
     'users' => 'Users',
