@@ -8,6 +8,7 @@ on:
     paths:
       - 'scripts/check-package-build.mjs'
       - 'tests/JavaScript/package-build-check.test.mjs'
+      - 'tests/Browser/support/content-lock-*.test.js'
       - 'packages/admin/**'
       - '.github/workflows/build-packages.yml'
 
@@ -46,7 +47,7 @@ jobs:
         run: node ../../scripts/check-package-build.mjs .
 
       - name: Test the admin runtimes
-        run: node --test tests/JavaScript/*.test.mjs
+        run: node --test tests/JavaScript/*.test.mjs ../../tests/Browser/support/content-lock-*.test.js
 
   admin-content-lock-browser:
     # Playwright 1.60 has no Chromium for ubuntu-latest (26.04) yet.
