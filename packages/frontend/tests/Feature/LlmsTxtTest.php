@@ -2,12 +2,17 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\PublicRead\HidesPublicPageText;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Support\Routing\LlmsTxtRouteRegistrar;
 use Illuminate\Routing\RouteCollection;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 /** @return array{0: Site, 1: string, 2: string, 3: string} */
 function llmsTxtSite(): array
@@ -66,6 +71,65 @@ it("serves llms-full.txt with each public page's text", function (): void {
         ->not->toContain('<strong>')
         ->not->toContain('Hidden thank-you')
         ->not->toContain('Unpublished draft');
+});
+
+it("leaves a page's hidden text out of every copy made from it", function (string $output): void {
+    [, $domainUrl, , $guideUrl] = llmsTxtSite();
+    $guide = Page::query()->whereHas('translations', fn ($query) => $query->where('title', 'Pruning roses'))->firstOrFail();
+    $translation = $guide->translations()->firstOrFail();
+    $translation->update(['meta' => Arr::except((array) $translation->meta, 'description')]);
+    // Only the head is read from the page itself: its body belongs to the layout.
+    $read = function () use ($output, $domainUrl, $guideUrl): string {
+        $content = (string) $this->get($output === 'head' ? $guideUrl : $domainUrl . '/' . $output)->assertOk()->getContent();
+
+        return $output === 'head' ? Str::before($content, '</head>') : $content;
+    };
+
+    // The description falls back to the page's text, so each output prints it while it is shown.
+    expect($read())->toContain('Pruning roses')->toContain('Cut above');
+
+    resolve(PublicPageTextRegistry::class)->register(new readonly class($guide->id) implements HidesPublicPageText
+    {
+        public function __construct(private int $pageId) {}
+
+        public function key(): string
+        {
+            return 'test';
+        }
+
+        public function hidesPublicPageText(array $pages): array
+        {
+            return array_map(fn (Pageable $page): bool => $page->id === $this->pageId && $page->relationLoaded('layout'), $pages);
+        }
+    });
+
+    expect($read())->toContain('Pruning roses')->not->toContain('Cut above');
+})->with(['llms.txt', 'llms-full.txt', 'head']);
+
+it('asks about every listed page in one call', function (): void {
+    [, $domainUrl] = llmsTxtSite();
+    $rule = new class implements HidesPublicPageText
+    {
+        /** @var list<int> */
+        public array $asked = [];
+
+        public function key(): string
+        {
+            return 'test';
+        }
+
+        public function hidesPublicPageText(array $pages): array
+        {
+            $this->asked[] = count($pages);
+
+            return array_fill(0, count($pages), false);
+        }
+    };
+    resolve(PublicPageTextRegistry::class)->register($rule);
+
+    $this->get($domainUrl . '/llms-full.txt')->assertOk();
+
+    expect($rule->asked)->toHaveCount(1)->and($rule->asked[0])->toBeGreaterThan(1);
 });
 
 it('leaves llms.txt to a route that already owns the path', function (): void {

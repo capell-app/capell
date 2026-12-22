@@ -15,6 +15,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Contracts\FontMimeTypeResolverInterface;
 use Capell\Frontend\Contracts\FrontendResourcePlanRenderer;
 use Capell\Frontend\Data\Assets\FrontendResourcePlanData;
@@ -108,7 +109,10 @@ final class BuildPublicHeadDataAction
             }
         }
 
-        $description = $safeStringAttribute($pageTranslation, 'meta_description');
+        // A description nobody typed is made from the page's text, so it goes when that text is hidden.
+        $description = $page instanceof Pageable && resolve(PublicPageTextRegistry::class)->isHidden($page)
+            ? $stringValue(data_get($pageTranslation->meta ?? [], 'description'))
+            : $safeStringAttribute($pageTranslation, 'meta_description');
 
         $keywords = $safeStringAttribute($pageTranslation, 'meta_keywords');
         // Read from already-loaded site and page meta: no query, and only the disclosure word is output.

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions;
 
+use Capell\Core\Actions\PublicRead\ResolvePublicPageTextAction;
 use Capell\Core\Actions\Translations\HydratePageLanguagesAction;
 use Capell\Core\Actions\Translations\ResolveLanguageFallbackChainAction;
 use Capell\Core\Actions\Translations\ResolveTranslationAction;
@@ -91,7 +92,7 @@ class ResolvePublicPageByUrlAction
             fields: new PublicPageFieldsData(
                 url: $normalizedUrl,
                 title: $translation->title,
-                content: $translation->content,
+                content: ResolvePublicPageTextAction::run($page, $translation)->content,
                 meta: (array) $translation->meta,
             ),
             translation: $resolution,

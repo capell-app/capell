@@ -14,6 +14,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Core\Support\Themes\ThemeChromeRegistry;
 use Capell\Frontend\Data\PublicLayoutShellData;
 use Illuminate\Contracts\View\Factory;
@@ -28,7 +29,7 @@ final class BuildPublicLayoutShellDataAction
     use AsFake;
     use AsObject;
 
-    public function __construct(private readonly Factory $view, private readonly ThemeChromeRegistry $chrome) {}
+    public function __construct(private readonly Factory $view, private readonly ThemeChromeRegistry $chrome, private readonly PublicPageTextRegistry $pageText) {}
 
     public function handle(?Theme $theme, ?Pageable $page, ?Layout $layout, ?Site $site): PublicLayoutShellData
     {
@@ -39,7 +40,7 @@ final class BuildPublicLayoutShellDataAction
         $siteTranslation = $this->loadedRelation($site, 'translation', Translation::class);
         $pageTranslation = $this->loadedRelation($page, 'translation', Translation::class);
         $pageType = $this->loadedRelation($page, 'blueprint', Blueprint::class);
-        $pageContent = $pageTranslation?->content;
+        $pageContent = $isSystemPageLayout && $page instanceof Pageable && $this->pageText->isHidden($page) ? null : $pageTranslation?->content;
         $headerFile = $this->chromeFile($themeMeta, 'header');
         $footerFile = $this->chromeFile($themeMeta, 'footer');
 

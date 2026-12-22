@@ -7,6 +7,7 @@ namespace Capell\Frontend\Actions;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\PublicRead\PublicPageTextRegistry;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\FrontendRenderContextData;
 use Capell\Frontend\Data\PreparedFrontendRenderData;
@@ -51,6 +52,11 @@ final class PrepareFrontendRenderAction
                 ?? $renderContext->publicRenderData->mediaHints[0]->url
                 ?? null,
         );
+        // Asked before rendering, where a package may still query for its answer.
+        if ($renderContext->page instanceof Pageable) {
+            resolve(PublicPageTextRegistry::class)->isHidden($renderContext->page);
+        }
+
         $context->setFrontendData('breadcrumbAncestors', $this->breadcrumbAncestors($renderContext));
         $context->setFrontendData(
             'performanceReport',
