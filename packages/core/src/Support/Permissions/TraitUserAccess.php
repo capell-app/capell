@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Permissions;
 
+use Capell\Core\Contracts\Permissions\ListsSiteRoles;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Site;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -18,7 +19,7 @@ use Spatie\Permission\Contracts\Role;
  * Answers through the role methods Capell's HasSitePermissions and Spatie's
  * HasRoles traits add to the User model. A model without them holds no roles.
  */
-final class TraitUserAccess implements UserAccess
+final class TraitUserAccess implements ListsSiteRoles, UserAccess
 {
     #[Override]
     public function managesRoles(?Authenticatable $user): bool

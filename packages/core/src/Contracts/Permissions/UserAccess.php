@@ -6,10 +6,8 @@ namespace Capell\Core\Contracts\Permissions;
 
 use Capell\Core\Models\Site;
 use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Spatie\Permission\Contracts\Role;
-use Spatie\Permission\Models\Role as RoleModel;
 
 /**
  * The one place Capell asks about a user's roles. Capell code calls this
@@ -37,14 +35,6 @@ interface UserAccess
      * @return list<string>
      */
     public function roleNames(?Authenticatable $user): array;
-
-    /**
-     * The stored roles given on this one site, whatever site is active. Empty when the
-     * install keeps no role records, as an embedded one does not.
-     *
-     * @return EloquentCollection<int, RoleModel>
-     */
-    public function rolesOnSite(?Authenticatable $user, Site $site): EloquentCollection;
 
     /**
      * Permission names held in the active permission scope, through roles or

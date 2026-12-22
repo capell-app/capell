@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Permissions;
 
+use Capell\Core\Contracts\Permissions\ListsSiteRoles;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
@@ -23,7 +24,7 @@ use Override;
  * tables and User model traits are never read or written. Nobody is a global
  * administrator here: every check goes through the permissions a template holds.
  */
-final readonly class EmbeddedUserAccess implements UserAccess
+final readonly class EmbeddedUserAccess implements ListsSiteRoles, UserAccess
 {
     public function __construct(private RoleTemplatePermissions $templates) {}
 

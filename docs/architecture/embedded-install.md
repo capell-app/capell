@@ -36,14 +36,13 @@ The interface (`packages/core/src/Contracts/Permissions/UserAccess.php`):
 | `isGlobalAdministrator(?Authenticatable)` | Holds the installation-wide super-admin role |
 | `holdsAnyRole(?Authenticatable, string\|array\|Role)` | Holds one of the roles in the active permission scope |
 | `roleNames(?Authenticatable)` | Role names held in the active scope |
-| `rolesOnSite(?Authenticatable, Site)` | The stored roles given on that site; none in an embedded install |
 | `managesPermissions(?Authenticatable)` | Whether the user model can hold permissions at all |
 | `permissionNames(?Authenticatable)` | Permission names held in the active scope, or null when the model cannot hold any |
 | `hasPermission(?Authenticatable, string, ?string $guard)` | Holds the permission in the active scope; an unknown permission is not held |
 | `assignedSiteIds(?Authenticatable, bool $acrossAllSites)` | Sites where the user holds a role |
 | `assign`, `assignGlobally`, `assignOnSite` | Gives a role in the active scope, on every site, or on one site |
 
-Two implementations exist. `CapellServiceProvider` binds one with `bindIf`, so an application can replace it:
+Two implementations exist. `CapellServiceProvider` binds one with `bindIf`, so an application can replace it. A replacement may also implement `Capell\Core\Contracts\Permissions\ListsSiteRoles`, so the Users list can name the role that stops an edit; without it, the list says only that the account cannot be changed:
 
 - `TraitUserAccess` (standalone, the default) delegates to the methods that `HasSitePermissions` and Spatie's `HasRoles` add to the model, guarded by `method_exists`. A standalone install behaves as it did before the service existed.
 - `EmbeddedUserAccess` (when `capell.install.mode` is `embedded`) answers from `capell_role_assignments` only. It never reads the host's roles, permissions or traits.
@@ -57,7 +56,7 @@ Site scope is not a parameter on the service. Both implementations read the acti
 The plan named five methods: `isGlobalAdmin`, `can(ability, ?site)`, `rolesFor(?site)`, `assign` and `revoke`. The merged contract differs in three ways, and these are the decisions that stand:
 
 - **Names and granularity.** The methods above replace the planned five one to one where a caller needed them, plus `managesRoles`, `managesPermissions`, `permissionNames` and `assignedSiteIds`, which existing callers used through `method_exists` checks.
-- **No site argument.** `can(ability, ?site)` became `hasPermission` with the site taken from `PermissionTeamContext`. Every existing caller already ran inside a scope set by middleware or by `SiteAccess::forActor()`, and a second way to pass the site would let the two disagree. `rolesOnSite` does take a site: it lists the roles another person was given there, which is not a check on the active site.
+- **No site argument.** `can(ability, ?site)` became `hasPermission` with the site taken from `PermissionTeamContext`. Every existing caller already ran inside a scope set by middleware or by `SiteAccess::forActor()`, and a second way to pass the site would let the two disagree.
 - **`revoke` is not on the interface.** Only `EmbeddedUserAccess::revoke(user, RoleTemplate, ?Site)` exists. In a standalone install the Users and Roles screens remove roles through Spatie directly, and no Capell code outside them takes a role away. Add `revoke` to the interface when the first caller in shared code needs it.
 
 ### Ability checks in an embedded install

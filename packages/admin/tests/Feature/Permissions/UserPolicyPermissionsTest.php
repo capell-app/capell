@@ -16,6 +16,8 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Filament\Resources\Roles\Pages\EditRole;
+use Capell\Admin\Filament\Resources\Roles\Pages\ListRoles;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
@@ -26,6 +28,7 @@ use Capell\Admin\Support\Users\OutrankingRoles;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Admin\Support\Users\UserAccountActionGuard;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
+use Capell\Admin\Tests\Fixtures\Permissions\ApplicationUserAccess;
 use Capell\Admin\Tests\Fixtures\Permissions\AuthorWritingPermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
@@ -232,6 +235,67 @@ it('says which role stops the edit, and keeps that account out of a bulk delete'
     expect(Person::query()->whereKey($stronger->getKey())->exists())->toBeTrue()
         ->and(Person::query()->whereKey($weaker->getKey())->exists())->toBeFalse();
 })->with('role storage');
+
+it("works with an application's own UserAccess written for an earlier release", function (bool $perSite): void {
+    app()->bind(UserAccess::class, ApplicationUserAccess::class);
+    // The snake-case names are the ones the test application's own Role policy checks.
+    foreach (['ViewAny:Role', 'View:Role', 'Update:Role', 'view_any_role', 'view_role', 'update_role'] as $name) {
+        $this->administrator->givePermissionTo(Permission::findOrCreate($name, 'web'));
+    }
+
+    $siteRole = Role::query()->create(['name' => 'site_helper', 'guard_name' => 'web', 'team_id' => $this->site->getKey()]);
+    $administrator = personHolding($this->administrator);
+    $stronger = personHolding($this->owner);
+    $weaker = personHolding($this->author);
+    rolesPerSite($perSite);
+    test()->actingAs($administrator);
+
+    expect(Gate::forUser($administrator)->allows('update', $weaker))->toBeTrue()
+        ->and(Gate::forUser($administrator)->allows('update', $stronger))->toBeFalse()
+        ->and(OutrankingRoles::namesFor($administrator, $stronger))->toBe([]);
+
+    Livewire::test(ListUsers::class)
+        ->assertTableActionEnabled('edit', $weaker)
+        ->assertTableActionDisabled('edit', $stronger)
+        ->assertSee('You cannot change this account.')
+        ->assertDontSee('allows more than yours');
+    Livewire::test(EditUser::class, ['record' => $weaker->getKey()])->assertOk();
+    Livewire::test(EditUser::class, ['record' => $stronger->getKey()])->assertForbidden();
+    Livewire::test(ListRoles::class)->assertCanSeeTableRecords([$siteRole]);
+    Livewire::test(EditRole::class, ['record' => $siteRole->getKey()])->assertOk();
+})->with('role storage');
+
+it('opens the Users list when an account cannot be changed and no role explains it', function (Closure $people): void {
+    [$viewer, $person] = $people();
+    rolesPerSite(true);
+    test()->actingAs($viewer);
+
+    expect(OutrankingRoles::namesFor($viewer, $person))->toBe([]);
+
+    Livewire::test(ListUsers::class)
+        ->assertCanSeeTableRecords([$person])
+        ->assertTableActionDisabled('edit', $person)
+        ->assertSee('You cannot change this account.')
+        ->assertDontSee('allows more than yours');
+})->with([
+    'the viewer may look at people but not change them' => [function (): array {
+        $viewerRole = Role::query()->create(['name' => 'people_viewer', 'guard_name' => 'web']);
+        $viewerRole->givePermissionTo(['ViewAny:User', 'View:User']);
+
+        return [personHolding($viewerRole), personHolding($viewerRole)];
+    }],
+    'the person holds a permission directly' => [function (): array {
+        $person = personHolding(test()->author);
+        DB::table('model_has_permissions')->insert([
+            'permission_id' => Permission::findByName('Delete:Site', 'web')->getKey(),
+            'model_type' => $person->getMorphClass(),
+            'model_id' => $person->getKey(),
+            'team_id' => test()->site->getKey(),
+        ]);
+
+        return [personHolding(test()->administrator), $person];
+    }],
+]);
 
 it('compares permissions in an embedded install, where the roles belong to Capell', function (): void {
     config(['capell.install.mode' => 'embedded', 'auth.providers.users.model' => User::class]);

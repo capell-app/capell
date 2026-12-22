@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Users;
 
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
+use Capell\Core\Contracts\Permissions\ListsSiteRoles;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
@@ -19,11 +20,12 @@ use Illuminate\Foundation\Auth\User;
  */
 final class OutrankingRoles
 {
-    public static function notice(?Authenticatable $actor, Model $person): ?string
+    /** For an account the policy has refused: it always says something, because Filament fails on a refusal without a message. */
+    public static function notice(?Authenticatable $actor, Model $person): string
     {
         $names = self::namesFor($actor, $person);
 
-        return $names === [] ? null : (string) __('capell-admin::users_list.role_beyond_yours', [
+        return $names === [] ? (string) __('capell-admin::users_list.account_not_yours_to_change') : (string) __('capell-admin::users_list.role_beyond_yours', [
             'roles' => implode(', ', array_map(RoleLabel::label(...), $names)),
         ]);
     }
@@ -41,11 +43,13 @@ final class OutrankingRoles
     /** @return list<string> */
     private static function readNames(User $actor, Model $person): array
     {
-        if (! $person instanceof Authenticatable) {
+        $access = resolve(UserAccess::class);
+
+        // An application's own UserAccess may not list roles; the policy still decides without the names.
+        if (! $person instanceof Authenticatable || ! $access instanceof ListsSiteRoles) {
             return [];
         }
 
-        $access = resolve(UserAccess::class);
         $ceiling = resolve(RolePermissionCeiling::class);
         $names = [];
 
