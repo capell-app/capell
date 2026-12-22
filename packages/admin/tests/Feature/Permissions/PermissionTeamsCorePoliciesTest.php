@@ -29,7 +29,7 @@ afterEach(function (): void {
     config(['permission.teams' => false]);
 });
 
-function cap0532CorePolicyActor(Site $assignedSite, string $permissionName): RealSiteScopedAdminResourceUser
+function siteScopedCorePolicyActor(Site $assignedSite, string $permissionName): RealSiteScopedAdminResourceUser
 {
     resolve(PermissionRegistrar::class)->setPermissionsTeamId($assignedSite->getKey());
 
@@ -55,7 +55,7 @@ function cap0532CorePolicyActor(Site $assignedSite, string $permissionName): Rea
 it('denies Layout view for a direct record belonging to another site', function (): void {
     $assignedSite = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
-    $user = cap0532CorePolicyActor($assignedSite, 'View:Layout');
+    $user = siteScopedCorePolicyActor($assignedSite, 'View:Layout');
     $otherLayout = (new Layout)->forceFill(['site_id' => $otherSite->getKey()]);
 
     resolve(PermissionRegistrar::class)->setPermissionsTeamId($otherSite->getKey());
@@ -67,7 +67,7 @@ it('denies Layout view for a direct record belonging to another site', function 
 it('denies Media view for a direct record belonging to another site', function (): void {
     $assignedSite = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
-    $user = cap0532CorePolicyActor($assignedSite, 'View:Media');
+    $user = siteScopedCorePolicyActor($assignedSite, 'View:Media');
     $otherMedia = (new Media)->forceFill(['model_type' => Site::class, 'model_id' => $otherSite->getKey()]);
     $otherMedia->setRelation('model', $otherSite);
 
@@ -80,7 +80,7 @@ it('denies Media view for a direct record belonging to another site', function (
 it('denies Redirect view for a direct record belonging to another site', function (): void {
     $assignedSite = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
-    $user = cap0532CorePolicyActor($assignedSite, 'View:PageUrl');
+    $user = siteScopedCorePolicyActor($assignedSite, 'View:PageUrl');
     $otherRedirect = (new PageUrl)->forceFill(['site_id' => $otherSite->getKey()]);
     $otherRedirect->setRelation('site', $otherSite);
 
@@ -93,7 +93,7 @@ it('denies Redirect view for a direct record belonging to another site', functio
 it('denies Site view for a direct record belonging to another site', function (): void {
     $assignedSite = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
-    $user = cap0532CorePolicyActor($assignedSite, 'View:Site');
+    $user = siteScopedCorePolicyActor($assignedSite, 'View:Site');
 
     resolve(PermissionRegistrar::class)->setPermissionsTeamId($otherSite->getKey());
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -104,7 +104,7 @@ it('denies Site view for a direct record belonging to another site', function ()
 it('does not borrow active site permissions for a direct Site record', function (): void {
     $assignedSite = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
-    $user = cap0532CorePolicyActor($assignedSite, 'Update:Site');
+    $user = siteScopedCorePolicyActor($assignedSite, 'Update:Site');
 
     expect((new SitePolicy)->update($user, $otherSite))->toBeFalse()
         ->and((new SitePolicy)->update($user, $assignedSite))->toBeTrue();

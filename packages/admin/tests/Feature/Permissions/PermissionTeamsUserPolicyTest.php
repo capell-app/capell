@@ -23,7 +23,7 @@ afterEach(function (): void {
     config(['permission.teams' => false]);
 });
 
-function cap0532CoreUserPolicyActor(Site $assignedSite): RealSiteScopedAdminResourceUser
+function siteScopedUserPolicyActor(Site $assignedSite): RealSiteScopedAdminResourceUser
 {
     $assignedSiteId = $assignedSite->getKey();
     assert(is_int($assignedSiteId));
@@ -55,7 +55,7 @@ function cap0532CoreUserPolicyActor(Site $assignedSite): RealSiteScopedAdminReso
 it('denies User view, update, and delete for a direct record carrying another site role', function (): void {
     $assignedSite = Site::factory()->createOne();
     $otherSite = Site::factory()->createOne();
-    $user = cap0532CoreUserPolicyActor($assignedSite);
+    $user = siteScopedUserPolicyActor($assignedSite);
 
     $otherRecord = new RealSiteScopedAdminResourceUser;
     $otherRecord->forceFill([
