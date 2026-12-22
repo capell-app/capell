@@ -49,7 +49,7 @@ class ExtractTextContentAction
                 return '';
             }
 
-            return trim(strip_tags($content));
+            return $this->stripTags($content);
         }
 
         if (($content['type'] ?? null) === 'content') {
@@ -83,12 +83,28 @@ class ExtractTextContentAction
             }
 
             if (is_string($value)) {
-                $texts[] = trim(strip_tags($value));
+                $texts[] = $this->stripTags($value);
             }
         };
         $iterator($content);
 
         return trim(implode(' ', $texts));
+    }
+
+    /** Two blocks, cells or lines are separate words: without a space, "in.</p><p>And" would read "in.And". */
+    private function stripTags(string $html): string
+    {
+        $spaced = preg_replace(
+            '~(?<=\S)<(?:br|hr|/?(?:address|article|aside|blockquote|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|li|main|nav|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul))\b[^>]*>(?=\S)~i',
+            ' $0',
+            $html,
+        );
+
+        if ($spaced === null || $spaced === $html) {
+            return trim(strip_tags($html));
+        }
+
+        return trim((string) preg_replace('/[ \t]{2,}/', ' ', strip_tags($spaced)));
     }
 
     private function limitWithoutSplittingWords(string $text, int $limit): string
