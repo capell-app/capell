@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Editor;
 
+use Capell\Admin\Actions\GetTextImageLimitAction;
 use Capell\Admin\Filament\Components\Forms\Editor\Concerns\PublishesDraftImages;
 use Filament\Actions\Action;
 use Filament\Forms;
@@ -21,25 +22,31 @@ class RichEditor extends Forms\Components\RichEditor
 
         $this->label(__('capell-admin::form.content'))
             ->textColors([])
-            ->refuseLostImages();
+            ->refuseLostImages()
+            ->tools([ImageBox::tool()])
+            ->extraAttributes(static fn (self $component): array => ImageBox::pastedPhotoAttributes($component), merge: true);
+    }
+
+    /** The largest photo that would really arrive, whichever of the site's limits is the smallest. */
+    #[Override]
+    public function getFileAttachmentsMaxSize(): int
+    {
+        return GetTextImageLimitAction::run(parent::getFileAttachmentsMaxSize());
     }
 
     /**
-     * A plugin's own link box still replaces this one, as it would replace Filament's.
+     * A plugin's own link or image box still replaces these, as it would replace Filament's.
      *
      * @return array<Action>
      */
     #[Override]
     public function getDefaultActions(): array
     {
-        $actions = parent::getDefaultActions();
-        $link = array_find_key($actions, static fn (Action $action): bool => $action->getName() === 'link');
-
-        if ($link !== null) {
-            $actions[$link] = LinkBox::make();
-        }
-
-        return $actions;
+        return array_map(static fn (Action $action): Action => match ($action->getName()) {
+            'link' => LinkBox::make(),
+            'attachFiles' => ImageBox::make(),
+            default => $action,
+        }, parent::getDefaultActions());
     }
 
     /**
@@ -55,6 +62,7 @@ class RichEditor extends Forms\Components\RichEditor
             ['bold', 'italic', 'link'],
             ['h2', 'h3'],
             ['bulletList', 'orderedList'],
+            ...($this->hasFileAttachments(default: true) ? [['attachFiles']] : []),
             [
                 MoreToolbarButtonGroup::make((string) __('capell-admin::button.more'), [
                     'underline',
@@ -67,7 +75,6 @@ class RichEditor extends Forms\Components\RichEditor
                     'blockquote',
                     'codeBlock',
                     'table',
-                    ...($this->hasFileAttachments(default: true) ? ['attachFiles'] : []),
                     ...(filled($this->getCustomBlocks()) ? ['customBlocks'] : []),
                     ...(filled($this->getMergeTags()) ? ['mergeTags'] : []),
                     'undo',

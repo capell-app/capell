@@ -31,6 +31,9 @@ final class ResolveTypedLinkAction
     /** Spaces of every kind, and the invisible marks that come with text copied from a page or a contact card. */
     private const string BLANK = '[\s\p{Z}\p{Cf}]';
 
+    /** 2026-12-22, 22.12.2026, 20261222 and 2026-2027 are written with the same marks as a phone number. */
+    private const string DATE = '/^(?:(?:19|20)\d{2}\D+\d{1,2}\D+\d{1,2}|\d{1,2}\D+\d{1,2}\D+(?:19|20)?\d{2}|(?:19|20)\d{2}\D+(?:19|20)\d{2}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))$/u';
+
     public function handle(string $typed, ?int $siteId = null, ?int $languageId = null): ResolvedLinkData
     {
         $typed = (string) preg_replace('/^' . self::BLANK . '+|' . self::BLANK . '+$/u', '', $typed);
@@ -47,7 +50,7 @@ final class ResolveTypedLinkAction
             return $this->phone($phone[1]);
         }
 
-        if (preg_match('/^(?:\+|\(?0)[\d\s\p{Z}\p{Cf}().-]{6,}$/u', $typed) === 1) {
+        if (preg_match('/^(?:\+|\(?0)[\d\s\p{Z}\p{Cf}().-]{6,}$/u', $typed) === 1 && ! $this->isDate($typed)) {
             return $this->phone($typed);
         }
 
@@ -61,6 +64,21 @@ final class ResolveTypedLinkAction
         }
 
         return $this->page($typed, $siteId, $languageId);
+    }
+
+    /** Asked only once no live page has this name, as a page can be named after a number. */
+    private function isPhoneNumber(string $typed): bool
+    {
+        $isComputerAddress = preg_match('/^\d{1,3}(?:\.\d{1,3}){3}$/', $typed) === 1;
+
+        return preg_match('/^(?:[\s\p{Z}\p{Cf}().-]*\d){7,15}[\s\p{Z}\p{Cf}().-]*$/u', $typed) === 1
+            && ! $isComputerAddress
+            && ! $this->isDate($typed);
+    }
+
+    private function isDate(string $typed): bool
+    {
+        return preg_match(self::DATE, $typed) === 1;
     }
 
     private function phone(string $number): ResolvedLinkData
@@ -93,7 +111,8 @@ final class ResolveTypedLinkAction
         return match (true) {
             count($pages) === 1 => $this->checked($pages[0]->address),
             $pages !== [] => ResolvedLinkData::refused((string) __('capell-admin::link_box.problems.several_pages', ['typed' => $typed])),
-            preg_match('/^[^\s.\/]+(?:\.[^\s.\/]+)+(?:\/\S*)?$/u', $typed) === 1 => ResolvedLinkData::refused((string) __('capell-admin::link_box.problems.needs_https', ['typed' => $typed])),
+            $this->isPhoneNumber($typed) => $this->phone($typed),
+            ! $this->isDate($typed) && preg_match('/^[^\s.\/]+(?:\.[^\s.\/]+)+(?:\/\S*)?$/u', $typed) === 1 => ResolvedLinkData::refused((string) __('capell-admin::link_box.problems.needs_https', ['typed' => $typed])),
             $siteId === null => $this->refused(),
             default => ResolvedLinkData::refused((string) __('capell-admin::link_box.problems.no_page', ['typed' => $typed])),
         };

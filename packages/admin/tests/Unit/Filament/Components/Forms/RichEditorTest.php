@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\GetTextImageLimitAction;
 use Capell\Admin\Enums\EditorEnum;
 use Capell\Admin\Filament\Components\Forms\ContentEditor;
 use Capell\Admin\Filament\Components\Forms\Editor\RichEditor;
@@ -45,6 +46,38 @@ it('still normalises empty editor placeholder markup to null', function (EditorE
     expect(array_values($component->getStateToDehydrate('<p><br></p>')))->toBe([null]);
 })->with(EditorEnum::cases());
 
+it('shows an Add image button with its words, unless the text box takes no images', function (): void {
+    $schema = Schema::make(Livewire::make())
+        ->statePath('data')
+        ->components([RichEditor::make('content'), RichEditor::make('plain')->fileAttachments(false)]);
+    [$editor, $plain] = $schema->getComponents();
+
+    throw_unless($editor instanceof RichEditor && $plain instanceof RichEditor, RuntimeException::class, 'The two editors were not registered.');
+
+    $button = $editor->getTools()['attachFiles']->toEmbeddedHtml();
+
+    expect($button)->toContain('aria-label="Add image"')
+        ->and($button)->toContain('fi-fo-rich-editor-tool-label">Add image<')
+        ->and($editor->getExtraAttributes())->toHaveKey('data-text-images')
+        ->and($plain->getExtraAttributes())->not->toHaveKey('data-text-images')
+        ->and(json_encode($plain->getToolbarButtons()))->not->toContain('attachFiles');
+});
+
+it('tells the script for pasted photos the limit that really applies', function (): void {
+    GetTextImageLimitAction::shouldRun()->andReturn(2048);
+    $schema = Schema::make(Livewire::make())->statePath('data')->components([RichEditor::make('content')]);
+    $editor = $schema->getComponents()[0] ?? null;
+
+    throw_unless($editor instanceof RichEditor, RuntimeException::class, 'The editor was not registered.');
+
+    $told = json_decode(html_entity_decode((string) $editor->getExtraAttributes()['data-text-images']), true, flags: JSON_THROW_ON_ERROR);
+
+    expect($told['maxBytes'])->toBe(2_097_152)
+        ->and($told['statePath'])->toBe('data.content')
+        ->and($told['messages']['size'])->toBe('This photo is :size MB. Your site accepts photos up to 2 MB. Choose a smaller one.')
+        ->and($told['messages']['type'])->toContain('PNG, JPG, GIF, WebP');
+});
+
 it('shows a short toolbar and keeps every other tool under More', function (): void {
     $schema = Schema::make(Livewire::make())
         ->statePath('data')
@@ -59,7 +92,7 @@ it('shows a short toolbar and keeps every other tool under More', function (): v
 
     throw_unless($group instanceof ToolbarButtonGroup, RuntimeException::class, 'The toolbar has no More group.');
 
-    expect($toolbar)->toBe([['bold', 'italic', 'link'], ['h2', 'h3'], ['bulletList', 'orderedList']])
+    expect($toolbar)->toBe([['bold', 'italic', 'link'], ['h2', 'h3'], ['bulletList', 'orderedList'], ['attachFiles']])
         ->and($more)->toHaveCount(1)
         ->and($group->getName())->toBe(__('capell-admin::button.more'))
         // Nothing Filament offers is lost, it has only moved.
