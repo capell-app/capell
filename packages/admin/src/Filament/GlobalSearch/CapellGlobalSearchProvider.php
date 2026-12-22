@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\GlobalSearch;
 
 use Capell\Admin\Actions\Search\BuildActionSearchEntriesAction;
+use Capell\Admin\Actions\Search\BuildScreenSearchEntriesAction;
 use Capell\Admin\Actions\Search\BuildSettingsSearchEntriesAction;
 use Capell\Admin\Data\Search\AdminSearchEntryData;
 use Filament\GlobalSearch\GlobalSearchResult;
@@ -13,8 +14,9 @@ use Filament\GlobalSearch\Providers\DefaultGlobalSearchProvider;
 use Override;
 
 /**
- * The admin search box: Filament's record results (pages, media and the rest), followed by
- * the settings and the actions the person can open. Each group is kept short.
+ * The admin search box: the screens in the menu, then Filament's record results (pages, media and
+ * the rest), then the settings and the actions. Only what the person can open is listed, and each
+ * group is kept short.
  */
 final class CapellGlobalSearchProvider extends DefaultGlobalSearchProvider
 {
@@ -23,16 +25,28 @@ final class CapellGlobalSearchProvider extends DefaultGlobalSearchProvider
     #[Override]
     public function getResults(string $query): GlobalSearchResults
     {
-        $results = parent::getResults($query) ?? GlobalSearchResults::make();
+        $records = parent::getResults($query) ?? GlobalSearchResults::make();
 
         if (trim($query) === '') {
-            return $results;
+            return $records;
         }
 
+        $results = GlobalSearchResults::make();
         $seen = [];
+        $screens = BuildScreenSearchEntriesAction::run();
+        $matches = $this->matches($screens, $query, $seen);
+
+        if ($matches !== []) {
+            $results->category((string) __('capell-admin::palette.search_screens'), $matches);
+        }
+
+        foreach ($records->getCategories() as $group => $matches) {
+            $results->category($group, $matches);
+        }
+
         foreach ([
             (string) __('capell-admin::palette.search_settings') => BuildSettingsSearchEntriesAction::run(),
-            (string) __('capell-admin::palette.search_actions') => BuildActionSearchEntriesAction::run(),
+            (string) __('capell-admin::palette.search_actions') => BuildActionSearchEntriesAction::run(array_column($screens, 'url')),
         ] as $group => $entries) {
             $matches = $this->matches($entries, $query, $seen);
 
@@ -63,7 +77,7 @@ final class CapellGlobalSearchProvider extends DefaultGlobalSearchProvider
             }
 
             $seen[$entry->url] = true;
-            $results[] = new GlobalSearchResult(title: $entry->label, url: $entry->url);
+            $results[] = new GlobalSearchResult(title: $entry->label, url: $entry->url, details: $entry->details());
 
             if (count($results) === self::GROUP_LIMIT) {
                 break;

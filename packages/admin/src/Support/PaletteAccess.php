@@ -66,6 +66,45 @@ final class PaletteAccess
         return $this->inSiteScope(fn (): array => $this->resolveCoreCommands(), []);
     }
 
+    /**
+     * Runs an access check in the site the person is working in, with their permissions read afresh.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $resolve
+     * @param  TResult  $guest
+     * @return TResult
+     */
+    public function inSiteScope(Closure $resolve, mixed $guest): mixed
+    {
+        $panel = Filament::getCurrentPanel();
+        $user = $panel !== null ? Filament::auth()->user() : null;
+        if ($panel === null || $user === null) {
+            return $guest;
+        }
+
+        // Route context is authoritative even after the Livewire middleware has
+        // restored the registrar's team. It is independent of permission grants.
+        $teamId = resolve(PaletteRequestState::class)->resolvedTeamId(
+            $user,
+            fn (): ?int => resolve(SitePermissionScopeResolver::class)->permissionTeamId(request()),
+        );
+
+        return PermissionTeamContext::run($teamId, function () use ($resolve): mixed {
+            // Direct role-permission pivot writes do not invalidate Spatie's
+            // cached permission-to-role links. Refresh them once for this render.
+            resolve(PermissionRegistrar::class)->getPermissions()->load('roles');
+
+            return $resolve();
+        }, $user instanceof Model ? $user : null);
+    }
+
+    /** Whether this is one of Core's own "Go to" commands, rather than one a package registered. */
+    public function isCoreCommand(string $id): bool
+    {
+        return in_array($id, array_map(static fn (string $target): string => 'capell.' . $target, self::CORE_TARGETS), true);
+    }
+
     private function canAccessDestination(PaletteCommandData $command): bool
     {
         $panel = Filament::getCurrentPanel();
@@ -142,37 +181,6 @@ final class PaletteAccess
         }
 
         return $shortcuts;
-    }
-
-    /**
-     * @template TResult
-     *
-     * @param  Closure(): TResult  $resolve
-     * @param  TResult  $guest
-     * @return TResult
-     */
-    private function inSiteScope(Closure $resolve, mixed $guest): mixed
-    {
-        $panel = Filament::getCurrentPanel();
-        $user = $panel !== null ? Filament::auth()->user() : null;
-        if ($panel === null || $user === null) {
-            return $guest;
-        }
-
-        // Route context is authoritative even after the Livewire middleware has
-        // restored the registrar's team. It is independent of permission grants.
-        $teamId = resolve(PaletteRequestState::class)->resolvedTeamId(
-            $user,
-            fn (): ?int => resolve(SitePermissionScopeResolver::class)->permissionTeamId(request()),
-        );
-
-        return PermissionTeamContext::run($teamId, function () use ($resolve): mixed {
-            // Direct role-permission pivot writes do not invalidate Spatie's
-            // cached permission-to-role links. Refresh them once for this render.
-            resolve(PermissionRegistrar::class)->getPermissions()->load('roles');
-
-            return $resolve();
-        }, $user instanceof Model ? $user : null);
     }
 
     /** @return array<string, PaletteCommandData> */

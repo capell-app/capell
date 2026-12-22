@@ -28,8 +28,11 @@ final class BuildActionSearchEntriesAction
     use AsFake;
     use AsObject;
 
-    /** @return list<AdminSearchEntryData> */
-    public function handle(): array
+    /**
+     * @param  list<string>  $screenUrls  screens the search already lists, so Core's "Go to" commands for them are left out
+     * @return list<AdminSearchEntryData>
+     */
+    public function handle(array $screenUrls = []): array
     {
         $actor = Filament::auth()->user();
 
@@ -66,8 +69,13 @@ final class BuildActionSearchEntriesAction
             );
         }
 
-        foreach (resolve(PaletteAccess::class)->forRender()->commands as $command) {
+        $palette = resolve(PaletteAccess::class);
+        foreach ($palette->forRender()->commands as $command) {
             if ($command->url === null) {
+                continue;
+            }
+
+            if ($palette->isCoreCommand($command->id) && in_array($command->url, $screenUrls, true)) {
                 continue;
             }
 
