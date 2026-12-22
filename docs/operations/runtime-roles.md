@@ -2,11 +2,11 @@
 
 Capell fixes one runtime role for the lifetime of each PHP process, before Laravel registers application or Composer package providers. The default remains `combined`, so an existing single-process deployment keeps its current behaviour.
 
-| Role        | Provider graph                                                                                       | Typical process                                |
-| ----------- | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| `combined`  | Core, Frontend, Admin, Marketplace, Filament, and every enabled extension provider bucket            | Existing all-in-one web and worker deployments |
-| `public`    | Core and Frontend plus enabled extension `metadata`, `runtime`, `frontend`, and `auth` providers     | Anonymous/public HTTP nodes                    |
-| `authoring` | The complete graph, including Frontend so real page previews use the public renderer                 | Admin HTTP nodes and authoring workers         |
+| Role        | Provider graph                                                                                   | Typical process                                |
+| ----------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| `combined`  | Core, Frontend, Admin, Marketplace, Filament, and every enabled extension provider bucket        | Existing all-in-one web and worker deployments |
+| `public`    | Core and Frontend plus enabled extension `metadata`, `runtime`, `frontend`, and `auth` providers | Anonymous/public HTTP nodes                    |
+| `authoring` | The complete graph, including Frontend so real page previews use the public renderer             | Admin HTTP nodes and authoring workers         |
 
 The public role excludes Admin, Marketplace, Filament, TinyEditor, Shield, and other authoring-only providers before registration. It does not register everything and remove providers later. Anonymous HTML safety remains a separate contract: public Blade, fragments, cached responses, static exports, and crawler output must still contain no authoring controls or metadata.
 
@@ -47,7 +47,11 @@ for role in combined public authoring; do
 done
 ```
 
-`capell:package-cache` generates the filtered Laravel package, bootstrap-provider, and service manifests for all three roles. Laravel config, package, service, route, and event caches live below `bootstrap/cache/capell-runtime/<role>/`; they are never shared between public and authoring processes. A `public` or `authoring` process refuses to boot when `APP_CONFIG_CACHE`, `APP_PACKAGES_CACHE`, `APP_SERVICES_CACHE`, `APP_ROUTES_CACHE` or `APP_EVENTS_CACHE` is already set in its real process environment to a different path, because Capell cannot override it and the node would read another role's cache. Unset the variable for that process or set it to the role path the error prints.
+`capell:package-cache` generates the filtered Laravel package and service manifests for all three roles. Laravel config, package, service, route, and event caches live below `bootstrap/cache/capell-runtime/<role>/`; they are never shared between public and authoring processes. A `public` or `authoring` process refuses to boot when `APP_CONFIG_CACHE`, `APP_PACKAGES_CACHE`, `APP_SERVICES_CACHE`, `APP_ROUTES_CACHE` or `APP_EVENTS_CACHE` is already set in its real process environment to a different path, because Capell cannot override it and the node would read another role's cache. Unset the variable for that process or set it to the role path the error prints.
+
+You do not need to run it after editing `bootstrap/providers.php`. Capell reads the file at each boot, applies the role filter and skips a listed class that does not exist. Conditions in the list are followed at each boot. As with any Laravel application, run `php artisan config:clear` if the configuration is cached, and restart Octane and queue workers so they boot with the new list. `php artisan capell:doctor` warns when the list was edited after the configuration was cached.
+
+Where `bootstrap/cache` is read-only, run `php artisan optimize` for each role with its runtime environment before making the files read-only, because an edited list, or a condition that differs between build and runtime, cannot be recompiled there.
 
 To rebuild a split role's configuration and route caches without serving an incomplete cache, stage them first. Set `CAPELL_RUNTIME_CACHE_STAGING` to a build name made of 1 to 64 letters, digits and hyphens. Then point `APP_CONFIG_CACHE` and `APP_ROUTES_CACHE` at that build's files inside the role directory, `bootstrap/cache/capell-runtime/<role>/.staging-<build>/config.php` and `routes-v7.php`. Create that directory, run `config:cache` and `route:cache` under the node's role, and rename both files over the role's own caches. Only those two commands accept the staged paths; any other process with them set, such as a queue worker or a web request, refuses to boot, and so does a staging directory that is a symlink. `RuntimeRoleCachePaths::stagedConfig()` and `stagedRoutes()` return these paths. The role still refuses any other value, including another role's or another build's staging files. The package, service and event caches cannot be staged.
 

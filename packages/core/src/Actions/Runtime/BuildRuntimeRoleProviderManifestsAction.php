@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Runtime;
 
 use Capell\Core\Enums\RuntimeRole;
+use Capell\Core\Support\Runtime\ApplicationProviderList;
 use Capell\Core\Support\Runtime\ComposerInstallIdentity;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
@@ -48,8 +49,7 @@ final class BuildRuntimeRoleProviderManifestsAction
         }
 
         $sourcePackages = $this->requireArray($sourcePackagesPath);
-        $bootstrapProvidersPath = $this->application->bootstrapPath('providers.php');
-        $bootstrapProviders = $this->providerList($bootstrapProvidersPath);
+        $bootstrapProviders = new ApplicationProviderList($this->application)->providers();
         $configuredProviders = $this->configuredProviders($bootstrapProviders);
 
         $this->files->ensureDirectoryExists($this->paths->directory());
@@ -57,12 +57,13 @@ final class BuildRuntimeRoleProviderManifestsAction
         foreach (RuntimeRole::deploymentRoles() as $role) {
             $this->files->ensureDirectoryExists(dirname($this->paths->packages($role)));
 
+            // Earlier versions boot from this copy of the provider list, so a rollback must not find an old one.
+            $this->files->delete(dirname($this->paths->packages($role)) . '/providers.php');
+
             $packages = $this->filterPackages($sourcePackages, $role);
-            $providers = $this->policy->filterProviders($bootstrapProviders, $role);
             $allProviders = $this->laravelProviderList($configuredProviders, $packages, $role);
 
             $this->writePhpArray($this->paths->packages($role), $packages);
-            $this->writePhpArray($this->paths->providers($role), $providers);
             $this->writePhpArray($this->paths->services($role), $this->compileServices($allProviders));
             if ($sourcePackages !== []) {
                 $identity->record($this->paths->installIdentity($role), $snapshot);
@@ -72,9 +73,6 @@ final class BuildRuntimeRoleProviderManifestsAction
         $this->writePhpArray($this->paths->metadata(), [
             'schema_version' => 1,
             'source_packages_sha256' => hash_file('sha256', $sourcePackagesPath),
-            'bootstrap_providers_sha256' => is_file($bootstrapProvidersPath)
-                ? hash_file('sha256', $bootstrapProvidersPath)
-                : null,
             'roles' => array_map(
                 static fn (RuntimeRole $role): string => $role->value,
                 RuntimeRole::deploymentRoles(),
@@ -162,14 +160,11 @@ final class BuildRuntimeRoleProviderManifestsAction
             }
         }
 
-        return array_values(array_filter(
-            array_unique([
-                ...$frameworkProviders,
-                ...$packageProviders,
-                ...$applicationProviders,
-            ]),
-            class_exists(...),
-        ));
+        return $this->policy->existingProviders(array_values(array_unique([
+            ...$frameworkProviders,
+            ...$packageProviders,
+            ...$applicationProviders,
+        ])));
     }
 
     /**
@@ -219,16 +214,6 @@ final class BuildRuntimeRoleProviderManifestsAction
         throw_unless(is_array($value), RuntimeException::class, sprintf('Runtime role manifest source [%s] must return an array.', $path));
 
         return $value;
-    }
-
-    /** @return list<string> */
-    private function providerList(string $path): array
-    {
-        if (! is_file($path)) {
-            return [];
-        }
-
-        return array_values(array_filter($this->requireArray($path), is_string(...)));
     }
 
     /** @param array<mixed> $value */

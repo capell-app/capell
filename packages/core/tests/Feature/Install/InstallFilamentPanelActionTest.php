@@ -3,24 +3,17 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Install\InstallFilamentPanelAction;
-use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
 use Capell\Core\Contracts\ProgressReporter;
-use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Support\Install\InstallRunState;
 use Capell\Core\Support\Install\NullProgressReporter;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
-use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
-use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Core\Tests\Support\Install\RecordingInstallProgressReporter;
 use Capell\Tests\Support\GeneratedPhpFixture;
 use Capell\Tests\Support\TailwindFixture;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\PanelRegistry;
-use Illuminate\Container\Container;
 use Illuminate\Contracts\Console\Kernel as ConsoleKernel;
-use Illuminate\Filesystem\Filesystem;
-use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
@@ -496,7 +489,7 @@ it('throws when the fresh filament process fails', function (): void {
     InstallFilamentPanelAction::run(new NullProgressReporter);
 })->throws(RuntimeException::class, 'Failed to scaffold Filament panel: Composer could not load Filament.');
 
-it('refreshes existing runtime role manifests before a subsequent admin subprocess on retry', function (): void {
+it('gives the next process a panel scaffolded after the runtime role manifests were built', function (): void {
     File::ensureDirectoryExists(app_path('Providers/Filament'));
     File::put(app_path('Providers/Filament/FilamentInstallRetryPanelProvider.php'), <<<'PHP'
 <?php
@@ -518,28 +511,39 @@ class FilamentInstallRetryPanelProvider extends PanelProvider
     }
 }
 PHP);
-    $originalApplication = app();
-    $application = new Application($this->temporaryBasePath);
-    Container::setInstance($originalApplication);
-    $paths = new RuntimeRoleCachePaths($application);
-    app()->instance(RuntimeRoleCachePaths::class, $paths);
-    File::ensureDirectoryExists(dirname($paths->metadata()));
-    File::put($paths->metadata(), '<?php return [];');
-    File::put($application->bootstrapPath('cache/packages.php'), '<?php return [];');
     $provider = 'App\\Providers\\Filament\\FilamentInstallRetryPanelProvider';
-    File::put($application->bootstrapPath('providers.php'), '<?php return ' . var_export([$provider], true) . ';');
+    File::ensureDirectoryExists(base_path('bootstrap/cache'));
+    File::put(base_path('bootstrap/providers.php'), '<?php return [];');
+    $providersInNewProcess = function (string $role, string $action): array {
+        $repositoryPath = dirname(__DIR__, 5);
+        $process = new SymfonyProcess(
+            [PHP_BINARY, $repositoryPath . '/tests/fixtures/RuntimeRole/boot-application.php', $this->temporaryBasePath, $action],
+            $repositoryPath,
+            [
+                'CAPELL_RUNTIME_ROLE' => $role,
+                'CAPELL_TESTBENCH_RUNTIME_ROLE' => false,
+                'APP_CONFIG_CACHE' => false,
+                'APP_PACKAGES_CACHE' => false,
+                'APP_SERVICES_CACHE' => false,
+                'APP_ROUTES_CACHE' => false,
+                'APP_EVENTS_CACHE' => false,
+                'CAPELL_RUNTIME_CACHE_STAGING' => false,
+            ],
+        );
+
+        return json_decode($process->mustRun()->getOutput(), true, 512, JSON_THROW_ON_ERROR)['providers'];
+    };
+
+    expect($providersInNewProcess('combined', 'build'))->toBe([]);
+
+    File::put(base_path('bootstrap/providers.php'), '<?php return ' . var_export([$provider], true) . ';');
     require_once app_path('Providers/Filament/FilamentInstallRetryPanelProvider.php');
-    app()->instance(BuildRuntimeRoleProviderManifestsAction::class, new BuildRuntimeRoleProviderManifestsAction(
-        $application,
-        new Filesystem,
-        $paths,
-        new RuntimeRoleProviderPolicy,
-    ));
 
     InstallFilamentPanelAction::run(new NullProgressReporter);
 
-    expect(require $paths->providers(RuntimeRole::Combined))->toContain($provider)
-        ->and(require $paths->providers(RuntimeRole::Public))->not->toContain($provider);
+    expect($providersInNewProcess('combined', 'list'))->toBe([$provider])
+        ->and($providersInNewProcess('authoring', 'list'))->toBe([$provider])
+        ->and($providersInNewProcess('public', 'list'))->toBe([]);
 });
 
 it('does not rebuild a panel whose provider the application already registered', function (): void {
