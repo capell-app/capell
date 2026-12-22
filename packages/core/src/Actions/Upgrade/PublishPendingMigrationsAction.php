@@ -6,6 +6,7 @@ namespace Capell\Core\Actions\Upgrade;
 
 use Capell\Core\Data\MigrationPublishResult;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Deployment\ReleaseRootWriteGuard;
 use Capell\Core\Support\Migration\MigrationFileScanner;
@@ -95,7 +96,8 @@ class PublishPendingMigrationsAction
             return true;
         }
 
-        $items = MigrationFileScanner::names($path);
+        // A copy left in the host's folder would run on the host's next plain `php artisan migrate`.
+        $items = InstallMode::withoutHostPermissionMigrations(MigrationFileScanner::names($path));
 
         if ($items === []) {
             return true;
