@@ -337,9 +337,13 @@ The dashboard Capell info widget also links to the Upgrades page so the upgrade 
 
 ## Package permissions for Authors and Editors
 
-A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account.
+A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps what packages gave the role.
 
-The upgrade does not change a role your site made itself. Someone whose own role is a site-made administrator role cannot change an Editor's account until a super admin adds the new permission to that role. See [who can change whom](../admin/users-and-roles.md#who-can-change-whom).
+The upgrade does not change a role your site made itself. Someone whose own role is a site-made administrator role cannot change an Editor's account until a super admin adds the new permission to that role, or gives them the Administrator role as well. If the Roles screen does not list the permission, use the second way. See [who can change whom](../admin/users-and-roles.md#who-can-change-whom).
+
+Publishing Studio adds roles of its own, such as Workspace editor (`workspace_editor`) and Page reviewer (`page_reviewer`). An Administrator who does not hold those permissions cannot change the account of someone with one of these roles. A super admin can change it, or can give the Administrator the same role on that site with **Give site access**, and then the Administrator can.
+
+If your site has no super admin, someone with command-line access can make one. For a new account, run `php artisan capell:user you@example.com --create`. For an existing account, follow [Admin access](troubleshooting.md#admin-access), which uses `php artisan shield:super-admin`. A super admin can open every site and every setting, so choose the person who owns the installation.
 
 ## Durable Operation Tracking
 

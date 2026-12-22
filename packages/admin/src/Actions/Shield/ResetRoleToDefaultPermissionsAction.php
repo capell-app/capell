@@ -21,7 +21,10 @@ class ResetRoleToDefaultPermissionsAction
     {
         $guardName = $role->guard_name;
         $before = $this->permissionNamesForRole($role);
-        $permissionNames = ResolveDefaultRolePermissionsAction::run($role->name, $guardName);
+        $permissionNames = [
+            ...ResolveDefaultRolePermissionsAction::run($role->name, $guardName),
+            ...ResolvePackagePermissionsHeldByRoleAction::run($role, $guardName),
+        ];
 
         $role->syncPermissions(
             Permission::query()

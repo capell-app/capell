@@ -6,11 +6,14 @@ use Capell\Admin\Actions\AssignPermissionsToRole;
 use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\GrantAdministratorPackageDefaultsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
+use Capell\Admin\Actions\Shield\ResetRoleToDefaultPermissionsAction;
 use Capell\Admin\Actions\Sites\SyncSitePermissionsAction;
+use Capell\Admin\Actions\SyncCapellPermissionsAction;
 use Capell\Admin\Actions\Users\ApplyRoleTemplateAction;
 use Capell\Admin\Actions\Users\GrantUserSiteAccessAction;
 use Capell\Admin\Data\SitePermissions\SyncSitePermissionsData;
 use Capell\Admin\Enums\PageEnum;
+use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
@@ -26,7 +29,9 @@ use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person
 use Capell\Admin\Tests\Fixtures\Permissions\AuthorWritingPermissions;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Tests\Fixtures\Models\User;
@@ -484,6 +489,50 @@ it('lets an Administrator change an Editor again once a new package permission r
 
     expect(Gate::forUser($manager)->allows('update', $editor))->toBeTrue();
 });
+
+it('keeps what packages ship on a default role when it is reset, so an Administrator may still update an Editor', function (bool $perSite, PermissionSyncMode $installedAs): void {
+    $manifest = CapellManifestData::fromArray(capellManifestV3Array(
+        name: 'vendor/author-writing',
+        overrides: ['contributes' => [['type' => 'permission', 'class' => AuthorWritingPermissions::class]]],
+    ));
+    CapellCore::registerManifestPackage($manifest);
+    CapellCore::forcePackageInstalled($manifest->name);
+    // The package's own installer may give it before Capell records anything.
+    $this->author->givePermissionTo(Permission::findOrCreate('fixture.write-articles', 'web'));
+    $this->editor->givePermissionTo('fixture.write-articles');
+
+    SyncCapellPermissionsAction::run($installedAs);
+    $this->administrator->givePermissionTo(Permission::findOrCreate('Update:User', 'web'));
+
+    $administrator = personHolding($this->administrator);
+
+    $editor = personHolding($this->editor);
+    rolesPerSite($perSite);
+    $mayUpdate = static fn (): bool => Gate::forUser($administrator)->allows('update', $editor);
+
+    expect($mayUpdate())->toBeTrue('before a reset');
+
+    $kept = [];
+
+    foreach ([$this->administrator, $this->editor, $this->author] as $role) {
+        $role->givePermissionTo(Permission::findOrCreate('owner.added', 'web'));
+        ResetRoleToDefaultPermissionsAction::run($role);
+        $kept[$role->name] = $role->permissions()->whereIn('name', ['fixture.write-articles', 'owner.added'])->pluck('name')->all();
+    }
+
+    expect($kept)->toBe(array_fill_keys(['administrator', 'editor', 'author'], ['fixture.write-articles']))
+        ->and($mayUpdate())->toBeTrue('after a reset');
+
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect($mayUpdate())->toBeTrue('after an upgrade');
+
+    // Running the installer again keeps it too.
+    SyncCapellPermissionsAction::run(PermissionSyncMode::Install);
+
+    expect($this->administrator->permissions()->where('name', 'fixture.write-articles')->exists())->toBeTrue();
+})->with('role storage')->with([PermissionSyncMode::Upgrade, PermissionSyncMode::Extension]);
 
 it('opens your own account only when your role opens the Users screen', function (string $role, bool $opens): void {
     $person = personHolding($this->{$role});
