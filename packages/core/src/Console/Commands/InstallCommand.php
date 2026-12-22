@@ -20,6 +20,7 @@ use Capell\Core\Actions\Install\ResolveInstallFirstPageStatusAction;
 use Capell\Core\Actions\Install\ResolveInstallPresetAction;
 use Capell\Core\Actions\Install\ResolveServeCommandAction;
 use Capell\Core\Actions\Install\ResolveTableCollisionsAction;
+use Capell\Core\Actions\Install\ResolveUserModelInstructionsAction;
 use Capell\Core\Actions\Install\RunArtisanCommandAction;
 use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
 use Capell\Core\Actions\Install\UpdateInstallAppUrlAction;
@@ -39,6 +40,7 @@ use Capell\Core\Data\Install\InstallOrchestrationData;
 use Capell\Core\Data\Install\InstallRunResultData;
 use Capell\Core\Data\Install\InstallSuiteSelectionData;
 use Capell\Core\Data\Install\TableCollisionData;
+use Capell\Core\Data\Install\UserModelInstructionsData;
 use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
@@ -557,6 +559,15 @@ class InstallCommand extends Command implements InstallOrchestrationHost
 
         [$packages, $themeExtraPackages] = $this->includeSelectedThemePackage($packages, $selectedThemeKey, $freshInstall);
         $installTimePackageNames = $this->installTimePackageNamesFromSelection();
+        // Before anything in the application or its database changes, and before the rest of the questions.
+        $userModel = ResolveUserModelInstructionsAction::run([...$packages->keys()->all(), ...$installTimePackageNames]);
+        if ($userModel instanceof UserModelInstructionsData && ! $planOnly) {
+            $this->failureExplained = true;
+            $this->outputUserModelInstructions($userModel);
+
+            return CommandAlias::FAILURE;
+        }
+
         // The person's own answers decide the administrator only once the packages are known.
         $userPrompter = $this->userPrompter();
         // A fresh install deletes every account before the administrator step, so an account
@@ -658,6 +669,11 @@ class InstallCommand extends Command implements InstallOrchestrationHost
                 $hasFrontend,
                 ['all'],
             );
+
+            if ($userModel instanceof UserModelInstructionsData) {
+                $this->outputUserModelInstructions($userModel);
+                $this->newLine();
+            }
 
             $this->info(__('capell-core::install.review.plan_hint'));
 
@@ -800,6 +816,14 @@ class InstallCommand extends Command implements InstallOrchestrationHost
             runNpmBuild: $runNpmBuild,
             cachesToClear: $cachesToClear,
         );
+    }
+
+    private function outputUserModelInstructions(UserModelInstructionsData $instructions): void
+    {
+        $this->error($instructions->message);
+        foreach ($instructions->lines as $line) {
+            $this->line(OutputFormatter::escape($line));
+        }
     }
 
     /** @param array{url: string, serve: string} $target */

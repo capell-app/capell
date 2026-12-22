@@ -1,8 +1,11 @@
 const { expect } = require('@playwright/test')
 
+// Keep both lists the same as PublicOutputLeakPolicy in Core.
 const ALLOWED_CAPELL_ATTRIBUTES = new Set([
     'data-capell-agent-schema',
     'data-capell-agent-tools',
+    'data-capell-consent',
+    'data-capell-consent-placeholder',
     'data-capell-cookie',
     'data-capell-interaction',
     'data-capell-origin-cookie',
@@ -11,6 +14,7 @@ const ALLOWED_CAPELL_ATTRIBUTES = new Set([
     'data-capell-stylesheet-fallback-active',
     'data-capell-stylesheet-recovery',
     'data-capell-stylesheet-recovery-runtime',
+    'data-capell-track',
 ])
 
 const ALLOWED_CAPELL_ATTRIBUTE_PREFIXES = [
@@ -128,6 +132,13 @@ async function expectSafePublicHtml(page, forbiddenValues, options = {}) {
     expect(inspectPublicHtml(html, forbiddenValues, options)).toEqual([])
 }
 
+// Wait for every file and font the page asked for: leaving it earlier cancels a
+// download, which the journey then reports as a failed request.
+async function expectFullyLoaded(page) {
+    await page.waitForLoadState('load')
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+}
+
 async function expectPublicPage({
     page,
     response,
@@ -152,6 +163,7 @@ async function expectPublicPage({
     }
 
     await expectSafePublicHtml(page, forbiddenValues)
+    await expectFullyLoaded(page)
 }
 
 async function expectDraftIsPrivate({
@@ -164,10 +176,12 @@ async function expectDraftIsPrivate({
     expect(response.status(), 'draft public status').toBe(404)
     await expect(page.getByText(title, { exact: true })).toHaveCount(0)
     await expectSafePublicHtml(page, forbiddenValues)
+    await expectFullyLoaded(page)
 }
 
 module.exports = {
     expectDraftIsPrivate,
+    expectFullyLoaded,
     expectPublicPage,
     expectSafePublicHtml,
     inspectPublicHtml,

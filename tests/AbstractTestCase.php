@@ -15,7 +15,6 @@ use Capell\Core\Models\Media;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
-use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
 use Capell\Tests\Fixtures\Components\Headers\CustomHeader as FakeCustomHeader;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Fixtures\Policies\RolePolicy;
@@ -25,7 +24,6 @@ use Capell\Tests\Support\WorkerCompiledViewPath;
 use Filament\SpatieLaravelSettingsPluginServiceProvider;
 use Illuminate\Cache\CacheManager;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
-use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -242,77 +240,7 @@ abstract class AbstractTestCase extends TestCase
             return __DIR__ . '/fixtures/bootstrap/providers.php';
         }
 
-        if ($filename === 'app.php' && getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true') {
-            return __DIR__ . '/../tests/Support/runtime-role-testbench-bootstrap.php';
-        }
-
         return parent::getApplicationBootstrapFile($filename);
-    }
-
-    #[Override]
-    protected function resolveApplicationResolvingCallback(mixed $app): void
-    {
-        parent::resolveApplicationResolvingCallback($app);
-
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench creates the application in the runtime-role bootstrap file and
-            // then runs its own resolving callback around that returned instance. The
-            // latter swaps in Testbench's generic package manifest; restore the role-aware
-            // binding before the outer configuration and provider phases continue.
-            RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-        }
-    }
-
-    #[Override]
-    protected function resolveApplicationConfiguration(mixed $app): void
-    {
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench creates AND FULLY BOOTS the application inside the runtime-role
-            // bootstrap file (config resolved, providers registered, config merged by
-            // those providers), then runs this same resolveApplicationConfiguration()
-            // step again around that already-booted instance. Testbench's own
-            // LoadConfiguration bootstrap (Orchestra\Testbench\Bootstrap\LoadConfiguration)
-            // unconditionally rebuilds the config repository from an empty array and
-            // reloads only the skeleton's config/*.php files — it has no knowledge of
-            // config merged by already-registered service providers via
-            // mergeConfigFrom(). Because those providers (Filament's SupportServiceProvider
-            // included) already registered during the first boot, Laravel never re-runs
-            // their register() method on this second pass, so package config merged
-            // in the first boot (e.g. filament.default_filesystem_disk) is silently
-            // dropped and never restored. ImageColumn::getDiskName()
-            // then reads a null default disk and throws a TypeError, but only when this
-            // runtime-role bootstrap runs the app through two config-loading passes,
-            // which is only wired up when CAPELL_TESTBENCH_RUNTIME_ROLE is set (the
-            // Coverage CI job). Re-running configuration resolution here would
-            // reproduce that data loss, so skip it and just keep the role-specific
-            // cache paths pinned on the environment, mirroring what
-            // resolveApplicationBootstrappers() already does for the provider phase.
-            RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-
-            return;
-        }
-
-        parent::resolveApplicationConfiguration($app);
-    }
-
-    #[Override]
-    protected function resolveApplicationBootstrappers(mixed $app): void
-    {
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench has assembled the complete provider list by this point. Re-apply
-            // the role filter immediately before provider registration so the outer
-            // test-case providers are retained in the selected graph.
-            $app->instance('config_loaded_from_cache', false);
-            $app->make(Repository::class)->set('app.providers', $this->getPackageProviders($app));
-            RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-            RuntimeRoleBootstrap::configureResolvedConfiguration(
-                $app,
-                includeApplicationProviders: false,
-                includeAdditionalProviders: false,
-            );
-        }
-
-        parent::resolveApplicationBootstrappers($app);
     }
 
     /**
@@ -481,13 +409,6 @@ abstract class AbstractTestCase extends TestCase
         }
 
         $this->registerPublishConfig('core');
-
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true') {
-            $this->registerPackageConfig(
-                'capell',
-                require __DIR__ . '/../packages/core/config/capell.php',
-            );
-        }
 
         foreach ($packages as $package_key => $package) {
             $config = require dirname(__DIR__) . $this->getPackageFile($package);

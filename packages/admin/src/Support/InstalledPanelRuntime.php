@@ -227,6 +227,7 @@ final class InstalledPanelRuntime
      */
     public function recordOwnership(Route $route): void
     {
+        VoltRouteComponent::record($route);
         if (! PanelOwnership::of($route) instanceof PanelOwnership) {
             $this->ownershipAtRegistration($route)->recordOn($route);
         }
@@ -244,7 +245,9 @@ final class InstalledPanelRuntime
         // A cached closure is never unserialised to be read, so record now whether it runs Capell code. Classes
         // stay readable once cached, and are not loaded at registration. Without Composer's map nothing is
         // recorded: the route is refused per request instead, and a later process records it correctly.
+        // A Volt page keeps its component's name, so it is judged per request too.
         if ($ownership?->kind === RouteOwnershipEnum::Panel && $route->getAction('uses') instanceof Closure
+            && VoltRouteComponent::nameOf($route) === null
             && is_array($this->capellRoots()) && $this->runsCapellCode($route)) {
             $route->action[self::CAPELL_CODE_ACTION] = true;
         }
@@ -753,7 +756,7 @@ final class InstalledPanelRuntime
         // Laravel gathers middleware again during termination, even after the match listener returns
         // 503. A broken controller must not throw a second time while terminating that refusal.
         $route->computedMiddleware = [];
-        $id = PanelOwnership::of($route)->panel ?? AdminPanelEntrypoint::PANEL;
+        $id = PanelOwnership::of($route)->panel ?? AdminPanelEntrypoint::panel();
         // Keyed by route, so a refused route never masks a later failure of the panel itself.
         resolve(InstalledRuntimeLifecycle::class)->recordFailure($throwable, 'capell-app/admin', self::class, 'admin', 'panel-route-coverage', $id . ':' . ($route->getName() ?? $route->uri()));
         Log::warning(__('capell-admin::message.extension_panel_route_refused', ['route' => $route->getName() ?? $route->uri()]), [
@@ -819,6 +822,8 @@ final class InstalledPanelRuntime
 
         $authenticated = $declaredAuthentication
             || $this->runsAdminCode($instance)
+            // A Volt page here runs the panel's sign-in unless it is declared with `guests: true`.
+            || VoltRouteComponent::nameOf($instance) !== null
             || $provenance['panels'] !== [];
         // Retain declared authentication only: admin-code inference must not turn a public framework
         // action into an authenticated-group route on the next reconciliation.
@@ -1143,7 +1148,7 @@ final class InstalledPanelRuntime
         }
 
         if ($panels !== []) {
-            return PanelOwnership::panel(array_key_first($panels), $route->getDomain(), $declared['guests'] || $this->isSignInPage($route));
+            return PanelOwnership::panel((string) array_key_first($panels), $route->getDomain(), $declared['guests'] || $this->isSignInPage($route));
         }
 
         if ($this->isPublicAction($route) || $this->isPublicRouteFile($route)) {
@@ -1157,10 +1162,12 @@ final class InstalledPanelRuntime
                 $route->domain($domain);
             }
 
-            return PanelOwnership::panel(AdminPanelEntrypoint::PANEL, $domain, false);
+            return PanelOwnership::panel(AdminPanelEntrypoint::panel(), $domain, false);
         }
 
-        if ($this->runsAdminCode($route)) {
+        // Volt may not have its folders yet, so a Volt page is judged by its component once the route is finished,
+        // as a Route::livewire() page is.
+        if (VoltRouteComponent::nameOf($route) === null && $this->runsAdminCode($route)) {
             return PanelOwnership::refused('capell-admin::message.extension_panel_route_unowned');
         }
 
@@ -1273,7 +1280,7 @@ final class InstalledPanelRuntime
      * The panels the route names (`filament.{panel}.`) or whose panel middleware it declares. As a route is
      * registered these come only from its route groups; as it is matched, from all it declares now.
      *
-     * @return array<string, true>
+     * @return array<array-key, true> PHP keeps a numeric id as an integer key.
      */
     private function panelsNamedBy(Route $route, bool $asMatched, bool $includeUnknown = false): array
     {
@@ -1345,11 +1352,7 @@ final class InstalledPanelRuntime
     /** The Filament page class served directly or through Livewire's route macro. */
     private function filamentPage(Route $route): ?string
     {
-        $class = $this->actionCode($route)[0];
-        if ($class === LivewirePageController::class) {
-            $component = $route->getAction('livewire_component');
-            $class = LivewireRouteComponentClass::of($component);
-        }
+        $class = $this->actionSource($route)[0];
 
         return $class !== null && is_subclass_of($class, BasePage::class) ? $class : null;
     }
@@ -1389,12 +1392,18 @@ final class InstalledPanelRuntime
     }
 
     /**
-     * The class the route runs, resolving Livewire's page macro to its component, and the file that holds it.
+     * The class the route runs, resolving Livewire's page macro and Volt's pages to their component, and the
+     * file that holds it. A Volt component that cannot be found throws, which refuses the route.
      *
      * @return array{0: class-string|null, 1: string|null}
      */
     private function actionSource(Route $route): array
     {
+        $volt = VoltRouteComponent::nameOf($route);
+        if ($volt !== null) {
+            return VoltRouteComponent::source($volt);
+        }
+
         [$class, $file] = $this->actionCode($route);
         if ($class === LivewirePageController::class) {
             $component = $route->getAction('livewire_component');
@@ -1402,6 +1411,11 @@ final class InstalledPanelRuntime
             // classification waits for the finished action; it never exempts a panel-owned route.
             if ($component === null) {
                 return [null, null];
+            }
+
+            // A single-file page compiles to a file elsewhere, so the view it was written in is the one judged.
+            if (is_string($component)) {
+                return VoltRouteComponent::source($component);
             }
 
             $class = LivewireRouteComponentClass::of($component);
@@ -1444,6 +1458,7 @@ final class InstalledPanelRuntime
         }
 
         unset($this->refusedRoutes[$route]);
+        VoltRouteComponent::record($route);
         try {
             $reason = $this->refusal($route, $matchers);
             if ($reason !== null) {
@@ -1607,7 +1622,7 @@ final class InstalledPanelRuntime
     }
 
     /**
-     * The source and route directories of the admin packages, found through Composer's PSR-4 map,
+     * The source, route and resource directories of the admin packages, found through Composer's PSR-4 map,
      * each with the namespace its source directory holds. Their test suites are not admin code.
      *
      * @return array<string, string|null>
@@ -1621,14 +1636,15 @@ final class InstalledPanelRuntime
         $roots = [];
         foreach ($this->sourceRoots(self::ADMIN_NAMESPACES) ?? [] as $source => $prefix) {
             $roots[$source] = $prefix;
-            $roots[$this->routesBeside($source)] ??= null;
+            $roots[$this->beside($source, 'routes')] ??= null;
+            $roots[$this->beside($source, 'resources')] ??= null;
         }
 
         return $this->adminRoots = $roots;
     }
 
     /**
-     * The source and route directories of every package under the Capell namespace, the same way as the admin
+     * The source, route and resource directories of every package under the Capell namespace, the same way as the admin
      * packages' roots. A host mapping a Capell namespace onto its own root is the host's code, not a package's.
      * False when Composer's map could not be read.
      *
@@ -1650,7 +1666,8 @@ final class InstalledPanelRuntime
         foreach (array_keys($sources) as $source) {
             if ($application === false || dirname($source) !== $application) {
                 $roots[$source] = true;
-                $roots[$this->routesBeside($source)] = true;
+                $roots[$this->beside($source, 'routes')] = true;
+                $roots[$this->beside($source, 'resources')] = true;
             }
         }
 
@@ -1730,10 +1747,10 @@ final class InstalledPanelRuntime
         Log::error(__('capell-admin::message.capell_package_map_unreadable'), $throwable instanceof Throwable ? ['exception' => $throwable] : []);
     }
 
-    /** A package's route files sit beside its source directory. */
-    private function routesBeside(string $source): string
+    /** A package's route files, and the views its Volt pages are written in, sit beside its source directory. */
+    private function beside(string $source, string $directory): string
     {
-        return dirname($source) . DIRECTORY_SEPARATOR . 'routes' . DIRECTORY_SEPARATOR;
+        return dirname($source) . DIRECTORY_SEPARATOR . $directory . DIRECTORY_SEPARATOR;
     }
 
     /** @return array{middleware: array<string>, auth: array<string>, tenant: array<string>} */

@@ -421,3 +421,20 @@ it('preserves executable macro homepages after stock removal', function (string 
         "Route::prefix('admin')->group(fn () => Route::rootRouteEditorHome());",
     ],
 ]);
+
+it('leaves the name of a removed welcome route pointing at the home page', function (string $facade): void {
+    $before = "<?php\n\nuse Illuminate\\Support\\Facades\\Route;\n\n";
+    $after = "\n\nRoute::view('dashboard', 'dashboard')->name('dashboard');\n";
+    $edited = new RootRouteEditor($before . $facade . "::view('/', 'welcome')->name('home');" . $after)->removeStockWelcomeRoutes();
+    $editor = new RootRouteEditor($edited);
+
+    expect($edited)->toBe($before . $facade . "::redirect('/home', '/')->name('home');" . $after)
+        ->and($editor->hasRootRoute())->toBeFalse()
+        ->and($editor->hasStockWelcomeRoute())->toBeFalse();
+
+    Route::setRoutes(new RouteCollection);
+    eval(substr($edited, 5));
+    Route::getRoutes()->refreshNameLookups();
+    expect(route('home', absolute: false))->toBe('/home')
+        ->and(Route::getRoutes()->match(Request::create('/home'))->uri())->toBe('home');
+})->with(['imported facade' => 'Route', 'qualified facade' => '\\' . Route::class]);

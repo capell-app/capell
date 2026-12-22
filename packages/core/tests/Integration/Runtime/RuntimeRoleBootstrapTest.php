@@ -193,9 +193,7 @@ function bootRuntimeRoleFixture(string $role, ?string $manifestState = null): ar
         $role,
         ...($manifestState === null ? [] : [$manifestState]),
     ], $repositoryPath, [
-        // The direct fixture must not inherit Testbench's runtime bootstrap selector
-        // or the role-specific cache paths installed by the parent Pest process.
-        'CAPELL_TESTBENCH_RUNTIME_ROLE' => false,
+        // The direct fixture must not inherit cache paths from the parent Pest process.
         'APP_CONFIG_CACHE' => false,
         'APP_PACKAGES_CACHE' => false,
         'APP_SERVICES_CACHE' => false,

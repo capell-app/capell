@@ -39,7 +39,7 @@ final class LivewireRouteComponentClass
 
         /** @var Factory $factory */
         $factory = resolve('livewire.factory');
-        $sourcePath = self::compiledSourcePath($component);
+        $sourcePath = self::sourcePath($component);
 
         if ($sourcePath === null) {
             return $factory->resolveComponentClass($component);
@@ -70,7 +70,7 @@ final class LivewireRouteComponentClass
     }
 
     /** The source of a single- or multi-file component, or null when Livewire resolves a class instead. */
-    private static function compiledSourcePath(string $component): ?string
+    public static function sourcePath(string $component): ?string
     {
         /** @var Finder $finder */
         $finder = resolve('livewire.finder');

@@ -51,6 +51,7 @@ class NameInput extends TextInput
 
             $set(sprintf('translations.%s.title', $key), $state);
         })->extraInputAttributes(['x-on:change' => <<<'JS'
+            const seeded = [];
             if ($state?.trim()) {
                 const translations = $get('translations') ?? {};
                 const key = Object.keys(translations)[0];
@@ -59,8 +60,41 @@ class NameInput extends TextInput
                     && !(translations[key].title ?? '').trim()
                 ) {
                     $set('translations.' + key + '.title', $state);
+                    seeded.push('translations.' + key + '.title');
                 }
             }
-        JS], merge: true);
+        JS . self::selectSeededTitleJs()], merge: true);
+    }
+
+    /**
+     * Selects a title this script has just filled when the person is moving into it, as Tab
+     * already does. A click puts the cursor after the filled text instead, so what they typed
+     * or pasted into a field they saw as empty was added to the name.
+     */
+    protected static function selectSeededTitleJs(): string
+    {
+        return <<<'JS'
+
+            if (seeded.length) {
+                const name = $state;
+                const select = () => queueMicrotask(() => {
+                    const field = document.activeElement;
+                    const path = Array.from(field?.attributes ?? [])
+                        .find((attribute) => attribute.name.startsWith('wire:model'))?.value;
+                    if (field?.value === name && seeded.some((title) => path?.endsWith('.' + title))) {
+                        field.select();
+                    }
+                });
+                // Only the move out of the name counts: the next press or key ends it.
+                const move = new AbortController();
+                for (const next of ['pointerdown', 'keydown']) {
+                    document.addEventListener(next, () => move.abort(), { capture: true, signal: move.signal });
+                }
+                // The mouse places its cursor after focus, so select once the click is complete.
+                document.addEventListener('focusin', () => document.querySelector(':active')
+                    ? document.addEventListener('click', select, { once: true, signal: move.signal })
+                    : select(), { once: true, signal: move.signal });
+            }
+        JS;
     }
 }

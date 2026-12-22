@@ -1,6 +1,10 @@
 name: Editor to public golden path
 
+# Runs on every release tag, and nightly on main so a failure is seen before a release
+# rather than after it.
 on:
+  schedule:
+    - cron: '53 2 * * *'
   workflow_dispatch:
   push:
     tags:
@@ -15,7 +19,6 @@ concurrency:
 
 jobs:
   editor-public-golden-path:
-    if: github.actor != 'dependabot[bot]'
     name: Fresh install, author, cache, and restore
     # Playwright has no Chromium for ubuntu-latest (26.04) yet.
     runs-on: ubuntu-24.04

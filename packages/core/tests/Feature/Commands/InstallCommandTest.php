@@ -33,6 +33,7 @@ use Capell\Core\Support\Marketplace\InstallReceipts;
 use Capell\Core\Support\Migration\MigrationFilesystemInterface;
 use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
+use Capell\Core\Tests\Feature\Commands\Fixtures\ApplicationUserWithOwnCode;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeMigrationFilesystem;
 use Capell\Core\Tests\Feature\Commands\Fixtures\FakeRunInstallAction;
 use Capell\Core\Tests\Feature\Commands\Fixtures\SilentFailureInstallCommand;
@@ -416,6 +417,29 @@ it('prints the install plan and exits without running steps', function (): void 
 
     expect($fake->callCount)->toBe(0)
         ->and(Site::query()->count())->toBe(0);
+});
+
+it('names what the User model needs in the plan, and stops the install before anything changes', function (): void {
+    setupInstallTest(['capell-app/admin']);
+    $fake = bindFakeRunInstallAction();
+    config()->set('auth.providers.users.model', ApplicationUserWithOwnCode::class);
+    $options = ['--packages' => 'capell-app/admin', '--url' => 'https://example.test', '--admin-email' => 'owner@example.test', '--theme' => 'none', '--no-interaction' => true];
+    $environment = is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null;
+    $panels = glob(app_path('Providers/Filament/*')) ?: [];
+
+    artisanCommand('capell:install', [...$options, '--plan' => true])
+        ->expectsOutputToContain('Capell Install Plan')
+        ->expectsOutputToContain('use \\Spatie\\Permission\\Traits\\HasRoles;')
+        ->assertSuccessful();
+
+    artisanCommand('capell:install', $options)
+        ->expectsOutputToContain(__('capell-core::install.user_model.interface'))
+        ->expectsOutputToContain('use \\Spatie\\Permission\\Traits\\HasRoles;')
+        ->assertFailed();
+
+    expect($fake->callCount)->toBe(0)
+        ->and(is_file(base_path('.env')) ? file_get_contents(base_path('.env')) : null)->toBe($environment)
+        ->and(glob(app_path('Providers/Filament/*')) ?: [])->toBe($panels);
 });
 
 it('includes the asset build in the plan of a frontend install without applying it', function (): void {

@@ -26,7 +26,7 @@ function mountedNameInputForTest(NameInput $field, array $data, string $operatio
  * @param  array<string, mixed>  $data
  * @return array<string, mixed>
  */
-function runNameUpdaterJsForTest(NameInput $field, array $data, string $operation, bool $typing = false): array
+function runNameUpdaterJsForTest(NameInput $field, array $data, string $operation, bool $typing = false, ?string $focus = null, bool $pointer = false, bool $later = false): array
 {
     $field = mountedNameInputForTest($field, $data, $operation);
     $process = new Process(['node', __DIR__ . '/Fixtures/run-name-updater.mjs']);
@@ -36,6 +36,9 @@ function runNameUpdaterJsForTest(NameInput $field, array $data, string $operatio
         'typing' => $typing,
         'state' => $data['name'],
         'data' => $data,
+        'focus' => $focus,
+        'pointer' => $pointer,
+        'later' => $later,
     ], JSON_THROW_ON_ERROR));
     $process->mustRun();
 
@@ -125,6 +128,40 @@ it('preserves a distinct public title in both page settings schema variants', fu
     expect($field->makeGetUtility()('translations'))->toBe($data['translations'])
         ->and(runNameUpdaterJsForTest($field, $data, 'replicate'))->toBe($data);
 })->with(['legacy', 'page-configuration']);
+
+/** @param class-string<NameInput> $fieldClass */
+it('selects the title it fills as the person moves into it, so typing or pasting replaces it', function (string $fieldClass, bool $pointer): void {
+    $result = runNameUpdaterJsForTest($fieldClass::make('name')->withTitleUpdater(), [
+        'name' => 'Internal reference',
+        'translations' => ['english' => ['title' => '']],
+    ], 'create', focus: 'translations.english.title', pointer: $pointer);
+
+    expect(data_get($result, 'data.translations.english.title'))->toBe('Internal reference')
+        ->and($result['selections'])->toBe(['translations.english.title']);
+})->with([[NameInput::class], [PageNameInput::class]])->with(['keyboard' => false, 'mouse' => true]);
+
+/** @param class-string<NameInput> $fieldClass */
+it('leaves the cursor alone when the person comes back to the filled title later', function (string $fieldClass): void {
+    $result = runNameUpdaterJsForTest($fieldClass::make('name')->withTitleUpdater(), [
+        'name' => 'Internal reference',
+        'translations' => ['english' => ['title' => '']],
+    ], 'create', focus: 'translations.english.title', pointer: true, later: true);
+
+    expect($result['selections'])->toBe([]);
+})->with([[NameInput::class], [PageNameInput::class]]);
+
+/** @param class-string<NameInput> $fieldClass */
+it('leaves the cursor alone in a field it did not fill', function (string $fieldClass, string $title, string $focus): void {
+    $result = runNameUpdaterJsForTest($fieldClass::make('name')->withTitleUpdater(), [
+        'name' => 'Internal reference',
+        'translations' => ['english' => ['title' => $title, 'meta' => ['title' => 'Internal reference']]],
+    ], 'create', focus: $focus);
+
+    expect($result['selections'])->toBe([]);
+})->with([[NameInput::class], [PageNameInput::class]])->with([
+    'a title the person wrote' => ['Internal reference', 'translations.english.title'],
+    'another field with the same text' => ['', 'translations.english.meta.title'],
+]);
 
 /** @param class-string<NameInput> $fieldClass */
 it('seeds the completed name instead of the first keystroke in the client', function (string $fieldClass): void {

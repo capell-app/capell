@@ -7,6 +7,7 @@ namespace Capell\Core\Actions\Install;
 use Capell\Core\Data\Install\TableCollisionData;
 use Capell\Core\Data\Manifest\ExtensionLegacyTableData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\MissingSqliteDatabase;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
 use Capell\Core\Support\Packages\PackageRoleResolver;
@@ -40,7 +41,15 @@ final class FindTableCollisionsAction
                 return false;
             }
 
-            return ! TableName::migrationRecorded($table->migration);
+            if (TableName::migrationRecorded($table->migration)) {
+                return false;
+            }
+
+            // An embedded install makes these tables in another migration. When that one is recorded, an earlier
+            // run made the table after finding the name free, so it is Capell's own.
+            return ! (InstallMode::isEmbedded()
+                && in_array($table->migration, InstallMode::HOST_TABLE_MIGRATIONS, true)
+                && TableName::migrationRecorded(InstallMode::EMBEDDED_TABLES_MIGRATION));
         }));
     }
 

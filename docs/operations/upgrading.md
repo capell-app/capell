@@ -14,6 +14,28 @@ Composer removes the Block Library package, and naming Marketplace keeps the Fou
 
 A site created from the Capell skeleton also reads Block Library views in `resources/css/filament/admin/theme.css`. Change `vendor/capell-app/block-library/resources/views/` to `vendor/capell-app/layout-builder/resources/modules/block-library/views/`, then run `npm run build`.
 
+## Impersonation needs a permission
+
+This applies to a standalone site whose User model does not have Capell's `HasImpersonation` trait and that has its own impersonation button, or its own code that calls `Impersonation::enter()`. An embedded install, and a site that uses only **Act as owner** with the trait, need no change.
+
+From the moment Composer installs this release, staff who use the site's own button to act as a user need the **Impersonate Users** permission (`impersonate_users`). Your own rule, if you have one, still applies as well. Without the permission the button is hidden.
+
+To give it, as a super admin:
+
+1. Open **Roles** and create a role, or edit one of your own. Author, Editor and Administrator cannot be changed this way.
+2. Under **Custom Permissions**, tick **Impersonate Users** and save.
+3. Open each person from **Users** and choose the role in the **Roles** field.
+
+Use the **Roles** field, not **Manage site permissions**. Your own panel has no selected site, so only a role held for the whole account counts there. In Capell's admin, a role held for the whole account stops applying on a site where the person has a site role, so give them the role on that site too if they also use **Act as owner**.
+
+The other limits of **Act as owner** apply too: see [who can act as whom](../admin/users-and-roles.md#who-can-act-as-whom).
+
+**Staff who sign in with another model**, such as an `Operator` with a guard of its own and no roles, cannot hold the permission, so they can no longer act as a user. Give them an account of your User model with the permission. They can still act as people of another model, such as customers, under your own rule.
+
+**A button for people of another model** needs their guard, for example `Impersonate::make()->guard('customer')`. Without one it signs in to the panel's guard, which loads the user with the same number, so both rules are asked about that user.
+
+**A model with the trait** keeps its own answers. If you replaced `canBeImpersonated()` with a rule that favours some people who ask, it is now given the person who is signed in. It used to be given nobody, so check that it says what you want.
+
 ## Upgrading to 1.0.92
 
 This release removes options, screens and roles that overlapped, so people have fewer choices to make. Run `php artisan capell:upgrade`. It is the only upgrade command and it carries out the role changes below. Take a backup first.
@@ -91,6 +113,7 @@ is created, and refuses anything it cannot prove.
   sign-in controllers outside admin code keep serving guests unless they declare authentication.
   Panel-owned admin pages and controllers require the panel's authentication even in this group,
   including application and plugin subclasses of `Filament\Pages\SimplePage` or other Filament pages.
+  The application's Volt pages registered in this group require it too.
   Filament's `Login`, `RequestPasswordReset`, `ResetPassword` and `Register` pages (and their subclasses)
   keep serving guests. Public framework endpoints keep their exemption only outside authenticated groups.
   Custom magic-link or OTP sign-in, invitation acceptance and SSO provider picker pages must explicitly
@@ -114,8 +137,9 @@ is created, and refuses anything it cannot prove.
     exclusions that remove required security refuse the route with 503.
     A package route that the Capell admin serves outside Filament's pages registers through
     `AdminRouteProvenance::entrypoint()`, which places it under the admin path and on the admin domain
-    and runs the admin panel's stack and sign-in. `AdminRouteProvenance::panel($id, ...)` declares a
-    different panel. Both declarations refuse requests until Capell has synchronised that panel;
+    and runs the admin panel's stack and sign-in. In an embedded install that is the panel Capell was
+    added to, whatever its id is. Call it from a route file or a provider's `boot()`, not `register()`.
+    `AdminRouteProvenance::panel($id, ...)` declares a different panel. Both declarations refuse requests until Capell has synchronised that panel;
     registering it with Filament alone is insufficient. `guests: true` skips sign-in for routes
     credentialed by a URL signature, while retaining package middleware.
 
@@ -124,7 +148,9 @@ is created, and refuses anything it cannot prove.
   `AdminRouteProvenance::host(static function (): void { ... })`. These declared host routes run their
   own middleware and are reported as collisions in the boot log and by `capell:doctor`
   (`admin.routes.ownership`). A `Route::livewire()` page is classified by its resolved component,
-  rather than Livewire's page controller: application components keep serving as ordinary application
+  rather than Livewire's page controller, and a `Volt::route()` page by its Volt component (class-based,
+  functional or anonymous). A Volt page whose component cannot be found is refused. Application
+  components keep serving as ordinary application
   routes, subject to the same panel-path rule. Pages, controllers and components in admin code still
   require panel ownership, including inside a host declaration; recorded ownership, panel names and
   panel middleware continue to protect panel routes.
@@ -568,7 +594,7 @@ Writes a `rolled_back` row, then marks the original `success` row as `superseded
 
 `capell_upgrade_runs` and `capell_upgrade_run_events` are append-only operational records. Capell v1 does not prune them automatically. Keep successful dry-run records for at least 30 days, successful production records for at least 180 days, and failed/manual-required records until an operator has reviewed or exported them.
 
-A normal dry run returns success when the report is generated. Add `--strict` to return a failure for actionable findings; unknown backup, migration or version-history status is reported as a warning and does not itself fail strict mode. A successful report does not establish that a backup exists or that migrations are reversible.
+A normal dry run returns success when the report is generated. Add `--strict` to return a failure for actionable findings; a migration table or version history that cannot be read is reported as a warning and does not itself fail strict mode. The report lists the version changes and the migrations that will run. It does not check that a backup exists or that a migration can be reversed, and it does not list upgrade steps, because only running their code can say which are needed.
 
 ## CI / automated deploys
 

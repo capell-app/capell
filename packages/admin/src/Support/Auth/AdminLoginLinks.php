@@ -65,7 +65,7 @@ final class AdminLoginLinks
 
     public static function panel(): Panel
     {
-        $panel = Filament::getCurrentPanel() ?? Filament::getPanel(AdminPanelEntrypoint::PANEL, isStrict: false);
+        $panel = Filament::getCurrentPanel() ?? Filament::getPanel(AdminPanelEntrypoint::panel(), isStrict: false);
 
         throw_unless($panel instanceof Panel, LogicException::class, 'Sign-in links need a Filament panel.');
 

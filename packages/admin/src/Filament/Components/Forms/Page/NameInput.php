@@ -57,15 +57,17 @@ class NameInput extends BaseNameInput
                 }
 
                 return ['x-on:change' => <<<'JS'
+                    const seeded = [];
                     if ($state?.trim()) {
                         const translations = $get('translations') ?? {};
                         for (const [key, translation] of Object.entries(translations)) {
                             if (translation && !(translation.title ?? '').trim()) {
                                 $set(`translations.${key}.title`, $state);
+                                seeded.push(`translations.${key}.title`);
                             }
                         }
                     }
-                JS];
+                JS . self::selectSeededTitleJs()];
             }, merge: true);
     }
 }

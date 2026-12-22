@@ -17,7 +17,6 @@ it('keeps role method calls on the user model inside UserAccess and the user tra
     $allowed = [
         'core/src/Support/Permissions/TraitUserAccess.php',
         'core/src/Models/Concerns/HasSitePermissions.php',
-        'admin/src/Models/Concerns/HasImpersonation.php',
     ];
     $pattern = '/(?<receiver>\$?\w+|\)|\])\s*\??->\s*(?<method>isGlobalAdmin|hasRole|hasAnyRole|hasAllRoles|hasExactRoles|assignRole|removeRole|syncRoles|getRoleNames|hasPermissionTo|hasAnyPermission|hasAllPermissions|checkPermissionTo|givePermissionTo|revokePermissionTo|syncPermissions|getPermissionNames|getAllPermissions|assignRoleForSite|assignGlobalRole|removeRoleForSite|getRolesForSite|hasRoleForSite|hasPermissionForSite|hasGlobalRole|getAssignedSiteIds|getAllAssignedSiteIds)\s*\(/';
     $nonUserReceivers = ['$role', '$package'];

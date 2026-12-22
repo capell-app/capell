@@ -25,7 +25,7 @@ If your application already runs a Filament panel, you can add Capell's screens 
     }
     ```
 
-    `embedded()` throws an error naming `CAPELL_PANEL_MODE` if the panel mode is not `embedded`, so a panel never runs half embedded.
+    `embedded()` throws an error naming `CAPELL_PANEL_MODE` if the panel mode is not `embedded`, so a panel never runs half embedded. Give the panel its `->id()` before this line: packages register their screens for that id as the plugin is added.
 
 3. Add Capell's views to your panel theme, so Tailwind builds the classes Capell's screens use. In your theme CSS file:
 

@@ -29,8 +29,8 @@ enum InstallMode: string
 
     /**
      * Migrations that tie a Capell table to the host's roles, add a foreign key to the host's users table,
-     * rebuild it or rewrite its rows. 2026_12_16_000010_add_embedded_install_tables_and_user_columns creates
-     * the same table and columns for an embedded install without those changes.
+     * rebuild it or rewrite its rows. EMBEDDED_TABLES_MIGRATION creates the same table and columns for an
+     * embedded install without those changes.
      */
     public const array HOST_TABLE_MIGRATIONS = [
         '2026_05_10_190832_20_create_page_role_restrictions_table',
@@ -38,6 +38,9 @@ enum InstallMode: string
         '2026_10_29_000002_repair_ancillary_user_columns',
         '2026_12_02_000010_add_first_sign_in_columns_to_users_table',
     ];
+
+    /** Creates, in an embedded install, the table and columns HOST_TABLE_MIGRATIONS would have. */
+    public const string EMBEDDED_TABLES_MIGRATION = '2026_12_16_000010_add_embedded_install_tables_and_user_columns';
 
     /**
      * A mistyped mode must not quietly fall back to standalone: that would run

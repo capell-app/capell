@@ -100,7 +100,7 @@ it('lets an editor who holds the rollback permission on the page site restore it
 
     restoreAccessHistory($this->page)
         ->callAction(TestAction::make('rollback')->table($this->target))
-        ->assertNotified();
+        ->assertDispatched('page-version-restored');
 
     expect($this->translation->fresh()->title)->toBe('First');
 });

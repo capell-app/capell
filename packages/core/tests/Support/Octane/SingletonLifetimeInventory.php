@@ -33,6 +33,7 @@ use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\Reports\ReportRegistry;
 use Capell\Admin\Support\UserMenu\UserMenuItemRegistry;
 use Capell\Admin\Support\Users\AccountQuestionMemo;
+use Capell\Admin\Support\VoltRouteComponent;
 use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Support\Workspace\AdminWorkspaceRegistry;
 use Capell\Core\Actions\DemoPackageAction;
@@ -295,6 +296,7 @@ final class SingletonLifetimeInventory
             ApplyAdminHeaderSettings::class => 'Keyed weakly by the panel object: the global search provider class and position the panel was built with, captured on its first request before any header setting changes them. The value comes from panel configuration alone, never from a request, tenant or user, and a rebuilt panel starts afresh, so one request never answers for another.',
             ContainWidgetRenderFailure::class => 'Failed widgets and the method each widget is running are held in WeakMaps keyed by the Livewire component object, so an entry goes with its component at the end of the request; the render depth is incremented and decremented in finally. Livewire flush-state clears all three, so nothing carries from one request, tenant or user to the next.',
             LivewireRouteComponentClass::class => 'Caches the class name of a compiled Livewire route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the class is still declared and the source and compiled file modification times are unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data and a changed file is recompiled.',
+            VoltRouteComponent::class => 'Caches the class name of a Volt route component by its source path, so a process stops redeclaring the same anonymous class. An entry is reused only while the source file modification time is unchanged; the name depends on that file alone, never on a request, tenant or user, so it carries no operation data.',
             TableName::class => 'Holds the config repository of the current container only, behind a weak reference; a different container, or a rebind of config on that container, replaces it before the next read, and every value is still read live from it, so nothing from one request answers for another.',
             PageUrlRedirectHitRecorder::class => 'The daily-table-exists flag is set only after the table is seen and a missing table is checked again on the next hit; it holds no operation data and only skips a repeated schema lookup for the process lifetime.',
             ExtensionQuarantine::class => 'The missing-table flag only suppresses repeated warnings for the process lifetime and carries no operation data.',

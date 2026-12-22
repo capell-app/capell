@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\HeaderNavigation;
 
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\PageUrlPresenter;
@@ -38,7 +39,7 @@ final class HeaderNavigationAccessResolver
             return false;
         }
 
-        return ! $actor instanceof FilamentUser || $actor->canAccessPanel(FilamentPanels::get('admin'));
+        return ! $actor instanceof FilamentUser || $actor->canAccessPanel(FilamentPanels::get(AdminPanelEntrypoint::panel()));
     }
 
     /**
