@@ -1,6 +1,6 @@
 # Production checklist: what must run and what to monitor
 
-Use this page to set up a production host and its monitoring. Most Capell failures in production are not errors: a stopped queue worker or scheduler leaves pages that publish and never update, and nothing on the page says why. Tick each row below once, then connect each signal to your alerting.
+Use this page to set up a production host and its monitoring. Most Capell failures in production are not errors: a stopped queue worker or scheduler leaves pages that publish and never update, and nothing on the page says why. Tick each row below once, then connect each signal to your alerting. Choosing a host, or about to install? Start with the [hosting checklist](#hosting-checklist).
 
 ## Must be running
 
@@ -17,16 +17,16 @@ The full worker, Supervisor and crontab configuration is in [Going live](going-l
 
 ## Must be monitored
 
-| What          | How to check                                                                                                                                                                                | How to alert                                                                                                                                                                     |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Capell Doctor | `php artisan capell:doctor --json`. It exits non-zero when a check fails. Warnings leave it passing; list them with `php artisan capell:doctor --warnings`.                                 | Run it on a schedule or from your monitoring agent and alert on a non-zero exit. Also alert on any warning you treat as urgent, such as the scheduler one below.                 |
-| Scheduler     | Core records a scheduler heartbeat every five minutes. The Scheduler row in Site Health reads it: green with the last run when it is fresh, red in production when it is older than 15 minutes or missing after the first 15 minutes. Doctor's `core.hosting.platform` check warns in production when the heartbeat is older than 15 minutes, and straight away when none has been recorded, with no grace period after install. | Alert on that warning in the Doctor JSON. A stopped scheduler cannot report itself, so run the check from outside the scheduler (cron on another host or your monitoring agent). |
+| What          | How to check                                                                                                                                                                                                                                                                                                                                                                                                                                           | How to alert                                                                                                                                                                                                       |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Capell Doctor | `php artisan capell:doctor --json`. It exits non-zero when a check fails. Warnings leave it passing; list them with `php artisan capell:doctor --warnings`.                                                                                                                                                                                                                                                                                            | Run it on a schedule or from your monitoring agent and alert on a non-zero exit. Also alert on any warning you treat as urgent, such as the scheduler one below.                                                   |
+| Scheduler     | Core records a scheduler heartbeat every five minutes. The Scheduler row in Site Health reads it: green with the last run when it is fresh, red in production when it is older than 15 minutes or missing after the first 15 minutes. Doctor's `core.hosting.platform` check warns in production when the heartbeat is older than 15 minutes, and straight away when none has been recorded, with no grace period after install.                       | Alert on that warning in the Doctor JSON. A stopped scheduler cannot report itself, so run the check from outside the scheduler (cron on another host or your monitoring agent).                                   |
 | Queue worker  | Doctor's `core.queue.worker` check (a warning, production only) and the Queue worker row in Site Health. Core's schedule sends a heartbeat job to each queue in `CAPELL_HEALTH_QUEUES` every five minutes, and a queue whose heartbeat has not been taken for 15 minutes is reported while the scheduler is running. On the database driver, jobs waiting more than 15 minutes are reported too. `php artisan queue:monitor` still shows queue length. | Alert on the `core.queue.worker` warning in the Doctor JSON. The heartbeat part cannot fire when the scheduler is stopped (the waiting-jobs part on the database driver can), so keep the Scheduler alert as well. |
-| Failed jobs   | `php artisan queue:failed`, or the `failed_jobs` row count grouped by job class.                                                                                                            | Alert on new rows. Clear a row only after fixing its cause; see [Failed jobs](deploy-and-cache-refresh.md#failed-jobs).                                                          |
-| Package cache | Doctor's `core.packages.cache-fresh` check (critical) and the Package cache row in Site Health. Laravel's `/up` answers 500 while the cache does not match the installed Composer packages. | Point an uptime monitor at `/up`; a 500 after a deploy means the package cache is stale.                                                                                         |
-| Backups       | `php artisan capell:backup:health --json`. It exits non-zero when storage is unavailable, there is no completed snapshot, the newest is stale, retention is short, or a checksum is wrong.  | Alert on a non-zero exit.                                                                                                                                                        |
-| Critical CSS  | `capell:frontend-optimizer:status --json` when Frontend Optimiser is installed.                                                                                                             | Alert on missing, stale or failed artifacts in the report.                                                                                                                       |
-| Site Health   | The Site Health page in the admin. Red rows need action before traffic.                                                                                                                     | Review it after every deploy. [Site Health](site-health.md) lists every row.                                                                                                     |
+| Failed jobs   | `php artisan queue:failed`, or the `failed_jobs` row count grouped by job class.                                                                                                                                                                                                                                                                                                                                                                       | Alert on new rows. Clear a row only after fixing its cause; see [Failed jobs](deploy-and-cache-refresh.md#failed-jobs).                                                                                            |
+| Package cache | Doctor's `core.packages.cache-fresh` check (critical) and the Package cache row in Site Health. Laravel's `/up` answers 500 while the cache does not match the installed Composer packages.                                                                                                                                                                                                                                                            | Point an uptime monitor at `/up`; a 500 after a deploy means the package cache is stale.                                                                                                                           |
+| Backups       | `php artisan capell:backup:health --json`. It exits non-zero when storage is unavailable, there is no completed snapshot, the newest is stale, retention is short, or a checksum is wrong.                                                                                                                                                                                                                                                             | Alert on a non-zero exit.                                                                                                                                                                                          |
+| Critical CSS  | `capell:frontend-optimizer:status --json` when Frontend Optimiser is installed.                                                                                                                                                                                                                                                                                                                                                                        | Alert on missing, stale or failed artifacts in the report.                                                                                                                                                         |
+| Site Health   | The Site Health page in the admin. Red rows need action before traffic.                                                                                                                                                                                                                                                                                                                                                                                | Review it after every deploy. [Site Health](site-health.md) lists every row.                                                                                                                                       |
 
 The Frontend Optimiser status command registers only when the package is installed:
 
@@ -35,6 +35,47 @@ The Frontend Optimiser status command registers only when the package is install
 ```bash
 php artisan capell:frontend-optimizer:status --json
 ```
+
+## Hosting checklist
+
+- Capell supports immutable 128 MB shared-hosting limits by running bounded, resumable install steps. It does not inspect or change PHP's `memory_limit`.
+- A non-`sync` queue needs a persistent queue worker. Laravel's scheduler is separate and needs `php artisan schedule:run` every minute in production.
+- Keep `storage/` and `bootstrap/cache/` writable by the web and worker users, and know where the host records PHP and web-server errors.
+- Process execution (`proc_open`) is required for local automated Composer and package lifecycle work. Marketplace readiness reports this before confirmation and changes the call to action to deployment/manual instructions when the limitation is deliberate. Do not bypass the check or increase browser timeouts; enable the process API, use a deployment publisher, or apply the recorded commands during deployment. Database backup commands have their own binary checks.
+- Database backups shell out to `mysqldump` or `pg_dump`. Slim containers usually ship neither — install them, point `capell-backup.binaries.*` at them, or use SQLite, which needs no external binary.
+- Installing extensions from the admin UI runs Composer against the application root, so it cannot work on a read-only or immutable deployment. Install extensions during your build instead. Paid packages need a Capell-issued Composer credential that expires 30 minutes after issue (and, when issued for an installation, is bound to that instance and domain), so request it immediately before the build and never bake it into a reusable image or long-lived CI secret. See [Paid package access](../getting-started/install-matrix.md#paid-package-access).
+- Rebuilding frontend assets from the admin UI needs Node and npm on the server. If your image has neither, build assets in CI and deploy the output.
+- Marketplace installs use their own queue. A plain `php artisan queue:work` will not process them — see [configuration](../development/configuration.md#marketplace-config).
+- Host-specific Marketplace capability tiers and every readiness remediation are documented in [Marketplace hosting](marketplace-hosting.md).
+- Running more than one application node adds requirements of its own, including a shared cache store. Read [web server configuration](web-server.md#multiple-nodes) first.
+
+Run `php -m` with the PHP binary used for Composer and Artisan to check the CLI extensions. Check the web server's PHP configuration separately, and the queue worker's runtime if it uses another PHP binary or configuration; they may not use the CLI settings.
+
+Run `php artisan capell:doctor` after installing to confirm the environment. See [hosting and installation troubleshooting](troubleshooting.md#install-and-hosting) for the exact errors, checks, worker setup, scheduler command, and log locations.
+
+<a id="file-permissions"></a>
+
+## Install-time write permissions
+
+The install user needs write access to the paths selected by the plan. Common paths are:
+
+- `.env`;
+- `composer.json` and `composer.lock` when packages are added or removed;
+- `app/Models/User.php`;
+- `app/Providers/Filament/AdminPanelProvider.php`;
+- `config/`, `routes/web.php`, and `database/migrations/`;
+- `resources/css/filament/admin/` and generated frontend CSS;
+- `storage/`, `bootstrap/cache/`, and `public/` asset links.
+
+Prefer running Composer and Artisan as the deployment user that owns the release. Do not make the whole application writable by the web process. After installation, retain only normal Laravel runtime write access to `storage/`, `bootstrap/cache/`, and any configured generated-output directories.
+
+Set `CAPELL_RELEASE_ROOT_MODE` to match the deployed layout:
+
+- `mutable` accepts a directly addressed checkout or build root when every target path is writable. Set `CAPELL_SERVER_SIDE_TOOLING=true` as well only when the running server is deliberately allowed to install Marketplace extensions itself.
+- `immutable` covers read-only containers and serverless-style releases. Runtime Composer and migration publication are blocked; apply them while building the next image or release.
+- `atomic` covers a `current` symlink pointing at versioned releases. Runtime release-root writes are blocked even when the target directory is writable, preventing a long-running request from modifying the old release after promotion.
+
+Capell also detects symlink components in a root declared `mutable` and blocks the write. Do not work around this protection by making versioned release directories writable.
 
 ## Related guides
 

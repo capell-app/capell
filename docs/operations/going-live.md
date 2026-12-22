@@ -34,11 +34,11 @@ by making versioned release directories writable, because a long-running request
 modify a release you have already promoted away from.
 
 The full description of each mode, and the paths the installer needs to write, is in
-[Install-time write permissions](../getting-started/install.md#install-time-write-permissions).
+[Install-time write permissions](production-checklist.md#install-time-write-permissions).
 
 If you chose `immutable` or `atomic`, plan now for how extensions and frontend assets get
 built, because the admin UI will refuse to do it later. Both are build-time steps. See the
-[hosting checklist](../getting-started/install.md#hosting-checklist) and
+[hosting checklist](production-checklist.md#hosting-checklist) and
 [Marketplace hosting](marketplace-hosting.md).
 
 ## Point DNS at the site
@@ -416,7 +416,10 @@ Then confirm, from outside:
 - the administrator can sign in and the Pages workspace is styled;
 - Site Health has no red checks, including trusted proxies;
 - the queue worker and scheduler are both running;
-- database and media backups are enabled, offsite, monitored, and restorable.
+- database and media backups are enabled, offsite, monitored, and restorable;
+- no optional package reports an unresolved health, compatibility, or removal issue.
+
+Read [Upgrading](upgrading.md) before launch too, so the first upgrade is planned.
 
 ### Telling the edge apart from the origin
 
