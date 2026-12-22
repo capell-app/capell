@@ -455,9 +455,19 @@ final class CapellCacheManager
     public function incrementSharedCounter(string $key): int
     {
         return $this->withCacheIncrementLock('raw:' . $key, function () use ($key): int {
-            Cache::store()->add($key, (int) (microtime(true) * 1_000_000), self::SHARED_COUNTER_TTL_SECONDS);
+            $cache = Cache::store();
+            $clock = (int) (microtime(true) * 1_000_000);
+            $cache->add($key, $clock, self::SHARED_COUNTER_TTL_SECONDS);
+            $incremented = $cache->increment($key);
 
-            return $this->incrementStoreKey($key);
+            if (is_int($incremented)) {
+                return $incremented;
+            }
+
+            // The counter was dropped in between: the clock is past every number given out.
+            $cache->put($key, $clock, self::SHARED_COUNTER_TTL_SECONDS);
+
+            return $clock;
         });
     }
 

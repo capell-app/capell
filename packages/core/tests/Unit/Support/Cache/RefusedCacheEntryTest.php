@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Capell\Core\Support\Cache\CapellCacheManager;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 
 beforeEach(function (): void {
@@ -61,4 +63,16 @@ it('counts up for every process and never returns to a number after the counter 
     $third = $this->manager->incrementSharedCounter('shared-counter');
 
     expect($second)->toBe($first + 1)->and($third)->toBeGreaterThan($second);
+});
+
+it('takes the clock when the counter is dropped while it is counted', function (): void {
+    $store = Mockery::mock(new ArrayStore);
+    $store->shouldReceive('increment')->once()->andReturnFalse();
+    Cache::extend('forgetful', fn (): Repository => Cache::repository($store));
+    config(['cache.default' => 'forgetful', 'cache.stores.forgetful' => ['driver' => 'forgetful']]);
+    $before = (int) (microtime(true) * 1_000_000);
+
+    $number = $this->manager->incrementSharedCounter('shared-counter');
+
+    expect($number)->toBeGreaterThanOrEqual($before)->and(Cache::get('shared-counter'))->toBe($number);
 });
