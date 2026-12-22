@@ -11,6 +11,7 @@ use Capell\Admin\Enums\UserSchemaHookEnum;
 use Capell\Admin\Exceptions\ProtectedAccountException;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
+use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\HiddenRoles;
@@ -105,7 +106,7 @@ class UserForm implements FormConfigurator
 
             CheckboxList::make('roles')
                 ->label(__('capell-admin::form.roles'))
-                ->helperText(__('capell-admin::generic.user_roles_info'))
+                ->helperText(__('capell-admin::site_permissions.account_roles_help'))
                 ->relationship(
                     name: 'roles',
                     titleAttribute: 'name',
@@ -170,6 +171,8 @@ class UserForm implements FormConfigurator
         ];
 
         $mainSections = [
+            ...($context->record instanceof Model ? [GiveSiteAccessAction::noSiteCallout($context->record)] : []),
+
             Section::make(__('capell-admin::form.user_identity'))
                 ->description(__('capell-admin::generic.user_identity_description'))
                 ->columns()

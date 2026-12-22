@@ -25,8 +25,8 @@ return [
         'preset' => 'What they can do',
         'see_what_they_can_do' => 'See what they can do',
         'sites' => 'Sites they can work on',
-        'sites_help' => 'Leave empty to let them do this on every site, or choose sites to limit them to those only.',
-        'sites_placeholder' => 'All sites',
+        'sites_help' => 'Leave empty for all the sites you have now. You can add later sites from their user page.',
+        'sites_placeholder' => 'All current sites',
     ],
     'validation' => [
         'email_taken' => 'Someone already uses this email address. If they have not accepted their invitation yet, use "Send the invitation again" on their row.',

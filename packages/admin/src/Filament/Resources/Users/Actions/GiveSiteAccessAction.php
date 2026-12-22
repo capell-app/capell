@@ -7,8 +7,10 @@ namespace Capell\Admin\Filament\Resources\Users\Actions;
 use Capell\Admin\Actions\Users\GrantUserSiteAccessAction;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\SiteAccessFields;
+use Capell\Admin\Support\Users\UserListState;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Callout;
 use Filament\Schemas\Components\Text;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -20,6 +22,21 @@ use Illuminate\Validation\ValidationException;
 final class GiveSiteAccessAction
 {
     public const string NAME = 'giveSiteAccess';
+
+    /**
+     * Said first on the page of someone who holds a role but would sign in to no pages,
+     * with this action as the one thing that puts it right.
+     */
+    public static function noSiteCallout(Model $person): Callout
+    {
+        return Callout::make(__('capell-admin::users_list.no_site_yet'))
+            ->key('noSiteYet')
+            ->description(__('capell-admin::site_permissions.no_site_yet_description', ['name' => (string) $person->getAttribute('name')]))
+            ->warning()
+            ->columnSpanFull()
+            ->visible(fn (): bool => UserListState::cannotOpenAnySite($person))
+            ->actions([self::make($person)->record($person)->color('primary')->button()]);
+    }
 
     public static function make(?Model $person = null): Action
     {

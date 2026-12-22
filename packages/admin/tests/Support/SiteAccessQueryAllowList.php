@@ -320,6 +320,12 @@ final class SiteAccessQueryAllowList
                 // The site is only looked up by id so SyncSitePermissionsAction::grant() can authorise the actor for it; a site the actor cannot manage is refused there and nothing is changed.
                 'handle|' . Site::class . '::query()->find((int) $grant[\'site_id\'])',
             ],
+            'packages/admin/src/Support/Users/UserListState.php' => [
+                // Account keys only, to say who can open no site at all. Scoping either read to the viewer would call
+                // someone with a site the viewer cannot see siteless; the Users list has already chosen whom to show.
+                'noSiteUserIdsQuery|' . DB::class . '::connection($model->getConnectionName())->table($pivot)->where(\'model_type\', $model->getMorphClass())->select(\'model_id\')',
+                'noSiteUserIdsQuery|' . Site::class . "::query()->select('id')",
+            ],
             'packages/admin/src/Support/Users/AccountWideRoles.php' => [
                 // Reads only role names assigned with no site (team) value; this is the account-wide role list, not site content.
                 'namesForUser|' . DB::class . '::table($pivot)->join($roles, $roles . \'.id\', \'=\', $pivot . \'.role_id\')->whereIn($pivot . \'.model_type\', array_values(array_unique([$user::class, $user->getMorphClass()])))->where($pivot . \'.model_id\', $user->getKey())->whereNull($pivot . \'.\' . $team)->pluck($roles . \'.name\')->all()',
