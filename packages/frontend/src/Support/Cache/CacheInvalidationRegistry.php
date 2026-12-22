@@ -27,6 +27,7 @@ final class CacheInvalidationRegistry
         private readonly CacheInvalidationExecutor $executor,
         private readonly TranslationCacheDependencyRegistry $translationDependencies,
         private readonly PublicRenderDataCacheDependencyRegistry $publicRenderDataDependencies,
+        private readonly RenderedModelChangeLog $changes,
     ) {
         foreach ($this->dependencies->allPatterns() as $pattern) {
             $this->executor->registerCacheInvalidationPattern($pattern);
@@ -51,6 +52,15 @@ final class CacheInvalidationRegistry
                 $this->executor->execute(new CacheInvalidationPlanData([CacheInvalidationRule::flushFrontendTag()]));
             }
         });
+
+        // Recorded again now that the caches a render reads from are cleared: one built in
+        // between may hold the old copy they still had.
+        $reachedDate = RenderedModelChangeObserver::reachedDate($model);
+        $this->changes->record($model, $reachedDate);
+
+        if ($reachedDate) {
+            RenderedModelChangeObserver::announceReachedDate($model);
+        }
 
         // The pre-change state has now been invalidated; a later change records its own.
         resolve(PreChangeInvalidationSnapshots::class)->forget($model);

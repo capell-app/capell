@@ -24,7 +24,7 @@ Use this when changing `capell-app/frontend` routing, cache behaviour, runtime s
 - `SettingsMigrationProviderInterface` maps to `FrontendSettingsMigrationProvider`.
 - `FontMimeTypeResolverInterface` maps to `FontMimeTypeResolver`.
 - `FrontendResponseRendererRegistry` is scoped and registers Blade and Livewire response renderers.
-- `RenderedModelTracker` is scoped and defaults to `NullRenderedModelTracker`.
+- `RenderedModelTracker` is scoped and defaults to `CapturingRenderedModelTracker`.
   Loaders that serve a model from cache track it, because a cache hit fires no
   `retrieved` event. A tracker that also implements
   `CapturesRenderedModelIdentities` lets `PublicPageRenderDataCache` store the
@@ -59,6 +59,25 @@ Aux services:
 - `LayoutWidgetRegistry` from `capell/core` provides frontend Blade and Livewire component aliases.
 - `OnFrontendContextResolved` is a singleton listener.
 - The URL generator binding switches to `SiteUrlGenerator` when `capell-frontend.use_site_domain_for_urls` is true. Otherwise it uses Laravel's `UrlGenerator`.
+
+## Stored page data and changed records
+
+`PublicPageRenderDataCache` stores the data a page is rendered from (`capell-frontend.public_render_data_cache`, on by default). A stored entry is used only while every record the page shows is as it was when its request opened.
+
+- Core notes every Eloquent model loaded during the request, whatever its class. A package registers nothing.
+- When a model is updated, deleted or restored, Core records the change once the transaction commits. The cost is the same however many pages show the record.
+- The next visit to a page that shows it builds the page again. Other pages stay stored. One visitor builds while the others wait.
+- An entry stops being used when a record on the page reaches its `visible_from` or `visible_until`.
+- When a record comes back into public view (restored, or given new publication dates), every page is built again on its next visit, because a page stored while it was hidden may not name it. The same applies to a changed `status` on a `Statusable` model.
+- A draft row (`workspace_id` above 0) does not make live pages build again.
+
+What a package has to do:
+
+- **Track records served from its own cache.** Call `track()` on `RenderedModelTracker` for each one, because a cached model fires no `retrieved` event.
+- **Report changes that fire no model event**, such as a query update or `saveQuietly()`. Call `CacheInvalidationRegistry::invalidateChangedModel()` with the changed model after the commit.
+- **Report a date that has passed.** Pass the unchanged `Publishable` record to the same method from a scheduled command. Core then dispatches `FrontendSurrogateKeysInvalidated`, so a package that stores HTML can withdraw the pages showing it. A model on Core's own schedule (`SchedulesPublication`) needs nothing more.
+
+A package that stores HTML should also listen for `FrontendSurrogateKeysInvalidated`: Core dispatches it with the `site-{id}` key when a `Publishable` record is restored.
 
 ## Runtime manifest contributors
 
