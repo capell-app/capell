@@ -127,6 +127,14 @@ repos:
         types: [text]
         # Also over the pushed range, and in CI through scripts/guards/check-commit-range.sh.
         stages: [pre-commit, pre-push, manual]
+      # Reads the whole tree in about a second. CI's Content guards job runs it on every pull request.
+      - id: ticket-references
+        name: No internal ticket numbers in tracked files
+        entry: python3 -B scripts/check-ticket-references.py
+        language: system
+        always_run: true
+        pass_filenames: false
+        stages: [pre-commit, pre-push]
       - id: checkfordebugging
         name: check for debugging methods
         description: 'Check the dd(), dump() or any ray() methods have not been left in'
