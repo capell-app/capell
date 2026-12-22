@@ -31,6 +31,22 @@ export default function capellContentLockHeartbeat(config) {
         localDraftUnavailable: false,
         localDraftChanged: false,
         localDraftChangedMessage: config.localDraftChangedMessage ?? '',
+        // The page editor reopens with the copy its last visit left; other editors do not autosave.
+        offersOwnCopy: Boolean(config.offersOwnCopy),
+        pageVersion: config.pageVersion ?? null,
+        localDraftOlderMessage: config.localDraftOlderMessage ?? '',
+        autosavedHash: null,
+        restoredDraft: false,
+        notSavedTemplate: config.notSavedMessage ?? '',
+        notSavedHelp: config.notSavedHelp ?? '',
+        newerSaveTemplate: config.newerSaveMessage ?? '',
+        newerSaveHelp: config.newerSaveHelp ?? '',
+        reloadLabel: config.reloadLabel ?? '',
+        copyTextLabel: config.copyTextLabel ?? '',
+        textCopiedMessage: config.textCopiedMessage ?? '',
+        copyTextFailedMessage: config.copyTextFailedMessage ?? '',
+        copiedMessage: '',
+        uncopiedText: '',
         localDraftGeneration: 0,
         recoveredDraftKey: null,
         recoveredDraftRaw: null,
@@ -68,12 +84,14 @@ export default function capellContentLockHeartbeat(config) {
         readOnly: Boolean(config.initialConflict),
         canRequestTakeover: Boolean(config.initialConflict),
         released: false,
+        keepsLock: false,
         draftsCleared: false,
         requestHookCleanup: null,
 
         init() {
             this.initialDataHash = this.dataHash()
             this.lastDurableDataHash = this.initialDataHash
+            this.setAsideOwnCopy()
             this.localDraft = this.readStoredLocalDraft()
             this.localDraftAvailable = this.localDraft !== null
             this.cleanupExpiredLocalDrafts()
@@ -108,7 +126,11 @@ export default function capellContentLockHeartbeat(config) {
                         return
                     }
 
+                    const autosavedAt = this.$wire.autosavedAt
+                    const hash = this.dataHash()
                     succeed(() => {
+                        if (this.$wire.autosavedAt !== autosavedAt)
+                            this.markAutosaved(hash)
                         this.queueLocalDraft()
                         this.heartbeat()
                     })
@@ -442,6 +464,7 @@ export default function capellContentLockHeartbeat(config) {
         },
 
         clearHeartbeatState() {
+            const wasReadOnly = this.readOnly
             if (this.draftsCleared === 'page') this.draftsCleared = false
             this.failedChecks = 0
             this.signedOut = false
@@ -450,6 +473,8 @@ export default function capellContentLockHeartbeat(config) {
             this.heartbeatUnavailable = false
             this.canRequestTakeover = false
             this.setReadOnly(false)
+            // The editor saves what it could not save meanwhile.
+            if (wasReadOnly) this.$dispatch?.('content-lock-free')
         },
 
         clearConflict() {
@@ -588,6 +613,75 @@ export default function capellContentLockHeartbeat(config) {
             markInert(this.form)
         },
 
+        notSavedMessage() {
+            const name = this.$wire?.notSavedBecauseOf
+            return name ? this.notSavedTemplate.replace(':name', name) : ''
+        },
+
+        newerSaveMessage() {
+            const name = this.$wire?.newerSaveBy
+            return name ? this.newerSaveTemplate.replace(':name', name) : ''
+        },
+
+        // Why the server refused this person's words, while they are still on screen to copy.
+        refusal() {
+            if (this.conflict) return this.notSavedMessage()
+            return this.readOnly ? '' : this.newerSaveMessage()
+        },
+
+        async copyText() {
+            const text = this.formText()
+            const copied = await this.writeToClipboard(text)
+            this.uncopiedText = copied ? '' : text
+            this.copiedMessage = copied
+                ? this.textCopiedMessage
+                : this.copyTextFailedMessage
+        },
+
+        // What the person can read in the form: its text fields and text boxes, in page order.
+        formText() {
+            return Array.from(
+                this.form?.querySelectorAll(
+                    'input:not([type]), input[type="text"], textarea, .ProseMirror, .tox-tinymce iframe',
+                ) ?? [],
+            )
+                .filter(
+                    (field) =>
+                        !field.parentElement?.closest('.ProseMirror') &&
+                        !field.nextElementSibling?.matches('.tox-tinymce'),
+                )
+                .map((field) => {
+                    if (field.matches('input, textarea')) return field.value
+                    const body = field.matches('iframe')
+                        ? field.contentDocument?.body
+                        : field
+                    return body?.innerText ?? ''
+                })
+                .map((text) => text.trim())
+                .filter((text) => text !== '')
+                .join('\n\n')
+        },
+
+        // The clipboard API needs HTTPS or localhost; a plain HTTP admin copies the older way.
+        async writeToClipboard(text) {
+            try {
+                await window.navigator.clipboard.writeText(text)
+                return true
+            } catch {
+                const field = document.createElement('textarea')
+                field.value = text
+                document.body.append(field)
+                field.select()
+                try {
+                    return document.execCommand('copy')
+                } catch {
+                    return false
+                } finally {
+                    field.remove()
+                }
+            }
+        },
+
         requestTakeover() {
             if (
                 !this.canRequestTakeover ||
@@ -672,12 +766,70 @@ export default function capellContentLockHeartbeat(config) {
                             data,
                             savedAt: Date.now(),
                             revision: this.draftRevision(),
+                            pageVersion: this.pageVersionNow(),
+                            autosaved:
+                                this.dataHash(data) === this.autosavedHash,
                         }),
                     )
                 }
                 this.lastDurableDataHash = this.dataHash(data)
                 return true
             })
+        },
+
+        // The server now holds these words, so the browser's copy of them is not offered again.
+        markAutosaved(hash) {
+            this.autosavedHash = hash
+            if (this.dataHash() === hash) this.persistLocalDraft()
+            if (this.restoredDraft) {
+                this.restoredDraft = false
+                this.removeRecoveredDraft().then(() =>
+                    this.refreshRecoveredDraft(),
+                )
+            }
+        },
+
+        pageVersionNow() {
+            return this.$wire?.pageVersionOpen ?? this.pageVersion
+        },
+
+        // Closing the tab just after typing leaves words the server never got under this
+        // editor's own key, which typing now would overwrite. Keep them under a key of their own.
+        setAsideOwnCopy() {
+            if (!this.offersOwnCopy) return
+            try {
+                const storage = this.getLocalStorage()
+                const key = this.currentDraftKey()
+                const raw = storage?.getItem(key) ?? null
+                if (raw === null) return
+                const draft = JSON.parse(raw)
+                if (
+                    draft.autosaved === false &&
+                    this.dataHash(draft.data) !== this.initialDataHash &&
+                    !this.hasEmergencyCopy(storage, draft.data)
+                )
+                    storage.setItem(
+                        `${this.localDraftStorageKey}:emergency:${this.draftRevision()}`,
+                        raw,
+                    )
+                storage.removeItem(key)
+            } catch {
+                // An unreadable copy stays where it is.
+            }
+        },
+
+        hasEmergencyCopy(storage, data) {
+            return Array.from({ length: storage.length }, (_, index) =>
+                storage.key(index),
+            )
+                .filter((key) =>
+                    key?.startsWith(`${this.localDraftStorageKey}:emergency:`),
+                )
+                .some(
+                    (key) =>
+                        this.dataHash(JSON.parse(storage.getItem(key)).data) ===
+                        this.dataHash(data),
+                )
         },
 
         // crypto.randomUUID needs HTTPS or localhost; a plain HTTP admin gets
@@ -771,6 +923,14 @@ export default function capellContentLockHeartbeat(config) {
                         left.key.localeCompare(right.key),
                 )
                 if (candidates.length === 0) return null
+                const { pageVersion } = candidates[0].draft
+                if (
+                    typeof pageVersion === 'number' &&
+                    pageVersion !== this.pageVersionNow() &&
+                    this.localDraftOlderMessage !== ''
+                )
+                    this.localDraftAvailableMessage =
+                        this.localDraftOlderMessage
                 this.recoveredDraftKey = candidates[0].key
                 this.recoveredDraftRaw = candidates[0].raw
                 return candidates[0].draft.data
@@ -807,7 +967,11 @@ export default function capellContentLockHeartbeat(config) {
                 return
             }
             this.$wire.$set('data', data)
-            this.$nextTick(() => this.queueLocalDraft())
+            this.restoredDraft = true
+            this.$nextTick(() => {
+                this.queueLocalDraft()
+                if (this.offersOwnCopy) this.$wire.autosave?.()
+            })
         },
 
         async discardLocalDraft() {
@@ -915,24 +1079,26 @@ export default function capellContentLockHeartbeat(config) {
             }
 
             this.lastDurableDataHash = this.initialDataHash
-            const matching = this.saveSubmissions.filter(
-                (entry) =>
-                    entry.key === this.currentDraftKey() &&
-                    entry.hash === this.initialDataHash,
+            // The copy is out of date if it is as it was when the save was sent, or holds what was
+            // sent: the server tidies what it saves, so its answer alone would not match. Any
+            // other copy holds words of its own.
+            const submissions = this.saveSubmissions.filter(
+                (entry) => entry.key === this.currentDraftKey(),
             )
-            if (matching.length === 0) return
-            const observed = matching[0].raw
-            if (
-                observed === null ||
-                matching.some((entry) => entry.raw !== observed)
-            )
-                return
             await this.withDraftLock(() => {
                 const storage = this.getLocalStorage()
                 if (storage === null) return false
-                if (storage.getItem(this.currentDraftKey()) === observed) {
-                    storage.removeItem(this.currentDraftKey())
-                }
+                const key = this.currentDraftKey()
+                const raw = storage.getItem(key)
+                if (raw === null) return true
+                const hash = this.dataHash(JSON.parse(raw).data)
+                if (
+                    hash === this.initialDataHash ||
+                    submissions.some(
+                        (entry) => entry.raw === raw || entry.hash === hash,
+                    )
+                )
+                    storage.removeItem(key)
                 return true
             })
         },
@@ -984,11 +1150,17 @@ export default function capellContentLockHeartbeat(config) {
                         data,
                         savedAt: Date.now(),
                         revision,
+                        pageVersion: this.pageVersionNow(),
                     }),
                 )
             } catch {
                 this.localDraftUnavailable = true
             }
+        },
+
+        // Letting go while the page reloads would let the person just taken over from have it back.
+        keepLockForReload() {
+            this.keepsLock = true
         },
 
         release(useBeacon = false) {
@@ -1008,7 +1180,7 @@ export default function capellContentLockHeartbeat(config) {
             this.released = true
             this.stop()
 
-            if (this.releaseUrl === '') {
+            if (this.releaseUrl === '' || this.keepsLock) {
                 return Promise.resolve()
             }
 

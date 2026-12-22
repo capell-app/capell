@@ -99,6 +99,10 @@ When an editor opens a page in the admin panel, Capell creates a timed content l
 
 If an editor's connection drops, the page stays open for the first missed check and pauses on the second. It tells them their text is kept, and editing carries on once the connection is back.
 
+Another editor can choose **Take over editing**. Their editor reloads, so it starts from the latest saved version. The first editor sees "Not saved" with the new editor's name. Their text stays on screen, and **Copy my text** copies it.
+
+A save or publish is also refused when somebody else has saved the page since the form was opened, even if they have left. The editor's changes are kept, and reloading the page asks which version to use. Someone who closes the tab before their last words were saved is offered them when they open the page again in the same browser.
+
 Locks are stored in the `content_locks` table with the owning user, model identity, and `expires_at` timestamp. Opening or saving the page as the owning editor renews the lock; expired locks are automatically replaced by the next editor who opens the page.
 
 ---
