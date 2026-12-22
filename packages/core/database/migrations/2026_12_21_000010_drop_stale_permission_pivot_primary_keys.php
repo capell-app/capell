@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -24,7 +25,7 @@ return new class extends Migration
 
     public function up(): void
     {
-        $tableNames = config('permission.table_names');
+        $tableNames = Config::get('permission.table_names');
         $morphKey = $this->columnName('model_morph_key', 'model_id');
 
         foreach ([
@@ -60,7 +61,7 @@ return new class extends Migration
 
     private function columnName(string $key, string $default): string
     {
-        $configured = config('permission.column_names.' . $key);
+        $configured = Config::get('permission.column_names.' . $key);
 
         return is_string($configured) && $configured !== '' ? $configured : $default;
     }
