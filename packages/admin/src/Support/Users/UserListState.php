@@ -8,6 +8,7 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\UserAccountStatus;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Listeners\RecordLastSignIn;
+use Capell\Core\Models\Site;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -187,6 +188,31 @@ final class UserListState
     }
 
     /**
+     * Keys of the people who hold a role but can open no site: no role on a site that still
+     * exists, and not a super admin, who has every site. Read once per list render.
+     *
+     * @return array<string, true>
+     */
+    public static function noSiteUserIds(Model $model): array
+    {
+        $ids = [];
+
+        foreach (self::noSiteUserIdsQuery($model)?->pluck('model_id') ?? [] as $id) {
+            if (is_int($id) || is_string($id)) {
+                $ids[(string) $id] = true;
+            }
+        }
+
+        return $ids;
+    }
+
+    /** The same answer as noSiteUserIds() for one person, for the top of their own page. */
+    public static function cannotOpenAnySite(Model $user): bool
+    {
+        return self::noSiteUserIdsQuery($user)?->where('model_id', $user->getKey())->exists() ?? false;
+    }
+
+    /**
      * The users columns that record two-factor sign-in, empty when the host stores none.
      *
      * @return list<string>
@@ -297,6 +323,33 @@ final class UserListState
         }
 
         return AccountWideRoles::holdersQuery($model, array_values(array_unique([Utils::getPanelUserRoleName(), self::superAdminRoleName()])));
+    }
+
+    /** Mirrors SiteAccess: a role opens a site only when it is held on that site, or is super admin. */
+    private static function noSiteUserIdsQuery(Model $model): ?QueryBuilder
+    {
+        // An embedded install keeps its own role assignments, which name a site or the whole install.
+        if (InstallMode::isEmbedded() || ! method_exists($model, 'roles')) {
+            return null;
+        }
+
+        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
+        $superAdmins = AccountWideRoles::holdersQuery($model, [self::superAdminRoleName()]);
+
+        if (! $superAdmins instanceof QueryBuilder || ! self::columnExists($model->getConnectionName(), $pivot, self::teamColumn())) {
+            return null;
+        }
+
+        $assignments = static fn (): QueryBuilder => DB::connection($model->getConnectionName())->table($pivot)
+            ->where('model_type', $model->getMorphClass())
+            ->select('model_id');
+
+        return $assignments()
+            ->distinct()
+            // The sign-in role says nothing about what someone does, so it does not count as a role here.
+            ->whereNotIn('role_id', Role::query()->whereIn('name', HiddenRoles::names())->select('id'))
+            ->whereNotIn('model_id', $superAdmins)
+            ->whereNotIn('model_id', $assignments()->whereIn(self::teamColumn(), Site::query()->select('id')));
     }
 
     private static function teamColumn(): string

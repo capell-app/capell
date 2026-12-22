@@ -13,7 +13,7 @@ final class UserInvitationData extends Data
         public readonly string $name,
         public readonly string $email,
         public readonly RolePreset $preset,
-        /** @var list<int> Empty means the role applies on every site; otherwise only on these. */
+        /** @var list<int> Empty means every site that exists when the invitation is sent; otherwise only these. */
         public readonly array $siteIds = [],
     ) {}
 
