@@ -9,13 +9,14 @@ use Capell\Admin\Actions\Shield\ResolvePackagePermissionsHeldByRoleAction;
 use Capell\Admin\Enums\RolePreset;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 /**
  * Creates a role for every shipped preset.
  *
- * On install the preset's permissions are synced, and what packages gave the role stays.
+ * On install the preset's permissions are synced, and what the role holds from packages stays.
  * On upgrade only a missing role is created, so an owner's own changes to an existing
  * preset survive.
  */
@@ -40,11 +41,13 @@ final class SeedRolePresetRolesAction
 
             $role = Role::findOrCreate($preset->roleName(), $guardName);
 
+            throw_unless($role instanceof Role, RuntimeException::class, 'A default role must be stored as a role record.');
+
             $role->syncPermissions(Permission::query()
                 ->where('guard_name', $guardName)
                 ->whereIn('name', [
                     ...ResolveDefaultRolePermissionsAction::run($preset->roleName(), $guardName),
-                    ...ResolvePackagePermissionsHeldByRoleAction::run($role, $guardName),
+                    ...ResolvePackagePermissionsHeldByRoleAction::run($role),
                 ])
                 ->get());
         }
