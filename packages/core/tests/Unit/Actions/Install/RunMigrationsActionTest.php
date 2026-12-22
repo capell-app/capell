@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Core\Actions\Install\RunMigrationsAction;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Install\NullProgressReporter;
@@ -370,3 +371,37 @@ PHPFILE;
         File::deleteDirectory($directory);
     }
 });
+
+it('leaves copies of the host permission migrations unrun and in place on an embedded install only', function (InstallMode $mode, bool $onlyLeftover): void {
+    config(['capell.install.mode' => $mode->value]);
+    $leftover = InstallMode::HOST_PERMISSION_MIGRATIONS[2];
+    $ordinary = '2035_02_01_000001_ordinary_host_change';
+    $names = $onlyLeftover ? [$leftover] : [$leftover, $ordinary];
+    $original = database_path();
+    $migrator = resolve('migrator');
+    $pathsProperty = new ReflectionProperty($migrator, 'paths');
+    $originalPaths = $pathsProperty->getValue($migrator);
+    $directory = sys_get_temp_dir() . '/capell-host-leftovers-' . bin2hex(random_bytes(8));
+    File::ensureDirectoryExists($directory . '/migrations');
+    foreach ($names as $name) {
+        File::put($directory . '/migrations/' . $name . '.php', "<?php\n\nreturn new class extends Illuminate\\Database\\Migrations\\Migration\n{\n    public function up(): void {}\n};\n");
+    }
+
+    DB::table('migrations')->whereIn('migration', $names)->delete();
+    $pathsProperty->setValue($migrator, []);
+    app()->useDatabasePath($directory);
+
+    try {
+        // The installer's own runs: every path, then schema paths only.
+        RunMigrationsAction::run(new NullProgressReporter);
+        RunMigrationsAction::run(new NullProgressReporter, includeSettings: false);
+
+        expect(DB::table('migrations')->whereIn('migration', $names)->orderByDesc('migration')->pluck('migration')->all())
+            ->toBe($mode === InstallMode::Embedded ? array_slice($names, 1) : array_reverse($names))
+            ->and(File::exists($directory . '/migrations/' . $leftover . '.php'))->toBeTrue();
+    } finally {
+        app()->useDatabasePath($original);
+        $pathsProperty->setValue($migrator, $originalPaths);
+        File::deleteDirectory($directory);
+    }
+})->with(['embedded' => InstallMode::Embedded, 'standalone' => InstallMode::Standalone])->with(['with another migration' => false, 'alone' => true]);

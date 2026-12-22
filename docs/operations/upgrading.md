@@ -433,6 +433,27 @@ php artisan capell:upgrade --force --no-clear-cache
 
 The upgrade pipeline runs once and walks every installed package — core and approved add-ons alike. You don't need a separate command per package.
 
+## Upgrading an embedded install
+
+This applies when Capell runs inside your own Filament panel (`CAPELL_PANEL_MODE=embedded`). Capell does not copy or run Core's and Admin's migrations that change your roles and permission tables, or that rebuild your users table, link it to Capell's tables or rewrite its rows. It still adds its own columns to users, such as `bio`, `dismissed_hints` and `last_signed_in_at`. An upgrade from before this rule may have copied some of them into `database/migrations` and then stopped. Capell leaves those files where they are and does not run them, but a plain `php artisan migrate` would.
+
+Before you run `php artisan migrate` yourself, run `php artisan capell:doctor`. It names any of these files that are present and have not run. Delete the ones it names from `database/migrations`:
+
+- `2026_05_10_190832_19_add_team_id_to_permission_tables.php`
+- `2026_05_10_190832_20_create_page_role_restrictions_table.php`
+- `2026_05_10_190832_22_add_preferred_admin_language_to_users_table.php`
+- `2026_07_23_000002_enforce_global_permission_team_uniqueness.php`
+- `2026_10_29_000002_repair_ancillary_user_columns.php`
+- `2026_11_14_000001_grant_publish_page_where_update_page_is_granted.php`
+- `2026_12_02_000010_add_first_sign_in_columns_to_users_table.php`
+- `2026_12_10_000001_grant_recently_deleted_where_restore_page_is_granted.php`
+- `2026_12_10_000030_move_standalone_roles_to_the_three_default_roles.php`
+- `2026_12_21_000010_drop_stale_permission_pivot_primary_keys.php`
+
+Keep these files on a standalone install, where Capell needs them.
+
+The rule covers Core and Admin only. HTML Cache, Layout Builder, Payments and Publishing Studio have their own migrations that grant permissions in your tables, and those run when you install or upgrade the package. If a migration of this kind has already run, upgrading does not undo it.
+
 ## Why this future-proofs installs
 
 Capell treats upgrades as part of the product, not a pile of release-note errands. Composer remains the source of truth for installed versions, while `capell:upgrade` provides one repeatable operation that packages can plug into.

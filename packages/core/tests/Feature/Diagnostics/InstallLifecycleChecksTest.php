@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Actions\Diagnostics\ResolvePendingMigrationsAction;
 use Capell\Core\Data\Install\InstallStoppedStepData;
 use Capell\Core\Enums\ExtensionStatusEnum;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\CapellExtension;
 use Capell\Core\Support\Diagnostics\Checks\InstallLifecycleCheck;
@@ -189,3 +190,36 @@ it('reports pending migrations first when tables are also missing', function ():
             ->and($result->evidence['missing_tables'])->toContain('sites');
     });
 });
+
+it('says which leftover files to delete before a plain migrate on an embedded install', function (InstallMode $mode, bool $withOther): void {
+    config(['capell.install.mode' => $mode->value]);
+    $leftover = InstallMode::HOST_PERMISSION_MIGRATIONS[2];
+    $directory = storage_path('framework/testing/leftover-migrations-' . uniqid());
+    File::ensureDirectoryExists($directory . '/migrations');
+    File::put($directory . '/migrations/' . $leftover . '.php', '<?php');
+    DB::table('migrations')->where('migration', $leftover)->delete();
+    $original = database_path();
+    app()->useDatabasePath($directory);
+    $check = function () use ($mode, $leftover, $withOther): void {
+        $result = resolve(MigrationsCheck::class)->check();
+        expect($result->passed)->toBeFalse()->and($result->evidence['pending_migrations'])->toContain($leftover);
+
+        if ($mode === InstallMode::Standalone) {
+            expect($result->remediation)->toBe('Run php artisan migrate.');
+
+            return;
+        }
+
+        $file = 'database/migrations/' . $leftover . '.php';
+        expect($result->remediation)->toBe($withOther
+            ? 'First delete: ' . $file . '. Then run php artisan migrate for the other pending migrations.'
+            : 'Do not run php artisan migrate until you have deleted: ' . $file . '.');
+    };
+
+    try {
+        $withOther ? withPendingMigration($check) : $check();
+    } finally {
+        app()->useDatabasePath($original);
+        File::deleteDirectory($directory);
+    }
+})->with(['embedded' => InstallMode::Embedded, 'standalone' => InstallMode::Standalone])->with(['alone' => false, 'with another pending migration' => true]);
