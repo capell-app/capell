@@ -278,12 +278,6 @@ it('opens the Users list when an account cannot be changed and no role explains 
         ->assertSee('You cannot change this account.')
         ->assertDontSee('allows more than yours');
 })->with([
-    'the viewer may look at people but not change them' => [function (): array {
-        $viewerRole = Role::query()->create(['name' => 'people_viewer', 'guard_name' => 'web']);
-        $viewerRole->givePermissionTo(['ViewAny:User', 'View:User']);
-
-        return [personHolding($viewerRole), personHolding($viewerRole)];
-    }],
     'the person holds a permission directly' => [function (): array {
         $person = personHolding(test()->author);
         DB::table('model_has_permissions')->insert([
@@ -296,6 +290,24 @@ it('opens the Users list when an account cannot be changed and no role explains 
         return [personHolding(test()->administrator), $person];
     }],
 ]);
+
+it('offers no Edit on other people to someone who may only look at them', function (bool $perSite): void {
+    $viewerRole = Role::query()->create(['name' => 'people_viewer', 'guard_name' => 'web']);
+    $viewerRole->givePermissionTo(['ViewAny:User', 'View:User']);
+
+    $viewer = personHolding($viewerRole);
+    $equal = personHolding($viewerRole);
+    $stronger = personHolding($this->owner);
+    rolesPerSite($perSite);
+    test()->actingAs($viewer);
+
+    Livewire::test(ListUsers::class)
+        ->assertCanSeeTableRecords([$equal, $stronger])
+        ->assertTableActionHidden('edit', $equal)
+        ->assertTableActionHidden('edit', $stronger)
+        ->assertTableActionVisible('edit', $viewer)
+        ->assertDontSee('You cannot change this account');
+})->with('role storage');
 
 it('compares permissions in an embedded install, where the roles belong to Capell', function (): void {
     config(['capell.install.mode' => 'embedded', 'auth.providers.users.model' => User::class]);

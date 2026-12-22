@@ -195,7 +195,7 @@ class UsersTable implements TableConfigurator
                 EditAction::make()
                     ->label(__('capell-admin::button.edit_user'))
                     ->authorizationTooltip()
-                    ->authorizationMessage(fn (Model $record): string => OutrankingRoles::notice(auth()->user(), $record)),
+                    ->authorizationMessage(fn (Model $record): ?string => OutrankingRoles::notice(auth()->user(), $record)),
                 UserAccountActions::group(),
             ])
             ->toolbarActions([

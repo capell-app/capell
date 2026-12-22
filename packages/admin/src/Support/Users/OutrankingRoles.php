@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Users;
 
+use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
 use Capell\Core\Contracts\Permissions\ListsSiteRoles;
 use Capell\Core\Contracts\Permissions\UserAccess;
@@ -20,9 +21,18 @@ use Illuminate\Foundation\Auth\User;
  */
 final class OutrankingRoles
 {
-    /** For an account the policy has refused: it always says something, because Filament fails on a refusal without a message. */
-    public static function notice(?Authenticatable $actor, Model $person): string
+    use ResolvesShieldPermission;
+
+    /**
+     * For an account the policy has refused. Null for someone who may not change people at all:
+     * Filament then hides Edit, and greys it out with the reason for everyone else.
+     */
+    public static function notice(?Authenticatable $actor, Model $person): ?string
     {
+        if (! $actor instanceof Authenticatable || ! resolve(UserAccess::class)->hasPermission($actor, self::permission('update', 'User'))) {
+            return null;
+        }
+
         $names = self::namesFor($actor, $person);
 
         return $names === [] ? (string) __('capell-admin::users_list.account_not_yours_to_change') : (string) __('capell-admin::users_list.role_beyond_yours', [
