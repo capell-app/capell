@@ -1,0 +1,193 @@
+{
+    "schema_version": 1,
+    "source": {
+        "repository": "https://github.com/capell-app/capell.git",
+        "commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+        "ref": "refs/commits/7ac463fa9ba2fe42018731bb683fd73f033a9d5d"
+    },
+    "inventory": [
+        {
+            "name": "capell-app/core",
+            "path": "packages/core",
+            "repository": "capell-app/core",
+            "version": "1.0.98"
+        },
+        {
+            "name": "capell-app/admin",
+            "path": "packages/admin",
+            "repository": "capell-app/admin",
+            "version": "1.0.98"
+        },
+        {
+            "name": "capell-app/frontend",
+            "path": "packages/frontend",
+            "repository": "capell-app/frontend",
+            "version": "1.0.98"
+        },
+        {
+            "name": "capell-app/marketplace",
+            "path": "packages/marketplace",
+            "repository": "capell-app/marketplace",
+            "version": "1.0.98"
+        }
+    ],
+    "external_ledger": [],
+    "ledger": [
+        {
+            "name": "capell-app/core",
+            "path": "packages/core",
+            "repository": "capell-app/core",
+            "version": "1.0.98",
+            "previous_version": "1.0.97",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "subtree_hash": "3333bf8768dad7c63b47b6bd11525bdb70c8232d",
+            "direct_capell_dependencies": [],
+            "resolved_minimum_versions": [],
+            "maturity": "stable"
+        },
+        {
+            "name": "capell-app/admin",
+            "path": "packages/admin",
+            "repository": "capell-app/admin",
+            "version": "1.0.98",
+            "previous_version": "1.0.97",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "subtree_hash": "d0b2642a6dad8709b38917816e03d23b8dfd116a",
+            "direct_capell_dependencies": [
+                "capell-app/core"
+            ],
+            "resolved_minimum_versions": {
+                "capell-app/core": "1.0.98"
+            },
+            "maturity": "stable"
+        },
+        {
+            "name": "capell-app/frontend",
+            "path": "packages/frontend",
+            "repository": "capell-app/frontend",
+            "version": "1.0.98",
+            "previous_version": "1.0.97",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "subtree_hash": "507640d2c107c740980c6f2705d8703628dace87",
+            "direct_capell_dependencies": [
+                "capell-app/core"
+            ],
+            "resolved_minimum_versions": {
+                "capell-app/core": "1.0.98"
+            },
+            "maturity": "stable"
+        },
+        {
+            "name": "capell-app/marketplace",
+            "path": "packages/marketplace",
+            "repository": "capell-app/marketplace",
+            "version": "1.0.98",
+            "previous_version": "1.0.97",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "subtree_hash": "d1183bcfb67fc05be867b385a4c8efa3713ce6c2",
+            "direct_capell_dependencies": [
+                "capell-app/admin",
+                "capell-app/core"
+            ],
+            "resolved_minimum_versions": {
+                "capell-app/admin": "1.0.98",
+                "capell-app/core": "1.0.98"
+            },
+            "maturity": "stable"
+        }
+    ],
+    "packages": [
+        {
+            "name": "capell-app/core",
+            "path": "packages/core",
+            "split_repository": "capell-app/core",
+            "current_version": "1.0.97",
+            "proposed_version": "1.0.98",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_ref": "refs/commits/7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_tag": "core/v1.0.98",
+            "subtree_hash": "3333bf8768dad7c63b47b6bd11525bdb70c8232d",
+            "direct_capell_dependencies": [],
+            "resolved_minimum_versions": [],
+            "reason": "Lockstep patch foundation release.",
+            "release_type": "patch",
+            "publication_state": "pending",
+            "tag_sha": null,
+            "maturity": "stable"
+        },
+        {
+            "name": "capell-app/admin",
+            "path": "packages/admin",
+            "split_repository": "capell-app/admin",
+            "current_version": "1.0.97",
+            "proposed_version": "1.0.98",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_ref": "refs/commits/7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_tag": "admin/v1.0.98",
+            "subtree_hash": "d0b2642a6dad8709b38917816e03d23b8dfd116a",
+            "direct_capell_dependencies": [
+                "capell-app/core"
+            ],
+            "resolved_minimum_versions": {
+                "capell-app/core": "1.0.98"
+            },
+            "reason": "Lockstep patch foundation release.",
+            "release_type": "patch",
+            "publication_state": "pending",
+            "tag_sha": null,
+            "maturity": "stable"
+        },
+        {
+            "name": "capell-app/frontend",
+            "path": "packages/frontend",
+            "split_repository": "capell-app/frontend",
+            "current_version": "1.0.97",
+            "proposed_version": "1.0.98",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_ref": "refs/commits/7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_tag": "frontend/v1.0.98",
+            "subtree_hash": "507640d2c107c740980c6f2705d8703628dace87",
+            "direct_capell_dependencies": [
+                "capell-app/core"
+            ],
+            "resolved_minimum_versions": {
+                "capell-app/core": "1.0.98"
+            },
+            "reason": "Lockstep patch foundation release.",
+            "release_type": "patch",
+            "publication_state": "pending",
+            "tag_sha": null,
+            "maturity": "stable"
+        },
+        {
+            "name": "capell-app/marketplace",
+            "path": "packages/marketplace",
+            "split_repository": "capell-app/marketplace",
+            "current_version": "1.0.97",
+            "proposed_version": "1.0.98",
+            "source_commit": "7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_ref": "refs/commits/7ac463fa9ba2fe42018731bb683fd73f033a9d5d",
+            "source_tag": "marketplace/v1.0.98",
+            "subtree_hash": "d1183bcfb67fc05be867b385a4c8efa3713ce6c2",
+            "direct_capell_dependencies": [
+                "capell-app/admin",
+                "capell-app/core"
+            ],
+            "resolved_minimum_versions": {
+                "capell-app/admin": "1.0.98",
+                "capell-app/core": "1.0.98"
+            },
+            "reason": "Lockstep patch foundation release.",
+            "release_type": "patch",
+            "publication_state": "pending",
+            "tag_sha": null,
+            "maturity": "stable"
+        }
+    ],
+    "dependency_order": [
+        "capell-app/core",
+        "capell-app/admin",
+        "capell-app/frontend",
+        "capell-app/marketplace"
+    ]
+}
