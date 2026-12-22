@@ -1,7 +1,0 @@
-<section class="{{ themeKey }}-section {{ themeKey }}-hero">
-    <h1>{{ $heading ?? $title ?? config('app.name') }}</h1>
-
-    @isset($body)
-        <div>{{ $body }}</div>
-    @endisset
-</section>

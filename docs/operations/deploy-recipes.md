@@ -14,7 +14,7 @@ Then reload PHP-FPM, and [refresh public HTML](deploy-and-cache-refresh.md#refre
 
 `capell:upgrade` runs migrations and upgrade steps. `capell:frontend-after-install --apply` generates the Capell frontend stylesheet and runs `npm run build`. Generated CSS is not kept in Git, so a deploy that skips this step fails Capell Doctor. `capell:runtime-refresh` rebuilds caches, warms pages, runs Doctor and restarts queues. Run `capell:upgrade --dry-run` first when you want to review the plan.
 
-Run the recipe in a fresh release directory, as Deployer, Forge and Ploi do. Installing with `--no-dev` over a directory that was installed with development packages makes `composer install` stop in `package:discover` with `Class "Laravel\Boost\BoostServiceProvider" not found`, because the generated runtime caches still list the development providers. If you must convert such a directory, delete those caches first, then run the recipe:
+Run the recipe in a fresh release directory, as Deployer, Forge and Ploi do. A fresh directory does not hold the live release's asset files, which stored pages still ask for, so [copy them in before the build](deploy-and-cache-refresh.md#keep-the-old-builds-files). Installing with `--no-dev` over a directory that was installed with development packages makes `composer install` stop in `package:discover` with `Class "Laravel\Boost\BoostServiceProvider" not found`, because the generated runtime caches still list the development providers. If you must convert such a directory, delete those caches first, then run the recipe:
 
 ```bash
 rm -rf bootstrap/cache/capell-runtime bootstrap/cache/capell-*.php bootstrap/cache/filament

@@ -42,7 +42,7 @@ Scaffold a project-local child theme that extends Foundation. It holds only what
 php artisan capell:make:theme acme --name=Acme --extends=default --local
 ```
 
-The scaffold writes `capell.json`, Composer metadata, a runtime provider, a page wrapper, a starter section view, a CSS file and a package contract test in `packages/acme-theme`, as the Composer package `app/acme-theme`, then prints the commands that make it usable. Run them in this order:
+The scaffold writes `capell.json`, Composer metadata, a runtime provider, a footer view that replaces the parent theme's footer, a CSS file and a package contract test in `packages/acme-theme`, as the Composer package `app/acme-theme`, then prints the commands that make it usable. Run them in this order:
 
 ```bash
 composer config repositories.acme-theme path packages/acme-theme

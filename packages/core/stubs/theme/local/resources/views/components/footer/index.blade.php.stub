@@ -1,0 +1,21 @@
+{{--
+    This view replaces the parent theme's footer. To change another part of the site, copy the parent
+    theme's view to the same path under resources/views in this package.
+--}}
+@php
+    use Capell\Core\Support\Security\PublicUrlSanitizer;
+@endphp
+
+<footer id="footer" class="{{ themeKey }}-footer">
+    @foreach ([$footerMenuItems ?? [], $subFooterMenuItems ?? []] as $menuItems)
+        @foreach ($menuItems as $item)
+            <a href="{{ PublicUrlSanitizer::sanitize($item->data['url'] ?? null) ?? '' }}">{{ $item->label }}</a>
+        @endforeach
+    @endforeach
+
+    <p>&copy; {{ date('Y') }} {{ data_get($site ?? null, 'translation.title') ?? config('app.name') }}</p>
+
+    {!! $footerRenderHooks ?? '' !!}
+</footer>
+
+@includeIf('capell::partials.svg-sprite')

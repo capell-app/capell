@@ -73,7 +73,7 @@ use Acme\AnnouncementBar\Providers\AnnouncementBarServiceProvider;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Testing\ExtensionTestHarness;
-use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Orchestra\Testbench\TestCase as Orchestra;
 use ReflectionClass;
 use Spatie\LaravelData\LaravelDataServiceProvider;
@@ -82,7 +82,7 @@ use Spatie\Permission\PermissionServiceProvider;
 
 abstract class TestCase extends Orchestra
 {
-    use LazilyRefreshDatabase;
+    use RefreshDatabase;
 
     /**
      * @return list<class-string>

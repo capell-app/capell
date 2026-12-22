@@ -122,6 +122,7 @@ it('creates a minimal package scaffold without modifying root composer dependenc
         ->and($composer['require'])->toHaveKeys(['capell-app/core', 'spatie/laravel-package-tools'])
         ->and($composer['require-dev'])->toHaveKeys(['orchestra/testbench', 'pestphp/pest', 'pestphp/pest-plugin-laravel'])
         ->and($composer['scripts']['test'])->toBe('pest')
+        ->and($composer['config']['allow-plugins'])->toBe(['pestphp/pest-plugin' => true])
         ->and($composer['extra']['laravel']['providers'])->toBe(['Vendor\\Example\\Providers\\PackageServiceProvider']);
 
     ExtensionTestHarness::forPath($extensionDirectory)
@@ -206,6 +207,7 @@ it('creates a full package scaffold with live safe examples', function (): void 
             ],
         ])
         ->and($manifest['performance']['cacheSafety']['cacheable'])->toBeFalse()
+        ->and($manifest['performance']['cacheSafety']['invalidationSources'])->toBe([['settings' => 'Vendor\\ExampleTools\\Settings\\PackageSettings']])
         ->and($composer['require'])->toHaveKeys(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'vendor/widget-host', 'spatie/laravel-data', 'spatie/laravel-package-tools'])
         ->and($composer['extra']['laravel']['providers'])->toBe(['Vendor\\ExampleTools\\Providers\\PackageServiceProvider'])
         ->and($composer['scripts'])->toBe([

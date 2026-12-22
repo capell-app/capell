@@ -7,7 +7,7 @@ namespace {{ namespace }}\Tests;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Testing\ExtensionTestHarness;
-use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Override;
 use ReflectionClass;
@@ -18,7 +18,7 @@ use {{ namespace }}\Providers\PackageServiceProvider;
 
 abstract class TestCase extends Orchestra
 {
-    use LazilyRefreshDatabase;
+    use RefreshDatabase;
 
     public const string PACKAGE = '{{ packageName }}';
 

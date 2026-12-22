@@ -32,6 +32,7 @@ use Capell\Frontend\Events\FrontendContextResolved;
 use Capell\Frontend\Listeners\FlushSiteOutputAfterSiteSpecPublished;
 use Capell\Frontend\Listeners\OnFrontendContextResolved;
 use Capell\Frontend\Listeners\PurgeCdnCacheOnPageChangeListener;
+use Capell\Frontend\Listeners\RefreshPublicPagesAfterPackageSettingsSaved;
 use Capell\Frontend\Listeners\RemediatePrivateSiteSpecOutput;
 use Capell\Frontend\Observers\ErrorPageModelInvalidationObserver;
 use Capell\Frontend\Support\Agent\AgentPropertyCacheObserver;
@@ -41,6 +42,7 @@ use Capell\Frontend\Support\PublicRead\FrontendPublicReadWithdrawalSteps;
 use Capell\Frontend\Support\Render\PublicRenderDataContributorRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Event;
+use Spatie\LaravelSettings\Events\SettingsSaved;
 
 final class FrontendEventBootstrapper
 {
@@ -66,6 +68,7 @@ final class FrontendEventBootstrapper
         Event::listen(PageSaved::class, [PurgeCdnCacheOnPageChangeListener::class, 'handleSaved']);
         Event::listen(SiteSpecPrivacyRepairing::class, [RemediatePrivateSiteSpecOutput::class, 'handle']);
         Event::listen(SiteSpecPublished::class, FlushSiteOutputAfterSiteSpecPublished::class);
+        Event::listen(SettingsSaved::class, RefreshPublicPagesAfterPackageSettingsSaved::class);
         // Each output this package keeps is withdrawn by a durable Core step.
         app()->afterResolving(PublicReadWithdrawalSteps::class, FrontendPublicReadWithdrawalSteps::register(...));
 
