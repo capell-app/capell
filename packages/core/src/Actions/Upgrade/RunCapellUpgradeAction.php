@@ -407,6 +407,10 @@ final class RunCapellUpgradeAction
                 return false;
             }
 
+            foreach ($plan->context->takeNotes() as $note) {
+                $io->line('    ' . $note);
+            }
+
             $io->line('    <fg=green>✓ Done</>');
         }
 

@@ -105,6 +105,11 @@ jobs:
           fi
       - name: Check changed files for debugging calls and do-not-commit markers
         run: scripts/guards/check-commit-range.sh "$RANGE_BASE" HEAD
+      - name: Test the ticket number check
+        run: python3 -B tests/Shell/test_ticket_references.py
+      # Here because this job runs on every pull request; a documentation-only one starts no PHP test.
+      - name: Refuse internal ticket numbers in any tracked file
+        run: python3 -B scripts/check-ticket-references.py
       - name: Test the migration edit guard
         run: python3 -B tests/Shell/test_migration_edit_guard.py
       # The commit hook can be skipped too; a migration a release has shipped must never change in place.

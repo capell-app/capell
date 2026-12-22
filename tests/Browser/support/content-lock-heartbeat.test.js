@@ -33,6 +33,9 @@ test('rechecks the lock after a successful Livewire retry', async () => {
         setAttribute(name, value) {
             attributes[name] = value
         },
+        removeAttribute(name) {
+            delete attributes[name]
+        },
         querySelectorAll() {
             return []
         },
@@ -257,7 +260,7 @@ test('keeps an earlier browser recovery while writing a new session and asks bef
     }
 })
 
-test('does not remove a changed recovery or write without browser coordination', async () => {
+test('does not remove a changed recovery, and keeps new words without browser coordination', async () => {
     const originalWindow = global.window
     const entries = new Map()
     const storage = {
@@ -315,8 +318,11 @@ test('does not remove a changed recovery or write without browser coordination',
         component.$wire = { data: { name: 'new' } }
         component.initialDataHash = '{}'
         await component.persistLocalDraft()
-        assert.equal(component.localDraftUnavailable, true)
-        assert.equal(storage.getItem(`${key}:new`), null)
+        // A site without https has no Web Locks. The words are still kept, beside the changed recovery.
+        assert.equal(component.localDraftUnavailable, false)
+        assert.deepEqual(JSON.parse(storage.getItem(`${key}:new`)).data, {
+            name: 'new',
+        })
         assert.equal(storage.getItem(key), newer)
     } finally {
         if (originalWindow === undefined) delete global.window

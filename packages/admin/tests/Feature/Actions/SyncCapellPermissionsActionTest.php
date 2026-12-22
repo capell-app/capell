@@ -242,7 +242,7 @@ it('gives a default role the upgrade creates the package defaults that name it, 
     SyncCapellPermissionsAction::run(PermissionSyncMode::Upgrade);
 
     expect($author->refresh()->hasPermissionTo('fixture.write-articles', 'web'))->toBeFalse()
-        ->and(DB::table(TableName::resolve('admin_permission_default_role_grants'))->where('permission', 'fixture.write-articles')->pluck('role_name')->all())->toBe(['author']);
+        ->and(DB::table(TableName::resolve('admin_permission_default_role_grants'))->where('permission', 'fixture.write-articles')->orderBy('role_name')->pluck('role_name')->all())->toBe(['administrator', 'author']);
 });
 
 it('grants the defaults of a key the manifest listed before the package typed it', function (): void {

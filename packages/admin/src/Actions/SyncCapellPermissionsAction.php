@@ -27,11 +27,14 @@ class SyncCapellPermissionsAction
     use AsFake;
     use AsObject;
 
-    public function handle(PermissionSyncMode $mode = PermissionSyncMode::Install): void
+    /**
+     * @return list<string>|null the package permissions Administrator gained, or null in an embedded install, which syncs nothing
+     */
+    public function handle(PermissionSyncMode $mode = PermissionSyncMode::Install): ?array
     {
         // An embedded install answers Capell permissions from role templates and never writes the host's roles or permissions.
         if (InstallMode::isEmbedded()) {
-            return;
+            return null;
         }
 
         $declared = ResolveDeclaredPermissionsAction::run();
@@ -70,11 +73,13 @@ class SyncCapellPermissionsAction
 
         EnsureCapellPermissionsAction::run();
 
-        // An extension install creates records and the super admin grant above, and leaves every other role as it is.
+        // An extension install creates records and the super admin grant above. Of the other roles only Administrator
+        // changes, and only to keep up with what the package gave Author or Editor as it installed.
         if ($mode === PermissionSyncMode::Extension) {
+            $gained = GrantAdministratorPackageDefaultsAction::run($declared);
             resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
-            return;
+            return $gained;
         }
 
         if ($mode === PermissionSyncMode::Install) {
@@ -87,7 +92,10 @@ class SyncCapellPermissionsAction
         }
 
         GrantDeclaredPermissionRolesAction::run($declared);
+        $gained = GrantAdministratorPackageDefaultsAction::run($declared);
 
         resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        return $gained;
     }
 }

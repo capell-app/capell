@@ -13,3 +13,6 @@ plain words.
 If removing a `CAP-XXXX:` prefix from an existing comment would leave nothing
 of substance behind, the comment was doing no real work either — delete it
 rather than just de-prefixing it.
+
+`python3 -B scripts/check-ticket-references.py` checks every tracked file and path. It
+runs before each commit and push and on every pull request.
