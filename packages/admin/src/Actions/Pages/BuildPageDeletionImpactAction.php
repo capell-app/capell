@@ -88,7 +88,7 @@ final class BuildPageDeletionImpactAction
 
         $edges = SiteAccess::current()->scope(
             ContentGraphEdge::query()
-                ->where('target_type', $pages[0]->getMorphClass())
+                ->where('target_type', $pages[0]::class)
                 ->whereIn('target_id', $ids)
                 ->whereIn('kind', [
                     ContentGraphEdgeKind::LinksToPage->value,
@@ -98,7 +98,7 @@ final class BuildPageDeletionImpactAction
                 ])
                 // A page does not count as affected by itself or by another page in the same delete.
                 ->where(fn (Builder $query): Builder => $query
-                    ->where('source_type', '!=', $pages[0]->getMorphClass())
+                    ->where('source_type', '!=', $pages[0]::class)
                     ->orWhereNotIn('source_id', $ids)),
         )->get(['source_type', 'source_id']);
 

@@ -4,28 +4,31 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
 use Capell\Admin\Tests\Unit\Support\Pages\Fixtures\NonPageablePageForResolverTest;
+use Capell\Core\Actions\ContentGraph\StoreContentGraphEdgeAction;
+use Capell\Core\Data\ContentGraph\ContentGraphEdgeData;
+use Capell\Core\Data\ContentGraph\ContentGraphNodeData;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
-use Capell\Core\Models\ContentGraphEdge;
+use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 uses(CreatesAdminUser::class);
 
-function linkTo(Page $target, Page $source, ?int $siteId = null): void
+/** Stores the link the way Capell records it, so a change in how links are stored fails here. */
+function linkTo(Model $target, Page $source, ?int $siteId = null): void
 {
-    ContentGraphEdge::query()->create([
-        'source_type' => $source->getMorphClass(),
-        'source_id' => $source->getKey(),
-        'target_type' => $target->getMorphClass(),
-        'target_id' => $target->getKey(),
-        'kind' => ContentGraphEdgeKind::LinksToPage->value,
-        'strength' => 'strong',
-        'source_package' => 'capell/core',
-        'site_id' => $siteId ?? $target->site_id,
-    ]);
+    StoreContentGraphEdgeAction::run(new ContentGraphEdgeData(
+        source: ContentGraphNodeData::fromModel($source),
+        target: ContentGraphNodeData::fromModel($target),
+        kind: ContentGraphEdgeKind::LinksToPage,
+        strength: ContentGraphEdgeStrength::Strong,
+        sourcePackage: 'capell/core',
+        siteId: $siteId ?? (int) $target->getAttribute('site_id'),
+    ));
 }
 
 it('reports child pages, URLs and incoming links with a safe pageable URL filter', function (): void {
@@ -98,16 +101,7 @@ it('describes deleting a page type that is not a Page model, such as a blog arti
     $article = NonPageablePageForResolverTest::query()->whereKey($page->getKey())->firstOrFail();
     $article->setRelation('pageUrls', new Collection);
 
-    ContentGraphEdge::query()->create([
-        'source_type' => $page->getMorphClass(),
-        'source_id' => $page->getKey(),
-        'target_type' => $article->getMorphClass(),
-        'target_id' => $article->getKey(),
-        'kind' => ContentGraphEdgeKind::LinksToPage->value,
-        'strength' => 'strong',
-        'source_package' => 'capell/core',
-        'site_id' => $page->site_id,
-    ]);
+    linkTo($article, $page);
 
     $impact = BuildPageDeletionImpactAction::run($article);
 
