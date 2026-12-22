@@ -90,7 +90,7 @@ final class AdminAssetPublicationTest extends AdminTestCase
             }
 
             $this->assertCount(6, FilamentAsset::getAlpineComponents(['capell-admin']));
-            $this->assertCount(1, FilamentAsset::getScripts(['capell-admin']));
+            $this->assertCount(2, FilamentAsset::getScripts(['capell-admin']));
             $this->assertCount(1, FilamentAsset::getStyles([AdminServiceProvider::$packageName]));
         } finally {
             File::deleteDirectory($publicPath);
