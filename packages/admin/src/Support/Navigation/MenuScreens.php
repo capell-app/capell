@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Support\Navigation;
+
+use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
+use Filament\Navigation\NavigationGroup;
+use Filament\Navigation\NavigationItem;
+use Filament\Pages\Page;
+use Filament\Panel;
+use Filament\Resources\Resource;
+use ReflectionMethod;
+use Throwable;
+
+/**
+ * The screens in the panel's own menu that the signed-in person may open, for the admin search.
+ * It follows the sidebar's rules, but never asks a screen for its badge: Filament works out every
+ * badge while it builds the sidebar, and each one can run a query of its own.
+ */
+final readonly class MenuScreens
+{
+    public function __construct(private AdminNavigationOrganiser $organiser) {}
+
+    /** @return list<NavigationItem> in sidebar order, each with a label and an address */
+    public function all(Panel $panel): array
+    {
+        if (! $panel->hasNavigation()) {
+            return [];
+        }
+
+        $groups = $panel->hasNavigationBuilder()
+            ? $panel->buildNavigation()
+            : $this->organiser->organise([NavigationGroup::make()->items($this->items($panel))]);
+
+        $screens = [];
+        foreach ($groups as $group) {
+            foreach (collect($group->getItems()) as $item) {
+                array_push($screens, ...$this->withChildren($item));
+            }
+        }
+
+        // The sidebar links to Recently deleted from its footer, outside the groups.
+        if (in_array(RecentlyDeletedPage::class, $panel->getPages(), true) && RecentlyDeletedPage::canAccess()) {
+            $screens[] = $this->item(RecentlyDeletedPage::class);
+        }
+
+        return array_values(array_filter(
+            $screens,
+            static fn (NavigationItem $item): bool => $item->isVisible() && filled($item->getUrl()),
+        ));
+    }
+
+    /** @return list<NavigationItem> */
+    private function withChildren(NavigationItem $item): array
+    {
+        $screens = [$item];
+
+        foreach (collect($item->getChildItems()) as $child) {
+            $screens[] = $child;
+        }
+
+        return $screens;
+    }
+
+    /** @return list<NavigationItem> */
+    private function items(Panel $panel): array
+    {
+        $items = array_values(array_filter(
+            $panel->getNavigationItems(),
+            static fn (NavigationItem $item): bool => $item->isVisible(),
+        ));
+
+        /** @var class-string<Page>|class-string<resource> $screen */
+        foreach ([...$panel->getPages(), ...$panel->getResources()] as $screen) {
+            // A package screen that fails drops out instead of breaking the search box.
+            try {
+                if ($this->isInMenu($screen)) {
+                    array_push($items, ...$this->itemsFor($screen));
+                }
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * The checks Filament makes in registerNavigationItems() before it lists a screen.
+     *
+     * @param  class-string<Page>|class-string<resource>  $screen
+     */
+    private function isInMenu(string $screen): bool
+    {
+        if (filled($screen::getCluster()) || ! $screen::shouldRegisterNavigation()) {
+            return false;
+        }
+
+        if (is_subclass_of($screen, Resource::class) && ($screen::getParentResourceRegistration() !== null || ! $screen::hasPage('index'))) {
+            return false;
+        }
+
+        return $screen::canAccess();
+    }
+
+    /**
+     * @param  class-string<Page>|class-string<resource>  $screen
+     * @return array<NavigationItem>
+     */
+    private function itemsFor(string $screen): array
+    {
+        $describedBy = new ReflectionMethod($screen, 'getNavigationItems')->getDeclaringClass()->getName();
+
+        // A screen that writes its own menu items is the only one that knows what they are.
+        return in_array($describedBy, [Page::class, Resource::class], true)
+            ? [$this->item($screen)]
+            : $screen::getNavigationItems();
+    }
+
+    /** @param  class-string<Page>|class-string<resource>  $screen */
+    private function item(string $screen): NavigationItem
+    {
+        return NavigationItem::make($screen::getNavigationLabel())
+            ->key($screen)
+            ->group($screen::getNavigationGroup())
+            ->parentItem($screen::getNavigationParentItem())
+            ->sort($screen::getNavigationSort())
+            ->url($screen::getNavigationUrl());
+    }
+}

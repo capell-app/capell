@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Data\PaletteCommandData;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\GlobalSearch\CapellGlobalSearchProvider;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
@@ -347,9 +349,9 @@ it('finds actions that open their form straight away', function (): void {
 });
 
 it('includes command palette entries registered by packages, once each', function (): void {
-    $actions = adminSearchGroup('themes', 'Actions');
+    CapellAdmin::registerCommand(new PaletteCommandData(id: 'acme.reports', label: 'Weekly acme figures', url: '/admin/acme-reports', visible: static fn (): bool => true));
 
-    expect($actions)->toHaveKey((string) __('capell-admin::palette.themes'));
+    expect(adminSearchGroup('acme', 'Actions'))->toBe(['Weekly acme figures' => '/admin/acme-reports']);
 });
 
 it('never offers a setting or action the person cannot open', function (): void {
