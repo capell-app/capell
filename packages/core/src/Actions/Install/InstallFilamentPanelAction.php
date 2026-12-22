@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Core\Actions\Install;
 
-use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
 use Capell\Core\Support\Install\FilamentThemeViteConfig;
@@ -17,7 +16,6 @@ use Capell\Core\Support\Patching\PatchStatus;
 use Capell\Core\Support\Patching\PhpFileEditor;
 use Capell\Core\Support\Process\ArtisanProcessEnvironment;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
-use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\PanelRegistry;
@@ -95,12 +93,6 @@ class InstallFilamentPanelAction
     public function handle(ProgressReporter $reporter): void
     {
         $this->installPanel($reporter);
-
-        // Fresh Artisan children must see a newly scaffolded panel, including
-        // retries whose role manifests were built before the panel existed.
-        if (is_file(resolve(RuntimeRoleCachePaths::class)->metadata())) {
-            BuildRuntimeRoleProviderManifestsAction::run();
-        }
 
         InstallRunState::retireScaffoldedPanelProviders();
     }

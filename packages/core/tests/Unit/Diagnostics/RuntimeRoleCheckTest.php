@@ -57,7 +57,7 @@ it(
      * @param  array<class-string, bool>  $loadedProviders
      * @param  list<string>  $expectedErrors
      */
-    function (RuntimeRole $role, array $providers, array $loadedProviders, array $expectedErrors, bool $bootstrapped = true, bool $providerListEdited = false): void {
+    function (RuntimeRole $role, array $providers, array $loadedProviders, array $expectedErrors, bool $bootstrapped = true): void {
         $files = new Filesystem;
         $basePath = sys_get_temp_dir() . '/capell-runtime-role-doctor-' . bin2hex(random_bytes(6));
         $files->ensureDirectoryExists($basePath . '/bootstrap/cache/capell-runtime/' . $role->value);
@@ -123,10 +123,6 @@ it(
 
         $files->put($paths->packages($role), '<?php return [];');
         $files->put(
-            $paths->providers($role),
-            '<?php return ' . var_export($providers, true) . ';',
-        );
-        $files->put(
             $paths->services($role),
             '<?php return ' . var_export([
                 'providers' => $providers,
@@ -140,17 +136,12 @@ it(
             '<?php return ' . var_export([
                 'schema_version' => 1,
                 'source_packages_sha256' => hash_file('sha256', $basePath . '/bootstrap/cache/packages.php'),
-                'bootstrap_providers_sha256' => hash_file('sha256', $basePath . '/bootstrap/providers.php'),
                 'roles' => array_map(
                     static fn (RuntimeRole $role): string => $role->value,
                     RuntimeRole::deploymentRoles(),
                 ),
             ], true) . ';',
         );
-
-        if ($providerListEdited) {
-            $files->put($basePath . '/bootstrap/providers.php', "<?php return ['App\\\\Providers\\\\AddedLaterProvider'];");
-        }
 
         $application->instance(PackageManifest::class, $manifest);
 
@@ -230,15 +221,6 @@ it(
         [FrontendServiceProvider::class => true],
         ['RuntimeRoleBootstrap::configure($app) has not run in bootstrap/app.php, so the role is recorded but not enforced.'],
         false,
-    ],
-    // Boot reads the current list when the generated copy is out of date, so nothing needs rebuilding.
-    'authoring accepts a provider list edited after generation' => [
-        RuntimeRole::Authoring,
-        [FrontendServiceProvider::class],
-        [FrontendServiceProvider::class => true],
-        [],
-        true,
-        true,
     ],
     'authoring rejects empty provider lists' => [
         RuntimeRole::Authoring,

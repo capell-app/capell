@@ -7,14 +7,17 @@ namespace Capell\Core\Support\Diagnostics\Checks;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
 use Capell\Core\Enums\RuntimeRole;
+use Capell\Core\Support\Runtime\ApplicationProviderList;
 use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
 use Capell\Core\Support\Runtime\RuntimeRoleCachePaths;
 use Capell\Core\Support\Runtime\RuntimeRolePackageManifest;
 use Capell\Core\Support\Runtime\RuntimeRoleProviderPolicy;
 use Capell\Core\Support\Runtime\RuntimeRoleResolver;
 use Composer\InstalledVersions;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\PackageManifest;
+use Override;
 use Throwable;
 
 final class RuntimeRoleCheck extends AbstractDoctorCheck
@@ -42,7 +45,6 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
         $role = $selection->role;
         $requiredPaths = [
             $this->paths->packages($role),
-            $this->paths->providers($role),
             $this->paths->services($role),
             $this->paths->metadata(),
         ];
@@ -66,13 +68,10 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
 
         if ($missingPaths !== []) {
             if ($role === RuntimeRole::Combined && count($missingPaths) === count($requiredPaths)) {
-                return new DoctorCheckResultData(
-                    label: 'Runtime role provider graph is isolated',
-                    passed: true,
-                    message: 'The backward-compatible combined runtime is active without generated split-role manifests.',
-                    remediation: 'Run php artisan capell:package-cache during deployment before selecting public or authoring.',
-                    severity: $this->severity(),
-                    evidence: $evidence,
+                return $this->passed(
+                    $evidence,
+                    'The backward-compatible combined runtime is active without generated split-role manifests.',
+                    'Run php artisan capell:package-cache during deployment before selecting public or authoring.',
                 );
             }
 
@@ -85,18 +84,15 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
 
         $metadata = $this->readArray($this->paths->metadata());
         $packages = $this->readArray($this->paths->packages($role));
-        $providerManifest = $this->readArray($this->paths->providers($role));
         $services = $this->readArray($this->paths->services($role));
 
-        if ($metadata === null || $packages === null || $providerManifest === null || $services === null) {
+        if ($metadata === null || $packages === null || $services === null) {
             return $this->failed(
                 $evidence,
                 sprintf('Generated provider manifests for the [%s] runtime role are not valid PHP arrays.', $role->value),
                 'Rebuild the release artefact with php artisan capell:package-cache.',
             );
         }
-
-        $providers = $this->stringList($providerManifest);
 
         $errors = $this->sourceHashErrors($metadata);
         $errors = [...$errors, ...$this->cachePathErrors($role)];
@@ -111,7 +107,6 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
         }
 
         $providerGraph = array_values(array_unique([
-            ...$providers,
             ...$this->packageProviders($packages),
             ...$this->stringList(is_array($services['providers'] ?? null) ? $services['providers'] : null),
         ]));
@@ -163,13 +158,51 @@ final class RuntimeRoleCheck extends AbstractDoctorCheck
             );
         }
 
+        return $this->passed(
+            $evidence,
+            sprintf('The immutable [%s] runtime role matches its generated provider and cache manifests.', $role->value),
+        );
+    }
+
+    #[Override]
+    protected function severityFor(DoctorCheckResultData $result): DoctorCheckSeverity
+    {
+        return ($result->evidence['provider_list_edited_since_config_cache'] ?? false) === true
+            ? DoctorCheckSeverity::Warning
+            : $this->severity();
+    }
+
+    /** @param array<string, mixed> $evidence */
+    private function passed(array $evidence, string $message, ?string $remediation = null): DoctorCheckResultData
+    {
+        if ($this->providerListEditedSinceConfigCache()) {
+            return $this->failed(
+                [...$evidence, 'provider_list_edited_since_config_cache' => true],
+                'bootstrap/providers.php was edited after the configuration was cached, so the edit has not taken effect.',
+                'Run php artisan config:clear, or php artisan config:cache to cache the current list.',
+            );
+        }
+
         return new DoctorCheckResultData(
             label: 'Runtime role provider graph is isolated',
             passed: true,
-            message: sprintf('The immutable [%s] runtime role matches its generated provider and cache manifests.', $role->value),
+            message: $message,
+            remediation: $remediation,
             severity: $this->severity(),
             evidence: $evidence,
         );
+    }
+
+    private function providerListEditedSinceConfigCache(): bool
+    {
+        if (! $this->application->configurationIsCached()) {
+            return false;
+        }
+
+        // Absent from a cache written before this was recorded, or by a web request.
+        $cachedHash = $this->application->make(Repository::class)->get(ApplicationProviderList::CONFIG_HASH_KEY);
+
+        return is_string($cachedHash) && $cachedHash !== new ApplicationProviderList($this->application)->hash();
     }
 
     /** @param array<string, mixed> $evidence */

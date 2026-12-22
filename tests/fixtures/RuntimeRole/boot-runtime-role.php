@@ -79,15 +79,15 @@ if ($useStaleGeneratedManifests) {
 }
 
 if (is_string($fixtureState) && str_starts_with($fixtureState, 'app-list-')) {
-    // The generated copy records one app provider list; bootstrap/providers.php then changes, or
-    // names a class whose file is gone while an optimised Composer classmap still points at it.
+    // An earlier version left a copy of the app provider list beside the manifests. The current
+    // bootstrap/providers.php differs from it, or names a class whose file is gone while an optimised Composer classmap still points at it.
     $missingProvider = 'App\\Providers\\MissingRuntimeRoleProvider';
     [$generatedList, $currentList] = match ($fixtureState) {
         'app-list-provider-added' => [[FrontendPreviewRuntimeRoleProvider::class], [FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class]],
         'app-list-authoring-provider-added' => [[FrontendPreviewRuntimeRoleProvider::class], [FrontendPreviewRuntimeRoleProvider::class, AuthoringRuntimeRoleProvider::class]],
         'app-list-provider-deleted' => [[...$providers, $missingProvider], $providers],
         'app-list-class-missing' => [[...$providers, $missingProvider], [...$providers, $missingProvider]],
-        'app-list-config-cached', 'app-list-no-manifest', 'app-list-half-written-manifest', 'app-list-half-written-list' => [[FrontendPreviewRuntimeRoleProvider::class], $providers],
+        'app-list-config-cached', 'app-list-damaged-old-copy' => [[FrontendPreviewRuntimeRoleProvider::class], $providers],
         default => throw new InvalidArgumentException(sprintf('Unknown app provider list state [%s].', $fixtureState)),
     };
     foreach (ClassLoader::getRegisteredLoaders() as $loader) {
@@ -120,11 +120,7 @@ if (is_string($fixtureState) && str_starts_with($fixtureState, 'app-list-')) {
             'timezone' => 'UTC',
         ]]));
         $files->put($basePath . '/bootstrap/providers.php', "<?php throw new RuntimeException('The provider list was read.');");
-    } elseif ($fixtureState === 'app-list-no-manifest') {
-        $files->delete($runtimePath . '/manifest.php');
-    } elseif ($fixtureState === 'app-list-half-written-manifest') {
-        $files->put($runtimePath . '/manifest.php', "<?php return ['bootstrap_providers_sha256' => '");
-    } elseif ($fixtureState === 'app-list-half-written-list') {
+    } elseif ($fixtureState === 'app-list-damaged-old-copy') {
         $files->put($runtimePath . '/manifest.php', $export(['bootstrap_providers_sha256' => hash('sha256', $export($currentList))]));
         $files->put($runtimePath . '/' . $role . '/providers.php', '<?php return [');
     }

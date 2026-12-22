@@ -307,7 +307,7 @@ abstract class AbstractTestCase extends TestCase
             RuntimeRoleBootstrap::configureResolvedEnvironment($app);
             RuntimeRoleBootstrap::configureResolvedConfiguration(
                 $app,
-                includeGeneratedProviders: false,
+                includeApplicationProviders: false,
                 includeAdditionalProviders: false,
             );
         }

@@ -82,19 +82,13 @@ it('keeps an authoring provider added after the manifests were generated out of 
         ->toContain(AuthoringRuntimeRoleProvider::class);
 });
 
-it('uses the filtered current list when a generated manifest is missing or half-written', function (string $state): void {
-    $result = bootRuntimeRoleFixture('public', $state);
-
-    expect($result['loaded_providers'])
+it('ignores a damaged provider list copy left by an earlier version', function (): void {
+    expect(bootRuntimeRoleFixture('public', 'app-list-damaged-old-copy')['loaded_providers'])
         ->toContain(FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class)
         ->not->toContain(AuthoringRuntimeRoleProvider::class);
-})->with([
-    'no manifest' => 'app-list-no-manifest',
-    'half-written manifest' => 'app-list-half-written-manifest',
-    'half-written provider list' => 'app-list-half-written-list',
-]);
+});
 
-it('filters a cached configuration for the role without reading the provider list files', function (): void {
+it('filters a cached configuration for the role without reading the provider list', function (): void {
     expect(bootRuntimeRoleFixture('public', 'app-list-config-cached'))
         ->not->toHaveKey('error')
         ->loaded_providers->toContain(FrontendPreviewRuntimeRoleProvider::class, RuntimeRoleOrderingProvider::class)

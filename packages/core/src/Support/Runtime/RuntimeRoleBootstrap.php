@@ -19,7 +19,6 @@ use Illuminate\Foundation\PackageManifest;
 use Illuminate\Support\Env;
 use ReflectionProperty;
 use Symfony\Component\Console\Input\ArgvInput;
-use Throwable;
 
 final class RuntimeRoleBootstrap
 {
@@ -100,10 +99,10 @@ final class RuntimeRoleBootstrap
      */
     public static function configureResolvedConfiguration(
         Application $application,
-        bool $includeGeneratedProviders = true,
+        bool $includeApplicationProviders = true,
         bool $includeAdditionalProviders = true,
     ): void {
-        self::configureAfterConfiguration($application, $includeGeneratedProviders, $includeAdditionalProviders);
+        self::configureAfterConfiguration($application, $includeApplicationProviders, $includeAdditionalProviders);
     }
 
     private static function configureAfterEnvironment(Application $application): void
@@ -128,17 +127,16 @@ final class RuntimeRoleBootstrap
 
     private static function configureAfterConfiguration(
         Application $application,
-        bool $includeGeneratedProviders = true,
+        bool $includeApplicationProviders = true,
         bool $includeAdditionalProviders = true,
     ): void {
         $resolver = $application->make(RuntimeRoleResolver::class);
 
         self::configureApplicationProviders(
             $application,
-            $application->make(RuntimeRoleCachePaths::class),
             $resolver->role(),
             $application->make(RuntimeRoleProviderPolicy::class),
-            $includeGeneratedProviders,
+            $includeApplicationProviders,
             $includeAdditionalProviders,
         );
     }
@@ -185,10 +183,9 @@ final class RuntimeRoleBootstrap
 
     private static function configureApplicationProviders(
         Application $application,
-        RuntimeRoleCachePaths $paths,
         RuntimeRole $role,
         RuntimeRoleProviderPolicy $policy,
-        bool $includeGeneratedProviders = true,
+        bool $includeApplicationProviders = true,
         bool $includeAdditionalProviders = true,
     ): void {
         $additionalProviders = $includeAdditionalProviders ? self::additionalProviders() : [];
@@ -206,14 +203,19 @@ final class RuntimeRoleBootstrap
             $configuredProviders = [];
         }
 
+        $providers = [];
+
         // Laravel ignores merged providers when the configuration came from its cache, which
-        // already holds the full list, so a config-cached site reads none of these files.
-        $providers = $includeGeneratedProviders && ! self::configurationLoadedFromCache($application)
-            ? $policy->existingProviders($policy->filterProviders(
-                self::applicationProviders($paths, $role, $application->bootstrapPath('providers.php')),
-                $role,
-            ))
-            : [];
+        // already holds the full list.
+        if ($includeApplicationProviders && ! self::configurationLoadedFromCache($application)) {
+            $list = new ApplicationProviderList($application);
+            $providers = $policy->existingProviders($policy->filterProviders($list->providers(), $role));
+
+            if ($application->runningInConsole()) {
+                // config:cache stores this, so Doctor can tell when the list was edited afterwards.
+                $application->make(Repository::class)->set(ApplicationProviderList::CONFIG_HASH_KEY, $list->hash());
+            }
+        }
 
         RegisterProviders::flushState();
         $providersToMerge = array_values(array_unique($policy->filterProviders(
@@ -236,49 +238,6 @@ final class RuntimeRoleBootstrap
         return is_array($merge)
             ? array_values(array_filter($merge, is_string(...)))
             : [];
-    }
-
-    /**
-     * The application's own provider list, unfiltered. The generated copy is used only while its
-     * recorded hash matches bootstrap/providers.php, so an edit takes effect on the next boot.
-     *
-     * @return list<string>
-     */
-    private static function applicationProviders(RuntimeRoleCachePaths $paths, RuntimeRole $role, string $sourcePath): array
-    {
-        if (! is_file($sourcePath)) {
-            return [];
-        }
-
-        $recordedHash = self::generatedArray($paths->metadata())['bootstrap_providers_sha256'] ?? null;
-        $providers = is_string($recordedHash) && $recordedHash === hash_file('sha256', $sourcePath)
-            ? self::generatedArray($paths->providers($role))
-            : null;
-        $providers ??= require $sourcePath;
-
-        return is_array($providers)
-            ? array_values(array_filter($providers, is_string(...)))
-            : [];
-    }
-
-    /**
-     * Read a generated file, treating a missing or half-written one as absent.
-     *
-     * @return array<mixed>|null
-     */
-    private static function generatedArray(string $path): ?array
-    {
-        if (! is_file($path)) {
-            return null;
-        }
-
-        try {
-            $value = require $path;
-        } catch (Throwable) {
-            return null;
-        }
-
-        return is_array($value) ? $value : null;
     }
 
     /** The same condition Laravel's RegisterProviders uses to skip merged providers. */
