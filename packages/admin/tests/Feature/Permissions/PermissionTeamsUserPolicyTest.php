@@ -31,7 +31,7 @@ function cap0532CoreUserPolicyActor(Site $assignedSite): RealSiteScopedAdminReso
     resolve(PermissionRegistrar::class)->setPermissionsTeamId($assignedSiteId);
 
     $role = Role::query()->firstOrCreate([
-        'name' => 'cap-0532-core-user-policy-test-role',
+        'name' => 'core-user-policy-test-role',
         'guard_name' => 'web',
     ]);
 
@@ -42,7 +42,7 @@ function cap0532CoreUserPolicyActor(Site $assignedSite): RealSiteScopedAdminReso
 
     $user = new RealSiteScopedAdminResourceUser;
     $user->forceFill([
-        'name' => 'CAP-0532 core UserPolicy actor',
+        'name' => 'Core UserPolicy actor',
         'email' => fake()->unique()->safeEmail(),
         'password' => bcrypt('password'),
     ]);
@@ -59,14 +59,14 @@ it('denies User view, update, and delete for a direct record carrying another si
 
     $otherRecord = new RealSiteScopedAdminResourceUser;
     $otherRecord->forceFill([
-        'name' => 'CAP-0532 other-site user record',
+        'name' => 'Other-site user record',
         'email' => fake()->unique()->safeEmail(),
         'password' => bcrypt('password'),
     ]);
     $otherRecord->save();
 
     $otherSiteRole = Role::query()->firstOrCreate([
-        'name' => 'cap-0532-core-user-policy-other-site-role',
+        'name' => 'core-user-policy-other-site-role',
         'guard_name' => 'web',
     ]);
     $otherRecord->assignRoleForSite($otherSite, $otherSiteRole);

@@ -419,7 +419,7 @@ Layout Builder files are changed in the sibling `../capell-packages-4` checkout.
   Expected: documentation links resolve and the diff contains no whitespace
   errors or unrelated generated files.
 
-- [ ] **Step 5: Reconcile CAP-0080 in the internal ledger**
+- [ ] **Step 5: Reconcile the task in the internal ledger**
 
   Record the exact Core and Layout Builder commits, focused test commands and
   results, any full-suite boundary, and remaining package-adoption inventory.

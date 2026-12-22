@@ -14,7 +14,7 @@ beforeEach(function (): void {
 });
 
 it('discovers a generated local theme in the application theme directory', function (): void {
-    $root = getcwd() . '/var/cap-2334/theme-' . bin2hex(random_bytes(8));
+    $root = getcwd() . '/var/local-theme-discovery/theme-' . bin2hex(random_bytes(8));
     $originalBase = app()->basePath();
     $files = new Filesystem;
     $files->ensureDirectoryExists($root);

@@ -85,11 +85,11 @@ introduced at boot.
 
 ---
 
-# CAP-0029 (2026-07-25)
+# Installed-application measurement (2026-07-25)
 
-## Measurement environment — not comparable to the CAP-0028 baseline
+## Measurement environment — not comparable to the Testbench baseline
 
-CAP-0028's figures come from the local Testbench boot benchmark. CAP-0029 was
+The baseline figures come from the local Testbench boot benchmark. This run was
 measured against a **real Laravel 13.22 install of the public Capell packages**
 (12 `capell-app/*` packages, MariaDB 10.5, Redis, demo content) on a shared
 2-core host, with the benchmark confined to one core at `nice 19`.

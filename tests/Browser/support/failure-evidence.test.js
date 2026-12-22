@@ -44,14 +44,14 @@ test('sanitises an authentic browser DOM before serialising evidence', async () 
             <input name="_token" value="csrf-input">
             <div wire:snapshot="{&quot;stateToken&quot;:&quot;session-state&quot;}" data-csrf="csrf-attribute"></div>
             <script>window.livewireScriptConfig = { stateToken: "script-state" }</script>
-            <main>CAP-0266 CI Editor</main>
+            <main>Golden Path CI Editor</main>
         `)
 
-        const redacted = await sanitisePageHtml(page, ['CAP-0266 CI Editor'])
+        const redacted = await sanitisePageHtml(page, ['Golden Path CI Editor'])
 
         assert.doesNotMatch(
             redacted,
-            /csrf-value|csrf-input|csrf-attribute|session-state|script-state|CAP-0266 CI Editor/,
+            /csrf-value|csrf-input|csrf-attribute|session-state|script-state|Golden Path CI Editor/,
         )
         assert.match(redacted, /\[redacted\]/)
     } finally {
@@ -61,17 +61,17 @@ test('sanitises an authentic browser DOM before serialising evidence', async () 
 
 test('redacts journey credentials, signed query values, and cookies', () => {
     const text =
-        'cap-0266-editor@example.test password=private Bearer abcdefghijk ' +
+        'golden-path-editor@example.test password=private Bearer abcdefghijk ' +
         '/preview?signature=signed-value&token=token-value Set-Cookie: session=abc ' +
         '{"stateToken":"state-private","csrfToken":"csrf-private"}'
     const redacted = redactText(text, [
-        'cap-0266-editor@example.test',
+        'golden-path-editor@example.test',
         'private',
     ])
 
     assert.doesNotMatch(
         redacted,
-        /cap-0266-editor|private|abcdefghijk|signed-value|token-value|session=abc|state-private|csrf-private/,
+        /golden-path-editor|private|abcdefghijk|signed-value|token-value|session=abc|state-private|csrf-private/,
     )
     assert.match(redacted, /\[redacted\]/)
 })

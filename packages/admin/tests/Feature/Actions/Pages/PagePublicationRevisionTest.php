@@ -26,24 +26,24 @@ it('restores the original published revision without returning the page to draft
     $site = Site::factory()->createOne();
     $language = Language::factory()->createOne();
     $page = Page::factory()->site($site)->createOne([
-        'name' => 'CAP-0266 Golden Path v1',
+        'name' => 'Golden Path v1',
         'visible_from' => PagePublishSentinel::draftValue(),
     ]);
     $translation = Translation::factory()
         ->translatable($page)
         ->language($language)
-        ->slug('cap-0266-golden-path-v1')
+        ->slug('golden-path-v1')
         ->createOne([
-            'title' => 'CAP-0266 Golden Path v1',
+            'title' => 'Golden Path v1',
             'content' => '<p>original body</p>',
         ]);
 
     SavePageAuthoringAction::run(new PageAuthoringInputData(
         page: $page,
-        formData: ['translations' => [['title' => 'CAP-0266 Golden Path v1']]],
+        formData: ['translations' => [['title' => 'Golden Path v1']]],
     ));
 
-    $canonicalUrl = '/cap-0266-golden-path-v1';
+    $canonicalUrl = '/golden-path-v1';
     $draftResolution = ResolvePublicPageByUrlAction::run($site, $language, $canonicalUrl);
 
     expect($draftResolution->found())->toBeFalse()
@@ -78,12 +78,12 @@ it('restores the original published revision without returning the page to draft
         'version' => 2,
         'visible_from' => '2026-08-26T12:00:00+00:00',
     ])->and($publishedResolution->found())->toBeTrue()
-        ->and($publishedResolution->fields->title)->toBe('CAP-0266 Golden Path v1');
+        ->and($publishedResolution->fields->title)->toBe('Golden Path v1');
 
-    $translation->forceFill(['title' => 'CAP-0266 Golden Path v2'])->save();
+    $translation->forceFill(['title' => 'Golden Path v2'])->save();
     SavePageAuthoringAction::run(new PageAuthoringInputData(
         page: $page->fresh(),
-        formData: ['translations' => [['title' => 'CAP-0266 Golden Path v2']]],
+        formData: ['translations' => [['title' => 'Golden Path v2']]],
     ));
 
     ApplyRollbackAction::run($page->fresh(), $originalPublishedRevision['version']);
@@ -91,5 +91,5 @@ it('restores the original published revision without returning the page to draft
     $restoredResolution = ResolvePublicPageByUrlAction::run($site, $language, $canonicalUrl);
 
     expect($restoredResolution->found())->toBeTrue()
-        ->and($restoredResolution->fields->title)->toBe('CAP-0266 Golden Path v1');
+        ->and($restoredResolution->fields->title)->toBe('Golden Path v1');
 });

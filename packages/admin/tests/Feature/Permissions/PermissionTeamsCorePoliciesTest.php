@@ -35,14 +35,14 @@ function cap0532CorePolicyActor(Site $assignedSite, string $permissionName): Rea
 
     $permission = Permission::findOrCreate($permissionName, 'web');
     $role = Role::query()->firstOrCreate([
-        'name' => 'cap-0532-core-policy-test-role-' . $permissionName,
+        'name' => 'core-policy-test-role-' . $permissionName,
         'guard_name' => 'web',
     ]);
     $role->givePermissionTo($permission);
 
     $user = new RealSiteScopedAdminResourceUser;
     $user->forceFill([
-        'name' => 'CAP-0532 policy test user',
+        'name' => 'Policy test user',
         'email' => fake()->unique()->safeEmail(),
         'password' => bcrypt('password'),
     ]);
