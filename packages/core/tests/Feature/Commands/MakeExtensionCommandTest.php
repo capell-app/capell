@@ -122,6 +122,7 @@ it('creates a minimal package scaffold without modifying root composer dependenc
         ->and($composer['require'])->toHaveKeys(['capell-app/core', 'spatie/laravel-package-tools'])
         ->and($composer['require-dev'])->toHaveKeys(['orchestra/testbench', 'pestphp/pest', 'pestphp/pest-plugin-laravel'])
         ->and($composer['scripts']['test'])->toBe('pest')
+        ->and($composer['config']['allow-plugins'])->toBe(['pestphp/pest-plugin' => true])
         ->and($composer['extra']['laravel']['providers'])->toBe(['Vendor\\Example\\Providers\\PackageServiceProvider']);
 
     ExtensionTestHarness::forPath($extensionDirectory)

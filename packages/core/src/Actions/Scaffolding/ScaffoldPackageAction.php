@@ -83,6 +83,12 @@ final class ScaffoldPackageAction
                 'pestphp/pest-plugin-laravel' => '^5.0',
             ],
             'scripts' => $scripts,
+            // Composer refuses to install Pest until its plugin is allowed.
+            'config' => [
+                'allow-plugins' => [
+                    'pestphp/pest-plugin' => true,
+                ],
+            ],
             'extra' => [
                 'laravel' => [
                     'providers' => [

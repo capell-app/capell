@@ -17,6 +17,13 @@ final class ThemeViewRegistrar implements Resettable
     private array $registeredPaths = [];
 
     /**
+     * Paths the application and other packages registered under `capell::`, which stay below the theme.
+     *
+     * @var list<string>
+     */
+    private array $sharedPaths = [];
+
+    /**
      * @param  list<string>|null  $fallbackPaths
      */
     public function __construct(
@@ -43,10 +50,11 @@ final class ThemeViewRegistrar implements Resettable
 
         $paths = array_values(array_unique(array_filter([
             ...$paths,
+            ...$this->sharedPaths(),
             ...$this->fallbackPaths(),
         ], fn (string $path): bool => $path !== '')));
 
-        if ($paths === $this->registeredPaths && $themeKey === $this->registeredKey) {
+        if ($paths === ($this->finder->getHints()['capell'] ?? null) && $themeKey === $this->registeredKey) {
             return;
         }
 
@@ -66,11 +74,26 @@ final class ThemeViewRegistrar implements Resettable
 
     public function flushOctaneState(): void
     {
-        $fallbackPaths = $this->fallbackPaths();
+        $paths = array_values(array_unique([...$this->sharedPaths(), ...$this->fallbackPaths()]));
 
-        $this->replaceNamespace($fallbackPaths);
+        $this->replaceNamespace($paths);
         $this->registeredKey = null;
-        $this->registeredPaths = $fallbackPaths;
+        $this->registeredPaths = $paths;
+    }
+
+    /**
+     * Anything in the namespace that this registrar did not put there, including paths added since its last change.
+     *
+     * @return list<string>
+     */
+    private function sharedPaths(): array
+    {
+        $current = array_filter($this->finder->getHints()['capell'] ?? [], is_string(...));
+
+        return $this->sharedPaths = array_values(array_unique([
+            ...$this->sharedPaths,
+            ...array_diff($current, $this->registeredPaths),
+        ]));
     }
 
     /**

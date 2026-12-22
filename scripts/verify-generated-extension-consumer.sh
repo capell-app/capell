@@ -78,7 +78,6 @@ for slug in "${minimal_slug}" "${full_slug}"; do
     (
         cd "${consumer_root}/standalone/${slug}"
         add_capell_repositories
-        composer config allow-plugins.pestphp/pest-plugin true
         composer install --no-interaction --no-progress
         composer test -- --fail-on-risky
     )

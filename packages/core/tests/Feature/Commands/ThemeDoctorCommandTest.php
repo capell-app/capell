@@ -62,13 +62,13 @@ it('fails the public-output rule when a scaffolded theme prints a page id, and p
     ])->assertExitCode(Command::SUCCESS);
 
     $themeDirectory = $packagesDirectory . '/leaky-theme';
-    $layout = $themeDirectory . '/resources/views/page.blade.php';
+    $layout = $themeDirectory . '/resources/views/components/footer/index.blade.php';
     $original = File::get($layout);
     File::put($layout, $original . '<span>{{ $page->id }}</span>' . PHP_EOL);
 
     artisanCommand('capell:theme:doctor', ['theme' => 'leaky', '--path' => $themeDirectory])
         ->expectsOutputToContain('No record IDs, permissions, secrets or signed admin URLs in public views')
-        ->expectsOutputToContain('resources/views/page.blade.php prints a record key: {{ $page->id }}')
+        ->expectsOutputToContain('resources/views/components/footer/index.blade.php prints a record key: {{ $page->id }}')
         ->assertExitCode(Command::FAILURE);
 
     File::put($layout, $original);

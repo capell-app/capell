@@ -214,6 +214,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Container\Container as LaravelContainer;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\View\Factory;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\Request;
@@ -351,7 +352,8 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         ));
 
         $this->app->singleton(ThemeViewRegistrar::class, function (Application $app): ThemeViewRegistrar {
-            $finder = $app->make('view.finder');
+            // 'view.finder' builds a new finder on every call; pages render with the one the view factory holds.
+            $finder = $app->make(Factory::class)->getFinder();
 
             throw_unless($finder instanceof FileViewFinder, RuntimeException::class, 'The configured view finder must support theme namespaces.');
 

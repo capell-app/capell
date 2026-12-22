@@ -13,7 +13,7 @@ php artisan capell:frontend-after-install --apply --no-interaction
 php artisan capell:runtime-refresh --no-interaction
 ```
 
-`capell:upgrade` runs migrations and upgrade steps. `capell:frontend-after-install --apply` generates the frontend stylesheet and builds it with Vite, because generated CSS is not kept in Git. [Deploy recipes](deploy-recipes.md) give this order for Deployer, Forge and Ploi.
+`capell:upgrade` runs migrations and upgrade steps. `capell:frontend-after-install --apply` generates the frontend stylesheet and builds it with Vite, because generated CSS is not kept in Git. It then refreshes stored pages, and keeps the previous build's files so a page stored before the build still finds its stylesheet. [Deploy recipes](deploy-recipes.md) give this order for Deployer, Forge and Ploi.
 
 `capell:runtime-refresh` rebuilds the Capell package cache, clears compiled views, rebuilds the configuration and route caches, warms critical pages, runs Capell Doctor (only failed checks fail this stage; warnings are reported and leave it passed, list them with `php artisan capell:doctor --warnings`), and finally runs `queue:restart` so workers pick up the release. It exits non-zero if any stage fails, and a stage that throws is recorded as failed without stopping the others. Prefer it to calling the cache commands yourself. The configuration stage only rebuilds the cache if the configuration was already cached; an uncached install stays uncached.
 
@@ -28,6 +28,7 @@ Compiled Blade views live under `storage/framework/views`, which is often shared
 When the optional `capell-app/html-cache` package is installed, public pages are served as stored HTML. Changing templates or shared content does not change them until they are regenerated.
 
 <!-- capell-docs-commands: optional-package -->
+
 ```bash
 php artisan view:clear
 php artisan capell:html-cache:clear

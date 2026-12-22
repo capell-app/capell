@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Actions\RuntimeRefresh\RestartQueueWorkersAction;
 use Capell\Core\Contracts\ProgressReporter;
 use Capell\Frontend\Data\Assets\FrontendDependencyPlanData;
 use Capell\Frontend\Exceptions\FrontendResourcePlanException;
+use Capell\Frontend\Support\Assets\PreviousViteBuild;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Process;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
 final class ApplyFrontendInstallationAction
 {
@@ -17,6 +21,8 @@ final class ApplyFrontendInstallationAction
     use AsObject;
 
     private const int PROCESS_TIMEOUT_SECONDS = 900;
+
+    public function __construct(private readonly Filesystem $files) {}
 
     public function handle(FrontendDependencyPlanData $plan, bool $development = false, ?ProgressReporter $reporter = null): void
     {
@@ -35,7 +41,36 @@ final class ApplyFrontendInstallationAction
             $this->runCommand([$plan->manager->value, 'install'], $reporter, 'Capell remediation: run the package manager install in the application root, then re-run the displayed build command.');
         }
 
-        $this->runCommand([$plan->manager->value, 'run', $development ? 'dev' : 'build'], $reporter, 'Capell remediation: install the planned dependencies, verify the generated input manifest, and re-run the displayed build command.');
+        $remediation = 'Capell remediation: install the planned dependencies, verify the generated input manifest, and re-run the displayed build command.';
+
+        if ($development) {
+            $this->runCommand([$plan->manager->value, 'run', 'dev'], $reporter, $remediation);
+
+            return;
+        }
+
+        $previousBuild = PreviousViteBuild::keep($this->files);
+
+        try {
+            $this->runCommand([$plan->manager->value, 'run', 'build'], $reporter, $remediation);
+        } finally {
+            $previousBuild->restoreMissing();
+        }
+
+        $this->refreshStoredPages($reporter);
+    }
+
+    /** Stored pages name the previous build's files, so they are rendered again with the new ones. */
+    private function refreshStoredPages(?ProgressReporter $reporter): void
+    {
+        try {
+            // A running worker remembers the old manifest and would store the old file names again.
+            RestartQueueWorkersAction::run();
+            RefreshStoredPublicPagesAction::run();
+        } catch (Throwable $throwable) {
+            // Assets can be built where there is no database, for example in a build pipeline.
+            $reporter?->report('The assets are built, but stored pages could not be refreshed: ' . $throwable->getMessage());
+        }
     }
 
     /** @param list<string> $command */

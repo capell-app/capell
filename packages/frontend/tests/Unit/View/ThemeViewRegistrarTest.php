@@ -122,3 +122,33 @@ it('does not reuse a located view after the active theme changes in one process'
         @rmdir($root);
     }
 });
+
+it('keeps the views other packages register, below the theme, through theme changes and a flush', function (): void {
+    $viewFinder = new FileViewFinder(new Filesystem, []);
+    $viewFinder->addNamespace('capell', '/package/views');
+
+    $registrar = makeThemeViewRegistrar($viewFinder);
+
+    $registrar->register(['/first/views'], 'first');
+
+    $viewFinder->addNamespace('capell', '/late/views');
+    $registrar->register(['/second/views'], 'second');
+
+    expect($viewFinder->getHints()['capell'])->toBe(['/second/views', '/package/views', '/late/views', '/frontend/views']);
+
+    $registrar->flushOctaneState();
+
+    expect($viewFinder->getHints()['capell'])->toBe(['/package/views', '/late/views', '/frontend/views']);
+});
+
+it('registers the theme again when its paths were replaced in the meantime', function (): void {
+    $viewFinder = new FileViewFinder(new Filesystem, []);
+    $registrar = makeThemeViewRegistrar($viewFinder);
+
+    $registrar->register(['/theme/views'], 'theme');
+
+    $viewFinder->replaceNamespace('capell', ['/frontend/views']);
+    $registrar->register(['/theme/views'], 'theme');
+
+    expect($viewFinder->getHints()['capell'])->toBe(['/theme/views', '/frontend/views']);
+});

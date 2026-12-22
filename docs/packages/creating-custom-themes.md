@@ -14,7 +14,7 @@ A theme package should include:
 - `capell.json`
 - a service provider
 - a `ThemeDefinitionData` registration
-- a page wrapper and views owned by the package
+- the views it replaces, at the same paths as in the parent theme
 - public CSS/JS assets registered from PHP
 - preset definitions with preview metadata
 - package tests for manifest, definition registration, presets, preview image, and public-output safety
@@ -34,8 +34,8 @@ php artisan capell:make:theme equidynamics \
 
 The generated package is designed for `repositories` entries such as
 `{"type": "path", "url": "packages/*", "options": {"symlink": true}}`.
-It includes `capell.json`, Composer metadata, a runtime provider, a page wrapper,
-a starter section view, a CSS file, and a package contract test.
+It includes `capell.json`, Composer metadata, a runtime provider, one view that
+replaces the parent theme's footer, a CSS file, and a package contract test.
 
 Use `--local` for app-owned themes. Local providers register their views and
 runtime definition unconditionally so a fresh install can seed, install, and
@@ -229,8 +229,13 @@ $this->app->tag(AgencyLaunchThemeEditorExtension::class, ThemeEditorExtension::T
 
 ## Public Theme Views
 
-The service provider makes the package page wrapper and views available. The
-frontend runtime resolves the installed theme through `ThemeRegistry`, builds
+While a theme is live, its `resources/views` directory comes first for every
+`capell::` view, then its parent theme's, then the views other packages and the
+application registered. To replace a view, copy it to the same path in your
+package: `resources/views/components/footer/index.blade.php` replaces the footer.
+A view at a path nothing else uses is never read.
+
+The frontend runtime resolves the installed theme through `ThemeRegistry`, builds
 hydrated public render data, and sends it through the configured frontend response
 pipeline. Public Blade views receive that data; they do not query models or
 resolve theme state themselves.

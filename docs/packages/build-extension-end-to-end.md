@@ -1,8 +1,6 @@
 # Build An Extension End To End
 
-This tutorial builds a small `acme/announcement-bar` package. It adds one settings group, one admin control page, one frontend render hook, cache invalidation for public output, and focused tests.
-
-This tutorial uses Capell Core 1.0.78 for settings-based cache invalidation and has been verified with Capell Frontend 1.0.49.
+This tutorial builds a small `acme/announcement-bar` package. It adds one settings group, one admin control page, one frontend render hook, a manifest entry that refreshes public pages, and focused tests.
 
 Use this shape for real packages: keep package logic in Actions/Data, register through Capell extension points, and prove the public output is safe.
 
@@ -31,7 +29,6 @@ announcement-bar/
 ├── resources/lang/en/settings.php
 ├── resources/views/frontend/banner.blade.php
 ├── src/Actions/ResolveAnnouncementBarAction.php
-├── src/Actions/FlushAnnouncementBarCacheAction.php
 ├── src/Admin/AnnouncementBarAdminBridge.php
 ├── src/Data/AnnouncementBarData.php
 ├── src/Filament/Pages/AnnouncementBarSettingsPage.php
@@ -62,8 +59,8 @@ flowchart LR
     Provider --> Admin["AdminBridge registered"]
     Provider --> Frontend["Context listener and render hook registered"]
     Admin --> Editor["Admin edits message"]
-    Editor --> Save["Settings page save() flushes frontend cache"]
-    Save --> Public["Next public render uses fresh data"]
+    Editor --> Save["Capell refreshes stored pages, because capell.json names the settings class"]
+    Save --> Public["Visitors see the new message"]
 ```
 
 ## Composer Metadata
@@ -456,7 +453,6 @@ declare(strict_types=1);
 
 namespace Acme\AnnouncementBar\Filament\Pages;
 
-use Acme\AnnouncementBar\Actions\FlushAnnouncementBarCacheAction;
 use Acme\AnnouncementBar\Settings\AnnouncementBarSettings;
 use BackedEnum;
 use Capell\Admin\Filament\Pages\AbstractPackageSettingsPage;
@@ -479,18 +475,10 @@ class AnnouncementBarSettingsPage extends AbstractPackageSettingsPage
     {
         return __('announcement-bar::settings.title');
     }
-
-    #[Override]
-    public function save(): void
-    {
-        parent::save();
-
-        FlushAnnouncementBarCacheAction::run();
-    }
 }
 ```
 
-The `save()` override is what connects the settings form to cache invalidation — see [Cache invalidation](#cache-invalidation). Without it, the base class persists the settings and cached public HTML keeps serving the old message.
+The page needs no code to refresh public pages: see [Cache invalidation](#cache-invalidation).
 
 Signature details that differ from older Filament releases:
 
@@ -531,7 +519,9 @@ class AnnouncementBarSettingsSchema implements SettingsSchema
                         ->label(__('announcement-bar::form.enabled')),
                     TextInput::make('message')
                         ->label(__('announcement-bar::form.message'))
-                        ->maxLength(255),
+                        ->maxLength(255)
+                        // A cleared field sends null, and the setting is a string.
+                        ->dehydrateStateUsing(static fn (?string $state): string => $state ?? ''),
                 ]),
         ];
     }
@@ -722,46 +712,19 @@ This view is intentionally boring. It renders public copy only. It must not incl
 
 ## Cache Invalidation
 
-The banner renders on every page, so changing the setting must invalidate cached public HTML. Otherwise editors save a new message and the old one keeps being served.
+The banner renders on every page, and Capell can store finished pages, so a new message must refresh the stored ones. The [manifest](#capelljson) already asks for that:
 
-`CacheInvalidationRegistry::registerDependency(string $modelClass, string|array $cachePatterns)` is keyed on an Eloquent model and driven by model saves, so it **cannot** be used here: this package owns no model. A settings-driven change needs an explicit flush instead.
-
-Add an Action that flushes the frontend cache:
-
-<!-- tutorial-file: src/Actions/FlushAnnouncementBarCacheAction.php -->
-
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Acme\AnnouncementBar\Actions;
-
-use Capell\Frontend\Data\CacheInvalidationPlanData;
-use Capell\Frontend\Data\CacheInvalidationRule;
-use Capell\Frontend\Support\Cache\CacheInvalidationExecutor;
-use Lorisleiva\Actions\Concerns\AsObject;
-
-final class FlushAnnouncementBarCacheAction
-{
-    use AsObject;
-
-    public function handle(): void
-    {
-        resolve(CacheInvalidationExecutor::class)->execute(
-            new CacheInvalidationPlanData([CacheInvalidationRule::flushFrontendTag()]),
-        );
-    }
-}
+```json
+"invalidationSources": [
+    { "settings": "Acme\\AnnouncementBar\\Settings\\AnnouncementBarSettings" }
+]
 ```
 
-`flushFrontendTag()` clears frontend-tagged cache entries for output that appears across the site. Use `forgetKey()`, `invalidatePattern()`, or `pageModel()` when a change affects a known subset.
+When that settings class is saved, Capell refreshes every site's stored pages, fragments and CDN copies, whether the save came from the settings page or from code. Saving a settings class that no installed package lists refreshes nothing, so list each one your public output reads.
 
-If your site publishes [static HTML](../frontend/guide.md), regenerate the affected artifacts after changing the banner so the published files reflect the new settings.
+A [static export](../frontend/guide.md) is a separate copy of the site. Export it again after changing the banner.
 
-Nothing calls this Action automatically. It is wired in by the `save()` override on [the settings page](#filament-settings-page) — that override is the only thing standing between an editor's save and stale cached HTML.
-
-Frontend cache classes come from `capell-app/frontend`. Guard the call (or move it behind an interface) if your package supports installations that do not include the Frontend package.
+For output driven by an Eloquent model, register the model with `CacheInvalidationRegistry::registerDependency(string $modelClass, string|array $cachePatterns)` instead.
 
 Do not build ad hoc cache keys in Blade.
 
