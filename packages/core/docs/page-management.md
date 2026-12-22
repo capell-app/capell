@@ -93,6 +93,8 @@ While a page has a [Publishing Studio](../../admin/docs/permissions-and-approval
 
 When an editor opens a page in the admin panel, Capell creates a timed content lock for that page. If another editor opens the same page while the lock is active, they see a warning naming the current editor. Saves from another editor are blocked until the lock expires, preventing stale admin forms from overwriting newer changes.
 
+If an editor's connection drops, the page stays open for the first missed check and pauses on the second. It tells them their text is kept, and editing carries on once the connection is back.
+
 Locks are stored in the `content_locks` table with the owning user, model identity, and `expires_at` timestamp. Opening or saving the page as the owning editor renews the lock; expired locks are automatically replaced by the next editor who opens the page.
 
 ---
