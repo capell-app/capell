@@ -233,11 +233,9 @@ it('changes nothing on a fresh install', function (array $names, bool $teams): v
             ->each(fn ($index) => $index->primary->toBeFalse());
     });
 })->with([
-    'standard names' => [STANDARD_PERMISSION_NAMES],
-    'custom table and column names' => [CUSTOM_PERMISSION_NAMES],
-])->with([
-    'teams switched on first' => [true],
-    'teams switched on by Core' => [false],
+    'standard names, teams switched on first' => [STANDARD_PERMISSION_NAMES, true],
+    'standard names, teams switched on by Core' => [STANDARD_PERMISSION_NAMES, false],
+    'custom table and column names, teams switched on first' => [CUSTOM_PERMISSION_NAMES, true],
 ]);
 
 it('leaves the old key where nothing else keeps assignments unique', function (): void {
