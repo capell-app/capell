@@ -294,6 +294,10 @@ final class SiteAccessQueryAllowList
                 // The supplied page is authorised by its Admin caller; pageUrls is bounded to that exact page morph/key.
                 'fromPage|$page->pageUrls()->get()',
             ],
+            'packages/admin/src/Data/Pages/PageRelationshipCountsData.php' => [
+                // The supplied record is authorised by its Admin caller; only that record's own addresses are counted.
+                'fromPage|$page->pageUrls()->count()',
+            ],
             'packages/admin/src/Filament/Imports/RedirectImporter.php' => [
                 // This is a LanguageSelect query returning global language definitions only; its site predicate exposes no site content or count.
                 'getOptionsFormComponents|$query->whereHas(\'sites\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(' . TableName::class . '::resolve(\'sites\') . \'.id\', $siteId))',

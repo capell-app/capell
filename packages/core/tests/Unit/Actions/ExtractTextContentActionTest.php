@@ -12,6 +12,18 @@ it('extracts plain text from HTML strings', function (): void {
     expect($output)->toBe('Hello World');
 });
 
+it('puts a space between blocks of text, but not inside a word', function (string|array $content, string $text): void {
+    expect(ExtractTextContentAction::run($content))->toBe($text);
+})->with([
+    'paragraphs' => ['<p>It took four people to carry it in.</p><p><img src="/oven.jpg"><u>And here is the first loaf.</u></p>', 'It took four people to carry it in. And here is the first loaf.'],
+    'heading and list' => ['<h2>Bread</h2><ul><li>Rye</li><li>Spelt</li></ul>', 'Bread Rye Spelt'],
+    'line break' => ['One<br>two<br />three', 'One two three'],
+    'table cells' => ['<table><tr><td>Flour</td><td>500g</td></tr></table>', 'Flour 500g'],
+    'blocks already on their own lines' => ["<p>One</p>\n<p>Two</p>", "One\nTwo"],
+    'inline markup' => ['<p>un<strong>believ</strong>able</p>', 'unbelievable'],
+    'stored blocks' => [[['type' => 'content', 'data' => ['content' => '<p>One.</p><p>Two.</p>']]], 'One. Two.'],
+]);
+
 it('extracts text from JSON content field', function (): void {
     $input = json_encode(['content' => ['Hello', 'World']]);
 

@@ -3,26 +3,32 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
+use Capell\Admin\Tests\Unit\Support\Pages\Fixtures\NonPageablePageForResolverTest;
+use Capell\Core\Actions\ContentGraph\StoreContentGraphEdgeAction;
+use Capell\Core\Data\ContentGraph\ContentGraphEdgeData;
+use Capell\Core\Data\ContentGraph\ContentGraphNodeData;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
-use Capell\Core\Models\ContentGraphEdge;
+use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 uses(CreatesAdminUser::class);
 
-function linkTo(Page $target, Page $source, ?int $siteId = null): void
+/** Stores the link the way Capell records it, so a change in how links are stored fails here. */
+function linkTo(Model $target, Page $source, ?int $siteId = null): void
 {
-    ContentGraphEdge::query()->create([
-        'source_type' => $source->getMorphClass(),
-        'source_id' => $source->getKey(),
-        'target_type' => $target->getMorphClass(),
-        'target_id' => $target->getKey(),
-        'kind' => ContentGraphEdgeKind::LinksToPage->value,
-        'strength' => 'strong',
-        'source_package' => 'capell/core',
-        'site_id' => $siteId ?? $target->site_id,
-    ]);
+    StoreContentGraphEdgeAction::run(new ContentGraphEdgeData(
+        source: ContentGraphNodeData::fromModel($source),
+        target: ContentGraphNodeData::fromModel($target),
+        kind: ContentGraphEdgeKind::LinksToPage,
+        strength: ContentGraphEdgeStrength::Strong,
+        sourcePackage: 'capell/core',
+        siteId: $siteId ?? (int) $target->getAttribute('site_id'),
+    ));
 }
 
 it('reports child pages, URLs and incoming links with a safe pageable URL filter', function (): void {
@@ -78,4 +84,28 @@ it('does not claim links or a URL filter when nothing is affected', function ():
     expect($impact->knownReferenceCount)->toBe(0)
         ->and($impact->affectedLabel)->toBeNull()
         ->and($impact->referencesUrl)->toBeNull();
+});
+
+it('describes deleting a page type that is not a Page model, such as a blog article', function (): void {
+    $morphMap = Relation::morphMap();
+    Relation::morphMap(['custom-page-type' => NonPageablePageForResolverTest::class]);
+    $this->beforeApplicationDestroyed(static function () use ($morphMap): void {
+        Relation::morphMap($morphMap, false);
+    });
+
+    $this->actingAsAdmin();
+    $page = Page::factory()->createOne();
+    // Even if a Page happens to share its number as a parent, this page type has no child pages.
+    Page::factory()->createOne(['parent_id' => $page->getKey(), 'site_id' => $page->site_id]);
+
+    $article = NonPageablePageForResolverTest::query()->whereKey($page->getKey())->firstOrFail();
+    $article->setRelation('pageUrls', new Collection);
+
+    linkTo($article, $page);
+
+    $impact = BuildPageDeletionImpactAction::run($article);
+
+    expect($impact->knownReferenceCount)->toBe(1)
+        ->and($impact->affectedLabel)->toContain('1 page or menu links here')->not->toContain('child page')
+        ->and(resolve(BuildPageDeletionImpactAction::class)->handleMany([$article])->knownReferenceCount)->toBe(1);
 });
