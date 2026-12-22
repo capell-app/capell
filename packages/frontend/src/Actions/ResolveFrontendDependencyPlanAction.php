@@ -18,6 +18,8 @@ final class ResolveFrontendDependencyPlanAction
     use AsFake;
     use AsObject;
 
+    private const string EXACT_VERSION = '/\A(?:npm:.+@)?[v=]?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?\z/';
+
     public function __construct(private readonly FrontendPackageDependencyRegistry $registry) {}
 
     public function handle(?string $basePath = null): FrontendDependencyPlanData
@@ -34,6 +36,7 @@ final class ResolveFrontendDependencyPlanAction
 
         $runtime = [];
         $development = [];
+        $exact = [];
         $resolved = [];
         $diagnostics = [];
 
@@ -59,7 +62,9 @@ final class ResolveFrontendDependencyPlanAction
                 ? FrontendPackageDependencyType::Runtime
                 : FrontendPackageDependencyType::Development;
             $specifier = $name . '@' . $version;
-            if ($type === FrontendPackageDependencyType::Runtime) {
+            if ($manager->loosensExactVersions() && preg_match(self::EXACT_VERSION, $version) === 1) {
+                $exact[$type->value][] = $specifier;
+            } elseif ($type === FrontendPackageDependencyType::Runtime) {
                 $runtime[] = $specifier;
             } else {
                 $development[] = $specifier;
@@ -85,12 +90,21 @@ final class ResolveFrontendDependencyPlanAction
         sort($runtime);
         sort($development);
 
+        $exactCommands = [];
+        foreach ([FrontendPackageDependencyType::Runtime, FrontendPackageDependencyType::Development] as $type) {
+            if (isset($exact[$type->value])) {
+                sort($exact[$type->value]);
+                $exactCommands[] = $manager->installCommand($type, ['--save-exact', ...$exact[$type->value]]);
+            }
+        }
+
         return new FrontendDependencyPlanData(
             manager: $manager,
             runtimeCommand: $runtime === [] ? [] : $manager->installCommand(FrontendPackageDependencyType::Runtime, $runtime),
             developmentCommand: $development === [] ? [] : $manager->installCommand(FrontendPackageDependencyType::Development, $development),
             requirements: $resolved,
             diagnostics: $diagnostics,
+            exactCommands: $exactCommands,
         );
     }
 

@@ -229,11 +229,16 @@ $this->app->tag(AgencyLaunchThemeEditorExtension::class, ThemeEditorExtension::T
 
 ## Public Theme Views
 
-While a theme is live, its `resources/views` directory comes first for every
-`capell::` view, then its parent theme's, then the views other packages and the
-application registered. To replace a view, copy it to the same path in your
-package: `resources/views/components/footer/index.blade.php` replaces the footer.
-A view at a path nothing else uses is never read.
+While a theme is live, its `resources/views` directory is read for every
+`capell::` view, then its parent theme's, then the views other packages
+registered. To replace a view, copy it to the same path in your package:
+`resources/views/components/footer/index.blade.php` replaces the footer. A view
+at a path nothing else uses is never read.
+
+An application's own views always win over the theme's. It can add them with
+`View::prependNamespace('capell', …)`, `View::addNamespace('capell', …)` or
+`resources/views/vendor/capell`, or for one theme only in
+`resources/themes/<theme key>`.
 
 The frontend runtime resolves the installed theme through `ThemeRegistry`, builds
 hydrated public render data, and sends it through the configured frontend response

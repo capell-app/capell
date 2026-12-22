@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Facades\CapellCore;
 use Capell\Frontend\Support\View\ThemeViewRegistrar;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\View\FileViewFinder;
@@ -124,6 +125,8 @@ it('does not reuse a located view after the active theme changes in one process'
 });
 
 it('keeps the views other packages register, below the theme, through theme changes and a flush', function (): void {
+    CapellCore::registerPackage('vendor/early', path: '/package');
+    CapellCore::registerPackage('vendor/late', path: '/late');
     $viewFinder = new FileViewFinder(new Filesystem, []);
     $viewFinder->addNamespace('capell', '/package/views');
 
@@ -161,4 +164,21 @@ it('registers the theme again when its paths were replaced in the meantime', fun
     $registrar->register(['/theme/views'], 'theme');
 
     expect($viewFinder->getHints()['capell'])->toBe(['/theme/views', '/frontend/views']);
+});
+
+it('keeps the application paths in the order the application last gave them', function (): void {
+    $viewFinder = new FileViewFinder(new Filesystem, []);
+    $registrar = new ThemeViewRegistrar($viewFinder);
+    $frontendViews = dirname(__DIR__, 3) . '/resources/views';
+
+    $viewFinder->prependNamespace('capell', '/tenant-one/views');
+    $registrar->register(['/theme/views'], 'theme');
+    $viewFinder->prependNamespace('capell', '/tenant-two/views');
+    $registrar->register(['/theme/views'], 'theme');
+
+    expect($viewFinder->getHints()['capell'])->toBe(['/tenant-two/views', '/tenant-one/views', '/theme/views', $frontendViews]);
+
+    $registrar->flushOctaneState();
+
+    expect($viewFinder->getHints()['capell'])->toBe(['/tenant-two/views', '/tenant-one/views', $frontendViews]);
 });

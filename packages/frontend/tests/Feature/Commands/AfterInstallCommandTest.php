@@ -380,6 +380,20 @@ it('prepares dependency groups for the declared manager without creating an npm 
     Process::assertNothingRan();
 })->with(['pnpm', 'yarn', 'bun']);
 
+it('installs a version the application pins exactly without loosening it', function (): void {
+    File::put($this->viteConfigPath, viteConfigWithCapellInputs());
+    File::put($this->packageJsonPath, json_encode(['devDependencies' => ['vite' => '8.3.5'], 'overrides' => ['vite' => '8.3.5']], JSON_THROW_ON_ERROR));
+    resolve(FrontendPackageDependencyRegistry::class)->register(new FrontendPackageDependencyData('vite', '^8.0.0', FrontendPackageDependencyType::Development, 'capell-app/frontend'));
+    resolve(FrontendPackageDependencyRegistry::class)->register(new FrontendPackageDependencyData('vite-plugin-example', '^2.0.0', FrontendPackageDependencyType::Development, 'capell-app/gallery'));
+    Process::fake();
+
+    expect(Artisan::call('capell:frontend-after-install', ['--no-interaction' => true, '--apply' => true]))->toBe(0)
+        ->and(Artisan::output())->toContain('- Exact versions: npm install --save-dev --save-exact vite@8.3.5');
+
+    Process::assertRan(fn ($process): bool => $process->command === ['npm', 'install', '--save-dev', 'vite-plugin-example@^2.0.0']);
+    Process::assertRan(fn ($process): bool => $process->command === ['npm', 'install', '--save-dev', '--save-exact', 'vite@8.3.5']);
+});
+
 describe('pages stored before a build', function (): void {
     beforeEach(function (): void {
         File::put($this->viteConfigPath, viteConfigWithCapellInputs());
@@ -405,16 +419,18 @@ describe('pages stored before a build', function (): void {
             }
         };
         app()->instance(FrontendOutputCacheInvalidator::class, $this->invalidator);
-        // What Vite does: empty the build directory, then write the new files.
+        // What Vite does: empty the build directory, then write the new files. Only the build can fail here.
         $this->build = function (int $exitCode): void {
             Process::fake(function ($process) use ($exitCode) {
-                if ($process->command === ['npm', 'run', 'build']) {
-                    File::deleteDirectory(public_path('build'));
+                if ($process->command !== ['npm', 'run', 'build']) {
+                    return Process::result();
+                }
 
-                    if ($exitCode === 0) {
-                        $this->publicFiles->write('build/manifest.json', json_encode(['resources/css/app.css' => ['file' => 'assets/app-new.css']], JSON_THROW_ON_ERROR));
-                        $this->publicFiles->write('build/assets/app-new.css', 'app-new.css');
-                    }
+                File::deleteDirectory(public_path('build'));
+
+                if ($exitCode === 0) {
+                    $this->publicFiles->write('build/manifest.json', json_encode(['resources/css/app.css' => ['file' => 'assets/app-new.css']], JSON_THROW_ON_ERROR));
+                    $this->publicFiles->write('build/assets/app-new.css', 'app-new.css');
                 }
 
                 return Process::result(exitCode: $exitCode);
@@ -446,6 +462,7 @@ describe('pages stored before a build', function (): void {
             ->and($this->invalidator->calls)->toBe(0)
             ->and(File::get(public_path('build/manifest.json')))->toContain('app-old.css')
             ->and(File::exists(public_path('build/assets/app-old.css')))->toBeTrue();
+        Process::assertRan(fn ($process): bool => $process->command === ['npm', 'run', 'build']);
     });
 
     it('still builds where the stored pages cannot be reached', function (): void {

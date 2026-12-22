@@ -27,4 +27,13 @@ enum FrontendPackageManager: string
 
         return [...$prefix, ...$packages];
     }
+
+    /**
+     * npm saves an exact version with a caret, which loosens the application's pin and conflicts with
+     * a matching override. The other managers save the version they are given.
+     */
+    public function loosensExactVersions(): bool
+    {
+        return $this === self::Npm;
+    }
 }

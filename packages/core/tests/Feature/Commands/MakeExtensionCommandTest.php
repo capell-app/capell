@@ -207,6 +207,7 @@ it('creates a full package scaffold with live safe examples', function (): void 
             ],
         ])
         ->and($manifest['performance']['cacheSafety']['cacheable'])->toBeFalse()
+        ->and($manifest['performance']['cacheSafety']['invalidationSources'])->toBe([['settings' => 'Vendor\\ExampleTools\\Settings\\PackageSettings']])
         ->and($composer['require'])->toHaveKeys(['capell-app/core', 'capell-app/admin', 'capell-app/frontend', 'vendor/widget-host', 'spatie/laravel-data', 'spatie/laravel-package-tools'])
         ->and($composer['extra']['laravel']['providers'])->toBe(['Vendor\\ExampleTools\\Providers\\PackageServiceProvider'])
         ->and($composer['scripts'])->toBe([

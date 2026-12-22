@@ -11,11 +11,14 @@ use Capell\Core\Models\Theme;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Themes\ThemeChromeRegistry;
+use Capell\Frontend\Events\FrontendRenderPreparing;
 use Capell\Frontend\Support\View\ThemeChainResolver;
 use Capell\Tests\Support\ScriptFixture;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\ServiceProvider;
 use Symfony\Component\Console\Command\Command;
 
 beforeEach(function (): void {
@@ -82,11 +85,114 @@ it('renders a page with the footer the scaffolded theme overrides', function ():
 });
 
 it('keeps the capell views other packages registered below the theme', function (): void {
-    $this->files->write('package-views/from-package.blade.php', 'Shown by another package');
-    View::addNamespace('capell', $this->files->root . '/package-views');
+    $this->files->write('package/resources/views/from-package.blade.php', 'Shown by another package');
+    $this->files->write('package/resources/views/components/footer/index.blade.php', 'Footer from another package');
+    CapellCore::registerPackage('vendor/other-package', path: $this->files->root . '/package');
+    View::prependNamespace('capell', $this->files->root . '/package/resources/views');
     activateScaffoldedTheme('studio-south', $this->files->root);
 
-    $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])->assertOk();
+    $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+        ->assertOk()
+        ->assertSee('class="studio-south-footer', false)
+        ->assertDontSee('Footer from another package');
 
     expect(view('capell::from-package')->render())->toBe('Shown by another package');
+});
+
+describe('a view the application overrides', function (): void {
+    beforeEach(function (): void {
+        $this->files->write('app-views/components/footer/index.blade.php', '<footer>Footer from the application</footer>');
+        $this->publishedViews = resource_path('views/vendor/capell');
+        expect(File::exists($this->publishedViews))->toBeFalse();
+        activateScaffoldedTheme('studio-west', $this->files->root . '/themes');
+    });
+
+    afterEach(function (): void {
+        File::deleteDirectory($this->publishedViews);
+        File::deleteDirectory(resource_path('themes/studio-west'));
+    });
+
+    dataset('ways an application overrides a capell view', [
+        'prependNamespace' => [function (string $views): void {
+            View::prependNamespace('capell', $views);
+        }],
+        'addNamespace' => [function (string $views): void {
+            View::addNamespace('capell', $views);
+        }],
+        'resources/views/vendor/capell' => [function (string $views, string $publishedViews): void {
+            File::copyDirectory($views, $publishedViews);
+            // Laravel looks in this directory whenever a package loads its views.
+            app()->register(new class(app()) extends ServiceProvider
+            {
+                public function boot(): void
+                {
+                    $this->loadViewsFrom(dirname(__DIR__, 2) . '/resources/views', 'capell');
+                }
+            });
+        }],
+    ]);
+
+    it('wins over the theme when it is added first', function (Closure $override): void {
+        $override($this->files->root . '/app-views', $this->publishedViews);
+
+        $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+            ->assertOk()
+            ->assertSee('Footer from the application')
+            ->assertDontSee('studio-west-footer');
+    })->with('ways an application overrides a capell view');
+
+    it('wins over the theme when it is added after the theme, in the same request', function (Closure $override): void {
+        Event::listen(FrontendRenderPreparing::class, function () use ($override): void {
+            $override($this->files->root . '/app-views', $this->publishedViews);
+        });
+
+        $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+            ->assertOk()
+            ->assertSee('Footer from the application')
+            ->assertDontSee('studio-west-footer');
+    })->with('ways an application overrides a capell view');
+
+    it('wins over the theme in a process that already rendered the theme', function (Closure $override): void {
+        $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])->assertOk()->assertSee('studio-west-footer');
+
+        $override($this->files->root . '/app-views', $this->publishedViews);
+
+        $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+            ->assertOk()
+            ->assertSee('Footer from the application')
+            ->assertDontSee('studio-west-footer');
+    })->with('ways an application overrides a capell view');
+
+    it('wins over the view the application keeps for one theme, which wins over the theme', function (): void {
+        File::ensureDirectoryExists(resource_path('themes/studio-west/components/footer'));
+        File::put(resource_path('themes/studio-west/components/footer/index.blade.php'), '<footer>Footer for this theme</footer>');
+
+        $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+            ->assertOk()
+            ->assertSee('Footer for this theme')
+            ->assertDontSee('studio-west-footer');
+
+        View::addNamespace('capell', $this->files->root . '/app-views');
+
+        $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+            ->assertOk()
+            ->assertSee('Footer from the application')
+            ->assertDontSee('Footer for this theme');
+    });
+});
+
+it('shows a child theme view in place of its parent theme view', function (): void {
+    $this->files->write('parent/resources/views/components/footer/index.blade.php', '<footer>Footer from the parent theme</footer>');
+    CapellCore::registerPackage('vendor/base-theme', path: $this->files->root . '/parent');
+    $footer = activateScaffoldedTheme('studio-east', $this->files->root . '/themes') . '/resources/views/components/footer/index.blade.php';
+
+    $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])
+        ->assertOk()
+        ->assertSee('class="studio-east-footer', false)
+        ->assertDontSee('Footer from the parent theme');
+
+    File::delete($footer);
+    View::getFinder()->flush();
+
+    $this->followingRedirects()->get('/', ['HTTP_HOST' => 'localhost'])->assertOk()->assertSee('Footer from the parent theme');
 });

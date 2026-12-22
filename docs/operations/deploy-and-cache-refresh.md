@@ -13,11 +13,28 @@ php artisan capell:frontend-after-install --apply --no-interaction
 php artisan capell:runtime-refresh --no-interaction
 ```
 
-`capell:upgrade` runs migrations and upgrade steps. `capell:frontend-after-install --apply` generates the frontend stylesheet and builds it with Vite, because generated CSS is not kept in Git. It then refreshes stored pages, and keeps the previous build's files so a page stored before the build still finds its stylesheet. [Deploy recipes](deploy-recipes.md) give this order for Deployer, Forge and Ploi.
+`capell:upgrade` runs migrations and upgrade steps. `capell:frontend-after-install --apply` generates the frontend stylesheet and builds it with Vite, because generated CSS is not kept in Git. It then refreshes stored pages, and keeps the files of the build it finds in `public/build`, so a page stored before the build still finds its stylesheet. A fresh release directory has no such build: see [Keep the old build's files](#keep-the-old-builds-files). [Deploy recipes](deploy-recipes.md) give this order for Deployer, Forge and Ploi.
 
 `capell:runtime-refresh` rebuilds the Capell package cache, clears compiled views, rebuilds the configuration and route caches, warms critical pages, runs Capell Doctor (only failed checks fail this stage; warnings are reported and leave it passed, list them with `php artisan capell:doctor --warnings`), and finally runs `queue:restart` so workers pick up the release. It exits non-zero if any stage fails, and a stage that throws is recorded as failed without stopping the others. Prefer it to calling the cache commands yourself. The configuration stage only rebuilds the cache if the configuration was already cached; an uncached install stays uncached.
 
 Then reload PHP-FPM (or Octane), and refresh public HTML as described below.
+
+## Keep the old build's files
+
+When each deploy uses a fresh release directory, as Deployer and zero-downtime hosts do, `public/build` is empty before the build. There is nothing to keep, so a page stored in the HTML cache, at a CDN or in an open browser tab asks for a stylesheet that is not in the new release, and shows without its styles until it is refreshed.
+
+Copy the live release's build into the new release before `capell:frontend-after-install --apply`. Run this in the new release directory, with your own path to the live release:
+
+```bash
+if [ -d /var/www/example.com/current/public/build ]; then
+    mkdir -p public/build
+    cp -R /var/www/example.com/current/public/build/. public/build/
+fi
+```
+
+The command then keeps those files beside the new ones. It keeps one earlier build, so a page stored two deploys ago and not refreshed since can still miss its stylesheet. If a CDN keeps your pages for longer than that, serve `/build/assets/` from storage that all releases share, as in [release-safe Vite assets](../../packages/frontend/docs/server-config.md#release-safe-vite-assets).
+
+After switching to the new release, still [refresh public HTML](#refresh-public-html-in-the-right-order).
 
 ## Stale compiled views after a release switch
 
