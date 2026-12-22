@@ -83,7 +83,11 @@ Changes to a published page create a new draft version. Publishing the draft upd
 
 ### Scheduled publishing
 
-Set **Visible from** to a future date and time to schedule a page. Capell makes the page visible when that time arrives. Leave **Visible from** empty and use **Publish now** to publish immediately.
+Set **Visible from** to a future date and time to schedule a page. Capell makes the page visible when that time arrives. Leave **Visible from** empty and use **Publish** to publish immediately.
+
+### Putting a page back on the site
+
+A page that was unpublished, or whose end date has passed, says "Not on your site" in the Publish panel. **Publish** asks for the same confirmation as a draft, clears the end date and puts the page back. **Save version** keeps your changes and leaves the page off the site.
 
 ### Draft previews
 

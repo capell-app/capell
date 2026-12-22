@@ -251,7 +251,7 @@ return [
     'update_check_failed' => 'Update check failed.',
     'update_notice_dismiss_failed' => 'Could not dismiss the update notice.',
     'update_notice_dismissed' => 'Update notice dismissed.',
-    'unpublish_page_confirmation' => 'Visitors will no longer see this page and menus stop linking to it. Its address shows page not found unless a redirect is set. The page keeps its publish history, so Publish now brings it back.',
+    'unpublish_page_confirmation' => 'Visitors will no longer see this page and menus stop linking to it. Its address shows page not found unless a redirect is set. You can publish it again to bring it back.',
     'unpublished_notification' => 'Unpublished. Public cache will be cleared.',
     'cancel_scheduled_unpublish_confirmation' => 'This keeps the page live by removing the scheduled unpublish date and clearing the public cache for this page and pages that use it.',
     'scheduled_unpublish_cancelled_notification' => 'Scheduled unpublish cancelled. Public cache will be cleared.',
