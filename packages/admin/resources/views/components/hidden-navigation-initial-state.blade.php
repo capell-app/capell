@@ -1,4 +1,6 @@
-<script>
+<script
+    @if (filled($cspNonce = \Illuminate\Support\Facades\Vite::cspNonce())) nonce="{{ $cspNonce }}" @endif
+>
     (() => {
         const openedSessionKey = 'capell.admin.navigation.opened';
 

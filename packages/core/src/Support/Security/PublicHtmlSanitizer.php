@@ -46,6 +46,13 @@ final class PublicHtmlSanitizer implements SanitizesPublicHtml
     /** Viewport-sized boxes cover the page without any positioning. */
     private const string VIEWPORT_SIZE_UTILITY = '/^(?:min-|max-)?(?:h|w|size)-(?:screen|dvh|svh|lvh|dvw|svw|lvw)$/';
 
+    /**
+     * Three digits (999) to the fifteen an international number can have, with the usual
+     * spaces, dots, dashes and brackets between them. Letters, percent escapes and the
+     * `*` and `#` of codes that change a phone's settings are refused.
+     */
+    private const string PHONE_LINK_PATTERN = '/^tel:\+?(?:[ ().-]*[0-9]){3,15}$/iD';
+
     /** Consent category third-party frames wait for before they load. */
     private const string EMBED_CONSENT = 'marketing';
 
@@ -341,7 +348,7 @@ final class PublicHtmlSanitizer implements SanitizesPublicHtml
     {
         $href = trim(html_entity_decode($element->getAttribute('href'), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
 
-        if (! $this->isSafeAnchorUrl($href)) {
+        if (! $this->isSafeAnchorUrl($href) && ! $this->isAllowedPhoneLink($href, $policy)) {
             $element->removeAttribute('href');
 
             return;
@@ -433,6 +440,16 @@ final class PublicHtmlSanitizer implements SanitizesPublicHtml
                 || preg_match('#^https?://#i', $url) === 1
                 || preg_match('#^mailto:[^\\s@]+@[^\\s@]+$#i', $url) === 1
             );
+    }
+
+    /**
+     * Expects an already entity-decoded, trimmed URL. Visitors' own comments may not
+     * offer a number to call.
+     */
+    private function isAllowedPhoneLink(string $url, HtmlSanitizerPolicy $policy): bool
+    {
+        return $policy->profile !== HtmlSanitizerProfile::Comment
+            && preg_match(self::PHONE_LINK_PATTERN, $url) === 1;
     }
 
     private function isSafeImageUrl(string $url): bool

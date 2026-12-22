@@ -39,6 +39,8 @@ For a normal `/about/team` page, choose the current site, select `About` as the 
 
 Content stays in the page editor unless a package registers richer fields or section builders. The first-page guide shows the create form and content editor as an ordered workflow rather than repeating them here.
 
+To link words in the text box, select them and choose Link. Find a page of the site by its title, or type an address: a website, email address or phone number. A web address that starts with `www.` gets `https://`, and a single word such as `contact` is matched to a page when only one live page fits. Anything else that would not work is refused with the reason, before it is added.
+
 Start with [Create your first page](../getting-started/create-your-first-page.md) when you need the full authoring flow.
 
 ### On a phone
