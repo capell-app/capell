@@ -40,15 +40,15 @@ final class UserInvitationNotification extends Notification
             ->greeting((string) __('capell-admin::invitations.mail.greeting'));
 
         if (! $this->preset instanceof RolePreset) {
-            $message->line((string) __('capell-admin::invitations.mail.intro_without_role', [
-                'inviter' => $this->markdownText($this->inviterName),
-                'site' => $this->markdownText($this->siteName),
+            $message->line($this->lineNaming('capell-admin::invitations.mail.intro_without_role', [
+                'inviter' => $this->inviterName,
+                'site' => $this->siteName,
             ]));
         } else {
             $message
-                ->line((string) __('capell-admin::invitations.mail.intro', [
-                    'inviter' => $this->markdownText($this->inviterName),
-                    'site' => $this->markdownText($this->siteName),
+                ->line($this->lineNaming('capell-admin::invitations.mail.intro', [
+                    'inviter' => $this->inviterName,
+                    'site' => $this->siteName,
                     'role' => $this->preset->label(),
                 ]))
                 ->line((string) __('capell-admin::role_presets.can_heading'));

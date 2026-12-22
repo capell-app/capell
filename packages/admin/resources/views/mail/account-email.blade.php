@@ -1,4 +1,4 @@
-<x-mail::layout :title="$siteName">
+<x-mail::layout>
 <x-slot:header>
 <x-mail::header :url="$siteUrl">
 {{ $siteName }}

@@ -26,6 +26,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Role;
 
 /** Exact file/method/origin exceptions; an unrelated query still fails closed. */
 final class SiteAccessQueryAllowList
@@ -339,6 +340,14 @@ final class SiteAccessQueryAllowList
                 // someone with a site the viewer cannot see siteless; the Users list has already chosen whom to show.
                 'noSiteUserIdsQuery|' . DB::class . '::connection($model->getConnectionName())->table($pivot)->where(\'model_type\', $model->getMorphClass())->select(\'model_id\')',
                 'noSiteUserIdsQuery|' . Site::class . "::query()->select('id')",
+            ],
+            'packages/admin/src/Support/Users/HiddenRoles.php' => [
+                // Whether one person holds the sign-in role anywhere: role assignments only, never site content.
+                'heldAnywhereBy|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereIn(\'role_id\', ' . Role::class . "::query()->whereIn('name', self::names())->pluck('id')->all())->exists()",
+            ],
+            'packages/admin/src/Support/Users/RolesHeldElsewhere.php' => [
+                // One person's assignments on sites the viewer's SiteAccess query does not return; read only for someone who sees every site.
+                'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, ' . SiteAccess::class . '::forActor($viewer, acrossAssignedSites: true)->query(' . Site::class . "::class)->select('id')->toBase())",
             ],
             'packages/admin/src/Support/Users/PersonSiteRoles.php' => [
                 // One person's role names on the sites the viewer may see: the site ids come from the viewer's SiteAccess query in seenBy().

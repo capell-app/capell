@@ -14,10 +14,12 @@ use Capell\Core\Contracts\UpgradeTaskContract;
 use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Enums\Install\InstallMode;
 use Filament\Facades\Filament;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Artisan;
 use Override;
 use RuntimeException;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * An upgrade can add resources, pages, widgets and permissions, so every upgrade regenerates the
@@ -78,7 +80,11 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
     {
         $roleName = RolePreset::Author->roleName();
         $guard = (string) config('auth.defaults.guard', 'web');
-        $role = Role::query()->where('name', $roleName)->where('guard_name', $guard)->first();
+        $registrar = resolve(PermissionRegistrar::class);
+        $role = Role::query()->where('name', $roleName)->where('guard_name', $guard)
+            // With roles kept per site, one site's own role of this name is not the default role.
+            ->when($registrar->teams, fn (Builder $query): Builder => $query->whereNull($registrar->teamsKey))
+            ->first();
 
         if (! $role instanceof Role) {
             return false;

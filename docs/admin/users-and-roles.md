@@ -144,11 +144,13 @@ A super admin also has these buttons:
 
 - **Change role on all sites** gives them one role on every site they work on, in one step. The sites stay the same.
 - **Change role** beside a site changes that site only.
-- **Remove from all sites** and **Remove access** take them off. They can still sign in, but no longer open those sites. Nothing they wrote is deleted.
+- **Remove from all sites** and **Remove access** take them off. They no longer open those sites, and still sign in if they could before. Nothing they wrote is deleted.
 
-Each one says what will change and asks you to confirm. Either every site changes or none does. Nobody can change their own access, so ask another super admin.
+The two "all sites" buttons also clear roles left on sites that are in the bin or deleted, so a site you bring back stays closed to them until you give access again. When roles are shared by every site, they clear the person's account-wide roles too, except **Super admin**.
 
-Roles are shared by every site unless your developer has turned on roles per site. While they are shared, what a person may do adds up: an Editor on one site and an Author on another can do an Editor's work on both. The page says so when it matters. To let someone do less, change the role on all their sites.
+Each button says what will change, including each account-wide role it clears, and asks you to confirm. Either every site changes or none does. If someone else changes the person's access while the box is open, nothing is saved and you are asked to look again. You cannot use these buttons on your own account.
+
+Roles are shared by every site unless your developer has turned on roles per site. While they are shared, a person's roles count on all their sites: an Editor on one site and an Author on another can do an Editor's work on both. The page and the **Change role** box warn you when it matters. To let someone do less, use **Change role on all sites**.
 
 ### Someone who cannot open any site
 
@@ -158,7 +160,7 @@ The Users list says **Cannot open any site yet** under their status, and so does
 
 ### Account-wide roles
 
-A role can also belong to the whole account instead of a site. Only **Super admin** needs this. Any other account-wide role opens no site by itself, and with roles per site turned on it stops applying on a site where that person has a site role. Capell warns you when a grant would leave a role without a site behind.
+A role can also belong to the whole account instead of a site. Only **Super admin** needs this. Any other account-wide role opens no site by itself, but adds to what the person may do on every site they work on. With roles per site turned on, it stops applying on a site where that person has a site role. Capell warns you when a grant would leave a role without a site behind.
 
 A super admin finds these under **Account-wide roles** on the person's page, folded away when there are none. Changing them never adds or removes a site. You cannot change your own, and the last super admin keeps the role until someone else has it.
 

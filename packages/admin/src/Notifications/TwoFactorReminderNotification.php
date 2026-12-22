@@ -32,12 +32,10 @@ final class TwoFactorReminderNotification extends Notification implements Should
 
     public function toMail(object $notifiable): MailMessage
     {
-        $replace = ['requester' => $this->markdownText($this->requesterName), 'site' => $this->markdownText($this->siteName)];
-
         $message = $this->mailFromSite($this->siteName, $this->url)
             ->subject((string) __('capell-admin::users_list.two_factor_reminder.mail.subject', ['site' => $this->siteName]))
             ->greeting((string) __('capell-admin::users_list.two_factor_reminder.mail.greeting'))
-            ->line((string) __('capell-admin::users_list.two_factor_reminder.mail.intro', $replace))
+            ->line($this->lineNaming('capell-admin::users_list.two_factor_reminder.mail.intro', ['requester' => $this->requesterName, 'site' => $this->siteName]))
             ->line((string) __('capell-admin::users_list.two_factor_reminder.mail.why'));
 
         if ($this->opensProfile) {

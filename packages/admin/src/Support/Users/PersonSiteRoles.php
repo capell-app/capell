@@ -21,11 +21,11 @@ final readonly class PersonSiteRoles
 {
     /** @param  list<PersonSiteRolesData>  $sites */
     private function __construct(
-        private Model $person,
         private bool $superAdmin,
         private bool $seesEverySite,
         private int $siteCount,
         public array $sites,
+        public RolesHeldElsewhere $elsewhere,
     ) {}
 
     public static function seenBy(?Authenticatable $viewer, Model $person): self
@@ -53,7 +53,7 @@ final readonly class PersonSiteRoles
             );
         }
 
-        return new self($person, $superAdmin, $access->isGlobal(), count($siteNames), $sites);
+        return new self($superAdmin, $access->isGlobal(), count($siteNames), $sites, RolesHeldElsewhere::by($person, $viewer));
     }
 
     /** @return list<int> */
@@ -65,6 +65,19 @@ final readonly class PersonSiteRoles
     public function onSite(int $siteId): ?PersonSiteRolesData
     {
         return array_find($this->sites, static fn (PersonSiteRolesData $site): bool => $site->siteId === $siteId);
+    }
+
+    /**
+     * Changes whenever the roles this page tells of do, so a step someone confirmed is never
+     * carried out on anything the box did not name.
+     */
+    public function fingerprint(): string
+    {
+        return hash('sha256', serialize([
+            array_map(static fn (PersonSiteRolesData $site): array => [$site->siteId, $site->roleIds], $this->sites),
+            array_keys($this->elsewhere->accountWide),
+            array_keys($this->elsewhere->onGoneSites),
+        ]));
     }
 
     /** One line that says it all: "Editor on all 3 sites". */
@@ -90,24 +103,31 @@ final readonly class PersonSiteRoles
     }
 
     /**
-     * Without roles per site, everything a person holds adds up on each of their sites, so a
-     * weaker role on one site takes nothing away while they hold a stronger one. Said only when
+     * Where every site shares its roles, everything a person holds counts on each of their sites,
+     * so a weaker role on one takes nothing away while they hold a stronger one. Said only when
      * it makes a difference.
      */
-    public function rolesAddUpNotice(): ?string
+    public function rolesCountEverywhereNotice(): ?string
     {
         if (resolve(PermissionRegistrar::class)->teams || $this->sites === []) {
             return null;
         }
 
-        $names = array_merge(...array_map(static fn (PersonSiteRolesData $site): array => $site->roleNames, $this->sites));
-        $all = array_values(array_unique([...$names, ...AccountWideRoles::namesForUser($this->person)]));
+        $all = $this->namesHeldBeside(null);
 
         if (array_all($this->sites, static fn (PersonSiteRolesData $site): bool => array_diff($all, $site->roleNames) === [])) {
             return null;
         }
 
-        return (string) __('capell-admin::site_permissions.person.roles_add_up', ['roles' => RoleLabel::sentence($all)]);
+        return (string) __('capell-admin::site_permissions.person.roles_count_everywhere', ['roles' => RoleLabel::sentence($all)]);
+    }
+
+    /** What still counts on this site whatever role is chosen for it, when every site shares its roles. */
+    public function stillCountsNotice(int $siteId): ?string
+    {
+        $names = resolve(PermissionRegistrar::class)->teams ? [] : $this->namesHeldBeside($siteId);
+
+        return $names === [] ? null : (string) __('capell-admin::site_permissions.person.still_counts', ['roles' => RoleLabel::sentence($names)]);
     }
 
     /**
@@ -134,6 +154,23 @@ final readonly class PersonSiteRoles
         }
 
         return $held;
+    }
+
+    /** @return list<string> the roles held anywhere but on this site */
+    private function namesHeldBeside(?int $siteId): array
+    {
+        $names = $this->elsewhere->names();
+
+        foreach ($this->sites as $site) {
+            if ($site->siteId !== $siteId) {
+                $names = [...$names, ...array_filter($site->roleNames, static fn (string $name): bool => ! HiddenRoles::isHidden($name))];
+            }
+        }
+
+        $names = array_values(array_unique($names));
+        sort($names);
+
+        return $names;
     }
 
     /** @param  list<string>  $siteNames */

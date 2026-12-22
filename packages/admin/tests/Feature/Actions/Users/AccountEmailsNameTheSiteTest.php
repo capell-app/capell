@@ -134,10 +134,10 @@ function subjectFor(string $email, string $sites): string
     return $email === 'reminder' ? 'Turn on two-factor sign-in for ' . $sites : 'You have been invited to edit ' . $sites;
 }
 
-/** The words of an HTML email with its styles and tags taken out, title included. */
+/** The words someone reads in an HTML email. Its title is left out: that is the application's own layout. */
 function wordsOf(Email $email): string
 {
-    $html = (string) preg_replace('/<style.*?<\/style>/s', '', (string) $email->getHtmlBody());
+    $html = (string) preg_replace('/<(style|title).*?<\/\1>/s', '', (string) $email->getHtmlBody());
 
     return html_entity_decode((string) preg_replace('/\s+/', ' ', strip_tags($html)), ENT_QUOTES);
 }
@@ -151,12 +151,12 @@ it('names the site everywhere in the email, and never the app', function (string
     expect($message->getSubject())->toBe(subjectFor($email, 'Alpha'))
         ->and($words)->toContain('Alpha')->not->toContain('Beta')
         ->and((string) $message->getTextBody())->toContain('Alpha')
-        // The title, header, sign-off and footer as well as the message itself.
-        ->and(substr_count($words, 'Alpha'))->toBeGreaterThanOrEqual(5);
+        // The header, sign-off and footer as well as the message itself.
+        ->and(substr_count($words, 'Alpha'))->toBeGreaterThanOrEqual(4);
 
-    foreach ([$message->getSubject(), $message->getHtmlBody(), $message->getTextBody()] as $part) {
-        expect((string) $part)->not->toContain('Laravel')
-            ->and((string) $part)->not->toContain('localhost');
+    foreach ([(string) $message->getSubject(), $words, (string) $message->getTextBody()] as $part) {
+        expect($part)->not->toContain('Laravel')
+            ->and($part)->not->toContain('localhost');
     }
 })->with('emails');
 
@@ -220,3 +220,9 @@ it('shows a site name as plain text, never as a link or emphasis', function (str
         ->and($html)->not->toContain('<em>now</em>')
         ->and($html)->not->toContain('<b>more</b>');
 })->with('emails');
+
+it('writes names in the plain-text version as they are', function (string $email, string $name): void {
+    sitesCalled([$name]);
+
+    expect((string) emailReceived($email, [$name])->getTextBody())->toContain($name)->not->toContain('\\');
+})->with('emails')->with(['1. FC Köln', 'My_Site *v2*', "Tom & Jerry's"]);

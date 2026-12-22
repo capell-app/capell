@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Actions\AssignPermissionsToRole;
 use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
@@ -13,6 +14,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\Actions\SiteRoleActions;
 use Capell\Admin\Filament\Resources\Users\Pages\EditUser;
 use Capell\Admin\Filament\Resources\Users\UserResource;
+use Capell\Admin\Support\Users\PersonSiteRoles;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\Page;
@@ -212,7 +214,7 @@ it('says that roles add up across sites only where they do and it matters', func
     keepRolesPerSite($perSite);
     test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
     $page = personPage(personWith($roles));
-    $notice = 'this person can do everything these roles allow: ';
+    $notice = 'On each one they can do everything these roles allow: ';
 
     $said ? $page->assertSee($notice . 'Author and Editor.') : $page->assertDontSee($notice);
 })->with([
@@ -264,7 +266,7 @@ function forgeRequest(Testable $page, string $action, Site $site): void
     $all = in_array($action, [SiteRoleActions::CHANGE_ON_ALL, SiteRoleActions::REMOVE_FROM_ALL], true);
 
     $page->call('mountAction', $action, $all ? [] : ['site' => $site->getKey()], ['schemaComponent' => $all ? 'form.siteRoles' : 'form.siteRoles.siteRolesList'])
-        ->set('mountedActions.0.data', ['role_id' => roleIdOf('editor')])
+        ->set('mountedActions.0.data.role_id', roleIdOf('editor'))
         ->call('callMountedAction');
 }
 
@@ -320,6 +322,17 @@ it('shows an Administrator only the sites they work on themselves', function (bo
         ->assertSeeText('Author on 2 of the sites you work on.')
         ->assertDontSeeText('Change role on all sites')
         ->assertDontSeeText('Account-wide roles');
+})->with('role storage');
+
+it('never names a site the signed-in person does not work on', function (bool $perSite): void {
+    keepRolesPerSite($perSite);
+    $administrator = personWith(['administrator', 'administrator'], 'Site manager');
+    $person = personWith(['author', 2 => 'editor']);
+
+    $seen = PersonSiteRoles::seenBy($administrator, $person);
+
+    expect(array_column($seen->sites, 'siteName'))->toBe(['Alpha'])
+        ->and($seen->summary())->toBe('Author on Alpha.');
 })->with('role storage');
 
 it('never lets a super admin change what they can do themselves', function (bool $perSite): void {
@@ -453,3 +466,204 @@ it('offers neither super admin nor the sign-in role as what someone can do on a 
 
     expect(storedRoles($person))->toBe(['account' => ['panel_user'], 'Alpha' => ['editor'], 'Beta' => ['editor']]);
 })->with(['super_admin', 'panel_user']);
+
+/** @return list<int> where the person still holds a role that is not on one of their live sites, by site id */
+function rolesOnGoneSites(Person $person): array
+{
+    return array_values(DB::table('model_has_roles')->where('model_id', $person->getKey())->whereNotNull('team_id')
+        ->whereNotIn('team_id', Site::query()->pluck('id')->all())
+        ->pluck('team_id')->map(fn (mixed $id): int => (int) $id)->all());
+}
+
+/** What the panel asks of an installed site's User model: does this account hold the sign-in role? */
+function maySignIn(Person $person): bool
+{
+    resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    return Person::query()->whereKey($person->getKey())->firstOrFail()->hasRole(Utils::getPanelUserRoleName());
+}
+
+dataset('held elsewhere', [
+    'for the whole account' => ['account'],
+    'on a site in the bin' => ['bin'],
+    'on a site deleted for good' => ['deleted'],
+]);
+
+/** Editor on Alpha and Beta, and Editor once more where the list of sites does not show it. */
+function editorAlsoHeld(string $where): Person
+{
+    $person = personWith(['editor', 'editor', $where === 'account' ? 'account' : 2 => 'editor']);
+
+    match ($where) {
+        'bin' => test()->sites[2]->delete(),
+        'deleted' => test()->sites[2]->forceDelete(),
+        default => null,
+    };
+
+    return $person;
+}
+
+it('leaves them able to do what the page says and no more, once their role is changed on all sites', function (bool $perSite, string $where): void {
+    keepRolesPerSite($perSite);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = editorAlsoHeld($where);
+
+    personPage($person)
+        ->callAction(onEverySite(SiteRoleActions::CHANGE_ON_ALL), ['role_id' => roleIdOf('author')])
+        ->assertNotified('Site access changed')
+        ->assertSee($where === 'account' ? 'Author on 2 of 3 sites.' : 'Author on all 2 sites.')
+        ->assertDontSee('count on all their sites');
+
+    expect(rolesOnGoneSites($person))->toBe([])
+        ->and(maySignIn($person))->toBeTrue();
+
+    foreach ([$this->sites[0], $this->sites[1]] as $site) {
+        expect(opensPageOf($person, $site))->toBeTrue()
+            ->and(mayPublishOn($person, $site))->toBeFalse();
+    }
+})->with('role storage')->with('held elsewhere');
+
+it('closes every site when they are removed from all sites, even one brought back from the bin', function (bool $perSite, string $where): void {
+    keepRolesPerSite($perSite);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = editorAlsoHeld($where);
+
+    personPage($person)->callAction(onEverySite(SiteRoleActions::REMOVE_FROM_ALL))->assertNotified('Site access changed');
+
+    if ($where === 'bin') {
+        $this->sites[2]->restore();
+    }
+
+    expect(rolesOnGoneSites($person))->toBe([])
+        ->and($perSite || ! mayPublishOn($person, $this->sites[0]))->toBeTrue()
+        ->and(maySignIn($person))->toBeTrue();
+
+    foreach ($where === 'deleted' ? [$this->sites[0], $this->sites[1]] : $this->sites as $site) {
+        expect(opensPageOf($person, $site))->toBeFalse();
+    }
+})->with('role storage')->with('held elsewhere');
+
+it('names in the box what else will be taken away', function (string $action, string $where, string $says): void {
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+
+    personPage(editorAlsoHeld($where))->mountAction(onEverySite($action))->assertMountedActionModalSee($says);
+    personPage(personWith(['editor', 'editor']))->mountAction(onEverySite($action))->assertMountedActionModalDontSee('This also takes away');
+})->with([SiteRoleActions::CHANGE_ON_ALL, SiteRoleActions::REMOVE_FROM_ALL])->with([
+    'for the whole account' => ['account', 'This also takes away the roles they hold for the whole account: Editor.'],
+    'on a site in the bin' => ['bin', 'This also takes away what they could do on sites that are in the bin or deleted.'],
+    'on a site deleted for good' => ['deleted', 'This also takes away what they could do on sites that are in the bin or deleted.'],
+]);
+
+it('offers both steps for someone on one site who holds a role elsewhere', function (): void {
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+
+    personPage(personWith(['author', 'account' => 'editor']))->assertSee('Change role on all sites')->assertSee('Remove from all sites');
+    personPage(personWith(['author']))->assertDontSee('Change role on all sites')->assertDontSee('Remove from all sites');
+});
+
+it('lets a super admin clear a role left on a deleted site when no other site is left', function (): void {
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = personWith([2 => 'editor']);
+    $this->sites[2]->forceDelete();
+
+    personPage($person)
+        ->assertDontSee('Change role on all sites')
+        ->mountAction(onEverySite(SiteRoleActions::REMOVE_FROM_ALL))
+        ->assertMountedActionModalDontSee('will no longer be able to open')
+        ->callMountedAction()
+        ->assertNotified('Site access changed');
+
+    expect(rolesOnGoneSites($person))->toBe([]);
+});
+
+it('leaves an account-wide role alone where each site keeps its own roles', function (): void {
+    keepRolesPerSite(true);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = editorAlsoHeld('account');
+
+    personPage($person)->mountAction(onEverySite(SiteRoleActions::CHANGE_ON_ALL))
+        ->assertMountedActionModalDontSee('This also takes away')
+        ->setActionData(['role_id' => roleIdOf('author')])
+        ->callMountedAction();
+
+    expect(storedRoles($person))->toBe(['account' => ['editor', 'panel_user'], 'Alpha' => ['author'], 'Beta' => ['author']]);
+});
+
+it('refuses as out of date when their access changed while the box was open', function (string $action, bool $newSite): void {
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = personWith(['editor', 'editor']);
+    $page = personPage($person)->mountAction(onEverySite($action));
+    DB::table('model_has_roles')->insert(['role_id' => roleIdOf('administrator'), 'model_type' => $person->getMorphClass(), 'model_id' => $person->getKey(), 'team_id' => $newSite ? $this->sites[2]->getKey() : null]);
+    $before = storedRoles($person);
+
+    if ($action === SiteRoleActions::CHANGE_ON_ALL) {
+        $page->setActionData(['role_id' => roleIdOf('author')]);
+    }
+
+    $page->callMountedAction()->assertNotified('Site access was not changed');
+
+    expect(storedRoles($person))->toBe($before);
+})->with([SiteRoleActions::CHANGE_ON_ALL, SiteRoleActions::REMOVE_FROM_ALL])->with(['another site' => [true], 'an account-wide role' => [false]]);
+
+it('warns in the one-site box only where roles held elsewhere still count there', function (bool $perSite, array $roles, bool $warned): void {
+    keepRolesPerSite($perSite);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $page = personPage(personWith($roles))->mountAction(onOneSite(SiteRoleActions::CHANGE_ON_ONE, $this->sites[0]));
+    $warning = 'Whatever you choose here, they can still do everything these roles allow: Editor.';
+
+    $warned ? $page->assertMountedActionModalSee($warning) : $page->assertMountedActionModalDontSee('Whatever you choose here');
+})->with([
+    'shared, Editor on another site' => [false, ['author', 'editor'], true],
+    'shared, Editor for the whole account' => [false, ['author', 'account' => 'editor'], true],
+    'shared, nothing elsewhere' => [false, ['editor'], false],
+    'per site, Editor on another site' => [true, ['author', 'editor'], false],
+]);
+
+it('keeps someone able to sign in when their sign-in role was held on the site', function (string $action, bool $perSite): void {
+    keepRolesPerSite($perSite);
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = personWith(['editor', 'editor']);
+    DB::table('model_has_roles')->where('model_id', $person->getKey())->whereNull('team_id')->update(['team_id' => $this->sites[0]->getKey()]);
+
+    if (! $perSite) {
+        expect(maySignIn($person))->toBeTrue();
+    }
+
+    $all = in_array($action, [SiteRoleActions::CHANGE_ON_ALL, SiteRoleActions::REMOVE_FROM_ALL], true);
+    $changing = in_array($action, [SiteRoleActions::CHANGE_ON_ALL, SiteRoleActions::CHANGE_ON_ONE], true);
+
+    personPage($person)
+        ->callAction($all ? onEverySite($action) : onOneSite($action, $this->sites[0]), $changing ? ['role_id' => roleIdOf('author')] : [])
+        ->assertNotified('Site access changed');
+
+    expect(maySignIn($person))->toBeTrue()
+        ->and(opensPageOf($person, $this->sites[0]))->toBe($changing);
+})->with('site role buttons')->with('role storage');
+
+it('says they can still sign in only when they can', function (bool $signsIn): void {
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $person = personWith(['editor', 'editor']);
+
+    if (! $signsIn) {
+        DB::table('model_has_roles')->where('model_id', $person->getKey())->whereNull('team_id')->delete();
+    }
+
+    $page = personPage($person)->mountAction(onEverySite(SiteRoleActions::REMOVE_FROM_ALL))->assertMountedActionModalSee('will no longer be able to open Alpha and Beta.');
+
+    $signsIn ? $page->assertMountedActionModalSee('They can still sign in') : $page->assertMountedActionModalDontSee('They can still sign in');
+})->with(['with the sign-in role' => [true], 'without it' => [false]]);
+
+it('does not offer a role made for one site as an account-wide role', function (): void {
+    test()->actingAs(personWith(['account' => 'super_admin'], 'Owner'));
+    $own = Role::query()->create(['name' => 'alpha_helper', 'guard_name' => 'web', 'team_id' => $this->sites[0]->getKey()]);
+    $person = personWith(['editor']);
+
+    personPage($person)
+        ->assertFormFieldExists('roles', fn (CheckboxList $field): bool => ! array_key_exists($own->getKey(), $field->getOptions()) && array_key_exists(roleIdOf('editor'), $field->getOptions()))
+        ->set('data.roles', [(string) $own->getKey()])
+        ->call('save')
+        ->assertHasFormErrors(['roles.0']);
+
+    expect(storedRoles($person))->toBe(['account' => ['panel_user'], 'Alpha' => ['editor']]);
+});

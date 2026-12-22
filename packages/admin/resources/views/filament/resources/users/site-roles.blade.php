@@ -9,10 +9,12 @@
         {{ $roles->summary() }}
     </p>
 
-    @if ($roles->rolesAddUpNotice() !== null)
-        <p class="text-gray-600 dark:text-gray-400">
-            {{ $roles->rolesAddUpNotice() }}
-        </p>
+    @if ($roles->rolesCountEverywhereNotice() !== null)
+        <x-filament::callout
+            color="warning"
+            icon="heroicon-o-exclamation-triangle"
+            :description="$roles->rolesCountEverywhereNotice()"
+        />
     @endif
 
     @if ($roles->sites !== [])

@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Capell\Admin\Notifications\Concerns;
 
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\HtmlString;
 
 /**
  * An email about someone's account that is signed by the site they work on. Laravel's own
- * template puts the app's name in the title, header, sign-off and footer instead, which on
+ * template puts the app's name in the header, sign-off and footer instead, which on
  * many installations is still "Laravel".
  */
 trait NamesTheSite
@@ -21,19 +22,29 @@ trait NamesTheSite
 
         return (new MailMessage)->markdown('capell-admin::mail.account-email', [
             'siteName' => $siteName,
-            'signOff' => $this->markdownText($siteName),
+            'signOff' => new HtmlString($this->plainText($siteName)),
             'siteUrl' => $host === null ? $url : ($parts['scheme'] ?? 'https') . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : ''),
         ]);
     }
 
-    /** The mail body is Markdown: a name must not become a link, emphasis or a heading. */
-    private function markdownText(string $text): string
+    /**
+     * A line of the email with people's and sites' names in it.
+     *
+     * @param  array<string, string>  $names
+     */
+    private function lineNaming(string $key, array $names): HtmlString
     {
-        $text = (string) preg_replace('/\s+/u', ' ', trim((string) $text));
-        // HTML is already escaped by the mail template; these are the inline Markdown characters.
-        $text = (string) preg_replace('/[\\\\`*_\[\]]/', '\\\\$0', (string) $text);
+        return new HtmlString((string) __($key, array_map($this->plainText(...), $names)));
+    }
 
-        // Block markers only matter at the start of a line, and a name can start one.
-        return (string) preg_replace(['/^([#+\-=|~])/', '/^(\d+)([.)])/'], ['\\\\$1', '$1\\\\$2'], (string) $text);
+    /**
+     * The mail body is Markdown and HTML: a name must not become a link, emphasis or a heading.
+     * Written as character codes, its punctuation reads the same in the HTML and plain-text versions.
+     */
+    private function plainText(string $name): string
+    {
+        $name = (string) preg_replace('/\s+/u', ' ', trim((string) $name));
+
+        return (string) preg_replace_callback('/[^\pL\pM\pN ]/u', static fn (array $character): string => '&#' . mb_ord($character[0]) . ';', (string) $name);
     }
 }

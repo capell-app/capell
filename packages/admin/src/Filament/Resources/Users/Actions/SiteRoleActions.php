@@ -6,13 +6,16 @@ namespace Capell\Admin\Filament\Resources\Users\Actions;
 
 use Capell\Admin\Actions\Users\ChangeUserSiteAccessAction;
 use Capell\Admin\Data\Users\PersonSiteRolesData;
+use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\PersonSiteRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Callout;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
@@ -20,7 +23,6 @@ use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Models\Role;
-use Spatie\Permission\PermissionRegistrar;
 
 /**
  * The buttons beside "What they can do" on a person's own page: change their role on every
@@ -41,15 +43,15 @@ final class SiteRoleActions
     {
         return self::changing(self::CHANGE_ON_ALL, $person)
             ->label(__('capell-admin::site_permissions.person.change_all'))
-            ->visible(fn (): bool => self::offersAll($person))
+            ->visible(fn (): bool => self::offersChangeOnAll($person))
             ->modalHeading((string) __('capell-admin::site_permissions.person.change_all_heading', self::name($person)))
             ->modalDescription(fn (): string => (string) __('capell-admin::site_permissions.person.change_all_description', [
                 'now' => self::roles($person)->summary(),
                 'sites' => self::siteNames(self::roles($person)->sites),
             ]))
-            ->fillForm(fn (): array => ['role_id' => self::sharedRoleId(self::roles($person)->sites)])
-            ->schema([self::roleField(fn (): ?int => null)])
-            ->action(fn (array $data) => self::apply($person, self::roles($person)->siteIds(), (int) $data['role_id']));
+            ->fillForm(fn (): array => ['role_id' => self::sharedRoleId(self::roles($person)->sites), 'confirmed' => self::roles($person)->fingerprint()])
+            ->schema([Hidden::make('confirmed'), self::takesAwayNotice($person), self::roleField(fn (): ?int => null)])
+            ->action(fn (array $data) => self::applyToAll($person, (int) $data['role_id'], (string) $data['confirmed']));
     }
 
     public static function changeOnOne(Model $person): Action
@@ -61,9 +63,15 @@ final class SiteRoleActions
                 ...self::name($person),
                 'site' => (string) self::site($person, $arguments)?->siteName,
             ]))
-            ->modalDescription(fn (array $arguments): string => self::changeOneDescription($person, $arguments))
+            ->modalDescription(fn (array $arguments): string => (string) __('capell-admin::site_permissions.person.change_one_description', [
+                'roles' => (string) self::site($person, $arguments)?->rolesInWords(),
+                'site' => (string) self::site($person, $arguments)?->siteName,
+            ]))
             ->fillForm(fn (array $arguments): array => ['role_id' => self::sharedRoleId(array_filter([self::site($person, $arguments)]))])
-            ->schema(fn (array $arguments): array => [self::roleField(fn (): ?int => self::site($person, $arguments)?->siteId)])
+            ->schema(fn (array $arguments): array => [
+                self::warning(fn (): ?string => self::roles($person)->stillCountsNotice((int) ($arguments['site'] ?? 0))),
+                self::roleField(fn (): ?int => self::site($person, $arguments)?->siteId),
+            ])
             ->action(fn (array $data, array $arguments) => self::apply($person, self::requestedSite($arguments), (int) $data['role_id']));
     }
 
@@ -71,13 +79,12 @@ final class SiteRoleActions
     {
         return self::removing(self::REMOVE_FROM_ALL, $person)
             ->label(__('capell-admin::site_permissions.person.remove_all'))
-            ->visible(fn (): bool => self::offersAll($person))
+            ->visible(fn (): bool => self::offersRemoveFromAll($person))
             ->modalHeading((string) __('capell-admin::site_permissions.person.remove_all_heading', self::name($person)))
-            ->modalDescription(fn (): string => (string) __('capell-admin::site_permissions.person.remove_all_description', [
-                ...self::name($person),
-                'sites' => self::siteNames(self::roles($person)->sites),
-            ]))
-            ->action(fn () => self::apply($person, self::roles($person)->siteIds(), null));
+            ->modalDescription(fn (): string => self::removeAllDescription($person))
+            ->fillForm(fn (): array => ['confirmed' => self::roles($person)->fingerprint()])
+            ->schema([Hidden::make('confirmed'), self::takesAwayNotice($person)])
+            ->action(fn (array $data) => self::applyToAll($person, null, (string) $data['confirmed']));
     }
 
     public static function removeFromOne(Model $person): Action
@@ -128,19 +135,62 @@ final class SiteRoleActions
             ->label(__('capell-admin::site_permissions.person.role'))
             ->options(fn (): array => array_column(array_map(static fn (Role $role): array => ['id' => (int) $role->getKey(), 'label' => RoleLabel::label($role->name)], $roles()), 'label', 'id'))
             ->descriptions(fn (): array => array_filter(array_column(array_map(static fn (Role $role): array => ['id' => (int) $role->getKey(), 'label' => RoleLabel::description($role->name)], $roles()), 'label', 'id')))
-            ->in(fn (): array => array_map(static fn (Role $role): int => (int) $role->getKey(), $roles()))
             ->required();
+    }
+
+    /** What else a change to all sites takes away, named before anyone confirms it. */
+    private static function takesAwayNotice(Model $person): Callout
+    {
+        return self::warning(function () use ($person): string {
+            $elsewhere = self::roles($person)->elsewhere;
+
+            return implode(' ', array_filter([
+                $elsewhere->accountWide === [] ? null : (string) __('capell-admin::site_permissions.person.takes_away_account_wide', ['roles' => RoleLabel::sentence(array_values($elsewhere->accountWide))]),
+                $elsewhere->onGoneSites === [] ? null : (string) __('capell-admin::site_permissions.person.takes_away_gone_sites'),
+            ]));
+        });
+    }
+
+    /** @param  Closure(): ?string  $text */
+    private static function warning(Closure $text): Callout
+    {
+        return Callout::make()
+            ->description($text)
+            ->warning()
+            ->visible(fn (): bool => filled($text()));
+    }
+
+    private static function removeAllDescription(Model $person): string
+    {
+        $sites = self::roles($person)->sites;
+
+        return implode(' ', array_filter([
+            $sites === [] ? null : (string) __('capell-admin::site_permissions.person.remove_all_description', [...self::name($person), 'sites' => self::siteNames($sites)]),
+            HiddenRoles::heldAnywhereBy($person) ? (string) __('capell-admin::site_permissions.person.can_still_sign_in') : null,
+            (string) __('capell-admin::site_permissions.person.nothing_deleted'),
+        ]));
+    }
+
+    private static function applyToAll(Model $person, ?int $roleId, string $confirmed): void
+    {
+        self::attempt($person, fn (User $actor, User $user) => resolve(ChangeUserSiteAccessAction::class)->onAllSites($actor, $user, $roleId, $confirmed));
     }
 
     /** @param  list<int>  $siteIds */
     private static function apply(Model $person, array $siteIds, ?int $roleId): void
+    {
+        self::attempt($person, fn (User $actor, User $user) => ChangeUserSiteAccessAction::run($actor, $user, $siteIds, $roleId));
+    }
+
+    /** @param  Closure(User, User): mixed  $change */
+    private static function attempt(Model $person, Closure $change): void
     {
         $actor = auth()->user();
 
         abort_unless($actor instanceof User && $person instanceof User, 403);
 
         try {
-            ChangeUserSiteAccessAction::run($actor, $person, $siteIds, $roleId);
+            $change($actor, $person);
         } catch (AuthorizationException|ValidationException $exception) {
             Notification::make()
                 ->danger()
@@ -158,23 +208,23 @@ final class SiteRoleActions
             ->send();
     }
 
-    /** @param  array<string, mixed>  $arguments */
-    private static function changeOneDescription(Model $person, array $arguments): string
+    /** With one site and nothing held elsewhere, the buttons beside that site do the same. */
+    private static function offersChangeOnAll(Model $person): bool
     {
-        $site = self::site($person, $arguments);
-        $description = (string) __('capell-admin::site_permissions.person.change_one_description', [
-            'roles' => (string) $site?->rolesInWords(),
-            'site' => (string) $site?->siteName,
-        ]);
+        $roles = self::roles($person);
 
-        return resolve(PermissionRegistrar::class)->teams || count(self::roles($person)->sites) < 2
-            ? $description
-            : $description . ' ' . __('capell-admin::site_permissions.person.change_one_adds_up');
+        return ChangeUserSiteAccessAction::allows(auth()->user(), $person)
+            && $roles->sites !== []
+            && (count($roles->sites) > 1 || ! $roles->elsewhere->none());
     }
 
-    private static function offersAll(Model $person): bool
+    private static function offersRemoveFromAll(Model $person): bool
     {
-        return ChangeUserSiteAccessAction::allows(auth()->user(), $person) && count(self::roles($person)->sites) > 1;
+        if (self::offersChangeOnAll($person)) {
+            return true;
+        }
+
+        return ChangeUserSiteAccessAction::allows(auth()->user(), $person) && self::roles($person)->elsewhere->onGoneSites !== [];
     }
 
     private static function roles(Model $person): PersonSiteRoles
