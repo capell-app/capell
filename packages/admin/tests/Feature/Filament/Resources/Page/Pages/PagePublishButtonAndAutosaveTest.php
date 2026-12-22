@@ -386,7 +386,7 @@ it('gives no alt text warning for an image with alt text or one marked decorativ
     'decorative' => [['decorative' => true]],
 ]);
 
-it('makes Save version the primary button for someone who cannot publish when nothing offers review, saving one version without publishing', function (): void {
+it('keeps Save version beside Send for review for someone who cannot publish, saving one version without publishing', function (): void {
     $page = publishButtonDraftPage();
     signInPublishButtonContributor($page);
     $versions = publishButtonVersions($page);
@@ -395,7 +395,8 @@ it('makes Save version the primary button for someone who cannot publish when no
         ->assertActionHidden('save')
         ->assertActionVisible('saveDraft');
 
-    expect($editor->instance()->getAction('saveDraft')?->getColor())->toBe('primary');
+    expect($editor->instance()->getAction('saveDraft')?->getColor())->toBe('gray')
+        ->and($editor->instance()->getAction('sendForReview')?->getColor())->toBe('primary');
 
     $editor->set('data.name', 'Author version')
         ->callAction('saveDraft')

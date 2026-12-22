@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Somebody who can write pages but not publish them, such as an Author, has one main button: **Send for review**. The page waits under **Needs approval** on the dashboard of everybody who can publish it, and each gets a notification. They no longer see publishing buttons that do nothing, and a page they create starts as a draft.
 - Scheduling a page to publish or unpublish says which time zone the time is in, with its offset on that date, before you save. The zone is the site's own, from `capell-admin.dashboard.work_first.site_timezones`, or the admin panel's. A time that has passed there is refused. When the clocks change, the form says what happens: a time that comes round twice means the first one, and a time that is skipped moves forward.
 - The publish panel shows an article, event or other record as **Published** as soon as its editor publishes it, without a reload. The editor links to the page's address, and offers **View page**, only while visitors can open it.
 - **Page health** in a page's **More** menu opens again and lists the styles and scripts the page loads. A page you took off the site shows one grey **Unpublished** badge in the page list, not **Blocked** and **Expired**.

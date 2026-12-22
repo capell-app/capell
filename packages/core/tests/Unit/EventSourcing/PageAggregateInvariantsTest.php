@@ -30,6 +30,16 @@ it('cannot approve a page that is not in review', function (): void {
         ->toThrow(InvalidAggregateTransition::class);
 });
 
+it('sends an approved page for review again, but not one that is already waiting', function (): void {
+    PageAggregate::fake()
+        ->given([new PageSubmittedForReview, new PageApproved])
+        ->when(fn (PageAggregate $aggregate): PageAggregate => $aggregate->submitForReview())
+        ->assertRecorded(new PageSubmittedForReview);
+
+    expect(fn () => PageAggregate::fake()->given([new PageSubmittedForReview])->submitForReview())
+        ->toThrow(InvalidAggregateTransition::class);
+});
+
 it('cannot approve a page twice', function (): void {
     expect(fn () => PageAggregate::fake()
         ->given([new PageSubmittedForReview, new PageApproved])

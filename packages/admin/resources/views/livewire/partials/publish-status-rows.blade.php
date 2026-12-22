@@ -52,7 +52,7 @@
                     </span>
                 @endif
 
-                @if ($this->canManage())
+                @if ($this->schedulePublishAction->isVisible())
                     <span class="-my-1">
                         {{ $this->schedulePublishAction }}
                     </span>
@@ -76,7 +76,7 @@
                 >
                     {{ $view->expiresAt->setTimezone($view->timezone)->translatedFormat($displayFormat) }}
                 </span>
-                @if ($this->canManage())
+                @if ($this->setExpiryAction->isVisible())
                     <span class="-my-1">{{ $this->setExpiryAction }}</span>
                 @endif
             </span>

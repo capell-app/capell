@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms\StateCasts;
 
 use Capell\Admin\Support\Publishing\ScheduleTime;
+use Carbon\CarbonInterface;
 use Filament\Schemas\Components\StateCasts\DateTimeStateCast;
 use Override;
 
@@ -14,12 +15,15 @@ final class ScheduleTimeStateCast extends DateTimeStateCast
     #[Override]
     public function get(mixed $state): ?string
     {
-        if (! is_string($state) || blank($state) || $this->timezone === null) {
-            return parent::get($state);
+        if (blank($state)) {
+            return null;
         }
 
-        return ScheduleTime::momentOf($state, $this->timezone)
-            ->setTimezone(config()->string('app.timezone'))
+        $applicationZone = config()->string('app.timezone');
+        $typed = $state instanceof CarbonInterface ? $state->format('Y-m-d H:i:s') : (string) $state;
+
+        return ScheduleTime::momentOf($typed, $this->timezone ?? $applicationZone)
+            ->setTimezone($applicationZone)
             ->format($this->format);
     }
 }

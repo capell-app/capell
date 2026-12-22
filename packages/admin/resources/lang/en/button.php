@@ -135,4 +135,5 @@ return [
     'schedule' => 'Schedule',
     'cancel_schedule' => 'Cancel schedule',
     'change_unpublish_date' => 'Change unpublish date',
+    'open_page' => 'Open page',
 ];

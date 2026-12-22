@@ -20,6 +20,7 @@ use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Data\Pages\PublishVisibilityActionResultData;
 use Capell\Admin\Data\Publishing\PublishReadinessData;
 use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
+use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Data\Publishing\PublicationTransitionResultData;
 use Capell\Core\Enums\UrlTypeEnum;
@@ -31,6 +32,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PageReviewGuard;
+use Capell\Core\Support\Publishing\PublishAbility;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\Concerns\InteractsWithActions;
@@ -185,6 +187,15 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->count();
     }
 
+    /** Somebody sent the page for review and nobody has published it since. */
+    #[Computed]
+    public function isWaitingForReview(): bool
+    {
+        $record = $this->record();
+
+        return $record instanceof Page && PagesWaitingForReview::includes($record);
+    }
+
     /**
      * Extender slots — only Page carries the `PagePublishStateData` contract the
      * `PublishPanelExtender` API expects (workspace/preview info from add-ons), so
@@ -222,7 +233,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->modalHeading(__('capell-admin::publish_panel.publish_now_heading'))
             ->modalDescription(__('capell-admin::publish_panel.publish_now_description'))
             ->modalSubmitActionLabel(__('capell-admin::publish_panel.publish_now'))
-            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && ! $this->viewData()->isLive())
+            ->visible(fn (): bool => $this->canPublish() && ! $this->viewData()->isLive())
             ->action(function (): void {
                 $this->perform(
                     fn (Model&Publishable $record, AuthenticatedUser $actor): PublicationTransitionResultData => PublishRecordAction::run($record, $actor),
@@ -239,7 +250,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
                 : __('capell-admin::publish_panel.set_date'))
             ->icon('heroicon-m-calendar')
             ->link()
-            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && ! $this->viewData()->isExpired())
+            ->visible(fn (): bool => $this->canPublish() && ! $this->viewData()->isExpired())
             ->fillForm(fn (): array => [
                 'publish_at' => $this->viewData()->goesLiveAt?->toDateTimeString(),
             ])
@@ -311,7 +322,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             ->color('gray')
             ->button()
             ->extraAttributes(['class' => 'whitespace-nowrap'])
-            ->visible(fn (): bool => $this->canEdit() && $this->viewData()->isPublishable() && $this->viewData()->isLive())
+            ->visible(fn (): bool => $this->canPublish() && $this->viewData()->isLive())
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::button.unpublish'))
             ->modalDescription(__('capell-admin::message.unpublish_page_confirmation'))
@@ -523,7 +534,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
     private function canEditUnpublishDate(): bool
     {
-        return $this->canEdit() && $this->viewData()->isPublishable() && ($this->viewData()->isLive() || $this->viewData()->isScheduled());
+        return $this->canPublish() && ($this->viewData()->isLive() || $this->viewData()->isScheduled());
     }
 
     private function actor(): ?AuthenticatedUser
@@ -550,9 +561,20 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
         return $user instanceof AuthenticatedUser && Gate::forUser($user)->allows('update', $this->record());
     }
 
+    /** The same question the server asks before it puts a record live, schedules it or takes it down. */
+    private function canPublish(): bool
+    {
+        $user = $this->actor();
+
+        return $user instanceof AuthenticatedUser
+            && $this->canEdit()
+            && $this->viewData()->isPublishable()
+            && PublishAbility::allows($user, $this->record());
+    }
+
     /**
-     * Resolve the actor, run the given publish mutation against the record, and —
-     * only when it changed — refresh.
+     * Resolve the actor, run the given publish mutation against the record, and
+     * refresh when it changed or say so when it was refused.
      *
      * @param  callable(Model&Publishable, AuthenticatedUser): (PublicationTransitionResultData|PublishVisibilityActionResultData)  $runner
      */
@@ -575,7 +597,7 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
 
     private function invalidateComputedState(): void
     {
-        unset($this->viewData, $this->readiness, $this->extensions, $this->blockers, $this->imagesMissingAlt);
+        unset($this->viewData, $this->readiness, $this->extensions, $this->blockers, $this->imagesMissingAlt, $this->isWaitingForReview);
     }
 
     private function afterChange(
@@ -588,6 +610,11 @@ final class PublishStatusPanel extends Component implements HasActions, HasSchem
             : $result->changed;
 
         if (! $changed) {
+            Notification::make()
+                ->warning()
+                ->title(__('capell-admin::message.publication_change_refused'))
+                ->send();
+
             return;
         }
 

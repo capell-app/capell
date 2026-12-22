@@ -220,13 +220,13 @@ use Capell\Admin\Support\Dashboard\DefaultDashboardAnalyticsDataProvider;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
 use Capell\Admin\Support\Dashboard\NativeDashboardPageLanguageMatcher;
 use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
-use Capell\Admin\Support\Dashboard\NullDashboardApprovalsDataProvider;
 use Capell\Admin\Support\Dashboard\NullDashboardPageRankingProvider;
 use Capell\Admin\Support\Dashboard\NullDashboardVisitorsProvider;
 use Capell\Admin\Support\Dashboard\NullDashboardWorkDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
 use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
 use Capell\Admin\Support\Dashboard\OverviewStatRegistry;
+use Capell\Admin\Support\Dashboard\PageReviewApprovalsDataProvider;
 use Capell\Admin\Support\DashboardReports\NullActivityTrailQueryProvider;
 use Capell\Admin\Support\Diagnostics\Checks\AdminPanelUserRoleCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
@@ -714,7 +714,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);
         $this->app->singletonIf(DashboardAnalyticsDataProvider::class, DefaultDashboardAnalyticsDataProvider::class);
-        $this->app->singletonIf(DashboardApprovalsDataProvider::class, NullDashboardApprovalsDataProvider::class);
+        $this->app->singletonIf(DashboardApprovalsDataProvider::class, PageReviewApprovalsDataProvider::class);
         $this->app->singletonIf(DashboardWorkDataProvider::class, NullDashboardWorkDataProvider::class);
         $this->app->singletonIf(DashboardVisitorsProvider::class, NullDashboardVisitorsProvider::class);
         $this->app->singletonIf(DashboardPageRankingProvider::class, NullDashboardPageRankingProvider::class);

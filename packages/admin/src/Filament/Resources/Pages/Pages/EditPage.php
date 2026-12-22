@@ -24,6 +24,7 @@ use Capell\Admin\Actions\Publishing\PublishRecordAction;
 use Capell\Admin\Actions\Publishing\RevertRecordToDraftAction;
 use Capell\Admin\Actions\Publishing\ScheduleRecordPublishAction;
 use Capell\Admin\Actions\Publishing\ScheduleRecordUnpublishAction;
+use Capell\Admin\Actions\Publishing\SendPageForReviewAction;
 use Capell\Admin\Actions\Publishing\UnpublishRecordAction;
 use Capell\Admin\Contracts\Extenders\PageEditExtender;
 use Capell\Admin\Contracts\Extenders\PageTableExtender;
@@ -197,7 +198,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * The first visible of these is the header's only coloured button, and the
      * save buttons read left to right in this order, so it always comes first.
      */
-    private const array PRIMARY_PRIORITY = ['restore', 'save', 'publish', 'submitPageForReview', 'saveDraft'];
+    private const array PRIMARY_PRIORITY = ['restore', 'save', 'publish', 'submitPageForReview', 'sendForReview', 'saveDraft'];
 
     public static bool $formActionsAreSticky = false;
 
@@ -1150,12 +1151,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $actions[] = $this->place($action, self::SLOT_MENU_DANGER);
         }
 
-        foreach ([$this->getPageSaveFormAction(), RestorePageAction::make()->icon('heroicon-m-arrow-uturn-left')->hidden(fn (): bool => $this->editsNeedReview())] as $action) {
+        foreach ([$this->getPageSaveFormAction(), $this->sendForReviewAction(), RestorePageAction::make()->icon('heroicon-m-arrow-uturn-left')->hidden(fn (): bool => $this->editsNeedReview())] as $action) {
             $actions[] = $this->place($action, self::SLOT_PRIMARY);
         }
 
         // Someone who cannot publish keeps Save version beside the primary button,
-        // where it is the primary button when no review workflow offers Send for review.
+        // which is Send for review: a review package's, or Core's own.
         $actions[] = $this->place($this->saveDraftAction(), $this->canPublishRecord() ? self::SLOT_PUBLISH_MENU : self::SLOT_PRIMARY);
 
         foreach ([
@@ -1311,13 +1312,48 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                     return;
                 }
 
-                $this->keepsPublishDates = true;
+                $this->saveWithoutPublishing(notify: true);
+            });
+    }
 
-                try {
-                    $this->saveFormOnly(notify: true);
-                } finally {
-                    $this->keepsPublishDates = false;
+    /**
+     * "Send for review", the primary button of somebody who may edit this page but not publish it, while
+     * visitors cannot see it. It saves the page where it is and hands it to the people who may publish it.
+     * A review package's own button is used instead when it shows one.
+     */
+    protected function sendForReviewAction(): Action
+    {
+        return $this->withImpactConfirmation(Action::make('sendForReview'))
+            ->label(__('capell-admin::button.send_for_review'))
+            ->disabled(fn (): bool => $this->autosaveIsStale)
+            ->visible(fn (): bool => $this->record instanceof Page
+                && ! $this->isTrashedRecord()
+                && $this->needsPublishing()
+                && ! $this->canPublishRecord()
+                && ! $this->editsNeedReview()
+                && Gate::allows('update', $this->record)
+                && ! $this->isHeaderActionVisible('submitPageForReview'))
+            ->action(function (): void {
+                $sender = Auth::user();
+
+                if (! $sender instanceof User || ! $this->saveWithoutPublishing(notify: false)) {
+                    return;
                 }
+
+                $sent = SendPageForReviewAction::run($this->record, $sender);
+                $this->catchUpAutosaveToPage();
+
+                Notification::make('page-sent-for-review')
+                    ->success()
+                    ->title($sent->wasAlreadyWaiting ? __('capell-admin::message.page_review_already_waiting') : __('capell-admin::message.page_sent_for_review'))
+                    ->body(match (true) {
+                        $sent->wasAlreadyWaiting => __('capell-admin::message.page_review_already_waiting_body'),
+                        $sent->peopleTold > 0 => trans_choice('capell-admin::message.page_sent_for_review_body', $sent->peopleTold, ['count' => $sent->peopleTold]),
+                        default => __('capell-admin::message.page_sent_for_review_nobody_told'),
+                    })
+                    ->send();
+
+                $this->notifyEditorSaved();
             });
     }
 
@@ -1571,6 +1607,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         return new HtmlString($label . e($model->name));
+    }
+
+    /** Saves the form where the page is, leaving its publish dates as they are, and says whether it saved. */
+    private function saveWithoutPublishing(bool $notify): bool
+    {
+        $this->keepsPublishDates = true;
+
+        try {
+            return $this->saveFormOnly(notify: $notify);
+        } finally {
+            $this->keepsPublishDates = false;
+        }
     }
 
     private function headerWidgetShowsForRecord(mixed $widget): bool

@@ -58,7 +58,7 @@ final class PageAggregate extends CapellAggregateRoot
     {
         $this->guard(
             $this->currentStatus()->canTransitionTo(PageWorkflowStatus::InReview),
-            'A page can only be submitted for review from draft or changes-requested.',
+            'A page that is in review, scheduled, live or archived cannot be submitted for review.',
         );
 
         return $this->recordWorkflow(new PageSubmittedForReview);

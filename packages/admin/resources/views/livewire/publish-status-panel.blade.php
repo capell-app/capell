@@ -59,6 +59,8 @@
                 >
                     @if ($view->isScheduled() && $view->goesLiveAt !== null)
                         {{ __('capell-admin::publish_panel.summary_scheduled', ['date' => ScheduleTime::format($view->goesLiveAt, $view->timezone)]) }}
+                    @elseif ($this->isWaitingForReview)
+                        {{ __('capell-admin::publish_panel.summary_in_review') }}
                     @elseif ($view->isExpired())
                         {{ __('capell-admin::publish_panel.summary_off_site') }}
                     @else
