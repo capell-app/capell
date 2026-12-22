@@ -15,7 +15,6 @@ use Capell\Core\Models\Media;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Migration\MigrationRootRegistry;
-use Capell\Core\Support\Runtime\RuntimeRoleBootstrap;
 use Capell\Tests\Fixtures\Components\Headers\CustomHeader as FakeCustomHeader;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Fixtures\Policies\RolePolicy;
@@ -242,51 +241,6 @@ abstract class AbstractTestCase extends TestCase
         }
 
         return parent::getApplicationBootstrapFile($filename);
-    }
-
-    #[Override]
-    protected function resolveApplicationResolvingCallback(mixed $app): void
-    {
-        parent::resolveApplicationResolvingCallback($app);
-
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench's own callback binds a generic package manifest. Bind the
-            // role-aware one again before configuration and providers resolve.
-            RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-        }
-    }
-
-    #[Override]
-    protected function resolveApplicationConfiguration(mixed $app): void
-    {
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Set the role's cache paths before configuration loads. Never boot an
-            // application here or in a bootstrap file: Testbench boots this one later,
-            // and what a test declares for boot would reach an application that has
-            // already booted.
-            RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-        }
-
-        parent::resolveApplicationConfiguration($app);
-    }
-
-    #[Override]
-    protected function resolveApplicationBootstrappers(mixed $app): void
-    {
-        if (getenv('CAPELL_TESTBENCH_RUNTIME_ROLE') === 'true' && $app instanceof Application) {
-            // Testbench reads the skeleton's config files, never the role's config cache,
-            // so package providers must still merge their configuration. The provider
-            // list is complete here: filter it for the role just before registration.
-            $app->instance('config_loaded_from_cache', false);
-            RuntimeRoleBootstrap::configureResolvedEnvironment($app);
-            RuntimeRoleBootstrap::configureResolvedConfiguration(
-                $app,
-                includeApplicationProviders: false,
-                includeAdditionalProviders: false,
-            );
-        }
-
-        parent::resolveApplicationBootstrappers($app);
     }
 
     /**
@@ -699,15 +653,10 @@ abstract class AbstractTestCase extends TestCase
 
     private function clearTestbenchConfigCacheFile(): void
     {
-        // Coverage optimises the skeleton first, which also caches configuration for the
-        // runtime role. Tests never load that file, but code that looks for it, and any
-        // command a test starts, would take the application for a cached one.
-        foreach (['config.php', 'capell-runtime/combined/config.php'] as $file) {
-            $configCachePath = static::applicationBasePath() . '/bootstrap/cache/' . $file;
+        $configCachePath = static::applicationBasePath() . '/bootstrap/cache/config.php';
 
-            if (is_file($configCachePath)) {
-                unlink($configCachePath);
-            }
+        if (is_file($configCachePath)) {
+            unlink($configCachePath);
         }
     }
 

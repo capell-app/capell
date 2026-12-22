@@ -178,11 +178,22 @@ it('runs on release tags, nightly on main and on request, and never skips a job'
     }
 });
 
+it('runs the tests with the same settings as Test All and reports every failure', function (): void {
+    $workflow = coverageWorkflow();
+    $testAll = Yaml::parseFile(dirname(__DIR__, 2) . '/.github/workflows/test-full.yml');
+    $job = $workflow['jobs']['generate-coverage'];
+
+    // A setting only Coverage had once booted every test differently: tests passed on pull
+    // requests, failed on every release, and stopping at the first failure hid the rest.
+    expect($workflow['env'])->toBe($testAll['env'])
+        ->and($job)->not->toHaveKey('env')
+        ->and(array_column($job['steps'], 'env'))->toBe([])
+        ->and(implode("\n", coverageJobCommands('generate-coverage')))->not->toContain('--stop-on');
+});
+
 it('dispatches one independent Clover report per release shard before merging and publication', function (): void {
     $workflow = coverageWorkflow();
-    $environment = array_replace($workflow['env'], $workflow['jobs']['generate-coverage']['env']);
-    expect($environment['CACHE_STORE'])->toBe('array')
-        ->and($environment['CAPELL_TESTBENCH_RUNTIME_ROLE'])->toBeTrue()
+    expect($workflow['env']['CACHE_STORE'])->toBe('array')
         ->and($workflow['jobs']['merge-coverage']['needs'])->toBe('generate-coverage')
         ->and($workflow['jobs']['publish-coverage']['needs'])->toBe('merge-coverage');
     $shards = $workflow['jobs']['generate-coverage']['strategy']['matrix']['shard'];

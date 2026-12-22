@@ -219,12 +219,12 @@ hide a clean-install failure. Keep the configured parallel worker count when
 checking an isolation problem, but do not rerun the whole package matrix just
 to rediscover one shard failure.
 
-Coverage sets `CAPELL_TESTBENCH_RUNTIME_ROLE=true` and optimises the Testbench
-skeleton first; pull request runs do neither. To reproduce a failure that only
-Coverage shows, set that variable. Test cases must hand Testbench an application
-that has not booted (`RuntimeRoleSingleBootTest`), and a test that starts an
-Artisan process must not pass on the worker's `APP_*_CACHE` paths, or that
-process overwrites the worker's cache.
+Coverage runs the tests with the same settings as Test All, plus line coverage,
+and `CoverageWorkflowTest` holds it to that: a setting only Coverage has shows its
+failures only after a release. It optimises the Testbench skeleton first, which
+pull request runs do not. Runtime roles are tested in child processes that boot
+the real role, never by switching every test to one. A shard runs to its end, so
+one run lists every failure.
 
 Two small Testbench details are easy to miss. A route-isolation fixture that
 replaces a Laravel `RouteCollection` must leave both the router and

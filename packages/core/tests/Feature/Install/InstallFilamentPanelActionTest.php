@@ -521,7 +521,6 @@ PHP);
             $repositoryPath,
             [
                 'CAPELL_RUNTIME_ROLE' => $role,
-                'CAPELL_TESTBENCH_RUNTIME_ROLE' => false,
                 'APP_CONFIG_CACHE' => false,
                 'APP_PACKAGES_CACHE' => false,
                 'APP_SERVICES_CACHE' => false,

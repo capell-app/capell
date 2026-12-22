@@ -138,7 +138,6 @@ it('boots the portable Testbench command runner with the runtime role enabled', 
         'list',
         '--format=json',
     ], dirname(__DIR__, 2), [
-        'CAPELL_TESTBENCH_RUNTIME_ROLE' => 'true',
         'CACHE_STORE' => 'array',
     ]);
     // Hang ceiling only: a busy host must slow this down, never fail it.
@@ -164,7 +163,6 @@ it('does not inherit the calling applications config cache when listing commands
             '--format=json',
         ], dirname(__DIR__, 2), [
             'APP_CONFIG_CACHE' => $directory . '/config.php',
-            'CAPELL_TESTBENCH_RUNTIME_ROLE' => 'true',
         ]);
         // Hang ceiling only: a busy host must slow this down, never fail it.
         $process->setTimeout(300);
