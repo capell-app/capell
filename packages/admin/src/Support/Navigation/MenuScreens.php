@@ -20,7 +20,10 @@ use Throwable;
  */
 final readonly class MenuScreens
 {
-    public function __construct(private AdminNavigationOrganiser $organiser) {}
+    public function __construct(
+        private AdminNavigationOrganiser $organiser,
+        private ExtensionPageMenu $extensionPages,
+    ) {}
 
     /** @return list<NavigationItem> in sidebar order, each with a label and an address */
     public function all(Panel $panel): array
@@ -93,7 +96,7 @@ final readonly class MenuScreens
      */
     private function isInMenu(string $screen): bool
     {
-        if (filled($screen::getCluster()) || ! $screen::shouldRegisterNavigation()) {
+        if (filled($screen::getCluster()) || $this->extensionPages->hides($screen) || ! $screen::shouldRegisterNavigation()) {
             return false;
         }
 
