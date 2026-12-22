@@ -56,6 +56,7 @@ use Capell\Admin\Filament\Concerns\HasBlueprintRelationManagers;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
 use Capell\Admin\Filament\Concerns\HasDynamicEventListeners;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
+use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
@@ -82,6 +83,7 @@ use Capell\Core\EventSourcing\Models\StoredEvent;
 use Capell\Core\EventSourcing\Support\PageRevisionBatch;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Contracts\Publishable;
+use Capell\Core\Models\Contracts\Translatable;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
@@ -140,6 +142,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     use HasCreateActionOnEditPage;
     use HasDynamicEventListeners;
     use HasExtensibleRecordHeading;
+    use KeepsImagesInDrafts;
     use PageValidation;
     use RestoresRecoveredFormState;
 
@@ -176,6 +179,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private const string AUTOSAVE_PAGE_VERSION_KEY = '_capell_page_version';
 
     /**
+     * Stored with an autosave that has images added to its text: the draft's copy of
+     * each, by upload key. The browser's own recovery still names them by that key.
+     */
+    private const string AUTOSAVE_IMAGES_KEY = '_capell_draft_images';
+
+    /**
      * The first visible of these is the header's only coloured button, and the
      * save buttons read left to right in this order, so it always comes first.
      */
@@ -210,6 +219,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     public ?int $pageVersionOpen = null;
 
     protected bool $wasSavedInThisRequest = false;
+
+    /**
+     * The fields this request sent back just as the form already held them. Kept by field,
+     * because one request can carry a real edit as well.
+     *
+     * @var array<string, true>
+     */
+    protected array $unchangedFields = [];
 
     /** Set while Save draft saves, so the save cannot change the page's publish dates. */
     protected bool $keepsPublishDates = false;
@@ -253,6 +270,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($this->scratchDraftContext === '') {
             $this->scratchDraftContext = self::AUTOSAVE_CONTEXT;
         }
+    }
+
+    /**
+     * Filament looks a page's hooks up by its exact class. An article or event editor is
+     * a page editor too, so it keeps the hooks added for this one, such as the autosave timer.
+     *
+     * @return array<string>
+     */
+    #[Override]
+    public function getRenderHookScopes(): array
+    {
+        return array_values(array_unique([...parent::getRenderHookScopes(), self::class]));
     }
 
     public function hasPageHierarchy(): bool
@@ -473,7 +502,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         ])->save();
         $this->record->refresh();
 
-        $translations = $this->data['translations'] ?? [];
+        $translations = $this->withKeptImages($this->data ?? [])['translations'] ?? [];
 
         $persistedTranslations = $this->record->translations;
 
@@ -569,8 +598,32 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
     }
 
+    /**
+     * After a publish gives an image its permanent address, the text editor sends that image
+     * back with its empty settings filled in. That is no edit, so it must not start a new draft.
+     */
+    public function updatingData(mixed $value = null, ?string $key = null): void
+    {
+        if (blank($key)) {
+            return;
+        }
+
+        if ($this->withoutEmptySettings($value) === $this->withoutEmptySettings(data_get($this->data, $key))) {
+            $this->unchangedFields[$key] = true;
+        }
+    }
+
     public function updatedData(mixed $value = null, ?string $key = null): void
     {
+        if (isset($this->unchangedFields[$key ?? ''])) {
+            return;
+        }
+
+        // The browser's own recovery replaces the whole form and names images by uploads that are gone.
+        if (blank($key) && is_array($this->data)) {
+            $this->data = $this->withKeptImages($this->data);
+        }
+
         // A staged copy's row is only found inside its workspace.
         $this->runInRecordContext(fn () => $this->saveScratchDraft());
     }
@@ -623,6 +676,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 $this->scratchDraftRevision = $draft->revision;
             }
         }
+
+        $this->useDraftImages($data[self::AUTOSAVE_IMAGES_KEY] ?? null);
 
         if (! $this->restoreRecoveredFormState($this->withoutAutosaveMeta($data))) {
             return;
@@ -1514,11 +1569,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        $payload = $this->withKeptImages($this->data);
+
+        if ($this->draftImages !== []) {
+            $payload[self::AUTOSAVE_IMAGES_KEY] = $this->draftImages;
+        }
+
         $result = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
             page: $this->record,
             user: $this->currentUser(),
             locale: app()->getLocale(),
-            payload: [...$this->data, self::AUTOSAVE_PAGE_VERSION_KEY => $this->pageVersionOpen],
+            payload: [...$payload, self::AUTOSAVE_PAGE_VERSION_KEY => $this->pageVersionOpen],
             context: $this->scratchDraftContext,
             expectedRevision: $this->scratchDraftRevision,
         ));
@@ -1529,7 +1590,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 page: $this->record,
                 user: $this->currentUser(),
                 locale: app()->getLocale(),
-                payload: $this->data,
+                payload: $payload,
                 context: $newContext,
             ));
             if ($replacement->wasSaved()) {
@@ -1552,6 +1613,21 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->scratchDraftRevision = $result->revision;
         $this->autosavedAt = now()->toIso8601String();
         $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
+    }
+
+    private function withoutEmptySettings(mixed $value): mixed
+    {
+        if (! is_array($value)) {
+            return $value;
+        }
+
+        $kept = array_filter(array_map($this->withoutEmptySettings(...), $value), static fn (mixed $item): bool => $item !== null);
+
+        if (! array_is_list($value)) {
+            ksort($kept);
+        }
+
+        return $kept;
     }
 
     private function resolvePageRecord(int|string $key): Model
@@ -2311,14 +2387,32 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function autosaveIsOlderThanPage(EditorScratchDraft $draft): bool
     {
         $base = is_array($draft->payload) ? ($draft->payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null) : null;
+        $version = $this->pageVersion();
 
-        if (is_int($base)) {
-            return $base !== $this->pageVersion();
+        // Only pages record versions. An article or event never has one, so it goes by the time.
+        if (is_int($base) && ($base > 0 || $version > 0)) {
+            return $base !== $version;
         }
 
-        $pageSavedAt = $this->record->getAttribute('updated_at');
+        $savedAt = $this->recordSavedAt();
 
-        return $pageSavedAt instanceof DateTimeInterface && $draft->saved_at !== null && $pageSavedAt > $draft->saved_at;
+        // Drafts keep their time in UTC, whatever the site's own time zone is.
+        return $savedAt instanceof DateTimeInterface
+            && $savedAt > CarbonImmutable::parse((string) $draft->getRawOriginal('saved_at'), 'UTC');
+    }
+
+    /** When the record or its text was last saved: a change to the text alone leaves the record's own time as it was. */
+    private function recordSavedAt(): ?DateTimeInterface
+    {
+        $times = [$this->record->getAttribute('updated_at')];
+
+        if ($this->record instanceof Translatable) {
+            $times[] = $this->record->translations()->latest('updated_at')->first()?->getAttribute('updated_at');
+        }
+
+        $times = array_filter($times, static fn (mixed $time): bool => $time instanceof DateTimeInterface);
+
+        return $times === [] ? null : max($times);
     }
 
     /**
@@ -2327,7 +2421,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function withoutAutosaveMeta(array $payload): array
     {
-        unset($payload[self::AUTOSAVE_PAGE_VERSION_KEY]);
+        unset($payload[self::AUTOSAVE_PAGE_VERSION_KEY], $payload[self::AUTOSAVE_IMAGES_KEY]);
 
         return $payload;
     }
@@ -2362,6 +2456,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function applyOwnAutosave(EditorScratchDraft $draft): bool
     {
+        $this->useDraftImages($draft->payload[self::AUTOSAVE_IMAGES_KEY] ?? null);
+
         if (! is_array($draft->payload) || ! $this->restoreRecoveredFormState($this->withoutAutosaveMeta($draft->payload))) {
             return false;
         }

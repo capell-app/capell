@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\EditorScratchDrafts;
 
 use Capell\Core\Models\EditorScratchDraft;
+use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -16,8 +17,14 @@ final class PruneEditorScratchDraftsAction
 
     public function handle(?CarbonImmutable $now = null): int
     {
-        return EditorScratchDraft::query()
-            ->where('expires_at', '<=', $now ?? CarbonImmutable::now('UTC'))
+        $now ??= CarbonImmutable::now('UTC');
+
+        $pruned = EditorScratchDraft::query()
+            ->where('expires_at', '<=', $now)
             ->delete();
+
+        resolve(EditorDraftImages::class)->prune($now);
+
+        return $pruned;
     }
 }

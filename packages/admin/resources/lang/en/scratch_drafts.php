@@ -24,6 +24,8 @@ return [
     'restore_incompatible' => 'This recovery has blocks the current editor cannot show, so it was not restored. Your form and the recovery are unchanged. Switch this page back to blocks to restore it.',
     'restored' => 'Unsaved changes restored.',
     'discarded' => 'Unsaved changes discarded.',
+    'images_lost' => '{1} This image was not kept: :images. Add it again or delete it, then save.|[2,*] These images were not kept: :images. Add them again or delete them, then save.',
+    'image_without_description' => 'an image with no description',
     'autosaving' => 'Saving',
     'autosaved' => 'Saved',
     'others_unsaved' => ':name has unsaved changes from :time.',
