@@ -161,7 +161,7 @@ it('keeps up when a package installed after the upgrade gives Author or Editor i
 })->with('role storage for package defaults');
 
 it('names the permissions Administrator gained in the upgrade and sync output', function (): void {
-    $line = 'The Administrator role can now do what these packages let an Author or Editor do. Added: ' . SHIPPED_FOR_WRITERS . '.';
+    $line = 'The Administrator role can now do what Capell and your packages let an Author or Editor do. Added: ' . SHIPPED_FOR_WRITERS . '.';
     existingInstallWithPackage();
 
     artisanCommand('capell:admin-sync-permissions', ['--mode' => 'upgrade'])->expectsOutput($line)->assertExitCode(0);

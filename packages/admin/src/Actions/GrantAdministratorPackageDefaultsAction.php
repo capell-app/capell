@@ -16,11 +16,14 @@ use Spatie\Permission\Models\Role;
 
 /**
  * An Administrator can do everything an Author or Editor can, so the Administrator role
- * receives each permission a package ships for either of them.
+ * receives each permission a package ships for either of them, and each one an upgrade of
+ * Capell itself gives them.
  *
- * It copies only what the package declares, never what an owner added to those roles, and
+ * It copies only what those declare, never what an owner added to those roles, and
  * only while Author or Editor still holds it: a permission an owner took from both stays
  * away. Each grant is recorded, so one removed from Administrator is never handed back.
+ * Nothing tells a permission taken from Administrator before the first record from one an
+ * older release never gave, so each is given that once.
  *
  * @method static list<string> run(array<string, PermissionSetData> $declared, ?string $guardName = null)
  */
@@ -36,6 +39,21 @@ final class GrantAdministratorPackageDefaultsAction
     public function handle(array $declared, ?string $guardName = null): array
     {
         $guard = $guardName ?? Utils::getFilamentAuthGuard();
+        // Capell's own roles are kept on the default guard, which a panel may not use.
+        $ownGuard = $guardName ?? (string) config('auth.defaults.guard', 'web');
+
+        return array_values(array_unique([
+            ...$this->give(GrantCapellDefaultRolePermissionsAction::upgradeDefaultsForWriters(), $ownGuard),
+            ...$this->give($this->shippedForWriters($declared, $guard), $guard),
+        ]));
+    }
+
+    /**
+     * @param  list<string>  $permissions
+     * @return list<string> the permissions Administrator gained
+     */
+    private function give(array $permissions, string $guard): array
+    {
         $roleName = RolePreset::Administrator->roleName();
         $role = $this->role($roleName, $guard);
         $recordTable = TableName::resolve('admin_permission_default_role_grants');
@@ -49,7 +67,7 @@ final class GrantAdministratorPackageDefaultsAction
         $heldByWriters = $this->heldByWriters($guard);
         $gained = [];
 
-        foreach ($this->shippedForWriters($declared, $guard) as $permission) {
+        foreach ($permissions as $permission) {
             if (in_array($permission, $recorded, true)) {
                 continue;
             }
