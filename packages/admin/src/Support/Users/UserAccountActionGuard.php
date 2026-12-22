@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Users;
 use Capell\Admin\Enums\AdminLoginLinkRefusal;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Impersonation\ImpersonationCeiling;
+use Capell\Admin\Support\Impersonation\ImpersonationRules;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Gate;
 use Throwable;
@@ -31,12 +32,9 @@ final class UserAccountActionGuard
     public static function canHandOverLink(?Authenticatable $actor, mixed $user): bool
     {
         return $actor instanceof Authenticatable
-            && self::canManage($actor, $user)
             && $user instanceof Authenticatable
-            && method_exists($user, 'canBeImpersonated')
-            && $user->canBeImpersonated($actor)
-            && method_exists($actor, 'canImpersonate')
-            && $actor->canImpersonate();
+            && self::canManage($actor, $user)
+            && resolve(ImpersonationRules::class)->allow($actor, $user);
     }
 
     /** Why this person cannot be given a sign-in link, or null when they can. */

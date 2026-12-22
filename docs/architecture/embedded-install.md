@@ -67,7 +67,7 @@ Resource permission names such as `Update:Page` follow Filament Shield's naming,
 
 ### The boundary test
 
-`packages/core/tests/Arch/UserAccessBoundaryTest.php` fails on a call to any of 27 role or permission methods (the eight in the command below plus `checkPermissionTo`, `getRoleNames`, `getAllPermissions`, `getAssignedSiteIds`, `syncRoles` and others) anywhere under `packages/*/src`, except in `TraitUserAccess`, `HasSitePermissions` and `HasImpersonation`. Calls on `$role` and `$package` are ignored, because those receivers are Spatie's `Role` model and Capell's package data, not a user.
+`packages/core/tests/Arch/UserAccessBoundaryTest.php` fails on a call to any of 27 role or permission methods (the eight in the command below plus `checkPermissionTo`, `getRoleNames`, `getAllPermissions`, `getAssignedSiteIds`, `syncRoles` and others) anywhere under `packages/*/src`, except in `TraitUserAccess` and `HasSitePermissions`. Calls on `$role` and `$package` are ignored, because those receivers are Spatie's `Role` model and Capell's package data, not a user.
 
 The test catches method calls only. It does not catch direct queries against Spatie's tables or the `roles` relation on the User model, which some Capell code still uses (gap 7 below).
 
@@ -99,7 +99,7 @@ The command returned 41 lines in 26 files. "Not a user" means the receiver is pa
 | `core/src/Models/Concerns/HasSitePermissions.php:38` | `$this->assignRole($role)` | Inside the trait itself. Allowed by the boundary test |
 | `core/src/Models/Concerns/HasSitePermissions.php:46` | `$this->assignRole(Role::findOrCreate(...))` | Inside the trait itself. Allowed |
 | `core/src/Models/Concerns/HasSitePermissions.php:97` | `$this->getRolesForSite($site)` | Inside the trait itself. Allowed |
-| `admin/src/Models/Concerns/HasImpersonation.php:44` | `$this->isGlobalAdmin()` | Inside the trait itself. Allowed. Impersonation is not offered in embedded mode |
+| `admin/src/Models/Concerns/HasImpersonation.php` | `$this->isGlobalAdmin()` | `TraitUserAccess`, from `ImpersonationRules`. Impersonation is not offered in embedded mode, and the host's own is not changed |
 | `admin/src/Actions/Notifications/ResolveDefaultPackageOperationRecipientsAction.php:62` | `$user->isGlobalAdmin()` | `UserAccess::isGlobalAdministrator()` |
 | `admin/src/Actions/Notifications/ResolveDefaultPackageOperationRecipientsAction.php:65` | `$user->hasRole($role)` | Folded into the same call |
 | `admin/src/Support/Workspace/AdminWorkspaceRegistry.php:112` | `$actor->isGlobalAdmin()` | `UserAccess::isGlobalAdministrator()` |
@@ -138,7 +138,6 @@ The command returns 14 lines. Each is allowed:
 | File and line | Why it stays |
 | --- | --- |
 | `core/src/Models/Concerns/HasSitePermissions.php:38`, `:46`, `:97` | The trait's own methods |
-| `admin/src/Models/Concerns/HasImpersonation.php:44` | The trait's own method |
 | `core/src/Support/Permissions/TraitUserAccess.php:37`, `:46`, `:56`, `:129`, `:145` | The standalone implementation of `UserAccess` |
 | `core/src/Support/Install/PackageWorkflowPlanner.php:262`, `ThemePackageCandidates.php:207`, `Support/Packages/PackageRoleResolver.php:48` | Package data, not a user |
 | `admin/src/Actions/GrantCapellDefaultRolePermissionsAction.php:35`, `GrantDeclaredPermissionRolesAction.php:84` | Spatie `Role` model; standalone only |

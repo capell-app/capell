@@ -78,6 +78,25 @@ Every row on the Users list has a **More actions** menu, and the same menu sits 
 
 You cannot use these on your own account, and you need to be able to edit the person and sit at or above them: someone who can only edit users cannot reach a super admin this way. Someone who has signed in before is emailed whenever their password changes, whether they, an administrator or a reset link changed it, so a change they did not expect is noticed. Choosing a first password after an invitation sends no email.
 
+## Who can act as whom
+
+**Act as owner** needs the `impersonate_users` permission. You cannot act as a super admin, an extension author, someone who has that permission too, or someone who may do more than you or works on a site you do not.
+
+If your application has a rule of its own, Capell asks it as well, and both must allow it. Write it as `canImpersonate()` and `canBeImpersonated()` on the User model, a parent class or a trait:
+
+```php
+public function canBeImpersonated(?User $actor = null): bool
+{
+    return $this->department === $actor?->department;
+}
+```
+
+`canBeImpersonated()` is given the person who is signed in, and `canImpersonate()` the person they want to act as, when the method accepts one. If a method needs anything else, nobody can be impersonated until it is changed. Copying a sign-in link follows the same two rules.
+
+On a standalone install this holds for every impersonation button in the application, including one in another panel, when it opens an account of your User model. Accounts of another model, such as customers, follow only your own rule.
+
+The installer adds the `HasImpersonation` trait to a User model that has neither method. With the trait, the two methods are Capell's rule, so replacing one in the class replaces Capell's answer. To add a condition and keep Capell's, give the trait's method another name and call it from yours.
+
 ## Who can change whom
 
 You can change, delete or copy someone's account when you work on every site they work on, and their roles allow nothing that yours do not. An Administrator can change another Administrator, an Editor or an Author. If someone has a role that allows more than yours, **Edit** is greyed out on the Users list and its tooltip names the role. Ask a super admin to make the change.

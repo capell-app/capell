@@ -8,13 +8,10 @@ use Capell\Core\Data\Install\UserModelInstructionsData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Install\Patches\UserModelPatch;
 use Capell\Core\Support\Patching\PatchStatus;
-use Illuminate\Contracts\Auth\Authenticatable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use PhpToken;
 use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
 use Spatie\Permission\Traits\HasRoles;
 
 /**
@@ -28,11 +25,6 @@ final class ResolveUserModelInstructionsAction
 {
     use AsFake;
     use AsObject;
-
-    /** Whether someone may be impersonated, named here because the admin package may not be downloaded yet. */
-    private const array IMPERSONATION_METHODS = [
-        UserModelPatch::IMPERSONATION_TRAIT => ['canImpersonate', 'canBeImpersonated'],
-    ];
 
     private const string ADMIN_PACKAGE = 'capell-app/admin';
 
@@ -65,11 +57,13 @@ final class ResolveUserModelInstructionsAction
             return null;
         }
 
-        // The application's own rule for who opens the panel stays, so Shield's is not added over it.
-        $missing = array_values(array_filter(
-            UserModelPatch::ADMIN_TRAITS,
-            static fn (string $trait): bool => ! isset($traits[$trait]) && ($trait !== UserModelPatch::PANEL_ACCESS_TRAIT || ! $class->hasMethod('canAccessPanel')),
-        ));
+        // A rule of the application's own stays, wherever the class has it from, so no trait is added over it. The
+        // admin asks its own rule about impersonation itself, whether or not the model has the trait.
+        $missing = array_values(array_filter(UserModelPatch::ADMIN_TRAITS, static fn (string $trait): bool => ! isset($traits[$trait]) && match ($trait) {
+            UserModelPatch::PANEL_ACCESS_TRAIT => ! $class->hasMethod('canAccessPanel'),
+            UserModelPatch::IMPERSONATION_TRAIT => ! $class->hasMethod('canImpersonate') && ! $class->hasMethod('canBeImpersonated'),
+            default => true,
+        }));
 
         return new UserModelInstructionsData(
             message: (string) __('capell-core::install.user_model.message', ['model' => $model]),
@@ -155,10 +149,6 @@ final class ResolveUserModelInstructionsAction
             fn (string $trait): array => $this->traitLines($class, $trait),
             $logs ? $missing : [...$missing, UserModelPatch::LOGGING_TRAIT],
         ));
-        foreach ($this->combinedMethods($class, $missing) as $method => $trait) {
-            array_push($body, '', ...$this->combinedMethodLines($trait->getMethod($method)));
-        }
-
         if (! $logs) {
             array_push($body, '', ...array_map(
                 static fn (string $line): string => $line === '' ? '' : '    ' . $line,
@@ -170,33 +160,24 @@ final class ResolveUserModelInstructionsAction
     }
 
     /**
-     * Two traits with a method of the same name stop PHP from loading the class, unless one is chosen. Where both
-     * can apply, each is kept under a name of its own for the method that asks them both; otherwise Capell's is
-     * chosen, because the admin relies on it. A method written in the class itself needs no choice and stays.
+     * Two traits with a method of the same name stop PHP from loading the class, unless one is chosen. Capell's is,
+     * because the admin relies on it. A method written in the class itself needs no choice and stays.
      *
      * @param  ReflectionClass<object>  $class
      * @return list<string>
      */
     private function traitLines(ReflectionClass $class, string $trait): array
     {
-        $combined = $this->combinedMethods($class, [$trait]);
         $choices = [];
         $replaced = [];
-        foreach ($this->methodsOf($trait) as $method) {
-            $owner = $this->supplier($class, $method);
+        foreach (trait_exists($trait) ? new ReflectionClass($trait)->getMethods() : [] as $method) {
+            $owner = $this->supplier($class, $method->getName());
             if (! $owner instanceof ReflectionClass) {
                 continue;
             }
 
-            if (isset($combined[$method])) {
-                $choices[] = '        \\' . $trait . '::' . $method . ' as capell' . ucfirst($method) . ';';
-                $choices[] = '        \\' . $owner->getName() . '::' . $method . ' as own' . ucfirst($method) . ';';
-
-                continue;
-            }
-
-            $choices[] = '        \\' . $trait . '::' . $method . ' insteadof \\' . $owner->getName() . ';';
-            $replaced[] = $method;
+            $choices[] = '        \\' . $trait . '::' . $method->getName() . ' insteadof \\' . $owner->getName() . ';';
+            $replaced[] = $method->getName();
         }
 
         if ($choices === []) {
@@ -204,82 +185,9 @@ final class ResolveUserModelInstructionsAction
         }
 
         return [
-            ...($replaced === [] ? [] : ['    // ' . __('capell-core::install.user_model.replaces', ['methods' => implode(', ', $replaced)])]),
+            '    // ' . __('capell-core::install.user_model.replaces', ['methods' => implode(', ', $replaced)]),
             '    use \\' . $trait . ' {',
             ...$choices,
-            '    }',
-        ];
-    }
-
-    /** @return list<string> */
-    private function methodsOf(string $trait): array
-    {
-        return trait_exists($trait)
-            ? array_column(new ReflectionClass($trait)->getMethods(), 'name')
-            : (self::IMPERSONATION_METHODS[$trait] ?? []);
-    }
-
-    /**
-     * The application's own rules about impersonation that can be asked beside Capell's, with the trait each is in:
-     * they can be called with the signed-in person, or with nothing.
-     *
-     * @param  ReflectionClass<object>  $class
-     * @param  list<string>  $missing
-     * @return array<string, ReflectionClass<object>>
-     */
-    private function combinedMethods(ReflectionClass $class, array $missing): array
-    {
-        $combined = [];
-        foreach (array_intersect_key(self::IMPERSONATION_METHODS, array_flip($missing)) as $methods) {
-            foreach ($methods as $method) {
-                $owner = $this->supplier($class, $method);
-                if (! $owner instanceof ReflectionClass) {
-                    continue;
-                }
-
-                $own = $owner->getMethod($method);
-                if ($own->isStatic()) {
-                    continue;
-                }
-
-                if ($own->getNumberOfRequiredParameters() > ($this->takesActor($own) ? 1 : 0)) {
-                    continue;
-                }
-
-                $combined[$method] = $owner;
-            }
-        }
-
-        return $combined;
-    }
-
-    /** Whether the application's own `canBeImpersonated()` can be passed the person asking, who may be unknown. */
-    private function takesActor(ReflectionMethod $own): bool
-    {
-        $parameter = $own->getParameters()[0] ?? null;
-        $type = $parameter?->getType();
-
-        return $own->getName() === 'canBeImpersonated' && $parameter !== null && ! $parameter->isPassedByReference()
-            && ($type === null || ($type instanceof ReflectionNamedType && $type->allowsNull()
-                && ($type->getName() === 'mixed' || is_a(Authenticatable::class, $type->getName(), true) || is_a($type->getName(), Authenticatable::class, true))));
-    }
-
-    /**
-     * The method that allows only what both Capell and the application allow.
-     *
-     * @return list<string>
-     */
-    private function combinedMethodLines(ReflectionMethod $own): array
-    {
-        $method = $own->getName();
-        $asked = $method === 'canBeImpersonated';
-
-        return [
-            '    // ' . __('capell-core::install.user_model.both'),
-            '    public function ' . $method . '(' . ($asked ? '?\\' . Authenticatable::class . ' $actor = null' : '') . '): bool',
-            '    {',
-            '        return $this->capell' . ucfirst($method) . '(' . ($asked ? '$actor' : '') . ')'
-                . ' && $this->own' . ucfirst($method) . '(' . ($this->takesActor($own) ? '$actor' : '') . ');',
             '    }',
         ];
     }

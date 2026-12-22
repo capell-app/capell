@@ -2,17 +2,16 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Enums\CapellPermission;
 use Capell\Core\Actions\Install\ResolveUserModelInstructionsAction;
 use Capell\Core\Actions\Install\RunInstallPreflightChecksAction;
 use Capell\Core\Data\Install\UserModelInstructionsData;
 use Capell\Core\Data\InstallInputData;
+use Capell\Core\Support\Install\Patches\UserModelPatch;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Support\PrintedUserModel;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\File;
-use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Traits\HasRoles;
 
 beforeEach(function (): void {
@@ -23,18 +22,6 @@ beforeEach(function (): void {
 afterEach(function (): void {
     File::deleteDirectory($this->directory);
 });
-
-/** Declares a User model of its own namespace from the source and makes it the application's. */
-function useApplicationUserModel(string $directory, string $source): string
-{
-    $namespace = 'AcmeUsers' . bin2hex(random_bytes(6));
-    $path = $directory . '/' . $namespace . '.php';
-    File::put($path, str_replace('namespace App\\Models;', 'namespace ' . $namespace . ';', $source));
-    require $path;
-    config()->set('auth.providers.users.model', $namespace . '\\User');
-
-    return $namespace . '\\User';
-}
 
 function starterKitUserSource(string $implements = ' implements MustVerifyEmail'): string
 {
@@ -61,7 +48,7 @@ PHP;
 
 it('names the lines a User model with its own code needs, and is satisfied once they are pasted', function (string $implements, string $classLine): void {
     $source = starterKitUserSource($implements);
-    useApplicationUserModel($this->directory, $source);
+    PrintedUserModel::declare($this->directory, $source);
 
     $instructions = ResolveUserModelInstructionsAction::run(['capell-app/admin']);
 
@@ -70,15 +57,7 @@ it('names the lines a User model with its own code needs, and is satisfied once 
         ->and($instructions->lines)->toContain('    ' . $classLine)
         ->and($instructions->lines)->not->toContain(__('capell-core::install.user_model.download'));
 
-    // Follow the instructions to the letter: replace the class line, then paste the rest at the top of the body.
-    $start = (int) array_search(__('capell-core::install.user_model.body'), $instructions->lines, true);
-    $end = (int) array_search(__('capell-core::install.user_model.rerun'), $instructions->lines, true);
-    $body = implode("\n", array_slice($instructions->lines, $start + 1, $end - $start - 1));
-    $model = useApplicationUserModel($this->directory, str_replace(
-        'class User extends Authenticatable' . $implements . "\n{\n",
-        $classLine . "\n{\n" . $body . "\n",
-        $source,
-    ));
+    $model = PrintedUserModel::paste($this->directory, $source)->class;
 
     expect(is_a($model, FilamentUser::class, true))->toBeTrue()
         ->and(class_uses_recursive($model))->toHaveKey(HasRoles::class)
@@ -91,7 +70,7 @@ it('names the lines a User model with its own code needs, and is satisfied once 
 ]);
 
 it('asks for nothing when the admin is not installed, or joins a panel the application already runs', function (): void {
-    useApplicationUserModel($this->directory, starterKitUserSource());
+    PrintedUserModel::declare($this->directory, starterKitUserSource());
 
     expect(ResolveUserModelInstructionsAction::run(['capell-app/core']))->toBeNull();
 
@@ -100,7 +79,7 @@ it('asks for nothing when the admin is not installed, or joins a panel the appli
 });
 
 it('leaves activity logging the application already has alone', function (): void {
-    useApplicationUserModel($this->directory, str_replace('use Notifiable;', 'use Notifiable; public function getActivitylogOptions(): array { return []; }', starterKitUserSource()));
+    PrintedUserModel::declare($this->directory, str_replace('use Notifiable;', 'use Notifiable; public function getActivitylogOptions(): array { return []; }', starterKitUserSource()));
 
     expect(implode("\n", ResolveUserModelInstructionsAction::run(['capell-app/admin'])->lines))
         ->toContain('HasRoles')
@@ -108,7 +87,7 @@ it('leaves activity logging the application already has alone', function (): voi
 });
 
 it('fails the first install step, which the browser installer also runs, with the same lines', function (): void {
-    useApplicationUserModel($this->directory, starterKitUserSource());
+    PrintedUserModel::declare($this->directory, starterKitUserSource());
     $report = resolve(RunInstallPreflightChecksAction::class)->report(new InstallInputData(
         siteUrl: 'https://example.test',
         packages: ['capell-app/admin'],
@@ -149,111 +128,71 @@ it('does not load a User model the install is about to edit', function (): void 
 });
 
 it('gives lines that load beside a trait with methods of the same names', function (): void {
-    $trait = <<<'PHP'
+    $source = str_replace(['class User', 'use Notifiable;'], [<<<'PHP'
 trait OpensTheOffice
 {
     public function canAccessPanel(\Filament\Panel $panel): bool { return $this->email === 'boss@example.test'; }
-
-    public function canImpersonate(): bool { return true; }
 
     public function hasRole($roles, ?string $guard = null): bool { throw new \LogicException('The admin needs its own version.'); }
 }
 
 trait OpensTheWarehouse
 {
-    public function canImpersonate(): bool { return true; }
+    public function hasRole($roles, ?string $guard = null): bool { throw new \LogicException('The admin needs its own version.'); }
 }
 
-PHP;
-    $source = str_replace(['class User', 'use Notifiable;'], [$trait . 'class User', 'use Notifiable, OpensTheOffice, OpensTheWarehouse { OpensTheOffice::canImpersonate insteadof OpensTheWarehouse; }'], starterKitUserSource());
-    useApplicationUserModel($this->directory, $source);
-    $lines = ResolveUserModelInstructionsAction::run(['capell-app/admin'])->lines;
-
-    $classLine = 'class User extends Authenticatable implements MustVerifyEmail';
-    $start = (int) array_search(__('capell-core::install.user_model.body'), $lines, true);
-    $end = (int) array_search(__('capell-core::install.user_model.rerun'), $lines, true);
-    // The lines name the traits as the first model declared them, so the pasted copy keeps that namespace.
-    preg_match('/insteadof \\\\(AcmeUsers\w+)\\\\/', implode("\n", $lines), $matches);
-    $body = implode("\n", array_slice($lines, $start + 1, $end - $start - 1));
-    $pasted = str_replace($classLine . "\n{\n", $classLine . ", \\Filament\\Models\\Contracts\\FilamentUser\n{\n" . $body . "\n", $source);
-    $path = $this->directory . '/Pasted.php';
-    $namespace = 'AcmeUsers' . bin2hex(random_bytes(6));
-    File::put($path, str_replace(['namespace App\\Models;', $matches[1] ?? 'none'], ['namespace ' . $namespace . ';', $namespace], $pasted));
-    require $path;
-    $model = $namespace . '\\User';
-    config()->set('auth.providers.users.model', $model);
+class User
+PHP, 'use Notifiable, OpensTheOffice, OpensTheWarehouse { OpensTheOffice::hasRole insteadof OpensTheWarehouse; }'], starterKitUserSource());
+    $printed = PrintedUserModel::paste($this->directory, $source);
     /** @var User $user */
-    $user = new $model;
+    $user = new $printed->class;
     $user->setRelation('roles', $user->newCollection());
 
-    expect($matches)->not->toBe([])
-        ->and($user->canImpersonate())->toBeFalse()
+    expect(implode("\n", $printed->lines))->toContain(__('capell-core::install.user_model.replaces', ['methods' => 'hasRole']))
         ->and($user->hasRole('missing'))->toBeFalse()
         ->and($user->forceFill(['email' => 'boss@example.test'])->canAccessPanel(Panel::make()))->toBeTrue()
         ->and($user->forceFill(['email' => 'other@example.test'])->canAccessPanel(Panel::make()))->toBeFalse()
         ->and(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull();
 });
 
-/**
- * A model whose trait has the methods given, as it is once the printed lines are pasted into it.
- *
- * @return array{0: string, 1: string}
+/*
+ * What happens to the rule when someone impersonates is tested through the Users screen, in the admin package's
+ * ImpersonationRulesTest.
  */
-function pastedUserModel(string $directory, string $methods): array
-{
+it('leaves a rule about impersonation as the application wrote it, and offers its own only where there is none', function (string $before, string $extends, string $body, bool $offered): void {
     $source = str_replace(
-        ['class User', 'use Notifiable;'],
-        ["trait HouseRules\n{\n" . $methods . "\n}\n\nclass User", 'use Notifiable, HouseRules;'],
+        ['class User extends Authenticatable', 'use Notifiable;'],
+        [$before . "\n\nclass User extends " . $extends, "use Notifiable;\n" . $body],
         starterKitUserSource(),
     );
-    $first = str_replace('\\User', '', useApplicationUserModel($directory, $source));
-    $lines = ResolveUserModelInstructionsAction::run(['capell-app/admin'])->lines;
-    $start = (int) array_search(__('capell-core::install.user_model.body'), $lines, true);
-    $end = (int) array_search(__('capell-core::install.user_model.rerun'), $lines, true);
-    $body = str_replace($first . '\\', 'App\\Models\\', implode("\n", array_slice($lines, $start + 1, $end - $start - 1)));
-    $pasted = str_replace("implements MustVerifyEmail\n{\n", "implements MustVerifyEmail, \\Filament\\Models\\Contracts\\FilamentUser\n{\n" . $body . "\n", $source);
-    $namespace = 'AcmeUsers' . bin2hex(random_bytes(6));
-    $path = $directory . '/' . $namespace . '.php';
-    File::put($path, str_replace(['namespace App\\Models;', '\\App\\Models\\'], ['namespace ' . $namespace . ';', '\\' . $namespace . '\\'], $pasted));
-    require $path;
-    config()->set('auth.providers.users.model', $namespace . '\\User');
+    $printed = PrintedUserModel::paste($this->directory, $source);
 
-    return [implode("\n", $lines), $namespace . '\\User'];
-}
-
-it('keeps the rules of the application about who may be impersonated beside its own', function (bool $own, bool $capell): void {
-    [, $model] = pastedUserModel($this->directory, <<<'PHP'
-    public function canImpersonate(): bool { return $this->email !== 'trainee@example.test'; }
-
-    public function canBeImpersonated(?User $actor = null): bool { return $actor?->email !== 'trainee@example.test' && $this->email !== 'director@example.test'; }
-PHP);
-    Relation::morphMap(['acme-user' => $model]);
-    $permission = Permission::findOrCreate(CapellPermission::ImpersonateUsers->name(), 'web');
-    $person = static function (string $email, bool $allowed) use ($model, $permission) {
-        /** @var User $user */
-        $user = new $model;
-        $user->forceFill(['name' => 'Someone', 'email' => $email, 'password' => 'secret'])->save();
-
-        return $allowed ? $user->givePermissionTo($permission) : $user;
-    };
-    // Capell lets people with the permission act as others, and nobody act as them.
-    $actor = $person($own ? 'helper@example.test' : 'trainee@example.test', $capell);
-    $target = $person($own ? 'staff@example.test' : 'director@example.test', ! $capell);
-
-    expect($actor->canImpersonate())->toBe($own && $capell)
-        ->and($target->canBeImpersonated($actor))->toBe($own && $capell)
+    expect(array_key_exists(UserModelPatch::IMPERSONATION_TRAIT, class_uses_recursive($printed->class)))->toBe($offered)
+        ->and(implode("\n", $printed->lines))->not->toContain('anImpersonate')
+        ->and(implode("\n", $printed->lines))->not->toContain('anBeImpersonated')
         ->and(ResolveUserModelInstructionsAction::run(['capell-app/admin']))->toBeNull();
-})->with([
-    'both allow it' => [true, true],
-    'only the application allows it' => [true, false],
-    'only Capell allows it' => [false, true],
-]);
 
-it('says which rules stop applying when a method cannot be kept beside its own', function (): void {
-    [$lines, $model] = pastedUserModel($this->directory, <<<'PHP'
-    public function canBeImpersonated(string $reason): bool { return $reason === 'support'; }
-PHP);
+    if (! $offered) {
+        $method = new ReflectionClass($printed->class)->hasMethod('canImpersonate') ? 'canImpersonate' : 'canBeImpersonated';
+        $answer = static fn (string $email): mixed => new ReflectionMethod($printed->class, $method)->invoke(new $printed->class()->forceFill(['email' => $email]));
 
-    expect($lines)->toContain(__('capell-core::install.user_model.replaces', ['methods' => 'canBeImpersonated']))
-        ->and(method_exists($model, 'canBeImpersonated'))->toBeTrue();
+        expect($answer('helper@example.test'))->toBeTruthy()
+            ->and($answer('other@example.test'))->toBeFalsy();
+    }
+})->with(function (): iterable {
+    $rule = static fn (string $signature): string => $signature . ' { return $this->email === "helper@example.test"; }';
+    $asks = $rule('public function canImpersonate(): bool');
+    $asked = $rule('public function canBeImpersonated(?Authenticatable $actor = null)');
+
+    yield 'none' => ['', 'Authenticatable', '', true];
+    yield 'in the class' => ['', 'Authenticatable', $asks, false];
+    yield 'only about who may be impersonated' => ['', 'Authenticatable', $asked, false];
+    yield 'in a trait' => ['trait HouseRules { ' . $asks . ' }', 'Authenticatable', 'use HouseRules;', false];
+    yield 'in a trait of a trait' => ['trait HouseRules { ' . $asks . ' } trait OfficeRules { use HouseRules; }', 'Authenticatable', 'use OfficeRules;', false];
+    yield 'in a trait, with a second name' => ['trait HouseRules { ' . $asks . ' }', 'Authenticatable', 'use HouseRules { canImpersonate as mayHelp; }', false];
+    yield 'in a parent class' => ['class Member extends Authenticatable { ' . $asks . ' }', 'Member', '', false];
+    yield 'in a trait of a parent class' => ['trait HouseRules { ' . $asked . ' } class Member extends Authenticatable { use HouseRules; }', 'Member', '', false];
+    yield 'final in a parent class' => ['class Member extends Authenticatable { final ' . $asks . ' }', 'Member', '', false];
+    yield 'private in a parent class' => ['class Member extends Authenticatable { ' . $rule('private function canImpersonate(): bool') . ' }', 'Member', '', false];
+    yield 'of another type in a parent class' => ['class Member extends Authenticatable { public function canImpersonate(): int { return (int) ($this->email === "helper@example.test"); } }', 'Member', '', false];
 });

@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Auth\IssueAdminLoginLinkAction;
 use Capell\Admin\Actions\Users\EmailUserSignInLinkAction;
 use Capell\Admin\Actions\Users\RequireUserPasswordResetAction;
 use Capell\Admin\Actions\Users\ResendUserInvitationAction;
+use Capell\Admin\Filament\Actions\Users\ImpersonateAction;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Capell\Admin\Support\Users\RoleLabel;
@@ -24,7 +25,6 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Spatie\Permission\Models\Role;
-use STS\FilamentImpersonate\Actions\Impersonate;
 use Throwable;
 
 /**
@@ -44,7 +44,7 @@ final class UserAccountActions
     }
 
     /**
-     * @return array<int, Action|Impersonate>
+     * @return array<int, Action>
      */
     public static function actions(): array
     {
@@ -52,7 +52,7 @@ final class UserAccountActions
         $scopedRoleIds = null;
 
         return [
-            Impersonate::make()
+            ImpersonateAction::make()
                 ->label(__('capell-admin::button.act_as_owner')),
             self::emailSignInLink(),
             self::copySignInLink(),
