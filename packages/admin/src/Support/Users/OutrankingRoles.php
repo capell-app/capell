@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Users;
 
 use Capell\Admin\Support\Shield\RolePermissionCeiling;
+use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -40,16 +41,17 @@ final class OutrankingRoles
     /** @return list<string> */
     private static function readNames(User $actor, Model $person): array
     {
-        if (! method_exists($person, 'getRolesForSite')) {
+        if (! $person instanceof Authenticatable) {
             return [];
         }
 
+        $access = resolve(UserAccess::class);
         $ceiling = resolve(RolePermissionCeiling::class);
         $names = [];
 
         // Only the sites both work on: a role on any other site is not the signed-in person's to know about.
         foreach (SiteAccess::forActor($actor, acrossAssignedSites: true)->query(Site::class)->get() as $site) {
-            foreach ($person->getRolesForSite($site)->loadMissing('permissions') as $role) {
+            foreach ($access->rolesOnSite($person, $site)->loadMissing('permissions') as $role) {
                 if ($ceiling->exceeding($actor, $role->permissions->pluck('name'), $site->getKey()) !== []) {
                     $names[] = (string) $role->getAttribute('name');
                 }
