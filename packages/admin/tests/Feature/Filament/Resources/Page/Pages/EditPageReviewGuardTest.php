@@ -140,17 +140,20 @@ function livePageForReviewGuard(array $attributes = []): Page
     ]);
 }
 
-it('saves a live page straight away for an editor who cannot publish when nothing can stage their edits', function (): void {
+it('opens a live page for reading for an editor who cannot publish when nothing can stage their edits', function (): void {
     $page = livePageForReviewGuard();
     signInPageContributor($page);
+    $name = $page->name;
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
-        ->assertActionVisible('save')
-        ->fillForm(['name' => 'Saved straight away'])
-        ->callAction('save')
-        ->assertHasNoFormErrors();
+        ->assertActionHidden('save')
+        ->assertActionHidden('saveDraft')
+        ->assertFormFieldDisabled('name')
+        ->set('data.name', 'Not reviewed')
+        ->call('save')
+        ->assertNotified(__('capell-admin::message.page_changes_need_review'));
 
-    expect($page->refresh()->name)->toBe('Saved straight away');
+    expect($page->refresh()->name)->toBe($name);
 });
 
 it('refuses a direct save onto a page visitors see from an editor who cannot publish', function (array $attributes): void {
@@ -427,13 +430,19 @@ it('treats a staged copy as the review itself, not as the page visitors see', fu
         ->and(PageReviewGuard::requiresReview($editor, $page))->toBeTrue();
 });
 
-it('guards nothing when the installed handler cannot stage edits for review', function (): void {
+it('guards the page visitors see, but not one taken off the site, when the installed handler cannot stage edits for review', function (): void {
     app()->instance(PageReviewGuard::HANDLER, new class {});
     $page = livePageForReviewGuard();
+    $takenDown = livePageForReviewGuard(['visible_until' => now()->subDay()]);
     $editor = signInPageContributor($page);
 
     expect(PageReviewGuard::handler())->toBeNull()
-        ->and(PageReviewGuard::requiresReview($editor, $page))->toBeFalse();
+        ->and(PageReviewGuard::requiresReview($editor, $page))->toBeTrue()
+        ->and(PageReviewGuard::requiresReview($editor, $takenDown))->toBeFalse();
+
+    bindReviewStagingHandler();
+
+    expect(PageReviewGuard::requiresReview($editor, $takenDown))->toBeTrue();
 });
 
 /**
@@ -474,13 +483,13 @@ it('still lets that editor delete a page nobody has published', function (): voi
     expect($page->fresh()?->trashed())->toBeTrue();
 });
 
-it('lets an editor delete a live page from the list when nothing can stage their edits', function (): void {
+it('refuses deleting a live page from the list when nothing can stage their edits either', function (): void {
     $page = livePageForReviewGuard();
     signInPageContributor($page, listWriteAffixes());
 
     Livewire::test(ListPages::class)->callTableBulkAction('delete', [$page]);
 
-    expect($page->fresh()?->trashed())->toBeTrue();
+    expect($page->fresh()?->trashed())->toBeFalse();
 });
 
 it('refuses bulk restore and force delete of a page that was live from an editor whose changes need review', function (string $action): void {

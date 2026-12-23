@@ -1522,13 +1522,13 @@ it('records redirects for child and grandchild urls after reparenting a page thr
 });
 
 it('requires page url create permission before adding url redirects from page edits', function (): void {
-    foreach (['View:Page', 'Update:Page', 'Create:PageUrl'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page', 'Create:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
     }
 
     $language = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
-    $user = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $user = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $user->assignedSiteIds = collect([$page->site_id]);
 
     test()->actingAs($user);

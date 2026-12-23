@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Capell\Core\Support\Publishing;
 
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
+use Capell\Core\Support\Permissions\PermissionTeamContext;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -16,19 +19,25 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
- * Whether someone's changes to a page must go to review instead of onto the page.
+ * Whether someone's changes to a page must wait for a person who can publish it.
  *
- * They must when an installed package can stage page edits for review (it binds
- * {@see self::HANDLER} with a `stageForReview` method, as Publishing Studio does),
- * the record is the page itself rather than a staged copy, visitors see it or will
- * see it (anything but a page that has never been published), and the person may
- * not publish it. A new record is never held back while the handler stages new records
- * (see {@see self::stagesNewRecords()}). Without such a package there is no review to protect, so nothing
- * changes.
+ * They must when the record is the page itself rather than a staged copy, visitors see
+ * it or will see it, and the person may not publish it. An installed package that can
+ * stage page edits (it binds {@see self::HANDLER} with a `stageForReview` method, as
+ * Publishing Studio does) keeps those changes in a copy for review; without one nothing
+ * can hold them, so they are refused and the editor opens for reading. A new record is never
+ * held back while the handler stages new records (see {@see self::stagesNewRecords()}).
+ *
+ * A page that was taken off the site is held back only while its changes can be staged.
+ * Without a handler visitors see nothing of it, so it can be edited and sent for review
+ * like a page that has never been published; only putting it back needs the publish right.
  */
 final class PageReviewGuard
 {
     public const string HANDLER = 'capell.workspace.page-draft-handler';
+
+    /** The record whose dates an authorised publication transition is writing now, if any. */
+    private static ?Model $transitioning = null;
 
     /** The installed handler that can stage page edits for review, if any. */
     public static function handler(): ?object
@@ -49,7 +58,7 @@ final class PageReviewGuard
      */
     public static function requiresReview(?Authenticatable $actor, Model $record, bool $includingStagedCopies = false): bool
     {
-        if (! $record instanceof Publishable || self::handler() === null) {
+        if (! $record instanceof Publishable) {
             return false;
         }
 
@@ -63,11 +72,17 @@ final class PageReviewGuard
             return false;
         }
 
-        if (self::visibleState($record) === PublishVisibilityStateEnum::draft) {
+        $state = self::visibleState($record);
+
+        if ($state === PublishVisibilityStateEnum::draft) {
             return false;
         }
 
-        return ! $actor instanceof Authenticatable || ! PublishAbility::allows($actor, $record);
+        if ($state === PublishVisibilityStateEnum::expired && self::handler() === null) {
+            return false;
+        }
+
+        return ! $actor instanceof Authenticatable || ! self::mayPublish($actor, $record);
     }
 
     /**
@@ -87,11 +102,11 @@ final class PageReviewGuard
             return true;
         }
 
-        if (! $record instanceof Publishable || self::handler() === null || ! method_exists($record, 'descendants')) {
+        if (! $record instanceof Publishable || ! method_exists($record, 'descendants')) {
             return false;
         }
 
-        if ($actor instanceof Authenticatable && PublishAbility::allows($actor, $record)) {
+        if ($actor instanceof Authenticatable && self::mayPublish($actor, $record)) {
             return false;
         }
 
@@ -101,16 +116,20 @@ final class PageReviewGuard
             return false;
         }
 
+        $now = CarbonImmutable::now();
         // A draft is a far-future placeholder (see PublishSentinel); everything else is, or will be, visible.
-        $draftBoundary = CarbonImmutable::now()->addYears(PublishSentinel::DRAFT_BOUNDARY_YEARS);
+        $draftBoundary = $now->addYears(PublishSentinel::DRAFT_BOUNDARY_YEARS);
 
         return $descendants
             ->where(fn (Builder $query): Builder => $query->whereNull('visible_from')->orWhere('visible_from', '<=', $draftBoundary))
+            // The same rule as for the page itself: taken off the site counts only while changes can be staged.
+            ->when(self::handler() === null, fn (Builder $query): Builder => $query
+                ->where(fn (Builder $query): Builder => $query->whereNull('visible_until')->orWhere('visible_until', '>', $now)))
             ->exists();
     }
 
     /**
-     * Whether restoring an earlier version of the page would put it live again, or give it a slug or
+     * Whether restoring an earlier version of the page would change what visitors see now, put it live again, or give it a slug or
      * parent that would carry the live pages beneath it with it, for someone whose changes need review.
      * A version restore writes the snapshot with model events off, so it never meets the checks on
      * those events and has to ask here instead.
@@ -119,8 +138,12 @@ final class PageReviewGuard
      */
     public static function restoreNeedsReview(?Authenticatable $actor, Model $page, array $state): bool
     {
-        if (! $actor instanceof Authenticatable || ! $page instanceof Publishable || self::handler() === null) {
+        if (! $actor instanceof Authenticatable || ! $page instanceof Publishable) {
             return false;
+        }
+
+        if (self::requiresReview($actor, $page)) {
+            return true;
         }
 
         $attributes = (array) ($state['attributes'] ?? []);
@@ -201,6 +224,51 @@ final class PageReviewGuard
 
         if ($needsReview) {
             throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
+        }
+    }
+
+    /**
+     * Refuses new publish or unpublish dates that put the page live, take it down or move either, when the
+     * signed-in person may not publish it. The dates are judged before and after, so no form field or tool
+     * that writes them directly gets round the publish right. Dates a publication transition writes after its own check are
+     * left alone (see {@see self::duringTransition()}).
+     *
+     * @throws AuthorizationException
+     */
+    public static function refuseUnreviewedDates(Model $page): void
+    {
+        $actor = auth()->user();
+
+        if (! $actor instanceof Authenticatable || $page === self::$transitioning || ! $page->isDirty(['visible_from', 'visible_until'])) {
+            return;
+        }
+
+        $before = clone $page;
+        $before->setRawAttributes($page->getRawOriginal(), true);
+
+        if (self::requiresReview($actor, $before) || self::requiresReview($actor, $page)) {
+            throw new AuthorizationException((string) __('capell::message.page_change_needs_review'));
+        }
+    }
+
+    /**
+     * Writes a record's dates for a publication transition that has already been authorised, by Core's
+     * rule or by the application's own.
+     *
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public static function duringTransition(Model $record, callable $callback): mixed
+    {
+        $previous = self::$transitioning;
+        self::$transitioning = $record;
+
+        try {
+            return $callback();
+        } finally {
+            self::$transitioning = $previous;
         }
     }
 
@@ -339,6 +407,28 @@ final class PageReviewGuard
             $from instanceof DateTimeInterface ? $from : null,
             $until instanceof DateTimeInterface ? $until : null,
             trashed: false,
+        );
+    }
+
+    /**
+     * Roles belong to a site, so the record's own site decides, not the one this person happens to have selected:
+     * a right held on another site grants nothing here, and one held on this site is not lost by looking elsewhere.
+     */
+    private static function mayPublish(Authenticatable $actor, Model $record): bool
+    {
+        $siteId = $record->getAttributes()['site_id'] ?? null;
+
+        if (! is_numeric($siteId)
+            || (! config('permission.teams') && ! InstallMode::isEmbedded())
+            || (int) $siteId === (int) PermissionTeamContext::activeTeamId()
+            || SiteAccess::forActor($actor)->isGlobal()) {
+            return PublishAbility::allows($actor, $record);
+        }
+
+        return PermissionTeamContext::run(
+            (int) $siteId,
+            static fn (): bool => PublishAbility::allows($actor, $record),
+            $actor instanceof Model ? $actor : null,
         );
     }
 }

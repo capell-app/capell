@@ -65,7 +65,7 @@ final class RollbackService
         $uuid = $model->aggregateUuid();
         $targetState = $preview->targetState;
 
-        if ($model instanceof Page && PageReviewGuard::restoreNeedsReview(auth()->user(), $model, $targetState)) {
+        if (PageReviewGuard::restoreNeedsReview(auth()->user(), $model, $targetState)) {
             throw new RollbackBlocked([
                 RollbackIssueData::blocking('needs_review', (string) __('capell::message.page_change_needs_review'), 'attributes'),
             ]);

@@ -890,7 +890,7 @@ class MediaTable implements TableConfigurator
     {
         return Action::make('edit-owner-redirect')
             ->label(__('capell-admin::generic.edit_redirect'))
-            ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Redirect->permission('update')))
+            ->authorize(fn (Media $record): bool => $record->model instanceof PageUrl && Gate::allows('update', $record->model))
             ->schema(fn (Schema $schema, Media $record): Schema => RedirectResource::form($schema->record($record->model)))
             ->fillForm(fn (Media $record): array => $record->model instanceof PageUrl ? $record->model->attributesToArray() : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof PageUrl ? $record->model->url : '')

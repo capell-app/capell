@@ -11,13 +11,15 @@ use Capell\Admin\Data\Dashboard\DashboardApprovalsData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\EventSourcing\Aggregates\CapellAggregateRoot;
 use Capell\Core\EventSourcing\Events\PageSubmittedForReview;
 use Capell\Core\EventSourcing\Models\StoredEvent;
-use Capell\Core\Models\Page;
+use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Publishing\PublishAbility;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,7 +30,7 @@ use Override;
 use Spatie\Permission\Exceptions\PermissionDoesNotExist;
 
 /**
- * The pages sent for review with the page editor's own Send for review, for the people who may publish them.
+ * The pages, and other records from {@see ReviewableRecords}, sent for review with the page editor's own Send for review, for the people who may publish them.
  * A package with a review workflow of its own replaces this.
  */
 final readonly class PageReviewApprovalsDataProvider implements DashboardApprovalsDataProvider
@@ -75,7 +77,7 @@ final readonly class PageReviewApprovalsDataProvider implements DashboardApprova
     /** Asked without a page, so an empty queue still knows who it is for. */
     private function mayPublish(Authenticatable $actor): bool
     {
-        if (! Gate::forUser($actor)->allows('viewAny', Page::class)) {
+        if (! array_any(ReviewableRecords::models(), static fn (string $model): bool => Gate::forUser($actor)->allows('viewAny', $model))) {
             return false;
         }
 
@@ -94,17 +96,32 @@ final readonly class PageReviewApprovalsDataProvider implements DashboardApprova
     private function waitingOn(Authenticatable $actor, int $siteId, ?string $language): array
     {
         $access = SiteAccess::forActor($actor);
-        $pages = PagesWaitingForReview::query($access)
+        $items = [];
+
+        foreach (ReviewableRecords::models() as $model) {
+            $items = [...$items, ...$this->waitingOfKind($model, $actor, $access, $siteId, $language)];
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param  class-string<Model&Pageable<covariant Model>&Publishable>  $model
+     * @return list<DashboardApprovalItemData>
+     */
+    private function waitingOfKind(string $model, Authenticatable $actor, SiteAccess $access, int $siteId, ?string $language): array
+    {
+        $pages = PagesWaitingForReview::query($access, $model)
             ->where('site_id', $siteId)
             ->when($language !== null, fn (Builder $query): Builder => resolve(ConstrainDashboardPageLanguageAction::class)->handle($query, $access, (string) $language))
             ->with(['site', 'blueprint'])
             ->get()
-            ->filter(static fn (Page $page): bool => $page->blueprint !== null && PublishAbility::allows($actor, $page));
+            ->filter(static fn (Model $page): bool => $page->getAttribute('blueprint') !== null && PublishAbility::allows($actor, $page));
         $submissions = $this->submissions(array_values($pages->pluck('uuid')->map(strval(...))->all()));
         $items = [];
 
         foreach ($pages as $page) {
-            [$submitter, $submittedAt] = $submissions[(string) $page->uuid] ?? [null, null];
+            [$submitter, $submittedAt] = $submissions[(string) $page->getAttribute('uuid')] ?? [null, null];
             $items[] = new DashboardApprovalItemData(
                 pageId: (int) $page->getKey(),
                 siteId: $siteId,

@@ -7,6 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Authors' changes wait for an editor.** Somebody who can write pages but not publish them, such as an Author, can no longer change a page that is on the site or due to go live: not by saving, moving back to draft, unpublishing, scheduling, moving, renaming, restoring or deleting. When a package holds changes for review, theirs wait there. Otherwise the page opens for reading and names people who can change it. To let a role change live pages, open **Roles**, edit it and tick **Publish** for pages.
+- Adding, changing and importing redirects needs the permission to delete them, which of the roles Capell creates only Administrators have. A role of your own that manages redirects without it needs **Delete** ticked for page URLs. Editors can still redirect a page's old address when they change it.
+- A redirect's source address with a space in it is refused, because no visitor's browser asks for it that way. Type `%20` where the space goes.
 - A form with one language lines its translated fields up with the rest of the page. They stood in from everything below them, because the space inside the box round the language tabs stayed when there were no tabs.
 - The page editor's notices, such as "Sam is editing this page" or "You are offline", look like the admin's other notices: an icon, one coloured button for the main step and a clear gap to the form. If the browser still has an older script than the page, one sentence asks for a reload; the notice used to show empty buttons and an empty text box.
 - The layout select shows the chosen layout's name alone. The line under it says how many pages use the layout, leaving out pages in the bin, and **Edit layout** above it opens the chosen layout in a new tab, for people who may edit it. The same goes for new pages, articles and events.

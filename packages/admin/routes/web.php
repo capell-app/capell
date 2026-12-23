@@ -29,6 +29,11 @@ AdminRouteProvenance::entrypoint(static function (): void {
         ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class, SetSitePermissionScope::class, 'signed'])
         ->name('capell.admin.preview-page');
 
+    // The same preview for a record that is edited and published like a page, such as an article.
+    Route::get('preview/record/{type}/{record}', [PagePreviewController::class, 'record'])
+        ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class, SetSitePermissionScope::class, 'signed'])
+        ->name('capell.admin.preview-record');
+
     // An export link only proves it was issued: the person who ran the export signs in to download it.
     Route::get('exports/download', ExportDownloadController::class)
         ->middleware(['web', Authenticate::class, EnforceLockdownAdminAccess::class, 'signed'])
