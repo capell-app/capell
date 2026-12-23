@@ -33,13 +33,14 @@ final class RepairMediaHealthAction
 
         /** @var Collection<int, Media> $media */
         $media = SiteAccess::current()->scopeMedia(
-            SiteAccess::current()->query(Media::class)->with(['model', 'translations.language']),
+            SiteAccess::current()->query(Media::class)->with('translations.language'),
         )
             ->whereKey($selectedIds)
             ->get()
             ->keyBy(fn (Media $record): int => (int) $record->getKey());
 
-        $linkedInText = $repair === MediaHealthRepairEnum::DeleteUnused ? MediaLinkedInText::keysAmong($media) : [];
+        $unknownOwners = $this->loadOwners($media);
+        $kept = $repair === MediaHealthRepairEnum::DeleteUnused ? [...$unknownOwners, ...MediaLinkedInText::keysAmong($media->except($unknownOwners))] : [];
         $repaired = 0;
         $skipped = [];
 
@@ -62,7 +63,7 @@ final class RepairMediaHealthAction
 
             $result = match ($repair) {
                 MediaHealthRepairEnum::MarkDecorative => $this->markDecorative($record),
-                MediaHealthRepairEnum::DeleteUnused => $this->deleteUnused($record, $linkedInText),
+                MediaHealthRepairEnum::DeleteUnused => $this->deleteUnused($record, $kept),
             };
 
             if ($result === null) {
@@ -78,6 +79,24 @@ final class RepairMediaHealthAction
             repaired: $repaired,
             skipped: $skipped,
         );
+    }
+
+    /**
+     * The record a file belongs to may come from a package that is no longer installed. Such a file is left alone, and
+     * the others still go ahead.
+     *
+     * @param  Collection<int, Media>  $media
+     * @return list<int> the keys of the files whose record cannot be loaded
+     */
+    private function loadOwners(Collection $media): array
+    {
+        $unknown = $media->filter(
+            static fn (Media $file): bool => $file->model_type !== null && ! MediaUse::canReadOwners($file->model_type),
+        );
+        $media->diff($unknown)->load('model');
+        $unknown->each(static fn (Media $file): Media => $file->setRelation('model', null));
+
+        return array_values(array_map(static fn (Media $file): int => (int) $file->getKey(), $unknown->all()));
     }
 
     private function markDecorative(Media $media): ?string
@@ -116,11 +135,11 @@ final class RepairMediaHealthAction
     /**
      * Checked again for each file, on every site and not only the ones this person can open.
      *
-     * @param  list<int>  $linkedInText
+     * @param  list<int>  $kept  files linked from text, and files whose use cannot be worked out
      */
-    private function deleteUnused(Media $media, array $linkedInText): ?string
+    private function deleteUnused(Media $media, array $kept): ?string
     {
-        if (in_array($media->getKey(), $linkedInText, true) || MediaUse::isUsed($media)) {
+        if (in_array($media->getKey(), $kept, true) || MediaUse::isUsed($media)) {
             return 'in_use';
         }
 

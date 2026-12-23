@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Core\Actions\Media;
 
 use Capell\Core\Models\Media;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Media\MediaRestoredWithOwner;
 use Capell\Core\Support\Media\MediaUse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -28,8 +30,11 @@ final class RestoreMediaWithOwnerAction
         $owner = $deletedOwners->getModel();
         $media = new Media;
 
-        Media::onlyTrashed()
+        $files = Media::onlyTrashed()
             ->whereIn($media->qualifyColumn('model_type'), MediaUse::morphTypes($owner))
+            // A site's library is not part of the site: a file removed from it stays removed.
+            ->when($owner instanceof Site, fn (Builder $query): Builder => $query
+                ->whereNotIn($media->qualifyColumn('collection_name'), MediaUse::LIBRARY_COLLECTIONS))
             ->whereExists((clone $deletedOwners)
                 ->selectRaw('1')
                 ->whereNotNull($owner->qualifyColumn('deleted_at'))
@@ -37,6 +42,9 @@ final class RestoreMediaWithOwnerAction
                 ->whereColumn($owner->qualifyColumn('deleted_at'), '<=', $media->qualifyColumn('deleted_at'))
                 ->toBase())
             ->get()
-            ->each(static fn (Media $file): bool => (bool) $file->restore());
+            ->filter(static fn (Media $file): bool => (bool) $file->restore());
+
+        // Counted once it is certain: a restore that is undone brings nothing back.
+        $media->getConnection()->afterCommit(static fn () => resolve(MediaRestoredWithOwner::class)->add($files->count()));
     }
 }

@@ -7,7 +7,12 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PropertyDefinition;
+use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 it('force-deletes media soft-deleted past the retention window', function (): void {
     $page = Page::factory()->create();
@@ -83,4 +88,39 @@ it('brings back the photos of a page or layout that comes back, but not one remo
 
     expect(Media::query()->whereKey($photos->pluck('id'))->count())->toBe(3)
         ->and(Media::withTrashed()->whereKey($removed->id)->exists())->toBeFalse();
+});
+
+it('keeps a file linked from a theme, and a file whose record belongs to a package that is gone', function (): void {
+    $site = Page::factory()->create()->site;
+    $attributes = ['deleted_at' => now()->subDays(40), 'collection_name' => 'uploads', 'file_name' => 'harbour.jpg'];
+    [$linked, $ofUnknownRecord, $unused] = Media::factory()->model($site)->count(3)->create($attributes)->all();
+    Theme::factory()->create(['meta_extra' => ['links' => [['url' => $linked->getUrl()]]]]);
+    Media::withTrashed()->whereKey($ofUnknownRecord->id)->toBase()->update(['model_type' => 'removed_package_record']);
+
+    artisanCommand('capell:purge-soft-deleted-media')->assertExitCode(0);
+
+    expect(Media::withTrashed()->whereKey([$linked->id, $ofUnknownRecord->id, $unused->id])->pluck('id')->all())
+        ->toBe([$linked->id, $ofUnknownRecord->id]);
+});
+
+it('keeps a file whose record is in a table that does not exist', function (): void {
+    $morphMap = Relation::morphMap();
+    $record = new class extends Model
+    {
+        use HasFactory;
+        use SoftDeletes;
+
+        protected $table = 'table_of_a_removed_package';
+    };
+    Relation::morphMap(['removed_package_record' => $record::class]);
+    $media = Media::factory()->model(Page::factory()->create())->create(['deleted_at' => now()->subDays(40)]);
+    Media::withTrashed()->whereKey($media->id)->toBase()->update(['model_type' => 'removed_package_record']);
+
+    try {
+        artisanCommand('capell:purge-soft-deleted-media')->assertExitCode(0);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+    }
+
+    expect(Media::withTrashed()->whereKey($media->id)->exists())->toBeTrue();
 });

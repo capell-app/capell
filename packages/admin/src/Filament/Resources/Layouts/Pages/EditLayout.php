@@ -21,6 +21,7 @@ use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Layouts\LayoutCardData;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Core\Actions\ContentGraph\ReconcileContentImpactAction;
 use Capell\Core\Data\EditorImpact\EditorImpactPreviewData;
 use Capell\Core\Facades\CapellCore;
@@ -129,7 +130,8 @@ class EditLayout extends EditRecord implements ValidatesDelete
     protected function getBaseHeaderActions(): array
     {
         return [
-            RestoreAction::make(),
+            RestoreAction::make()
+                ->successNotification(RestoredPhotosMessage::addTo(...)),
             DeleteAction::make()
                 ->before(function (self $livewire, DeleteAction $action, Layout $record): void {
                     if (! $livewire->validateDelete($record)) {

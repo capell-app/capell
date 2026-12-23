@@ -4,21 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Media;
 
-use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
-use Capell\Core\Models\Page;
-use Capell\Core\Models\PagePropertyValue;
-use Capell\Core\Models\Site;
-use Capell\Core\Models\TermPropertyValue;
-use Capell\Core\Models\Theme;
-use Capell\Core\Models\Translation;
-use Capell\Core\Support\Database\RuntimeSchemaState;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\Relation;
 use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
+use Throwable;
 
 /**
- * Finds the files whose own public address somebody pasted into stored text: a page's words, a layout, a section.
+ * Finds the files whose own public address somebody pasted into stored text: a page's words, a menu, a setting.
  *
  * The text is read once however many files are asked about, bin included, so the cost follows the amount of text.
  *
@@ -26,12 +17,17 @@ use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
  */
 final class MediaLinkedInText
 {
-    /** Columns that hold words or blocks written by an editor, on whichever content table has them. */
-    private const array TEXT_COLUMNS = ['content', 'meta', 'containers', 'elements', 'custom_css', 'value_text', 'target_url'];
+    /** A slash, or a slash an address holds in encoded form, however many times it was encoded. */
+    private const string SLASH = '~\\\\+/|%(?:25)*2F~i';
 
-    private const int ROWS_AT_A_TIME = 500;
+    private const string UNICODE_ESCAPES = '~\\\\+(u[0-9a-f]{4})~i';
+
+    /** An address ends at a space, a quote or a tag. Brackets may be part of the file's name. */
+    private const string ADDRESS = '~[^\x00-\x20"\'<>()\\\\]*/[^\x00-\x20"\'<>\\\\?#/]+~';
 
     /**
+     * When some text cannot be read, any of the files may be linked from it, so all of them are returned.
+     *
      * @param  iterable<Media>  $media
      * @return list<int> the keys of the files that stored text links to
      */
@@ -39,26 +35,31 @@ final class MediaLinkedInText
     {
         /** @var array<string, array<int, string>> $names file names without extension, by folder then media key */
         $names = [];
+        $keys = [];
 
         foreach ($media as $file) {
             $paths = PathGeneratorFactory::create($file);
-            $name = pathinfo($file->file_name, PATHINFO_FILENAME);
+            $keys[] = (int) $file->getKey();
 
             foreach ([$paths->getPath($file), $paths->getPathForConversions($file), $paths->getPathForResponsiveImages($file)] as $folder) {
-                $names[trim($folder, '/')][(int) $file->getKey()] = $name;
+                $names[trim($folder, '/')][(int) $file->getKey()] = self::withoutExtension($file->file_name);
             }
+        }
+
+        if ($names === []) {
+            return [];
         }
 
         $found = [];
 
-        if ($names === []) {
-            return $found;
-        }
-
-        foreach (self::textTables() as $model) {
-            foreach (self::storedText($model) as $text) {
+        try {
+            foreach (StoredText::each() as $text) {
                 $found += self::keysIn($text, $names);
             }
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            return $keys;
         }
 
         return array_keys($found);
@@ -72,28 +73,30 @@ final class MediaLinkedInText
     {
         $found = [];
 
-        // Blocks are stored as JSON, which writes a slash as \/.
-        if (preg_match_all('~[^\s"\'<>()\\\\]*/[^\s"\'<>()\\\\?#]+~', str_replace('\\/', '/', $text), $addresses) < 1) {
+        if (preg_match_all(self::ADDRESS, self::plain($text), $addresses) < 1) {
             return $found;
         }
 
-        foreach ($addresses[0] as $address) {
-            $segments = explode('/', rawurldecode($address));
-            $linkedName = pathinfo(array_pop($segments), PATHINFO_FILENAME);
+        foreach (array_unique($addresses[0]) as $address) {
+            // An address inside another address is encoded twice.
+            foreach (array_unique([$address, rawurldecode($address), rawurldecode(rawurldecode($address))]) as $form) {
+                $segments = explode('/', $form);
+                $linkedName = self::withoutExtension(array_pop($segments));
 
-            if ($linkedName === '') {
-                continue;
-            }
+                if ($linkedName === '') {
+                    continue;
+                }
 
-            $folder = '';
+                $folder = '';
 
-            foreach (['', ...array_reverse($segments)] as $segment) {
-                $folder = trim($segment . '/' . $folder, '/');
+                foreach (['', ...array_reverse($segments)] as $segment) {
+                    $folder = trim($segment . '/' . $folder, '/');
 
-                foreach ($names[$folder] ?? [] as $key => $name) {
-                    // A smaller copy adds to the file's name, and a bracket in a name ends the address early.
-                    if (str_starts_with($linkedName, $name) || str_starts_with($name, $linkedName)) {
-                        $found[$key] = true;
+                    foreach ($names[$folder] ?? [] as $key => $name) {
+                        // A smaller copy adds to the file's name, and a space in a name ends the address early.
+                        if (str_starts_with($linkedName, $name) || str_starts_with($name, $linkedName)) {
+                            $found[$key] = true;
+                        }
                     }
                 }
             }
@@ -102,58 +105,27 @@ final class MediaLinkedInText
         return $found;
     }
 
-    /** @return iterable<string> */
-    private static function storedText(Model $model): iterable
+    /** The text as a reader sees it: JSON writes / as \/ and é as \u00e9, and HTML writes & as &amp;. */
+    private static function plain(string $text): string
     {
-        $schema = resolve(RuntimeSchemaState::class);
-        $columns = array_values(array_filter(
-            self::TEXT_COLUMNS,
-            static fn (string $column): bool => $schema->hasColumnOrFail($model->getTable(), $column),
-        ));
+        $text = (string) preg_replace(self::SLASH, '/', $text);
 
-        if ($columns === []) {
-            return;
+        if (str_contains($text, '\\u') || str_contains($text, '\\U')) {
+            $text = (string) preg_replace_callback(
+                '~(?:\\\\+u[0-9a-f]{4})+~i',
+                static fn (array $escapes): string => (string) (json_decode('"' . preg_replace(self::UNICODE_ESCAPES, '\\\\$1', $escapes[0]) . '"') ?? $escapes[0]),
+                $text,
+            );
         }
 
-        $rows = $model->newQueryWithoutScopes()->toBase()
-            ->select([$model->getKeyName(), ...$columns])
-            ->lazyById(self::ROWS_AT_A_TIME, $model->getKeyName());
-
-        foreach ($rows as $row) {
-            foreach ($columns as $column) {
-                if (is_string($row->{$column}) && $row->{$column} !== '') {
-                    yield $row->{$column};
-                }
-            }
-        }
+        return str_contains($text, '&') ? html_entity_decode($text, ENT_QUOTES | ENT_HTML5) : $text;
     }
 
-    /**
-     * Core's own content, and every kind of content a package has made known, such as sections and articles.
-     *
-     * @return list<Model>
-     */
-    private static function textTables(): array
+    /** Not pathinfo(), which drops accented letters at the start of a name on some servers. */
+    private static function withoutExtension(string $fileName): string
     {
-        $schema = resolve(RuntimeSchemaState::class);
-        $tables = [];
-        $classes = [
-            Translation::class, Page::class, Layout::class, Site::class, Theme::class,
-            PagePropertyValue::class, TermPropertyValue::class, ...array_values(Relation::morphMap()),
-        ];
+        $dot = strrpos($fileName, '.');
 
-        foreach ($classes as $class) {
-            if (! is_a($class, Model::class, true)) {
-                continue;
-            }
-
-            $model = new $class;
-
-            if (! isset($tables[$model->getTable()]) && $schema->hasTableOrFail($model->getTable())) {
-                $tables[$model->getTable()] = $model;
-            }
-        }
-
-        return array_values($tables);
+        return $dot === false || $dot === 0 ? $fileName : substr($fileName, 0, $dot);
     }
 }

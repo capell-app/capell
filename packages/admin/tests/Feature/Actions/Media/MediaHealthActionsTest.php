@@ -15,10 +15,15 @@ use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\TermPropertyValue;
+use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -180,7 +185,39 @@ it('never trashes a file that something still uses', function (Closure $use): vo
     }],
     'its address in a page' => [fn (Media $media, Page $page): int => $page->translations()->update(['content' => '<p><img src="' . $media->getUrl() . '" alt=""></p>'])],
     'a smaller copy of it in a page' => [fn (Media $media, Page $page): int => $page->translations()->update(['content' => sprintf('<img src="/storage/%d/conversions/harbour-thumb.webp?v=2">', $media->id)])],
+    'its address in a setting of a theme' => [fn (Media $media): Theme => Theme::factory()->createOne(['meta_extra' => ['footer' => ['links' => [['url' => $media->getUrl()]]]]])],
     'its address in the blocks of a layout' => [fn (Media $media): Layout => Layout::factory()->createOne(['containers' => ['main' => ['widgets' => [['image' => $media->getUrl()]]]]])],
+]);
+
+it('leaves alone a file whose record cannot be loaded, and still moves the others', function (Closure $lose): void {
+    $site = Site::factory()->createOne();
+    [$unknown, $spare] = Media::factory()->model($site)->count(2)->create(['collection_name' => 'uploads'])->all();
+    $morphMap = Relation::morphMap();
+    $lose();
+    Media::query()->whereKey($unknown->id)->toBase()->update(['model_type' => 'removed_package_record']);
+
+    try {
+        $result = RepairMediaHealthAction::run(new Collection([$unknown, $spare]), test()->authenticatedUser(), MediaHealthRepairEnum::DeleteUnused);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+    }
+
+    expect($result->repaired)->toBe(1)
+        ->and($result->skipped)->toHaveCount(1)
+        ->and(Media::query()->whereKey($unknown->id)->exists())->toBeTrue()
+        ->and($spare->refresh()->trashed())->toBeTrue();
+})->with([
+    'its package is no longer installed' => [fn (): null => null],
+    'its table does not exist' => [function (): void {
+        $record = new class extends Model
+        {
+            /** @use HasFactory<Factory<Model>> */
+            use HasFactory;
+
+            protected $table = 'table_of_a_removed_package';
+        };
+        Relation::morphMap(['removed_package_record' => $record::class]);
+    }],
 ]);
 
 it('is not fooled by another file with a similar address', function (): void {

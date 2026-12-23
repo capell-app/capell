@@ -20,24 +20,30 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\QueryException;
 
 /**
  * The one rule for whether a media file is in use, on any site and whoever asks.
  *
  * A file is in use when content is attached to it, when a page or term property holds it, or when the record it was
  * added to still exists, in the bin or not. A file a site only keeps in its library is not in use by that. When the
- * kind of record is not known here, the file counts as in use, so it is kept.
+ * kind of record is not known here, or cannot be read, the file counts as in use, so it is kept.
  *
  * @internal
  */
 final class MediaUse
 {
     /** The collections in which a site keeps library files, rather than its own logo or image. */
-    private const array LIBRARY_COLLECTIONS = ['uploads', MediaCollectionEnum::Video->value];
+    public const array LIBRARY_COLLECTIONS = ['uploads', MediaCollectionEnum::Video->value];
 
     public static function isUsed(Media $media): bool
     {
-        return self::whereUsed($media->newQueryWithoutScopes()->useWritePdo()->whereKey($media->getKey()))->exists();
+        try {
+            return self::whereUsed($media->newQueryWithoutScopes()->useWritePdo()->whereKey($media->getKey()))->exists();
+        } catch (QueryException) {
+            // Something that may use it cannot be read, such as the table of a removed package.
+            return true;
+        }
     }
 
     /**
@@ -52,11 +58,17 @@ final class MediaUse
                 $used->orWhereExists($reference);
             }
         });
-        if ($pointsAtFile->exists()) {
+
+        try {
+            if ($pointsAtFile->exists()) {
+                return true;
+            }
+
+            return self::ownerWaitsInBin($media);
+        } catch (QueryException) {
+            // Something that may need it cannot be read, such as the table of a removed package.
             return true;
         }
-
-        return self::ownerWaitsInBin($media);
     }
 
     /**
@@ -161,6 +173,29 @@ final class MediaUse
         return $query;
     }
 
+    /**
+     * Whether the records files of this kind belong to can be read: their package is there, and so is their table.
+     * Asked first, because a failed query would end a transaction it runs in on PostgreSQL.
+     */
+    public static function canReadOwners(string $type): bool
+    {
+        return once(static function () use ($type): bool {
+            $class = Relation::getMorphedModel($type) ?? $type;
+
+            if (! is_a($class, Model::class, true)) {
+                return false;
+            }
+
+            $owner = new $class;
+
+            try {
+                return $owner->getConnection()->getSchemaBuilder()->hasTable($owner->getTable());
+            } catch (QueryException) {
+                return false;
+            }
+        });
+    }
+
     /** @return list<string> */
     public static function morphTypes(Model $model): array
     {
@@ -210,13 +245,13 @@ final class MediaUse
             return false;
         }
 
-        $class = Relation::getMorphedModel($type) ?? $type;
-
         // The package that owned the file may be switched off for now, so there is nothing to ask.
-        if (! is_a($class, Model::class, true)) {
+        if (! self::canReadOwners($type)) {
             return true;
         }
 
+        $class = Relation::getMorphedModel($type) ?? $type;
+        /** @var Model $owner */
         $owner = new $class;
 
         if (($owner instanceof Site && in_array($media->collection_name, self::LIBRARY_COLLECTIONS, true))

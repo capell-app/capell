@@ -640,7 +640,9 @@ Without `--apply` it only lists what it would change. With `--apply` it writes o
 
 ### `capell:purge-soft-deleted-media`
 
-Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space. A file stays while something still needs it: content or a property points at it, its address is pasted into stored text, or the page or layout it belongs to was already in the bin when the file was moved to the trash.
+Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space. A file stays while something still needs it: content or a property points at it, its address is in stored text, or the page or layout it belongs to was already in the bin when the file was moved to the trash.
+
+The command reads every text and JSON column of every content table that Capell or a package registers, or that a package lists under `database.requiredTables` in its `capell.json`. Your package's content is covered once it does either. Tokens, logs, event stores and visitor counts are left out. If some text cannot be read, the error is reported and no file is deleted that night.
 
 ```bash
 php artisan capell:purge-soft-deleted-media --pretend

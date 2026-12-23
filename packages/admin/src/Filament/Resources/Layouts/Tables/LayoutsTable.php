@@ -21,6 +21,7 @@ use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
@@ -72,6 +73,8 @@ class LayoutsTable implements TableConfigurator
             ->recordActions(static::getTableActions())
             ->toolbarActions([
                 RestoreBulkAction::make()
+                    ->successNotification(RestoredPhotosMessage::addTo(...))
+                    ->failureNotification(RestoredPhotosMessage::addTo(...))
                     ->authorizeIndividualRecords('restore'),
                 ForceDeleteBulkAction::make(),
                 DeleteBulkAction::make()
