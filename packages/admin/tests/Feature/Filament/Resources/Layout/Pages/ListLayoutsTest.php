@@ -286,3 +286,15 @@ it('asks for the name of a new layout first, in a box named after its button', f
 
     expect(Layout::query()->where('key', 'landing-page')->sole()->status)->toBeTruthy();
 });
+
+it('gives each field of a new layout the whole width of a phone', function (): void {
+    $page = Livewire::test(ListLayouts::class)->mountAction('create')->instance();
+    assert($page instanceof ListLayouts);
+
+    $nameAndKey = $page->getSchema('mountedActionSchema0')?->getFlatFields()['name']->getContainer()->getParentComponent();
+
+    expect($nameAndKey?->getColumnSpan('default'))->toBe(1)
+        ->and($nameAndKey?->getColumnSpan('lg'))->toBe(2)
+        ->and($nameAndKey?->getColumns('default'))->not->toBe(2)
+        ->and($nameAndKey?->getColumns('lg'))->toBe(2);
+});
