@@ -78,6 +78,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
+use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
@@ -2544,7 +2545,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /** The address to open the page at, only while visitors can open it too: before that it is a missing page. */
     private function liveUrl(): ?string
     {
-        if (! $this->hasVisibilityState(PublishVisibilityStateEnum::published)) {
+        if (! VisitorAccess::canOpen($this->record, $this->record->pageUrl)) {
             return null;
         }
 

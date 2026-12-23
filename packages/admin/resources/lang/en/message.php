@@ -318,6 +318,7 @@ return [
     'page_restore_excluded_descendants' => 'These descendants were not restored: :pages. They were deleted separately, or their deletion could not be linked to this page. Restore them separately from Recently Deleted.',
     'page_restore_historical_notice' => 'For pages deleted some time ago, restoring brings back only that page and its deleted parent pages. Sub-pages that cannot be matched to it stay deleted, so restore them one at a time. The restore message names those you can access.',
     'recently_deleted_restored' => 'Item restored.',
+    'photos_restored_too' => '{1} 1 photo came back from the trash too.|[2,*] :count photos came back from the trash too.',
     'recently_deleted_force_deleted' => 'Item permanently deleted.',
     'page_created' => '“:title” created',
     'quick_create_page_failed' => 'The page was not created',

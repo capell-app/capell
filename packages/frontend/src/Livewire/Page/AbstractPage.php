@@ -21,6 +21,7 @@ use Capell\Frontend\Data\FrontendWork;
 use Capell\Frontend\Facades\Frontend;
 use Capell\Frontend\Support\Kernel\FrontendKernelSteps;
 use Capell\Frontend\Support\Kernel\Steps\NotifySubscribersStep;
+use Capell\Frontend\Support\Kernel\Steps\PageResolveStep;
 use Capell\Frontend\Support\Kernel\Steps\RegisterThemeViewsStep;
 use Capell\Frontend\Support\State\FrontendState;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -200,7 +201,9 @@ abstract class AbstractPage extends Component
 
                 $page = Frontend::page();
                 if ($page instanceof PageRecord && $page->isErrorPage()) {
-                    $response->setStatusCode(\Symfony\Component\HttpFoundation\Response::HTTP_NOT_FOUND);
+                    $response->setStatusCode(PageResolveStep::answersGone(request())
+                        ? \Symfony\Component\HttpFoundation\Response::HTTP_GONE
+                        : \Symfony\Component\HttpFoundation\Response::HTTP_NOT_FOUND);
                 }
 
                 return $response;

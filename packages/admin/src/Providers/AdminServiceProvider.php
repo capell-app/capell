@@ -427,6 +427,12 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 {
     public const string CSS_LAYER_ORDER_ASSET_ID = 'admin-layer-order';
 
+    /** Capell's own elements, for every panel that shows them. */
+    public const string CSS_ADMIN_ASSET_ID = 'capell-admin';
+
+    /** Filament's own elements, for Capell's panel and never an application's. */
+    public const string CSS_PANEL_ASSET_ID = 'capell-panel';
+
     /**
      * Livewire's nesting limit for admin component updates. Rich text nests a block per level: a table cell typed
      * into through the Replicate form is 17 segments, and a link inside a list inside a blockquote needs more, so
@@ -950,6 +956,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 self::CSS_LAYER_ORDER_ASSET_ID,
                 __DIR__ . '/../../resources/css/filament/admin/layer-order.css',
             )->loadedOnRequest(),
+            Css::make(self::CSS_ADMIN_ASSET_ID, __DIR__ . '/../../resources/css/capell-admin.css')->loadedOnRequest(),
+            Css::make(self::CSS_PANEL_ASSET_ID, __DIR__ . '/../../resources/css/capell-panel.css')->loadedOnRequest(),
         ], self::$packageName);
 
         return $this;

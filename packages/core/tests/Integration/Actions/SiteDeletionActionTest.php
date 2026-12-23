@@ -11,11 +11,13 @@ use Capell\Core\Events\PageSaved;
 use Capell\Core\Exceptions\SiteHasRetainedRecordsException;
 use Capell\Core\Models\DeletionBatch;
 use Capell\Core\Models\Layout;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\MediaRestoredWithOwner;
 use Capell\Tests\Fixtures\Models\User;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Validation\ValidationException;
@@ -132,6 +134,24 @@ it('restores only records deleted by the site deletion batch', function (): void
         PageSaved::class,
         fn (PageSaved $event): bool => $event->page instanceof Page && $event->page->is($activePage),
     );
+});
+
+it('brings back the logo and layout photos that went to the trash while the site was in the bin', function (): void {
+    $site = Site::factory()->withTranslations()->create();
+    $layout = Layout::factory()->createOne(['site_id' => $site->getKey()]);
+    $page = Page::factory()->site($site)->layout($layout)->withTranslations()->create();
+    $removedBefore = Media::factory()->model($layout)->create(['deleted_at' => now()->subDay()]);
+    $photos = collect([$site, $layout, $page])->map(fn (Site|Layout|Page $owner): Media => Media::factory()->model($owner)->create());
+    $libraryFile = Media::factory()->model($site)->create(['collection_name' => 'uploads']);
+    DeleteSiteAction::run($site);
+    $photos->concat([$libraryFile])->each(fn (Media $media): ?bool => $media->delete());
+
+    expect(RestoreSiteAction::run(Site::withTrashed()->findOrFail($site->getKey())))->toBeTrue();
+
+    expect(Media::query()->pluck('id')->all())->toEqualCanonicalizing($photos->pluck('id')->all())
+        ->and($removedBefore->refresh()->trashed())->toBeTrue()
+        ->and($libraryFile->refresh()->trashed())->toBeTrue()
+        ->and(resolve(MediaRestoredWithOwner::class)->take())->toBe(3);
 });
 
 it('cleans site-owned records on force delete', function (): void {

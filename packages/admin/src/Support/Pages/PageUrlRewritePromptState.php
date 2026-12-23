@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Pages;
 
+use Capell\Admin\Actions\Pages\NotifyForwardedAddressesAction;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Events\PageUrlsRewritten;
 
@@ -35,6 +36,9 @@ final class PageUrlRewritePromptState
     }
 
     /**
+     * The changes to ask the editor about: those whose old address leads nowhere. When every
+     * old address already forwards, the editor is told so instead and nothing is returned.
+     *
      * @template TDeclaringModel of \Illuminate\Database\Eloquent\Model
      *
      * @param  Pageable<TDeclaringModel>  $page
@@ -46,7 +50,7 @@ final class PageUrlRewritePromptState
 
         unset($this->rewrites[$key]);
 
-        return $rewrite;
+        return $rewrite instanceof PageUrlsRewritten ? NotifyForwardedAddressesAction::run($rewrite) : null;
     }
 
     /**
