@@ -76,7 +76,7 @@ return [
     'next' => 'Next',
     'preview' => 'Preview',
     'preview_changes' => 'Preview changes',
-    'preview_draft' => 'Preview saved draft',
+    'discard_my_changes' => 'Discard my changes',
     'previous' => 'Previous',
     'publish' => 'Publish',
     'publish_workspace_n_pages' => 'Publish :count pages',

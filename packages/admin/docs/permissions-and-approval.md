@@ -20,6 +20,12 @@ The `page_role_restrictions` table uses a polymorphic `restrictable` morph so re
 
 Model: `Capell\Core\Models\PageRoleRestriction`.
 
+## Preview, and discarding changes
+
+**Preview** opens the page with your own unpublished changes in a new tab, whether the page is live or still a draft. Only somebody who may edit the page can open the link, and each person sees only their own changes. Visitors keep seeing the live page, and a preview never fills a cache they read. Changes to a layout's own blocks, and a main photo chosen but not saved, show once they are saved.
+
+The editor says **Draft saved, not live** while you have changes that are not published, and **Published** when you have none and the page is live. **Discard my changes**, under More, deletes your changes after asking and brings back the words as last saved.
+
 ## Send for review
 
 Somebody who may edit a page but not publish it, such as an Author, sees **Send for review** as the page editor's main button until the page is live. It saves the page, records the submission with `SubmitPageForReviewAction` and leaves the page off the site. The page then waits under **Needs approval** on the dashboard of everybody who may publish it on that site, and each of them gets one admin notification. Sending a waiting page again saves it and tells nobody twice.

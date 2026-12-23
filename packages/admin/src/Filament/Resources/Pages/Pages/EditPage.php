@@ -10,11 +10,13 @@ use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
 use Capell\Admin\Actions\Pages\BuildPageEditorSessionAction;
 use Capell\Admin\Actions\Pages\BuildPageRelationshipCountsAction;
 use Capell\Admin\Actions\Pages\DiscardPageEditorScratchDraftAction;
+use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
 use Capell\Admin\Actions\Pages\RecordDescendantUrlRedirectsAction;
 use Capell\Admin\Actions\Pages\RecordPageUrlRedirectsAction;
 use Capell\Admin\Actions\Pages\ResolveContentLockHolderNameAction;
 use Capell\Admin\Actions\Pages\ResolvePageAvailabilityStateAction;
 use Capell\Admin\Actions\Pages\ResolvePageEditorLockAction;
+use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Actions\Pages\ResolvePublishPanelViewAction;
 use Capell\Admin\Actions\Pages\SavePageAuthoringAction;
 use Capell\Admin\Actions\Pages\SavePageEditorScratchDraftAction;
@@ -54,6 +56,7 @@ use Capell\Admin\Filament\Actions\Page\FrontendSourceMapHeaderAction;
 use Capell\Admin\Filament\Actions\Page\ReplicatePageAction;
 use Capell\Admin\Filament\Actions\RestorePageAction;
 use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
+use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Concerns\HasAncestorBreadcrumbs;
 use Capell\Admin\Filament\Concerns\HasBlueprintRelationManagers;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
@@ -73,6 +76,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Publishing\ScheduleTime;
@@ -124,6 +128,7 @@ use Illuminate\Contracts\View\View as ViewContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -216,7 +221,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public ?string $scratchDraftRevision = null;
 
-    /** When this person's autosaved draft of the page was last saved, for the header's quiet "Saved". */
+    /** When this person's autosaved draft of the page was last saved, for the header's quiet "Draft saved, not live". */
     #[Locked]
     public ?string $autosavedAt = null;
 
@@ -665,6 +670,60 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->runInRecordContext(fn () => $this->saveScratchDraft());
     }
 
+    /**
+     * Keeps the form as it is now for this person's preview and returns the preview's address. The page
+     * itself, and its autosaved draft, stay as they are.
+     */
+    public function previewPage(): ?string
+    {
+        $user = $this->currentUser();
+        $page = $this->record;
+
+        if (! $page instanceof Page
+            || $this->autosaveIsStale
+            || $this->isTrashedRecord()
+            || ! $user instanceof Authenticatable
+            || ! Gate::forUser($user)->allows('update', $page)
+            || ! $this->canPreviewLanguage()) {
+            return null;
+        }
+
+        $this->runInRecordContext(function () use ($page, $user): void {
+            $this->keepsPublishDates = true;
+
+            try {
+                $attributes = $this->mutateFormDataBeforeSave($this->form->getStateSnapshot());
+            } finally {
+                $this->keepsPublishDates = false;
+            }
+
+            PagePreviewDrafts::keep($page, $user, Arr::only($attributes, ['name', 'meta', 'layout_id']), $this->translationsAsSaved());
+        });
+
+        return IssuePagePreviewTokenAction::run($page, PagePreviewDrafts::MINUTES, $this->selectedLanguageId(), ownDraft: true);
+    }
+
+    /** A language added in the form has no stored words to preview until it is saved once. */
+    public function canPreviewLanguage(): bool
+    {
+        $languageId = $this->selectedLanguageId();
+
+        return $languageId === null
+            || ($this->record instanceof Page
+                && ResolvePageJourneyLanguageAction::run($this->record->site_id, $languageId) !== null
+                && $this->record->translations()->where('language_id', $languageId)->exists());
+    }
+
+    /** What the header says when this person has no draft of their own; an unpublished or scheduled page says so elsewhere. */
+    public function savedStatus(): ?string
+    {
+        return match (true) {
+            $this->hasVisibilityState(PublishVisibilityStateEnum::published) => (string) __('capell-admin::scratch_drafts.published'),
+            $this->hasVisibilityState(PublishVisibilityStateEnum::draft) => (string) __('capell-admin::scratch_drafts.autosaved'),
+            default => null,
+        };
+    }
+
     /** @param array<string, mixed> $data */
     #[On('page-scratch-draft-restored')]
     public function restoreEditorScratchDraft(int $pageId, array $data, ?int $draftId = null, ?string $revision = null, ?string $contentHash = null): void
@@ -972,6 +1031,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return null;
         }
 
+        $status = $this->savedStatus();
+
+        if ($status !== null) {
+            $notification->title($status);
+        }
+
         $pageUrlString = $this->liveUrl();
 
         if ($pageUrlString !== null) {
@@ -1133,6 +1198,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 ->arguments($hierarchy ? ['parent_id' => $this->record->getKey()] : [])
                 ->redirectAfterCreate(),
             ReplicatePageAction::make(),
+            $this->discardMyChangesAction(),
             $this->versionHistoryAction(),
             $this->convertContentToHtmlAction(),
         ] as $action) {
@@ -1313,6 +1379,36 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 }
 
                 $this->saveWithoutPublishing(notify: true);
+            });
+    }
+
+    /**
+     * Deletes this person's autosaved changes and reloads the editor on the page as it was last saved, which
+     * for a live page is what visitors see. The editor reloads because a text editor keeps its own copy of
+     * the words.
+     */
+    protected function discardMyChangesAction(): Action
+    {
+        return Action::make('discardMyChanges')
+            ->label(__('capell-admin::button.discard_my_changes'))
+            ->icon('heroicon-m-arrow-uturn-left')
+            ->visible(fn (): bool => $this->autosavedAt !== null && ! $this->autosaveIsStale && ! $this->isTrashedRecord())
+            ->requiresConfirmation()
+            ->color('danger')
+            ->modalHeading(__('capell-admin::scratch_drafts.discard_mine_title'))
+            ->modalDescription(fn (): string => $this->hasVisibilityState(PublishVisibilityStateEnum::published)
+                ? __('capell-admin::scratch_drafts.discard_mine_live')
+                : __('capell-admin::scratch_drafts.discard_mine_saved'))
+            ->modalSubmitActionLabel(__('capell-admin::button.discard_my_changes'))
+            ->action(function (): void {
+                $this->discardEditorScratchDraft();
+
+                Notification::make('my-changes-discarded')
+                    ->success()
+                    ->title(__('capell-admin::scratch_drafts.discarded_mine'))
+                    ->send();
+
+                $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
             });
     }
 
@@ -1697,6 +1793,45 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->scratchDraftRevision = $result->revision;
         $this->autosavedAt = now()->toIso8601String();
         $this->dispatch('page-scratch-draft-updated', pageId: (int) $this->record->getKey());
+    }
+
+    /**
+     * Each stored language's fields as a save would write them, by language id, with images added to the text
+     * at the address of the draft's copy.
+     *
+     * @return array<int, array<array-key, mixed>>
+     */
+    private function translationsAsSaved(): array
+    {
+        $repeater = $this->form->getComponentByStatePath('translations', withHidden: true);
+
+        if (! $repeater instanceof TranslationsRepeater) {
+            return [];
+        }
+
+        $stored = $repeater->getCachedExistingRecords();
+        $translations = [];
+
+        foreach ($repeater->getItems() as $key => $item) {
+            $translation = $stored->get($key);
+
+            if ($translation instanceof Translation) {
+                // The snapshot also holds the stored row's own columns, which a save never sends.
+                /** @var array<string, mixed> $fields */
+                $fields = Arr::only($item->getStateSnapshot(), ['language_id', 'title', 'content', 'meta']);
+                $translations[$translation->language_id] = $repeater->mutateRelationshipDataBeforeSave($this->withKeptImages($fields), $translation) ?? [];
+            }
+        }
+
+        return $translations;
+    }
+
+    private function selectedLanguageId(): ?int
+    {
+        $rows = is_array($this->data['translations'] ?? null) ? array_values($this->data['translations']) : [];
+        $languageId = $rows[max(0, (int) ($this->data['activeTab'] ?? 1) - 1)]['language_id'] ?? null;
+
+        return is_numeric($languageId) ? (int) $languageId : null;
     }
 
     private function withoutEmptySettings(mixed $value): mixed
@@ -2774,6 +2909,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         // The older autosave waits for Keep mine or Use the published version; only the answer may remove it.
         if ($this->autosaveIsStale) {
             return;
+        }
+
+        $user = $this->currentUser();
+
+        if ($this->record instanceof Page && $user instanceof Authenticatable) {
+            PagePreviewDrafts::forget($this->record, $user);
         }
 
         $result = DiscardPageEditorScratchDraftAction::run(

@@ -336,7 +336,13 @@ class CapellAdminPlugin implements Plugin
         // The page editor's quiet "Saved", and the timer that autosaves a few seconds after typing stops.
         $panel->renderHook(
             name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
-            hook: fn (): View => view('capell-admin::filament.pages.page-editor-autosave'),
+            hook: function (): View {
+                $editor = Livewire::current();
+
+                return view('capell-admin::filament.pages.page-editor-autosave', [
+                    'savedStatus' => $editor instanceof EditPage ? $editor->savedStatus() : null,
+                ]);
+            },
             scopes: EditPage::class,
         );
 

@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Pages\Actions;
 
-use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
-use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
+use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Models\Page;
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
@@ -16,9 +15,8 @@ use Livewire\Component;
 use Override;
 
 /**
- * "Preview draft" header action — visible only when the page is currently in
- * draft state (isPending()) and the editor may view it, as the signed preview
- * requires. Opens a signed preview URL in a new tab.
+ * "Preview": the page as it would look with this person's changes, in a new tab. Shown to people who may edit
+ * the page, as the preview itself requires, whether or not visitors can see the page yet.
  *
  * The signed preview route is Page-specific, so this action only applies to
  * core Page records. Resources that inherit EditPage for a different model
@@ -27,45 +25,42 @@ use Override;
  */
 class PreviewDraftPageHeaderAction extends Action
 {
+    /**
+     * Browsers only let a click open a tab, so it opens at once and is sent to the preview when the
+     * server has the changes.
+     */
+    private const string OPEN_PREVIEW = <<<'JS'
+        const tab = window.open('', '_blank')
+        if (tab) tab.opener = null
+        $wire.previewPage().then(
+            (url) => url ? (tab ?? window).location.assign(url) : tab?.close(),
+            () => tab?.close(),
+        )
+        JS;
+
     #[Override]
     protected function setUp(): void
     {
         parent::setUp();
 
-        $this->label(__('capell-admin::button.preview_draft'))
+        $this->label(__('capell-admin::button.preview'))
             ->icon(Heroicon::OutlinedEye)
-            ->color('warning')
-            ->visible(fn (Model $record): bool => $record instanceof Page && $record->isPending() && Route::has('capell.admin.preview-page') && Gate::allows('view', $record))
-            ->url(fn (Model $record, Component $livewire): ?string => $record instanceof Page ? $this->previewUrl($record, $livewire) : null)
-            ->disabled(fn (Model $record, Component $livewire): bool => $record instanceof Page && $this->previewUrl($record, $livewire) === null)
-            ->tooltip(__('capell-admin::page_journey.preview_saved'))
-            ->openUrlInNewTab();
+            ->color('gray')
+            ->visible(fn (Model $record): bool => $record instanceof Page
+                && ! $record->trashed()
+                && ($record->isPending() || (int) ($record->getAttributes()['workspace_id'] ?? 0) === 0)
+                && Route::has('capell.admin.preview-page')
+                && Gate::allows('update', $record))
+            ->disabled(fn (Component $livewire): bool => $livewire instanceof EditPage && ! $livewire->canPreviewLanguage())
+            ->tooltip(fn (Component $livewire): string => $livewire instanceof EditPage && ! $livewire->canPreviewLanguage()
+                ? __('capell-admin::page_journey.preview_needs_save')
+                : __('capell-admin::page_journey.preview_changes'))
+            ->alpineClickHandler(self::OPEN_PREVIEW);
     }
 
     #[Override]
     public static function getDefaultName(): ?string
     {
         return 'previewDraftPage';
-    }
-
-    private function previewUrl(Page $record, Component $livewire): ?string
-    {
-        $languageId = $this->selectedLanguageId($livewire);
-        if ($languageId !== null && (ResolvePageJourneyLanguageAction::run($record->site_id, $languageId) === null
-            || ! $record->translations()->where('language_id', $languageId)->exists())) {
-            return null;
-        }
-
-        return IssuePagePreviewTokenAction::run($record, languageId: $languageId);
-    }
-
-    private function selectedLanguageId(Component $livewire): ?int
-    {
-        $translations = data_get($livewire, 'data.translations', []);
-        $activeTab = (int) data_get($livewire, 'data.activeTab', 1);
-        $rows = is_array($translations) ? array_values($translations) : [];
-        $languageId = $rows[max(0, $activeTab - 1)]['language_id'] ?? null;
-
-        return is_numeric($languageId) ? (int) $languageId : null;
     }
 }

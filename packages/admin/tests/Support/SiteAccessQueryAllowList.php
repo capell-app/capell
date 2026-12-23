@@ -266,6 +266,8 @@ final class SiteAccessQueryAllowList
                 'resolvePageRecord|$query->with([\'blueprint\', \'translations.language\'])',
                 // Filament's Livewire hydrate hook, not Model::hydrate(): it re-authorises the editor on every update.
                 'hydrate|parent::hydrate()',
+                // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
+                'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
                 // Filament resolves and authorises this record; only the save time of its own translations is read.
                 'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
             ],

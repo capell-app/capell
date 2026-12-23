@@ -123,4 +123,13 @@
         x-bind:title="$wire.autosavedAt ? new Date($wire.autosavedAt).toLocaleString() : ''"
         >{{ __('capell-admin::scratch_drafts.autosaved') }}</span
     >
+    @if ($savedStatus !== null)
+        {{-- Nothing is said while a change waits to be saved. --}}
+        <span
+            x-cloak
+            x-show="! saving && ! unsaved && ! $wire.autosavedAt && ! (timer && before === null)"
+            data-page-editor-saved-status
+            >{{ $savedStatus }}</span
+        >
+    @endif
 </div>
