@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Eloquent\Model;
@@ -66,7 +67,7 @@ final class NotifyForwardedAddressesAction
     /** @param Pageable<covariant Model> $page */
     private function forwards(Pageable $page, int $languageId, string $address): bool
     {
-        return PageUrl::query()
+        return SiteAccess::current()->query(PageUrl::class)
             ->where('site_id', $page->site_id)
             ->where('language_id', $languageId)
             ->where('url', $address)

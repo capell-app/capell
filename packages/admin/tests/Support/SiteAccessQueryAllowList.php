@@ -73,6 +73,11 @@ final class SiteAccessQueryAllowList
             // Existence only, to tell a deleted site from a site the owner may not import into; the
             // permission check then runs in that site's permission scope.
             'packages/admin/src/Actions/Transfers/EnsureImportOwnerAdmittedAction.php' => ['handle|' . Site::class . '::query()->whereKey((int) $siteId)->exists()'],
+            // Reads one file the caller already loaded, by its own key, and returns only whether it is in use. Narrowing
+            // it to the actor's sites would let a photo in use elsewhere pass as unused, and so be deleted.
+            'packages/admin/src/Support/Media/MediaOwnerUsage.php' => [
+                'count|$media->newQuery()->withoutGlobalScopes()->whereKey($media->getKey())',
+            ],
             // The Rights credit needed tile and filter narrow a media query the caller has already scoped with
             // SiteAccess; the translations relation only reads that file's own credit.
             'packages/admin/src/Filament/Resources/Media/Tables/MediaTable.php' => [
