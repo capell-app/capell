@@ -842,7 +842,8 @@ final class CapellCacheManager
 
     private function incrementRepositoryKey(CacheRepository $cache, string $key): int
     {
-        $cache->add($key, 0);
+        // Without an expiry two people counting for the first time could both start from nothing.
+        $cache->add($key, 0, self::SHARED_COUNTER_TTL_SECONDS);
         $incremented = $cache->increment($key);
 
         if (is_int($incremented)) {
@@ -858,7 +859,8 @@ final class CapellCacheManager
     private function incrementStoreKey(string $key): int
     {
         $cache = Cache::store();
-        $cache->add($key, 0);
+        // Without an expiry two people counting for the first time could both start from nothing.
+        $cache->add($key, 0, self::SHARED_COUNTER_TTL_SECONDS);
 
         $incremented = $cache->increment($key);
 
@@ -875,7 +877,7 @@ final class CapellCacheManager
     /**
      * Serialise a non-atomic increment behind a cache lock.
      *
-     * Stores without a native atomic increment (file, database) read-modify-write
+     * Stores without an atomic increment (file) read, change and write
      * the counter, so two concurrent bumps can collapse into one. The lock closes
      * that window.
      *
@@ -887,7 +889,10 @@ final class CapellCacheManager
      */
     private function withCacheIncrementLock(string $key, Closure $callback): int
     {
-        if ($this->cacheStoreHasAtomicIncrement()) {
+        // The database store locks the counter's own row while it raises it. A cache lock on top would stay
+        // locked until the surrounding save is committed, so people saving at once would wait for each other,
+        // and a deadlock found while waiting would be taken for a missing lock although the save was undone.
+        if ($this->cacheStoreHasAtomicIncrement() || $this->cacheStoreLocksCounterRows()) {
             return $callback();
         }
 
@@ -920,15 +925,27 @@ final class CapellCacheManager
 
     private function cacheStoreHasAtomicIncrement(): bool
     {
-        $storeName = config('cache.default');
+        return in_array($this->configuredCacheStoreDriver(), ['redis', 'memcached', 'dynamodb'], true);
+    }
 
-        if (! is_string($storeName) || $storeName === '') {
+    /** SQLite has no row locks, so two people counting there still need the cache lock. */
+    private function cacheStoreLocksCounterRows(): bool
+    {
+        if ($this->configuredCacheStoreDriver() !== 'database') {
             return false;
         }
 
-        $driver = config(sprintf('cache.stores.%s.driver', $storeName));
+        $connection = config(sprintf('cache.stores.%s.connection', $this->configuredCacheStoreName()), config('database.default'));
 
-        return in_array($driver, ['redis', 'memcached', 'dynamodb'], true);
+        return is_string($connection) && config(sprintf('database.connections.%s.driver', $connection)) !== 'sqlite';
+    }
+
+    private function configuredCacheStoreDriver(): ?string
+    {
+        $storeName = config('cache.default');
+        $driver = is_string($storeName) && $storeName !== '' ? config(sprintf('cache.stores.%s.driver', $storeName)) : null;
+
+        return is_string($driver) ? $driver : null;
     }
 
     private function resolveUncached(string $normalizedKey, Closure $callback, string $sentinel): mixed

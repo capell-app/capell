@@ -233,6 +233,7 @@ use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminUserAccessCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
+use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
 use Capell\Admin\Support\Embedded\CapellScreen;
@@ -260,6 +261,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterc
 use Capell\Admin\Support\Livewire\ContainedHandleComponents;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
+use Capell\Admin\Support\Livewire\SayPagesAreBusy;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
 use Capell\Admin\Support\Makers\AdminConfiguratorMaker;
@@ -713,7 +715,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->tag([AdminDashboardSettingsContributor::class], DashboardSettingsContributor::TAG);
         $this->app->tag([ExtensionHealthSiteHealthWidget::class], SiteHealthWidget::TAG);
-        $this->app->tag([HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
+        $this->app->tag([HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);
         $this->app->singletonIf(DashboardAnalyticsDataProvider::class, DefaultDashboardAnalyticsDataProvider::class);
@@ -869,7 +871,9 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
-            ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
+            if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation)) {
+                ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
+            }
         });
         on('render', static function (mixed $component, mixed $view): void {
             ContainWidgetRenderFailure::apply($component, $view);

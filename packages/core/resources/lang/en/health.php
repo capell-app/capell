@@ -49,6 +49,18 @@ return [
         'theme_providers_unregistered' => 'Theme [:theme] is not registered with Capell, so its licence cannot load the theme providers.',
         'theme_providers_unregistered_remediation' => 'Install the package through Capell, then run Theme Doctor again.',
     ],
+    'page_tree' => [
+        'section' => 'Page tree',
+        'label' => 'Every page is under its own parent',
+        'passed' => 'Every page is under the parent it belongs to.',
+        'no_table' => 'There are no pages to check yet.',
+        'misplaced' => '{1} The page tree shows :count page in the wrong place, so lists of pages can show it under the wrong parent. Every address still works. If a page is missing, look in Recently deleted.|[2,*] The page tree shows :count pages in the wrong place, so lists of pages can show them under the wrong parent. Every address still works. If a page is missing, look in Recently deleted.',
+        'repair' => 'To put them back, run: :command. It changes no address, status or date.',
+        'without_parent' => '{1} :count page has a parent that does not exist, is on another site, or leads back to the page (:pages). It is treated as a page at the top level.|[2,*] :count pages have a parent that does not exist, is on another site, or leads back to the page (:pages). They are treated as pages at the top level.',
+        'choose_parent' => 'Open each page listed and choose its parent, or choose none to keep it at the top level.',
+        'repaired' => '{0} Every page was already in the right place, so nothing was changed.|{1} The page tree is right again: :count page has a new place in it. No address, status or date was changed.|[2,*] The page tree is right again: :count pages have a new place in it. No address, status or date was changed.',
+        'repair_busy' => 'Someone is adding, moving or deleting pages at the moment, so nothing was changed. Wait a few seconds, then run the command again.',
+    ],
     'cache' => [
         'enabled' => [
             'label' => 'Core cache enabled',

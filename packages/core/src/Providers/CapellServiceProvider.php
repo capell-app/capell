@@ -69,6 +69,7 @@ use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
 use Capell\Core\Console\Commands\ReconcileSitePublicationMilestonesCommand;
 use Capell\Core\Console\Commands\ReleaseExtensionQuarantineCommand;
 use Capell\Core\Console\Commands\RepairLinkedVideoMediaCommand;
+use Capell\Core\Console\Commands\RepairPageTreeCommand;
 use Capell\Core\Console\Commands\ReplayInboundWebhookEventCommand;
 use Capell\Core\Console\Commands\RestoreBackupCommand;
 use Capell\Core\Console\Commands\RollbackCommand;
@@ -339,6 +340,7 @@ use Capell\Core\Support\Themes\ThemeChromeRegistry;
 use Capell\Core\Support\Themes\ThemeInstallDefaultsRegistry;
 use Capell\Core\Support\Upgrade\IndexPropertyValueReferencesUpgradeStep;
 use Capell\Core\Support\Upgrade\RecordPublishedSitesUpgradeStep;
+use Capell\Core\Support\Upgrade\RepairPageTreeUpgradeStep;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
 use Capell\Core\ThemeStudio\Assets\ThemeTokenStore;
 use Capell\Core\ThemeStudio\Contracts\ThemeRuntimeSettings;
@@ -567,6 +569,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ThemeDoctorCommand::class,
             AuditStoredMediaUploadsCommand::class,
             RepairLinkedVideoMediaCommand::class,
+            RepairPageTreeCommand::class,
             PurgeSoftDeletedMediaCommand::class,
             PublishComponentsCommand::class,
             PublishMigrationsCommand::class,
@@ -642,6 +645,8 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class], 'capell.upgrade-steps');
+        // Page trees damaged before changes to them took turns.
+        $this->app->tag([RepairPageTreeUpgradeStep::class], 'capell.upgrade-steps');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
 
         return $this;

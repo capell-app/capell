@@ -7,6 +7,11 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Deleting a page no longer deletes pages of another site.** Two people who created pages at the same moment could give both pages the same place in the page tree, and deleting, restoring or renaming one page then also reached pages that only looked as if they were under it. These changes now follow each page's own parent and stay on its site.
+- Creating, moving, deleting and restoring pages now take turns, so two pages never get the same place. If another change takes more than ten seconds, the page is not saved, the form keeps your words, and a message asks you to try again.
+- `capell:doctor` and **Site health** say when pages are in the wrong place in the tree, and `php artisan capell:repair-page-tree` puts them right without changing an address, status or date. The upgrade repairs the tree itself when every page has a parent on its own site. The page tree repair in the admin's tools menu, which could stop with an error, uses the same repair.
+- Saving a page with the parent it already has no longer moves it to the end of the list.
+- With the database cache, which a new Laravel application uses, creating a page while somebody else saves one no longer makes both people wait ten seconds or more. When the database finds a deadlock while a cache counter is raised, the whole save now stops, where it could leave a page half saved.
 - AI assistants and search crawlers, such as GPTBot, ClaudeBot and PerplexityBot, can read `llms.txt`, `llms-full.txt` and every other address that a package or your own application answers. They were given a 404 there while a browser got the file. An address that does not exist still gives a crawler the short plain 404, and that answer is no longer stored, so a person who asks for the same address next gets your site's own page.
 - Because crawlers can now read `robots.txt`, they also follow it. Before, they got a 404 there, which means "read everything". If your `robots.txt` asks a crawler to stay away, it does so from this release on. Open `/robots.txt` on your site and check that it says what you want.
 - Saving an extension's settings no longer fails with a server error when the form has a list of fixed choices, such as a mode or a policy. The choice is stored, from the extensions list, a direct link or the extension's own settings page.

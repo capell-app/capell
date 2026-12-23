@@ -291,6 +291,7 @@ final class RunCapellUpgradeAction
             $io->line(sprintf('  Running: %s', $step->label()));
             $result = RunUpgradeStepAction::run($step, $plan->context, force: $force);
 
+            $this->showNotes($plan, $io);
             $status = UpgradeStepStatus::tryFrom($result->status);
 
             match ($status) {
@@ -407,10 +408,7 @@ final class RunCapellUpgradeAction
                 return false;
             }
 
-            foreach ($plan->context->takeNotes() as $note) {
-                $io->line('    ' . $note);
-            }
-
+            $this->showNotes($plan, $io);
             $io->line('    <fg=green>✓ Done</>');
         }
 
@@ -419,6 +417,13 @@ final class RunCapellUpgradeAction
         }
 
         return true;
+    }
+
+    private function showNotes(UpgradePlanData $plan, UpgradePipelineIo $io): void
+    {
+        foreach ($plan->context->takeNotes() as $note) {
+            $io->line('    ' . $note);
+        }
     }
 
     private function runPerPackageUpgradeCommandsPhase(UpgradePipelineIo $io): bool

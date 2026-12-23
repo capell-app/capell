@@ -27,17 +27,17 @@ php artisan capell:install \
 
 `--admin-email` uses an existing account with that address as it is, or creates one with a generated password. The install then ends with a one-time sign-in link; run `php artisan capell:user <email>` for a fresh one.
 
-| Option           | Use it for                                                                              |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| `--site-type=`      | Site type to start from: its packages and theme; add `--demo` for sample content        |
-| `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package      |
-| `--theme=`       | Theme key to activate, or `none`                                                        |
-| `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                               |
-| `--url=`         | Site address, defaulting to `APP_URL`; `APP_URL` is updated when it differs             |
-| `--admin-email=` | Administrator account: an existing account is used as it is, a new one gets a link      |
-| `--demo`         | Add sample content: one site in the application language                                |
-| `--force`        | Delete all tables and data, then install, without asking; refused in production         |
-| `--plan`         | Print the install plan and exit without changing anything                               |
+| Option           | Use it for                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `--site-type=`   | Site type to start from: its packages and theme; add `--demo` for sample content   |
+| `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package |
+| `--theme=`       | Theme key to activate, or `none`                                                   |
+| `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                          |
+| `--url=`         | Site address, defaulting to `APP_URL`; `APP_URL` is updated when it differs        |
+| `--admin-email=` | Administrator account: an existing account is used as it is, a new one gets a link |
+| `--demo`         | Add sample content: one site in the application language                           |
+| `--force`        | Delete all tables and data, then install, without asking; refused in production    |
+| `--plan`         | Print the install plan and exit without changing anything                          |
 
 A licensed package installs only with a receipt the Marketplace signed for this installation and domain. A new database has none stored yet, so set `CAPELL_MARKETPLACE_RECEIPTS` to the path of the receipt bundle the Marketplace wrote for this installation, for example `CAPELL_MARKETPLACE_RECEIPTS=/path/to/bundle.json php artisan capell:install`. `capell:extension-install` reads it too. Each receipt is checked when its package installs; receipts for packages you are not installing are ignored, and a bundle for another installation stops the install before anything changes.
 
@@ -154,14 +154,14 @@ php artisan capell:make:theme equidynamics \
   --local
 ```
 
-| Option       | Use it for                                                         |
-| ------------ | ------------------------------------------------------------------ |
-| `theme`      | Stable theme key                                                   |
-| `--package=` | Composer package name                                              |
-| `--name=`    | Human-readable theme name                                          |
-| `--path=`    | Parent directory for the package, defaulting to `packages`         |
-| `--extends=` | Parent theme key, defaulting to `default`                          |
-| `--local`    | Generate local runtime registration without installed-state gating |
+| Option            | Use it for                                                         |
+| ----------------- | ------------------------------------------------------------------ |
+| `theme`           | Stable theme key                                                   |
+| `--package=`      | Composer package name                                              |
+| `--name=`         | Human-readable theme name                                          |
+| `--path=`         | Parent directory for the package, defaulting to `packages`         |
+| `--extends=`      | Parent theme key, defaulting to `default`                          |
+| `--local`         | Generate local runtime registration without installed-state gating |
 | `--scaffold-only` | Create the files and print the setup commands without running them |
 
 ### `capell:theme:doctor`
@@ -531,7 +531,7 @@ Failures exit non-zero. Warnings alone exit `0`, so a warning never blocks a dep
 
 Every option except `--repair-page-url-domains` is read-only. That one repairs records before reporting, so run the command without it first and read the result before letting it change anything.
 
-Checks cover required tables, the morph map, storage writability, seed data, config files, manifest contracts, installed packages, Vite inputs, generated Tailwind CSS, admin access, the homepage route, the default theme and layout, page URL site domains, runtime tooling, database backup binaries, whether the cache store can be shared between nodes, the hosting platform, and the queue worker.
+Checks cover required tables, the morph map, storage writability, seed data, config files, manifest contracts, installed packages, Vite inputs, generated Tailwind CSS, admin access, the homepage route, the default theme and layout, page URL site domains, whether every page is under its own parent, runtime tooling, database backup binaries, whether the cache store can be shared between nodes, the hosting platform, and the queue worker.
 
 Five of those relate directly to hosting:
 
@@ -544,6 +544,17 @@ Five of those relate directly to hosting:
 | `core.queue.worker`             | In production, no worker has taken Capell's heartbeat job from a monitored queue in the last 15 minutes while the scheduler is running, or, on the `database` driver, a job has waited more than 15 minutes    |
 
 `core.cache.shared-store` is a warning by design: single-node installs on the file driver are fully supported. See [web server configuration](../operations/web-server.md#multiple-nodes). `core.hosting.platform` and `core.queue.worker` are also warnings, because each hazard stops background work rather than page rendering. The scheduler sends the queue heartbeat jobs every five minutes to each queue in `CAPELL_HEALTH_QUEUES` (comma-separated, `queue` or `connection:queue`; empty means the default connection's queue), so a stopped scheduler is reported by `core.hosting.platform` alone. See [Deploy on Laravel Cloud](../operations/deploy-on-laravel-cloud.md).
+
+### `capell:repair-page-tree`
+
+Puts every page back under its own parent when the page tree is wrong. `capell:doctor` reports that as `core.pages.tree`.
+
+```bash
+php artisan capell:repair-page-tree --check
+php artisan capell:repair-page-tree
+```
+
+`--check` changes nothing and exits non-zero when there is something to repair. Without it, the command **writes data**: it works out each page's place again from its parent, in one transaction. No address, status, date or parent changes. Pages whose parent is missing, or on another site, are listed for you to correct.
 
 ### `capell:agent:doctor`
 

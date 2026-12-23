@@ -63,7 +63,7 @@ final class HasRetainedDeletionDependenciesAction
     /** Integrity includes children outside the author's site access and retained trash. */
     public function hasPageDescendants(Page $record): bool
     {
-        return $record->descendants()->getQuery()->withTrashed()->exists();
+        return $record->newQueryWithoutScopes()->where('parent_id', $record->getKey())->exists();
     }
 
     private function hasRetainedPageDrafts(Site $site): bool

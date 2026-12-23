@@ -14,6 +14,7 @@ use Capell\Core\Support\Diagnostics\Checks\DeprecationsCheck;
 use Capell\Core\Support\Diagnostics\Checks\HostingPlatformCheck;
 use Capell\Core\Support\Diagnostics\Checks\HostLoadCheck;
 use Capell\Core\Support\Diagnostics\Checks\ManifestContractsCheck;
+use Capell\Core\Support\Diagnostics\Checks\PageTreeCheck;
 use Capell\Core\Support\Diagnostics\Checks\QueueWorkerCheck;
 use Capell\Core\Support\Diagnostics\Checks\RuntimeToolingCheck;
 use Capell\Core\Support\Diagnostics\Checks\SharedCacheStoreCheck;
@@ -36,6 +37,7 @@ function deliberatelyNonBlockingDoctorChecks(): array
         HostingPlatformCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'Hosting hazards stop background work, not page rendering, and must never block a deploy.'],
         QueueWorkerCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'A stopped queue worker delays background work, not page rendering, and must never block a deploy.'],
         HostLoadCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'A busy server still serves pages; sustained load is advice for the operator and must never block a deploy.'],
+        PageTreeCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'Pages in the wrong place still open at their addresses, and no page is deleted or changed by its place; the repair is one command.'],
         DeprecationsCheck::class => ['severity' => DoctorCheckSeverity::Warning, 'reason' => 'A deprecated surface still works until its removal; the listing is advice for the upgrade.'],
         ConfigFilesCheck::class => ['severity' => DoctorCheckSeverity::Info, 'reason' => 'Informational: always passes.'],
     ];

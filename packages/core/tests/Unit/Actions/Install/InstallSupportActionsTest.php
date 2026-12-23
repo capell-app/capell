@@ -107,7 +107,7 @@ it('registers page boot callbacks against the concrete model', function (): void
     Page::query()->getModel();
 
     $root = Page::factory()->createOne();
-    $child = Page::factory()->createOne();
+    $child = Page::factory()->site($root->site)->createOne();
     $child->appendToNode($root)->save();
 
     expect($child->fresh()?->ancestors()->pluck('id')->all())->toContain($root->id)

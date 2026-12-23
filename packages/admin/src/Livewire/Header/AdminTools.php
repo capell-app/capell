@@ -14,6 +14,7 @@ use Capell\Admin\Enums\ListenerEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Support\AdminTools\AdminToolRegistry;
 use Capell\Admin\Support\Loader\SiteLoader;
+use Capell\Core\Actions\PageTree\RepairPageTreeAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Exceptions\QueueConnectionNotReadyException;
 use Capell\Core\Facades\CapellCore;
@@ -270,7 +271,7 @@ class AdminTools extends Component
             return false;
         }
 
-        $model::fixTree();
+        RepairPageTreeAction::run();
 
         return true;
     }

@@ -6,6 +6,7 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageFamily;
 use Capell\Core\Support\TableName;
 use Illuminate\Database\Query\JoinClause;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -29,18 +30,22 @@ final class GetPageUrlPathAction
             return $url;
         }
 
-        $paths = $page->newQuery()
-            ->select(TableName::resolve('translations') . '.meta->slug AS slug')
+        $translations = TableName::resolve('translations');
+        $ancestors = $page->newQuery()
+            ->select([$page->qualifyColumn('id'), $page->qualifyColumn('parent_id'), $page->qualifyColumn('site_id'), $translations . '.meta->slug AS slug'])
             ->join(
-                TableName::resolve('translations'),
-                fn (JoinClause $join) => $join->on(TableName::resolve('translations') . '.translatable_id', $page->qualifyColumn('id'))
-                    ->where(TableName::resolve('translations') . '.translatable_type', $page->getMorphClass()),
+                $translations,
+                fn (JoinClause $join) => $join->on($translations . '.translatable_id', $page->qualifyColumn('id'))
+                    ->where($translations . '.translatable_type', $page->getMorphClass()),
             )
-            ->where(TableName::resolve('translations') . '.language_id', $language->id)
+            ->where($translations . '.language_id', $language->id)
             ->whereAncestorOf($page->parent_id, true)
             ->where('site_id', $page->site_id)
-            ->ordered()
-            ->pluck('slug');
+            ->get()
+            ->whereInstanceOf(Page::class);
+
+        // The address follows the parents, not the order pages are listed in.
+        $paths = PageFamily::fromTheTop($ancestors, $page->parent_id)->toBase()->map(fn (Page $ancestor): mixed => $ancestor->getAttribute('slug'));
 
         $paths = $paths->reject(
             fn (?string $path): bool => in_array($path, [null, '', '/'], true),

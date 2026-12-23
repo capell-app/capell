@@ -2,6 +2,14 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## The page tree is checked, and repaired where that is safe
+
+Two people who created pages at the same moment could give both pages the same place in the page tree. Deleting one page could then also delete pages of another site. This release stops both.
+
+`php artisan capell:upgrade` checks the tree. If pages are in the wrong place and every page has a parent on its own site, it puts them right and says how many. No address, status or date changes. If a page's parent is missing or on another site, only you can say where it belongs, so the upgrade changes nothing and tells you to run `php artisan capell:repair-page-tree`.
+
+Pages that an earlier release deleted by mistake are not brought back by the repair. Look in **Recently deleted** and restore the ones you miss.
+
 ## Block Library moves into Layout Builder
 
 Layout Builder 1.0.65 and later include Block Library. A site whose `composer.json` still requires `capell-app/block-library` can stay on Layout Builder 1.0.64.1 and Theme Foundation 1.0.63, even after `composer update`. This happens once the requirements are in alphabetical order, which `composer require` does when `sort-packages` is on. To move on, run this command, leaving out any package your `composer.json` does not already require, because Composer would install it. If your site pins Capell packages to exact versions, raise those pins first.
