@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Resources\Layouts\Tables\LayoutsTable;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\Layouts\LayoutCardData;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -214,6 +215,19 @@ it('groups related site and theme editing actions for layouts', function (): voi
 
     expect(array_keys($recordActions[1]->getFlatActions()))
         ->toContain('edit-site', 'edit-theme');
+});
+
+it('saves the theme opened from a layout row, and leaves the layout alone', function (): void {
+    Blueprint::factory()->theme()->default()->create();
+    $theme = Theme::factory()->createOne(['name' => 'Layout theme']);
+    $layout = Layout::factory()->createOne(['name' => 'Two columns', 'theme_id' => $theme->getKey()]);
+
+    Livewire::test(ListLayouts::class)
+        ->callTableAction('edit-theme', $layout, ['name' => 'Renamed theme'])
+        ->assertHasNoTableActionErrors();
+
+    expect($theme->refresh()->name)->toBe('Renamed theme')
+        ->and($layout->refresh()->name)->toBe('Two columns');
 });
 
 it('can delete layout', function (): void {

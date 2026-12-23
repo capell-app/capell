@@ -18,6 +18,7 @@ use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Filament\Resources\Users\Pages\RoleTemplates;
 use Capell\Admin\Filament\Resources\Users\Schemas\UserForm;
 use Capell\Admin\Filament\Resources\Users\Tables\UsersTable;
+use Capell\Admin\Support\Users\ListedRoles;
 use Capell\Admin\Support\Users\SiteUserVisibility;
 use Capell\Admin\Support\Users\UserListState;
 use Filament\Resources\Resource;
@@ -163,7 +164,7 @@ class UserResource extends Resource implements DeclaresListKit
             ->label($label)
             ->icon($icon)
             ->color($color)
-            ->query(static fn (Builder $query): Builder => $roleId === null ? $query->whereRaw('1 = 0') : UserListState::whereHasRole($query, $roleId))
+            ->query(static fn (Builder $query): Builder => $roleId === null ? $query->whereRaw('1 = 0') : ListedRoles::whereHolds($query, $roleId, auth()->user()))
             ->filters($roleId === null ? [] : ['roles' => ['value' => (string) $roleId]]);
     }
 }

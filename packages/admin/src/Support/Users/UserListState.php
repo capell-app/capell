@@ -54,26 +54,13 @@ final class UserListState
         $role = new Role;
         $query = Role::query()->where('name', $name);
 
-        if (self::columnExists($role->getConnectionName(), $role->getTable(), self::teamColumn())) {
+        if (self::tableHasColumn($role->getConnectionName(), $role->getTable(), self::teamColumn())) {
             $query->whereNull(self::teamColumn());
         }
 
         $id = $query->value('id');
 
         return is_int($id) || is_string($id) ? $id : null;
-    }
-
-    /**
-     * @template TModel of Model
-     *
-     * @param  Builder<TModel>  $query
-     * @return Builder<TModel>
-     */
-    public static function whereHasRole(Builder $query, int|string $roleId): Builder
-    {
-        $roles = (string) config('permission.table_names.roles', 'roles');
-
-        return $query->whereHas('roles', fn (Builder $role): Builder => $role->where($roles . '.id', $roleId));
     }
 
     /**
@@ -302,14 +289,14 @@ final class UserListState
 
     public static function hasColumn(Model $user, string $column): bool
     {
-        return self::columnExists($user->getConnectionName(), $user->getTable(), $column);
+        return self::tableHasColumn($user->getConnectionName(), $user->getTable(), $column);
     }
 
     /**
      * Answered once per request: the list and the bulk action ask for every
      * row, and Laravel does not cache schema lookups.
      */
-    private static function columnExists(?string $connection, string $table, string $column): bool
+    public static function tableHasColumn(?string $connection, string $table, string $column): bool
     {
         return once(static fn (): bool => Schema::connection($connection)->hasColumn($table, $column));
     }
@@ -336,7 +323,7 @@ final class UserListState
         $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
         $superAdmins = AccountWideRoles::holdersQuery($model, [self::superAdminRoleName()]);
 
-        if (! $superAdmins instanceof QueryBuilder || ! self::columnExists($model->getConnectionName(), $pivot, self::teamColumn())) {
+        if (! $superAdmins instanceof QueryBuilder || ! self::tableHasColumn($model->getConnectionName(), $pivot, self::teamColumn())) {
             return null;
         }
 

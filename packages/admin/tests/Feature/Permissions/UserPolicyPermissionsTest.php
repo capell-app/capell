@@ -514,6 +514,19 @@ it('sees a role or permission change made earlier in the same request', function
     ],
 ]);
 
+it('sees at once that someone was taken off the site they shared', function (bool $perSite): void {
+    $actor = personHolding($this->owner);
+    $person = personHolding($this->author);
+    rolesPerSite($perSite);
+    beginAdminRequest();
+    $maySee = static fn (): bool => Gate::forUser($actor)->allows('view', $person);
+
+    expect($maySee())->toBeTrue()->and($maySee())->toBeTrue();
+
+    DB::table('model_has_roles')->where('model_id', $person->getKey())->delete();
+    expect($maySee())->toBeFalse();
+})->with('role storage');
+
 it('keeps an answer for one request only, and none for a queue worker', function (): void {
     $actor = personHolding($this->administrator);
     $person = personHolding($this->administrator);

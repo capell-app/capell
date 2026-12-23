@@ -172,6 +172,24 @@ it('groups related theme and blueprint editing actions for sites', function (): 
         ->toContain('edit-theme', 'edit-blueprint');
 });
 
+it('saves the theme and the page type opened from a site row, and leaves the site alone', function (): void {
+    Blueprint::factory()->theme()->default()->create();
+    $theme = Theme::factory()->createOne(['name' => 'Site theme']);
+    $blueprint = Blueprint::factory()->site()->createOne(['name' => 'Site blueprint']);
+    $site = Site::factory()->theme($theme)->type($blueprint)->createOne(['name' => 'Harbour']);
+
+    Livewire::test(ListSites::class)
+        ->callTableAction('edit-theme', $site, ['name' => 'Renamed theme'])
+        ->assertHasNoTableActionErrors()
+        ->callTableAction('edit-blueprint', $site, ['name' => 'Renamed blueprint'])
+        ->assertHasNoTableActionErrors();
+
+    expect($theme->refresh()->name)->toBe('Renamed theme')
+        ->and($blueprint->refresh()->name)->toBe('Renamed blueprint')
+        ->and($blueprint->getRawOriginal('type'))->toBe('site')
+        ->and($site->refresh()->name)->toBe('Harbour');
+});
+
 it('can delete site', function (): void {
     $site = Site::factory()->createOne();
 

@@ -407,3 +407,15 @@ it('charts the last 30 days of redirect hits with empty days as zero, counting o
         ->assertSeeText(__('capell-admin::redirects.hits_chart_heading'))
         ->assertSeeHtml(json_encode($hits, JSON_THROW_ON_ERROR));
 });
+
+it('saves the language opened from a redirect row', function (): void {
+    test()->actingAsAdmin();
+    $site = Site::factory()->withTranslations()->createOne();
+    $redirect = PageUrl::factory()->site($site)->manualRedirect()->createOne(['language_id' => $site->language_id]);
+
+    Livewire::test(ManageRedirects::class)
+        ->callTableAction('edit-language', $redirect, ['name' => 'Renamed language'])
+        ->assertHasNoTableActionErrors();
+
+    expect($site->language->refresh()->name)->toBe('Renamed language');
+});

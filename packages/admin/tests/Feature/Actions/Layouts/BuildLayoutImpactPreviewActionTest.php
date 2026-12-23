@@ -3,11 +3,16 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Layouts\BuildLayoutImpactPreviewAction;
+use Capell\Admin\Actions\Themes\BuildThemeImpactPreviewAction;
 use Capell\Admin\Contracts\EditorImpact\EditorImpactConsequencePlanner;
 use Capell\Admin\Filament\Resources\Layouts\Pages\EditLayout;
+use Capell\Admin\Filament\Resources\Themes\Pages\ManageThemes;
+use Capell\Admin\Tests\Fixtures\Models\Notice;
 use Capell\Admin\Tests\Support\ScopedAdminUser;
+use Capell\Core\Data\EditorImpact\EditorImpactPageData;
 use Capell\Core\Data\EditorImpact\EditorImpactPreviewData;
 use Capell\Core\Enums\UrlTypeEnum;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -54,6 +59,38 @@ it('reports accessible pages, locales, and public urls for a layout', function (
         ->and($preview->pages[0]->locales)->toBe(['en', 'fr'])
         ->and($preview->pages[0]->urls[0]->url)->toBe('http://example.test/landing')
         ->and($preview->pages[0]->urls[1]->url)->toBe('http://example.test/fr/landing');
+});
+
+it('counts and names every kind of page on a layout and its theme', function (): void {
+    test()->actingAsAdmin();
+    Notice::install();
+    Blueprint::factory()->theme()->default()->create();
+    $site = Site::factory()->withTranslations()->createOne();
+    $layout = Layout::factory()->site($site)->createOne(['theme_id' => $site->theme_id]);
+    $page = Page::factory()->site($site)->layout($layout)->createOne(['name' => 'About us']);
+    $notice = Notice::query()->create([
+        'name' => 'Pool closed',
+        'site_id' => $site->getKey(),
+        'layout_id' => $layout->getKey(),
+        'blueprint_id' => $page->blueprint_id,
+    ]);
+    PageUrl::factory()->site($site)->createOne([
+        'pageable_type' => $notice->getMorphClass(),
+        'pageable_id' => $notice->getKey(),
+        'language_id' => $site->language_id,
+        'url' => '/pool-closed',
+    ]);
+
+    foreach ([BuildLayoutImpactPreviewAction::run($layout), BuildThemeImpactPreviewAction::run($site->theme)] as $preview) {
+        expect($preview?->pageCount)->toBe(2)
+            ->and($preview->siteCount)->toBe(1)
+            ->and(array_map(static fn (EditorImpactPageData $used): string => $used->type . ': ' . $used->name, $preview->pages))
+            ->toBe(['Page: About us', 'Notice: Pool closed'])
+            ->and($preview->pages[1]->urls[0]->url)->toEndWith('/pool-closed');
+    }
+
+    Livewire::test(EditLayout::class, ['record' => $layout->getRouteKey()])->assertSuccessful();
+    Livewire::test(ManageThemes::class)->mountTableAction('edit', $site->theme)->assertSuccessful();
 });
 
 it('limits the preview to assigned sites and fails closed without update access', function (): void {

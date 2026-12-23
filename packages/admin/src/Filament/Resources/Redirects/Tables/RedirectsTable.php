@@ -66,7 +66,7 @@ class RedirectsTable implements TableConfigurator
                         ->label(__('capell-admin::button.edit'))
                         ->icon('heroicon-o-language')
                         ->authorize(fn (PageUrl $record): bool => self::canEditLanguage($record))
-                        ->schema(fn (Schema $schema): Schema => LanguageResource::form($schema->model(Language::class)))
+                        ->schema(fn (Schema $schema, PageUrl $record): Schema => LanguageResource::form($schema->record(self::language($record))))
                         ->fillForm(fn (PageUrl $record): array => self::language($record)?->attributesToArray() ?? [])
                         ->action(fn (PageUrl $record, array $data): bool => self::language($record)?->update($data) ?? false)
                         ->slideOver()

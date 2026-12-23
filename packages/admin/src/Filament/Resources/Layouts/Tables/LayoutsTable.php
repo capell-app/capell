@@ -163,7 +163,7 @@ class LayoutsTable implements TableConfigurator
                     ->label(__('capell-admin::button.edit_theme'))
                     ->icon('heroicon-o-swatch')
                     ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
-                    ->schema(fn (Schema $schema): Schema => ThemeResource::form($schema))
+                    ->schema(fn (Schema $schema, Layout $record): Schema => ThemeResource::form($schema->record($record->theme)))
                     ->fillForm(fn (Layout $record): array => $record->theme?->attributesToArray() ?? [])
                     ->modalHeading(fn (Layout $record): string => $record->theme->name ?? '')
                     ->slideOver()
