@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Users;
 
 use Capell\Admin\Enums\RolePreset;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 
 /**
@@ -29,6 +30,16 @@ final class RoleLabel
         $description = self::description($roleName);
 
         return $description === null ? self::label($roleName) : self::label($roleName) . ': ' . $description;
+    }
+
+    /**
+     * Several roles as a person reads them: "Editor and Author".
+     *
+     * @param  list<string>  $roleNames
+     */
+    public static function sentence(array $roleNames): string
+    {
+        return Arr::join(array_map(self::label(...), $roleNames), ', ', (string) __('capell-admin::site_permissions.and'));
     }
 
     /**

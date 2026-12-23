@@ -8,6 +8,7 @@ use Capell\Admin\Data\Users\UserInvitationData;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Notifications\UserInvitationNotification;
+use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Core\Contracts\Permissions\UserAccess;
@@ -187,12 +188,14 @@ final class InviteUserAction
 
         $token = InvitationPasswordBroker::broker()->createToken($user);
 
+        $acceptUrl = AcceptInvitation::acceptUrl($token, $invitation->email);
+
         $user->notify(new UserInvitationNotification(
-            acceptUrl: AcceptInvitation::acceptUrl($token, $invitation->email),
+            acceptUrl: $acceptUrl,
             inviterName: (string) $actor->getAttribute('name'),
-            siteName: (string) config('app.name'),
+            siteName: AccountEmail::siteName($user, $acceptUrl),
             preset: $invitation->preset,
-        ));
+        )->locale(AccountEmail::locale($user)));
 
         return $user;
     }

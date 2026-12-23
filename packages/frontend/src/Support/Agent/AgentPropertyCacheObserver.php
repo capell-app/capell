@@ -16,7 +16,7 @@ use Capell\Core\Models\Taxonomy;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Translation;
-use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
+use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 use Illuminate\Database\Eloquent\Model;
 
 /** Newly added children have no cache receipts yet; invalidate their recorded owner. */
@@ -36,7 +36,7 @@ final class AgentPropertyCacheObserver
             default => null,
         };
         if ($owner instanceof Model) {
-            resolve(CacheInvalidationRegistry::class)->invalidateSavedModel($owner);
+            resolve(FrontendCacheInvalidationObserver::class)->saved($owner);
         }
     }
 

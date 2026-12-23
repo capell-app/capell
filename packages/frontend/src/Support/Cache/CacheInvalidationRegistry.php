@@ -45,18 +45,29 @@ final class CacheInvalidationRegistry
      */
     public function invalidateChangedModel(Model $model): void
     {
-        $this->invalidate($model, RenderedModelChangeObserver::reachedDate($model));
-    }
+        $this->publicRenderDataDependencies->invalidate($model, function (array $publicRules) use ($model): void {
+            try {
+                $plan = $this->planForChangedModelWithinBounds($model);
+                $this->executor->execute(new CacheInvalidationPlanData($this->uniqueRules([
+                    ...$publicRules,
+                    ...$plan->rules,
+                ])));
+            } catch (RuntimeException) {
+                $this->executor->execute(new CacheInvalidationPlanData([CacheInvalidationRule::flushFrontendTag()]));
+            }
+        });
 
-    /**
-     * For a record that was saved, deleted or restored, or that such a record
-     * belongs to. Nothing may have changed on it, and that says nothing of its dates.
-     *
-     * @internal
-     */
-    public function invalidateSavedModel(Model $model): void
-    {
-        $this->invalidate($model, reachedDate: false);
+        // Recorded again now that the caches a render reads from are cleared: one built in
+        // between may hold the old copy they still had.
+        $reachedDate = $this->changes->reportsDates() && RenderedModelChangeObserver::reachedDate($model);
+        $this->changes->record($model, $reachedDate);
+
+        if ($reachedDate) {
+            RenderedModelChangeObserver::announceReachedDate($model);
+        }
+
+        // The pre-change state has now been invalidated; a later change records its own.
+        resolve(PreChangeInvalidationSnapshots::class)->forget($model);
     }
 
     public function planForModel(string $modelClass): CacheInvalidationPlanData
@@ -102,32 +113,6 @@ final class CacheInvalidationRegistry
     public function registerDependency(string $modelClass, string|array $cachePatterns): void
     {
         $this->dependencies->register($modelClass, $cachePatterns);
-    }
-
-    private function invalidate(Model $model, bool $reachedDate): void
-    {
-        $this->publicRenderDataDependencies->invalidate($model, function (array $publicRules) use ($model): void {
-            try {
-                $plan = $this->planForChangedModelWithinBounds($model);
-                $this->executor->execute(new CacheInvalidationPlanData($this->uniqueRules([
-                    ...$publicRules,
-                    ...$plan->rules,
-                ])));
-            } catch (RuntimeException) {
-                $this->executor->execute(new CacheInvalidationPlanData([CacheInvalidationRule::flushFrontendTag()]));
-            }
-        });
-
-        // Recorded again now that the caches a render reads from are cleared: one built in
-        // between may hold the old copy they still had.
-        $this->changes->record($model, $reachedDate);
-
-        if ($reachedDate) {
-            RenderedModelChangeObserver::announceReachedDate($model);
-        }
-
-        // The pre-change state has now been invalidated; a later change records its own.
-        resolve(PreChangeInvalidationSnapshots::class)->forget($model);
     }
 
     private function planForChangedModelWithinBounds(Model $model): CacheInvalidationPlanData

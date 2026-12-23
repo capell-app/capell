@@ -79,6 +79,8 @@ final class RenderedModelChangeLog
 
     private bool $serving = false;
 
+    private bool $reportsDates = true;
+
     private ?CapturesRenderedModelIdentities $tracker = null;
 
     public function __construct(
@@ -193,6 +195,29 @@ final class RenderedModelChangeLog
             $this->recorder->includeIdentities($this->tracker->stopCapturingIdentities());
             $this->tracker->startCapturingIdentities();
         }
+    }
+
+    /**
+     * Clear for a record that was saved: with nothing changed on it, it was
+     * still only saved, and has not reached a date.
+     *
+     * @param  Closure(): void  $clear
+     */
+    public function withoutReachedDates(Closure $clear): void
+    {
+        $reported = $this->reportsDates;
+        $this->reportsDates = false;
+
+        try {
+            $clear();
+        } finally {
+            $this->reportsDates = $reported;
+        }
+    }
+
+    public function reportsDates(): bool
+    {
+        return $this->reportsDates;
     }
 
     /**

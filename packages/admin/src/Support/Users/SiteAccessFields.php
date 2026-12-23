@@ -9,7 +9,9 @@ use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Collection;
 use Spatie\Permission\Models\Role;
 
 /**
@@ -54,19 +56,26 @@ final class SiteAccessFields
             return [];
         }
 
-        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
-        $superAdmin = (string) config('filament-shield.super_admin.name', 'super_admin');
-
-        $roles = Role::query()
-            ->where('name', '!=', $superAdmin)
-            ->where('guard_name', 'web')
-            ->where(fn ($query) => $query->whereNull($team)->orWhere($team, $site->getKey()))
-            ->orderBy('name')
-            ->get();
-
-        return resolve(RoleGrantGuard::class)->grantableOnSite($actor, $site, $roles)
+        return resolve(RoleGrantGuard::class)->grantableOnSite($actor, $site, self::roles((int) $site->getKey(), withHidden: true))
             ->mapWithKeys(fn (Role $role): array => [(int) $role->getKey() => RoleLabel::option($role->name)])
             ->all();
+    }
+
+    /**
+     * The roles that can be held on a site: those every site shares, and this site's own when one is given.
+     *
+     * @return Collection<int, Role>
+     */
+    public static function roles(?int $siteId, bool $withHidden = false): Collection
+    {
+        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+
+        return Role::query()
+            ->whereNotIn('name', [(string) config('filament-shield.super_admin.name', 'super_admin'), ...($withHidden ? [] : HiddenRoles::names())])
+            ->where('guard_name', 'web')
+            ->where(fn (Builder $query): Builder => $query->whereNull($team)->when($siteId !== null, fn (Builder $own): Builder => $own->orWhere($team, $siteId)))
+            ->orderBy('name')
+            ->get();
     }
 
     public static function repeater(string $name = 'site_access'): Repeater
