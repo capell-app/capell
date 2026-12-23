@@ -81,7 +81,7 @@ it('leaves the unlocked increment counter untouched when the lock is available',
     Log::getFacadeRoot()->shouldNotHaveReceived('warning');
 });
 
-it('takes a cache lock for a counter in the database cache only where the database cannot lock its row', function (string $driver, bool $locks): void {
+it('takes a cache lock for a counter in the database cache only where the database cannot lock its row', function (string $driver, bool $locks, ?string $named = 'counters'): void {
     Schema::dropIfExists('increment_cache');
     Schema::create('increment_cache', static function (Blueprint $table): void {
         $table->string('key')->primary();
@@ -98,9 +98,9 @@ it('takes a cache lock for a counter in the database cache only where the databa
     $connection = DB::connection();
     DB::extend('counters', static fn (): Connection => $connection);
     config([
-        'database.connections.counters' => ['driver' => $driver],
+        'database.connections.' . ($named ?? DB::getDefaultConnection()) . '.driver' => $driver,
         'cache.default' => 'increment_database',
-        'cache.stores.increment_database' => ['driver' => 'database', 'connection' => 'counters', 'table' => 'increment_cache', 'lock_table' => 'increment_cache_locks'],
+        'cache.stores.increment_database' => ['driver' => 'database', 'connection' => $named, 'table' => 'increment_cache', 'lock_table' => 'increment_cache_locks'],
         'capell.disable_cache' => false,
     ]);
     Log::spy();
@@ -119,4 +119,4 @@ it('takes a cache lock for a counter in the database cache only where the databa
         ->and($manager->runtimeDiagnostics()->unlockedIncrementCount)->toBe(0);
 
     Log::getFacadeRoot()->shouldNotHaveReceived('warning');
-})->with(['MySQL' => ['mysql', false], 'MariaDB' => ['mariadb', false], 'PostgreSQL' => ['pgsql', false], 'SQLite' => ['sqlite', true]]);
+})->with(['MySQL' => ['mysql', false], 'MariaDB' => ['mariadb', false], 'PostgreSQL' => ['pgsql', false], 'SQLite' => ['sqlite', true], 'the default connection, as in a new application' => ['mysql', false, null]]);

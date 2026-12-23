@@ -54,7 +54,7 @@ return [
         'label' => 'Every page is under its own parent',
         'passed' => 'Every page is under the parent it belongs to.',
         'no_table' => 'There are no pages to check yet.',
-        'misplaced' => '{1} The page tree shows :count page in the wrong place, so lists of pages can show it under the wrong parent. Every address still works. If a page is missing, look in Recently deleted.|[2,*] The page tree shows :count pages in the wrong place, so lists of pages can show them under the wrong parent. Every address still works. If a page is missing, look in Recently deleted.',
+        'misplaced' => '{1} The page tree shows :count page in the wrong place, so lists of pages can show it under the wrong parent. Every address still works. If a page is missing, open Pages and use the Deleted records filter.|[2,*] The page tree shows :count pages in the wrong place, so lists of pages can show them under the wrong parent. Every address still works. If a page is missing, open Pages and use the Deleted records filter.',
         'repair' => 'To put them back, run: :command. It changes no address, status or date.',
         'without_parent' => '{1} :count page has a parent that does not exist, is on another site, or leads back to the page (:pages). It is treated as a page at the top level.|[2,*] :count pages have a parent that does not exist, is on another site, or leads back to the page (:pages). They are treated as pages at the top level.',
         'choose_parent' => 'Open each page listed and choose its parent, or choose none to keep it at the top level.',

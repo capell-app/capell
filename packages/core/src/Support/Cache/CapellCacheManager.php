@@ -1113,7 +1113,9 @@ final class CapellCacheManager
             return false;
         }
 
-        $connection = config(sprintf('cache.stores.%s.connection', $this->configuredCacheStoreName()), config('database.default'));
+        // A new application sets the connection to null, for the default one. A default passed to config() is not used for null.
+        $named = config(sprintf('cache.stores.%s.connection', $this->configuredCacheStoreName()));
+        $connection = is_string($named) ? $named : config('database.default');
 
         return is_string($connection) && config(sprintf('database.connections.%s.driver', $connection)) !== 'sqlite';
     }

@@ -129,9 +129,11 @@ it('counts both when two processes raise a new or an expired counter at the same
 it('saves the page while somebody else holds a counter it raises, and raises the counter afterwards', function (): void {
     $page = Page::factory()->createOne(['name' => 'Before']);
     $manager = new CapellCacheManager;
+    // The cache stores the key in another form, so the row is found by being the only one.
+    DB::table('counter_cache')->delete();
     $manager->incrementCacheKey('counter-in-a-save');
 
-    $counter = (string) DB::table('counter_cache')->where('value', serialize(1))->sole()->key;
+    $counter = (string) DB::table('counter_cache')->sole()->key;
     $marks = $this->marks;
 
     // Raised inside the save, this counter and the page would be held the wrong way round: a deadlock.
