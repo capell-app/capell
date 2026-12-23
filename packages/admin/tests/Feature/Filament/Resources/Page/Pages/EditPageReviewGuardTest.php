@@ -880,8 +880,11 @@ function createPageFromCreateForm(Site $site, Blueprint $blueprint, string $name
         ->assertHasNoFormErrors();
 }
 
-it('saves a new page as a draft, and hides Save and publish, for a creator who cannot publish when edits can be staged', function (): void {
-    bindReviewStagingHandler();
+it('saves a new page as a draft, and hides Save and publish, for a creator who cannot publish', function (bool $handler): void {
+    if ($handler) {
+        bindReviewStagingHandler();
+    }
+
     $site = creatorSite();
     $blueprint = Blueprint::factory()->page()->createOne();
     signInPageCreator($site);
@@ -893,20 +896,16 @@ it('saves a new page as a draft, and hides Save and publish, for a creator who c
 
     expect(Page::query()->where('name', 'Contributor page')->firstOrFail()->publishVisibilityState())
         ->toBe(PublishVisibilityStateEnum::draft);
-});
+})->with(['with staging' => [true], 'without staging' => [false]]);
 
-it('still publishes a new page on creation for a publisher, and for a creator when nothing can stage edits', function (bool $handler, bool $publisher): void {
+it('still publishes a new page on creation for a publisher', function (bool $handler): void {
     if ($handler) {
         bindReviewStagingHandler();
     }
 
     $site = creatorSite();
     $blueprint = Blueprint::factory()->page()->createOne();
-    $creator = signInPageCreator($site);
-
-    if ($publisher) {
-        $creator->givePermissionTo(CapellPermission::PublishPage->name());
-    }
+    signInPageCreator($site)->givePermissionTo(CapellPermission::PublishPage->name());
 
     Livewire::test(CreatePage::class)->assertSee(__('capell-admin::button.save_and_publish'));
     createPageFromCreateForm($site, $blueprint, 'Published page');
@@ -914,8 +913,8 @@ it('still publishes a new page on creation for a publisher, and for a creator wh
     expect(Page::query()->where('name', 'Published page')->firstOrFail()->publishVisibilityState())
         ->not->toBe(PublishVisibilityStateEnum::draft);
 })->with([
-    'publisher with staging' => [true, true],
-    'creator without staging' => [false, false],
+    'with staging' => [true],
+    'without staging' => [false],
 ]);
 
 it('makes a copy of a live page a draft for a creator who cannot publish when edits can be staged', function (): void {

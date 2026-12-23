@@ -138,7 +138,7 @@ it('retains preview access to assigned sites outside the current authoring scope
     $site = Site::factory()->language($english)->theme($theme)->withTranslations([$english, $french])->createOne();
     $authoring = Site::factory()->language($english)->theme($theme)->withTranslations([$english])->createOne();
     $page = Page::factory()->site($site)->withTranslations([$english, $french])->createOne();
-    $actor = createPagePreviewSiteEditor([$site, $authoring], canViewPages: true);
+    $actor = createPagePreviewSiteEditor([$site, $authoring], canEditPages: true);
 
     $renderer = Mockery::mock(ThemePreviewRendererInterface::class);
     $renderer->shouldReceive('render')->once()->withArgs(fn (Theme $theme, Site $site, Page $page, ?Language $language = null): bool => $language?->is($french) === true)
@@ -181,7 +181,7 @@ it('enforces lockdown on a valid signed page preview', function (): void {
     }
 });
 
-it('refuses a signed draft preview to a site editor who may not view its pages', function (string $preview): void {
+it('refuses a signed draft preview to a site editor who may not edit its pages', function (string $preview): void {
     $theme = Theme::factory()->defaultMeta()->createOne();
     $site = Site::factory()->theme($theme)->withTranslations()->createOne();
     $page = Page::factory()->site($site)->withTranslations(languages: $site->language)->createOne();
@@ -199,24 +199,36 @@ it('refuses a signed draft preview to a site editor who may not view its pages',
         ? IssuePagePreviewTokenAction::run($page)
         : CreateThemePreviewUrlAction::run($theme, $site, $page);
 
-    test()->actingAs(createPagePreviewSiteEditor([$site], canViewPages: true))
+    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: true))
         ->get($url)->assertOk()->assertSee('draft body');
     session()->flush();
-    test()->actingAs(createPagePreviewSiteEditor([$site], canViewPages: false))
+    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: false))
         ->get($url)->assertForbidden()->assertDontSee('draft body');
 })->with(['page', 'theme']);
 
-it('offers the draft preview only to editors who may view the page', function (): void {
+it('refuses a page preview to somebody who may only look at the page', function (): void {
+    $site = Site::factory()->theme(Theme::factory()->defaultMeta()->createOne())->withTranslations()->createOne();
+    $page = Page::factory()->site($site)->withTranslations(languages: $site->language)->createOne();
+    test()->actingAsAdmin();
+    $url = IssuePagePreviewTokenAction::run($page);
+    $reader = createPagePreviewSiteEditor([$site], canEditPages: true);
+    Role::query()->where('name', 'page-preview-viewer')->firstOrFail()->revokePermissionTo('Update:Page');
+    resolve(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    test()->actingAs($reader)->get($url)->assertForbidden();
+});
+
+it('offers the draft preview only to editors who may edit the page', function (): void {
     $site = Site::factory()->withTranslations()->createOne();
     $page = Page::factory()->site($site)->withTranslations(languages: $site->language)->createOne(['visible_from' => now()->addWeek()]);
 
-    test()->actingAs(createPagePreviewSiteEditor([$site], canViewPages: true));
+    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: true));
     // The page editor runs under the page's site scope.
     setPermissionsTeamId($site->getKey());
     expect(PreviewDraftPageHeaderAction::make()->record($page)->isVisible())->toBeTrue();
 
-    // Without View:Page the signed preview answers 403, so the editor is not offered it.
-    test()->actingAs(createPagePreviewSiteEditor([$site], canViewPages: false));
+    // Without Update:Page the signed preview answers 403, so the editor is not offered it.
+    test()->actingAs(createPagePreviewSiteEditor([$site], canEditPages: false));
     setPermissionsTeamId($site->getKey());
     expect(PreviewDraftPageHeaderAction::make()->record($page)->isVisible())->toBeFalse();
 });
@@ -235,11 +247,11 @@ it('sends a signed-out visitor to the panel sign-in before the preview signature
  *
  * @param  list<Site>  $sites
  */
-function createPagePreviewSiteEditor(array $sites, bool $canViewPages): TeamScopedPanelUser
+function createPagePreviewSiteEditor(array $sites, bool $canEditPages): TeamScopedPanelUser
 {
-    $role = Role::query()->firstOrCreate(['name' => $canViewPages ? 'page-preview-viewer' : 'page-preview-outsider', 'guard_name' => 'web']);
-    if ($canViewPages) {
-        $role->givePermissionTo(Permission::findOrCreate('View:Page', 'web'));
+    $role = Role::query()->firstOrCreate(['name' => $canEditPages ? 'page-preview-viewer' : 'page-preview-outsider', 'guard_name' => 'web']);
+    if ($canEditPages) {
+        $role->givePermissionTo(Permission::findOrCreate('View:Page', 'web'), Permission::findOrCreate('Update:Page', 'web'));
     }
 
     // The panel re-reads the signed-in user through the auth provider, so it must load the site-scoped model, as a host's does.

@@ -31,9 +31,9 @@ beforeEach(function (): void {
     $this->site = Site::factory()->withTranslations()->create();
     $this->foreign = Site::factory()->withTranslations()->create();
     $this->actor = TeamScopedPanelUser::query()->create(['name' => 'Scoped panel user', 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
-    // Previewing a draft needs permission to view pages on the site, as well as a role there.
+    // Previewing a draft needs permission to edit pages on the site, as well as a role there.
     $role = Role::query()->firstOrCreate(['name' => 'preview-editor', 'guard_name' => 'web']);
-    $role->givePermissionTo(Permission::findOrCreate('View:Page', 'web'));
+    $role->givePermissionTo(Permission::findOrCreate('View:Page', 'web'), Permission::findOrCreate('Update:Page', 'web'));
 
     $this->actor->assignRoleForSite($this->site, $role);
     setPermissionsTeamId(null);
