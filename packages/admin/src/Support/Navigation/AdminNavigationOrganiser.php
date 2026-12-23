@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Navigation;
 
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\SettingsSectionEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
@@ -12,11 +13,13 @@ use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
+use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteAdminMetricsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Pages\TranslationBoardPage;
 use Capell\Admin\Filament\Pages\UpgradePage;
+use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
@@ -40,6 +43,8 @@ use Filament\Navigation\NavigationItem;
  * first and ungrouped, then each group in enum order. Core items keep a fixed
  * order (Pages and Media lead Website) and package items follow
  * alphabetically, so package sort numbers can no longer reshuffle a group.
+ * Website and Settings stay short: {@see SettingsScreens} says which of their
+ * screens are reached from the Settings screen instead.
  */
 final class AdminNavigationOrganiser
 {
@@ -57,21 +62,23 @@ final class AdminNavigationOrganiser
         AnalyticsDashboard::class,
         SiteAdminMetricsPage::class,
         DashboardToolsPage::class,
+        SettingsPage::class,
+        SettingsListPage::class,
+        SiteResource::class,
         UserResource::class,
         RoleResource::class,
-        ActivityResource::class,
-        SettingsPage::class,
-        SiteResource::class,
-        LanguageResource::class,
+        ExtensionsPage::class,
         SiteHealthPage::class,
+        LanguageResource::class,
+        ActivityResource::class,
         ReportsPage::class,
         SecurityPage::class,
-        ExtensionsPage::class,
         UpgradePage::class,
     ];
 
     public function __construct(
         private readonly NavigationGroupResolver $resolver,
+        private readonly SettingsScreens $settingsScreens,
     ) {}
 
     /**
@@ -80,6 +87,18 @@ final class AdminNavigationOrganiser
      */
     public function organise(array $groups): array
     {
+        return $this->arrange($groups)[0];
+    }
+
+    /**
+     * The sidebar's groups, and the screens reached from the Settings screen instead, each with its heading.
+     *
+     * @param  array<NavigationGroup>  $groups
+     * @return array{list<NavigationGroup>, list<array{SettingsSectionEnum, NavigationItem}>}
+     */
+    public function arrange(array $groups): array
+    {
+        $keepsMenuShort = $this->keepsMenuShort();
         $ungrouped = [];
         $grouped = [];
         $entries = [];
@@ -88,7 +107,9 @@ final class AdminNavigationOrganiser
         $showDeveloperTools = $this->actorIsDeveloper();
 
         foreach ($groups as $group) {
-            foreach (collect($group->getItems()) as $item) {
+            $items = array_values(collect($group->getItems())->all());
+
+            foreach ($keepsMenuShort ? $this->withListedChildrenApart($items) : $items as $item) {
                 $case = $this->resolver->resolve($item->getGroup() ?? $group->getLabel());
 
                 if ($case instanceof NavigationGroupEnum && $case->isDeveloperOnly() && ! $showDeveloperTools) {
@@ -144,8 +165,18 @@ final class AdminNavigationOrganiser
         // push Settings past its item limit; nobody else is shown it.
         $sidebar = $showDeveloperTools ? [...NavigationGroupEnum::sidebar(), NavigationGroupEnum::Developer] : NavigationGroupEnum::sidebar();
 
+        $prepared = [];
+        $listed = [];
         foreach ($sidebar as $case) {
             $items = $this->prepare($grouped[$case->value] ?? [], $replaced);
+            [$prepared[$case->value], $groupListed] = $keepsMenuShort ? $this->settingsScreens->split($case, $items) : [$items, []];
+            array_push($listed, ...$this->withChildren($groupListed));
+        }
+
+        $prepared[NavigationGroupEnum::Settings->value] = $this->withSettingsLink($prepared[NavigationGroupEnum::Settings->value] ?? [], $listed);
+
+        foreach ($sidebar as $case) {
+            $items = $prepared[$case->value] ?? [];
             if ($items === []) {
                 continue;
             }
@@ -156,7 +187,104 @@ final class AdminNavigationOrganiser
                 ->collapsed($case->isCollapsedByDefault());
         }
 
+        return [$result, $listed];
+    }
+
+    /** Only Capell's own panel has the Settings screen to move links to: a host's panel and an owner's own menu stay as they are. */
+    private function keepsMenuShort(): bool
+    {
+        $panel = Filament::getCurrentOrDefaultPanel();
+
+        if ($panel === null
+            || $panel->hasNavigationBuilder()
+            || ! $panel->hasPlugin(CapellAdminPlugin::ID)
+            || ! in_array(SettingsListPage::class, $panel->getPages(), true)) {
+            return false;
+        }
+
+        $plugin = $panel->getPlugin(CapellAdminPlugin::ID);
+
+        return $plugin instanceof CapellAdminPlugin && ! $plugin->isEmbedded();
+    }
+
+    /**
+     * Filament nests a screen under its parent before this runs. One that belongs on the Settings
+     * screen, such as a list under Articles, is taken out so it is listed there.
+     *
+     * @param  list<NavigationItem>  $items
+     * @return list<NavigationItem>
+     */
+    private function withListedChildrenApart(array $items): array
+    {
+        $result = [];
+
+        foreach ($items as $item) {
+            $apart = [];
+            $children = [];
+
+            foreach (collect($item->getChildItems()) as $child) {
+                if ($this->settingsScreens->namedSection($child) instanceof SettingsSectionEnum) {
+                    $apart[] = $child;
+                } else {
+                    $children[] = $child;
+                }
+            }
+
+            array_push($result, $apart === [] ? $item : (clone $item)->childItems($children), ...$apart);
+        }
+
+        return array_map(
+            fn (NavigationItem $item): NavigationItem => $item->getParentItem() !== null && $this->settingsScreens->namedSection($item) instanceof SettingsSectionEnum
+                ? (clone $item)->parentItem(null)
+                : $item,
+            $result,
+        );
+    }
+
+    /**
+     * A listed screen no longer opens a branch of the sidebar, so the screens under it are listed beside it.
+     *
+     * @param  list<array{SettingsSectionEnum, NavigationItem}>  $listed
+     * @return list<array{SettingsSectionEnum, NavigationItem}>
+     */
+    private function withChildren(array $listed): array
+    {
+        $result = [];
+
+        foreach ($listed as [$section, $item]) {
+            $result[] = [$section, $item];
+
+            foreach (collect($item->getChildItems()) as $child) {
+                $result[] = [$this->settingsScreens->namedSection($child) ?? $section, $child];
+            }
+        }
+
         return $result;
+    }
+
+    /**
+     * Settings is the marked entry while one of the screens it lists is open. Someone who may not open
+     * the Settings screen itself gets a Settings link to the same list, holding only their own screens.
+     *
+     * @param  list<NavigationItem>  $items
+     * @param  list<array{SettingsSectionEnum, NavigationItem}>  $listed
+     * @return list<NavigationItem>
+     */
+    private function withSettingsLink(array $items, array $listed): array
+    {
+        if ($listed === []) {
+            return $items;
+        }
+
+        $settings = array_find($items, static fn (NavigationItem $item): bool => $item->getKey() === SettingsPage::class);
+        $opened = $settings ?? SettingsListPage::getNavigationItems()[0];
+        $screens = array_column($listed, 1);
+        $link = (clone $opened)->isActiveWhen(static fn (): bool => $opened->isActive()
+            || array_any($screens, static fn (NavigationItem $item): bool => $item->isActive()));
+
+        return $settings instanceof NavigationItem
+            ? array_map(static fn (NavigationItem $item): NavigationItem => $item === $settings ? $link : $item, $items)
+            : [$link, ...$items];
     }
 
     /** Developer tools are for the people who fix the site: the super admin and anyone with "Show developer tools" on. */

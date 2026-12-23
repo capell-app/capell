@@ -6,6 +6,7 @@ namespace Capell\Marketplace\Filament\Pages;
 
 use BackedEnum;
 use Capell\Admin\Enums\NavigationGroupEnum;
+use Capell\Admin\Enums\SettingsSectionEnum;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Permissions\CapellAbility;
@@ -64,6 +65,12 @@ final class MarketplacePage extends Page implements HasActions
     public static function getNavigationGroup(): NavigationGroupEnum
     {
         return NavigationGroupEnum::Settings;
+    }
+
+    /** @return array{section: string, about: string} how the Settings screen lists this screen */
+    public static function settingsScreen(): array
+    {
+        return ['section' => SettingsSectionEnum::Extensions->value, 'about' => (string) __('capell-marketplace::navigation.extensions_marketplace_about')];
     }
 
     #[Override]

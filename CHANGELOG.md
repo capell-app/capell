@@ -7,6 +7,9 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The admin menu is shorter. Website keeps what an editor uses in a normal week, at most six links, and Settings keeps five: Settings, Sites, Users, Extensions and Site health. Translations, Redirects, Languages, the activity log and other screens are on the Settings screen, under plain headings, each with a line saying what it is for. Somebody who may not open Settings gets the same list with only their own screens. No address or permission changes, and the search finds every screen. A site's own screens and menu stay as they are.
+- **Dashboard tools** is now called **Charts and figures**. The search still finds it by its old name.
+- A package page that takes the place of a Core screen, such as another Redirects screen, is now the one linked. It was hidden, so the Core screen showed instead.
 - A form with one language lines its translated fields up with the rest of the page. They stood in from everything below them, because the space inside the box round the language tabs stayed when there were no tabs.
 - The page editor's notices, such as "Sam is editing this page" or "You are offline", look like the admin's other notices: an icon, one coloured button for the main step and a clear gap to the form. If the browser still has an older script than the page, one sentence asks for a reload; the notice used to show empty buttons and an empty text box.
 - The layout select shows the chosen layout's name alone. The line under it says how many pages use the layout, leaving out pages in the bin, and **Edit layout** above it opens the chosen layout in a new tab, for people who may edit it. The same goes for new pages, articles and events.
