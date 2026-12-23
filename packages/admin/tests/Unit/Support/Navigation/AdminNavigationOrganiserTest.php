@@ -5,8 +5,8 @@ declare(strict_types=1);
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
-use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
 use Capell\Admin\Support\CapellAdminManager;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
@@ -57,31 +57,31 @@ it('keeps core items in their fixed order and sorts package items by label, igno
     $groups = resolve(AdminNavigationOrganiser::class)->organise([
         NavigationGroup::make('Website')->items([
             NavigationItem::make('Tags')->group(NavigationGroupEnum::Website)->sort(-500)->url('/admin/tags'),
-            NavigationItem::make('Redirects')->key(RedirectResource::class)->group(NavigationGroupEnum::Website)->sort(9)->url('/admin/redirects'),
+            NavigationItem::make('Media')->key(MediaResource::class)->group(NavigationGroupEnum::Website)->sort(9)->url('/admin/media'),
             NavigationItem::make('Articles')->group(NavigationGroupEnum::Website)->sort(2)->url('/admin/articles'),
             NavigationItem::make('Pages')->key(PageResource::class)->group(NavigationGroupEnum::Website)->sort(50)->url('/admin/pages'),
         ]),
     ]);
 
-    expect(organisedLabels($groups)['Website'])->toBe(['Pages', 'Redirects', 'Articles', 'Tags']);
+    expect(organisedLabels($groups)['Website'])->toBe(['Pages', 'Media', 'Articles', 'Tags']);
 });
 
 it('shows a replacement in the replaced item place and hides the replaced item only when the replacement is present', function (): void {
-    CapellAdmin::replaceNavigationItem(RedirectResource::class, 'package.redirects');
-    $redirects = NavigationItem::make('Redirects')->key(RedirectResource::class)->group(NavigationGroupEnum::Website)->url('/admin/redirects');
+    CapellAdmin::replaceNavigationItem(MediaResource::class, 'package.media');
+    $media = NavigationItem::make('Media')->key(MediaResource::class)->group(NavigationGroupEnum::Website)->url('/admin/media');
     $pages = NavigationItem::make('Pages')->key(PageResource::class)->group(NavigationGroupEnum::Website)->url('/admin/pages');
     $articles = NavigationItem::make('Articles')->group(NavigationGroupEnum::Website)->url('/admin/articles');
 
     $withReplacement = resolve(AdminNavigationOrganiser::class)->organise([NavigationGroup::make()->items([
         $articles,
-        NavigationItem::make('URL manager')->key('package.redirects')->group(NavigationGroupEnum::Website)->url('/admin/url-manager'),
-        $redirects,
+        NavigationItem::make('Media manager')->key('package.media')->group(NavigationGroupEnum::Website)->url('/admin/media-manager'),
+        $media,
         $pages,
     ])]);
-    $withoutReplacement = resolve(AdminNavigationOrganiser::class)->organise([NavigationGroup::make()->items([$redirects, $pages])]);
+    $withoutReplacement = resolve(AdminNavigationOrganiser::class)->organise([NavigationGroup::make()->items([$media, $pages])]);
 
-    expect(organisedLabels($withReplacement)['Website'])->toBe(['Pages', 'URL manager', 'Articles'])
-        ->and(organisedLabels($withoutReplacement)['Website'])->toBe(['Pages', 'Redirects']);
+    expect(organisedLabels($withReplacement)['Website'])->toBe(['Pages', 'Media manager', 'Articles'])
+        ->and(organisedLabels($withoutReplacement)['Website'])->toBe(['Pages', 'Media']);
 });
 
 it('lists every item in a group beyond the core item limit', function (): void {

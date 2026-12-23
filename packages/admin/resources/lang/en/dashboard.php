@@ -115,7 +115,7 @@ return [
     'explore_analytics' => 'Explore analytics',
     'analytics_heading' => 'Analytics',
     'tools_period' => 'Date range',
-    'tools_heading' => 'Dashboard tools',
+    'tools_heading' => 'Charts and figures',
     'overview_empty_description' => 'No performance panels are available for your role or current settings.',
 
     'empty_heading' => 'Your dashboard is ready',
