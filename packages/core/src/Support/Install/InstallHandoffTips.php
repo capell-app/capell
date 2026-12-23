@@ -9,6 +9,7 @@ use Capell\Core\Data\InstallInputData;
 use Capell\Core\Data\Manifest\ExtensionInstallTipData;
 use Capell\Core\Data\NewUserData;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Packages\PackageRoleResolver;
 use InvalidArgumentException;
 
@@ -152,6 +153,11 @@ final class InstallHandoffTips
             return $this->tip(self::KEY_FIRST_PAGE, 'first_page_demo', ['url' => $facts->publicUrl]);
         }
 
+        // The host still answers its own addresses, and only Core and Admin are installed, so nothing shows this page yet.
+        if (InstallMode::isEmbedded() && in_array($facts->firstPageStatus, ['editable', 'present_unverified'], true)) {
+            return $this->tip(self::KEY_FIRST_PAGE, 'first_page_embedded');
+        }
+
         return match ($facts->firstPageStatus) {
             'editable' => $this->tip(self::KEY_FIRST_PAGE, 'first_page_editable', ['url' => $facts->publicUrl]),
             'present_unverified' => $facts->adminUrl === null
@@ -228,6 +234,7 @@ final class InstallHandoffTips
             'sign_in_existing' => [__('capell-core::install.handoff.tips.sign_in_existing.label'), __('capell-core::install.handoff.tips.sign_in_existing.detail', $replace)],
             'sign_in_no_admin' => [__('capell-core::install.handoff.tips.sign_in_no_admin.label'), __('capell-core::install.handoff.tips.sign_in_no_admin.detail', $replace)],
             'first_page_editable' => [__('capell-core::install.handoff.tips.first_page_editable.label'), __('capell-core::install.handoff.tips.first_page_editable.detail', $replace)],
+            'first_page_embedded' => [__('capell-core::install.handoff.tips.first_page_embedded.label'), __('capell-core::install.handoff.tips.first_page_embedded.detail')],
             'first_page_unverified' => [__('capell-core::install.handoff.tips.first_page_unverified.label'), __('capell-core::install.handoff.tips.first_page_unverified.detail', $replace)],
             'first_page_unverified_no_admin' => [__('capell-core::install.handoff.tips.first_page_unverified_no_admin.label'), __('capell-core::install.handoff.tips.first_page_unverified_no_admin.detail', $replace)],
             'first_page_draft' => [__('capell-core::install.handoff.tips.first_page_draft.label'), __('capell-core::install.handoff.tips.first_page_draft.detail', $replace)],

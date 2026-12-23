@@ -331,6 +331,10 @@ return [
                 'label' => 'Your site',
                 'detail' => 'Your homepage is published at :url. Edit it under Admin → Pages.',
             ],
+            'first_page_embedded' => [
+                'label' => 'Your site',
+                'detail' => 'Capell made a home page, which you can edit under Pages. Visitors do not see it yet: your application keeps its own home page, and public Capell pages need the Frontend package. See “Show pages to visitors” in docs/admin/embedded-panel.md.',
+            ],
             'first_page_unverified' => [
                 'label' => 'Your site',
                 'detail' => 'Published at :url. Its edit link is ready from the next request: open :admin_url and choose Pages.',

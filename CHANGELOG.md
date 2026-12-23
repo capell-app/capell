@@ -7,6 +7,15 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- When Capell runs inside an existing Filament panel:
+    - The page editor's buttons save again. Every save answered "not found", because the update lost the site the page is on. The same fix covers ordinary installs that keep roles per site.
+    - People with a role on every site see the pages of all sites until they pick one, and people with roles on certain sites start on one of theirs. The site switcher also works on a phone, and offers only the sites a person works on.
+    - Settings opens when your application has no Users screen of its own.
+    - Installing an extension no longer stops every page of your panel when your User model has no roles package.
+    - The page editor keeps words as they are typed. **Preview** is offered only once the Frontend package is installed to draw the page.
+    - Your own Users and Roles screens follow your own rules only, and signing in leads where your application sends people.
+    - A User model that does not implement Filament's `FilamentUser` works on a local machine, as it does in Filament. The installer's health check counts people with a Capell role, so a new install no longer stops there.
+- Admin pages recover within five minutes, not an hour, when the notifications table is removed by hand.
 - **Preview** works on live pages as well as drafts, and shows your own unpublished changes. Only people who can edit the page can open it, and visitors keep seeing the live words. The editor says "Draft saved, not live" or "Published", and **Discard my changes** brings the live words back after asking.
 - Somebody who can write pages but not publish them, such as an Author, has one main button: **Send for review**. The page waits under **Needs approval** on the dashboard of everybody who can publish it, and each gets a notification. While it waits, the button says **Waiting for review**. The notification bell now shows on every site's admin whose users and `notifications` table support it, not only where Capell supplies the panel. Authors no longer see publishing buttons that do nothing, and a page they create starts as a draft.
 - Scheduling a page to publish or unpublish says which time zone the time is in, with its offset on that date, before you save. The zone is the site's own, from `capell-admin.dashboard.work_first.site_timezones`, or the admin panel's. A time that has passed there is refused. When the clocks change, the form says what happens: a time that comes round twice means the first one, and a time that is skipped moves forward.

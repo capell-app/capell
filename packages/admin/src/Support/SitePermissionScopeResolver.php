@@ -172,7 +172,7 @@ final class SitePermissionScopeResolver
             return;
         }
 
-        $start = Site::query()->whereKey($siteIds->all())->orderByDesc('default')->orderBy('id')->value('id');
+        $start = SiteAccess::forActor($user, acrossAssignedSites: true)->query(Site::class)->orderByDesc('default')->orderBy('id')->value('id');
 
         if (is_numeric($start)) {
             $request->session()->put('capell.current_site_id', (int) $start);
