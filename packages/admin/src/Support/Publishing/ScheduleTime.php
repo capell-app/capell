@@ -45,10 +45,10 @@ final class ScheduleTime
         return sprintf('%s (%s)', $local->translatedFormat($dateFormat), self::describeZone($local, $zone));
     }
 
-    /** "Europe/London, UTC+01:00": the offset is the one on that date, which changes with the clocks. */
+    /** "Europe/London, UTC+01:00": the offset is the one on that date, which changes with the clocks. UTC is its own offset. */
     public static function describeZone(CarbonInterface $at, string $zone): string
     {
-        return $zone . ', UTC' . CarbonImmutable::instance($at)->setTimezone($zone)->format('P');
+        return $zone === 'UTC' ? $zone : $zone . ', UTC' . CarbonImmutable::instance($at)->setTimezone($zone)->format('P');
     }
 
     /**

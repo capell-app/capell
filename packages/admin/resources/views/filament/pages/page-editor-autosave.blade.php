@@ -9,6 +9,8 @@
     An image or link chosen in a dialog reaches the text through run-rich-editor-commands.
     TinyMCE types inside its own frame, where no event reaches this page, so its text is
     noticed when it reaches the form.
+
+    On a phone the status has a line of its own, so the buttons beside it stay in one row.
 --}}
 <div
     x-data="{
@@ -102,7 +104,7 @@
     "
     x-on:run-rich-editor-commands.window="$event.detail.livewireId === $wire.id && saveSoon()"
     x-on:content-lock-free.window="unsaved && save()"
-    class="flex items-center text-xs text-gray-500 dark:text-gray-400"
+    class="flex items-center text-xs text-gray-500 max-sm:w-full max-sm:[.fi-header-actions-ctn:has(&)]:flex-wrap max-sm:[.fi-header-actions-ctn:has(&)]:gap-y-1 dark:text-gray-400"
     role="status"
     aria-live="polite"
     data-page-editor-autosave

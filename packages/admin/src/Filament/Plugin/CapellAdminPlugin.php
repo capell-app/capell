@@ -89,6 +89,7 @@ use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View;
 use LaraZeus\SpatieTranslatable\SpatieTranslatablePlugin;
@@ -245,6 +246,12 @@ class CapellAdminPlugin implements Plugin
         // A panel made by filament:install signs people in but offers no way back in after a forgotten password.
         if ($panel->hasLogin() && ! $panel->hasPasswordReset()) {
             $panel->passwordReset();
+        }
+
+        // Nor does it show the bell, where a page sent for review, Notes mentions and package alerts arrive.
+        // The configured value is read as set, so nothing asks the database while the panel is being built.
+        if ((fn (): bool|Closure => $this->hasDatabaseNotifications)->call($panel) === false) {
+            $panel->databaseNotifications(static fn (): bool => self::hasNotificationsTable())->databaseNotificationsPolling('60s');
         }
 
         $panel->authMiddleware(self::authMiddleware());
@@ -542,6 +549,18 @@ class CapellAdminPlugin implements Plugin
         }
 
         return $this;
+    }
+
+    /** The bell reads this table, so an application without one keeps a working panel with no bell. */
+    private static function hasNotificationsTable(): bool
+    {
+        return once(static function (): bool {
+            try {
+                return Schema::hasTable('notifications');
+            } catch (Throwable) {
+                return false;
+            }
+        });
     }
 
     private function registerEmbedded(Panel $panel): void

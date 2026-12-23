@@ -47,6 +47,7 @@ it('says which time zone a publish date is in before it is saved, and publishes 
 })->with([
     'summer time' => ['Europe/London', '2027-06-12 09:00', '2027-06-12 08:00', ['Saturday 12 June 2027, 09:00 (Europe/London, UTC+01:00)']],
     'winter time' => ['Europe/London', '2027-02-12 09:00', '2027-02-12 09:00', ['09:00 (Europe/London, UTC+00:00)']],
+    'a site in UTC' => ['UTC', '2027-06-12 09:00', '2027-06-12 09:00', ['09:00 (UTC)']],
     'a time the clocks skip' => ['Europe/London', '2027-03-28 01:30', '2027-03-28 01:30', ['02:30 (Europe/London, UTC+01:00)', 'there is no 01:30 that day. 02:30 is used instead.']],
     'a time that comes round twice' => ['Europe/London', '2027-10-31 01:30', '2027-10-31 00:30', ['01:30 (Europe/London, UTC+01:00)', '01:30 comes round twice. The first one is used.']],
     'a time that comes round twice west of Greenwich' => ['America/New_York', '2027-11-07 01:15', '2027-11-07 05:15', ['01:15 (America/New_York, UTC-04:00)', '01:15 comes round twice. The first one is used.']],
