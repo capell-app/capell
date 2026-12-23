@@ -8,6 +8,7 @@ use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
+use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Pages\UpgradePage;
@@ -102,6 +103,10 @@ it('keeps the core sidebar within the agreed limits', function (): void {
 
     expect($groups->count())->toBeLessThanOrEqual(NavigationLimits::maxGroups());
 
+    expect(sidebarItemKeysByGroup($groups)['Website'])->toHaveCount(2)
+        ->and(NavigationLimits::maxWebsiteItems())->toBe(6)
+        ->and(count(sidebarItemKeysByGroup($groups)['Settings']))->toBeLessThanOrEqual(5);
+
     foreach ($groups as $group) {
         $count = collect($group->getItems())->count();
         expect($count)->toBeLessThanOrEqual(NavigationLimits::maxItemsPerGroup(), PlainLabel::from($group->getLabel()) . ' is over the item limit');
@@ -149,8 +154,7 @@ it('shows a super admin Settings for running the site, with the developer tools 
 
     expect($groups)->not->toHaveKey('Tools')->not->toHaveKey('System')
         ->and(array_key_last($groups))->toBe('Developer')
-        ->and($groups['Settings'])->toContain(SettingsPage::class, SiteResource::class, LanguageResource::class, SiteHealthPage::class, ExtensionsPage::class)
-        ->not->toContain(InboundWebhookEventResource::class)
+        ->and($groups['Settings'])->toBe([SettingsPage::class, SiteResource::class, UserResource::class, ExtensionsPage::class, SiteHealthPage::class])
         ->and($groups['Developer'])->toContain(InboundWebhookEventResource::class);
 });
 
@@ -173,7 +177,7 @@ it('lets a site owner without developer permissions run the site from Settings a
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
     expect($groups)->toHaveKey('Settings')->not->toHaveKey('Developer')
-        ->and($groups['Settings'])->toContain(SiteResource::class, LanguageResource::class, SiteHealthPage::class);
+        ->and($groups['Settings'])->toBe([SettingsListPage::class, SiteResource::class, SiteHealthPage::class]);
 });
 
 it('shows cluster and resource sub-navigation as tabs above the content so tables keep the full width', function (): void {
