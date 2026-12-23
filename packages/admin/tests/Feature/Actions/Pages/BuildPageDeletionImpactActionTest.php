@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\BuildPageDeletionImpactAction;
+use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Admin\Tests\Unit\Support\Pages\Fixtures\NonPageablePageForResolverTest;
 use Capell\Core\Actions\ContentGraph\StoreContentGraphEdgeAction;
 use Capell\Core\Data\ContentGraph\ContentGraphEdgeData;
@@ -11,6 +12,7 @@ use Capell\Core\Enums\ContentGraph\ContentGraphEdgeKind;
 use Capell\Core\Enums\ContentGraph\ContentGraphEdgeStrength;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -31,7 +33,7 @@ function linkTo(Model $target, Page $source, ?int $siteId = null): void
     ));
 }
 
-it('reports child pages, URLs and incoming links with a safe pageable URL filter', function (): void {
+it('reports URLs and incoming links with a safe pageable URL filter', function (): void {
     $this->actingAsAdmin();
     $page = Page::factory()->createOne();
     PageUrl::factory()->page($page)->site($page->site)->language($page->site->language)->count(2)->create();
@@ -40,9 +42,9 @@ it('reports child pages, URLs and incoming links with a safe pageable URL filter
 
     $impact = BuildPageDeletionImpactAction::run($page->loadCount(['pageUrls', 'children']));
 
-    expect($impact->knownReferenceCount)->toBe(5)
+    expect($impact->knownReferenceCount)->toBe(3)
         ->and($impact->authoritative)->toBeFalse()
-        ->and($impact->affectedLabel)->toContain('2 child pages')->toContain('2 known page URLs')->toContain('1 page or menu links here')
+        ->and($impact->affectedLabel)->not->toContain('child page')->toContain('2 known page URLs')->toContain('1 page or menu links here')
         ->and(urldecode((string) $impact->referencesUrl))
         ->toContain('filters[pageable][pageable_type]=' . $page->getMorphClass())
         ->toContain('filters[pageable][pageable_id]=' . $page->getKey());
@@ -133,7 +135,7 @@ it('names every page that goes with a deleted page, however deep, and says where
 
     expect($impact->pagesLabel)
         ->toBe('This also deletes the 2 pages under it: Weddings, Prices. You can bring them back from Recently deleted.')
-        ->and($impact->affectedLabel)->toContain('2 child pages');
+        ->and((string) $impact->affectedLabel)->not->toContain('child page');
 });
 
 it('names the first pages and counts the rest', function (): void {
@@ -154,12 +156,25 @@ it('leaves pages that were selected themselves out of the pages that also go', f
     $impact = BuildPageDeletionImpactAction::make()->handleMany([$page->refresh(), $selected->refresh()]);
 
     expect($impact->pagesLabel)->toContain('This also deletes the page under them: Other child.')
-        ->and($impact->pagesLabel)->not->toContain('Selected child')
-        ->and($impact->affectedLabel)->toContain('1 child page');
+        ->and($impact->pagesLabel)->not->toContain('Selected child');
 });
 
 it('says nothing about other pages when none go', function (): void {
     $this->actingAsAdmin();
 
     expect(BuildPageDeletionImpactAction::run(Page::factory()->createOne())->pagesLabel)->toBeNull();
+});
+
+it('names only the pages under it that the person can open', function (): void {
+    $page = Page::factory()->createOne();
+    $otherSite = Site::factory()->createOne();
+    pagesUnder($page, 'Weddings');
+    [$elsewhere] = pagesUnder($page, 'Private plans');
+    // The page tree keeps a page on its parent's site, so an older record is made by hand.
+    Page::query()->whereKey($elsewhere->getKey())->toBase()->update(['site_id' => $otherSite->getKey()]);
+    $this->actingAs(ScopedAdminUser::make(collect([$page->site_id])));
+
+    expect(BuildPageDeletionImpactAction::run($page->refresh())->pagesLabel)
+        ->toContain('This also deletes the page under it: Weddings.')
+        ->not->toContain('Private plans');
 });

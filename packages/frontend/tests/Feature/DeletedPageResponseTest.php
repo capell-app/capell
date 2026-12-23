@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PageTypeEnum;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Frontend\Actions\ResolveSystemPageAction;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
@@ -90,6 +92,43 @@ it('still answers 404 for an address that never existed', function (): void {
         ->assertNotFound()
         ->assertSeeText('We looked everywhere');
 });
+
+it('answers 404 for a deleted page that visitors never saw', function (Closure $attributes): void {
+    [$site, $english] = deletedPageSite();
+    $page = Page::factory()->site($site)->withTranslations($english, [], slug: 'plans')->createOne($attributes());
+    $page->delete();
+
+    $this->travel(2)->days();
+
+    $this->get(deletedPageAddress($site, $english, $page))->assertNotFound();
+})->with([
+    'a draft' => [fn (): array => ['visible_from' => PublishSentinel::draftValue()]],
+    'deleted before its date' => [fn (): array => ['visible_from' => now()->addDay()]],
+    'a type of page visitors cannot open' => [fn (): array => ['blueprint_id' => Blueprint::factory()->page()->createOne(['meta' => ['accessible' => false]])->getKey(), 'visible_from' => null]],
+]);
+
+it('answers 410 for a page that had ended before it was deleted', function (): void {
+    [$site, $english] = deletedPageSite();
+    $page = Page::factory()->site($site)->withTranslations($english, [], slug: 'sale')
+        ->createOne(['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()]);
+    $page->delete();
+
+    $this->get(deletedPageAddress($site, $english, $page))->assertStatus(410);
+});
+
+it('answers 404 when only another site or another language had the address', function (string $kept): void {
+    [$site, $english, $french] = deletedPageSite();
+    $page = Page::factory()->site($site)->withTranslations($english, [], slug: 'services')->published()->createOne();
+    $address = deletedPageAddress($site, $english, $page);
+    $page->delete();
+    $this->get($address)->assertStatus(410);
+
+    PageUrl::withTrashed()->where('pageable_id', $page->getKey())->toBase()->update($kept === 'site'
+        ? ['site_id' => Site::factory()->createOne()->getKey()]
+        : ['language_id' => $french->getKey()]);
+
+    $this->get($address)->assertNotFound();
+})->with(['site', 'language']);
 
 it('answers 410 when a deleted record of another page type leaves its address behind', function (): void {
     $article = new class extends Page

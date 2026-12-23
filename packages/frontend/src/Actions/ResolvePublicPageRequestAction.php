@@ -22,6 +22,7 @@ use Capell\Frontend\Support\Cache\PublicUrlMissCache;
 use Capell\Frontend\Support\Loader\PageLoader;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\RedirectResponse;
@@ -244,7 +245,13 @@ final class ResolvePublicPageRequestAction
             ->whereHasMorph(
                 'pageable',
                 $types,
-                fn (BuilderContract $query): BuilderContract => $query->onlyTrashed()->where('site_id', $site->getKey()),
+                fn (BuilderContract $query): BuilderContract => $query->onlyTrashed()
+                    ->where('site_id', $site->getKey())
+                    ->whereHas('blueprint', static fn (Builder $blueprint): Builder => $blueprint->scopes(['accessible']))
+                    // Still a draft or waiting for its date when it was deleted: visitors never saw it.
+                    ->where(fn (BuilderContract $published): BuilderContract => $published
+                        ->whereNull('visible_from')
+                        ->orWhereColumn('visible_from', '<=', 'deleted_at')),
             )
             ->exists();
     }

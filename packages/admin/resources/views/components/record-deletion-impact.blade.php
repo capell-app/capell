@@ -6,7 +6,9 @@
     {{ $attributes->class('flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-600 dark:text-gray-300') }}
     role="status"
 >
-    @if ($impact->knownReferenceCount === 0)
+    @if ($impact->knownReferenceCount === 0 && filled($impact->pagesLabel))
+        {{-- The pages that also go, named below, are the whole answer. --}}
+    @elseif ($impact->knownReferenceCount === 0)
         <span>
             {{ $impact->authoritative
                 ? __('capell-admin::generic.deletion_impact_unused')

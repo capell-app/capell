@@ -524,7 +524,7 @@ class CapellAdminPlugin implements Plugin
         return $this;
     }
 
-    /** Links to Admin's published stylesheets. They load before the panel's theme, which can still override them. */
+    /** Links to Admin's published stylesheets. They load before the panel's theme, whose rules outside a CSS layer can override them. */
     private function stylesheets(string ...$ids): string
     {
         $links = [];

@@ -59,16 +59,14 @@ final class BuildPageDeletionImpactAction
     /** @param  list<string>  $pagesUnder */
     private function build(array $pagesUnder, int $urls, int $links, ?string $referencesUrl = null, bool $severalSelected = false): RecordDeletionImpactData
     {
-        $children = count($pagesUnder);
         $parts = array_filter([
-            $children > 0 ? trans_choice('capell-admin::generic.deletion_impact_child_pages', $children, ['count' => $children]) : null,
             $urls > 0 ? trans_choice('capell-admin::generic.deletion_impact_page_urls', $urls, ['count' => $urls]) : null,
             $links > 0 ? trans_choice('capell-admin::generic.deletion_impact_incoming_links', $links, ['count' => $links]) : null,
         ]);
-        $total = $children + $urls + $links;
 
         return new RecordDeletionImpactData(
-            knownReferenceCount: $total,
+            // The pages that also go are named on their own line.
+            knownReferenceCount: $urls + $links,
             // Links come from tracked content only, so a count is never the full picture.
             authoritative: false,
             noReferencesLabel: (string) __('capell-admin::generic.deletion_impact_no_tracked_uses'),

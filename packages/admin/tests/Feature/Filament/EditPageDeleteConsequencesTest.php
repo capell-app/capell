@@ -21,6 +21,6 @@ it('names the child pages and URLs a page delete affects in the edit page confir
 
     $modal = $component->instance()->getMountedAction()?->getModalContent();
 
-    expect((string) $modal?->render())->toContain('2 child pages')
+    expect((string) $modal?->render())->not->toContain('2 child pages')
         ->toContain('This also deletes the 2 pages under it: Weddings, Parties &amp; balls.');
 });

@@ -74,6 +74,15 @@ it('says the old address already forwards, links to Redirects and asks for nothi
         ->and(data_get($notice->toArray(), 'actions.0.url'))->toBe(RedirectResource::getUrl('index'));
 });
 
+it('does not say people are sent to a page that is still a draft', function (): void {
+    [$page] = pageWithAddress('first');
+    $page->update(['visible_from' => PublishSentinel::draftValue()]);
+
+    saveAddress($page, 'second');
+
+    expect(addressNotice(sentNotices())->getTitle())->toBe('Address changed');
+});
+
 it('leaves the link to Redirects out for someone who cannot open that screen', function (): void {
     [$page] = pageWithAddress('first');
     foreach (['View:Page', 'Update:Page'] as $permission) {

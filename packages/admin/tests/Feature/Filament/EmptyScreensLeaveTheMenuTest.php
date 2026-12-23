@@ -8,6 +8,8 @@ use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Admin\Tests\Support\StoredWebhookEvent;
 use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Facades\Filament;
+use Filament\GlobalSearch\GlobalSearchResult;
 
 use function Pest\Laravel\get;
 
@@ -33,4 +35,15 @@ it('keeps Webhook events out of the menu until one arrives, and opens it by addr
     StoredWebhookEvent::create();
 
     expect(InboundWebhookEventResource::shouldRegisterNavigation())->toBeTrue();
+});
+
+it('finds both screens in the search while they are out of the menu', function (): void {
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+    Filament::bootCurrentPanel();
+
+    $found = fn (string $search): array => collect(expectPresent(Filament::getGlobalSearchProvider())->getResults($search)?->getCategories()->get('Screens') ?? [])
+        ->map(fn (GlobalSearchResult $result): string => $result->url)->all();
+
+    expect($found('webhook'))->toContain(InboundWebhookEventResource::getUrl('index'))
+        ->and($found('site metrics'))->toContain(SiteAdminMetricsPage::getUrl());
 });

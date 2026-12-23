@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Pages;
 
 use Capell\Admin\Filament\Resources\Redirects\RedirectResource;
+use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Events\PageUrlsRewritten;
 use Capell\Core\Models\PageUrl;
@@ -50,7 +51,10 @@ final class NotifyForwardedAddressesAction
 
         Notification::make('address-changed')
             ->success()
-            ->title(__('capell-admin::page_address.changed'))
+            // Nobody is sent to a page that visitors cannot open yet.
+            ->title(VisitorAccess::isPublished($rewrite->page)
+                ? __('capell-admin::page_address.changed')
+                : __('capell-admin::page_address.changed_unpublished'))
             ->body($pagesUnder > 0 ? trans_choice('capell-admin::page_address.pages_under', $pagesUnder) : null)
             ->actions(RedirectResource::canAccess() ? [
                 Action::make('redirects')

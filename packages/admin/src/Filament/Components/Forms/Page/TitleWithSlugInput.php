@@ -12,11 +12,10 @@ use Capell\Admin\Filament\Components\Forms\TranslationLanguageSelect;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Support\Filament\RawState;
+use Capell\Admin\Support\Pages\VisitorAccess;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Contracts\Pageable;
-use Capell\Core\Enums\PublishVisibilityStateEnum;
-use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -260,9 +259,7 @@ class TitleWithSlugInput
             $page = $edited;
         }
 
-        return $page instanceof Publishable
-            && $page->publishVisibilityState() === PublishVisibilityStateEnum::published
-            && $translation?->pageUrl?->status === true;
+        return VisitorAccess::canOpen($page, $translation?->pageUrl);
     }
 
     private static function resolveAfterLabelSchema(FusedGroup $component): ?Schema
