@@ -147,3 +147,28 @@ it('offers no drop upload while viewing all sites', function (): void {
 
     expect(CapellMedia::query()->count())->toBe(0);
 });
+
+it('says how large a file may be, at the box and when a file is refused', function (): void {
+    config()->set('files.max_upload_mb', 1);
+    $site = Site::factory()->createOne();
+    $modal = Livewire::test(ListMedia::class)->mountAction('upload-files')
+        ->assertMountedActionModalSee('Each can be up to 1 MB.');
+
+    $modal->fillForm(['site_id' => $site->getKey()])->goToNextWizardStep()
+        ->assertMountedActionModalSee('Choose files of up to 1 MB each, or paste a video link.');
+
+    $modal->fillForm(['files' => [UploadedFile::fake()->image('large.jpg')->size(1100)]])->goToNextWizardStep()
+        ->assertHasFormErrors(['files'])
+        ->assertMountedActionModalSee('This file is too big. Files can be up to 1 MB.');
+});
+
+it('refuses a file that is not a picture before the details are asked for', function (): void {
+    $site = Site::factory()->createOne();
+
+    Livewire::test(ListMedia::class)->mountAction('upload-files')
+        ->fillForm(['site_id' => $site->getKey(), 'files' => [UploadedFile::fake()->createWithContent('notes.jpg', 'Just words.')]])
+        ->goToNextWizardStep()
+        ->assertMountedActionModalSee('damaged or is not a picture');
+
+    expect(CapellMedia::query()->count())->toBe(0);
+});

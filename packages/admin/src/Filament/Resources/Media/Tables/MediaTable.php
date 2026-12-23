@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Media\Tables;
 
 use Capell\Admin\Actions\Blueprints\UpdateBlueprintAction;
+use Capell\Admin\Actions\GetTextImageLimitAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthIndexAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthStateAction;
 use Capell\Admin\Actions\Media\ResolvePublicMediaLinkAction;
@@ -690,6 +691,9 @@ class MediaTable implements TableConfigurator
                     ->preventFilePathTampering()
                     ->rule(new StorableUploadRule)
                     ->label(__('capell-admin::media.replacement_file'))
+                    ->maxSize(GetTextImageLimitAction::run())
+                    ->helperText(__('capell-admin::media.upload_file_limit', ['limit' => GetTextImageLimitAction::megabytes(GetTextImageLimitAction::run())]))
+                    ->validationMessages(['required' => __('capell-admin::media.upload_file_required', ['limit' => GetTextImageLimitAction::megabytes(GetTextImageLimitAction::run())])])
                     ->required(),
             ])
             ->action(function (Media $record, array $data): void {

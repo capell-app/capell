@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Resources\Media\Pages;
 
+use Capell\Admin\Actions\GetTextImageLimitAction;
 use Capell\Admin\Actions\Media\ApplyMediaBatchMetadataAction;
 use Capell\Admin\Actions\Media\CreateExternalVideoMediaAction;
 use Capell\Admin\Actions\Media\UploadSiteMediaAction;
@@ -23,6 +24,7 @@ use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Media\ExternalVideoUrl;
+use Capell\Core\Support\Media\StorableUploadRule;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
 use Filament\Actions\Action;
@@ -79,6 +81,12 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
         parent::mount();
 
         $this->currentSiteId = $this->resolveCurrentSiteId();
+    }
+
+    /** In megabytes, as the upload boxes say it. */
+    public function uploadLimit(): string
+    {
+        return GetTextImageLimitAction::megabytes(GetTextImageLimitAction::run());
     }
 
     public function canDropUpload(): bool
@@ -181,7 +189,7 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                         if ($this->hasUploadedFiles($data)) {
                             $this->submissionBatchId = UploadSiteMediaAction::make()->prepareFormSubmission($site, $data['files'] ?? [])->id;
                         } elseif (blank($data['video_url'] ?? null)) {
-                            throw ValidationException::withMessages(['files' => __('capell-admin::media.upload_files_or_video_required')]);
+                            throw ValidationException::withMessages(['files' => __('capell-admin::media.upload_files_or_video_required', ['limit' => $this->uploadLimit()])]);
                         }
                     } catch (ValidationException $validationException) {
                         throw $this->actionValidationException($validationException->errors());
@@ -194,8 +202,14 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                             FileUpload::make('files')
                                 ->preventFilePathTampering()
                                 ->label(__('capell-admin::media.upload_files_field'))
-                                ->helperText(__('capell-admin::media.upload_files_helper'))
+                                ->helperText(__('capell-admin::media.upload_files_helper', ['limit' => $this->uploadLimit()]))
                                 ->multiple()
+                                ->maxSize(GetTextImageLimitAction::run())
+                                ->rule(new StorableUploadRule)
+                                ->validationMessages([
+                                    'max' => __('capell-admin::media.upload_file_too_big', ['limit' => $this->uploadLimit()]),
+                                    'required' => __('capell-admin::media.upload_files_or_video_required', ['limit' => $this->uploadLimit()]),
+                                ])
                                 ->panelLayout('grid')
                                 ->maxParallelUploads(3)
                                 ->storeFileNamesIn('original_file_names')

@@ -1,3 +1,6 @@
+import { megabytes } from './megabytes.js'
+import { cleanWord } from './word-paste.js'
+
 /**
  * Photos pasted or dropped into a text box.
  *
@@ -8,11 +11,6 @@
  * site's limit. Text copied together with its pictures is still left to Filament.
  */
 const BOX = '[data-text-images]'
-
-/** Rounded up, so a photo just over the limit never reads as the same size as it. */
-export function megabytes(bytes) {
-    return String(Math.max(Math.ceil(bytes / 100000) / 10, 0.1))
-}
 
 export function photoProblem(files, { types, maxBytes, messages }) {
     for (const file of files) {
@@ -192,6 +190,36 @@ export function takePhotos(event, files, positionIn) {
     return addPhotos(editor, files, positionIn(editor), settings)
 }
 
+/** Text from Word goes in as the text box's own lists and headings, and says which pictures stayed behind. */
+export function takeWord(event) {
+    const word = cleanWord(event.clipboardData?.getData('text/html') ?? '')
+    const opened = word && openBox(event.target)
+
+    if (!opened) {
+        return false
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    const { editor, settings } = opened
+
+    editor.view.pasteHTML(word.html)
+
+    if (word.lostPictures) {
+        settings.refuse(
+            word.lostPictures === 1
+                ? settings.messages.lostPicture
+                : settings.messages.lostPictures.replace(
+                      ':count',
+                      String(word.lostPictures),
+                  ),
+        )
+    }
+
+    return true
+}
+
 export function startTextImages(document) {
     // Heard on the way down, ahead of the text box's own handling.
     document.addEventListener(
@@ -199,7 +227,9 @@ export function startTextImages(document) {
         (event) => {
             const pasted = event.clipboardData
 
-            if (!pasted?.getData('text')) {
+            if (pasted?.getData('text')) {
+                takeWord(event)
+            } else {
                 takePhotos(
                     event,
                     Array.from(pasted?.files ?? []),

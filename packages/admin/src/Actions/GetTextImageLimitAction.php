@@ -26,6 +26,12 @@ class GetTextImageLimitAction
 
     private const int LIVEWIRE_DEFAULT_KILOBYTES = 12288;
 
+    /** In the megabytes a phone or computer shows, rounded down so it never promises too much. */
+    public static function megabytes(int $kilobytes): string
+    {
+        return (string) max(floor($kilobytes * 1024 / 100_000) / 10, 0.1);
+    }
+
     public function handle(?int $ownLimit = null, ?string $serverFileLimit = null, ?string $serverRequestLimit = null): int
     {
         $siteLimit = config('files.max_upload_mb');

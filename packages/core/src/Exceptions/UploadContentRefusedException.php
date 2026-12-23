@@ -19,6 +19,8 @@ final class UploadContentRefusedException extends FileCannotBeAdded
 
     public const string REASON_ACTIVE_SVG = 'active_svg';
 
+    public const string REASON_NOT_PICTURE = 'not_picture';
+
     private function __construct(string $message, public readonly string $reason, public readonly string $fileName)
     {
         parent::__construct($message);
@@ -31,6 +33,11 @@ final class UploadContentRefusedException extends FileCannotBeAdded
             'file' => $fileName,
             'types' => implode(', ', $allowedExtensions),
         ]), self::REASON_TYPE, $fileName);
+    }
+
+    public static function notPicture(string $fileName): self
+    {
+        return new self((string) __('capell-core::media.upload_refused.not_picture', ['file' => $fileName]), self::REASON_NOT_PICTURE, $fileName);
     }
 
     public static function activeSvg(string $fileName): self

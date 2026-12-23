@@ -1,3 +1,5 @@
+import { megabytes } from './megabytes.js'
+
 /**
  * Capell Admin — drop files on the media page to upload them to the current site.
  *
@@ -16,7 +18,21 @@ export function hasOpenModal(root) {
     return Boolean(root?.querySelector?.('.fi-modal.fi-modal-open'))
 }
 
-export default function capellMediaDropUpload() {
+function say(problem) {
+    if (problem && globalThis.FilamentNotification) {
+        new globalThis.FilamentNotification()
+            .title(problem)
+            .danger()
+            .duration(15000)
+            .send()
+    }
+}
+
+export default function capellMediaDropUpload({
+    maxBytes = 0,
+    messages = {},
+    tell = say,
+} = {}) {
     return {
         dragging: false,
         uploading: false,
@@ -65,6 +81,20 @@ export default function capellMediaDropUpload() {
                 return
             }
 
+            const tooBig = Array.from(files).find(
+                (file) => maxBytes && file.size > maxBytes,
+            )
+
+            if (tooBig) {
+                tell(
+                    messages.tooBig
+                        .replace(':file', () => tooBig.name)
+                        .replace(':size', megabytes(tooBig.size)),
+                )
+
+                return
+            }
+
             this.uploading = true
             this.$wire.uploadMultiple(
                 'droppedFiles',
@@ -73,7 +103,10 @@ export default function capellMediaDropUpload() {
                     this.$wire
                         .uploadDroppedFiles()
                         .finally(() => (this.uploading = false)),
-                () => (this.uploading = false),
+                () => {
+                    this.uploading = false
+                    tell(messages.failed)
+                },
             )
         },
     }

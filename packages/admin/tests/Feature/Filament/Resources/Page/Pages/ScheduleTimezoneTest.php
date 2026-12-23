@@ -6,11 +6,14 @@ use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Filament\Resources\Sites\Pages\EditSite;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Page;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Filament\Forms\Components\Select;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)->group('page');
@@ -138,4 +141,26 @@ it('asks for every publishing date with the picker that names its time zone', fu
     }
 
     expect($plain)->toBe([]);
+});
+
+it('lets an owner choose the time zone on the site form, over the one in the configuration', function (): void {
+    $page = pageInZone('America/New_York', PagePublishSentinel::draftValue());
+    $site = $page->site;
+    $form = Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])
+        ->assertFormFieldExists('admin.timezone', static fn (Select $field): bool => $field->getPlaceholder() === 'Not chosen: America/New York is used');
+
+    $form->fillForm(['admin.timezone' => 'Europe/London'])->call('save')->assertHasNoFormErrors();
+
+    expect($site->refresh()->admin)->toHaveKey('timezone', 'Europe/London')
+        ->and(ScheduleTime::zoneForSite($site))->toBe('Europe/London');
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->mountAction('schedulePublish')->assertMountedActionModalSee('Europe/London');
+    $editor->fillForm(['publish_at' => '2027-07-01 09:00'])->callMountedAction()->assertHasNoErrors();
+
+    expect($page->refresh()->visible_from?->utc()->format('Y-m-d H:i'))->toBe('2027-07-01 08:00');
+
+    $form->fillForm(['admin.timezone' => null])->call('save')->assertHasNoFormErrors();
+    expect(ScheduleTime::zoneForSite($site->refresh()))->toBe('America/New_York');
+
+    $form->fillForm(['admin.timezone' => 'Mars/Base'])->call('save')->assertHasFormErrors(['admin.timezone']);
 });

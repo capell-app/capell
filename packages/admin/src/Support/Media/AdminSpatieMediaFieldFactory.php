@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Media;
 
-use Capell\Admin\Actions\GetMaxUploadSizeInBytes;
+use Capell\Admin\Actions\GetTextImageLimitAction;
 use Capell\Admin\Contracts\Media\AdminMediaFieldFactory;
 use Capell\Admin\Filament\Components\Forms\SpatieMediaLibraryFileUpload;
 use Capell\Core\Contracts\Media\MediaUploadConfigurationFactory;
@@ -28,6 +28,7 @@ final class AdminSpatieMediaFieldFactory implements AdminMediaFieldFactory
     public function make(string $name): SpatieMediaLibraryFileUpload
     {
         $configuration = $this->configurations->make($name);
+        $limit = GetTextImageLimitAction::run();
 
         return SpatieMediaLibraryFileUpload::make($configuration->name)
             ->collection($configuration->collection)
@@ -41,6 +42,7 @@ final class AdminSpatieMediaFieldFactory implements AdminMediaFieldFactory
             ->rule(new StorableUploadRule)
             ->customProperties(fn (TemporaryUploadedFile $file): array => $this->metadata->resolve($file->getRealPath()))
             ->label(__('capell-admin::form.image'))
-            ->maxSize(GetMaxUploadSizeInBytes::run());
+            ->maxSize($limit)
+            ->helperText(__('capell-admin::media.upload_file_limit', ['limit' => GetTextImageLimitAction::megabytes($limit)]));
     }
 }

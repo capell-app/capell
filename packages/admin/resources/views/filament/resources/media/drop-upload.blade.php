@@ -8,7 +8,15 @@
 <div
     x-load
     x-load-src="{{ FilamentAsset::getAlpineComponentSrc('capell-media-drop-upload', 'capell-admin') }}"
-    x-data="capellMediaDropUpload()"
+    x-data="
+        capellMediaDropUpload({
+            maxBytes: @js(\Capell\Admin\Actions\GetTextImageLimitAction::run() * 1024),
+            messages: {
+                tooBig: @js(__('capell-admin::media.upload_drop_too_big', ['limit' => $this->uploadLimit()])),
+                failed: @js(__('capell-admin::media.upload_drop_failed')),
+            },
+        })
+    "
     x-on:dragover.window="dragOver($event)"
     x-on:dragleave.window="dragLeave($event)"
     x-on:drop.window="drop($event)"

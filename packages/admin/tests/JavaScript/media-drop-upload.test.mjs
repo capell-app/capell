@@ -100,3 +100,39 @@ test('shows the overlay when files are dragged over the page', (t) => {
     assert.equal(component.dragging, true)
     assert.equal(event.prevented, true)
 })
+
+test('says which dropped file is too big, before anything is sent', (t) => {
+    const { calls } = fixture(t)
+    const said = []
+    const component = Object.assign(
+        capellMediaDropUpload({
+            maxBytes: 1000,
+            messages: { tooBig: ':file is :size MB.', failed: 'Failed.' },
+            tell: (problem) => said.push(problem),
+        }),
+        {
+            $wire: {
+                uploadMultiple: (name, files, done, failed) => {
+                    calls.push(name)
+                    failed()
+                },
+            },
+        },
+    )
+    const event = dropEvent()
+
+    event.dataTransfer.files = [
+        { name: 'small.jpg', size: 900 },
+        { name: 'beach.jpg', size: 2_010_000 },
+    ]
+    component.drop(event)
+
+    assert.deepEqual(said, ['beach.jpg is 2.1 MB.'])
+    assert.deepEqual(calls, [])
+
+    event.dataTransfer.files = [{ name: 'small.jpg', size: 900 }]
+    component.drop(event)
+
+    assert.deepEqual(said.slice(1), ['Failed.'])
+    assert.equal(component.uploading, false)
+})

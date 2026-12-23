@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Configurators\Sites;
 
+use Capell\Admin\Actions\Dashboard\ResolveDashboardSiteTimezoneAction;
 use Capell\Admin\Contracts\ConfiguratorInterface;
 use Capell\Admin\Contracts\ConfiguratorTypeEnumInterface;
 use Capell\Admin\Contracts\Extenders\SiteSchemaExtender;
@@ -32,10 +33,12 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\CapellCoreHelper;
 use Capell\Core\Support\Packages\PackageRoleResolver;
+use DateTimeZone;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -138,6 +141,7 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                 $schema,
                 components: [
                     LanguageSelect::make('language_id'),
+                    $this->makeTimezone(),
                     $this->makeRequiredTranslations(),
                 ],
             ));
@@ -329,6 +333,20 @@ class DefaultSiteConfigurator implements ConfiguratorInterface
                     ->visible(static fn (): bool => ! self::siteSocialFieldsOwnedByPackage())
                     ->columnSpanFull(),
             ]);
+    }
+
+    private function makeTimezone(): Select
+    {
+        $zones = DateTimeZone::listIdentifiers();
+
+        return Select::make('admin.timezone')
+            ->label(__('capell-admin::form.site_timezone'))
+            ->helperText(__('capell-admin::form.site_timezone_help'))
+            ->options(array_combine($zones, array_map(static fn (string $zone): string => str_replace('_', ' ', $zone), $zones)))
+            ->placeholder(static fn (?Site $record): string => __('capell-admin::form.site_timezone_default', [
+                'zone' => str_replace('_', ' ', resolve(ResolveDashboardSiteTimezoneAction::class)->unlessChosen($record)),
+            ]))
+            ->searchable();
     }
 
     private function makeRequiredTranslations(): CheckboxList

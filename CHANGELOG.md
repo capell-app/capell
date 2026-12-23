@@ -7,6 +7,11 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Time zone** on a site's settings: publish dates, deadlines and packages that ask for the site's zone use it. Without a choice, the zone from `capell-admin.dashboard.work_first.site_timezones` or the admin panel counts, as before. Dates already set keep their moment.
+- Upload boxes say how large a file may be, and a file that is too large is refused with that limit. The Media page used to say "Error during upload" and then "The files field is required", and files dropped on it failed without a word. The limit is the smallest of the site's, Livewire's and the server's.
+- An upload named `.jpg`, `.png`, `.gif`, `.webp` or `.bmp` that is damaged or not a picture is refused with that reason, before the details are asked for. It used to be stored, and visitors got a broken picture. Files already stored, and files your own code adds, are not checked.
+- Text pasted from Word into the rich text editor keeps its lists as lists, and its main heading becomes a second heading, because the page's title is the main one. Pictures on the writer's own computer are left out, with a message that says how many to upload. They used to stay in the text as `file:///` addresses that no visitor can open.
+
 - A form with a colour picker opens whatever colour is stored. A name such as `light`, an `hsl()` colour or a hex colour with transparency ended in a server error.
 - The admin menu is shorter. Website keeps what an editor uses in a normal week, at most six links, and Settings keeps five: Settings, Sites, Users, Extensions and Site health. Translations, Redirects, Languages, the activity log and other screens are on the Settings screen, under plain headings, each with a line saying what it is for. Somebody who may not open Settings gets the same list with only their own screens. No address or permission changes, and the search finds every screen. A site's own screens and menu stay as they are.
 - **Dashboard tools** is now called **Charts and figures**. The search still finds it by its old name.

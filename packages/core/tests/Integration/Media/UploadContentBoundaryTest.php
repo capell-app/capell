@@ -6,6 +6,7 @@ use Capell\Core\Exceptions\UploadContentRefusedException;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Media\StorableUploadRule;
+use Capell\Core\Support\Media\UploadContentPolicy;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -90,3 +91,21 @@ it('keeps document types refused when a host adds them to the allow-list', funct
 
     expect($model->file_name)->toEndWith('.glb');
 });
+
+it('refuses an upload named as a picture that is not one, and says so', function (string $name, string $contents): void {
+    $refusal = resolve(UploadContentPolicy::class)->refusalForUpload(UploadedFile::fake()->createWithContent($name, $contents));
+
+    expect($refusal?->reason)->toBe(UploadContentRefusedException::REASON_NOT_PICTURE)
+        ->and($refusal?->getMessage())->toContain($name, 'damaged or is not a picture');
+})->with([
+    'a text file' => ['notes.jpg', 'Just words.'],
+    'an empty file' => ['empty.png', ''],
+    'a script' => ['photo.php.jpg', '<?php echo 1;'],
+    'a picture cut off at its start' => ['cut.JPEG', "\xFF\xD8\xFF\xE0"],
+]);
+
+it('accepts a real picture, also under the name of another kind of picture', function (string $name): void {
+    $png = (string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', true);
+
+    expect(resolve(UploadContentPolicy::class)->refusalForUpload(UploadedFile::fake()->createWithContent($name, $png)))->toBeNull();
+})->with(['dot.png', 'dot.jpg']);

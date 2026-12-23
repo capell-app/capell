@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms\Editor;
 
+use Capell\Admin\Actions\GetTextImageLimitAction;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\RichEditor;
@@ -84,6 +85,8 @@ final class ImageBox
                     'type' => __('capell-admin::image_box.problems.type', ['types' => self::typeNames($types)]),
                     'failed' => __('capell-admin::image_box.problems.failed'),
                     'uploading' => __('capell-admin::image_box.uploading'),
+                    'lostPicture' => __('capell-admin::image_box.problems.lost_picture'),
+                    'lostPictures' => __('capell-admin::image_box.problems.lost_pictures'),
                 ],
             ], JSON_THROW_ON_ERROR)),
         ];
@@ -95,12 +98,9 @@ final class ImageBox
         return blank($arguments['src'] ?? null);
     }
 
-    /** In the megabytes a phone or computer shows, rounded down so it never promises too much. */
     private static function limit(RichEditor $component): string
     {
-        $bytes = (int) $component->getFileAttachmentsMaxSize() * 1024;
-
-        return (string) max(floor($bytes / 100_000) / 10, 0.1);
+        return GetTextImageLimitAction::megabytes((int) $component->getFileAttachmentsMaxSize());
     }
 
     /** @param  array<string>  $types */

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { megabytes } from '../../resources/js/components/megabytes.js'
 import {
     addPhotos,
-    megabytes,
     photoProblem,
     startTextImages,
 } from '../../resources/js/components/text-images.js'

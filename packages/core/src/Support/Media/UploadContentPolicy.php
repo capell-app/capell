@@ -43,6 +43,13 @@ final class UploadContentPolicy
         'xml', 'xsl', 'xslt', 'svgz', 'js', 'mjs', 'cjs', 'swf',
     ];
 
+    /**
+     * Pictures PHP can recognise by itself. Other kinds, such as HEIC, depend on the server, so they are not judged.
+     *
+     * @var list<string>
+     */
+    private const array RECOGNISED_PICTURE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'];
+
     public function __construct(private readonly SvgContentInspector $svg) {}
 
     /** @return list<string> */
@@ -103,8 +110,15 @@ final class UploadContentPolicy
         try {
             if (is_string($path) && is_file($path)) {
                 $this->assertStorable($fileName, $path);
+                $this->assertPicture($fileName, static fn (): array|false => @getimagesize($path));
             } else {
-                $this->assertStorableContents($fileName, (string) ($upload instanceof TemporaryUploadedFile ? $upload->get() : $upload->getContent()));
+                $contents = $upload instanceof TemporaryUploadedFile ? $upload->get() : $upload->getContent();
+                $this->assertStorableContents($fileName, (string) $contents);
+
+                // Another request may have taken the file already. That is not a damaged one.
+                if (is_string($contents)) {
+                    $this->assertPicture($fileName, static fn (): array|false => @getimagesizefromstring($contents));
+                }
             }
         } catch (UploadContentRefusedException $uploadContentRefusedException) {
             return $uploadContentRefusedException;
@@ -141,6 +155,23 @@ final class UploadContentPolicy
         }
 
         return null;
+    }
+
+    /**
+     * Visitors would get a broken picture, and nobody would know until they looked. An SVG under a picture's name is
+     * judged as an SVG above.
+     *
+     * @param  Closure(): (array<array-key, mixed>|false)  $readPicture
+     *
+     * @throws UploadContentRefusedException
+     */
+    private function assertPicture(string $fileName, Closure $readPicture): void
+    {
+        $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+
+        if (in_array($extension, self::RECOGNISED_PICTURE_EXTENSIONS, true) && $readPicture() === false) {
+            throw UploadContentRefusedException::notPicture(basename($fileName));
+        }
     }
 
     /**
