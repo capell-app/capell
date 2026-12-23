@@ -120,24 +120,11 @@ class SiteLoader
 
         $fromCache = true;
 
-        $site = CapellCore::rememberCache($key, function () use ($site, $language, &$fromCache): ?Site {
+        $site = CapellCore::rememberCache($key, function () use ($site, &$fromCache): ?Site {
             $fromCache = false;
 
-            $relations = [
-                'language',
-                'media',
-                'theme.media',
-                'blueprint',
-            ];
-
-            if ($site->isRelation('navigations')) {
-                $relations['navigations'] = fn (Relation $query): Relation => $query->where(
-                    fn (Builder $query): Builder => $query->where('language_id', $language->id)
-                        ->orWhereNull('language_id'),
-                );
-            }
-
-            return $site->loadMissing($relations);
+            // Menus stay out: the package that owns them clears its own copies, and cannot reach one in here.
+            return $site->loadMissing(['language', 'media', 'theme.media', 'blueprint']);
         });
 
         if ($fromCache && $site !== null) {

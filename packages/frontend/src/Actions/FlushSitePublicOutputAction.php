@@ -28,7 +28,7 @@ final class FlushSitePublicOutputAction
     {
         $registry = resolve(CacheInvalidationRegistry::class);
         $registry->invalidateForModel(Page::class);
-        $site->pages()->each(fn (Page $page) => $registry->invalidateChangedModel($page));
+        $site->pages()->each(fn (Page $page) => $registry->invalidateSavedModel($page));
         // Ordinary model/listing/render-data invalidation is best effort. Fence
         // all Core entries with a persisted, acknowledged generation instead;
         // retain the registry's external artefact/dependency side effects above,

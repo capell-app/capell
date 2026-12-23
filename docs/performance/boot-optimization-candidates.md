@@ -91,7 +91,9 @@ kept small and `BootPerformanceContractTest` fails when it changes.
 
 The `retrieved` listener does nothing unless a public page is being served. It
 adds about 1 microsecond for each model loaded, and about 9 while a page is
-served (5,000 pages hydrated, PHP 8.4).
+served (5,000 pages hydrated, PHP 8.4). The `updated` and `deleted` listener
+checks the class first, so a model no page can show costs no read, write or
+lock.
 
 ## Safety outcome
 

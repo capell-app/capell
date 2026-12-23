@@ -31,7 +31,7 @@ final readonly class PurgeCdnCacheOnPageRollbackSubscriber implements EventSubsc
             return;
         }
 
-        resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($page);
+        resolve(CacheInvalidationRegistry::class)->invalidateSavedModel($page);
         PurgeCdnCacheByPageAction::run($page);
     }
 }

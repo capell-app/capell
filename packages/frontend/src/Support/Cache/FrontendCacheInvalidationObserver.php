@@ -11,7 +11,7 @@ final class FrontendCacheInvalidationObserver implements ShouldHandleEventsAfter
 {
     public function saved(Model $model): void
     {
-        resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($model);
+        resolve(CacheInvalidationRegistry::class)->invalidateSavedModel($model);
     }
 
     public function deleted(Model $model): void

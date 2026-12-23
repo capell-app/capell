@@ -64,8 +64,10 @@ Aux services:
 
 `PublicPageRenderDataCache` stores the data a page is rendered from (`capell-frontend.public_render_data_cache`, on by default). A stored entry is used only while every record the page shows is as it was when its request opened.
 
-- Core notes every Eloquent model loaded during the request, whatever its class. A package registers nothing.
-- When a model is updated, deleted or restored, Core records the change once the transaction commits. The cost is the same however many pages show the record.
+- Core notes every Eloquent model loaded during the request, whatever its class.
+- When a model that a page can show is updated, deleted or restored, Core records the change once the transaction commits. The cost is the same however many pages show the record.
+- A page can show a model registered with `CapellCore::registerModels()`, or one that implements `Publishable` or `Statusable`. Saving any other model costs nothing, and a page showing it is right again when its saved data expires (`capell.cache_ttl`, 60 seconds by default).
+- Nothing is written for a table until a page has shown a record from it. The first page to do so is not stored on that visit; the next visit stores it.
 - The next visit to a page that shows it builds the page again. Other pages stay stored. One visitor builds while the others wait.
 - An entry stops being used when a record on the page reaches its `visible_from` or `visible_until`.
 - When a record comes back into public view (restored, or given new publication dates), every page is built again on its next visit, because a page stored while it was hidden may not name it. The same applies to a changed `status` on a `Statusable` model.
@@ -73,9 +75,11 @@ Aux services:
 
 What a package has to do:
 
+- **Register its models** with `CapellCore::registerModels()`. Stored HTML is cleared only for registered models. Without this, a visitor can keep getting the stored page after the record is edited or deleted, even though the saved page data is right.
 - **Track records served from its own cache.** Call `track()` on `RenderedModelTracker` for each one, because a cached model fires no `retrieved` event.
+- **Load what it shows as models.** Records read with `pluck()`, `toBase()` or inside `withoutEvents()` are not noted, so a change to one is not seen. Track those too.
 - **Report changes that fire no model event**, such as a query update or `saveQuietly()`. Call `CacheInvalidationRegistry::invalidateChangedModel()` with the changed model after the commit.
-- **Report a date that has passed.** Pass the unchanged `Publishable` record to the same method from a scheduled command. Core then dispatches `FrontendSurrogateKeysInvalidated`, so a package that stores HTML can withdraw the pages showing it. A model on Core's own schedule (`SchedulesPublication`) needs nothing more.
+- **Report a date that has passed.** Saving a record with nothing changed does not report one. Pass the unchanged `Publishable` record to the same method from a scheduled command. Core then dispatches `FrontendSurrogateKeysInvalidated`, so a package that stores HTML can withdraw the pages showing it. A model on Core's own schedule (`SchedulesPublication`) needs nothing more.
 
 A package that stores HTML should also listen for `FrontendSurrogateKeysInvalidated`: Core dispatches it with the `site-{id}` key when a `Publishable` record is restored.
 

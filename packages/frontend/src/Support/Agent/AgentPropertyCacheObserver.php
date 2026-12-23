@@ -36,7 +36,7 @@ final class AgentPropertyCacheObserver
             default => null,
         };
         if ($owner instanceof Model) {
-            resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($owner);
+            resolve(CacheInvalidationRegistry::class)->invalidateSavedModel($owner);
         }
     }
 

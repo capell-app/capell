@@ -2,25 +2,45 @@
 
 declare(strict_types=1);
 
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Events\FrontendSurrogateKeysInvalidated;
+use Capell\Core\Events\PageSaved;
+use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Frontend\Contracts\RenderedModelTracker;
+use Capell\Frontend\Events\FrontendContextResolved;
+use Capell\Frontend\Observers\ErrorPageModelInvalidationObserver;
 use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
+use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
+use Capell\Frontend\Support\Cache\PageCacheInvalidator;
 use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
+use Capell\Frontend\Support\Cache\RenderedModelChangeObserver;
 use Capell\Frontend\Support\ModelServing\CapturingRenderedModelTracker;
+use Capell\Frontend\Tests\Fixtures\ApplicationOrder;
 use Capell\Frontend\Tests\Fixtures\PublicNotice;
 use Capell\Frontend\Tests\Fixtures\PublicNoticeBoard;
 use Capell\Frontend\Tests\Fixtures\RecordingRenderedModelTracker;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Cache\Events\RetrievingKey;
+use Illuminate\Cache\Events\RetrievingManyKeys;
+use Illuminate\Cache\Events\WritingKey;
+use Illuminate\Cache\Events\WritingManyKeys;
 use Illuminate\Cache\Repository;
+use Illuminate\Contracts\Events\Dispatcher as DispatcherContract;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint as TableBlueprint;
+use Illuminate\Events\Dispatcher;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -62,17 +82,83 @@ function notice(array $attributes = []): PublicNotice
     ]);
 }
 
+/**
+ * A page has shown a notice before, so notices are marked as a kind of record
+ * pages show. The first render ever to show one is not used again.
+ */
+function noticesShownBefore(): void
+{
+    $first = notice();
+    noticeWords();
+    $first->forceDelete();
+    test()->board->builds = 0;
+}
+
+/** Use another kind of cache store, with a directory of its own to delete afterwards. */
+function useCacheStore(string $store): string
+{
+    if ($store === 'database') {
+        foreach (['cache' => 'value', 'cache_locks' => 'owner'] as $table => $column) {
+            if (! Schema::hasTable($table)) {
+                Schema::create($table, static function (TableBlueprint $blueprint) use ($column): void {
+                    $blueprint->string('key')->primary();
+                    $blueprint->mediumText($column);
+                    $blueprint->integer('expiration');
+                });
+            }
+        }
+    }
+
+    $directory = storage_path('framework/cache/shown-record-changes-' . getmypid());
+    config(['cache.default' => $store, 'cache.stores.file.path' => $directory, 'cache.stores.file.lock_path' => $directory]);
+    Cache::forgetDriver($store);
+    Cache::flush();
+
+    return $directory;
+}
+
+/** @return list<string> Everything the work asked of the cache and the database, in order. */
+function costOf(Closure $work): array
+{
+    $cost = [];
+    Event::listen([RetrievingKey::class, RetrievingManyKeys::class, WritingKey::class, WritingManyKeys::class], static function (object $event) use (&$cost): void {
+        $cost[] = class_basename($event);
+    });
+    DB::listen(static function (QueryExecuted $query) use (&$cost): void {
+        $cost[] = strtok($query->sql, ' ') . (str_contains($query->sql, 'cache') ? ' cache' : '');
+    });
+    $work();
+
+    return $cost;
+}
+
+/** @return ArrayObject<int, FrontendSurrogateKeysInvalidated> What is announced to packages that store pages, from now on. */
+function announcements(): ArrayObject
+{
+    /** @var ArrayObject<int, FrontendSurrogateKeysInvalidated> $announced */
+    $announced = new ArrayObject;
+    Event::listen(FrontendSurrogateKeysInvalidated::class, static function (FrontendSurrogateKeysInvalidated $event) use ($announced): void {
+        $announced->append($event);
+    });
+
+    return $announced;
+}
+
 beforeEach(function (): void {
     $this->aliases = Relation::morphMap();
     config([
         'cache.default' => 'array',
+        // Every visit gets a copy, as from any real store, and not the very objects another visit worked on.
+        'cache.stores.array.serialize' => true,
         'capell.cache_ttl' => 86400,
         'capell-frontend.public_render_data_cache' => true,
         'capell-frontend.write_html_cache' => false,
     ]);
+    Cache::forgetDriver('array');
     Cache::flush();
     $this->board = PublicNoticeBoard::install();
     $this->site = noticeSite('notices.test');
+    noticesShownBefore();
 });
 
 afterEach(function (): void {
@@ -246,16 +332,19 @@ it('updates every site that shows a shared record', function (): void {
     expect(array_map(noticeWords(...), $urls))->toBe(['New words', 'New words']);
 });
 
-it('sees a change to a record the package served from its own cache', function (string $tracker): void {
+it('sees a change to a record the package served from its own cache', function (string $tracker, bool $whileBuilding): void {
     app()->scoped(RenderedModelTracker::class, $tracker);
     Relation::morphMap(['fixture_notice' => PublicNotice::class]);
     $this->board->keepsNotices = true;
     $notice = notice();
     noticeWords();
     Cache::flush();
+    noticeWords();
+    $this->board->declaresWhileBuilding = $whileBuilding;
+    $this->board->builds = 0;
 
-    // Built again without reading the record from the database.
-    expect(noticeWords())->toBe('Old words')->and($this->board->builds)->toBe(2);
+    // Built again without reading the record from the database, and then stored.
+    expect(noticeWords())->toBe('Old words')->and(noticeWords())->toBe('Old words')->and($this->board->builds)->toBe(1);
 
     $notice->update(['words' => 'New words']);
     $this->board->kept = null;
@@ -264,7 +353,21 @@ it('sees a change to a record the package served from its own cache', function (
 })->with([
     'with the default tracker' => CapturingRenderedModelTracker::class,
     'with the tracker of a package that stores pages' => RecordingRenderedModelTracker::class,
-]);
+])->with(['declared when read' => false, 'declared while the render is built' => true]);
+
+it("stops using a stored render when a record from the package's own cache ends", function (): void {
+    $this->board->keepsNotices = true;
+    notice(['visible_until' => now()->addMinutes(10)]);
+    noticeWords();
+    // Not read from the database again, so only the package can say that it is shown.
+    Cache::flush();
+    noticeWords();
+    expect(noticeWords())->toBe('Old words')->and($this->board->kept)->toHaveCount(1);
+
+    $this->travel(11)->minutes();
+
+    expect(noticeWords())->toBe('');
+});
 
 it('updates the page in every language', function (): void {
     $french = Language::factory()->createOne(['code' => 'fr']);
@@ -300,7 +403,11 @@ it('builds a page again when a record it shows gains a translation', function ()
     expect($this->board->builds)->toBe(2);
 });
 
-it('leaves live pages stored while a draft is edited', function (): void {
+it('leaves live pages stored while a draft is edited', function (bool $watched): void {
+    if ($watched) {
+        PublicNotice::observe(FrontendCacheInvalidationObserver::class);
+    }
+
     notice();
     $draft = notice(['workspace_id' => 7, 'words' => 'Draft words']);
     noticeWords();
@@ -310,12 +417,36 @@ it('leaves live pages stored while a draft is edited', function (): void {
     });
 
     $draft->update(['words' => 'More draft words', 'visible_from' => now()->subHour()]);
+    PublicNotice::query()->whereKey($draft->getKey())->firstOrFail()->save();
     $draft->delete();
     $draft->restore();
+    // A scheduled clear that takes drafts as well.
+    resolve(CacheInvalidationRegistry::class)->invalidateChangedModel(PublicNotice::query()->findOrFail($draft->getKey()));
 
     expect(noticeWords())->toBe('Old words')
         ->and($this->board->builds)->toBe(1)
         ->and($announced)->toBe([]);
+})->with(['a record Core only listens to' => false, 'a record a package has Core clear for' => true]);
+
+it('keeps the pages of other sites stored when a record is saved with nothing changed', function (): void {
+    PublicNotice::observe(FrontendCacheInvalidationObserver::class);
+    $other = noticeSite('other-notices.test');
+    $notice = notice(['site_id' => $this->site->getKey()]);
+    notice(['site_id' => $other->getKey(), 'words' => 'Other words']);
+    noticeWords();
+    noticeWords('http://other-notices.test/');
+    $builds = $this->board->builds;
+    $announced = announcements();
+
+    PublicNotice::query()->whereKey($notice->getKey())->firstOrFail()->save();
+    $page = Page::query()->where('site_id', $this->site->getKey())->firstOrFail();
+    $page->save();
+    event(new PageSaved(Page::query()->findOrFail($page->getKey())));
+    event(new FrontendSurrogateKeysInvalidated(['page-' . $page->getKey()]));
+
+    expect(noticeWords('http://other-notices.test/'))->toBe('Other words')
+        ->and($this->board->builds)->toBe($builds)
+        ->and($announced)->toHaveCount(1);
 });
 
 it('asks for the stored pages of its site to be cleared when a record is restored', function (?bool $ownSite, bool $public): void {
@@ -378,24 +509,10 @@ it('shows new and changed words of a page translation', function (): void {
 });
 
 it('works on every kind of cache store, and from another process', function (string $store): void {
-    if ($store === 'database') {
-        foreach (['cache' => 'value', 'cache_locks' => 'owner'] as $table => $column) {
-            if (! Schema::hasTable($table)) {
-                Schema::create($table, static function (TableBlueprint $blueprint) use ($column): void {
-                    $blueprint->string('key')->primary();
-                    $blueprint->mediumText($column);
-                    $blueprint->integer('expiration');
-                });
-            }
-        }
-    }
-
-    $directory = storage_path('framework/cache/shown-record-changes-' . getmypid());
-    config(['cache.default' => $store, 'cache.stores.file.path' => $directory, 'cache.stores.file.lock_path' => $directory]);
-    Cache::forgetDriver($store);
+    $directory = useCacheStore($store);
 
     try {
-        Cache::flush();
+        noticesShownBefore();
         $notice = notice();
         expect(noticeWords())->toBe('Old words')->and(noticeWords())->toBe('Old words')
             ->and($this->board->builds)->toBe(1);
@@ -435,3 +552,267 @@ it('stores nothing, and still saves the change, while the cache cannot be reache
 
     Exceptions::assertReported(static fn (RuntimeException $exception): bool => $exception->getMessage() === 'The cache cannot be reached');
 });
+
+it('stores nothing that was built while the numbers could not be read', function (): void {
+    Exceptions::fake();
+    $store = new class extends ArrayStore
+    {
+        public bool $losesNumbers = false;
+
+        #[Override]
+        public function get($key): mixed
+        {
+            throw_if($this->losesNumbers && str_contains($key, 'rendered-model-change.counter'), RuntimeException::class, 'The numbers cannot be read');
+
+            return parent::get($key);
+        }
+    };
+    Cache::extend('forgetful', fn (): Repository => Cache::repository($store));
+    config(['cache.default' => 'forgetful', 'cache.stores.forgetful' => ['driver' => 'forgetful']]);
+    noticesShownBefore();
+    $notice = notice();
+    $store->losesNumbers = true;
+    expect(noticeWords())->toBe('Old words');
+    $store->losesNumbers = false;
+
+    $notice->update(['words' => 'New words']);
+
+    expect(noticeWords())->toBe('New words');
+});
+
+it('costs a record of the application nothing to save', function (string $store): void {
+    ApplicationOrder::createTable();
+    $directory = useCacheStore($store);
+
+    try {
+        noticesShownBefore();
+        $order = ApplicationOrder::query()->create(['words' => 'One']);
+
+        expect(costOf(function () use ($order): void {
+            $order->update(['words' => 'Two']);
+            $order->delete();
+            $order->restore();
+            $order->forceDelete();
+        }))->toBe(['update', 'update', 'update', 'delete']);
+    } finally {
+        File::deleteDirectory($directory);
+    }
+})->with(['file', 'database']);
+
+it('writes nothing and takes no lock for a kind of record no page has shown', function (string $store, array $read): void {
+    $directory = useCacheStore($store);
+
+    try {
+        $notice = notice();
+
+        expect(costOf(fn (): bool => $notice->update(['words' => 'Two'])))->toBe(['update', ...$read])
+            ->and(costOf(fn (): ?bool => $notice->delete()))->toBe(['update', ...$read]);
+    } finally {
+        File::deleteDirectory($directory);
+    }
+})->with([
+    'file' => ['file', ['RetrievingManyKeys']],
+    'database' => ['database', ['RetrievingManyKeys', 'select cache']],
+]);
+
+it('shows a change made while the first page ever to show its kind of record is built', function (string $moment): void {
+    Cache::flush();
+    $notice = notice();
+    $this->board->once[$moment] = fn (): bool => $notice->update(['words' => 'New words']);
+
+    // Nothing said yet that a page shows notices, so the change was not written down.
+    expect(noticeWords())->toBe('Old words')
+        ->and(noticeWords())->toBe('New words')
+        ->and(noticeWords())->toBe('New words')
+        ->and($this->board->builds)->toBe(2);
+})->with(['changed once read' => 'read', 'changed while built' => 'built']);
+
+it('writes a change down for a request that opens while its kind of record is being marked', function (): void {
+    $store = new class extends ArrayStore
+    {
+        public ?Closure $counted = null;
+
+        #[Override]
+        public function increment($key, $value = 1): int
+        {
+            $number = parent::increment($key, $value);
+            $counted = $this->counted;
+            $this->counted = null;
+            $counted instanceof Closure && $counted();
+
+            return $number;
+        }
+    };
+    Cache::extend('watched', fn (): Repository => Cache::repository($store));
+    config(['cache.default' => 'watched', 'cache.stores.watched' => ['driver' => 'watched']]);
+    $notice = notice();
+    $shown = [PublicNotice::TABLE . ':' . $notice->getKey()];
+    $log = resolve(RenderedModelChangeLog::class);
+    $log->openedAt();
+
+    $openedAt = null;
+    $store->counted = static function () use ($log, $notice, &$openedAt): void {
+        $openedAt = $log->openedAt();
+        $notice->update(['words' => 'New words']);
+    };
+
+    $log->markShown($shown);
+
+    expect($openedAt)->toBeInt()->and($log->changedSince($shown, $openedAt))->toBeTrue()
+        ->and($log->changedSince($shown, (int) $log->openedAt()))->toBeFalse();
+});
+
+it('shows the first record of its kind once it is in public view', function (): void {
+    Cache::flush();
+    $this->board->queriesPublicOnly = true;
+    $notice = notice(['visible_from' => now()->addDay()]);
+    expect(noticeWords())->toBe('')->and(noticeWords())->toBe('');
+
+    $notice->update(['visible_from' => now()->subHour()]);
+
+    expect(noticeWords())->toBe('Old words');
+});
+
+it('shows a change made after the mark on its kind of record was lost', function (): void {
+    $other = noticeSite('other-notices.test');
+    $notice = notice(['site_id' => $this->site->getKey()]);
+    notice(['site_id' => $other->getKey(), 'words' => 'Other words']);
+    noticeWords();
+    Cache::forget('capell.cache.rendered-model-change.capell-app.' . hash('xxh128', PublicNotice::TABLE));
+
+    $notice->update(['words' => 'New words']);
+    // Another page marks notices again before this one is visited.
+    noticeWords('http://other-notices.test/');
+
+    expect(noticeWords())->toBe('New words');
+});
+
+it('asks a cache store for no more than a hundred records at once', function (): void {
+    $store = new class extends ArrayStore
+    {
+        public int $most = 0;
+
+        /** @return array<string, mixed> */
+        #[Override]
+        public function many(array $keys): array
+        {
+            $this->most = max($this->most, count($keys));
+
+            return parent::many($keys);
+        }
+    };
+    Cache::extend('counting', fn (): Repository => Cache::repository($store));
+    config(['cache.default' => 'counting', 'cache.stores.counting' => ['driver' => 'counting']]);
+    noticesShownBefore();
+    $notices = array_map(static fn (int $number): PublicNotice => notice(['words' => 'Old ' . $number]), range(1, 120));
+    noticeWords();
+
+    end($notices)->update(['words' => 'New words']);
+
+    expect(noticeWords())->toContain('New words')->and($store->most)->toBe(100);
+});
+
+it('shows a change to a menu on the next visit', function (Closure $change, string $words): void {
+    // As the Navigation package gives every site its menus.
+    Site::resolveRelationUsing('navigations', static fn (Site $site): HasMany => $site->hasMany(PublicNotice::class, 'site_id'));
+    $this->board->describes = static fn (FrontendContextResolved $resolved): string => 'Menu: ' . $resolved->context->site?->navigations
+        ->filter(static fn (PublicNotice $menu): bool => $menu->publishVisibilityState() === PublishVisibilityStateEnum::published)
+        ->map(static fn (PublicNotice $menu): string => $menu->words)
+        ->implode(', ');
+    $menu = notice(['site_id' => $this->site->getKey()]);
+    // The site was stored before it had menus.
+    Cache::flush();
+    noticeWords();
+    expect(noticeWords())->toStartWith('Menu: Old words')->and(noticeWords())->toStartWith('Menu: Old words');
+
+    $change($menu);
+
+    expect(noticeWords())->toBe($words)->and(noticeWords())->toBe($words);
+})->with([
+    'relabelled' => [fn (PublicNotice $menu): bool => $menu->update(['words' => 'New words']), 'Menu: New words | New words'],
+    'unpublished' => [fn (PublicNotice $menu): bool => $menu->update(['visible_until' => now()->subSecond()]), 'Menu: '],
+    'deleted' => [fn (PublicNotice $menu): ?bool => $menu->delete(), 'Menu: '],
+]);
+
+it('clears every stored copy of a menu of the Navigation package when it changes', function (string $event): void {
+    $cache = resolve(CapellCacheManager::class);
+    resolve(CacheInvalidationRegistry::class);
+    $cache->setToCache('navigation-5-site-1-language-1', 'Old menu');
+    $cache->setToCache('unrelated', 'Kept');
+    $cache->flushLocalCache();
+    // The package is not installed here: this is a model of the name it goes by.
+    $menu = Mockery::namedMock('Capell\Navigation\Models\Navigation', Model::class, Publishable::class)->makePartial();
+
+    event('eloquent.' . $event . ': ' . $menu::class, [$menu]);
+    $cache->flushLocalCache();
+
+    expect($cache->getFromCache('navigation-5-site-1-language-1'))->toBeNull()
+        ->and($cache->getFromCache('unrelated'))->toBe('Kept');
+})->with(['updated', 'deleted']);
+
+it('shows a change to the theme or the type of a site on the next visit', function (Closure $shown, Closure $record): void {
+    $this->board->describes = static fn (FrontendContextResolved $resolved): string => (string) $shown($resolved->context->site, $resolved->context->theme);
+    $model = $record($this->site);
+    noticeWords();
+    expect(noticeWords())->toBe($model->name);
+
+    $model::query()->findOrFail($model->getKey())->update(['name' => 'A new name']);
+
+    expect(noticeWords())->toBe('A new name')->and(noticeWords())->toBe('A new name');
+})->with([
+    'theme of the page' => [fn (Site $site, ?Theme $theme): ?string => $theme?->name, fn (Site $site): Theme => $site->theme],
+    'theme of the site' => [fn (Site $site): ?string => $site->theme?->name, fn (Site $site): Theme => $site->theme],
+    'type of the site' => [fn (Site $site): ?string => $site->blueprint?->name, fn (Site $site): Blueprint => $site->blueprint],
+]);
+
+it('shows a change after a visit that came before the old copies were cleared', function (): void {
+    $language = Language::query()->findOrFail($this->site->language_id);
+    $this->board->describes = static fn (FrontendContextResolved $resolved): string => (string) $resolved->context->site?->language?->name;
+    noticeWords();
+    $oldName = noticeWords();
+    $between = null;
+    // The change is recorded by now, but the site is still kept with its old language.
+    Event::listen('eloquent.updated: *', static function (string $name, array $payload) use (&$between): void {
+        if ($payload[0] instanceof Language) {
+            DB::afterCommit(static function () use (&$between): void {
+                $between = noticeWords();
+            });
+        }
+    });
+
+    DB::transaction(static fn (): bool => $language->update(['name' => 'A new name']));
+
+    expect($between)->toBe($oldName)->and(noticeWords())->toBe('A new name');
+});
+
+it('builds the pages that show a page again when a package has its copies cleared', function (): void {
+    $shown = Page::factory()->site($this->site)->published()->withTranslations(languages: $this->site->language, slug: 'shown')->createOne();
+    $this->board->describes = static function () use ($shown): string {
+        resolve(RenderedModelTracker::class)->track($shown);
+
+        return 'A card';
+    };
+    noticeWords();
+    noticeWords();
+    $builds = $this->board->builds;
+
+    resolve(PageCacheInvalidator::class)->onSaved($shown);
+    noticeWords();
+
+    expect($this->board->builds)->toBe($builds + 1);
+});
+
+it('hears of a change before any package that stores pages', function (string $event): void {
+    // Packages listen as they boot; this has to listen as it registers, or a page they clear is stored old again.
+    $listeners = new ReflectionProperty(Dispatcher::class, 'wildcards')->getValue(resolve(DispatcherContract::class));
+    $order = array_map(
+        static fn (array|Closure $listener): ?string => is_array($listener)
+            ? $listener[0]
+            : new ReflectionFunction($listener)->getClosureScopeClass()?->getName(),
+        $listeners['eloquent.' . $event . ': *'],
+    );
+
+    // The second is the first thing Core's own frontend listens to as it boots.
+    expect(array_search(RenderedModelChangeObserver::class, $order, true))
+        ->toBeLessThan(array_search(ErrorPageModelInvalidationObserver::class, $order, true));
+})->with(['updated', 'deleted']);

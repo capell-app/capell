@@ -6,6 +6,7 @@ namespace Capell\Frontend\Support\ModelServing;
 
 use Capell\Frontend\Contracts\CapturesRenderedModelIdentities;
 use Capell\Frontend\Data\RenderedModelIdentitiesData;
+use Capell\Frontend\Support\Cache\RetrievedModelRecorder;
 use Illuminate\Database\ClassMorphViolationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -78,6 +79,8 @@ final class CapturingRenderedModelTracker implements CapturesRenderedModelIdenti
         }
 
         $visited[spl_object_id($model)] = true;
+        // With its dates, which an identity does not carry.
+        resolve(RetrievedModelRecorder::class)->retrieved($model);
         $key = $model->getAttributes()[$model->getKeyName()] ?? null;
 
         if (is_int($key) || is_string($key)) {

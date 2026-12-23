@@ -102,11 +102,6 @@ final class PublicPageRenderDataCache
             },
         );
 
-        if (! $built) {
-            // A render that holds this one shows the same records.
-            $this->recorder->add($entry->shownRecords, $entry->changesAt);
-        }
-
         // A hit retrieves none of the models the render showed: declare them again so
         // caches that record which pages show a model still see this one.
         if (! $built && $capturing instanceof CapturesRenderedModelIdentities && $entry->modelIdentities instanceof RenderedModelIdentitiesData) {
@@ -206,6 +201,8 @@ final class PublicPageRenderDataCache
 
             $recording = $this->recorder->stop();
         }
+
+        $this->changes->markShown($recording['identities']);
 
         return new CachedPublicPageRenderData($renderData, $identities, $recording['identities'], $openedAt, $recording['changesAt']);
     }

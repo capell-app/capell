@@ -15,11 +15,12 @@ use Illuminate\Support\Facades\Schema;
 use Override;
 
 /**
- * A record of a package Core knows nothing about: it registers no cache
- * dependency, morph alias or observer.
+ * A record of a package Core knows nothing about: it has publish dates, and
+ * registers no model, cache dependency, morph alias or observer.
  *
  * @property int $id
  * @property int|null $site_id
+ * @property int|null $language_id
  * @property int $workspace_id
  * @property string $words
  * @property CarbonImmutable|null $visible_from
@@ -42,6 +43,7 @@ final class PublicNotice extends Model implements Publishable
         Schema::create(self::TABLE, static function (Blueprint $table): void {
             $table->id();
             $table->unsignedBigInteger('site_id')->nullable();
+            $table->unsignedBigInteger('language_id')->nullable();
             $table->unsignedBigInteger('workspace_id')->default(0);
             $table->string('words');
             $table->timestamp('visible_from')->nullable();

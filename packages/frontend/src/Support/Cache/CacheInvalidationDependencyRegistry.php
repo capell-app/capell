@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Support\Cache;
 
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
+use Capell\Core\Models\Theme;
 use Capell\Core\Support\Cache\CacheDependencyRegistry;
 
 /**
@@ -17,6 +19,9 @@ use Capell\Core\Support\Cache\CacheDependencyRegistry;
  */
 final class CacheInvalidationDependencyRegistry
 {
+    /** The Navigation package's menu, which Core never loads itself. */
+    private const string NAVIGATION = 'Capell\Navigation\Models\Navigation';
+
     /** @var array<class-string|string, list<string>> */
     private const array BUILT_IN_DEPENDENCIES = [
         // Site-level data is rendered into every page — the site name reaches the
@@ -35,15 +40,23 @@ final class CacheInvalidationDependencyRegistry
         // page save does not use these patterns: PageCacheInvalidator::planForPage forgets
         // that page's exact system-page and home-page keys instead.
         Page::class => ['pages', 'page-*', 'homepage-*', 'page-error-*', 'system-page-*'],
-        'Capell\Core\Models\Navigation' => ['navigation-*', 'site-navigations-*'],
+        self::NAVIGATION => ['navigation-*', 'site-navigations-*'],
         // Generated URLs embed the domain when use_site_domain_for_urls is on, so a
         // domain change leaves stale absolute URLs baked into cached pages.
         SiteDomain::class => ['sites', 'site-*', 'page-*'],
+        // Both are kept inside the cached site and the cached page, home and system pages included.
+        Theme::class => ['site-*', 'page-*', 'homepage-*', 'system-page-*'],
+        Blueprint::class => ['site-*', 'page-*', 'homepage-*', 'system-page-*'],
     ];
 
     public function __construct(
         private readonly CacheDependencyRegistry $declarations,
     ) {}
+
+    public static function isNavigation(string $modelClass): bool
+    {
+        return $modelClass === self::NAVIGATION;
+    }
 
     /** @param string|array<string> $cachePatterns */
     public function register(string $modelClass, string|array $cachePatterns): void

@@ -47,6 +47,12 @@ final class PublicNoticeBoard implements PublicRenderDataContributor, RenderHook
     /** @var Collection<int, PublicNotice>|null */
     public ?Collection $kept = null;
 
+    /** Declare the notices kept in the package's own cache while the render is built, rather than when they are read. */
+    public bool $declaresWhileBuilding = false;
+
+    /** @var (Closure(FrontendContextResolved): string)|null What to show of the page's own site and theme, before the notices. */
+    public ?Closure $describes = null;
+
     /** @var list<string> */
     private array $words = [];
 
@@ -74,7 +80,7 @@ final class PublicNoticeBoard implements PublicRenderDataContributor, RenderHook
         }
 
         $shown = $this->kept;
-        $shown?->each(resolve(RenderedModelTracker::class)->track(...));
+        $this->declaresWhileBuilding || $shown?->each(resolve(RenderedModelTracker::class)->track(...));
         $shown ??= $notices->orderBy('id')->get();
         $this->kept = $this->keepsNotices ? $shown : null;
 
@@ -82,6 +88,10 @@ final class PublicNoticeBoard implements PublicRenderDataContributor, RenderHook
             ->filter(static fn (PublicNotice $notice): bool => $notice->publishVisibilityState() === PublishVisibilityStateEnum::published)
             ->map(static fn (PublicNotice $notice): string => $notice->words)
             ->all());
+
+        if ($this->describes instanceof Closure) {
+            array_unshift($this->words, ($this->describes)($resolved));
+        }
 
         $this->runOnce('read');
     }
@@ -104,6 +114,11 @@ final class PublicNoticeBoard implements PublicRenderDataContributor, RenderHook
     public function contribute(FrontendRenderContextData $context): PublicRenderDataContributionData
     {
         $this->builds++;
+
+        if ($this->declaresWhileBuilding) {
+            $this->kept?->each(resolve(RenderedModelTracker::class)->track(...));
+        }
+
         $this->runOnce('built');
 
         return new PublicRenderDataContributionData((object) ['words' => $this->words]);
