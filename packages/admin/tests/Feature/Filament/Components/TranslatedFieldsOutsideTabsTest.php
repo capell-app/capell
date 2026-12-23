@@ -265,7 +265,7 @@ it('keeps a place for an empty field after a save, so words typed during the sav
     expect($editor->get($meta))->toHaveKeys(['share_text', 'summary', 'description']);
 });
 
-it('answers a save in the shape it was sent, so the browser keeps words typed meanwhile', function (): void {
+it('answers a save in the shape it was sent, so the browser keeps words typed meanwhile', function (string $save): void {
     [$page, $english] = translatedFieldsPage();
     $row = 'data.translations.record-' . $english->getKey();
 
@@ -275,11 +275,11 @@ it('answers a save in the shape it was sent, so the browser keeps words typed me
         ->set($row . '.meta.summary', 'First summary');
     $sent = $editor->get($row . '.meta');
 
-    $editor->call('save')->assertHasNoErrors();
+    $editor->call($save)->assertHasNoErrors();
 
     expect($editor->get($row . '.title'))->toBe('Our ')
         ->and($editor->get($row . '.meta.keywords'))->toBe('')
         ->and(array_slice(array_keys($editor->get($row . '.meta')), 0, count($sent)))->toBe(array_keys($sent))
         ->and($english->refresh()->title)->toBe('Our')
         ->and($english->meta['summary'] ?? null)->toBe('First summary');
-});
+})->with(['save', 'saveAndPublish', 'saveFormOnly']);

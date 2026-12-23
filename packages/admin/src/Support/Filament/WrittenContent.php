@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Filament;
 
+use Capell\Admin\Filament\Widgets\ContentFilamentWidget;
+
 /** Tells a form's empty fields, including an empty text editor or content block, from ones somebody filled in. */
 final class WrittenContent
 {
@@ -20,12 +22,20 @@ final class WrittenContent
             return $value !== null && $value !== false;
         }
 
-        $type = $value['type'] ?? null;
-        unset($value['type']);
+        // The number a block is known by is nobody's words.
+        unset($value['__capell']);
 
-        // How an empty line is aligned is not text.
+        $type = $value['type'] ?? null;
+
+        // How an empty line is aligned is not text. Any other node, such as a divider, was put there.
         if (in_array($type, self::EMPTY_NODES, true)) {
-            unset($value['attrs']);
+            unset($value['type'], $value['attrs']);
+        }
+
+        // Every new language starts with an empty text block. Any other block was chosen. Where a picture
+        // goes in it says nothing without the picture.
+        if ($type === ContentFilamentWidget::getWidgetName() && is_array($value['data'] ?? null)) {
+            unset($value['type'], $value['data']['mediaAlign'], $value['data']['mediaOrdering']);
         }
 
         return array_any($value, self::isIn(...));

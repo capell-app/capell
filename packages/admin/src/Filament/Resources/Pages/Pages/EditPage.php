@@ -206,6 +206,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private const string AUTOSAVE_IMAGES_KEY = '_capell_draft_images';
 
+    /** Stored with an autosave whose own save was refused for a newer one: the tab it came from. */
+    private const string AUTOSAVE_REFUSED_KEY = '_capell_refused_in';
+
     /**
      * The first visible of these is the header's only coloured button, and the
      * save buttons read left to right in this order, so it always comes first.
@@ -811,8 +814,6 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         if ($this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave() || $this->isSaveRefusedForReview()) {
             return;
         }
-
-        $this->typedTranslations = $this->data['translations'] ?? null;
 
         $this->recordingOneVersion(fn () => $this->runInRecordContext(fn () => parent::save($shouldRedirect, $shouldSendSavedNotification)));
     }
@@ -1803,6 +1804,12 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $base[self::AUTOSAVE_RECORD_SAVED_AT_KEY] = $this->recordSavedAtOpen;
         }
 
+        if ($this->newerSaveBy !== null) {
+            $base[self::AUTOSAVE_REFUSED_KEY] = $this->getId();
+        }
+
+        $this->setAsideRefusedAutosave();
+
         $result = SavePageEditorScratchDraftAction::run(new PageEditorScratchDraftInputData(
             page: $this->record,
             user: $this->currentUser(),
@@ -2492,6 +2499,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     private function recordingOneVersion(Closure $callback): mixed
     {
         $batch = resolve(PageRevisionBatch::class);
+        $this->typedTranslations = $this->data['translations'] ?? null;
 
         $result = $batch->run(function () use ($batch, $callback): mixed {
             $this->wasSavedInThisRequest = false;
@@ -2889,6 +2897,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY],
             $payload[self::AUTOSAVE_SAVED_STATE_KEY],
             $payload[self::AUTOSAVE_IMAGES_KEY],
+            $payload[self::AUTOSAVE_REFUSED_KEY],
         );
 
         return $payload;
@@ -2983,9 +2992,19 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        // Saved again while the question was open: this form holds the version before that, so it reloads.
+        $savedAgain = $this->newerSaveSinceOpen() !== null;
+
         $this->autosaveIsStale = false;
+        $this->discardEditorScratchDraft(setAside: false);
+
+        if ($savedAgain) {
+            $this->redirect(static::getResource()::getUrl('edit', ['record' => $this->record]));
+
+            return;
+        }
+
         $this->rememberSavedState();
-        $this->discardEditorScratchDraft();
     }
 
     /** Nothing saves while the changed-page question waits for an answer. */
@@ -3024,7 +3043,33 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return $draft instanceof EditorScratchDraft ? $draft : null;
     }
 
-    private function discardEditorScratchDraft(): void
+    /**
+     * All of one person's tabs share one autosave. Words another tab was told are kept, because its save was
+     * refused, move out of the way of this tab's, and the editor offers to restore them.
+     */
+    private function setAsideRefusedAutosave(): void
+    {
+        $draft = $this->ownAutosave();
+        $tab = is_array($draft?->payload) ? ($draft->payload[self::AUTOSAVE_REFUSED_KEY] ?? null) : null;
+
+        if (! $draft instanceof EditorScratchDraft || ! is_string($tab) || $tab === $this->getId()) {
+            return;
+        }
+
+        $context = self::AUTOSAVE_CONTEXT . ':' . hash('xxh128', $tab);
+
+        $draft->getConnection()->transaction(function () use ($draft, $context): void {
+            SiteAccess::current()->query(EditorScratchDraft::class)
+                ->where($draft->only(['user_id', 'site_id', 'record_type', 'record_id', 'locale']))
+                ->where('context', $context)
+                ->delete();
+
+            $draft->setAttribute('context', $context);
+            $draft->save();
+        });
+    }
+
+    private function discardEditorScratchDraft(bool $setAside = true): void
     {
         // The older autosave waits for Keep mine or Use the published version; only the answer may remove it.
         if ($this->autosaveIsStale) {
@@ -3035,6 +3080,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         if ($this->record instanceof Page && $user instanceof Authenticatable) {
             PagePreviewDrafts::forget($this->record, $user);
+        }
+
+        if ($setAside) {
+            $this->setAsideRefusedAutosave();
         }
 
         $result = DiscardPageEditorScratchDraftAction::run(

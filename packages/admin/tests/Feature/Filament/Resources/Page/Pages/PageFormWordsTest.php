@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use Capell\Admin\Actions\Pages\QuickCreatePageAction;
 use Capell\Admin\Data\Pages\QuickCreatePageData;
+use Capell\Admin\Filament\Actions\Page\ReplicatePageAction;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Core\Actions\SetupPageUrlsAction;
+use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -15,6 +17,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Arr;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
@@ -249,6 +252,25 @@ describe('an address nobody typed', function (): void {
         expect(addressedLanguages(newestPage()))->toBe([$this->english->id]);
     });
 
+    it('goes with the title in a browser too, which sends the address along with the title', function (string $title, string $address): void {
+        $form = newPageForm();
+        $row = languageRow($form, $this->german);
+        $form->set([$row . '.title' => $title, $row . '.meta.slug' => $address])
+            ->assertSet($row . '.slug_auto_update_disabled', false)
+            ->set([$row . '.title' => '', $row . '.meta.slug' => ''])
+            ->set(languageRow($form, $this->english) . '.title', 'About us')->call('create')->assertHasNoFormErrors();
+
+        expect(addressedLanguages(newestPage()))->toBe([$this->english->id]);
+    })->with([['Wir', 'wir'], ['Über Größe', 'uber-gro-e']]);
+
+    it('stays when somebody typed it', function (): void {
+        $form = newPageForm();
+        $row = languageRow($form, $this->german);
+        $form->set($row . '.title', 'Wir')->set($row . '.meta.slug', 'ueber-uns')->set($row . '.title', 'Unser Team')
+            ->assertSet($row . '.slug_auto_update_disabled', true)
+            ->assertSet($row . '.meta.slug', 'ueber-uns');
+    });
+
     it('is asked for on a saved page in the words of the screen', function (): void {
         $page = Page::factory()->site($this->site)->for($this->type, 'blueprint')->withTranslations($this->english)->createOne();
         $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
@@ -272,4 +294,30 @@ describe('an address nobody typed', function (): void {
 
         expect($page->translations()->sole()->slug)->toBe('page-1');
     });
+});
+
+it('leaves out of a copy a language nobody wrote', function (): void {
+    $page = Page::factory()->site($this->site)->for($this->type, 'blueprint')->withTranslations($this->english)->createOne(['name' => 'About us']);
+
+    $editor = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->mountAction(ReplicatePageAction::class);
+    $path = 'mountedActions.0.data.translations';
+    $rows = $editor->get($path);
+    $editor->set($path, [...$rows, 'new-german' => [...array_map(static fn (): null => null, expectPresent(Arr::first($rows))), 'language_id' => $this->german->id, 'meta' => []]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    $copy = newestPage();
+
+    expect($copy->is($page))->toBeFalse()
+        ->and($copy->translations()->pluck('language_id')->all())->toBe([$this->english->id])
+        ->and(addressedLanguages($copy))->toBe([$this->english->id]);
+});
+
+it('does not take the blocks a new language starts with for words', function (): void {
+    $this->type->update(['meta' => [...($this->type->meta ?? []), 'content_structure' => ContentStructure::Blocks->value]]);
+
+    newPageForm()->set('data.name', 'About us')->call('create')->assertHasNoFormErrors();
+
+    expect(newestPage()->content_structure)->toBe(ContentStructure::Blocks)
+        ->and(addressedLanguages(newestPage()))->toBe([$this->english->id]);
 });

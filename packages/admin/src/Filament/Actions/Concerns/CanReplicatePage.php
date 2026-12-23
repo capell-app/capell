@@ -8,6 +8,7 @@ use Capell\Admin\Actions\ReplicatePageAction;
 use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Filament\Actions;
+use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Configurators\Pages\DefaultPageConfigurator;
 use Capell\Admin\Support\Configurators\ConfiguratorResolver;
 use Capell\Admin\Support\Filament\RawState;
@@ -26,6 +27,9 @@ trait CanReplicatePage
         $result = $action->process(function (Page $record, array $data) use ($action, $schema): void {
             $rawState = RawState::array($schema->getRawState());
             $data['translations'] = is_array($rawState['translations'] ?? null) ? $rawState['translations'] : [];
+
+            // The copy's languages are created from this data, not through the form's own relationship.
+            $data = TranslationsRepeater::withoutUnwritten($schema, $data);
 
             $removeExtras = ['slug_auto_update_disabled'];
             foreach (array_keys($data['translations']) as $key) {

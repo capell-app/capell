@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Utilities\Set;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use Illuminate\Support\Stringable;
+use Normalizer;
 
 class TitleWithSlugInput
 {
@@ -185,7 +186,7 @@ class TitleWithSlugInput
             ->rules($slugRules)
             ->statePath($slugStatePath)
             ->afterStateUpdated(
-                function (SlugInput $component, Set $set, mixed $state, ?Model $record, string $operation) use ($slugAfterStateUpdated): void {
+                function (SlugInput $component, Get $get, Set $set, mixed $state, ?Model $record, string $operation) use ($slugAfterStateUpdated, $slugSlugifier, $fieldTitle): void {
                     if ($record instanceof Model && in_array($operation, ['edit', 'editOption'], true)) {
                         return;
                     }
@@ -194,7 +195,11 @@ class TitleWithSlugInput
                         $component->evaluate($slugAfterStateUpdated);
                     }
 
-                    $set('slug_auto_update_disabled', $state !== null && trim($state) !== '');
+                    // The browser sends the address the title gave along with the title. Only another one was typed.
+                    $title = $get($fieldTitle);
+                    $isFromTitle = is_string($title) && in_array($state, [self::slugify($slugSlugifier, $title), self::browserSlug($title)], true);
+
+                    $set('slug_auto_update_disabled', $state !== null && trim($state) !== '' && ! $isFromTitle);
                 },
             );
 
@@ -247,5 +252,14 @@ class TitleWithSlugInput
         return is_callable($slugifier)
             ? $slugifier($text)
             : AutomaticPageAddress::fromText($text);
+    }
+
+    /** The address the title field gives in the browser, which spells some letters differently: see afterStateUpdatedJs(). */
+    private static function browserSlug(string $title): string
+    {
+        $letters = (string) preg_replace('/[\x{0300}-\x{036f}]/u', '', (string) Normalizer::normalize($title, Normalizer::FORM_D));
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', mb_strtolower($letters)), '-');
+
+        return strlen($slug) <= AutomaticPageAddress::LENGTH ? $slug : AutomaticPageAddress::fromText($slug);
     }
 }
