@@ -78,3 +78,23 @@ it('draws the single-language translation fields in place, without pinning them 
         ->assertSeeHtml('fi-fo-repeater-minimal')
         ->assertDontSeeHtml('sticky top-16');
 });
+
+it('lines the fields up with the rest of the form when there is one language, and keeps the box round the tabs when there are more', function (int $languages): void {
+    $site = Site::factory()->withTranslations()->createOne();
+    Language::factory()->count($languages - 1)->create();
+    Cache::forget(CacheEnum::LanguageTotal->value);
+
+    $html = Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->assertSuccessful()->html();
+
+    if ($languages === 1) {
+        expect($html)->toMatch('/class="[^"]*fi-fo-repeater-minimal/')
+            // No padding of its own, and not the look of a box, before or after the marker class.
+            ->and($html)->not->toMatch('/class="(?=[^"]*fi-fo-repeater-minimal)[^"]*(?<=[\s"])(p|px|ps)-\d/')
+            ->and($html)->not->toMatch('/class="(?=[^"]*fi-fo-repeater-minimal)[^"]*fi-contained/');
+
+        return;
+    }
+
+    expect($html)->toMatch('/class="[^"]*fi-sc-tabs[^"]*fi-contained/')
+        ->and($html)->not->toContain('fi-fo-repeater-minimal');
+})->with(['one language' => 1, 'two languages' => 2]);

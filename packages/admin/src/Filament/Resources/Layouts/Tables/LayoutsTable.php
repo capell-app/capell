@@ -91,24 +91,27 @@ class LayoutsTable implements TableConfigurator
     }
 
     /** @param Builder<Layout> $query */
-    public static function getUsesCountSelect(Builder $query, ?string $alias = null): ExpressionContract
+    public static function getUsesCountSelect(Builder $query, ?string $alias = null, bool $withTrashed = true): ExpressionContract
     {
         $baseTable = $query->getModel()->getTable();
 
         $pageVariations = CapellCore::getPageVariationModels();
 
-        $parts = array_map(function (string $pageClass) use ($baseTable): string {
+        $parts = array_map(function (string $pageClass) use ($baseTable, $withTrashed): string {
             // Instantiate to resolve table name; avoid calling static methods on unknown classes
             $pageModel = new $pageClass;
             $pageTable = $pageModel->getTable();
 
             // count rows in the page table that reference this layout id
             return sprintf(
-                'COALESCE((SELECT COUNT(*) FROM %s WHERE %s.layout_id = %s.id%s), 0)',
+                'COALESCE((SELECT COUNT(*) FROM %s WHERE %s.layout_id = %s.id%s%s), 0)',
                 DB::getTablePrefix() . $pageTable,
                 DB::getTablePrefix() . $pageTable,
                 DB::getTablePrefix() . $baseTable,
                 self::getPageSiteSqlConstraint(DB::getTablePrefix() . $pageTable),
+                ! $withTrashed && method_exists($pageModel, 'getDeletedAtColumn')
+                    ? sprintf(' AND %s.%s IS NULL', DB::getTablePrefix() . $pageTable, $pageModel->getDeletedAtColumn())
+                    : '',
             );
         }, $pageVariations);
 
