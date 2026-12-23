@@ -67,12 +67,11 @@ php artisan capell:upgrade
 php artisan capell:extension-install capell-app/navigation
 php artisan capell:extension-install capell-app/layout-builder
 php artisan capell:extension-install capell-app/theme-foundation
-php artisan capell:navigation-setup
 php artisan capell:frontend-after-install --apply
 ```
 
 - `capell:upgrade` creates the tables of Frontend and Marketplace. `capell:extension-install` does not accept those two. Until it has run, the Extensions screen shows an error.
-- `capell:navigation-setup` makes the first menus. Until it has run, **New Menu** asks for a blueprint that does not exist.
+- Navigation has a setup command of its own that makes the first menus, listed by `php artisan list capell`. Run it once. Until then, **New Menu** asks for a blueprint that does not exist.
 - `capell:frontend-after-install` prints an import and an `input` line for `vite.config.js` when they are missing. Add them and run it again.
 
 Your application's own routes always win. Capell serves `/` only when you remove your own route for it.
