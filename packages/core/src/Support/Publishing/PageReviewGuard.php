@@ -8,6 +8,7 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
+use Capell\Core\Models\Page;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
@@ -52,6 +53,15 @@ final class PageReviewGuard
     }
 
     /**
+     * Whether a changed copy of this record can be held for review: a handler is installed and the record is
+     * a page. A package's own page-like record has no copy to hold, so its live record opens for reading.
+     */
+    public static function canStage(Model $record): bool
+    {
+        return $record instanceof Page && self::handler() !== null;
+    }
+
+    /**
      * @param  bool  $includingStagedCopies  also for a staged copy, for a write
      *                                       that reaches shared live rows (a
      *                                       layout) wherever it is started from
@@ -78,7 +88,7 @@ final class PageReviewGuard
             return false;
         }
 
-        if ($state === PublishVisibilityStateEnum::expired && self::handler() === null) {
+        if ($state === PublishVisibilityStateEnum::expired && ! self::canStage($record)) {
             return false;
         }
 
@@ -123,7 +133,7 @@ final class PageReviewGuard
         return $descendants
             ->where(fn (Builder $query): Builder => $query->whereNull('visible_from')->orWhere('visible_from', '<=', $draftBoundary))
             // The same rule as for the page itself: taken off the site counts only while changes can be staged.
-            ->when(self::handler() === null, fn (Builder $query): Builder => $query
+            ->unless(self::canStage($record), fn (Builder $query): Builder => $query
                 ->where(fn (Builder $query): Builder => $query->whereNull('visible_until')->orWhere('visible_until', '>', $now)))
             ->exists();
     }

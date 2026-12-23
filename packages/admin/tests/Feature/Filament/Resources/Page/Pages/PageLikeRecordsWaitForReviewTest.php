@@ -28,6 +28,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Core\Support\Publishing\ReviewableRecords;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Model;
@@ -182,4 +183,23 @@ it('previews a page-like record for the people who can edit it, and nobody else'
 
     auth()->logout();
     test()->get($address)->assertRedirect();
+});
+
+it('holds a changed copy of a page only, so a live page-like record opens for reading and one taken off the site is edited', function (): void {
+    app()->instance(PageReviewGuard::HANDLER, new class
+    {
+        public function stageForReview(): bool
+        {
+            return true;
+        }
+    });
+    $this->story->forceFill(['visible_from' => now()->subDay()])->saveQuietly();
+
+    expect(PageReviewGuard::canStage(new Page))->toBeTrue()
+        ->and(PageReviewGuard::canStage($this->story))->toBeFalse()
+        ->and(PageReviewGuard::requiresReview($this->author, $this->story))->toBeTrue();
+
+    $this->story->forceFill(['visible_until' => now()->subHour()])->saveQuietly();
+
+    expect(PageReviewGuard::requiresReview($this->author, $this->story))->toBeFalse();
 });

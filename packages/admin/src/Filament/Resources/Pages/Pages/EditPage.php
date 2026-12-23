@@ -828,7 +828,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     public function opensForReading(): bool
     {
-        return $this->opensForReading ??= PageReviewGuard::handler() === null && $this->editsNeedReview();
+        return $this->opensForReading ??= ! PageReviewGuard::canStage($this->record) && $this->editsNeedReview();
     }
 
     /**
@@ -2019,7 +2019,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         $handler = PageReviewGuard::handler();
 
-        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
+        if ($handler === null || ! is_callable([$handler, 'stageForReview']) || ! PageReviewGuard::canStage($this->record) || $this->isSaveBlockedByUnansweredAutosave() || $this->isSaveBlockedByContentLock() || $this->isSaveBlockedByNewerSave()) {
             return false;
         }
 
