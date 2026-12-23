@@ -92,6 +92,8 @@ return ListKit::collapsibleFilters($table)->filters([...]);
 
 Filters sit in a full-width panel above the list, closed until the toggle is used, laid out in four columns. The toggle shows how many filters are active, and active filters are listed above the table as usual.
 
+A list with more than five filters also passes `ListKit::fewFilters(...)` to `filtersFormSchema()`. The first four stay in sight and the rest sit in a closed "More filters" section, which opens by itself while one of them is in use. Put the four people reach for most first.
+
 ## One primary header action
 
 ```php

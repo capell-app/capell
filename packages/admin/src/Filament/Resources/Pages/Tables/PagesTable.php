@@ -1004,10 +1004,10 @@ class PagesTable implements TableConfigurator
             'page_speed_status',
         ];
 
-        return [
+        return ListKit::fewFilters([
             ...static::filtersForNames($filters, $orderedFilterNames),
             ...static::remainingFilters($filters, $orderedFilterNames),
-        ];
+        ]);
     }
 
     /**

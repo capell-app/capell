@@ -4,12 +4,21 @@ declare(strict_types=1);
 
 use Capell\Admin\Filament\ListKit\Widgets\ListKitChartWidget;
 use Capell\Admin\Filament\ListKit\Widgets\ListKitStatsWidget;
+use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
+use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
+use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
+use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixturePage;
 use Capell\Admin\Tests\Fixtures\ListKit\ListKitFixtureResource;
 use Capell\Admin\Tests\Fixtures\ListKit\RenderedListKitTiles;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\Site;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -114,4 +123,45 @@ it('draws the declared chart once per cache window', function (): void {
     Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class]);
 
     expect(ListKitFixtureResource::$chartCalls)->toBe(1);
+});
+
+/** @return Collection<int, mixed> */
+function filterFormOf(Testable $list): Collection
+{
+    return collect($list->instance()->getTableFiltersForm()->getComponents());
+}
+
+function moreFiltersOf(Testable $list): ?Section
+{
+    return filterFormOf($list)->whereInstanceOf(Section::class)->first();
+}
+
+it('keeps four filters in sight and the rest closed under "More filters"', function (string $page, array $inSight): void {
+    Site::factory()->count(2)->create();
+
+    $list = Livewire::test($page)->assertSuccessful();
+
+    expect(filterFormOf($list)->whereInstanceOf(Group::class)->map->getKey(isAbsolute: false)->values()->all())->toBe($inSight)
+        ->and(moreFiltersOf($list)?->isCollapsed())->toBeTrue();
+})->with([
+    'pages' => [ListPages::class, ['site_id', 'blueprint_id', 'publish_status', 'needs_attention']],
+    'media' => [ListMedia::class, ['collection_name', 'mime_group', 'size_band', 'model_type']],
+    'redirects' => [ManageRedirects::class, ['status_code', 'is_manual', 'site_id', 'language_id']],
+]);
+
+it('opens "More filters" while a filter inside it is in use, and that filter still works', function (): void {
+    $sites = Site::factory()->count(2)->create();
+    $kept = Page::factory()->site($sites[0])->createOne();
+    $other = Page::factory()->site($sites[1])->createOne();
+
+    $list = Livewire::test(ListPages::class)
+        ->filterTable('layout_id', $kept->layout_id)
+        ->assertCanSeeTableRecords([$kept])
+        ->assertCanNotSeeTableRecords([$other]);
+
+    expect(moreFiltersOf($list)?->isCollapsed())->toBeFalse();
+});
+
+it('shows every filter of a list that has five or fewer', function (): void {
+    expect(moreFiltersOf(Livewire::test(ListUsers::class)->assertSuccessful()))->toBeNull();
 });
