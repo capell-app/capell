@@ -406,3 +406,12 @@ it('observes optimiser work on the configured queue database independently of th
     'application table empty, queue has work' => ['empty', true],
     'application has work, queue table absent' => ['populated', false],
 ]);
+
+it('lists the registered health checks once, with the disk space among them', function (): void {
+    $labels = collect(BuildSiteHealthReportAction::run()->sections())
+        ->flatMap(static fn (DiagnosticSectionData $section): array => $section->checks)
+        ->map(static fn (DiagnosticCheckData $check): string => $check->label);
+
+    expect($labels)->toContain('Disk capacity', 'Activity maintenance lock')
+        ->and($labels->filter(static fn (string $label): bool => $label === 'Package cache'))->toHaveCount(1);
+});

@@ -70,6 +70,7 @@ return [
     'queue_jobs_table_not_required' => 'QUEUE_CONNECTION=:connection does not require a database jobs table.',
     'queue_jobs_table_remediation' => 'Run php artisan queue:table && php artisan migrate, or switch QUEUE_CONNECTION to a configured Redis/SQS queue.',
     'queue_worker' => 'Queue worker',
+    'registered_checks' => 'Storage and maintenance',
     'scheduler' => 'Scheduler',
     'scheduler_last_run' => 'The scheduler last ran :time.',
     'scheduler_missing' => 'No scheduler run has been recorded yet. Scheduled publishing, pruning and retries do not run until the scheduler starts; Capell records a run every five minutes.',

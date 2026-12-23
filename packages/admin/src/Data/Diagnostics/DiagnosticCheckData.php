@@ -18,6 +18,18 @@ final class DiagnosticCheckData extends Data
         public readonly ?string $fixUrl = null,
     ) {}
 
+    /** Passes on Site health: a green check, or a page the cache answered. */
+    public function passes(): bool
+    {
+        return in_array($this->status, ['green', 'HIT'], true);
+    }
+
+    /** Fails on Site health: a red check, or a page the cache was passed over for. */
+    public function fails(): bool
+    {
+        return in_array($this->status, ['red', 'BYPASS'], true);
+    }
+
     public function isGreen(): bool
     {
         return $this->status === 'green';
