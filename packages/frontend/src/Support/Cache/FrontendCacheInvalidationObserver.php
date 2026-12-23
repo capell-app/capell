@@ -9,9 +9,15 @@ use Illuminate\Database\Eloquent\Model;
 
 final class FrontendCacheInvalidationObserver implements ShouldHandleEventsAfterCommit
 {
+    /**
+     * Also for a record that a saved one belongs to. Nothing may have changed on
+     * it, and that says nothing of its dates.
+     */
     public function saved(Model $model): void
     {
-        resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($model);
+        resolve(RenderedModelChangeLog::class)->withoutReachedDates(
+            static fn () => resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($model),
+        );
     }
 
     public function deleted(Model $model): void

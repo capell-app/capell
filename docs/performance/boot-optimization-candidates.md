@@ -69,12 +69,31 @@ The candidate was reverted. It is not part of a delivery branch.
   container bindings.
 - Frontend cache invalidation observers, the documented bounded wildcard model
   listeners, and route-reservation contributions must remain available during
-  normal provider registration and boot.
+  normal provider registration and boot. The bounded set is listed
+  [below](#wildcard-model-listeners).
 - Marketplace provider time is below the candidate threshold.
 
 No further independently deferable Core, Frontend, or Marketplace candidate
 was retained. Admin surface materialization and bridge boot are handled by the
 separate idempotent admin runtime activation change.
+
+## Wildcard model listeners
+
+These listeners run for every Eloquent model of the application, so the set is
+kept small and `BootPerformanceContractTest` fails when it changes.
+
+| Registered in               | Events                     | Why it needs every model                                                  |
+| --------------------------- | -------------------------- | ------------------------------------------------------------------------- |
+| `CapellServiceProvider`     | saved, deleted, restored   | Any write can change a page lookup remembered for the request             |
+| `FrontendEventBootstrapper` | created, updated, deleted  | Third-party page classes change error pages too                           |
+| `FrontendServiceProvider`   | retrieved                  | A public page can show any record, and saved page data must name each one |
+| `FrontendServiceProvider`   | updated, deleted, restored | A change to any of those records makes the saved page data out of date    |
+
+The `retrieved` listener does nothing unless a public page is being served. It
+adds about 1 microsecond for each model loaded, and about 9 while a page is
+served (5,000 pages hydrated, PHP 8.4). The `updated` and `deleted` listener
+checks the class first, so a model no page can show costs no read, write or
+lock.
 
 ## Safety outcome
 

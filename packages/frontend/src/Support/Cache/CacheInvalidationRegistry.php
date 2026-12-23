@@ -27,6 +27,7 @@ final class CacheInvalidationRegistry
         private readonly CacheInvalidationExecutor $executor,
         private readonly TranslationCacheDependencyRegistry $translationDependencies,
         private readonly PublicRenderDataCacheDependencyRegistry $publicRenderDataDependencies,
+        private readonly RenderedModelChangeLog $changes,
     ) {
         foreach ($this->dependencies->allPatterns() as $pattern) {
             $this->executor->registerCacheInvalidationPattern($pattern);
@@ -38,6 +39,10 @@ final class CacheInvalidationRegistry
         $this->executor->execute($this->planForModel($modelClass));
     }
 
+    /**
+     * Clears what shows the record. A publishable record with nothing changed on
+     * it is taken to have reached a date, as a scheduled clear passes it on.
+     */
     public function invalidateChangedModel(Model $model): void
     {
         $this->publicRenderDataDependencies->invalidate($model, function (array $publicRules) use ($model): void {
@@ -51,6 +56,15 @@ final class CacheInvalidationRegistry
                 $this->executor->execute(new CacheInvalidationPlanData([CacheInvalidationRule::flushFrontendTag()]));
             }
         });
+
+        // Recorded again now that the caches a render reads from are cleared: one built in
+        // between may hold the old copy they still had.
+        $reachedDate = $this->changes->reportsDates() && RenderedModelChangeObserver::reachedDate($model);
+        $this->changes->record($model, $reachedDate);
+
+        if ($reachedDate) {
+            RenderedModelChangeObserver::announceReachedDate($model);
+        }
 
         // The pre-change state has now been invalidated; a later change records its own.
         resolve(PreChangeInvalidationSnapshots::class)->forget($model);

@@ -10,6 +10,7 @@ use Capell\Core\Data\PublicRead\PublicReadStampData;
 use Capell\Core\Data\Rendering\FrontendRuntimeManifestData;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\PublicRead\PublicReadEligibilityState;
 use Capell\Core\ThemeStudio\Preview\ThemePreviewContext;
 use Capell\Frontend\Contracts\CapturesRenderedModelIdentities;
@@ -31,7 +32,6 @@ use Closure;
 use Illuminate\Database\Eloquent\Model;
 use ReflectionMethod;
 use ReflectionParameter;
-use Throwable;
 
 final class PublicPageRenderDataCache
 {
@@ -45,6 +45,8 @@ final class PublicPageRenderDataCache
     public function __construct(
         private readonly PublicRenderDataContributorRegistry $contributors,
         private readonly PublicRenderDataCacheDependencyRegistry $dependencies,
+        private readonly RenderedModelChangeLog $changes,
+        private readonly RetrievedModelRecorder $recorder,
     ) {}
 
     /**
@@ -71,6 +73,14 @@ final class PublicPageRenderDataCache
 
         $this->rememberKeyForIdentity($context, $key);
 
+        // Without the number this request opened with, nothing could tell a later change from an
+        // earlier one, so nothing is stored.
+        $openedAt = $this->changes->openedAt();
+
+        if ($openedAt === null) {
+            return $builder();
+        }
+
         $tracker = resolve(RenderedModelTracker::class);
         $capturing = $tracker instanceof CapturesRenderedModelIdentities ? $tracker : null;
         $built = false;
@@ -79,24 +89,16 @@ final class PublicPageRenderDataCache
         $entry = $this->dependencies->remember(
             $metadata->cacheDependencies,
             $key,
-            function () use ($key, $builder, $capturing, &$built): CachedPublicPageRenderData {
-                $entry = $this->rememberCache($key, function () use ($builder, $capturing, &$built): CachedPublicPageRenderData {
-                    $built = true;
+            function () use ($key, $context, $builder, $capturing, $openedAt, &$built): CachedPublicPageRenderData {
+                return resolve(CapellCacheManager::class)->rememberCache(
+                    $key,
+                    function () use ($context, $builder, $capturing, $openedAt, &$built): CachedPublicPageRenderData {
+                        $built = true;
 
-                    return $this->build($builder, $capturing);
-                });
-
-                if ($entry instanceof CachedPublicPageRenderData && (! $capturing instanceof CapturesRenderedModelIdentities || $entry->modelIdentities instanceof RenderedModelIdentitiesData)) {
-                    return $entry;
-                }
-
-                // An entry that cannot name the models it shows would hide them from the
-                // tracker on every hit, so rebuild it while capturing them.
-                $built = true;
-                $entry = $this->build($builder, $capturing);
-                $this->setToCache($key, $entry);
-
-                return $entry;
+                        return $this->build($context, $builder, $capturing, $openedAt);
+                    },
+                    accepts: fn (mixed $entry): bool => $this->isCurrent($entry, $capturing),
+                );
             },
         );
 
@@ -161,34 +163,61 @@ final class PublicPageRenderDataCache
     }
 
     /**
-     * @param  Closure(): PublicPageRenderData  $builder
+     * An entry is used only while every record it shows is as it was when its
+     * request opened. One that cannot name its models would hide them from the
+     * tracker on every hit, so it is built again while capturing them.
      */
-    private function build(Closure $builder, ?CapturesRenderedModelIdentities $capturing): CachedPublicPageRenderData
+    private function isCurrent(mixed $entry, ?CapturesRenderedModelIdentities $capturing): bool
     {
-        if (! $capturing instanceof CapturesRenderedModelIdentities) {
-            return new CachedPublicPageRenderData($builder(), null);
-        }
-
-        $capturing->startCapturingIdentities();
-
-        try {
-            $renderData = $builder();
-        } catch (Throwable $throwable) {
-            $capturing->stopCapturingIdentities();
-
-            throw $throwable;
-        }
-
-        return new CachedPublicPageRenderData($renderData, $capturing->stopCapturingIdentities());
+        return $entry instanceof CachedPublicPageRenderData
+            && (! $capturing instanceof CapturesRenderedModelIdentities || $entry->modelIdentities instanceof RenderedModelIdentitiesData)
+            && ($entry->changesAt === null || now()->getTimestamp() < $entry->changesAt)
+            && ! $this->changes->changedSince($entry->shownRecords, $entry->openedAt);
     }
 
     /**
-     * The stored shape of PublicPageRenderData: its constructor property names
-     * and types. Entries written before the class changed are never read back.
+     * @param  Closure(): PublicPageRenderData  $builder
+     */
+    private function build(FrontendRenderContextData $context, Closure $builder, ?CapturesRenderedModelIdentities $capturing, int $openedAt): CachedPublicPageRenderData
+    {
+        $renderData = null;
+        $this->changes->noteDeclaredRecords();
+        $this->recorder->start();
+        $capturing?->startCapturingIdentities();
+
+        try {
+            $renderData = $builder();
+        } finally {
+            $identities = $capturing?->stopCapturingIdentities();
+
+            if ($renderData instanceof PublicPageRenderData) {
+                // Loaded by the request before the render was built.
+                $this->recorder->include($context->page, $context->site, $context->language, $context->layout, $context->theme);
+            }
+
+            if ($identities instanceof RenderedModelIdentitiesData) {
+                $this->recorder->includeIdentities($identities);
+            }
+
+            $recording = $this->recorder->stop();
+        }
+
+        $this->changes->markShown($recording['identities']);
+
+        return new CachedPublicPageRenderData($renderData, $identities, $recording['identities'], $openedAt, $recording['changesAt']);
+    }
+
+    /**
+     * The stored shape of an entry: the constructor property names and types of
+     * PublicPageRenderData and of the entry around it. Entries written before
+     * either class changed are never read back.
      */
     private function renderDataShape(): string
     {
-        $parameters = new ReflectionMethod(PublicPageRenderData::class, '__construct')->getParameters();
+        $parameters = [
+            ...new ReflectionMethod(PublicPageRenderData::class, '__construct')->getParameters(),
+            ...new ReflectionMethod(CachedPublicPageRenderData::class, '__construct')->getParameters(),
+        ];
 
         return hash('xxh128', implode('|', array_map(
             static fn (ReflectionParameter $parameter): string => $parameter->getName() . ':' . $parameter->getType(),

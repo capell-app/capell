@@ -9,6 +9,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
 use Capell\Frontend\Support\Cache\FragmentCache;
+use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 use Capell\Frontend\Support\Static\StaticPageArtifactStore;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -28,7 +29,7 @@ final class FlushSitePublicOutputAction
     {
         $registry = resolve(CacheInvalidationRegistry::class);
         $registry->invalidateForModel(Page::class);
-        $site->pages()->each(fn (Page $page) => $registry->invalidateChangedModel($page));
+        $site->pages()->each(fn (Page $page) => resolve(FrontendCacheInvalidationObserver::class)->saved($page));
         // Ordinary model/listing/render-data invalidation is best effort. Fence
         // all Core entries with a persisted, acknowledged generation instead;
         // retain the registry's external artefact/dependency side effects above,

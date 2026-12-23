@@ -19,6 +19,7 @@ final class PageCacheInvalidator
 
     public function __construct(
         private readonly CacheInvalidationExecutor $executor,
+        private readonly RenderedModelChangeLog $changes,
     ) {}
 
     /**
@@ -34,6 +35,8 @@ final class PageCacheInvalidator
     public function onSaved(Model&Pageable $model): void
     {
         $this->executor->execute($this->planForPage($model));
+        // Other pages show this one too, in lists, menus and cards.
+        $this->changes->record($model);
     }
 
     /**

@@ -33,6 +33,7 @@ use Capell\Frontend\Data\PublicRenderDataContributionMetadataData;
 use Capell\Frontend\Enums\FrontendRenderAudience;
 use Capell\Frontend\Support\Cache\PublicPageRenderDataCache;
 use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
+use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
 use Capell\Frontend\Support\ModelServing\NullRenderedModelTracker;
 use Capell\Frontend\Support\Render\PublicRenderDataContributorRegistry;
 use Capell\Frontend\Support\State\FrontendState;
@@ -275,6 +276,47 @@ it('does not rebuild contributor values on a warm cache hit', function (): void 
 
     expect($contributeCalls)->toBe(1);
 });
+
+it('builds again a render made outside a visit when a record it was given changes', function (Closure $record): void {
+    $this->freezeTime();
+    config()->set('cache.default', 'array');
+    config()->set('capell-frontend.public_render_data_cache', true);
+
+    $page = Page::factory()->withTranslations()->createOne();
+    $site = Site::query()->findOrFail((int) $page->site_id);
+    $context = new FrontendRenderContextData(
+        page: $page,
+        site: $site,
+        language: Language::query()->findOrFail((int) $page->translations->first()->language_id),
+        layout: Layout::query()->find($page->layout_id),
+        theme: $site->theme,
+        runtimeManifest: FrontendRuntimeManifestData::forRenderingStrategy(RenderingStrategyEnum::BladeOnly),
+    );
+    $builds = 0;
+    $visit = static function () use ($context, &$builds): void {
+        resolve(CapellCacheManager::class)->flushLocalCache();
+        resolve(PublicPageRenderDataCache::class)->remember($context, static function () use ($context, &$builds): PublicPageRenderData {
+            $builds++;
+
+            return BuildPublicPageRenderDataAction::run($context);
+        });
+    };
+    $visit();
+    $visit();
+    expect($builds)->toBe(1);
+
+    // In the same second, so the dates in the key are the same: only the record itself can tell.
+    resolve(RenderedModelChangeLog::class)->record($record($context));
+    $visit();
+
+    expect($builds)->toBe(2);
+})->with([
+    'page' => [fn (FrontendRenderContextData $context): ?Model => $context->page instanceof Model ? $context->page : null],
+    'site' => [fn (FrontendRenderContextData $context): ?Model => $context->site],
+    'language' => [fn (FrontendRenderContextData $context): ?Model => $context->language],
+    'layout' => [fn (FrontendRenderContextData $context): ?Model => $context->layout],
+    'theme' => [fn (FrontendRenderContextData $context): ?Model => $context->theme],
+]);
 
 it('renders hydrated cached contributor data in Blade without public-view queries or internals', function (): void {
     config()->set('cache.default', 'array');
