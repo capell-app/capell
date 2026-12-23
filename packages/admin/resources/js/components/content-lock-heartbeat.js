@@ -20,7 +20,7 @@ export default function capellContentLockHeartbeat(config) {
     return {
         // Raise this, and the number content-lock-heartbeat.blade.php asks for, when the notices there
         // read something new from this script. A page with an older script then asks for a reload.
-        noticeVersion: 1,
+        noticeVersion: 2,
         heartbeatUrl: config.heartbeatUrl ?? '',
         releaseUrl: config.releaseUrl ?? '',
         logoutUrl: config.logoutUrl ?? '',
@@ -83,6 +83,7 @@ export default function capellContentLockHeartbeat(config) {
         permissionBlocked: false,
         heartbeatUnavailable: false,
         failedChecks: 0,
+        pageGone: false,
         signedOut: false,
         readOnly: Boolean(config.initialConflict),
         canRequestTakeover: Boolean(config.initialConflict),
@@ -284,6 +285,7 @@ export default function capellContentLockHeartbeat(config) {
 
                     if (response.ok) {
                         this.clearHeartbeatState()
+                        this.startHeartbeat()
 
                         return
                     }
@@ -308,6 +310,9 @@ export default function capellContentLockHeartbeat(config) {
                     }
 
                     this.countFailedCheck()
+
+                    if (response.status === 404 && this.heartbeatUnavailable)
+                        this.handlePageGone()
                 })
                 .catch(() => {
                     if (requestId === this.heartbeatRequestId) {
@@ -333,6 +338,13 @@ export default function capellContentLockHeartbeat(config) {
             this.clearLocalDrafts('user')
             this.signedOut = true
             this.setUnavailable()
+        },
+
+        // The page was deleted. Asking again would get the same answer for ever.
+        handlePageGone() {
+            this.pageGone = true
+            window.clearInterval(this.timer)
+            this.timer = null
         },
 
         // The user may no longer edit this page: drop what was kept for it.
@@ -470,6 +482,7 @@ export default function capellContentLockHeartbeat(config) {
             const wasReadOnly = this.readOnly
             if (this.draftsCleared === 'page') this.draftsCleared = false
             this.failedChecks = 0
+            this.pageGone = false
             this.signedOut = false
             this.conflict = false
             this.permissionBlocked = false

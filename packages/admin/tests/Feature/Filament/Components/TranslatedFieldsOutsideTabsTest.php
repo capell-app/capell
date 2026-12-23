@@ -255,3 +255,31 @@ it('builds the fields once per language when they are given as a closure', funct
     expect($calls)->toBeGreaterThanOrEqual(2)
         ->and($welsh->refresh()->meta['share_text'] ?? null)->toBe('Rhannwch yr oriau newydd');
 });
+
+it('keeps a place for an empty field after a save, so words typed during the save have somewhere to stay', function (): void {
+    [$page, $english] = translatedFieldsPage();
+    $meta = 'data.translations.record-' . $english->getKey() . '.meta';
+
+    $editor = translatedFieldsEditor($page)->set($meta . '.share_text', '')->call('save')->assertHasNoErrors();
+
+    expect($editor->get($meta))->toHaveKeys(['share_text', 'summary', 'description']);
+});
+
+it('answers a save in the shape it was sent, so the browser keeps words typed meanwhile', function (): void {
+    [$page, $english] = translatedFieldsPage();
+    $row = 'data.translations.record-' . $english->getKey();
+
+    $editor = translatedFieldsEditor($page)
+        ->set($row . '.title', 'Our ')
+        ->set($row . '.meta.keywords', '')
+        ->set($row . '.meta.summary', 'First summary');
+    $sent = $editor->get($row . '.meta');
+
+    $editor->call('save')->assertHasNoErrors();
+
+    expect($editor->get($row . '.title'))->toBe('Our ')
+        ->and($editor->get($row . '.meta.keywords'))->toBe('')
+        ->and(array_slice(array_keys($editor->get($row . '.meta')), 0, count($sent)))->toBe(array_keys($sent))
+        ->and($english->refresh()->title)->toBe('Our')
+        ->and($english->meta['summary'] ?? null)->toBe('First summary');
+});

@@ -55,6 +55,7 @@ use Capell\Admin\Filament\Actions\Page\FrontendResourceDiagnosticsHeaderAction;
 use Capell\Admin\Filament\Actions\Page\FrontendSourceMapHeaderAction;
 use Capell\Admin\Filament\Actions\Page\ReplicatePageAction;
 use Capell\Admin\Filament\Actions\RestorePageAction;
+use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater as PageTranslationsRepeater;
 use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
 use Capell\Admin\Filament\Components\Forms\TranslationsRepeater;
 use Capell\Admin\Filament\Concerns\HasAncestorBreadcrumbs;
@@ -76,6 +77,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Filament\RenderedStateBindings;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\VisitorAccess;
@@ -195,6 +197,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private const string AUTOSAVE_RECORD_SAVED_AT_KEY = '_capell_record_saved_at';
 
+    /** What was stored when the autosaved form was loaded, as a hash. */
+    private const string AUTOSAVE_SAVED_STATE_KEY = '_capell_saved_state';
+
     /**
      * Stored with an autosave that has images added to its text: the draft's copy of
      * each, by upload key. The browser's own recovery still names them by that key.
@@ -239,11 +244,19 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     #[Locked]
     public ?int $recordSavedAtOpen = null;
 
+    /** What this form last loaded or saved, as a hash, so a newer save of the words can be told from a change of status. */
+    #[Locked]
+    public ?string $savedWordsOpen = null;
+
+    /** The same with the dates the page is live, for an autosave: a form may hold those too. */
+    #[Locked]
+    public ?string $savedStateOpen = null;
+
     /** Who is editing the page now, while this person's own changes are refused because of it. */
     #[Locked]
     public ?string $notSavedBecauseOf = null;
 
-    /** Who saved the page after this form was loaded, once a save was refused because of it. */
+    /** Who saved the page after this form last loaded or saved it, once a save was refused because of it. */
     #[Locked]
     public ?string $newerSaveBy = null;
 
@@ -266,6 +279,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     protected $listeners = [
         'auditRestored',
     ];
+
+    /** The translations as the browser sent them for the save in progress. */
+    private mixed $typedTranslations = null;
 
     /** @var array<int, string> */
     private array $headerActionPlacement = [];
@@ -531,6 +547,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             'content_structure_override' => $contentStructure->value,
         ])->save();
         $this->record->refresh();
+        $this->rememberSavedState();
 
         $translations = $this->withKeptImages($this->data ?? [])['translations'] ?? [];
 
@@ -795,6 +812,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             return;
         }
 
+        $this->typedTranslations = $this->data['translations'] ?? null;
+
         $this->recordingOneVersion(fn () => $this->runInRecordContext(fn () => parent::save($shouldRedirect, $shouldSendSavedNotification)));
     }
 
@@ -981,6 +1000,27 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
+     * An action of this editor, such as Unpublish or a package's own, may save the page. That save is this
+     * tab's, so the form moves on to it, unless a newer save was already waiting.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    #[Override]
+    public function callMountedAction(array $arguments = []): mixed
+    {
+        $startedCurrent = $this->newerSaveSinceOpen() === null;
+
+        $result = parent::callMountedAction($arguments);
+
+        if ($startedCurrent) {
+            $this->savedWordsOpen = $this->savedWords();
+            $this->catchUpAutosaveToPage();
+        }
+
+        return $result;
+    }
+
+    /**
      * Asked on opening the editor when the page changed after this person's
      * autosave. It cannot be dismissed: until they choose, the form is read-only,
      * nothing autosaves and nothing saves, so the older autosave stays as it was.
@@ -1071,7 +1111,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
         SavePageAuthoringAction::run(new PageAuthoringInputData(
             page: $page,
-            formData: is_array($this->data) ? $this->data : [],
+            formData: PageTranslationsRepeater::withoutUnwritten($this->getSchema('form'), is_array($this->data) ? $this->data : []),
             previousUrls: [],
             recordRedirects: true,
         ));
@@ -1096,6 +1136,13 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         $this->notifyEditRecordHeadingSaved();
 
         CapellCore::subscriberManager()->notifySubscribers(ListenerEnum::AfterSave, $this);
+
+        $this->savedWordsOpen = $this->savedWords();
+
+        // Words typed while the save ran stay in the browser only where its answer fits what was sent.
+        if (is_array($this->data) && is_array($this->data['translations'] ?? null)) {
+            $this->data['translations'] = RenderedStateBindings::inTypedShape($this->typedTranslations, $this->data['translations']);
+        }
     }
 
     /**
@@ -1129,7 +1176,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     protected function afterValidate(): void
     {
         ValidatePageAuthoringAction::run(
-            formData: is_array($this->data) ? $this->data : [],
+            formData: PageTranslationsRepeater::withoutUnwritten($this->getSchema('form'), is_array($this->data) ? $this->data : []),
             page: $this->record,
             operation: 'save',
         );
@@ -1747,7 +1794,10 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             $payload[self::AUTOSAVE_IMAGES_KEY] = $this->draftImages;
         }
 
-        $base = [self::AUTOSAVE_PAGE_VERSION_KEY => $this->pageVersionOpen];
+        $base = [
+            self::AUTOSAVE_PAGE_VERSION_KEY => $this->pageVersionOpen,
+            self::AUTOSAVE_SAVED_STATE_KEY => $this->savedStateOpen,
+        ];
 
         if ($this->pageVersionOpen === 0) {
             $base[self::AUTOSAVE_RECORD_SAVED_AT_KEY] = $this->recordSavedAtOpen;
@@ -2046,13 +2096,14 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     }
 
     /**
-     * Whether somebody else saved the page after this form was loaded, so saving the form
-     * would put older words over theirs. The lock alone does not say: they may have finished
-     * and left. The form is autosaved, and the reloaded editor asks which version to keep.
+     * Whether the page was saved after this form last loaded or saved it, so saving the form would put
+     * older words over newer ones. The lock alone does not say: somebody else may have finished and left,
+     * and one person's own tabs share it. The form is autosaved, and the reloaded editor asks which
+     * version to keep.
      */
     private function isSaveBlockedByNewerSave(): bool
     {
-        $editor = $this->otherEditorSinceOpen();
+        $editor = $this->newerSaveSinceOpen();
 
         if ($editor === null) {
             return false;
@@ -2077,8 +2128,32 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         return true;
     }
 
-    /** The name of somebody else who saved the page after this form was loaded from it. */
-    private function otherEditorSinceOpen(): ?string
+    /**
+     * Who saved the page after this form last loaded or saved it: somebody else's name, or "you in
+     * another tab". A save nobody was signed in for, such as a scheduled job's, does not count.
+     */
+    private function newerSaveSinceOpen(): ?string
+    {
+        $editors = $this->editorsSinceOpen();
+        $other = array_find($editors, static fn (int|string $editor): bool => (string) $editor !== (string) Auth::id());
+
+        if ($other !== null) {
+            return ResolveContentLockHolderNameAction::run(Auth::getProvider()->retrieveById($other));
+        }
+
+        // The Publish panel and other parts of this tab save the page too. Only this person's newer save of
+        // what the form holds was made in another tab.
+        return $editors !== [] && $this->savedWords() !== $this->savedWordsOpen
+            ? (string) __('capell-admin::message.newer_save_own')
+            : null;
+    }
+
+    /**
+     * The people who saved the page after this form last loaded or saved it.
+     *
+     * @return list<int|string>
+     */
+    private function editorsSinceOpen(): array
     {
         $editors = [];
 
@@ -2096,18 +2171,44 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 $editors[] = is_array($metaData) ? ($metaData[CapellAggregateRoot::META_ACTOR_ID] ?? null) : null;
             }
         } elseif ($this->recordSavedAt()?->getTimestamp() !== $this->recordSavedAtOpen) {
-            // Only pages record versions. An article or event goes by who last saved it.
-            $editors = [$this->record->getAttribute('updated_by')];
-        }
+            // Only pages record versions. An article or event goes by who last saved it or its text.
+            $saved = [
+                $this->record,
+                ...($this->record instanceof Translatable ? $this->record->translations()->get() : []),
+            ];
 
-        foreach ($editors as $editor) {
-            // A save nobody was signed in for, such as a scheduled job, is not another editor.
-            if ($editor !== null && (string) $editor !== (string) Auth::id()) {
-                return ResolveContentLockHolderNameAction::run(Auth::getProvider()->retrieveById($editor));
+            foreach ($saved as $model) {
+                $savedAt = $model->getAttribute('updated_at');
+
+                if ($savedAt instanceof DateTimeInterface && $savedAt->getTimestamp() > ($this->recordSavedAtOpen ?? 0)) {
+                    $editors[] = $model->getAttribute('updated_by');
+                }
             }
         }
 
-        return null;
+        return array_values(array_filter($editors, static fn (mixed $editor): bool => is_int($editor) || is_string($editor)));
+    }
+
+    /**
+     * What is stored of the fields this form writes, as a hash. When the page is live is left out: this
+     * form does not write it, and the Publish panel beside it does.
+     */
+    private function savedWords(bool $withDates = false): string
+    {
+        return $this->runInRecordContext(function () use ($withDates): string {
+            $record = $this->record->newQueryWithoutScopes()->whereKey($this->record->getKey())->toBase()->first();
+            $translations = $this->record instanceof Translatable
+                ? $this->record->translations()->reorder('language_id')->toBase()->get(['language_id', 'title', 'content', 'meta'])->all()
+                : [];
+
+            return hash('xxh128', serialize([
+                Arr::except((array) $record, [
+                    ...($withDates ? [] : ['visible_from', 'visible_until', 'status']), '_lft', '_rgt', 'depth',
+                    'created_at', 'created_by', 'updated_at', 'updated_by', 'deleted_at', 'deleted_by',
+                ]),
+                $translations,
+            ]));
+        });
     }
 
     /** @return list<RecordStateData> */
@@ -2728,6 +2829,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function autosaveIsOlderThanPage(EditorScratchDraft $draft): bool
     {
+        // Deleting and restoring a page, for example, saves it without changing anything it holds.
+        if (is_array($draft->payload) && ($draft->payload[self::AUTOSAVE_SAVED_STATE_KEY] ?? null) === $this->savedWords(withDates: true)) {
+            return false;
+        }
+
         $base = is_array($draft->payload) ? ($draft->payload[self::AUTOSAVE_PAGE_VERSION_KEY] ?? null) : null;
         $version = $this->pageVersion();
 
@@ -2749,9 +2855,11 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
             && $savedAt > CarbonImmutable::parse((string) $draft->getRawOriginal('saved_at'), 'UTC');
     }
 
-    /** What an autosave written from now on starts from. */
+    /** What this form, and an autosave written from now on, starts from. */
     private function rememberSavedState(): void
     {
+        $this->savedWordsOpen = $this->savedWords();
+        $this->savedStateOpen = $this->savedWords(withDates: true);
         $this->pageVersionOpen = $this->pageVersion();
         $this->recordSavedAtOpen = $this->recordSavedAt()?->getTimestamp();
     }
@@ -2779,6 +2887,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         unset(
             $payload[self::AUTOSAVE_PAGE_VERSION_KEY],
             $payload[self::AUTOSAVE_RECORD_SAVED_AT_KEY],
+            $payload[self::AUTOSAVE_SAVED_STATE_KEY],
             $payload[self::AUTOSAVE_IMAGES_KEY],
         );
 
@@ -2806,8 +2915,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      */
     private function catchUpAutosaveToPage(): void
     {
-        // Publishing or unpublishing does not bring somebody else's newer save into this form.
-        if ($this->otherEditorSinceOpen() !== null) {
+        // Publishing or unpublishing does not bring a newer save from elsewhere into this form.
+        if ($this->newerSaveSinceOpen() !== null) {
             return;
         }
 
@@ -3098,7 +3207,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     private function validateParentLanguages(): bool
     {
-        $data = is_array($this->data) ? $this->data : [];
+        $data = PageTranslationsRepeater::withoutUnwritten($this->getSchema('form'), is_array($this->data) ? $this->data : []);
         $parentId = $data['parent_id'] ?? null;
 
         $selectedLangIds = [];

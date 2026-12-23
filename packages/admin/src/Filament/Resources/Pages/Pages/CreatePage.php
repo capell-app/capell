@@ -12,6 +12,7 @@ use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Data\Pages\PageAuthoringInputData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Components\Forms\Page\TranslationsRepeater;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
@@ -327,13 +328,15 @@ class CreatePage extends CreateRecord implements HasPageResource
     // Ideally wanted to do this beforeSave but the record instance is updated before then.
     protected function afterValidate(): void
     {
+        $data = $this->authoringData();
+
         ValidatePageAuthoringAction::run(
-            formData: is_array($this->data) ? $this->data : [],
+            formData: $data,
             operation: $this->createdAsDraft ? 'create-draft' : 'create',
         );
 
-        $parentId = $this->data['parent_id'] ?? null;
-        $translations = $this->data['translations'] ?? null;
+        $parentId = $data['parent_id'] ?? null;
+        $translations = $data['translations'] ?? null;
 
         // Check all description languages exist in parent
         if (
@@ -397,7 +400,7 @@ class CreatePage extends CreateRecord implements HasPageResource
     {
         $data = parent::mutateFormDataBeforeCreate($data);
 
-        $formData = is_array($this->data) ? $this->data : [];
+        $formData = $this->authoringData();
 
         static::getResource()::mutateFormDataBeforeCreate($data, $formData);
 
@@ -430,13 +433,23 @@ class CreatePage extends CreateRecord implements HasPageResource
 
         SavePageAuthoringAction::run(new PageAuthoringInputData(
             page: $page,
-            formData: is_array($this->data) ? $this->data : [],
+            formData: $this->authoringData(),
             notifyCache: true,
         ));
         if ($this->creationRecoverySite !== null) {
             resolve(PageCreationRecovery::class)->discardSession($this->recoveryUser(), $this->creationRecoverySite, app()->getLocale(), $this->creationRecoveryContext, $this->creationRecoveryRevision);
             $this->creationRecoveryRevision = null;
         }
+    }
+
+    /**
+     * What the page is made of: a language nobody wrote is not part of it.
+     *
+     * @return array<string, mixed>
+     */
+    private function authoringData(): array
+    {
+        return TranslationsRepeater::withoutUnwritten($this->getSchema('form'), is_array($this->data) ? $this->data : []);
     }
 
     private function recoverySiteId(): ?int

@@ -8,6 +8,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Filament\Components\Forms;
 
+use Capell\Admin\Support\Pages\AutomaticPageAddress;
 use Capell\Core\Support\Slug\SlugGenerator;
 use Closure;
 use Filament\Forms\Components\Hidden;
@@ -66,6 +67,9 @@ class TitleWithSlugInput
         string|Closure $slugRuleRegex = '/^[a-z0-9\-\_]*$/',
         string|Closure|null $slugLabelPostfix = null,
         bool|Closure $urlVisitLinkVisible = true,
+
+        // Whether the title and slug are required, when that depends on the form
+        ?Closure $required = null,
     ): FusedGroup {
         $fieldTitle ??= 'title';
         $fieldSlug ??= 'slug';
@@ -100,7 +104,8 @@ class TitleWithSlugInput
                         $slugAutoUpdateDisabled = true;
                     }
 
-                    if (! (bool) $slugAutoUpdateDisabled && filled($state)) {
+                    // An emptied title takes the address it gave with it.
+                    if (! (bool) $slugAutoUpdateDisabled) {
                         $set($slugStatePath, self::slugify($slugSlugifier, $state));
                     }
 
@@ -112,11 +117,15 @@ class TitleWithSlugInput
             ->afterStateUpdatedJs(
                 function () use ($slugStatePath): string {
                     $setSlugState = SlugGenerator::slugifyState("\$state ?? ''", $slugStatePath);
+                    $length = AutomaticPageAddress::LENGTH;
 
                     return <<<JS
                         const slugAutoUpdateDisabled = \$get('slug_auto_update_disabled');
-                        if (! slugAutoUpdateDisabled && \$state) {
+                        if (! slugAutoUpdateDisabled) {
                             {$setSlugState}
+                            if (slug.length > {$length}) {
+                                \$set('{$slugStatePath}', slug.slice(0, {$length} + 1).replace(/-[^-]*$/, '').slice(0, {$length}));
+                            }
                         }
                     JS;
                 },
@@ -124,6 +133,10 @@ class TitleWithSlugInput
 
         if (in_array('required', $titleRules, true)) {
             $textInput->required();
+        }
+
+        if ($required instanceof Closure) {
+            $textInput->required($required);
         }
 
         if ($titleLabel === null) {
@@ -189,6 +202,15 @@ class TitleWithSlugInput
             $slugInput->required();
         }
 
+        if ($required instanceof Closure) {
+            $slugInput->required($required);
+        }
+
+        // Messages name the field as the screen does.
+        if ($slugLabel !== null) {
+            $slugInput->validationAttribute(Str::lcfirst($slugLabel));
+        }
+
         $slugRuleUniqueParameters !== []
             ? $slugInput->unique(...$slugRuleUniqueParameters)
             : $slugInput->unique(ignorable: fn (?Model $record): ?Model => $record);
@@ -224,6 +246,6 @@ class TitleWithSlugInput
 
         return is_callable($slugifier)
             ? $slugifier($text)
-            : Str::slug($text);
+            : AutomaticPageAddress::fromText($text);
     }
 }
