@@ -2,13 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Capell\Core\Models\Builders;
+namespace Capell\Core\Support\PageTree;
 
 use Aimeos\Nestedset\QueryBuilder;
 use Capell\Core\Actions\PageTree\RepairPageTreeAction;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Exceptions\PageTreeOutOfStepException;
-use Capell\Core\Support\PageTree\PageTreeLock;
 use Illuminate\Database\Eloquent\Model;
 use Override;
 

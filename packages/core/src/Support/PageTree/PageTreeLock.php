@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\PageTree;
 
+use Capell\Core\Enums\Database\DatabaseFamily;
 use Capell\Core\Exceptions\PageTreeBusyException;
+use Capell\Core\Support\Database\DatabasePlatformRegistry;
+use Capell\Core\Support\Database\QueryDialects\LockWaitStatements;
 use Capell\Core\Support\TableName;
 use Closure;
 use Illuminate\Database\Connection;
@@ -100,32 +103,32 @@ final class PageTreeLock
     }
 
     /** The wait the session had before, or null when it was already short enough. */
-    private static function shortenWait(Connection $connection): ?string
+    private static function shortenWait(Connection $connection): ?int
     {
-        $previous = match ($connection->getDriverName()) {
-            'mysql', 'mariadb' => $connection->scalar('select @@session.innodb_lock_wait_timeout', useReadPdo: false),
-            'pgsql' => $connection->scalar("select setting from pg_settings where name = 'lock_timeout'", useReadPdo: false),
-            'sqlite' => $connection->scalar('pragma busy_timeout', useReadPdo: false),
-            default => null,
-        };
+        $family = self::family($connection);
+        $previous = $connection->scalar(match ($family) {
+            DatabaseFamily::MySql, DatabaseFamily::MariaDb => LockWaitStatements::MYSQL_READ,
+            DatabaseFamily::PostgreSql => LockWaitStatements::POSTGRES_READ,
+            DatabaseFamily::Sqlite => LockWaitStatements::SQLITE_READ,
+        }, useReadPdo: false);
 
         if (! is_numeric($previous)) {
             return null;
         }
 
-        $limit = in_array($connection->getDriverName(), ['mysql', 'mariadb'], true) ? self::WAIT_SECONDS : self::WAIT_SECONDS * 1000;
+        $limit = in_array($family, [DatabaseFamily::MySql, DatabaseFamily::MariaDb], true) ? self::WAIT_SECONDS : self::WAIT_SECONDS * 1000;
 
         // PostgreSQL waits for ever at 0; SQLite does not wait at all.
-        if ((int) $previous <= $limit && ((int) $previous !== 0 || $connection->getDriverName() !== 'pgsql')) {
+        if ((int) $previous <= $limit && ((int) $previous !== 0 || $family !== DatabaseFamily::PostgreSql)) {
             return null;
         }
 
-        self::setWait($connection, (string) $limit);
+        self::setWait($connection, $limit);
 
-        return (string) $previous;
+        return (int) $previous;
     }
 
-    private static function restoreWait(Connection $connection, ?string $previous): void
+    private static function restoreWait(Connection $connection, ?int $previous): void
     {
         if ($previous === null) {
             return;
@@ -139,15 +142,17 @@ final class PageTreeLock
         }
     }
 
-    private static function setWait(Connection $connection, string $wait): void
+    private static function setWait(Connection $connection, int $wait): void
     {
-        $wait = (int) $wait;
+        $connection->statement(sprintf(match (self::family($connection)) {
+            DatabaseFamily::MySql, DatabaseFamily::MariaDb => LockWaitStatements::MYSQL_SET,
+            DatabaseFamily::PostgreSql => LockWaitStatements::POSTGRES_SET,
+            DatabaseFamily::Sqlite => LockWaitStatements::SQLITE_SET,
+        }, $wait));
+    }
 
-        match ($connection->getDriverName()) {
-            'mysql', 'mariadb' => $connection->statement('set session innodb_lock_wait_timeout = ' . $wait),
-            'pgsql' => $connection->statement('set lock_timeout = ' . $wait),
-            'sqlite' => $connection->statement('pragma busy_timeout = ' . $wait),
-            default => null,
-        };
+    private static function family(Connection $connection): DatabaseFamily
+    {
+        return resolve(DatabasePlatformRegistry::class)->for($connection)->family();
     }
 }

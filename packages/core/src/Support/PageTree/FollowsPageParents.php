@@ -2,9 +2,8 @@
 
 declare(strict_types=1);
 
-namespace Capell\Core\Models\Relations;
+namespace Capell\Core\Support\PageTree;
 
-use Capell\Core\Models\Builders\PageQueryBuilder;
 use Illuminate\Database\Eloquent\Model;
 use LogicException;
 

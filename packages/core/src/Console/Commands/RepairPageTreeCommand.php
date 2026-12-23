@@ -11,6 +11,8 @@ use Illuminate\Console\Command;
 
 final class RepairPageTreeCommand extends Command
 {
+    protected $hidden = true;
+
     protected $signature = 'capell:repair-page-tree
         {--check : Say what is wrong without changing anything}';
 

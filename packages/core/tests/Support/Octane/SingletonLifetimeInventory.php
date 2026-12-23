@@ -77,6 +77,7 @@ use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Packages\ExtensionQuarantineGate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Presentation\PresentationPresetRegistry;
 use Capell\Core\Support\Privacy\PrivacySubjectRegistry;
 use Capell\Core\Support\PublicRead\PublicPageReadEligibilityRegistry;
@@ -291,6 +292,7 @@ final class SingletonLifetimeInventory
             SignalDispatchGuard::class => 'Weak application and fibre keys isolate in-flight reporting; finally releases completed dispatches without retaining request containers.',
             HasModelRelations::class => 'This trait provides a deliberate boot registry shared by every operation.',
             ActivityMaintenanceLock::class => 'The still-held check is set only while run() holds the lock and cleared before it returns or throws, so nothing outlives a rollup or prune or crosses requests.',
+            PageTreeLock::class => 'Connections whose change to the page tree is in progress, held weakly by the connection object. An entry is set only while run() holds the row lock and removed in finally, so nothing outlives a change or crosses requests.',
             PublicRenderDataScope::class => 'Render-local data set only inside during(), which restores the previous value in finally, so nothing outlives a public render or crosses requests.',
             StaticPageArtifactStore::class => 'Ownership lock files this process holds, set only while their flock is held and removed in finally, so a nested write re-enters its own lock and nothing outlives the write.',
             ApplyAdminHeaderSettings::class => 'Keyed weakly by the panel object: the global search provider class and position the panel was built with, captured on its first request before any header setting changes them. The value comes from panel configuration alone, never from a request, tenant or user, and a rebuilt panel starts afresh, so one request never answers for another.',

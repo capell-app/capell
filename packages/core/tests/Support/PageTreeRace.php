@@ -9,6 +9,7 @@ use Capell\Core\Data\PageTree\PageTreeHealthData;
 use Capell\Core\Models\Page;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -35,7 +36,7 @@ final class PageTreeRace
 
         $previous = DB::getDefaultConnection();
         DB::setDefaultConnection('page_tree_reader');
-        $barrier = (string) tempnam(sys_get_temp_dir(), 'page-tree-');
+        $barrier = sys_get_temp_dir() . '/page-tree-' . Str::uuid();
         $sites = [];
 
         try {

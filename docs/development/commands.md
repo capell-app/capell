@@ -11,21 +11,22 @@ The host packages' other commands are hidden from the list but run by name, and 
 
 ## Core
 
-| Command                         | Use it for                                                                 |
-| ------------------------------- | -------------------------------------------------------------------------- |
-| `capell:install`                | Run the main installer, optional demo setup, package setup, and first user |
-| `capell:upgrade`                | Run Capell upgrade phases, migrations, registered steps, and cache cleanup |
-| `capell:rollback`               | Roll back a recorded upgrade step                                          |
-| `capell:doctor`                 | Run installation and environment checks                                    |
-| `capell:health`                 | Run bounded operational checks (`--json` for monitoring)                   |
-| `capell:publish-migrations`     | Publish Capell migrations or selected migration files                      |
-| `capell:delete-migrations`      | Delete published migration files for an extension                          |
-| `capell:tables:adopt`           | Record the creating migration of a Capell table that lost its row          |
-| `capell:publish-components`     | Publish frontend Blade component views                                     |
-| `capell:cache-components`       | Cache registered component metadata                                        |
-| `capell:clear-components-cache` | Clear cached component metadata                                            |
-| `capell:package-cache`          | Refresh cached installed package metadata                                  |
-| `capell:package-cache:clear`    | Clear cached installed package metadata                                    |
+| Command                         | Use it for                                                                       |
+| ------------------------------- | -------------------------------------------------------------------------------- |
+| `capell:install`                | Run the main installer, optional demo setup, package setup, and first user       |
+| `capell:upgrade`                | Run Capell upgrade phases, migrations, registered steps, and cache cleanup       |
+| `capell:rollback`               | Roll back a recorded upgrade step                                                |
+| `capell:doctor`                 | Run installation and environment checks                                          |
+| `capell:health`                 | Run bounded operational checks (`--json` for monitoring)                         |
+| `capell:repair-page-tree`       | Put every page back under its own parent in the page tree (`--check` only looks) |
+| `capell:publish-migrations`     | Publish Capell migrations or selected migration files                            |
+| `capell:delete-migrations`      | Delete published migration files for an extension                                |
+| `capell:tables:adopt`           | Record the creating migration of a Capell table that lost its row                |
+| `capell:publish-components`     | Publish frontend Blade component views                                           |
+| `capell:cache-components`       | Cache registered component metadata                                              |
+| `capell:clear-components-cache` | Clear cached component metadata                                                  |
+| `capell:package-cache`          | Refresh cached installed package metadata                                        |
+| `capell:package-cache:clear`    | Clear cached installed package metadata                                          |
 
 ## Extension Lifecycle
 

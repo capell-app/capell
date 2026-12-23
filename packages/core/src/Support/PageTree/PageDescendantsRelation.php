@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Capell\Core\Models\Relations;
+namespace Capell\Core\Support\PageTree;
 
-use Aimeos\Nestedset\AncestorsRelation;
+use Aimeos\Nestedset\DescendantsRelation;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Override;
 
-/** The pages above a page, matched through each page's own parent instead of the tree numbers. */
-final class PageAncestorsRelation extends AncestorsRelation
+/** The pages beneath a page, matched through each page's own parent instead of the tree numbers. */
+final class PageDescendantsRelation extends DescendantsRelation
 {
     use FollowsPageParents;
 
@@ -18,7 +18,7 @@ final class PageAncestorsRelation extends AncestorsRelation
     #[Override]
     public function addEagerConstraints(array $models): void
     {
-        $this->query->whereAbove($this->keysOf($models))->defaultOrder();
+        $this->query->whereBeneath($this->keysOf($models));
     }
 
     /**
@@ -32,17 +32,16 @@ final class PageAncestorsRelation extends AncestorsRelation
     {
         $byId = $results->keyBy(static fn (Model $page): int => (int) $page->getKey())->all();
         $this->startWalking($models, $byId);
+        $beneath = [];
+
+        foreach ($results as $page) {
+            foreach ($this->parentsAbove($page, $byId) as $id) {
+                $beneath[$id][] = $page;
+            }
+        }
 
         foreach ($models as $model) {
-            $above = [];
-
-            foreach ($this->parentsAbove($model, $byId) as $id) {
-                if (isset($byId[$id])) {
-                    array_unshift($above, $byId[$id]);
-                }
-            }
-
-            $model->setRelation($relation, $this->related->newCollection($above));
+            $model->setRelation($relation, $this->related->newCollection($beneath[(int) $model->getKey()] ?? []));
         }
 
         return $models;
