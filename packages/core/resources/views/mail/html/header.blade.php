@@ -15,7 +15,7 @@
                 <img
                     src="{{ $logo }}"
                     class="logo"
-                    alt="{{ config('app.name') }} Logo"
+                    alt="{{ html_entity_decode(trim(strip_tags($slot)), ENT_QUOTES) ?: config('app.name') }} Logo"
                 />
             @elseif (trim($slot) === 'Laravel')
                 <img

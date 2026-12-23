@@ -12,13 +12,17 @@ use Capell\Admin\Exceptions\ProtectedAccountException;
 use Capell\Admin\Filament\Components\Forms\MediaLibraryFileUpload;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Filament\Resources\Users\Actions\GiveSiteAccessAction;
+use Capell\Admin\Filament\Resources\Users\Actions\SiteRoleActions;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\HiddenRoles;
+use Capell\Admin\Support\Users\PersonSiteRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Capell\Admin\Support\Users\SuperAdminProtection;
+use Capell\Admin\Support\Users\UserListState;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -33,6 +37,7 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\View;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -101,51 +106,9 @@ class UserForm implements FormConfigurator
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::AfterCredentials, $context),
         ];
 
-        $roleFields = [
+        $accountFields = [
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::BeforeRoles, $context),
-
-            CheckboxList::make('roles')
-                ->label(__('capell-admin::form.roles'))
-                ->helperText(__('capell-admin::site_permissions.account_roles_help'))
-                ->relationship(
-                    name: 'roles',
-                    titleAttribute: 'name',
-                    modifyQueryUsing: fn (Builder $query): Builder => HiddenRoles::exclude($query)->orderBy('name'),
-                )
-                ->getOptionLabelFromRecordUsing(fn (Role $record): string => RoleLabel::label($record->name))
-                ->descriptions(fn (): array => self::roleDescriptions())
-                ->columns(['default' => 1, 'lg' => 2])
-                ->gridDirection('row')
-                ->live()
-                ->visible(fn (): bool => self::canManageRoles())
-                ->dehydrated(false)
-                ->rule(fn (?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
-                    $refusal = $record instanceof Model && $record->exists
-                        ? SuperAdminProtection::roleChangeRefusal($record, is_array($value) ? array_values($value) : [])
-                        : null;
-
-                    if ($refusal !== null) {
-                        $fail($refusal);
-                    }
-                })
-                ->saveRelationshipsUsing(function (Model $record, mixed $state): void {
-                    if (! self::canManageRoles() || ! method_exists($record, 'roles')) {
-                        return;
-                    }
-
-                    // The form never shows the hidden roles, so it must not take them away either.
-                    $roleIds = array_values(array_unique([...(is_array($state) ? array_values($state) : []), ...HiddenRoles::heldRoleIds($record)]));
-
-                    // The form rule shows this in place; this stops any other caller.
-                    $refusal = SuperAdminProtection::roleChangeRefusal($record, $roleIds);
-
-                    throw_if($refusal !== null, ProtectedAccountException::class, $refusal);
-
-                    $record->roles()->sync($roleIds);
-                }),
-
             ...self::developerToolsField($schema),
-
             ...$pipeline->userComponentsForHook($schema, UserSchemaHookEnum::AfterRoles, $context),
         ];
 
@@ -185,13 +148,17 @@ class UserForm implements FormConfigurator
                 ->columnSpanFull()
                 ->schema($credentialFields),
 
-            Section::make(__('capell-admin::form.roles'))
-                ->description(__('capell-admin::generic.user_roles_description'))
-                ->columns()
-                ->columnSpanFull()
-                ->schema($roleFields),
+            ...self::siteRolesSection($context),
 
             ...self::siteAccessSection($context),
+
+            self::accountWideRolesSection($context),
+
+            Section::make(__('capell-admin::form.account_settings'))
+                ->columns()
+                ->columnSpanFull()
+                ->hiddenWhenAllChildComponentsHidden()
+                ->schema($accountFields),
 
             Section::make(__('capell-admin::generic.profile'))
                 ->description(__('capell-admin::generic.user_profile_description'))
@@ -209,7 +176,158 @@ class UserForm implements FormConfigurator
     }
 
     /**
-     * Roles can be chosen account-wide above, or per site here. Offered only when the
+     * What the person can do on each site, with the buttons that change it for a super admin.
+     *
+     * @return list<Section>
+     */
+    private static function siteRolesSection(UserSchemaContextData $context): array
+    {
+        $person = $context->record;
+
+        // An embedded install leaves role assignments to the host.
+        if (! $person instanceof Model || ! method_exists($person, 'roles') || InstallMode::isEmbedded()) {
+            return [];
+        }
+
+        return [
+            Section::make(__('capell-admin::site_permissions.person.heading'))
+                ->key('siteRoles')
+                ->columnSpanFull()
+                ->headerActions([
+                    SiteRoleActions::changeOnAll($person),
+                    SiteRoleActions::removeFromAll($person),
+                ])
+                ->schema([
+                    View::make('capell-admin::filament.resources.users.site-roles')
+                        ->key('siteRolesList')
+                        ->viewData(fn (): array => ['roles' => PersonSiteRoles::seenBy(auth()->user(), $person)])
+                        ->registerActions([
+                            SiteRoleActions::changeOnOne($person),
+                            SiteRoleActions::removeFromOne($person),
+                        ]),
+                ]),
+        ];
+    }
+
+    /**
+     * Roles that belong to the whole account rather than to a site. Shown only to a super admin,
+     * and folded away for someone who holds none. Roles held on sites are never read or written here.
+     */
+    private static function accountWideRolesSection(UserSchemaContextData $context): Section
+    {
+        $person = $context->record;
+
+        return Section::make(__('capell-admin::form.account_wide_roles'))
+            ->description(__('capell-admin::generic.account_wide_roles_description'))
+            ->columnSpanFull()
+            ->visible(fn (): bool => self::canManageRoles())
+            ->collapsible()
+            ->collapsed(! $person instanceof Model || self::shownAccountWideRoleIds($person) === [])
+            ->schema([
+                CheckboxList::make('roles')
+                    ->label(__('capell-admin::form.account_wide_roles'))
+                    ->hiddenLabel()
+                    ->helperText(fn (?Model $record): ?string => self::isOwnAccount($record) ? (string) __('capell-admin::site_permissions.person.own_access') : null)
+                    ->relationship(
+                        name: 'roles',
+                        titleAttribute: 'name',
+                        modifyQueryUsing: fn (Builder $query): Builder => self::accountWideRoleOptions($query),
+                    )
+                    ->loadStateFromRelationshipsUsing(function (CheckboxList $component, ?Model $record): void {
+                        $component->state($record instanceof Model ? array_map(strval(...), self::shownAccountWideRoleIds($record)) : []);
+                    })
+                    ->getOptionLabelFromRecordUsing(fn (Role $record): string => RoleLabel::label($record->name))
+                    ->descriptions(fn (): array => self::roleDescriptions())
+                    ->columns(['default' => 1, 'lg' => 2])
+                    ->gridDirection('row')
+                    ->live()
+                    ->visible(fn (): bool => self::canManageRoles())
+                    ->disabled(fn (?Model $record): bool => self::isOwnAccount($record))
+                    ->dehydrated(false)
+                    ->rule(fn (?Model $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record): void {
+                        $refusal = $record instanceof Model && $record->exists
+                            ? self::roleChangeRefusal($record, self::submittedRoleIds($record, $value))
+                            : null;
+
+                        if ($refusal !== null) {
+                            $fail($refusal);
+                        }
+                    })
+                    ->saveRelationshipsUsing(function (Model $record, mixed $state): void {
+                        if (! self::canManageRoles() || ! method_exists($record, 'roles')) {
+                            return;
+                        }
+
+                        $roleIds = self::submittedRoleIds($record, $state);
+
+                        // The form rule shows this in place; this stops any other caller.
+                        $refusal = self::roleChangeRefusal($record, $roleIds);
+
+                        throw_if($refusal !== null, ProtectedAccountException::class, $refusal);
+
+                        AccountWideRoles::sync($record, $roleIds);
+                    }),
+            ]);
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    private static function accountWideRoleOptions(Builder $query): Builder
+    {
+        $team = (string) config('permission.column_names.team_foreign_key', 'team_id');
+
+        // A role made for one site cannot be held for the whole account.
+        return HiddenRoles::exclude($query)
+            ->when(UserListState::hasColumn($query->getModel(), $team), fn (Builder $roles): Builder => $roles->whereNull($roles->qualifyColumn($team)))
+            ->orderBy('name');
+    }
+
+    /** @return list<int> the account-wide roles this person holds that the form offers */
+    private static function shownAccountWideRoleIds(Model $person): array
+    {
+        $offered = self::accountWideRoleOptions(Role::query())->pluck('id')->map(static fn (mixed $id): int => (int) $id)->all();
+
+        return array_values(array_intersect(AccountWideRoles::idsForUser($person), $offered));
+    }
+
+    /**
+     * What the person would hold after saving: the ticked roles, and any they hold that the form
+     * does not offer, such as the one that lets them sign in, so saving never takes those away.
+     *
+     * @return list<int>
+     */
+    private static function submittedRoleIds(Model $person, mixed $state): array
+    {
+        $ticked = is_array($state) ? array_map(intval(...), array_values($state)) : [];
+        $notOffered = array_diff(AccountWideRoles::idsForUser($person), self::shownAccountWideRoleIds($person));
+
+        return array_values(array_unique([...$ticked, ...$notOffered]));
+    }
+
+    /** @param  list<int>  $roleIds */
+    private static function roleChangeRefusal(Model $person, array $roleIds): ?string
+    {
+        $held = AccountWideRoles::idsForUser($person);
+        $changes = array_diff($held, $roleIds) !== [] || array_diff($roleIds, $held) !== [];
+
+        if ($changes && self::isOwnAccount($person)) {
+            return (string) __('capell-admin::site_permissions.person.own_access');
+        }
+
+        return SuperAdminProtection::roleChangeRefusal($person, $roleIds);
+    }
+
+    private static function isOwnAccount(?Model $person): bool
+    {
+        return $person instanceof Model && SuperAdminProtection::isOwnAccount(auth()->user(), $person);
+    }
+
+    /**
+     * Roles can be chosen account-wide below, or per site here. Offered only when the
      * signed-in person can manage permissions on at least one site.
      *
      * @return list<Section>
