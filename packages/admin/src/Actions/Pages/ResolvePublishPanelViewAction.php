@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Pages;
 
 use Capell\Admin\Data\Pages\PublishPanelViewData;
 use Capell\Admin\Enums\PublishPanelStatusEnum;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Contracts\Statusable;
@@ -62,6 +63,7 @@ final class ResolvePublishPanelViewAction
             creatorName: $record instanceof Userstampable ? $this->userName($record->creatorUser()) : null,
             enabled: $record instanceof Statusable ? $record->isEnabled() : null,
             publishable: true,
+            timezone: ScheduleTime::zoneFor($record),
         );
     }
 

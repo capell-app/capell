@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Enums\PublishPanelStatusEnum;
 use Capell\Admin\Filament\Livewire\PublishStatusPanel;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Admin\Tests\Fixtures\Publishing\SharedStatusRecordPolicy;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusOnlyRecord;
 use Capell\Admin\Tests\Fixtures\Publishing\StatusPublishableRecord;
@@ -78,8 +80,8 @@ it('ignores a saved page with the same identifier as a non-page resource', funct
         ->and($component->viewData->isEnabled())->toBeTrue();
 });
 
-it('shows one status for a record that is both publishable and statusable', function (bool $enabled, string $shown, string $absent): void {
-    test()->actingAsAdmin();
+function createStatusPublishableRecords(): void
+{
     Schema::create('status_publishable_records', function (Blueprint $table): void {
         $table->id();
         $table->boolean('status')->default(true);
@@ -89,6 +91,25 @@ it('shows one status for a record that is both publishable and statusable', func
         $table->timestamps();
     });
     Gate::policy(StatusPublishableRecord::class, StatusPublishableRecordPolicy::class);
+}
+
+it('shows a record that is not a page as published once its editor publishes it, without a reload', function (): void {
+    test()->actingAsAdmin();
+    createStatusPublishableRecords();
+    $record = StatusPublishableRecord::query()->create(['status' => true, 'visible_from' => PagePublishSentinel::draftValue()]);
+    $panel = Livewire::test(PublishStatusPanel::class, ['recordClass' => StatusPublishableRecord::class, 'recordId' => $record->getKey()])
+        ->assertSee(PublishPanelStatusEnum::draft->getLabel());
+
+    $record->update(['visible_from' => now()->subMinute()]);
+
+    $panel->dispatch('page-editor-saved', pageId: (int) $record->getKey(), recordClass: StatusPublishableRecord::class)
+        ->assertSee(PublishPanelStatusEnum::published->getLabel())
+        ->assertDontSee(__('capell-admin::publish_panel.summary_not_live'));
+});
+
+it('shows one status for a record that is both publishable and statusable', function (bool $enabled, string $shown, string $absent): void {
+    test()->actingAsAdmin();
+    createStatusPublishableRecords();
     $record = StatusPublishableRecord::query()->create(['status' => $enabled, 'visible_from' => now()->subDay()]);
 
     Livewire::test(PublishStatusPanel::class, ['recordClass' => StatusPublishableRecord::class, 'recordId' => $record->getKey()])

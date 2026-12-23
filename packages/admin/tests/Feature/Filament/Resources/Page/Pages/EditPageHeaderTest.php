@@ -164,12 +164,12 @@ it('lays out an unpublished page header as Publish and its menu, Preview and Mor
         ->and(moreMenuNames($component))->toContain('create', 'replicate', EditPage::VERSION_HISTORY_ACTION, 'delete');
 });
 
-it('lays out a live page header with Publish and its menu first, More last and no Save version', function (): void {
+it('lays out a live page header with Publish and its menu first, then Preview, More last and no Save version', function (): void {
     test()->actingAsAdmin();
 
     $component = editorFor(Page::factory()->withTranslations()->createOne(['visible_from' => now()->subDay(), 'visible_until' => null]));
 
-    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'more'])
+    expect(visibleTopLevelHeaderNames($component))->toBe(['save', 'publish-menu', 'previewDraftPage', 'more'])
         ->and(publishMenuNames($component))->toBe(['scheduleUnpublish', 'unpublishPage'])
         ->and(colouredHeaderButtons($component))->toBe(['save']);
 });

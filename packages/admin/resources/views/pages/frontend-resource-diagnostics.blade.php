@@ -6,7 +6,7 @@
     <dl
         class="grid grid-cols-2 gap-3 rounded-lg border border-gray-200 p-3 text-sm dark:border-white/10"
     >
-        @foreach ($context as $label => $value)
+        @foreach ($context ?? [] as $label => $value)
             <div>
                 <dt class="text-xs font-medium text-gray-500 uppercase">
                     {{ ucfirst($label) }}
@@ -40,7 +40,9 @@
                 {{ __('capell-admin::generic.budget') }}
             </div>
             <div class="mt-1 text-sm font-medium">
-                @if ($budgetResult->passes)
+                @if (! isset($budgetResult))
+                    -
+                @elseif ($budgetResult->passes)
                     <span class="text-success-600 dark:text-success-400">
                         {{ __('capell-admin::generic.passing') }}
                     </span>
@@ -53,7 +55,7 @@
         </div>
     </div>
 
-    @if (! $budgetResult->passes)
+    @if (! ($budgetResult->passes ?? true))
         <div
             class="border-warning-200 bg-warning-50 text-warning-900 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-100 rounded-lg border p-3 text-sm"
         >
@@ -75,15 +77,15 @@
             {{ __('capell-admin::generic.resource_conflicts') }}
         </div>
         <div class="divide-y divide-gray-200 dark:divide-white/10">
-            @forelse ($conflicts as $conflict)
+            @forelse ($conflicts ?? [] as $conflict)
                 <div class="px-3 py-3 text-sm">
                     <div
                         class="font-mono text-xs text-gray-600 dark:text-gray-400"
                     >
-                        {{ $conflict['source'] }}
+                        {{ $conflict['handle'] ?? $conflict['url'] ?? '-' }}
                     </div>
                     <div class="mt-1 text-gray-700 dark:text-gray-300">
-                        {{ count($conflict['variants']) }} {{ __('capell-admin::generic.conflicting_variants') }}
+                        {{ $conflict['message'] ?? $conflict['code'] ?? '-' }}
                     </div>
                 </div>
             @empty
@@ -113,13 +115,13 @@
                             <div
                                 class="mt-1 text-xs text-gray-500 dark:text-gray-400"
                             >
-                                {{ $asset['kind'] }} · {{ $asset['loadingStrategy'] }}
+                                {{ $asset['kind'] }} · {{ $asset['placement'] }}
                             </div>
                         </div>
                         <span
                             class="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-700 dark:bg-white/10 dark:text-gray-300"
                         >
-                            {{ $asset['buildPath'] ?: 'public' }}
+                            {{ $asset['package'] }}
                         </span>
                     </div>
                     <ul

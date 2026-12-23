@@ -1,5 +1,6 @@
 @php
     use Capell\Admin\Data\Pages\PublishPanelViewData;
+    use Capell\Admin\Support\Publishing\ScheduleTime;
     use Filament\Support\Enums\IconSize;
     use Filament\Support\Icons\Heroicon;
 
@@ -23,9 +24,9 @@
             </span>
             <span
                 class="{{ $valueClass }}"
-                title="{{ $view->publishedAt->translatedFormat($titleFormat) }}"
+                title="{{ ScheduleTime::format($view->publishedAt, $view->timezone, $titleFormat) }}"
             >
-                {{ $view->publishedAt->translatedFormat($displayFormat) }}
+                {{ $view->publishedAt->setTimezone($view->timezone)->translatedFormat($displayFormat) }}
             </span>
         </div>
     @endif
@@ -41,7 +42,7 @@
                 @if ($view->isScheduled() && $view->goesLiveAt !== null)
                     <span
                         class="font-medium text-amber-600 dark:text-amber-400"
-                        title="{{ $view->goesLiveAt->translatedFormat($titleFormat) }}"
+                        title="{{ ScheduleTime::format($view->goesLiveAt, $view->timezone, $titleFormat) }}"
                     >
                         {{ $view->goesLiveAt->diffForHumans() }}
                     </span>
@@ -51,7 +52,7 @@
                     </span>
                 @endif
 
-                @if ($this->canManage())
+                @if ($this->schedulePublishAction->isVisible())
                     <span class="-my-1">
                         {{ $this->schedulePublishAction }}
                     </span>
@@ -71,11 +72,11 @@
             <span class="ml-auto inline-flex items-center gap-2">
                 <span
                     class="font-medium text-gray-800 dark:text-gray-200"
-                    title="{{ $view->expiresAt->translatedFormat($titleFormat) }}"
+                    title="{{ ScheduleTime::format($view->expiresAt, $view->timezone, $titleFormat) }}"
                 >
-                    {{ $view->expiresAt->translatedFormat($displayFormat) }}
+                    {{ $view->expiresAt->setTimezone($view->timezone)->translatedFormat($displayFormat) }}
                 </span>
-                @if ($this->canManage())
+                @if ($this->setExpiryAction->isVisible())
                     <span class="-my-1">{{ $this->setExpiryAction }}</span>
                 @endif
             </span>
@@ -91,9 +92,9 @@
             </span>
             <span
                 class="{{ $valueClass }}"
-                title="{{ $view->expiresAt->translatedFormat($titleFormat) }}"
+                title="{{ ScheduleTime::format($view->expiresAt, $view->timezone, $titleFormat) }}"
             >
-                {{ $view->expiresAt->translatedFormat($displayFormat) }}
+                {{ $view->expiresAt->setTimezone($view->timezone)->translatedFormat($displayFormat) }}
             </span>
         </div>
     @endif

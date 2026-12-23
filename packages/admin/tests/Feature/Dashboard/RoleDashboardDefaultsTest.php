@@ -13,6 +13,7 @@ use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardAlertsFilamentWidget;
+use Capell\Admin\Filament\Widgets\Dashboard\DashboardApprovalsTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardKpisFilamentWidget;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardRecentChangesTable;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardScheduledPublishingTable;
@@ -79,9 +80,9 @@ it('starts each role on the widgets fixed for it', function (string $role, array
         expect(dashboardWidgetsShown())->not->toContain($class);
     }
 })->with([
-    'author (may not publish): own drafts and recent edits' => ['author', [ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
-    'editor (may publish): adds scheduled pages' => ['editor', [ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
-    'administrator: adds site health' => ['super_admin', [DashboardAlertsFilamentWidget::class, ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardTrafficChart::class]],
+    'author (may not publish): own drafts and recent edits' => ['author', [ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardRecentChangesTable::class], [DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class, DashboardAlertsFilamentWidget::class]],
+    'editor (may publish): adds pages to review and scheduled pages' => ['editor', [ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardAlertsFilamentWidget::class]],
+    'administrator: adds site health' => ['super_admin', [DashboardAlertsFilamentWidget::class, ContentStatusWidget::class, PersonalDraftsWidget::class, DashboardApprovalsTable::class, DashboardScheduledPublishingTable::class, DashboardRecentChangesTable::class], [DashboardTrafficChart::class]],
 ]);
 
 it('shows the site health strip to an administrator and not to someone who only publishes', function (): void {

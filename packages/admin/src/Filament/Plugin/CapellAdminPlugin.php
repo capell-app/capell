@@ -50,6 +50,7 @@ use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Loader\SiteLoader;
 use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Support\Navigation\WorkspaceNavigationManager;
+use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Pages\EditRecordAfterHeading;
 use Capell\Admin\Support\Schemas\SectionNesting;
 use Capell\Core\Data\PackageData;
@@ -246,6 +247,13 @@ class CapellAdminPlugin implements Plugin
         // A panel made by filament:install signs people in but offers no way back in after a forgotten password.
         if ($panel->hasLogin() && ! $panel->hasPasswordReset()) {
             $panel->passwordReset();
+        }
+
+        // Nor does it show the bell, where a page sent for review, Notes mentions and package alerts arrive.
+        // An application whose notifications the bell cannot read keeps a working panel without it.
+        // The configured value is read as set, so nothing asks the database while the panel is being built.
+        if ((fn (): bool|Closure => $this->hasDatabaseNotifications)->call($panel) === false) {
+            $panel->databaseNotifications(static fn (): bool => NotificationBell::worksFor($panel->auth()->user()))->databaseNotificationsPolling('60s');
         }
 
         $panel->authMiddleware(self::authMiddleware());
@@ -603,7 +611,13 @@ class CapellAdminPlugin implements Plugin
     {
         $panel->renderHook(
             name: PanelsRenderHook::PAGE_HEADER_ACTIONS_BEFORE,
-            hook: fn (): View => view('capell-admin::filament.pages.page-editor-autosave'),
+            hook: function (): View {
+                $editor = Livewire::current();
+
+                return view('capell-admin::filament.pages.page-editor-autosave', [
+                    'savedStatus' => $editor instanceof EditPage ? $editor->savedStatus() : null,
+                ]);
+            },
             scopes: EditPage::class,
         );
     }

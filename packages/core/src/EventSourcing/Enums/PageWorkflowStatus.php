@@ -33,10 +33,10 @@ enum PageWorkflowStatus: string
             self::Draft => [self::InReview, self::Scheduled, self::Published, self::Archived],
             self::InReview => [self::Approved, self::ChangesRequested, self::Draft],
             self::ChangesRequested => [self::InReview, self::Draft],
-            self::Approved => [self::Scheduled, self::Published, self::ChangesRequested],
+            self::Approved => [self::Scheduled, self::Published, self::ChangesRequested, self::InReview],
             self::Scheduled => [self::Published, self::Unpublished, self::Draft, self::Archived],
             self::Published => [self::Unpublished, self::Scheduled, self::Archived],
-            self::Unpublished => [self::Published, self::Scheduled, self::Draft, self::Archived],
+            self::Unpublished => [self::Published, self::Scheduled, self::Draft, self::InReview, self::Archived],
             self::Archived => [self::Draft],
         };
     }

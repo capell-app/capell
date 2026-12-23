@@ -220,13 +220,13 @@ use Capell\Admin\Support\Dashboard\DefaultDashboardAnalyticsDataProvider;
 use Capell\Admin\Support\Dashboard\DefaultSiteStatsDataProvider;
 use Capell\Admin\Support\Dashboard\NativeDashboardPageLanguageMatcher;
 use Capell\Admin\Support\Dashboard\NullContentHealthDataProvider;
-use Capell\Admin\Support\Dashboard\NullDashboardApprovalsDataProvider;
 use Capell\Admin\Support\Dashboard\NullDashboardPageRankingProvider;
 use Capell\Admin\Support\Dashboard\NullDashboardVisitorsProvider;
 use Capell\Admin\Support\Dashboard\NullDashboardWorkDataProvider;
 use Capell\Admin\Support\Dashboard\NullMyWorkQueueDataProvider;
 use Capell\Admin\Support\Dashboard\NullRecentlyPublishedDataProvider;
 use Capell\Admin\Support\Dashboard\OverviewStatRegistry;
+use Capell\Admin\Support\Dashboard\PageReviewApprovalsDataProvider;
 use Capell\Admin\Support\DashboardReports\NullActivityTrailQueryProvider;
 use Capell\Admin\Support\Diagnostics\Checks\AdminPanelUserRoleCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
@@ -274,6 +274,7 @@ use Capell\Admin\Support\Navigation\AdminNavigationBadgeCountCache;
 use Capell\Admin\Support\Navigation\AdminNavigationOrganiser;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
 use Capell\Admin\Support\Notifications\AdminNotificationGroupRegistry;
+use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Pages\DefaultPageTableStatusResolver;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
@@ -317,6 +318,7 @@ use Capell\Core\Contracts\Redirects\RedirectUrlRecorder;
 use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\PageTypeEnum;
+use Capell\Core\Events\DatabaseSchemaChanged;
 use Capell\Core\Events\InstalledRuntimeRefreshed;
 use Capell\Core\Events\InstallUserCreated;
 use Capell\Core\Events\PageUrlsRewritten;
@@ -377,6 +379,7 @@ use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitted;
@@ -718,7 +721,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);
         $this->app->singletonIf(DashboardAnalyticsDataProvider::class, DefaultDashboardAnalyticsDataProvider::class);
-        $this->app->singletonIf(DashboardApprovalsDataProvider::class, NullDashboardApprovalsDataProvider::class);
+        $this->app->singletonIf(DashboardApprovalsDataProvider::class, PageReviewApprovalsDataProvider::class);
         $this->app->singletonIf(DashboardWorkDataProvider::class, NullDashboardWorkDataProvider::class);
         $this->app->singletonIf(DashboardVisitorsProvider::class, NullDashboardVisitorsProvider::class);
         $this->app->singletonIf(DashboardPageRankingProvider::class, NullDashboardPageRankingProvider::class);
@@ -966,6 +969,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             ->registerSubscribers()
             ->registerModelInterceptors()
             ->registerPageUrlRewritePrompt()
+            ->registerNotificationBellReset()
             ->registerInvitationRevocation()
             ->registerSuperAdminProtection()
             ->registerInstallUserPanelAccess()
@@ -1728,6 +1732,13 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     private function registerPageUrlRewritePrompt(): self
     {
         Event::listen(PageUrlsRewritten::class, [RememberPageUrlRewriteForPrompt::class, 'handle']);
+
+        return $this;
+    }
+
+    private function registerNotificationBellReset(): self
+    {
+        Event::listen([DatabaseSchemaChanged::class, MigrationsEnded::class], static fn () => NotificationBell::forget());
 
         return $this;
     }
