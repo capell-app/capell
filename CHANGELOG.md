@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- The admin search works on a site with a package whose pages have no parent or children, such as events. Before, every search by somebody who may open that package's list ended in a server error.
 - The admin menu is shorter. Website keeps what an editor uses in a normal week, at most six links, and Settings keeps five: Settings, Sites, Users, Extensions and Site health. Translations, Redirects, Languages, the activity log and other screens are on the Settings screen, under plain headings, each with a line saying what it is for. Somebody who may not open Settings gets the same list with only their own screens. No address or permission changes, and the search finds every screen. A site's own screens and menu stay as they are.
 - **Dashboard tools** is now called **Charts and figures**. The search still finds it by its old name.
 - A package page that takes the place of a Core screen, such as another Redirects screen, is now the one linked. It was hidden, so the Core screen showed instead.
