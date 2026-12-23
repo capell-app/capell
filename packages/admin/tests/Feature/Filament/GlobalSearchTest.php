@@ -15,6 +15,8 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\ListPages;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Tests\Fixtures\Autoload\ThrowingPackageSettingsPage;
+use Capell\Admin\Tests\Fixtures\Models\FlatPage;
+use Capell\Admin\Tests\Fixtures\Resources\FlatPageResource;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Page;
@@ -401,4 +403,19 @@ it('drops a package settings page that fails instead of breaking the search box'
         ->set('search', 'general')
         ->assertOk()
         ->assertSee('General');
+});
+
+it('finds a package page that has no parent or children, beside the ordinary pages', function (): void {
+    // An event is one: the search asked it for its children and stopped with a server error for every search.
+    $site = Site::factory()->createOne(['name' => 'Farm shop', 'default' => false]);
+    $page = Page::factory()->site($site)->withTranslations()->createOne(['name' => 'Harvest supper']);
+
+    $found = FlatPageResource::getGlobalSearchEloquentQuery()->whereKey($page->getKey())->sole();
+    assert($found instanceof FlatPage);
+    $details = collect(FlatPageResource::getGlobalSearchResultDetails($found))
+        ->map(fn (Htmlable|string $detail): string => $detail instanceof Htmlable ? $detail->toHtml() : $detail)
+        ->implode(' ');
+
+    expect($details)->toContain('Farm shop')
+        ->and($details)->not->toContain('Child');
 });

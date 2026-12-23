@@ -252,7 +252,7 @@ final class SiteAccessQueryAllowList
                 'lockWriteTargets|' . DB::class . ('::table(' . TableName::class . '::resolve(\'page_term\'))->where(\'page_id\', $pageId)->lockForUpdate()->get()')],
             'packages/admin/src/Filament/Resources/Pages/PageResource.php' => [
                 // Filament's parent global-search query is already SiteAccess-scoped; these relations only hydrate the pages it returns.
-                'getGlobalSearchEloquentQuery|parent::getGlobalSearchEloquentQuery()->with([\'site:id,name,default,language_id\', \'translations\', \'blueprint:id,name\', \'ancestors\', \'pageUrls\'])->withCount([\'children\' => fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => ' . SiteAccess::class . '::current()->scope($query), \'pageUrls\'])',
+                'getGlobalSearchEloquentQuery|parent::getGlobalSearchEloquentQuery()->with([\'site:id,name,default,language_id\', \'translations\', \'blueprint:id,name\', \'pageUrls\'])->withCount(\'pageUrls\')->when(static::hasPageHierarchy(), fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => $query->with(\'ancestors\')->withCount([\'children\' => fn(Illuminate\Database\Eloquent\Builder $query): Illuminate\Database\Eloquent\Builder => ' . SiteAccess::class . '::current()->scope($query)]))',
             ],
             'packages/admin/src/Filament/Resources/Sites/SiteResource.php' => [
                 // Filament's parent global-search query is already SiteAccess-scoped; the translations only hydrate the sites it returns.
