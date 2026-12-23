@@ -6,6 +6,8 @@ use Capell\Admin\Actions\Media\BuildMediaHealthIndexAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthStateAction;
 use Capell\Admin\Actions\Media\RepairMediaHealthAction;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
+use Capell\Core\Data\PageVariationData;
+use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
@@ -216,6 +218,14 @@ it('leaves alone a file whose record cannot be loaded, and still moves the other
 
             protected $table = 'table_of_a_removed_package';
         };
+        Relation::morphMap(['removed_package_record' => $record::class]);
+    }],
+    'it is a kind of page whose table does not exist' => [function (): void {
+        $record = new class extends Page
+        {
+            protected $table = 'table_of_a_removed_package';
+        };
+        CapellCore::registerPageVariation(new PageVariationData(name: 'removed_package_record', model: $record::class));
         Relation::morphMap(['removed_package_record' => $record::class]);
     }],
 ]);

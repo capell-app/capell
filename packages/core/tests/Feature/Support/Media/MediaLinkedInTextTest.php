@@ -7,6 +7,7 @@ use Capell\Core\Models\BlockTemplate;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Theme;
+use Capell\Core\Models\UpgradeLogEntry;
 use Capell\Core\Support\Install\InstalledPackageManifestDiscovery;
 use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Core\Support\Media\StoredText;
@@ -77,7 +78,7 @@ it('finds a link in the settings of a theme and in a saved block', function (): 
     expect(MediaLinkedInText::keysAmong([$inTheme, $inBlock, $spare]))->toEqualCanonicalizing([$inTheme->id, $inBlock->id]);
 });
 
-it('reads a table that only the manifest of a package names', function (): void {
+it('reads a table that only the manifest of a package names, unless the package only records visits', function (): void {
     $file = ($this->file)();
     DB::table('cache')->insert(['key' => 'stand-in', 'value' => $file->getUrl(), 'expiration' => now()->addDay()->getTimestamp()]);
     expect(MediaLinkedInText::keysAmong([$file]))->toBe([]);
@@ -85,9 +86,10 @@ it('reads a table that only the manifest of a package names', function (): void 
     $manifests = resolve(InstalledPackageManifestDiscovery::class)->discover();
     $manifest = clone $manifests['capell-app/admin'];
     $manifest->database = ['requiredTables' => ['cache', 'a_table_not_created_yet']];
-    $this->mock(InstalledPackageManifestDiscovery::class)->shouldReceive('discover')->andReturn(['vendor/noticeboard' => $manifest]);
+    $this->mock(InstalledPackageManifestDiscovery::class)->shouldReceive('discover')->andReturn(['vendor/noticeboard' => $manifest], ['capell-app/insights' => $manifest]);
 
-    expect(MediaLinkedInText::keysAmong([$file]))->toBe([$file->id]);
+    expect(MediaLinkedInText::keysAmong([$file]))->toBe([$file->id])
+        ->and(MediaLinkedInText::keysAmong([$file]))->toBe([]);
 });
 
 it('reads every row, a few hundred at a time and without a transaction', function (): void {
@@ -113,7 +115,7 @@ it('reads every row, a few hundred at a time and without a transaction', functio
 it('leaves out tokens and logs, which hold no link anybody follows', function (): void {
     $file = ($this->file)();
     StandInPackageContent::query()->create(['door_code_token' => $file->getUrl()]);
-    DB::table('activity_log')->insert(['description' => $file->getUrl()]);
+    UpgradeLogEntry::query()->create(['type' => 'step', 'key' => 'stand-in', 'status' => 'done', 'meta' => ['url' => $file->getUrl()]]);
 
     expect(MediaLinkedInText::keysAmong([$file]))->toBe([]);
 });

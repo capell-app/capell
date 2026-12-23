@@ -14,6 +14,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\TermPropertyValue;
+use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -38,12 +39,7 @@ final class MediaUse
 
     public static function isUsed(Media $media): bool
     {
-        try {
-            return self::whereUsed($media->newQueryWithoutScopes()->useWritePdo()->whereKey($media->getKey()))->exists();
-        } catch (QueryException) {
-            // Something that may use it cannot be read, such as the table of a removed package.
-            return true;
-        }
+        return self::whereUsed($media->newQueryWithoutScopes()->useWritePdo()->whereKey($media->getKey()))->exists();
     }
 
     /**
@@ -59,16 +55,11 @@ final class MediaUse
             }
         });
 
-        try {
-            if ($pointsAtFile->exists()) {
-                return true;
-            }
-
-            return self::ownerWaitsInBin($media);
-        } catch (QueryException) {
-            // Something that may need it cannot be read, such as the table of a removed package.
+        if ($pointsAtFile->exists()) {
             return true;
         }
+
+        return self::ownerWaitsInBin($media);
     }
 
     /**
@@ -140,6 +131,11 @@ final class MediaUse
         // A page that no longer exists uses nothing. A page in Recently deleted still holds its photos.
         foreach (CapellCore::getPageVariationModels() as $class) {
             $model = new $class;
+
+            // Without its table nothing says the page is gone, so its files count as in use.
+            if (! resolve(RuntimeSchemaState::class)->hasTable($model->getTable())) {
+                continue;
+            }
 
             $owned->where(fn (QueryBuilder $query): QueryBuilder => $query
                 ->whereNotIn('owned_media.model_type', self::morphTypes($model))
