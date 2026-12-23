@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Support\Cache;
 
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Frontend\Data\CacheInvalidationPlanData;
 use Capell\Frontend\Data\CacheInvalidationRule;
 use Illuminate\Database\Eloquent\Model;
+use RuntimeException;
 
 /**
  * Clears what shows any of several changed records, and clears each stored copy once although several of
@@ -20,6 +22,7 @@ final readonly class ChangedModelsClearing
 
     public function __construct(
         private CacheInvalidationExecutor $executor,
+        private ChangedModelPlanner $planner,
         private PublicRenderDataCacheDependencyRegistry $publicRenderDataDependencies,
         private RenderedModelChangeLog $changes,
     ) {}
@@ -54,13 +57,7 @@ final readonly class ChangedModelsClearing
         // Each lock is held until its whole group is cleared, so a group stays small.
         foreach (array_chunk($models, self::MODELS_PER_CLEARING) as $group) {
             $this->publicRenderDataDependencies->invalidateMany($group, function (array $publicRules) use ($group, $registry): void {
-                $rules = $publicRules;
-
-                foreach ($group as $model) {
-                    $rules = [...$rules, ...$registry->planForChangedModel($model)->rules];
-                }
-
-                $this->executor->execute(new CacheInvalidationPlanData(self::withoutRepeats($rules)));
+                $this->executor->execute(new CacheInvalidationPlanData($this->rules($group, $publicRules, $registry)));
             });
         }
 
@@ -75,5 +72,30 @@ final readonly class ChangedModelsClearing
 
         // The pre-change state has now been invalidated; a later change records its own.
         array_walk($models, static fn (Model $model) => resolve(PreChangeInvalidationSnapshots::class)->forget($model));
+    }
+
+    /**
+     * The locks of these records are held here, so nothing in it may ask for one of them again.
+     *
+     * @param  list<Model>  $models
+     * @param  list<CacheInvalidationRule>  $publicRules
+     * @return list<CacheInvalidationRule>
+     */
+    private function rules(array $models, array $publicRules, CacheInvalidationRegistry $registry): array
+    {
+        $rules = $publicRules;
+
+        try {
+            foreach ($models as $model) {
+                $rules = [...$rules, ...$this->planner->plan($model, $registry)->rules];
+            }
+        } catch (RuntimeException $runtimeException) {
+            // A query that failed is a RuntimeException too, and work that is tried again must not carry on.
+            ConcurrencyErrors::rethrow($runtimeException);
+
+            return [CacheInvalidationRule::flushFrontendTag()];
+        }
+
+        return self::withoutRepeats($rules);
     }
 }
