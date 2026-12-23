@@ -25,7 +25,7 @@ The host packages' other commands are hidden from the list but run by name, and 
 | `capell:cache-components`       | Cache registered component metadata                                        |
 | `capell:clear-components-cache` | Clear cached component metadata                                            |
 | `capell:package-cache`          | Refresh cached installed package metadata                                  |
-| `capell:package-cache:clear`    | Clear cached installed package metadata                                    |
+| `capell:package-cache:clear`    | Build that metadata again; `--only-clear` only removes it                  |
 
 ## Extension Lifecycle
 

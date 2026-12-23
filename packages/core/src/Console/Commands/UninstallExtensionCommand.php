@@ -7,6 +7,7 @@ namespace Capell\Core\Console\Commands;
 use Capell\Core\Actions\UninstallPackageAction;
 use Capell\Core\Console\Commands\Concerns\DescribesCommandOptions;
 use Capell\Core\Data\PackageData;
+use Capell\Core\Exceptions\PackageCacheRebuildException;
 use Capell\Core\Exceptions\PackageMigrationCleanupException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Providers\CapellServiceProvider;
@@ -72,7 +73,7 @@ final class UninstallExtensionCommand extends Command
 
             try {
                 UninstallPackageAction::run($package, delete: $deletePackage, deleteData: $deleteData);
-            } catch (PackageMigrationCleanupException $exception) {
+            } catch (PackageMigrationCleanupException|PackageCacheRebuildException $exception) {
                 $this->error($exception->getMessage());
 
                 return CommandAlias::FAILURE;

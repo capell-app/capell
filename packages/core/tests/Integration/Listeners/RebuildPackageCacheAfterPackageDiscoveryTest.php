@@ -101,7 +101,7 @@ it('reports a failed rebuild instead of failing the Composer script that ran pac
     Exceptions::assertReported(fn (RuntimeException $exception): bool => $exception->getMessage() === 'Invalid package manifest.');
 });
 
-it('leaves the cache alone after other commands, failed discovery, or when no cache exists', function (): void {
+it('leaves the cache alone after other commands, failed discovery, or when no cache exists outside production', function (): void {
     BuildPackageCacheAction::shouldRun()->never();
     $listener = resolve(RebuildPackageCacheAfterPackageDiscovery::class);
 
@@ -112,9 +112,9 @@ it('leaves the cache alone after other commands, failed discovery, or when no ca
     $listener->handle(packageDiscoveryFinished('migrate', 0));
 });
 
-it('rebuilds the cache during a production deploy, where composer install runs package:discover in the console', function (): void {
+it('builds the cache during a production deploy, where composer install runs package:discover in the console', function (bool $cached): void {
     $originalEnvironment = app()->environment();
-    file_put_contents($this->bootstrapPath . '/cache/capell-package-manifests.php', '<?php return [];');
+    $cached && file_put_contents($this->bootstrapPath . '/cache/capell-package-manifests.php', '<?php return [];');
     app()->instance('env', 'production');
 
     try {
@@ -131,4 +131,4 @@ it('rebuilds the cache during a production deploy, where composer install runs p
     } finally {
         app()->instance('env', $originalEnvironment);
     }
-});
+})->with(['over an outdated one' => true, 'when it is missing, which no web request may put right' => false]);

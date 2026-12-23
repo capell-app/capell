@@ -6,12 +6,15 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Actions\Runtime\BuildRuntimeRoleProviderManifestsAction;
 use Capell\Core\Enums\RuntimeRole;
+use Capell\Core\Exceptions\PackageCacheRebuildException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Support\Composer\ComposerAutoloaderReloader;
 use Capell\Core\Support\Composer\ComposerProcessEnvironment;
 use Capell\Core\Support\Composer\ComposerStateSnapshot;
 use Capell\Core\Support\Deployment\ReleaseRootWriteGuard;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
+use Capell\Core\Support\Process\ArtisanSubprocessRunner;
 use Capell\Core\Support\Process\ProcessFactoryInterface;
 use Capell\Core\Support\Process\RuntimeBinaryResolver;
 use Illuminate\Filesystem\Filesystem;
@@ -28,6 +31,11 @@ class RemovePackageAction
 {
     use AsFake;
     use AsObject;
+
+    private const int PACKAGE_CACHE_TIMEOUT_SECONDS = 300;
+
+    /** Web servers look for changed PHP files only so often: every 2 seconds unless told otherwise, often every 60. */
+    private const int WEB_SERVER_CATCHES_UP_SECONDS = 120;
 
     public function __construct(
         private readonly ProcessFactoryInterface $processFactory,
@@ -48,19 +56,12 @@ class RemovePackageAction
 
         $this->assertReleaseRootWritable($requiresServerSideTooling);
         $snapshot = ComposerStateSnapshot::capture($this->files);
-        $composerPath = $snapshot->composerPath;
-        $lockPath = $snapshot->lockPath;
-        $originalComposer = $snapshot->composerContents;
-        $composer = new RuntimeBinaryResolver()->composer();
-        $command = [...$composer, 'remove', $name, '--no-interaction', '--no-scripts', '--no-plugins', '--no-audit', '--no-progress'];
-        $composerSucceeded = false;
 
         // Keep Laravel's current provider manifest valid while Composer still
         // has the package on disk. Clearing it here lets a concurrent request
         // rebuild the old provider list immediately before Composer removes the
         // provider class, leaving a stale packages.php and a fatal boot until
         // this operation reaches its post-Composer refresh.
-        $this->clearPackageManifestCacheFiles(preserveLaravelPackageManifests: true);
         try {
             $this->prepareLaravelPackageManifestForRemoval($name);
         } catch (Throwable $throwable) {
@@ -68,6 +69,43 @@ class RemovePackageAction
 
             throw $throwable;
         }
+
+        $freshness = resolve(PackageCacheFreshness::class);
+        if (! app()->environment('production') && ! $this->files->exists($freshness->cachePath())) {
+            // Without a cache each request works out the packages for itself, except in production.
+            return $this->remove($snapshot, $name, $finalize, $timeoutSeconds);
+        }
+
+        $startedAt = hrtime(true);
+        $freshness->expectRebuildWithin(2 * ($timeoutSeconds ?? $this->composerTimeoutSeconds()) + self::PACKAGE_CACHE_TIMEOUT_SECONDS);
+
+        try {
+            $result = $this->remove($snapshot, $name, $finalize, $timeoutSeconds);
+        } catch (Throwable $throwable) {
+            $this->rebuildPackageCacheAfterFailure($throwable, $freshness, $timeoutSeconds, $startedAt);
+
+            throw $throwable;
+        }
+
+        try {
+            $this->rebuildPackageCache($freshness, $timeoutSeconds, $startedAt);
+        } catch (Throwable $throwable) {
+            // Composer finished, so the removal stands: undoing it would not mend the cache.
+            throw PackageCacheRebuildException::afterRemoving($name, $throwable);
+        }
+
+        return $result;
+    }
+
+    /** @return array{package: string, status: string, message: string, output: string, cache_cleared: bool} */
+    private function remove(ComposerStateSnapshot $snapshot, string $name, ?callable $finalize, ?int $timeoutSeconds): array
+    {
+        $composerPath = $snapshot->composerPath;
+        $lockPath = $snapshot->lockPath;
+        $originalComposer = $snapshot->composerContents;
+        $composer = new RuntimeBinaryResolver()->composer();
+        $command = [...$composer, 'remove', $name, '--no-interaction', '--no-scripts', '--no-plugins', '--no-audit', '--no-progress'];
+        $composerSucceeded = false;
 
         try {
             $bundleUpdate = $this->prepareBundleDeletion($name, $composerPath, $originalComposer);
@@ -97,7 +135,7 @@ class RemovePackageAction
             $process->setTimeout($timeoutSeconds ?? $this->composerTimeoutSeconds());
             $process->run();
 
-            $this->clearPackageManifestCacheFiles();
+            $this->clearLaravelPackageManifests();
 
             $errorOutput = $process->getErrorOutput();
             $standardOutput = $process->getOutput();
@@ -144,6 +182,48 @@ class RemovePackageAction
             }
 
             throw $throwable;
+        }
+    }
+
+    /**
+     * Writes the package cache again in a fresh process, because this one loaded its classes and its list of packages
+     * before Composer changed them. The new files replace the old ones in one step. Until then visitors get the old
+     * list, which is safe: a listed package whose classes are gone is passed over.
+     */
+    private function rebuildPackageCache(PackageCacheFreshness $freshness, ?int $timeoutSeconds, int $startedAt): void
+    {
+        $timeout = self::PACKAGE_CACHE_TIMEOUT_SECONDS;
+        if ($timeoutSeconds !== null) {
+            $spent = intdiv(hrtime(true) - $startedAt, 1_000_000_000);
+            $timeout = max(1, min($timeout, $timeoutSeconds - $spent));
+        }
+
+        try {
+            $exitCode = new ArtisanSubprocessRunner($this->processFactory)
+                ->run(['capell:package-cache', '--no-interaction'], static fn (string $line): null => null, $timeout);
+
+            throw_if($exitCode !== 0, RuntimeException::class, sprintf('capell:package-cache ended with exit code %d.', $exitCode));
+        } catch (Throwable $throwable) {
+            $freshness->forgetExpectedRebuild();
+
+            throw $throwable;
+        }
+
+        // The other process cannot clear what this server's PHP keeps in memory.
+        array_map($this->invalidateOpcache(...), [$freshness->cachePath(), $freshness->themeChainPath(), $freshness->identityPath()]);
+        $freshness->expectRebuildWithin(self::WEB_SERVER_CATCHES_UP_SECONDS);
+    }
+
+    /** The removal's own error comes first; a cache that cannot be built either is added to it. */
+    private function rebuildPackageCacheAfterFailure(Throwable $failure, PackageCacheFreshness $freshness, ?int $timeoutSeconds, int $startedAt): void
+    {
+        try {
+            $this->rebuildPackageCache($freshness, $timeoutSeconds, $startedAt);
+        } catch (Throwable) {
+            throw new RuntimeException(
+                $failure->getMessage() . ' The Capell package cache could not be built again either. ' . PackageCacheRebuildException::REMEDY,
+                previous: $failure,
+            );
         }
     }
 
@@ -296,6 +376,10 @@ class RemovePackageAction
      * copies, are invalidated here. Role manifests are rebuilt after removal so
      * a later request cannot load a provider whose package is gone.
      *
+     * Capell's own package cache is not among them. A production web request may
+     * not work out the packages for itself, so a missing cache takes every page
+     * down. handle() has a fresh process write the new one over it instead.
+     *
      * The rest was left open by Task 2 and is settled as follows.
      *
      * The replay itself belongs to the caller, not here. Capell cannot
@@ -326,11 +410,13 @@ class RemovePackageAction
      * operator's own file — and the same deploy step that rebuilds the config
      * cache is where a host that cares about them cleans up.
      */
-    private function clearPackageManifestCacheFiles(bool $preserveLaravelPackageManifests = false): void
+    private function clearLaravelPackageManifests(): void
     {
+        if ($this->shouldPreserveLaravelPackageManifestCacheFiles()) {
+            return;
+        }
+
         $paths = [
-            base_path('bootstrap/cache/capell-package-manifests.php'),
-            base_path('bootstrap/cache/capell-theme-chain.php'),
             base_path('bootstrap/cache/packages.php'),
             base_path('bootstrap/cache/services.php'),
         ];
@@ -338,13 +424,6 @@ class RemovePackageAction
         foreach (RuntimeRole::deploymentRoles() as $role) {
             $paths[] = app()->bootstrapPath('cache/capell-runtime/' . $role->value . '/packages.php');
             $paths[] = app()->bootstrapPath('cache/capell-runtime/' . $role->value . '/services.php');
-        }
-
-        if ($preserveLaravelPackageManifests || $this->shouldPreserveLaravelPackageManifestCacheFiles()) {
-            $paths = array_values(array_filter(
-                $paths,
-                fn (string $path): bool => ! in_array(basename($path), ['packages.php', 'services.php'], true),
-            ));
         }
 
         $this->files->delete($paths);

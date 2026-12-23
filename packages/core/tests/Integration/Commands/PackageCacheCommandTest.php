@@ -210,6 +210,31 @@ it('capell:package-cache:clear without --only-clear rebuilds immediately, never 
         ->and(file_exists($localAppThemeCachePath))->toBeTrue();
 });
 
+it('capell:package-cache:clear keeps the old cache for visitors until the new one is there', function (): void {
+    $packageCachePath = $this->app->bootstrapPath('cache/capell-package-manifests.php');
+    file_put_contents($packageCachePath, '<?php return [];');
+    BuildPackageCacheAction::shouldRun()->once()->andReturnUsing(function () use ($packageCachePath): never {
+        expect($packageCachePath)->toBeFile();
+
+        throw new RuntimeException('Invalid package manifest.');
+    });
+
+    expect(fn (): int => Artisan::call('capell:package-cache:clear'))->toThrow(RuntimeException::class, 'Invalid package manifest.')
+        ->and($packageCachePath)->toBeFile();
+});
+
+it('capell:package-cache:clear builds a missing cache in production, where the site cannot answer without it', function (): void {
+    $environment = app()->environment();
+    app()->instance('env', 'production');
+
+    try {
+        expect(Artisan::call('capell:package-cache:clear'))->toBe(0)
+            ->and($this->app->bootstrapPath('cache/capell-package-manifests.php'))->toBeFile();
+    } finally {
+        app()->instance('env', $environment);
+    }
+});
+
 it('capell:package-cache:clear succeeds when cache files are already absent', function (): void {
     foreach ([
         $this->app->bootstrapPath('cache/capell-package-manifests.php'),

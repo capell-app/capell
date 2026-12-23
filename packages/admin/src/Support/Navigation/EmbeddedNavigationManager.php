@@ -30,13 +30,13 @@ final class EmbeddedNavigationManager extends NavigationManager
     #[Override]
     public function get(): array
     {
-        return $this->withoutExtensionPages($this->host->get(...));
+        return $this->withoutCapellScreens($this->host->get(...));
     }
 
     #[Override]
     public function mountNavigation(): void
     {
-        $this->withoutExtensionPages($this->host->mountNavigation(...));
+        $this->withoutCapellScreens($this->host->mountNavigation(...));
     }
 
     /** @param array<string|int, NavigationGroup|string>|class-string<UnitEnum>  $groups */
@@ -75,15 +75,16 @@ final class EmbeddedNavigationManager extends NavigationManager
     }
 
     /**
-     * The host's manager reads the pages from its panel, so it is given a copy without the extension
-     * pages while it builds the menu.
+     * The host's manager reads the screens from its panel, so it is given a copy without the extension
+     * pages while it builds the menu. Capell's own screens are left out too: their items would be dropped
+     * anyway, and one that fails when it is asked for them would take the host's menu away.
      *
      * @template TResult
      *
      * @param  Closure(): TResult  $build
      * @return TResult
      */
-    private function withoutExtensionPages(Closure $build): mixed
+    private function withoutCapellScreens(Closure $build): mixed
     {
         // A host's own wrapper may hold no panel of its own.
         if (! isset($this->host->panel)) {
@@ -91,7 +92,7 @@ final class EmbeddedNavigationManager extends NavigationManager
         }
 
         $panel = $this->host->panel;
-        $this->host->panel = resolve(ExtensionPageMenu::class)->panelForMenu($panel);
+        $this->host->panel = resolve(ExtensionPageMenu::class)->panelForMenu($panel, CapellScreen::isCapellClass(...));
 
         try {
             return $build();

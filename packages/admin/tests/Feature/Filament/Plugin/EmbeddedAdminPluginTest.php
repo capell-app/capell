@@ -25,6 +25,7 @@ use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Tests\AdminTestCase;
+use Capell\Admin\Tests\Fixtures\Search\FailingParentScreen;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Page;
@@ -146,6 +147,17 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
 
         $this->assertInstanceOf(EmbeddedNavigationManager::class, resolve(NavigationManager::class));
         $this->assertContains(VendorToolsPage::class, $panel->getPages());
+    }
+
+    public function test_a_capell_screen_whose_menu_entry_fails_leaves_the_host_menu_as_it_is(): void
+    {
+        $this->hostPanel()->pages([FailingParentScreen::class]);
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
+
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))
+            ->assertOk()
+            ->assertSee(HostUserResource::LABEL)
+            ->assertSee(HostPanelProvider::GROUP);
     }
 
     public function test_capell_screens_answer_to_capells_role_store(): void

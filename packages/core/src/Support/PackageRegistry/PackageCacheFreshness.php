@@ -6,6 +6,7 @@ namespace Capell\Core\Support\PackageRegistry;
 
 use Capell\Core\Enums\PackageCacheState;
 use Capell\Core\Support\Runtime\ComposerInstallIdentity;
+use Carbon\CarbonImmutable;
 use Illuminate\Filesystem\Filesystem;
 use Throwable;
 
@@ -26,6 +27,8 @@ final readonly class PackageCacheFreshness
     public const string IDENTITY_FILE = 'capell-package-cache-identity.php';
 
     public const string REBUILD_FAILED_FILE = 'capell-package-cache.stale';
+
+    public const string REBUILD_EXPECTED_FILE = 'capell-package-cache.rebuilding';
 
     public const string REMEDIATION = 'Run php artisan capell:package-cache in the release, then reload PHP-FPM or restart Octane and the queue workers.';
 
@@ -55,6 +58,33 @@ final readonly class PackageCacheFreshness
     {
         $this->identity->record($this->identityPath(), $snapshot);
         $this->files->delete($this->rebuildFailedPath());
+    }
+
+    /**
+     * Said before Capell changes the packages itself: until it has built the cache again, a difference is expected and
+     * the old cache still serves. It lapses by itself, so an operation that was killed does not hide the difference.
+     */
+    public function expectRebuildWithin(int $seconds): void
+    {
+        try {
+            $this->files->ensureDirectoryExists($this->cacheDirectory);
+            $this->files->replace($this->rebuildExpectedPath(), (string) CarbonImmutable::now()->addSeconds($seconds)->getTimestamp());
+        } catch (Throwable) {
+            // Without the note `/up` only reports the difference sooner.
+        }
+    }
+
+    public function forgetExpectedRebuild(): void
+    {
+        $this->files->delete($this->rebuildExpectedPath());
+    }
+
+    public function isRebuildExpected(): bool
+    {
+        $path = $this->rebuildExpectedPath();
+        $until = is_file($path) ? @file_get_contents($path) : false;
+
+        return is_string($until) && (int) $until > CarbonImmutable::now()->getTimestamp();
     }
 
     public function recordRebuildFailure(Throwable $throwable): void
@@ -113,6 +143,11 @@ final readonly class PackageCacheFreshness
         return $this->cacheDirectory . '/' . self::CACHE_FILE;
     }
 
+    public function themeChainPath(): string
+    {
+        return $this->cacheDirectory . '/capell-theme-chain.php';
+    }
+
     public function identityPath(): string
     {
         return $this->cacheDirectory . '/' . self::IDENTITY_FILE;
@@ -121,5 +156,10 @@ final readonly class PackageCacheFreshness
     public function rebuildFailedPath(): string
     {
         return $this->cacheDirectory . '/' . self::REBUILD_FAILED_FILE;
+    }
+
+    private function rebuildExpectedPath(): string
+    {
+        return $this->cacheDirectory . '/' . self::REBUILD_EXPECTED_FILE;
     }
 }

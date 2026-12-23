@@ -12,7 +12,6 @@ use Filament\Pages\Page;
 use Filament\Panel;
 use Filament\Resources\Resource;
 use ReflectionMethod;
-use Throwable;
 
 /**
  * The screens in the panel's own menu that the signed-in person may open, for the admin search, and the ones that left
@@ -25,6 +24,7 @@ final readonly class MenuScreens
     public function __construct(
         private AdminNavigationOrganiser $organiser,
         private ExtensionPageMenu $extensionPages,
+        private MenuEntryGuard $guard,
     ) {}
 
     /** @return list<NavigationItem> in sidebar order, then those the Settings screen lists, each with a label and an address */
@@ -51,8 +51,8 @@ final readonly class MenuScreens
         }
 
         return array_values(array_filter(
-            $screens,
-            static fn (NavigationItem $item): bool => $item->isVisible() && filled($item->getUrl()),
+            $this->guard->working($screens, drawn: false),
+            static fn (NavigationItem $item): bool => filled($item->getUrl()),
         ));
     }
 
@@ -70,7 +70,7 @@ final readonly class MenuScreens
 
         return array_values(array_filter(
             $this->arrange($panel)[1],
-            static fn (array $listed): bool => $listed[1]->isVisible() && filled($listed[1]->getUrl()),
+            static fn (array $listed): bool => filled($listed[1]->getUrl()),
         ));
     }
 
@@ -95,24 +95,19 @@ final readonly class MenuScreens
     /** @return list<NavigationItem> */
     private function items(Panel $panel): array
     {
-        $items = array_values(array_filter(
-            $panel->getNavigationItems(),
-            static fn (NavigationItem $item): bool => $item->isVisible(),
-        ));
+        $items = $panel->getNavigationItems();
 
         /** @var class-string<Page>|class-string<resource> $screen */
         foreach ([...$panel->getPages(), ...$panel->getResources()] as $screen) {
             // A package screen that fails drops out instead of breaking the search box.
-            try {
+            $this->guard->attempt(function () use ($screen, &$items): void {
                 if ($this->isInMenu($screen)) {
                     array_push($items, ...$this->itemsFor($screen));
                 }
-            } catch (Throwable $exception) {
-                report($exception);
-            }
+            });
         }
 
-        return $items;
+        return $this->guard->working($items, drawn: false);
     }
 
     /**

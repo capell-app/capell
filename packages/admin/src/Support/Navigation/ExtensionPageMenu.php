@@ -9,6 +9,7 @@ use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\AbstractExtensionPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
+use Closure;
 use Filament\Clusters\Cluster;
 use Filament\Pages\Page;
 use Filament\Panel;
@@ -51,21 +52,25 @@ final readonly class ExtensionPageMenu
     /**
      * A copy of the panel for building its menu, without the pages kept out of it. The panel itself
      * keeps them, so their routes and access are unchanged.
+     *
+     * @param  (Closure(string): bool)|null  $leavesOut  Other pages and resources to leave out of the copy
      */
-    public function panelForMenu(Panel $panel): Panel
+    public function panelForMenu(Panel $panel, ?Closure $leavesOut = null): Panel
     {
         $copy = clone $panel;
-        new ReflectionProperty(Panel::class, 'pages')->setValue($copy, array_values(array_filter(
-            $panel->getPages(),
-            fn (string $page): bool => ! $this->hides($page),
-        )));
+        $leavesOut ??= static fn (string $screen): bool => false;
+        $keepsPage = fn (string $page): bool => ! $leavesOut($page) && ! $this->hides($page);
+        $keepsResource = static fn (string $resource): bool => ! $leavesOut($resource);
 
-        $configurations = new ReflectionProperty(Panel::class, 'pageConfigurations');
-        $configurations->setValue($copy, array_filter(
-            $configurations->getValue($panel),
-            fn (string $page): bool => ! $this->hides($page),
-            ARRAY_FILTER_USE_KEY,
-        ));
+        foreach (['pages' => $keepsPage, 'resources' => $keepsResource] as $property => $keeps) {
+            $screens = new ReflectionProperty(Panel::class, $property);
+            $screens->setValue($copy, array_values(array_filter($screens->getValue($panel), $keeps)));
+        }
+
+        foreach (['pageConfigurations' => $keepsPage, 'resourceConfigurations' => $keepsResource] as $property => $keeps) {
+            $configurations = new ReflectionProperty(Panel::class, $property);
+            $configurations->setValue($copy, array_filter($configurations->getValue($panel), $keeps, ARRAY_FILTER_USE_KEY));
+        }
 
         return $copy;
     }
