@@ -227,6 +227,20 @@ it('opens a live page for reading, with the people to ask, before the author typ
     'scheduled' => [['visible_from' => now()->addWeek()]],
 ]);
 
+it('offers no way into the address or the blocks on a page that opens for reading', function (): void {
+    $live = pageOn($this->site);
+    $draft = pageOn($this->site, ['name' => 'Summer fair', 'visible_from' => PagePublishSentinel::draftValue()]);
+    signInColleague($this->author);
+
+    Livewire::test(EditPage::class, ['record' => $draft->getRouteKey()])
+        ->assertSeeHtml('page-title-with-slug-edit-slug')
+        ->assertSee('Edit with blocks');
+
+    Livewire::test(EditPage::class, ['record' => $live->getRouteKey()])
+        ->assertDontSeeHtml('page-title-with-slug-edit-slug')
+        ->assertDontSee('Edit with blocks');
+});
+
 it('says someone who can publish has to change it when nobody can be named', function (): void {
     $this->editor->delete();
     $page = pageOn($this->site);
