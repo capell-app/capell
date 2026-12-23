@@ -64,6 +64,7 @@ use Capell\Admin\Filament\Concerns\HasDynamicEventListeners;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
 use Capell\Admin\Filament\Concerns\KeepsImagesInDrafts;
 use Capell\Admin\Filament\Concerns\RestoresRecoveredFormState;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\HasPageResource;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
@@ -155,6 +156,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     use KeepsImagesInDrafts;
     use PageValidation;
     use RestoresRecoveredFormState;
+    use SavesAllOrNothing;
 
     /** The edit page action that opens the History drawer: ?action=versionHistory */
     public const string VERSION_HISTORY_ACTION = 'versionHistory';
@@ -2380,7 +2382,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     /**
      * One editor save records one version of the page, however many times the
      * save touches it (the page, then its translations and addresses, then its
-     * publish history). A save that did not happen records none.
+     * publish history). A save that did not happen records none. All of it is
+     * saved together, or none of it.
      *
      * @template TResult
      *
@@ -2388,6 +2391,17 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
      * @return TResult
      */
     private function recordingOneVersion(Closure $callback): mixed
+    {
+        return $this->saveAllOrNothing(fn (): mixed => $this->recordOneVersion($callback));
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    private function recordOneVersion(Closure $callback): mixed
     {
         $batch = resolve(PageRevisionBatch::class);
 

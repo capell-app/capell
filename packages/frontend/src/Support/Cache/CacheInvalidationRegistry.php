@@ -11,6 +11,7 @@ use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Frontend\Data\CacheInvalidationPlanData;
 use Capell\Frontend\Data\CacheInvalidationRule;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -27,7 +28,6 @@ final class CacheInvalidationRegistry
         private readonly CacheInvalidationExecutor $executor,
         private readonly TranslationCacheDependencyRegistry $translationDependencies,
         private readonly PublicRenderDataCacheDependencyRegistry $publicRenderDataDependencies,
-        private readonly RenderedModelChangeLog $changes,
     ) {
         foreach ($this->dependencies->allPatterns() as $pattern) {
             $this->executor->registerCacheInvalidationPattern($pattern);
@@ -45,29 +45,7 @@ final class CacheInvalidationRegistry
      */
     public function invalidateChangedModel(Model $model): void
     {
-        $this->publicRenderDataDependencies->invalidate($model, function (array $publicRules) use ($model): void {
-            try {
-                $plan = $this->planForChangedModelWithinBounds($model);
-                $this->executor->execute(new CacheInvalidationPlanData($this->uniqueRules([
-                    ...$publicRules,
-                    ...$plan->rules,
-                ])));
-            } catch (RuntimeException) {
-                $this->executor->execute(new CacheInvalidationPlanData([CacheInvalidationRule::flushFrontendTag()]));
-            }
-        });
-
-        // Recorded again now that the caches a render reads from are cleared: one built in
-        // between may hold the old copy they still had.
-        $reachedDate = $this->changes->reportsDates() && RenderedModelChangeObserver::reachedDate($model);
-        $this->changes->record($model, $reachedDate);
-
-        if ($reachedDate) {
-            RenderedModelChangeObserver::announceReachedDate($model);
-        }
-
-        // The pre-change state has now been invalidated; a later change records its own.
-        resolve(PreChangeInvalidationSnapshots::class)->forget($model);
+        resolve(ChangedModelsClearing::class)->clear([$model], $this);
     }
 
     public function planForModel(string $modelClass): CacheInvalidationPlanData
@@ -95,11 +73,13 @@ final class CacheInvalidationRegistry
         try {
             $plan = $this->planForChangedModelWithinBounds($model);
 
-            return new CacheInvalidationPlanData($this->uniqueRules([
+            return new CacheInvalidationPlanData(ChangedModelsClearing::withoutRepeats([
                 ...$this->publicRenderDataDependencies->rulesFor($model),
                 ...$plan->rules,
             ]));
-        } catch (RuntimeException) {
+        } catch (RuntimeException $runtimeException) {
+            ConcurrencyErrors::rethrow($runtimeException);
+
             return new CacheInvalidationPlanData([CacheInvalidationRule::flushFrontendTag()]);
         }
     }
@@ -118,7 +98,7 @@ final class CacheInvalidationRegistry
     private function planForChangedModelWithinBounds(Model $model): CacheInvalidationPlanData
     {
         if ($model instanceof Page) {
-            return new CacheInvalidationPlanData($this->uniqueRules($this->pageRulesWithDependents($model)));
+            return new CacheInvalidationPlanData(ChangedModelsClearing::withoutRepeats($this->pageRulesWithDependents($model)));
         }
 
         if ($model instanceof Translation) {
@@ -126,7 +106,7 @@ final class CacheInvalidationRegistry
         }
 
         if ($model instanceof Media && $this->isSiteLogoMedia($model)) {
-            return new CacheInvalidationPlanData($this->uniqueRules([
+            return new CacheInvalidationPlanData(ChangedModelsClearing::withoutRepeats([
                 ...$this->planForModel(Site::class)->rules,
                 ...$this->planForModel(Page::class)->rules,
             ]));
@@ -138,7 +118,7 @@ final class CacheInvalidationRegistry
             ->values()
             ->all();
 
-        return new CacheInvalidationPlanData($this->uniqueRules([
+        return new CacheInvalidationPlanData(ChangedModelsClearing::withoutRepeats([
             ...$classRules,
             ...$pageRules,
         ]));
@@ -182,7 +162,7 @@ final class CacheInvalidationRegistry
                 $rules = [...$rules, ...$this->rulesForRoot($root, $changedLanguageIds)];
             }
 
-            return new CacheInvalidationPlanData($this->uniqueRules($rules));
+            return new CacheInvalidationPlanData(ChangedModelsClearing::withoutRepeats($rules));
         }
 
         $classRules = $this->planForModel($translation::class)->rules;
@@ -191,7 +171,7 @@ final class CacheInvalidationRegistry
             ->values()
             ->all();
 
-        return new CacheInvalidationPlanData($this->uniqueRules([
+        return new CacheInvalidationPlanData(ChangedModelsClearing::withoutRepeats([
             ...$classRules,
             ...$pageRules,
         ]));
@@ -212,7 +192,7 @@ final class CacheInvalidationRegistry
         }
 
         if ($root instanceof Media && $this->isSiteLogoMedia($root)) {
-            return $this->uniqueRules([
+            return ChangedModelsClearing::withoutRepeats([
                 ...$this->planForModel(Site::class)->rules,
                 ...$this->planForModel(Page::class)->rules,
             ]);
@@ -245,30 +225,6 @@ final class CacheInvalidationRegistry
             ...$ownRules,
             ...$dependentRules,
         ];
-    }
-
-    /**
-     * @param  list<CacheInvalidationRule>  $rules
-     * @return list<CacheInvalidationRule>
-     */
-    private function uniqueRules(array $rules): array
-    {
-        $unique = [];
-
-        foreach ($rules as $rule) {
-            $uniqueKey = implode('|', [
-                $rule->kind,
-                $rule->cacheKey ?? '',
-                $rule->modelType ?? '',
-                (string) ($rule->modelId ?? ''),
-                (string) ($rule->siteId ?? ''),
-                (string) ($rule->languageId ?? ''),
-            ]);
-
-            $unique[$uniqueKey] = $rule;
-        }
-
-        return array_values($unique);
     }
 
     /**

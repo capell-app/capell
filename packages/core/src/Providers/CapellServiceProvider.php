@@ -192,10 +192,12 @@ use Capell\Core\Support\BlueprintSubjectRegistry;
 use Capell\Core\Support\Bootstrap\EventSourcingBootstrapper;
 use Capell\Core\Support\Bootstrap\PackageRegistryBootstrapper;
 use Capell\Core\Support\Bootstrap\SettingsBootstrapper;
+use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\Cache\CacheDependencyRegistry;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Capell\Core\Support\Cache\PublicReadRequestMemo;
 use Capell\Core\Support\Cache\ResilientDataStructureCache;
+use Capell\Core\Support\Cache\UnfinishedClearings;
 use Capell\Core\Support\Capabilities\CapabilityRegistry;
 use Capell\Core\Support\CapellCoreManager;
 use Capell\Core\Support\Components\ComponentRegistry;
@@ -215,6 +217,7 @@ use Capell\Core\Support\Database\Platforms\MySqlDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\PostgresDatabasePlatform;
 use Capell\Core\Support\Database\Platforms\SqliteDatabasePlatform;
 use Capell\Core\Support\Database\RuntimeSchemaState;
+use Capell\Core\Support\Database\UndoneTransactions;
 use Capell\Core\Support\Diagnostics\QueueHeartbeat;
 use Capell\Core\Support\Diagnostics\SchedulerHeartbeat;
 use Capell\Core\Support\Extensions\Deprecations;
@@ -370,6 +373,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Database\Schema\Blueprint as SchemaBlueprint;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Events\DiagnosingHealth;
@@ -378,6 +382,7 @@ use Illuminate\Foundation\Http\Kernel as HttpKernel;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Queue\Jobs\SyncJob;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
@@ -431,6 +436,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         ));
         Event::listen(DiagnosingHealth::class, FailHealthRouteWhenPackageCacheIsStale::class);
         Event::listen(QueryExecuted::class, GlobalAdminRequestState::recordWrite(...));
+        UndoneTransactions::watch($this->app->make(Dispatcher::class), $this->app->resolved('db') ? DB::getConnections() : []);
         // A write anywhere may change a memoised page lookup; forget them all.
         Event::listen(['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'], static function (): void {
             if (app()->resolved(PublicReadRequestMemo::class)) {
@@ -847,6 +853,15 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         );
 
         $this->app->singleton(CapellCacheManager::class);
+        $this->app->singleton(UnfinishedClearings::class);
+        $this->app->singleton(AfterSave::class);
+        $this->app->tag([AfterSave::class], Resettable::TAG);
+        // Fired once everything that waited for the commit has run.
+        Event::listen(TransactionCommitted::class, function (): void {
+            if ($this->app->resolved(UnfinishedClearings::class)) {
+                $this->app->make(UnfinishedClearings::class)->removeDone();
+            }
+        });
         // Data structures are cached in the configured store, which on a fresh install is a database
         // table the migrations have not created yet. Read it as a miss rather than abort the install.
         $this->app->extend(

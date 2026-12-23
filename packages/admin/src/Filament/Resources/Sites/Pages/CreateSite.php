@@ -8,6 +8,7 @@ use Capell\Admin\Data\Configurators\ConfiguratorContextData;
 use Capell\Admin\Enums\ConfiguratorTypeEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\FixFormDataWithMediaInsideState;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Concerns\Validate\SiteDomainValidation;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -28,6 +29,7 @@ use Override;
 class CreateSite extends CreateRecord
 {
     use FixFormDataWithMediaInsideState;
+    use SavesAllOrNothing;
     use SiteDomainValidation;
 
     #[Url]

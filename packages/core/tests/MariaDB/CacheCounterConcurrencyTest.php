@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Core\Exceptions\PageTreeBusyException;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Cache\CapellCacheManager;
 use Illuminate\Database\Schema\Blueprint;
@@ -127,47 +126,39 @@ it('counts both when two processes raise a new or an expired counter at the same
     expect($wrong)->toBe([]);
 });
 
-it('stops the whole save when the database finds a deadlock while the save raises a counter', function (): void {
+it('saves the page while somebody else holds a counter it raises, and raises the counter afterwards', function (): void {
     $page = Page::factory()->createOne(['name' => 'Before']);
     $manager = new CapellCacheManager;
     $manager->incrementCacheKey('counter-in-a-save');
-    DB::table('counter_cache')->insert(array_map(static fn (int $number): array => ['key' => 'filler-' . $number, 'value' => '0', 'expiration' => 0], range(1, 400)));
-    $counter = (string) DB::table('counter_cache')->where('key', 'like', '%counter-in-a-save%')->value('key');
+
+    $counter = (string) DB::table('counter_cache')->where('value', serialize(1))->sole()->key;
     $marks = $this->marks;
 
+    // Raised inside the save, this counter and the page would be held the wrong way round: a deadlock.
     $process = inAnotherProcess(static function () use ($page, $counter, $marks): void {
         DB::transaction(static function () use ($page, $counter, $marks): void {
-            // The database undoes the change that has written least, which must be the page's.
-            DB::table('counter_cache')->where('key', 'like', 'filler-%')->update(['value' => '1']);
             DB::table('counter_cache')->where('key', $counter)->update(['value' => serialize(5)]);
             touch($marks . '.holds-counter');
             waitUntil(static fn (): bool => is_file($marks . '.holds-page'));
-            Sleep::usleep(300_000);
             DB::table('pages')->where('id', $page->id)->update(['updated_at' => now()]);
         });
     });
 
-    $failure = null;
     waitUntil(static fn (): bool => is_file($marks . '.holds-counter'));
 
-    try {
-        DB::transaction(static function () use ($page, $manager, $marks): void {
-            $page->name = 'Half saved';
-            $page->save();
-            touch($marks . '.holds-page');
-            $manager->incrementCacheKey('counter-in-a-save');
-            Page::factory()->site($page->site)->createOne(['name' => 'Written after the deadlock']);
-        });
-    } catch (Throwable $throwable) {
-        $failure = $throwable;
-    }
+    DB::transaction(static function () use ($page, $manager, $marks): void {
+        $page->name = 'After';
+        $page->save();
+        touch($marks . '.holds-page');
+        $manager->incrementCacheKey('counter-in-a-save');
+        Sleep::usleep(300_000);
+        Page::factory()->site($page->site)->createOne(['name' => 'Also saved']);
+    });
 
     pcntl_waitpid($process, $status);
 
-    expect($failure)->not->toBeNull()
-        ->and($failure)->not->toBeInstanceOf(PageTreeBusyException::class)
-        ->and($failure?->getMessage())->toContain('Deadlock')
-        ->and(Page::query()->pluck('name')->all())->toBe(['Before'])
+    expect(Page::query()->orderBy('id')->pluck('name')->all())->toBe(['After', 'Also saved'])
+        ->and(DB::table('counter_cache')->where('key', $counter)->value('value'))->toBe(serialize(6))
         ->and(DB::transactionLevel())->toBe(0);
 
     Page::withTrashed()->toBase()->delete();

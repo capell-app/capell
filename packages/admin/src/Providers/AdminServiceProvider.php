@@ -263,6 +263,7 @@ use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\SayPagesAreBusy;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
+use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
 use Capell\Admin\Support\Makers\AdminConfiguratorMaker;
 use Capell\Admin\Support\Makers\FilamentWidgetMaker;
@@ -337,6 +338,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Settings\CoreSettings;
+use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
@@ -604,7 +606,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
         // Translated forms drop their language tabs while the install has one language, so a new or removed language shows at once.
         $forgetLanguageTotal = static function (): void {
-            Cache::forget(CacheEnum::LanguageTotal->value);
+            resolve(AfterSave::class)->once('admin.language-total', static fn () => Cache::forget(CacheEnum::LanguageTotal->value));
         };
         $events->listen('eloquent.created: ' . Language::class, $forgetLanguageTotal);
         $events->listen('eloquent.deleted: ' . Language::class, $forgetLanguageTotal);
@@ -871,6 +873,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
+            StoppedSave::note($component, $throwable);
+
             if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation)) {
                 ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
             }

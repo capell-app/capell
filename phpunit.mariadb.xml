@@ -23,6 +23,9 @@
     <testsuite name="MariaDBCacheCounterConcurrency">
       <file>packages/core/tests/MariaDB/CacheCounterConcurrencyTest.php</file>
     </testsuite>
+    <testsuite name="MariaDBSaveTogetherConcurrency">
+      <file>packages/core/tests/MariaDB/SaveTogetherConcurrencyTest.php</file>
+    </testsuite>
     <testsuite name="MariaDBAssetAttachmentKeys">
       <file>packages/core/tests/MariaDB/AssetAttachmentKeysTest.php</file>
     </testsuite>
