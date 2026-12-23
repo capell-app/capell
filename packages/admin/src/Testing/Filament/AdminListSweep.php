@@ -28,6 +28,7 @@ use Livewire\Component;
 use Livewire\Features\SupportTesting\RequestBroker;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use LogicException;
 use Throwable;
 
 /**
@@ -158,7 +159,7 @@ final class AdminListSweep
     private static function tryQueries(Testable $page, Closure $try): void
     {
         $list = $page->instance();
-        assert($list instanceof HasTable);
+        throw_unless($list instanceof HasTable, LogicException::class, 'Expected a page with a table.');
 
         foreach ($list->getTable()->getVisibleColumns() as $column) {
             if (! $column->isSortable()) {
@@ -206,7 +207,7 @@ final class AdminListSweep
     {
         $page = $open();
         $list = $page->instance();
-        assert($list instanceof HasTable);
+        throw_unless($list instanceof HasTable, LogicException::class, 'Expected a page with a table.');
         $table = $list->getTable();
         $sortable = array_key_first(array_filter($table->getVisibleColumns(), static fn (Column $column): bool => $column->isSortable()));
         $changes = [];
@@ -257,7 +258,7 @@ final class AdminListSweep
     private static function tryRowActions(Testable $page, Closure $open, Closure $try): void
     {
         $list = $page->instance();
-        assert($list instanceof Component && $list instanceof HasTable);
+        throw_unless($list instanceof Component && $list instanceof HasTable, LogicException::class, 'Expected a page with a table.');
 
         foreach (self::rows($list) as $label => $record) {
             foreach ($list->getTable()->getFlatRecordActions() as $action) {
