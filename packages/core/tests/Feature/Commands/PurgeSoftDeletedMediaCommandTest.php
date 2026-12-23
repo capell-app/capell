@@ -9,10 +9,12 @@ use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
+use Capell\Core\Tests\Support\StandInPackageContent;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Exceptions;
 
 it('force-deletes media soft-deleted past the retention window', function (): void {
     $page = Page::factory()->create();
@@ -123,4 +125,20 @@ it('keeps a file whose record is in a table that does not exist', function (): v
     }
 
     expect(Media::withTrashed()->whereKey($media->id)->exists())->toBeTrue();
+});
+
+it('keeps every file and names the table when one cannot be read', function (): void {
+    Exceptions::fake();
+    $stale = Media::factory()->model(Page::factory()->create())->create(['deleted_at' => now()->subDays(40)]);
+    config()->set('database.connections.stand_in', ['driver' => 'sqlite', 'database' => '/nowhere/at/all.sqlite', 'prefix' => '']);
+    $morphMap = Relation::morphMap();
+    Relation::morphMap(['noticeboard' => StandInPackageContent::class]);
+
+    try {
+        artisanCommand('capell:purge-soft-deleted-media')->expectsOutputToContain('noticeboards')->assertExitCode(0)->run();
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+    }
+
+    expect(Media::withTrashed()->whereKey($stale->id)->exists())->toBeTrue();
 });

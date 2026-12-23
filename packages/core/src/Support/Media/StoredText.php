@@ -8,6 +8,7 @@ use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Page;
 use Capell\Core\Support\Install\InstalledPackageManifestDiscovery;
 use Capell\Core\Support\TableName;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -47,14 +48,15 @@ final class StoredText
     /** What each database calls its text and JSON columns. Fixed-length codes, numbers and dates hold no link. */
     private const string TEXT_TYPES = '/varchar|character varying|text|json/i';
 
-    private const int ROWS_AT_A_TIME = 500;
+    private const int ROWS_AT_A_TIME = 50;
 
     /**
-     * Rows are read a few hundred at a time, bin included, without a transaction or a lock.
+     * Rows are read fifty at a time, bin included, without a transaction or a lock.
      *
+     * @param  string|null  $table  the table being read, so a caller can name it when reading fails
      * @return iterable<string>
      */
-    public static function each(): iterable
+    public static function each(?string &$table = null): iterable
     {
         foreach (self::tables() as [$connection, $table]) {
             yield from self::textIn($connection, $table);
@@ -105,7 +107,16 @@ final class StoredText
     private static function readable(string $text): string
     {
         // Every value Laravel encrypts starts with {"iv":" in base 64.
-        return str_starts_with($text, 'eyJpdiI6') ? Crypt::decryptString($text) : $text;
+        if (! str_starts_with($text, 'eyJpdiI6')) {
+            return $text;
+        }
+
+        try {
+            return Crypt::decryptString($text);
+        } catch (DecryptException) {
+            // Written with another key, or only looks encrypted.
+            return $text;
+        }
     }
 
     /** @return list<array{Connection, string}> */

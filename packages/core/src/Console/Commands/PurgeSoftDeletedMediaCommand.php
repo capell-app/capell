@@ -37,7 +37,11 @@ final class PurgeSoftDeletedMediaCommand extends Command
 
         $media = Media::onlyTrashed()->where('deleted_at', '<=', $cutoff)->get()
             ->reject(static fn (Media $media): bool => MediaUse::isNeededInTrash($media));
-        $media = $media->except(MediaLinkedInText::keysAmong($media));
+        $media = $media->except(MediaLinkedInText::keysAmong($media, $unreadable));
+
+        if ($unreadable !== null) {
+            $this->warn(sprintf('The table "%s" could not be read, so every file is kept.', $unreadable));
+        }
 
         $count = $media->count();
 

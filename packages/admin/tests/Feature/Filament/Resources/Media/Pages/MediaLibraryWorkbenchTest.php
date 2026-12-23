@@ -14,11 +14,15 @@ use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Tests\Support\StandInPackageContent;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Capell\Tests\Support\FilamentNotificationSnapshots;
 use Filament\Tables\Columns\Layout\Stack;
 use Filament\Tables\Enums\FiltersLayout;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
@@ -265,4 +269,21 @@ it('opens a side panel with the details of a file from its row', function (): vo
     expect(view('capell-admin::filament.resources.media.preview', ['previewUrl' => null, 'name' => 'Side panel hero', 'details' => ['Size' => '1 KB']])->render())
         ->toContain('Size')
         ->toContain('1 KB');
+});
+
+it('names a table that cannot be read, and moves nothing', function (): void {
+    Exceptions::fake();
+    $spare = CapellMedia::factory()->model(Site::factory()->create())->createOne(['collection_name' => 'uploads']);
+    config()->set('database.connections.stand_in', ['driver' => 'sqlite', 'database' => '/nowhere/at/all.sqlite', 'prefix' => '']);
+    $morphMap = Relation::morphMap();
+    Relation::morphMap(['noticeboard' => StandInPackageContent::class]);
+
+    try {
+        Livewire::test(ListMedia::class)->callTableBulkAction('delete-unused-media', [$spare]);
+    } finally {
+        Relation::morphMap($morphMap, merge: false);
+    }
+
+    $body = (string) FilamentNotificationSnapshots::pull()->last()?->getBody();
+    expect($body)->toContain('noticeboards')->and($spare->refresh()->trashed())->toBeFalse();
 });

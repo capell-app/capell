@@ -14,6 +14,7 @@ use Capell\Core\Support\Media\StoredText;
 use Capell\Core\Support\TableName;
 use Capell\Core\Tests\Support\StandInPackageContent;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -74,24 +75,24 @@ it('reads a table that only the manifest of a package names', function (): void 
     expect(MediaLinkedInText::keysAmong([$file]))->toBe([$file->id]);
 });
 
-it('reads every row, a few hundred at a time and without a transaction', function (): void {
+it('reads every row, fifty at a time and without a transaction', function (): void {
     $file = ($this->file)();
     Schema::connection('stand_in')->drop('noticeboards');
     Schema::connection('stand_in')->create('noticeboards', function (Blueprint $table): void {
         $table->string('ticker');
     });
-    $rows = array_map(fn (int $row): array => ['ticker' => sprintf('Notice %04d', $row)], range(1, 1100));
+    $rows = array_map(fn (int $row): array => ['ticker' => sprintf('Notice %04d', $row)], range(1, 120));
     DB::connection('stand_in')->table('noticeboards')->insert([...$rows, ['ticker' => $file->getUrl()]]);
     $levels = [];
-    $queries = 0;
-    DB::connection('stand_in')->listen(function () use (&$levels, &$queries): void {
+    $reads = 0;
+    DB::connection('stand_in')->listen(function (QueryExecuted $query) use (&$levels, &$reads): void {
         $levels[] = DB::connection('stand_in')->transactionLevel();
-        $queries++;
+        $reads += $query->connectionName === 'stand_in' && preg_match('/limit 50\b/', $query->sql) === 1 ? 1 : 0;
     });
 
     expect(MediaLinkedInText::keysAmong([$file]))->toBe([$file->id])
         ->and(array_unique($levels))->toBe([0])
-        ->and($queries)->toBeGreaterThanOrEqual(3);
+        ->and($reads)->toBe(3);
 });
 
 it('leaves out tokens and logs, which hold no link anybody follows', function (): void {
@@ -108,20 +109,29 @@ it('names only tables that exist among those it leaves out', function (): void {
     expect(array_filter($names, fn (string $table): bool => ! Schema::hasTable(TableName::physical($table))))->toBe([]);
 });
 
-it('keeps every file when some text cannot be read', function (Closure $break): void {
+it('keeps every file when a table cannot be read, and names the table', function (): void {
     Exceptions::fake();
     $files = [($this->file)(), ($this->file)()];
-    $break();
+    config()->set('database.connections.stand_in.database', '/nowhere/at/all.sqlite');
+    DB::purge('stand_in');
+    $unreadable = null;
 
-    expect(MediaLinkedInText::keysAmong($files))->toBe([$files[0]->id, $files[1]->id]);
+    expect(MediaLinkedInText::keysAmong($files, $unreadable))->toBe([$files[0]->id, $files[1]->id])
+        ->and($unreadable)->toBe('noticeboards');
     Exceptions::assertReportedCount(1);
-})->with([
-    'a database that does not answer' => [function (): void {
-        config()->set('database.connections.stand_in.database', '/nowhere/at/all.sqlite');
-        DB::purge('stand_in');
-    }],
-    'words encrypted with another key' => [fn (): StandInPackageContent => StandInPackageContent::query()->create(['ticker' => 'eyJpdiI6' . base64_encode('another key')])],
-]);
+});
+
+it('reads on past a value that cannot be decrypted', function (): void {
+    Exceptions::fake();
+    [$linked, $spare] = [($this->file)(), ($this->file)()];
+    StandInPackageContent::query()->create(['ticker' => 'eyJpdiI6' . base64_encode('another key')]);
+    StandInPackageContent::query()->create(['ticker' => 'eyJpdiI6 ' . $linked->getUrl()]);
+    $unreadable = null;
+
+    expect(MediaLinkedInText::keysAmong([$linked, $spare], $unreadable))->toBe([$linked->id])
+        ->and($unreadable)->toBeNull();
+    Exceptions::assertNothingReported();
+});
 
 it('is not stopped by a package whose table does not exist', function (): void {
     Schema::connection('stand_in')->drop('noticeboards');

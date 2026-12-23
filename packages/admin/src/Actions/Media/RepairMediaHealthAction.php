@@ -40,7 +40,8 @@ final class RepairMediaHealthAction
             ->keyBy(fn (Media $record): int => (int) $record->getKey());
 
         $unknownOwners = $this->loadOwners($media);
-        $kept = $repair === MediaHealthRepairEnum::DeleteUnused ? [...$unknownOwners, ...MediaLinkedInText::keysAmong($media->except($unknownOwners))] : [];
+        $unreadableTable = null;
+        $kept = $repair === MediaHealthRepairEnum::DeleteUnused ? [...$unknownOwners, ...MediaLinkedInText::keysAmong($media->except($unknownOwners), $unreadableTable)] : [];
         $repaired = 0;
         $skipped = [];
 
@@ -78,6 +79,7 @@ final class RepairMediaHealthAction
         return new MediaHealthRepairResultData(
             repaired: $repaired,
             skipped: $skipped,
+            unreadableTable: $unreadableTable,
         );
     }
 

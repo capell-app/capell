@@ -82,6 +82,7 @@ return [
     'media_set_details_done' => '{0} Nothing was changed.|{1} Updated 1 item.|[2,*] Updated :count items.',
     'media_selected_count' => 'Selected records: :count.',
     'media_repair_done' => 'Media health action completed: :repaired repaired, :skipped skipped.',
+    'media_repair_unreadable_table' => 'The database table ":table" could not be read, so every file was kept. Ask the person who looks after your site to check it.',
     'media_repair_reason_inaccessible' => 'record is no longer accessible',
     'media_repair_reason_unauthorized' => 'you do not have permission for this record',
     'media_repair_reason_not_missing_alt' => 'alt text is already present',

@@ -26,12 +26,13 @@ final class MediaLinkedInText
     private const string ADDRESS = '~[^\x00-\x20"\'<>()\\\\]*/[^\x00-\x20"\'<>\\\\?#/]+~';
 
     /**
-     * When some text cannot be read, any of the files may be linked from it, so all of them are returned.
+     * When a table cannot be read, any of the files may be linked from it, so all of them are returned.
      *
      * @param  iterable<Media>  $media
+     * @param  string|null  $unreadable  set to the table that could not be read
      * @return list<int> the keys of the files that stored text links to
      */
-    public static function keysAmong(iterable $media): array
+    public static function keysAmong(iterable $media, ?string &$unreadable = null): array
     {
         /** @var array<string, array<int, string>> $names file names without extension, by folder then media key */
         $names = [];
@@ -51,13 +52,15 @@ final class MediaLinkedInText
         }
 
         $found = [];
+        $table = null;
 
         try {
-            foreach (StoredText::each() as $text) {
+            foreach (StoredText::each($table) as $text) {
                 $found += self::keysIn($text, $names);
             }
         } catch (Throwable $throwable) {
             report($throwable);
+            $unreadable = $table;
 
             return $keys;
         }
