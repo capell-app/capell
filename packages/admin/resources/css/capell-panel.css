@@ -11,6 +11,33 @@
     }
 }
 
+/* While a list's filters are closed, their button had a row of its own. It sits at the end of the
+   search row below, and the filters open above the list as before. */
+.fi-ta-filters-above-content-ctn:not(.fi-open):has(
+        + .fi-ta-header-toolbar:not([x-cloak], [style*='display: none'])
+    ) {
+    position: relative;
+    height: 0;
+    padding-block: 0;
+    border-bottom-width: 0;
+}
+
+.fi-ta-filters-above-content-ctn:not(.fi-open):has(
+        + .fi-ta-header-toolbar:not([x-cloak], [style*='display: none'])
+    )
+    > .fi-ta-filters-trigger-action-ctn {
+    position: absolute;
+    top: 0.75rem;
+    inset-inline-end: 1rem;
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+}
+
+.fi-ta-filters-above-content-ctn:not(.fi-open) + .fi-ta-header-toolbar {
+    padding-inline-end: 4rem;
+}
+
 .choices__inner .select-selected-hidden {
     display: none;
 }

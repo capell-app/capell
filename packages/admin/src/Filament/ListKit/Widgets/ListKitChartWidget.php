@@ -15,7 +15,8 @@ use Override;
 
 /**
  * The chart a resource declares through {@see DeclaresListKit}, above its list, as a bar
- * chart. The data is cached for 60 seconds per site scope and locale.
+ * chart. It waits closed behind "Figures", so the list starts near the top, and is left out
+ * while it has nothing to show. The data is cached for 60 seconds per site scope and locale.
  *
  * @phpstan-import-type ListKitChartData from ListKitChart
  */
@@ -31,6 +32,8 @@ final class ListKitChartWidget extends ChartWidget
 
     protected int|string|array $columnSpan = 'full';
 
+    protected string $view = 'capell-admin::filament.list-kit.chart';
+
     /** @var ListKitChartData|null */
     private ?array $resolved = null;
 
@@ -41,6 +44,15 @@ final class ListKitChartWidget extends ChartWidget
     public static function canView(): bool
     {
         return ListKit::showsStatistics();
+    }
+
+    /** Whether any bar has a height: a chart of zeros only says that nothing has happened yet. */
+    public function hasFigures(): bool
+    {
+        return array_any(
+            $this->resolved()['series'],
+            static fn (array $series): bool => array_any($series['data'], static fn (int|float $value): bool => (float) $value !== 0.0),
+        );
     }
 
     #[Override]
