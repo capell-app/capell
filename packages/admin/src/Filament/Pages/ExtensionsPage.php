@@ -9,7 +9,7 @@ use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Extensions\InstallExtensionBundleAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionBundlesAction;
 use Capell\Admin\Actions\ListExtensionManagementEntriesAction;
-use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Actions\SyncDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Contracts\Extenders\ExtensionsPageExtender;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
@@ -490,11 +490,7 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
             return;
         }
 
-        PersistMissingSettingsDefaultsAction::run($settingsClass);
-
-        $settings = resolve($settingsClass);
-        $settings->fill($data);
-        $settings->save();
+        SaveSettingsAction::run($settingsClass, $data);
 
         Notification::make('extension-management-saved')
             ->title(__('capell-admin::message.settings_saved'))

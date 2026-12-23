@@ -9,7 +9,6 @@ use Capell\Frontend\Http\Controllers\PageController;
 use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
 use Capell\Frontend\Tests\Support\WebReaders;
 use Illuminate\Routing\Middleware\ThrottleRequests;
-use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -43,28 +42,46 @@ beforeEach(function (): void {
         ->get($this->baseUrl . '/' . ltrim($path, '/'));
 });
 
-/** @return list<string> every GET address without a parameter that a route other than Core's own page route answers */
+/**
+ * Every GET address that a route other than Core's own page route answers. A route with a
+ * parameter needs a sample value here: without one this fails, so it cannot go untested.
+ *
+ * @return list<string>
+ */
 function machineAddresses(): array
 {
-    return array_values(array_unique(array_map(
-        static fn (RoutingRoute $route): string => $route->uri(),
-        array_filter(
-            Route::getRoutes()->getRoutes(),
-            static fn (RoutingRoute $route): bool => in_array('GET', $route->methods(), true)
-                && $route->parameterNames() === []
-                && $route->getControllerClass() !== PageController::class
-                && (in_array('frontend.resolve', $route->gatherMiddleware(), true) || str_starts_with($route->uri(), 'agent/')),
-        ),
-    )));
+    $samples = ['agent/v1/taxonomies/{key}/terms' => 'agent/v1/taxonomies/topics/terms', 'package-feed/{item}/feed.xml' => 'package-feed/12/feed.xml'];
+    $addresses = [];
+
+    foreach (Route::getRoutes()->getRoutes() as $route) {
+        if (! in_array('GET', $route->methods(), true)) {
+            continue;
+        }
+
+        if ($route->getControllerClass() === PageController::class) {
+            continue;
+        }
+
+        if (! in_array('frontend.resolve', $route->gatherMiddleware(), true) && ! str_starts_with($route->uri(), 'agent/')) {
+            continue;
+        }
+
+        $address = $route->parameterNames() === [] ? $route->uri() : $samples[$route->uri()] ?? null;
+        expect($address)->not->toBeNull(sprintf('Add a sample address for %s to machineAddresses().', $route->uri()));
+        $addresses[] = (string) $address;
+    }
+
+    return array_values(array_unique($addresses));
 }
 
 it('answers every machine address the same for each reader', function (): void {
     // Stands for any address a package or the host application adds.
     Route::get('package-feed.xml', static fn (): string => '<feed/>')->middleware(['web', 'frontend.resolve']);
+    Route::get('package-feed/{item}/feed.xml', static fn (string $item): string => '<feed>' . $item . '</feed>')->middleware(['web', 'frontend.resolve']);
 
     $addresses = machineAddresses();
 
-    expect($addresses)->toContain('llms.txt', 'llms-full.txt', 'agent/v1/pages', 'agent/v1/search', 'package-feed.xml');
+    expect($addresses)->toContain('llms.txt', 'llms-full.txt', 'agent/v1/pages', 'agent/v1/search', 'package-feed.xml', 'package-feed/12/feed.xml');
 
     foreach ($addresses as $address) {
         $browser = ($this->ask)($address, WebReaders::BROWSER);

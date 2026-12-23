@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Agent;
 
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Core\Settings\CoreSettings;
 use Illuminate\Support\Facades\DB;
@@ -83,14 +84,9 @@ final class UpdateAgentSettingsAction
             'group' => __('capell-admin::agent.settings_group_invalid'),
         ]);
 
-        return DB::transaction(function () use ($settingsClass, $validated): array {
-            PersistMissingSettingsDefaultsAction::run($settingsClass);
-            $settings = resolve($settingsClass);
-            $settings->fill($validated);
-            $settings->save();
-
-            return $settings->toArray();
-        });
+        return DB::transaction(
+            static fn (): array => SaveSettingsAction::run($settingsClass, $validated)->toArray(),
+        );
     }
 
     /** @return array<string, mixed> */

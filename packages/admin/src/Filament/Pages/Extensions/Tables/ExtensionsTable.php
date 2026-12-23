@@ -6,7 +6,7 @@ namespace Capell\Admin\Filament\Pages\Extensions\Tables;
 
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionAdminLinksAction;
-use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Contracts\Extensions\ExtensionTableDataSource;
 use Capell\Admin\Data\AdminZoneContextData;
 use Capell\Admin\Enums\AdminZone;
@@ -447,11 +447,7 @@ class ExtensionsTable implements TableConfigurator
             return;
         }
 
-        PersistMissingSettingsDefaultsAction::run($settingsClass);
-
-        $settings = resolve($settingsClass);
-        $settings->fill($data);
-        $settings->save();
+        SaveSettingsAction::run($settingsClass, $data);
 
         Notification::make('extension-management-saved')
             ->title(__('capell-admin::message.settings_saved'))
