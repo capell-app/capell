@@ -38,6 +38,16 @@
     padding-inline-end: 4rem;
 }
 
+/* While Save is held at the foot of the window, its place at the end of the form stays open, so the
+   page does not jump when it returns there. */
+.fi-sc-actions.fi-sticky {
+    min-height: 2.25rem;
+}
+
+.fi-sc-actions.fi-sticky .fi-ac {
+    margin-inline: 0;
+}
+
 .choices__inner .select-selected-hidden {
     display: none;
 }
