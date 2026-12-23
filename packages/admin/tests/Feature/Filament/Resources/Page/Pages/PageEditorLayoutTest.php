@@ -131,6 +131,49 @@ it('keeps the layout select but hides an extension layout editor while no layout
         ->assertDontSeeText('Extension layout editor');
 });
 
+it('leaves no empty row under the layout select when an extension has nothing to show there', function (bool $hasSomethingToShow): void {
+    $extender = new readonly class($hasSomethingToShow) implements PageSchemaExtender
+    {
+        public function __construct(private bool $hasSomethingToShow) {}
+
+        public function extendRelationManagers(Model $record, array $relationManagers): array
+        {
+            return $relationManagers;
+        }
+
+        public function extendTabs(Schema $configurator, array $tabs): array
+        {
+            $tabs[] = Tab::make(__('capell-admin::tab.layout'))
+                ->schema([Text::make('Extension layout editor')->visible($this->hasSomethingToShow)]);
+
+            return $tabs;
+        }
+
+        public function extendTranslationComponentsForHook(Schema $configurator, PageTranslationSchemaHookEnum $hook): array
+        {
+            return [];
+        }
+
+        public function extendSidebarComponents(Schema $configurator): array
+        {
+            return [];
+        }
+    };
+    app()->instance($extender::class, $extender);
+    app()->tag([$extender::class], PageSchemaExtender::TAG);
+
+    $page = Page::factory()->withTranslations()->createOne();
+
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
+        ->assertFormFieldVisible('layout_id')
+        ->tap(function ($editor) use ($hasSomethingToShow): void {
+            $layoutTab = collect($editor->instance()->getSchema('form')->getFlatComponents())
+                ->firstOrFail(fn (mixed $component): bool => $component instanceof Tab && $component->getLabel() === __('capell-admin::tab.layout'));
+
+            expect($layoutTab->getChildSchema()?->getComponents())->toHaveCount($hasSomethingToShow ? 2 : 1);
+        });
+})->with(['something to show' => true, 'nothing to show' => false]);
+
 it('shows an extension tab as a section of the Advanced tab, before Sub-pages, and still saves its fields', function (): void {
     $extender = new class implements PageSchemaExtender
     {
