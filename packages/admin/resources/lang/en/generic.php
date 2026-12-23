@@ -557,7 +557,7 @@ return [
     'select_layout_element_asset_description' => 'Select :Type to add to this layout element.',
     'settings' => 'Settings',
     'settings_info' => 'The main settings for your Capell installation.',
-    'settings_core_image_policy_info' => 'Control the fallback image sources allowed across public content fields.',
+    'settings_core_image_policy_info' => 'Where people take a picture from when they fill in a picture field.',
     'settings_core_language_info' => 'Each person chooses their admin language; each site sets the languages visitors see.',
     'default_pages_helper' => 'Select the starter pages Capell should create automatically for this site.',
     'custom_pages_helper' => 'Add extra top-level pages that should exist from day one.',
