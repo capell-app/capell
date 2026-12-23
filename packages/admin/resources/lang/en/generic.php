@@ -339,6 +339,7 @@ return [
     'layout_impact_preview_pages' => 'Affected pages',
     'layout_impact_preview_reversibility' => 'This editor has no automatic rollback. Use activity history or a backup to undo the change.',
     'layout_impact_preview_sites' => 'Affected sites',
+    'layout_impact_preview_summary' => 'Used by :count page|Used by :count pages',
     'layout_impact_preview_unknown_site' => 'Unknown site',
     'layout_impact_preview_unavailable' => 'The impact preview is unavailable because this layout cannot be updated by the current user.',
     'layout_identity_description' => 'Name the reusable page structure and connect it to a site or theme when needed.',

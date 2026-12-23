@@ -69,6 +69,8 @@ it('asks for confirmation with the contributed consequences when saving affects 
         ->assertActionMounted('save')
         ->call('forceRender')
         ->assertSee(__('capell-admin::impact.heading'))
+        // The box is there to show the list, so it is not folded away here.
+        ->assertSeeHtml('<details open>')
         ->assertSee('Linking page')
         ->assertSee('Cache entries: 3')
         ->assertSee('https://example.test/a')
