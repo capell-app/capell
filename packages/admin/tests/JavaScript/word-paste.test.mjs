@@ -35,6 +35,23 @@ test('keeps numbers, and points inside points', () => {
     )
 })
 
+test('keeps numbers that count the levels above them', () => {
+    const { html } = tidyPastedText(
+        [
+            point('One', { sign: '1.' }),
+            point('Inside', { sign: '1.1.', level: 2 }),
+            point('Deeper', { sign: '1.1.1.', level: 3 }),
+            point('Two', { sign: '2.' }),
+            point('Without a last dot', { sign: '2.1', level: 2 }),
+        ].join(''),
+    )
+
+    assert.equal(
+        bare(html),
+        '<ol><li><p>One</p><ol><li><p>Inside</p><ol><li><p>Deeper</p></li></ol></li></ol></li><li><p>Two</p><ol><li><p>Without a last dot</p></li></ol></li></ol>',
+    )
+})
+
 test('moves every heading one step down under the title of the page', () => {
     assert.equal(
         tidyPastedText(
@@ -61,7 +78,7 @@ test('leaves alone what needs nothing, and what was copied inside a text box', (
     assert.equal(tidyPastedText('<h1 data-pm-slice="0 0 []">Day</h1>'), null)
 })
 
-test('changes nothing the second time, because the tidied words are pasted again', () => {
+test('changes nothing the second time', () => {
     const { html } = tidyPastedText(
         `<h1>Trip</h1><h2>Day</h2>${point('First')}<img src="file:///C:/a.png">`,
     )

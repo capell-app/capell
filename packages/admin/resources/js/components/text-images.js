@@ -195,8 +195,8 @@ export function takePhotos(event, files, positionIn) {
 }
 
 /**
- * Words copied from a word processor or another site. They are pasted again tidied, because the text
- * box and its extensions each read the clipboard for themselves.
+ * Words copied from a word processor or another site, tidied. The text box gets them directly: Firefox
+ * empties a paste event that a script makes.
  */
 export function takeWords(event, html) {
     const tidy = html ? tidyPastedText(html) : null
@@ -209,17 +209,7 @@ export function takeWords(event, html) {
     event.preventDefault()
     event.stopPropagation()
 
-    const clipboardData = new DataTransfer()
-    clipboardData.setData('text/html', tidy.html)
-    clipboardData.setData('text/plain', event.clipboardData.getData('text'))
-
-    event.target.dispatchEvent(
-        new ClipboardEvent('paste', {
-            bubbles: true,
-            cancelable: true,
-            clipboardData,
-        }),
-    )
+    opened.editor.view.pasteHTML(tidy.html)
 
     if (tidy.lostPictures) {
         const { messages, refuse } = opened.settings

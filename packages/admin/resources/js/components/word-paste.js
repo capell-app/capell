@@ -13,14 +13,14 @@ const PARAGRAPHS_IN_A_ROW = new RegExp(
     'gi',
 )
 
-/** "1.", "a)" and "iv." count; a dot, a dash or a symbol does not. */
+/** "1.", "a)", "iv." and "1.1." count; a dot, a dash or a symbol does not. */
 function isNumbered(marker) {
     const sign = marker
         .replace(/<[^>]*>/g, '')
         .replace(/&nbsp;|\s/g, '')
         .trim()
 
-    return /^\(?[\da-z]+[.)]$/i.test(sign)
+    return /^\(?(?:[\da-z]+[.)])+$|^\d+(?:\.\d+)+$/i.test(sign)
 }
 
 function listItem(paragraph) {

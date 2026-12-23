@@ -164,11 +164,14 @@ test('text copied with a picture, and anything outside a text box, is left alone
     heard.drop({ ...event([photo(1000)]), type: 'drop' })
 })
 
-test('pastes words from a word processor again, tidied, and says which pictures stayed behind', (t) => {
+test('gives the text box words from a word processor tidied, and says which pictures stayed behind', (t) => {
     const done = []
     const editor = {
         isEditable: true,
-        view: { dom: { contains: () => true, closest: () => null } },
+        view: {
+            dom: { contains: () => true, closest: () => null },
+            pasteHTML: (html) => done.push(html),
+        },
     }
     const field = {
         dataset: { richEditorKey: 'content' },
@@ -199,17 +202,6 @@ test('pastes words from a word processor again, tidied, and says which pictures 
                 send() {}
             },
         },
-        DataTransfer: class {
-            words = {}
-            setData(type, words) {
-                this.words[type] = words
-            }
-        },
-        ClipboardEvent: class {
-            constructor(type, { clipboardData }) {
-                this.words = clipboardData.words
-            }
-        },
     }
     const before = Object.keys(browser).map((name) => [name, globalThis[name]])
     Object.assign(globalThis, browser)
@@ -218,7 +210,8 @@ test('pastes words from a word processor again, tidied, and says which pictures 
     const event = {
         target: {
             closest: () => box,
-            dispatchEvent: ({ words }) => done.push(words),
+            // Firefox empties a paste event that a script makes.
+            dispatchEvent: () => done.push('an event'),
         },
         clipboardData: { getData: () => 'Trip' },
         preventDefault: () => done.push('taken'),
@@ -226,11 +219,7 @@ test('pastes words from a word processor again, tidied, and says which pictures 
     }
 
     takeWords(event, '<h1>Trip</h1><img src="file:///C:/a.png">')
-    assert.deepEqual(done.splice(0), [
-        'taken',
-        { 'text/html': '<h2>Trip</h2>', 'text/plain': 'Trip' },
-        'Lost: 1.',
-    ])
+    assert.deepEqual(done.splice(0), ['taken', '<h2>Trip</h2>', 'Lost: 1.'])
 
     takeWords(event, '<p>Plain words</p>')
     assert.deepEqual(done, [])
