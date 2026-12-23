@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 return [
     'more_actions' => 'More actions',
+    'figures' => 'Figures',
     'fix_it' => 'Fix it',
     'health' => [
         'failing' => 'Failing',
