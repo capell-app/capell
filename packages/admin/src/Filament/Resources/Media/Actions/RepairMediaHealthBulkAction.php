@@ -77,7 +77,8 @@ final class RepairMediaHealthBulkAction
                     ]));
 
                 if ($result->skipped !== []) {
-                    $notification->body(implode("\n", array_map(
+                    $unreadable = $result->unreadableTable === null ? '' : __('capell-admin::bulk_actions.media_repair_unreadable_table', ['table' => e($result->unreadableTable)]) . "\n";
+                    $notification->body($unreadable . implode("\n", array_map(
                         fn (array $row): string => sprintf(
                             '• #%d — %s',
                             $row['id'],

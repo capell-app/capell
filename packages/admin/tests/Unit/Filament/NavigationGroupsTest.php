@@ -29,6 +29,7 @@ use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\NavigationLimits;
+use Capell\Admin\Tests\Support\StoredWebhookEvent;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -157,6 +158,7 @@ function sidebarItemKeysByGroup(Collection $groups): array
 
 it('shows a super admin Settings for running the site, with the developer tools in their own group after it', function (): void {
     // Catches: a fresh install, which has no developer role, hiding the tools from the super admin.
+    StoredWebhookEvent::create();
     test()->actingAsAdmin();
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
@@ -167,6 +169,7 @@ it('shows a super admin Settings for running the site, with the developer tools 
 });
 
 it('shows a developer the developer tools in their own group, not under Settings', function (): void {
+    StoredWebhookEvent::create();
     $this->actingAsDeveloper();
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 

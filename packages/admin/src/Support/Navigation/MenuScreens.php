@@ -15,7 +15,8 @@ use ReflectionMethod;
 use Throwable;
 
 /**
- * The screens in the panel's own menu that the signed-in person may open, for the admin search.
+ * The screens in the panel's own menu that the signed-in person may open, for the admin search, and the ones that left
+ * the menu while they are empty.
  * It follows the sidebar's rules, but never asks a screen for its badge: Filament works out every
  * badge while it builds the sidebar, and each one can run a query of its own.
  */
@@ -115,13 +116,20 @@ final readonly class MenuScreens
     }
 
     /**
-     * The checks Filament makes in registerNavigationItems() before it lists a screen.
+     * The checks Filament makes in registerNavigationItems() before it lists a screen. A screen that is only out of the
+     * menu because it is empty is still found, so somebody looking for it can open it.
      *
      * @param  class-string<Page>|class-string<resource>  $screen
      */
     private function isInMenu(string $screen): bool
     {
-        if (filled($screen::getCluster()) || $this->extensionPages->hides($screen) || ! $screen::shouldRegisterNavigation()) {
+        if (filled($screen::getCluster()) || $this->extensionPages->hides($screen)) {
+            return false;
+        }
+
+        $listed = is_a($screen, FoundWhileOutOfMenu::class, true) ? $screen::belongsInMenu() : $screen::shouldRegisterNavigation();
+
+        if (! $listed) {
             return false;
         }
 
