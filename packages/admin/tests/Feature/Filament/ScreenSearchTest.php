@@ -17,6 +17,7 @@ use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\MenuScreens;
+use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser;
 use Capell\Admin\Tests\Fixtures\Search\BarnStoriesResource;
 use Capell\Admin\Tests\Fixtures\Search\DeveloperLedgerScreen;
@@ -28,10 +29,12 @@ use Capell\Admin\Tests\Fixtures\Search\PackagePagesResource;
 use Capell\Admin\Tests\Fixtures\Search\PackageScreen;
 use Capell\Admin\Tests\Fixtures\Search\UnlistedLedgerScreen;
 use Capell\Admin\Tests\Support\SiteScopedUserFactory;
+use Capell\Admin\Tests\Support\StoredWebhookEvent;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
@@ -51,6 +54,10 @@ uses(CreatesAdminUser::class)
     ->group('global-search');
 
 beforeEach(function (): void {
+    // Both screens are in the menu only once they have something to show.
+    StoredWebhookEvent::create();
+    resolve(MetricCollectorRegistry::class)->register(SiteAdminMetricsTestCollector::class);
+
     test()->actingAsAdmin();
 
     Filament::setCurrentPanel(Filament::getPanel('admin'));

@@ -49,7 +49,6 @@ return [
     'delete_extension_package_help' => 'Runs Composer remove after uninstalling the extension. This also deletes extension data.',
     'delete_extension_data' => 'Also delete the data for this extension',
     'delete_extension_data_help' => 'Leave unchecked if you want to reinstall the extension later with its existing data intact.',
-    'deletion_impact_child_pages' => '{1}:count child page|[2,*]:count child pages',
     'deletion_impact_incoming_links' => '{1}:count page or menu links here|[2,*]:count pages or menus link here',
     'deletion_impact_links_review' => 'Only tracked links are counted.',
     'deletion_impact_layouts' => '{1}:count known layout|[2,*]:count known layouts',

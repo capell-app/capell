@@ -7,7 +7,7 @@ namespace Capell\Admin\Data\Search;
 use Spatie\LaravelData\Data;
 
 /**
- * A screen, a settings tab or an action the admin search box can open. Entries are built for the
+ * A screen, a settings tab, an action or a question the admin search box can open. Entries are built for the
  * person searching, so each one is already something they are allowed to open.
  */
 final class AdminSearchEntryData extends Data
@@ -29,7 +29,8 @@ final class AdminSearchEntryData extends Data
      */
     public function matches(string $search): bool
     {
-        $words = preg_split('/\s+/', mb_strtolower(trim($search)), -1, PREG_SPLIT_NO_EMPTY);
+        // Someone asking a question may end it with a question mark.
+        $words = preg_split('/[\s?]+/', mb_strtolower(trim($search)), -1, PREG_SPLIT_NO_EMPTY);
 
         if ($words === false || $words === []) {
             return false;

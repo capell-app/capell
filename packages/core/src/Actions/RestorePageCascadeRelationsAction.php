@@ -45,6 +45,7 @@ final class RestorePageCascadeRelationsAction
             $query->where($relation->getMorphType(), $relation->getMorphClass());
         }
 
+        $this->restoreMediaOf((clone $query)->onlyTrashed());
         $query->onlyTrashed()->restore();
     }
 }

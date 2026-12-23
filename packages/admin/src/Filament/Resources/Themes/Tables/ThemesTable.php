@@ -18,6 +18,7 @@ use Capell\Admin\Filament\Components\Tables\Filters\StatusFilter;
 use Capell\Admin\Filament\Contracts\TableConfigurator;
 use Capell\Admin\Filament\Resources\Themes\Pages\ManageThemes;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Admin\Support\Themes\ThemeLibraryRuntime;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -196,6 +197,8 @@ class ThemesTable implements TableConfigurator
                         });
                     }),
                 RestoreBulkAction::make()
+                    ->successNotification(RestoredPhotosMessage::addTo(...))
+                    ->failureNotification(RestoredPhotosMessage::addTo(...))
                     ->authorizeIndividualRecords('restore'),
                 ForceDeleteBulkAction::make(),
             ]);
