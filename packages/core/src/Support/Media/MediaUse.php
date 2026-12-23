@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Core\Support\Media;
+
+use Capell\Core\Data\Database\SqlFragment;
+use Capell\Core\Enums\Database\DatabaseFamily;
+use Capell\Core\Enums\MediaCollectionEnum;
+use Capell\Core\Facades\CapellCore;
+use Capell\Core\Facades\CapellDatabase;
+use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Models\Media;
+use Capell\Core\Models\PagePropertyValue;
+use Capell\Core\Models\Site;
+use Capell\Core\Models\TermPropertyValue;
+use Capell\Core\Support\Properties\PropertyMediaUsage;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+
+/**
+ * The one rule for whether a media file is in use, on any site and whoever asks.
+ *
+ * A file is in use when content is attached to it, when a page or term property holds it, or when the record it was
+ * added to still exists, in the bin or not. A file a site only keeps in its library is not in use by that. When the
+ * kind of record is not known here, the file counts as in use, so it is kept.
+ *
+ * @internal
+ */
+final class MediaUse
+{
+    /** The collections in which a site keeps library files, rather than its own logo or image. */
+    private const array LIBRARY_COLLECTIONS = ['uploads', MediaCollectionEnum::Video->value];
+
+    public static function isUsed(Media $media): bool
+    {
+        return self::whereUsed($media->newQueryWithoutScopes()->useWritePdo()->whereKey($media->getKey()))->exists();
+    }
+
+    /**
+     * Whether a file in the trash is still needed there: something points at it, or the record it belongs to is in
+     * the bin and was put there first, so bringing that record back brings the file back.
+     */
+    public static function isNeededInTrash(Media $media): bool
+    {
+        $query = $media->newQueryWithoutScopes()->whereKey($media->getKey());
+        $pointsAtFile = $query->where(function (Builder $used) use ($query): void {
+            foreach (self::references($query) as $reference) {
+                $used->orWhereExists($reference);
+            }
+        });
+        if ($pointsAtFile->exists()) {
+            return true;
+        }
+
+        return self::ownerWaitsInBin($media);
+    }
+
+    /**
+     * @param  Builder<Media>  $query
+     * @return Builder<Media>
+     */
+    public static function whereUsed(Builder $query): Builder
+    {
+        $uses = self::uses($query);
+
+        return $query->where(function (Builder $used) use ($uses): void {
+            foreach ($uses as $use) {
+                $used->orWhereExists($use);
+            }
+        });
+    }
+
+    /**
+     * @param  Builder<Media>  $query
+     * @return Builder<Media>
+     */
+    public static function whereUnused(Builder $query): Builder
+    {
+        foreach (self::uses($query) as $use) {
+            $query->whereNotExists($use);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Adds `is_used` to each file of a listing, so a page of files does not ask one by one.
+     *
+     * @param  Builder<Media>  $query
+     * @return Builder<Media>
+     */
+    public static function selectIsUsed(Builder $query): Builder
+    {
+        $uses = self::uses($query);
+
+        new SqlFragment(
+            sprintf(
+                '(CASE WHEN %s THEN 1 ELSE 0 END) as %s',
+                implode(' OR ', array_map(static fn (QueryBuilder $use): string => 'EXISTS (' . $use->toSql() . ')', $uses)),
+                $query->getQuery()->getGrammar()->wrap('is_used'),
+            ),
+            array_values(array_merge(...array_map(static fn (QueryBuilder $use): array => $use->getBindings(), $uses))),
+        )->applySelect($query->getQuery());
+
+        return $query;
+    }
+
+    /**
+     * Correlated rows, one or none, for the outer file when its own record uses it. The file is aliased `owned_media`.
+     *
+     * @param  Builder<Media>  $mediaQuery
+     */
+    public static function ownerRow(Builder $mediaQuery): QueryBuilder
+    {
+        $media = $mediaQuery->getModel();
+        $owned = $media->getConnection()->query()
+            ->from($media->getTable(), 'owned_media')
+            ->whereColumn('owned_media.' . $media->getKeyName(), $mediaQuery->qualifyColumn($media->getKeyName()))
+            ->whereNotNull('owned_media.model_id')
+            ->whereNot(fn (QueryBuilder $library): QueryBuilder => $library
+                ->whereIn('owned_media.model_type', self::morphTypes(new Site))
+                ->whereIn('owned_media.collection_name', self::LIBRARY_COLLECTIONS));
+
+        // A page that no longer exists uses nothing. A page in Recently deleted still holds its photos.
+        foreach (CapellCore::getPageVariationModels() as $class) {
+            $model = new $class;
+
+            $owned->where(fn (QueryBuilder $query): QueryBuilder => $query
+                ->whereNotIn('owned_media.model_type', self::morphTypes($model))
+                ->orWhereExists($model->getConnection()->query()
+                    ->selectRaw('1')
+                    ->from($model->getTable())
+                    ->whereColumn($model->getQualifiedKeyName(), 'owned_media.model_id')));
+        }
+
+        return $owned;
+    }
+
+    /**
+     * Matches a text column that holds the keys of any model with a model's own key.
+     *
+     * PostgreSQL refuses to compare the two, and the others then read every row. Turning the key into text, not the
+     * column into a number, keeps the column's index in use. On MySQL a cast would bring the connection's collation
+     * with it, which can clash with the column's; CONCAT() of a number does not.
+     */
+    public static function whereTextKey(QueryBuilder $query, Model $model, string $textColumn, string $keyColumn): QueryBuilder
+    {
+        $asText = match (CapellDatabase::for($model)->family()) {
+            DatabaseFamily::MySql, DatabaseFamily::MariaDb => 'CONCAT(%s)',
+            DatabaseFamily::PostgreSql => 'CAST(%s AS VARCHAR)',
+            DatabaseFamily::Sqlite => 'CAST(%s AS TEXT)',
+        };
+        $grammar = $query->getGrammar();
+
+        SqlFragment::raw($grammar->wrap($textColumn) . ' = ' . sprintf($asText, $grammar->wrap($keyColumn)))->applyWhere($query);
+
+        return $query;
+    }
+
+    /** @return list<string> */
+    public static function morphTypes(Model $model): array
+    {
+        return array_values(array_unique([$model->getMorphClass(), $model::class]));
+    }
+
+    /**
+     * @param  Builder<Media>  $query
+     * @return list<QueryBuilder>
+     */
+    private static function uses(Builder $query): array
+    {
+        return [...self::references($query), self::ownerRow($query)->selectRaw('1')];
+    }
+
+    /**
+     * @param  Builder<Media>  $query
+     * @return list<QueryBuilder>
+     */
+    private static function references(Builder $query): array
+    {
+        $media = $query->getModel();
+        $mediaKey = $query->qualifyColumn($media->getKeyName());
+        $attachments = new AssetAttachment;
+        $references = [self::whereTextKey(
+            $attachments->newQueryWithoutScopes()->toBase()
+                ->selectRaw('1')
+                // One type name, as the attachment relation reads it: with two, MySQL reads every attachment.
+                ->where($attachments->qualifyColumn('asset_type'), $media->getMorphClass()),
+            $attachments,
+            $attachments->qualifyColumn('asset_id'),
+            $mediaKey,
+        )];
+
+        return [...$references, ...PropertyMediaUsage::correlatedExistence(
+            $query,
+            PagePropertyValue::query()->withoutGlobalScopes(),
+            TermPropertyValue::query()->withoutGlobalScopes(),
+        )];
+    }
+
+    private static function ownerWaitsInBin(Media $media): bool
+    {
+        $type = $media->model_type;
+
+        if ($type === null || $media->model_id === null) {
+            return false;
+        }
+
+        $class = Relation::getMorphedModel($type) ?? $type;
+
+        // The package that owned the file may be switched off for now, so there is nothing to ask.
+        if (! is_a($class, Model::class, true)) {
+            return true;
+        }
+
+        $owner = new $class;
+
+        if (($owner instanceof Site && in_array($media->collection_name, self::LIBRARY_COLLECTIONS, true))
+            || ! in_array(SoftDeletes::class, class_uses_recursive($owner), true)) {
+            return false;
+        }
+
+        $deletedAt = $owner->newQueryWithoutScopes()->whereKey($media->model_id)->first()?->getAttribute('deleted_at');
+
+        return $deletedAt !== null && $media->deleted_at?->greaterThanOrEqualTo($deletedAt) === true;
+    }
+}

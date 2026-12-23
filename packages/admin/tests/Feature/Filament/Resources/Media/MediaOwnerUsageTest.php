@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Admin\Actions\Media\BuildMediaHealthStateAction;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Filament\Resources\Media\Pages\ListMedia;
+use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Page;
@@ -84,6 +85,46 @@ it('counts a page once when the photo is also attached to it or held by one of i
     Livewire::test(ListMedia::class)
         ->assertTableColumnStateSet('usage_count', 1, $attached)
         ->assertTableColumnStateSet('usage_count', 1, $inProperty);
+});
+
+it('keeps the photo of a page in the bin out of the unused filter', function (): void {
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    $page = Page::factory()->createOne();
+    $photo = CapellMedia::factory()->model($page)->createOne();
+    $page->delete();
+
+    Livewire::test(ListMedia::class)
+        ->assertTableColumnStateSet('usage_count', 1, $photo)
+        ->filterTable('tracked_use', 'unused')
+        ->assertCanNotSeeTableRecords([$photo]);
+
+    expect(BuildMediaHealthStateAction::run($photo)->unused)->toBeFalse();
+});
+
+it('says a file is used when only a site the person cannot open uses it', function (): void {
+    config()->set('capell-admin.media_library.default_layout', 'list');
+    $ownSite = Site::factory()->createOne();
+    $otherPage = Page::factory()->site(Site::factory()->createOne())->createOne();
+    $shared = CapellMedia::factory()->model($ownSite)->createOne(['collection_name' => 'uploads']);
+    $spare = CapellMedia::factory()->model($ownSite)->createOne(['collection_name' => 'uploads']);
+    AssetAttachment::query()->create([
+        'related_type' => $otherPage->getMorphClass(),
+        'related_id' => $otherPage->getKey(),
+        'asset_type' => $shared->getMorphClass(),
+        'asset_id' => $shared->getKey(),
+        'order' => 1,
+    ]);
+    test()->actingAs(ScopedAdminUser::make(collect([$ownSite->getKey()])));
+
+    Livewire::test(ListMedia::class)
+        ->assertTableColumnStateSet('usage_count', 0, $shared)
+        ->assertTableColumnFormattedStateSet('usage_count', 'Used on a site you cannot open', $shared)
+        ->filterTable('tracked_use', 'unused')
+        ->assertCanSeeTableRecords([$spare])
+        ->assertCanNotSeeTableRecords([$shared]);
+
+    expect(BuildMediaHealthStateAction::run($shared)->unused)->toBeFalse()
+        ->and(BuildMediaHealthStateAction::run($spare)->unused)->toBeTrue();
 });
 
 it('does not count a page that no longer exists', function (): void {

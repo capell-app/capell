@@ -7,7 +7,8 @@ namespace Capell\Admin\Actions\Media;
 use Capell\Admin\Data\Media\MediaHealthRepairResultData;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
 use Capell\Core\Models\Media;
-use Capell\Core\Models\Site;
+use Capell\Core\Support\Media\MediaLinkedInText;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Collection;
@@ -38,6 +39,7 @@ final class RepairMediaHealthAction
             ->get()
             ->keyBy(fn (Media $record): int => (int) $record->getKey());
 
+        $linkedInText = $repair === MediaHealthRepairEnum::DeleteUnused ? MediaLinkedInText::keysAmong($media) : [];
         $repaired = 0;
         $skipped = [];
 
@@ -60,7 +62,7 @@ final class RepairMediaHealthAction
 
             $result = match ($repair) {
                 MediaHealthRepairEnum::MarkDecorative => $this->markDecorative($record),
-                MediaHealthRepairEnum::DeleteUnused => $this->deleteUnused($record),
+                MediaHealthRepairEnum::DeleteUnused => $this->deleteUnused($record, $linkedInText),
             };
 
             if ($result === null) {
@@ -111,13 +113,14 @@ final class RepairMediaHealthAction
         return null;
     }
 
-    private function deleteUnused(Media $media): ?string
+    /**
+     * Checked again for each file, on every site and not only the ones this person can open.
+     *
+     * @param  list<int>  $linkedInText
+     */
+    private function deleteUnused(Media $media, array $linkedInText): ?string
     {
-        $owner = $media->model;
-        $isLibraryUpload = $owner instanceof Site && $media->collection_name === 'uploads';
-
-        /** Direct owner relations and references outside the actor's visible sites still use the file. */
-        if (($owner !== null && ! $isLibraryUpload) || $media->assetRelations()->exists()) {
+        if (in_array($media->getKey(), $linkedInText, true) || MediaUse::isUsed($media)) {
             return 'in_use';
         }
 

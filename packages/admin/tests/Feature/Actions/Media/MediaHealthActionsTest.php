@@ -8,12 +8,18 @@ use Capell\Admin\Actions\Media\RepairMediaHealthAction;
 use Capell\Admin\Enums\MediaHealthRepairEnum;
 use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PagePropertyValue;
+use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 uses(CreatesAdminUser::class)->group('media');
@@ -132,6 +138,78 @@ it('does not trash an image attached directly to a page', function (): void {
     expect($result->repaired)->toBe(0)
         ->and($result->skipped)->toContain(['id' => $media->getKey(), 'reason' => 'in_use'])
         ->and($media->refresh()->trashed())->toBeFalse();
+});
+
+it('never trashes a file that something still uses', function (Closure $use): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $media = Media::factory()->model($page->site)->createOne([
+        'collection_name' => 'uploads', 'name' => 'Harbour', 'file_name' => 'harbour.jpg',
+    ]);
+    $use($media, $page);
+
+    $result = RepairMediaHealthAction::run(
+        selectedMedia: new Collection([$media]),
+        actor: test()->authenticatedUser(),
+        repair: MediaHealthRepairEnum::DeleteUnused,
+    );
+
+    expect($result->repaired)->toBe(0)
+        ->and($result->skipped)->toBe([['id' => $media->getKey(), 'reason' => 'in_use']])
+        ->and($media->refresh()->trashed())->toBeFalse();
+})->with([
+    'a page property' => [function (Media $media, Page $page): void {
+        PagePropertyValue::factory()->create([
+            'site_id' => $page->site_id, 'page_id' => $page->id, 'property_definition_id' => PropertyDefinition::factory()->create()->id,
+            'translation_id' => null, 'value_text' => null, 'media_id' => $media->id,
+        ]);
+    }],
+    'a term property' => [fn (Media $media): TermPropertyValue => TermPropertyValue::factory()->create(['value_text' => null, 'media_id' => $media->id])],
+    'a page in the bin' => [function (Media $media, Page $page): void {
+        $media->forceFill(['model_type' => $page->getMorphClass(), 'model_id' => $page->id, 'collection_name' => 'image'])->save();
+        $page->delete();
+    }],
+    'the words of a page in the bin' => [function (Media $media, Page $page): void {
+        $translation = $page->translations()->firstOrFail();
+        $media->forceFill(['model_type' => $translation->getMorphClass(), 'model_id' => $translation->id, 'collection_name' => 'image'])->save();
+        $page->delete();
+    }],
+    'a layout in the bin' => [function (Media $media): void {
+        $layout = Layout::factory()->createOne();
+        $media->forceFill(['model_type' => $layout->getMorphClass(), 'model_id' => $layout->id, 'collection_name' => 'image'])->save();
+        $layout->delete();
+    }],
+    'its address in a page' => [fn (Media $media, Page $page): int => $page->translations()->update(['content' => '<p><img src="' . $media->getUrl() . '" alt=""></p>'])],
+    'a smaller copy of it in a page' => [fn (Media $media, Page $page): int => $page->translations()->update(['content' => sprintf('<img src="/storage/%d/conversions/harbour-thumb.webp?v=2">', $media->id)])],
+    'its address in the blocks of a layout' => [fn (Media $media): Layout => Layout::factory()->createOne(['containers' => ['main' => ['widgets' => [['image' => $media->getUrl()]]]]])],
+]);
+
+it('is not fooled by another file with a similar address', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $media = Media::factory()->model($page->site)->createOne(['collection_name' => 'uploads', 'file_name' => 'harbour.jpg']);
+    $page->translations()->update(['content' => sprintf(
+        '<img src="/storage/9%d/harbour.jpg"><a href="/news/%d/opening-times">News</a>',
+        $media->id,
+        $media->id,
+    )]);
+
+    RepairMediaHealthAction::run(new Collection([$media]), test()->authenticatedUser(), MediaHealthRepairEnum::DeleteUnused);
+
+    expect($media->refresh()->trashed())->toBeTrue();
+});
+
+it('reads stored text once however many files are moved', function (): void {
+    $site = Site::factory()->createOne();
+    Media::factory()->model($site)->count(12)->create(['collection_name' => 'uploads']);
+    $queries = function (int $files): int {
+        DB::flushQueryLog();
+        MediaLinkedInText::keysAmong(Media::query()->limit($files)->get());
+
+        return count(DB::getQueryLog());
+    };
+    $queries(1);
+    DB::enableQueryLog();
+
+    expect($queries(1))->toBeGreaterThan(1)->toBe($queries(12));
 });
 
 it('can trash an unreferenced shared site upload', function (): void {

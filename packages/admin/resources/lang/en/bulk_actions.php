@@ -73,7 +73,7 @@ return [
     'media_mark_decorative_description' => 'Only selected images with no alt text change. Their default-language alt text is cleared and they are marked decorative.',
     'media_delete_unused' => 'Move unused media to trash',
     'media_delete_unused_heading' => 'Move selected unused media to trash?',
-    'media_delete_unused_description' => 'Unused library uploads are moved to trash. Files attached to content or used elsewhere are kept; usage is checked again before each delete.',
+    'media_delete_unused_description' => 'Only files that nothing uses are moved to trash. A file stays if a page, layout or property uses it, if its page is in the bin, or if your text links to its address.',
     'media_set_details' => 'Set alt text and credit',
     'media_set_details_heading' => 'Set alt text and rights credit for selected media?',
     'media_set_details_description' => 'Fill in only what you want to change. Alt text applies to images only; a blank field leaves each item as it is.',

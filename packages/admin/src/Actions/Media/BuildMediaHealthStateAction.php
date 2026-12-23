@@ -8,6 +8,7 @@ use Capell\Admin\Data\Media\MediaHealthStateData;
 use Capell\Admin\Support\Media\MediaDuplicateIndex;
 use Capell\Admin\Support\Media\MediaOwnerUsage;
 use Capell\Core\Models\Media;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -27,8 +28,14 @@ final class BuildMediaHealthStateAction
             missingAlt: $media->isImage() && ! $metadata->decorative && blank($metadata->alt),
             missingRights: blank($metadata->credit),
             duplicate: resolve(MediaDuplicateIndex::class)->contains($media),
-            unused: $usageCount === 0,
+            unused: $usageCount === 0 && ! $this->isUsedOutOfSight($media),
         );
+    }
+
+    /** The count covers what this person can open; a file another site uses is still in use. */
+    private function isUsedOutOfSight(Media $media): bool
+    {
+        return (bool) ($media->getAttributes()['is_used'] ?? MediaUse::isUsed($media));
     }
 
     private function usageCount(Media $media): int

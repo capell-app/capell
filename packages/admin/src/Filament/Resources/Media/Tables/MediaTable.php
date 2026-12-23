@@ -45,6 +45,7 @@ use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Browser\ClipboardScript;
 use Capell\Core\Support\Media\ExternalVideoUrl;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Core\Support\Media\StorableUploadRule;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
@@ -299,8 +300,8 @@ class MediaTable implements TableConfigurator
 
         // The list kit passes a model-agnostic builder; it is always the media query.
         return match ($value) { // @phpstan-ignore return.type (the list kit builder is always the media query)
-            'used' => self::whereTrackedUsageExists($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
-            'unused' => self::whereTrackedUsageDoesNotExist($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
+            'used' => MediaUse::whereUsed($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
+            'unused' => MediaUse::whereUnused($query), // @phpstan-ignore argument.type (the list kit builder is always the media query)
             default => $query,
         };
     }
@@ -541,34 +542,6 @@ class MediaTable implements TableConfigurator
      * @param  Builder<Media>  $query
      * @return Builder<Media>
      */
-    protected static function whereTrackedUsageExists(Builder $query): Builder
-    {
-        $subqueries = self::trackedUsageExistenceSubqueries($query);
-
-        return $query->where(function (Builder $used) use ($subqueries): void {
-            foreach ($subqueries as $subquery) {
-                $used->orWhereExists($subquery);
-            }
-        });
-    }
-
-    /**
-     * @param  Builder<Media>  $query
-     * @return Builder<Media>
-     */
-    protected static function whereTrackedUsageDoesNotExist(Builder $query): Builder
-    {
-        foreach (self::trackedUsageExistenceSubqueries($query) as $subquery) {
-            $query->whereNotExists($subquery);
-        }
-
-        return $query;
-    }
-
-    /**
-     * @param  Builder<Media>  $query
-     * @return Builder<Media>
-     */
     protected static function withTrackedUsageCount(Builder $query): Builder
     {
         $media = $query->getModel();
@@ -598,37 +571,7 @@ class MediaTable implements TableConfigurator
             array_values($ownerUsage->getBindings()),
         )->applySelect($query->getQuery());
 
-        return $query;
-    }
-
-    /**
-     * The record the file belongs to, asset attachments, and pages and terms whose property values use the media item.
-     *
-     * @param  Builder<Media>  $query
-     * @return list<QueryBuilder>
-     */
-    protected static function trackedUsageExistenceSubqueries(Builder $query): array
-    {
-        return [self::trackedUsageSubquery($query), MediaOwnerUsage::subquery($query)->selectRaw('1'), ...PropertyMediaUsage::correlatedExistence(
-            $query,
-            SiteAccess::current()->query(PagePropertyValue::class),
-            SiteAccess::current()->query(TermPropertyValue::class),
-        )];
-    }
-
-    /**
-     * @param  Builder<Media>  $query
-     */
-    protected static function trackedUsageSubquery(Builder $query): QueryBuilder
-    {
-        $attachments = new AssetAttachment;
-
-        return SiteAccess::current()->scopeAssetAttachments(
-            SiteAccess::current()->query(AssetAttachment::class)
-                ->selectRaw('1')
-                ->where($attachments->qualifyColumn('asset_type'), $query->getModel()->getMorphClass())
-                ->whereColumn($attachments->qualifyColumn('asset_id'), $query->qualifyColumn($query->getModel()->getKeyName())),
-        )->toBase();
+        return MediaUse::selectIsUsed($query);
     }
 
     /** @param Builder<Media> $query */
@@ -654,6 +597,10 @@ class MediaTable implements TableConfigurator
     /** An item attached to a record is in use there, so say only that it is not used anywhere else. */
     protected static function zeroUsageLabel(Media $media): string
     {
+        if ((bool) $media->getAttribute('is_used')) {
+            return (string) __('capell-admin::media_usage.used_out_of_sight');
+        }
+
         if (self::getOwnerLabel($media) === null) {
             return self::noTrackedUsageLabel();
         }

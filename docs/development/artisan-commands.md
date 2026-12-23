@@ -27,17 +27,17 @@ php artisan capell:install \
 
 `--admin-email` uses an existing account with that address as it is, or creates one with a generated password. The install then ends with a one-time sign-in link; run `php artisan capell:user <email>` for a fresh one.
 
-| Option           | Use it for                                                                              |
-| ---------------- | --------------------------------------------------------------------------------------- |
-| `--site-type=`      | Site type to start from: its packages and theme; add `--demo` for sample content        |
-| `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package      |
-| `--theme=`       | Theme key to activate, or `none`                                                        |
-| `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                               |
-| `--url=`         | Site address, defaulting to `APP_URL`; `APP_URL` is updated when it differs             |
-| `--admin-email=` | Administrator account: an existing account is used as it is, a new one gets a link      |
-| `--demo`         | Add sample content: one site in the application language                                |
-| `--force`        | Delete all tables and data, then install, without asking; refused in production         |
-| `--plan`         | Print the install plan and exit without changing anything                               |
+| Option           | Use it for                                                                         |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| `--site-type=`   | Site type to start from: its packages and theme; add `--demo` for sample content   |
+| `--packages=`    | Comma-separated package names, or `all` for every catalogue-visible Capell package |
+| `--theme=`       | Theme key to activate, or `none`                                                   |
+| `--site-name=`   | Name of the site (defaults to `APP_NAME`)                                          |
+| `--url=`         | Site address, defaulting to `APP_URL`; `APP_URL` is updated when it differs        |
+| `--admin-email=` | Administrator account: an existing account is used as it is, a new one gets a link |
+| `--demo`         | Add sample content: one site in the application language                           |
+| `--force`        | Delete all tables and data, then install, without asking; refused in production    |
+| `--plan`         | Print the install plan and exit without changing anything                          |
 
 A licensed package installs only with a receipt the Marketplace signed for this installation and domain. A new database has none stored yet, so set `CAPELL_MARKETPLACE_RECEIPTS` to the path of the receipt bundle the Marketplace wrote for this installation, for example `CAPELL_MARKETPLACE_RECEIPTS=/path/to/bundle.json php artisan capell:install`. `capell:extension-install` reads it too. Each receipt is checked when its package installs; receipts for packages you are not installing are ignored, and a bundle for another installation stops the install before anything changes.
 
@@ -154,14 +154,14 @@ php artisan capell:make:theme equidynamics \
   --local
 ```
 
-| Option       | Use it for                                                         |
-| ------------ | ------------------------------------------------------------------ |
-| `theme`      | Stable theme key                                                   |
-| `--package=` | Composer package name                                              |
-| `--name=`    | Human-readable theme name                                          |
-| `--path=`    | Parent directory for the package, defaulting to `packages`         |
-| `--extends=` | Parent theme key, defaulting to `default`                          |
-| `--local`    | Generate local runtime registration without installed-state gating |
+| Option            | Use it for                                                         |
+| ----------------- | ------------------------------------------------------------------ |
+| `theme`           | Stable theme key                                                   |
+| `--package=`      | Composer package name                                              |
+| `--name=`         | Human-readable theme name                                          |
+| `--path=`         | Parent directory for the package, defaulting to `packages`         |
+| `--extends=`      | Parent theme key, defaulting to `default`                          |
+| `--local`         | Generate local runtime registration without installed-state gating |
 | `--scaffold-only` | Create the files and print the setup commands without running them |
 
 ### `capell:theme:doctor`
@@ -640,7 +640,7 @@ Without `--apply` it only lists what it would change. With `--apply` it writes o
 
 ### `capell:purge-soft-deleted-media`
 
-Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space.
+Force-deletes media that has been soft-deleted for longer than the retention window, reclaiming disk space. A file stays while something still needs it: content or a property points at it, its address is pasted into stored text, or the page or layout it belongs to was already in the bin when the file was moved to the trash.
 
 ```bash
 php artisan capell:purge-soft-deleted-media --pretend
