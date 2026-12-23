@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Resources\Pages\Actions;
 
 use Capell\Admin\Actions\Publishing\RunBulkPublicationTransitionAction;
+use Capell\Admin\Filament\Components\Forms\ScheduleDateTimePicker;
 use Capell\Admin\Support\Notifications\BulkOutcomeTitle;
 use Capell\Admin\Support\Publishing\PublicationSkipReason;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Enums\Publishing\PublicationTransition;
+use Capell\Core\Models\Page;
+use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use Filament\Actions\BulkAction;
-use Filament\Forms\Components\DateTimePicker;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Collection;
@@ -41,12 +45,10 @@ class BulkSchedulePagesBulkAction extends BulkAction
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::bulk_actions.schedule_pages_heading'))
             ->modalDescription(__('capell-admin::bulk_actions.schedule_pages_description'))
-            ->schema([
-                DateTimePicker::make('publish_at')
+            ->schema(fn (Collection $records): array => [
+                ScheduleDateTimePicker::make('publish_at')
                     ->label(__('capell-admin::bulk_actions.schedule_pages_publish_at'))
-                    ->required()
-                    ->minDate(now())
-                    ->seconds(false)
+                    ->zone(fn (): string => $this->zoneFor($records))
                     ->native(false),
             ])
             ->action(function (Collection $records, array $data): void {
@@ -103,5 +105,22 @@ class BulkSchedulePagesBulkAction extends BulkAction
     public static function getDefaultName(): ?string
     {
         return 'bulk-schedule-pages';
+    }
+
+    /**
+     * One moment is chosen for every page, so it is asked for in the pages' own zone when they share one.
+     *
+     * @param  Collection<int, Page>  $records
+     */
+    private function zoneFor(Collection $records): string
+    {
+        $zones = SiteAccess::current()->query(Site::class)
+            ->whereKey($records->pluck('site_id')->unique()->all())
+            ->get()
+            ->map(static fn (Site $site): string => ScheduleTime::zoneForSite($site))
+            ->unique()
+            ->all();
+
+        return count($zones) === 1 ? reset($zones) : ScheduleTime::zoneForSite(null);
     }
 }

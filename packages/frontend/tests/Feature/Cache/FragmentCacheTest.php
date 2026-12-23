@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use Capell\Core\Tests\Unit\Support\Cache\Fixtures\CacheOriginContexts;
+use Capell\Frontend\Enums\FrontendRenderAudience;
 use Capell\Frontend\Support\Cache\FragmentCache;
+use Capell\Frontend\Support\State\FrontendState;
 use Capell\Frontend\Tests\Fixtures\CoordinatedFragmentStore;
 use Capell\Frontend\Tests\Fixtures\FragmentCacheTestStore;
 use Illuminate\Cache\ArrayStore;
@@ -463,4 +465,23 @@ it('purges variants recorded by separate cache workers during a real race', func
         $files->deleteDirectory($directory);
         CacheOriginContexts::bind(null);
     }
+});
+
+it('neither stores nor reads a visitor fragment while a preview is rendered', function (): void {
+    $fragments = new FragmentCache(new Repository(new ArrayStore));
+    $state = resolve(FrontendState::class);
+
+    $state->preserving(function () use ($fragments, $state): void {
+        $state->reset()->setFrontendData('renderAudience', FrontendRenderAudience::Preview);
+        expect($fragments->remember('words', static fn (): string => 'draft'))->toBe('draft');
+    });
+
+    expect($fragments->remember('words', static fn (): string => 'live'))->toBe('live');
+
+    $state->preserving(function () use ($fragments, $state): void {
+        $state->reset()->setFrontendData('renderAudience', FrontendRenderAudience::Preview);
+        expect($fragments->remember('words', static fn (): string => 'newer draft'))->toBe('newer draft');
+    });
+
+    expect($fragments->remember('words', static fn (): string => 'unexpected miss'))->toBe('live');
 });

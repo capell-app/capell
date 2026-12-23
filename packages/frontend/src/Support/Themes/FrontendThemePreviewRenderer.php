@@ -56,7 +56,7 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
         abort_unless($language instanceof Language, SymfonyResponse::HTTP_NOT_FOUND);
         abort_unless($layout instanceof Layout, SymfonyResponse::HTTP_NOT_FOUND);
 
-        // Static error pages supply a render-only copy for the requested status.
+        // Static error pages and previews of unpublished changes supply a render-only copy.
         $suppliedTranslation = $page->relationLoaded('translation') ? $page->getRelation('translation') : null;
         $preserveTranslation = $suppliedTranslation instanceof Translation
             && ! $suppliedTranslation->exists
@@ -79,6 +79,13 @@ final class FrontendThemePreviewRenderer implements ThemePreviewRendererInterfac
 
         $page->load($relations);
         $page->loadMissing('translation.language');
+
+        // The copy also stands in for its own language's stored words, so no view can mix the two.
+        if ($preserveTranslation) {
+            $page->setRelation('translations', $page->translations->map(
+                static fn (Translation $translation): Translation => $translation->language_id === $suppliedTranslation->language_id ? $suppliedTranslation : $translation,
+            ));
+        }
 
         $this->seedPreviewContext($theme, $site, $page, $language, $layout, $siteDomain);
         $this->registerThemeViews($theme);

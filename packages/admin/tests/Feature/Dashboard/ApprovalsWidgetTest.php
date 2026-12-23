@@ -65,7 +65,7 @@ it('shows assigned review details', function (): void {
         ->assertSee('Review page')
         ->assertSee('Main site')
         ->assertSee('Editor')
-        ->assertSee('1 assigned to you');
+        ->assertSee('1 waiting for you');
 });
 
 it('denies direct widget access when reviews are unavailable', function (): void {

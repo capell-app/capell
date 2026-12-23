@@ -15,6 +15,7 @@ use Capell\Core\Models\ExtensionHealthAlert;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\PageUrl;
+use Capell\Core\Models\RoleAssignment;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
@@ -100,6 +101,13 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Filament/Pages/SettingsPage.php' => ['allSiteSurrogateKeys|' . Site::class . '::query()->pluck(\'id\')->map(fn(int $siteId): string => \'site-\' . $siteId)->all()'],
             // Permission definitions, users and role pivots are installation-wide.
             'packages/admin/src/Filament/Actions/Site/ManageSitePermissionsAction.php' => ['assignmentsFor|' . DB::class . '::table($modelHasRolesTable)->where($teamColumn, $site->getKey())->whereIn(\'model_type\', $modelTypes)->orderBy(\'model_id\')->get([\'model_id\', \'role_id\'])', 'assignmentsFor|$userModel::query()->whereKey($userIds)->pluck(\'id\')->map(fn(mixed $userId): int => (int) $userId)->all()'],
+            // Accounts have no site. Who may publish a page is read from the roles held on that page's own
+            // site or on every site, whoever is asking, and each person found is then asked the publish policy.
+            'packages/admin/src/Actions/Publishing/FindPagePublishersAction.php' => [
+                'handle|$model::query()->findMany($this->candidateIds((new $model())->getMorphClass(), $siteId))',
+                'candidateIds|' . RoleAssignment::class . '::query()->where(\'assignable_type\', $morphClass)',
+                'holders|' . DB::class . '::table(config()->string(\'permission.table_names.\' . $table, $table))->where(\'model_type\', $morphClass)',
+            ],
             // Accounts are installation-wide. This is the one origin of the picker and
             // attach queries; SiteUserVisibility narrows it to the actor's reach.
             'packages/admin/src/Support/Users/SiteUserVisibility.php' => ['root|(new $userModel())->newQuery()'],
@@ -257,6 +265,8 @@ final class SiteAccessQueryAllowList
                 'resolvePageRecord|$query->with([\'blueprint\', \'translations.language\'])',
                 // Filament's Livewire hydrate hook, not Model::hydrate(): it re-authorises the editor on every update.
                 'hydrate|parent::hydrate()',
+                // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
+                'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
                 // Filament resolves and authorises this record; only the save time of its own translations is read.
                 'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
             ],

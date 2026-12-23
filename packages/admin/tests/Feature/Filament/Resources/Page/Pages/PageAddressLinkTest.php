@@ -50,6 +50,16 @@ function addressLink(Page $page): ?string
     return preg_match('/<a\s+href="([^"]+)"[^>]*page-title-with-slug-link/', $html, $match) === 1 ? $match[1] : null;
 }
 
+/** The href of the small URL label under the "Edit page" heading, or null when it is plain text. */
+function headingAddressLink(Page $page): ?string
+{
+    $html = (string) Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->instance()->getSubheading();
+
+    expect($html)->toContain('>URL</span>');
+
+    return preg_match('/<a\s+href="([^"]+)"[^>]*>\s*<span[^>]*>URL</', $html, $match) === 1 ? $match[1] : null;
+}
+
 it('opens the newest address from the link under the title, however often it changed', function (): void {
     [$page] = pageWithAddress('first');
 
@@ -143,18 +153,23 @@ it('shows the link as soon as the page is published from the editor, with no rel
 
 it('links the address only while visitors can open the page', function (): void {
     [$page] = pageWithAddress('open');
-    expect(addressLink($page))->toEndWith('/open');
+    expect(addressLink($page))->toEndWith('/open')
+        ->and(headingAddressLink($page))->toEndWith('/open');
 
-    $page->update(['visible_from' => PublishSentinel::draftValue()]);
-    expect(addressLink($page))->toBeNull();
+    $hidden = [
+        ['visible_from' => PublishSentinel::draftValue()],
+        ['visible_from' => now()->addDay()],
+        ['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()],
+    ];
 
-    $page->update(['visible_from' => now()->addDay()]);
-    expect(addressLink($page))->toBeNull();
-
-    $page->update(['visible_from' => now()->subWeek(), 'visible_until' => now()->subDay()]);
-    expect(addressLink($page))->toBeNull();
+    foreach ($hidden as $dates) {
+        $page->update($dates);
+        expect(addressLink($page))->toBeNull()
+            ->and(headingAddressLink($page))->toBeNull();
+    }
 
     $page->update(['visible_until' => null]);
     PageUrl::query()->where('pageable_id', $page->getKey())->update(['status' => false]);
-    expect(addressLink($page->refresh()))->toBeNull();
+    expect(addressLink($page->refresh()))->toBeNull()
+        ->and(headingAddressLink($page))->toBeNull();
 });

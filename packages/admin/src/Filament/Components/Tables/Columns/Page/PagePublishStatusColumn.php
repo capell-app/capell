@@ -10,6 +10,7 @@ use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Data\Pages\PageTableStatusData;
 use Capell\Admin\Data\Reports\ReportFindingData;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
 use Capell\Core\Models\Page;
 use Filament\Tables\Columns\TextColumn;
@@ -19,6 +20,7 @@ use Illuminate\Support\Collection;
 /**
  * The page's publish status badge. A page with a Critical publishing-readiness finding also shows a
  * red Blocked badge before it, so a status a package resolver supplies (a workflow step, say) stays visible.
+ * A page that was taken off the site is meant to be off it, so nothing about it is blocked.
  */
 class PagePublishStatusColumn extends TextColumn
 {
@@ -116,7 +118,7 @@ class PagePublishStatusColumn extends TextColumn
     {
         $key = $page->getKey();
 
-        if (! $page instanceof Page || $key === null) {
+        if (! $page instanceof Page || $key === null || $page->publishVisibilityState() === PublishVisibilityStateEnum::expired) {
             return [];
         }
 

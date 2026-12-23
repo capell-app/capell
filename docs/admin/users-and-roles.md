@@ -175,5 +175,5 @@ On a page type's configurator tab you can choose which roles may see and edit pa
 
 ## Approval workflows and the RBAC model
 
-- Approval workflows (submit → review → approve) are provided by the optional `capell-app/publishing-studio` package, not by core.
+- An Author can send a page for review; it then waits on the dashboard of people who can publish it. Longer approval workflows (submit → review → approve, with staged copies of live pages) are provided by the optional `capell-app/publishing-studio` package.
 - For the underlying RBAC model (Spatie teams, policies, page-type restrictions) see the developer guide: [permissions and approval](../../packages/admin/docs/permissions-and-approval.md).

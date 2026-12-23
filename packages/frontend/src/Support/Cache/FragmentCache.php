@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Capell\Frontend\Support\Cache;
 
 use Capell\Core\Support\Cache\CacheOrigin;
+use Capell\Frontend\Contracts\FrontendContextReader;
+use Capell\Frontend\Enums\FrontendRenderAudience;
 use Closure;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\Repository;
@@ -29,6 +31,12 @@ final class FragmentCache
         int $ttlSeconds = self::DEFAULT_TTL,
         array $surrogateKeys = [],
     ): mixed {
+        // A preview can show words that are not published, so it neither leaves nor takes a visitor's fragment.
+        if (app()->bound(FrontendContextReader::class)
+            && resolve(FrontendContextReader::class)->renderPayload()->renderAudience === FrontendRenderAudience::Preview) {
+            return $callback();
+        }
+
         return $this->rememberVersioned($this->namespace(), $key, CacheOrigin::discriminator(), $callback, $ttlSeconds, $surrogateKeys);
     }
 

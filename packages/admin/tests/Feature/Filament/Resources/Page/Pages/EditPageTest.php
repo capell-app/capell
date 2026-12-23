@@ -391,7 +391,7 @@ it('renders the edit page without a canonical page url', function (): void {
         ->toBeNull();
 });
 
-it('shows the draft preview action only for pending pages', function (): void {
+it('offers Preview on draft and live pages', function (): void {
     Route::get('/admin/preview/page/{page}', fn (): string => 'Preview')
         ->name('capell.admin.preview-page');
 
@@ -408,7 +408,7 @@ it('shows the draft preview action only for pending pages', function (): void {
         'record' => $published->getRouteKey(),
     ])
         ->assertSuccessful()
-        ->assertActionHidden('previewDraftPage');
+        ->assertActionVisible('previewDraftPage');
 });
 
 it('labels the primary button Publish on a live page, with no Save version and no tooltip covering the top bar', function (): void {
