@@ -67,6 +67,7 @@ return [
     'impact_preview_none' => 'No accessible pages, layouts, or blocks currently use this media item.',
     'impact_preview_reversibility' => 'Changes here cannot be undone automatically. Note the current values before you save if you might need them again.',
     'impact_preview_strong' => 'Uses this item directly',
+    'impact_preview_summary' => 'Used in :count place|Used in :count places',
     'impact_preview_unavailable' => 'The impact preview is unavailable because this media item cannot be updated by the current user.',
     'impact_preview_weak' => 'May use this item: check these',
     'manage_media' => 'Manage media',
