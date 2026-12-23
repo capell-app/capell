@@ -107,7 +107,7 @@ final class StandardSuiteDiscoveryTest extends TestCase
             }
         }
 
-        $this->assertSame(['packages/frontend/tests/MariaDB/NotFoundActivityCollationTest.php', $proof, 'packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest.php', 'packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php', 'packages/core/tests/MariaDB/StalePermissionPivotPrimaryKeyTest.php', 'packages/core/tests/MariaDB/PageTreeConcurrencyTest.php', 'packages/core/tests/MariaDB/CacheCounterConcurrencyTest.php', 'packages/core/tests/MariaDB/AssetAttachmentKeysTest.php'], $declaredFiles);
+        $this->assertSame(['packages/frontend/tests/MariaDB/NotFoundActivityCollationTest.php', $proof, 'packages/admin/tests/MariaDB/EditorScratchDraftConcurrencyTest.php', 'packages/core/tests/MariaDB/PackageAdmissionConcurrencyTest.php', 'packages/core/tests/MariaDB/StalePermissionPivotPrimaryKeyTest.php', 'packages/core/tests/MariaDB/PageTreeConcurrencyTest.php', 'packages/core/tests/MariaDB/CacheCounterConcurrencyTest.php', 'packages/core/tests/MariaDB/SaveTogetherConcurrencyTest.php', 'packages/core/tests/MariaDB/AssetAttachmentKeysTest.php'], $declaredFiles);
     }
 
     private function matchesPath(string $path, string $pattern): bool
@@ -133,6 +133,7 @@ final class StandardSuiteDiscoveryTest extends TestCase
             '~^packages/core/tests/MariaDB/StalePermissionPivotPrimaryKeyTest\.php$~' => 'Opt-in MariaDB stale permission key proof in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/PageTreeConcurrencyTest\.php$~' => 'Opt-in MariaDB page tree lock proofs in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/CacheCounterConcurrencyTest\.php$~' => 'Opt-in MariaDB cache counter lock proofs in phpunit.mariadb.xml',
+            '~^packages/core/tests/MariaDB/SaveTogetherConcurrencyTest\.php$~' => 'Opt-in MariaDB proofs of two saves at the same moment in phpunit.mariadb.xml',
             '~^packages/core/tests/MariaDB/AssetAttachmentKeysTest\.php$~' => 'Opt-in mariadb driver asset attachment key proof in phpunit.mariadb.xml',
             '~(?:^|/)[Ff]ixtures/~' => 'Autoloaded fixture classes, not test cases',
         ];
