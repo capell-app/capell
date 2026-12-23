@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Publishing;
 
 use Capell\Admin\Data\Publishing\PageSentForReviewData;
+use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
 use Capell\Core\Actions\Publishing\Review\SubmitPageForReviewAction;
@@ -12,13 +13,13 @@ use Capell\Core\Models\Page;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Auth\User;
-use Illuminate\Support\Facades\Schema;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
+use Throwable;
 
 /**
  * Hands a page to the people who may publish it: it waits on their dashboard, and each is told once in the
- * admin's notifications. Sending a page that is waiting already changes nothing.
+ * admin's notifications, if they can be. Sending a page that is waiting already changes nothing.
  *
  * @method static PageSentForReviewData run(Page $page, User $sender)
  */
@@ -35,16 +36,21 @@ final class SendPageForReviewAction
 
         SubmitPageForReviewAction::run($page);
 
-        return new PageSentForReviewData(wasAlreadyWaiting: false, peopleTold: $this->tellPublishers($page, $sender));
+        // The page is on their dashboard by now, so failing to tell people never makes sending it fail.
+        try {
+            $peopleTold = $this->tellPublishers($page, $sender);
+        } catch (Throwable $throwable) {
+            report($throwable);
+            $peopleTold = 0;
+        }
+
+        return new PageSentForReviewData(wasAlreadyWaiting: false, peopleTold: $peopleTold);
     }
 
     private function tellPublishers(Page $page, User $sender): int
     {
-        if (! Schema::hasTable('notifications')) {
-            return 0;
-        }
-
-        $people = FindPagePublishersAction::run($page)->reject(fn (User $person): bool => $person->is($sender));
+        $people = FindPagePublishersAction::run($page)
+            ->filter(fn (User $person): bool => ! $person->is($sender) && method_exists($person, 'notify') && NotificationBell::worksFor($person));
 
         if ($people->isEmpty()) {
             return 0;

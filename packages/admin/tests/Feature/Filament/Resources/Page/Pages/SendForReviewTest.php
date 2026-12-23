@@ -9,6 +9,7 @@ use Capell\Admin\Actions\Publishing\PublishRecordAction;
 use Capell\Admin\Actions\Publishing\RevertRecordToDraftAction;
 use Capell\Admin\Actions\Publishing\ScheduleRecordPublishAction;
 use Capell\Admin\Actions\Publishing\ScheduleRecordUnpublishAction;
+use Capell\Admin\Actions\Publishing\SendPageForReviewAction;
 use Capell\Admin\Actions\Publishing\UnpublishRecordAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Contracts\Dashboard\DashboardApprovalsDataProvider;
@@ -30,10 +31,13 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\PermissionTeamContext;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Fixtures\Models\UserWithoutNotifications;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
+use Filament\Notifications\Notification;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
@@ -128,15 +132,51 @@ it('gives an author one main button, which saves the page and hands it to the pe
         ->assertSee('Waiting for review.');
 });
 
-it('tells people once, however often a waiting page is sent', function (): void {
-    foreach (['Sent for review', 'Saved. This page is already waiting for review.'] as $message) {
-        Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
-            ->callAction('sendForReview')
-            ->assertNotified($message);
+it('says a sent page is waiting for review instead of offering to send it again, and tells people once', function (): void {
+    $editor = Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])->callAction('sendForReview');
+
+    foreach ([$editor, Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])] as $waiting) {
+        $waiting->assertActionHasLabel('sendForReview', 'Waiting for review')
+            ->assertActionDisabled('sendForReview')
+            ->assertActionHasColor('sendForReview', 'gray')
+            ->assertActionHasColor('saveDraft', 'primary');
     }
 
-    expect(DB::table('notifications')->count())->toBe(1);
+    expect(SendPageForReviewAction::run($this->page->refresh(), $this->author)->wasAlreadyWaiting)->toBeTrue()
+        ->and(DB::table('notifications')->count())->toBe(1);
 });
+
+it('sends a page for review without telling anybody when the application has nowhere to put notifications', function (Closure $prepare, bool $isFault = false): void {
+    Exceptions::fake();
+    $prepare();
+    expect(FindPagePublishersAction::run($this->page)->modelKeys())->toBe([$this->editor->getKey()]);
+
+    Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])
+        ->callAction('sendForReview')
+        ->assertHasNoFormErrors()
+        ->assertNotified(Notification::make('page-sent-for-review')->success()
+            ->title(__('capell-admin::message.page_sent_for_review'))
+            ->body(__('capell-admin::message.page_sent_for_review_nobody_told')));
+
+    expect(waitingFor($this->editor))->toHaveCount(1);
+    // Only a table that looked right and still refused the message is worth a line in the log.
+    Exceptions::assertReportedCount($isFault ? 1 : 0);
+})->with([
+    'no table' => [fn () => Schema::drop('notifications')],
+    "the application's own table" => [function (): void {
+        Schema::drop('notifications');
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->id();
+            $table->string('message');
+        });
+    }],
+    'people without notifications' => [function (): void {
+        config(['auth.providers.users.model' => UserWithoutNotifications::class]);
+        UserWithoutNotifications::query()->whereKey(test()->editor->getKey())->firstOrFail()
+            ->assignRoleForSite(test()->site, Role::query()->where('name', RolePreset::Editor->roleName())->firstOrFail());
+    }],
+    'a table that refuses the message' => [fn () => Schema::table('notifications', fn (Blueprint $table) => $table->dropColumn('type')), true],
+]);
 
 it('takes a page off the waiting list once it is published or scheduled, and lets it be sent again later', function (bool $scheduled): void {
     Livewire::test(EditPage::class, ['record' => $this->page->getRouteKey()])->callAction('sendForReview');

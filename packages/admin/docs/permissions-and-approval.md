@@ -28,7 +28,9 @@ The editor says **Draft saved, not live** while you have changes that are not pu
 
 ## Send for review
 
-Somebody who may edit a page but not publish it, such as an Author, sees **Send for review** as the page editor's main button until the page is live. It saves the page, records the submission with `SubmitPageForReviewAction` and leaves the page off the site. The page then waits under **Needs approval** on the dashboard of everybody who may publish it on that site, and each of them gets one admin notification. Sending a waiting page again saves it and tells nobody twice.
+Somebody who may edit a page but not publish it, such as an Author, sees **Send for review** as the page editor's main button until the page is live. It saves the page, records the submission with `SubmitPageForReviewAction` and leaves the page off the site. The page then waits under **Needs approval** on the dashboard of everybody who may publish it on that site, and each of them gets one admin notification. While it waits, the button reads **Waiting for review** and **Save version** saves further changes; nobody is told twice.
+
+The notification bell shows when the application can support it: the user model uses Laravel's `Notifiable`, and the `notifications` table has Laravel's columns, with `data` stored as JSON on PostgreSQL. Without that the page still waits on the dashboard and nobody is notified.
 
 Publishing or scheduling the page records the review as approved, so it leaves the list. If the page comes off the site later it can be sent again.
 

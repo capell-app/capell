@@ -130,6 +130,7 @@ return [
     'browse_extensions_on_capell' => 'Browse extensions on capell.app',
     'get_more_extensions' => 'Get more extensions',
     'send_for_review' => 'Send for review',
+    'waiting_for_review' => 'Waiting for review',
     'save_version' => 'Save version',
     'publish_options' => 'Schedule, unpublish or save a version',
     'schedule' => 'Schedule',

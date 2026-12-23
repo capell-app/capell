@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\Pages\ApplyPagePreviewDraftAction;
 use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Models\Language;
@@ -111,6 +113,24 @@ it('previews a layout chosen but not published', function (): void {
 
     test()->get(previewAddress($editor))->assertOk()->assertSee('other-layout')->assertSee('Draft words.');
     expect($this->page->refresh()->layout_id)->not->toBe($this->otherLayout->getKey());
+});
+
+it("keeps the page's own layout when the one asked for belongs to a site the person may not use", function (): void {
+    $foreign = Layout::factory()->site(Site::factory()->createOne())->createOne();
+    $layoutId = $this->page->layout_id;
+    Role::findOrCreate('page-editor', 'web');
+    $person = test()->createUserWithRole('page-editor');
+    $person->assignedSiteIds = collect([$this->site->getKey()]);
+
+    test()->actingAs($person);
+
+    foreach ([[$foreign->getKey(), $layoutId], [$this->otherLayout->getKey(), $this->otherLayout->getKey()]] as [$asked, $shown]) {
+        PagePreviewDrafts::keep($this->page, $person, ['name' => 'Draft name', 'layout_id' => $asked], []);
+        $page = $this->page->fresh();
+        ApplyPagePreviewDraftAction::run($page, $person);
+
+        expect($page->name)->toBe('Draft name')->and($page->layout_id)->toBe($shown)->and($page->layout->getKey())->toBe($shown);
+    }
 });
 
 it("opens a preview only for somebody who may edit the page, and never shows them another person's changes", function (): void {

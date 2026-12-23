@@ -3,13 +3,22 @@
 declare(strict_types=1);
 
 use Capell\Admin\Filament\Pages\CapellDashboard;
+use Capell\Admin\Support\Notifications\NotificationBell;
 use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
+use Capell\Tests\Fixtures\Models\UserWithoutNotifications;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Livewire\DatabaseNotifications;
 use Filament\Notifications\Notification;
+use Illuminate\Database\Connection;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Once;
 use Livewire\Livewire;
 
 use function Pest\Laravel\get;
@@ -59,3 +68,82 @@ it('keeps the admin working with no bell when the app has no notifications table
 
     expect($html)->not->toContain('database-notifications');
 });
+
+it('keeps the admin working with no bell when the bell could not read the notifications', function (Closure $prepare): void {
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    $prepare();
+
+    $html = (string) get(CapellDashboard::getUrl())->assertOk()->getContent();
+
+    expect($html)->not->toContain('database-notifications');
+})->with([
+    "the application's own notifications table" => [function (): void {
+        Schema::create('notifications', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id');
+            $table->string('message');
+        });
+    }],
+    'data that is not text or JSON' => [function (): void {
+        createNotificationsTable();
+        Schema::table('notifications', fn (Blueprint $table) => $table->dropColumn('data'));
+        Schema::table('notifications', fn (Blueprint $table) => $table->unsignedInteger('data')->default(0));
+    }],
+    'people without notifications' => [function (): void {
+        createNotificationsTable();
+        config(['auth.providers.users.model' => UserWithoutNotifications::class]);
+        Gate::policy(UserWithoutNotifications::class, Gate::getPolicyFor(User::class)::class);
+        test()->actingAs(UserWithoutNotifications::query()->findOrFail(auth()->id()));
+    }],
+]);
+
+it('reads the table once, and again after a migration', function (): void {
+    createNotificationsTable();
+    test()->actingAsAdmin();
+    Site::factory()->createOne();
+    $open = function (): array {
+        Once::flush();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $html = (string) get(CapellDashboard::getUrl())->assertOk()->getContent();
+
+        return [
+            'bell' => str_contains($html, 'database-notifications'),
+            'looks' => collect(DB::getQueryLog())->filter(fn (array $query): bool => preg_match('/pragma_table_\w+\([\'"]notifications/', $query['query']) === 1)->count(),
+        ];
+    };
+
+    expect($open())->toBe(['bell' => true, 'looks' => 1])
+        ->and($open())->toBe(['bell' => true, 'looks' => 0]);
+
+    Schema::drop('notifications');
+    event(new MigrationsEnded('up'));
+
+    expect($open())->toBe(['bell' => false, 'looks' => 1]);
+});
+
+it('shows the bell on PostgreSQL only when the data is stored as JSON', function (string $driver, string $type, bool $works): void {
+    $columns = array_map(
+        static fn (string $name): array => ['name' => $name, 'type_name' => $name === 'data' ? $type : 'varchar'],
+        ['id', 'type', 'notifiable_type', 'notifiable_id', 'data', 'read_at', 'created_at', 'updated_at'],
+    );
+    $connection = Mockery::mock(Connection::class);
+    $connection->allows(['getName' => 'main', 'getDatabaseName' => 'app', 'getTablePrefix' => '', 'getDriverName' => $driver]);
+    $connection->allows('getSchemaBuilder->getColumns')->andReturn($columns);
+    $notification = Mockery::mock(DatabaseNotification::class);
+    $notification->allows(['getConnection' => $connection, 'getTable' => 'notifications']);
+
+    $relation = Mockery::mock(MorphMany::class);
+    $relation->allows('getRelated')->andReturn($notification);
+    $person = Mockery::mock(User::class);
+    $person->allows('notifications')->andReturn($relation);
+
+    expect(NotificationBell::worksFor($person))->toBe($works);
+})->with([
+    ['pgsql', 'text', false],
+    ['pgsql', 'jsonb', true],
+    ['pgsql', 'json', true],
+    ['mysql', 'text', true],
+    ['mariadb', 'longtext', true],
+]);

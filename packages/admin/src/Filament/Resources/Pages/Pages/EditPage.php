@@ -79,6 +79,7 @@ use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\PageUrlPresenter;
+use Capell\Admin\Support\Publishing\PagesWaitingForReview;
 use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -246,6 +247,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     public ?string $newerSaveBy = null;
 
     protected bool $wasSavedInThisRequest = false;
+
+    protected ?bool $isWaitingForReview = null;
 
     /**
      * The fields this request sent back just as the form already held them. Kept by field,
@@ -1420,8 +1423,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
     protected function sendForReviewAction(): Action
     {
         return $this->withImpactConfirmation(Action::make('sendForReview'))
-            ->label(__('capell-admin::button.send_for_review'))
-            ->disabled(fn (): bool => $this->autosaveIsStale)
+            ->label(fn (): string => $this->isWaitingForReview() ? __('capell-admin::button.waiting_for_review') : __('capell-admin::button.send_for_review'))
+            ->disabled(fn (): bool => $this->autosaveIsStale || $this->isWaitingForReview())
             ->visible(fn (): bool => $this->record instanceof Page
                 && ! $this->isTrashedRecord()
                 && $this->needsPublishing()
@@ -1437,6 +1440,7 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 }
 
                 $sent = SendPageForReviewAction::run($this->record, $sender);
+                $this->isWaitingForReview = null;
                 $this->catchUpAutosaveToPage();
 
                 Notification::make('page-sent-for-review')
@@ -2300,12 +2304,18 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
         }
 
         foreach (self::PRIMARY_PRIORITY as $name) {
-            if (isset($byName[$name]) && $byName[$name]->isVisible()) {
+            if (isset($byName[$name]) && $byName[$name]->isVisible() && ($name !== 'sendForReview' || ! $this->isWaitingForReview())) {
                 return $name;
             }
         }
 
         return null;
+    }
+
+    /** Asked for the button's words, colour and state, so it is looked up once for each time the page is shown. */
+    private function isWaitingForReview(): bool
+    {
+        return $this->isWaitingForReview ??= $this->record instanceof Page && PagesWaitingForReview::includes($this->record);
     }
 
     private function isHeaderActionVisible(string $name): bool
