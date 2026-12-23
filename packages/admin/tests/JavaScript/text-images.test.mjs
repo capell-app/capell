@@ -5,6 +5,7 @@ import {
     megabytes,
     photoProblem,
     startTextImages,
+    takeWords,
 } from '../../resources/js/components/text-images.js'
 
 const messages = {
@@ -161,4 +162,76 @@ test('text copied with a picture, and anything outside a text box, is left alone
     heard.paste(event([photo(1000)]))
     heard.paste(event([]))
     heard.drop({ ...event([photo(1000)]), type: 'drop' })
+})
+
+test('pastes words from a word processor again, tidied, and says which pictures stayed behind', (t) => {
+    const done = []
+    const editor = {
+        isEditable: true,
+        view: { dom: { contains: () => true, closest: () => null } },
+    }
+    const field = {
+        dataset: { richEditorKey: 'content' },
+        closest: () => ({ getAttribute: () => 'wire' }),
+    }
+    const box = {
+        dataset: {
+            textImages: JSON.stringify({ messages: { lost: 'Lost: :count.' } }),
+        },
+        querySelector: () => field,
+    }
+    const browser = {
+        window: {
+            Alpine: { $data: () => ({ getEditor: () => editor }) },
+            Livewire: { find: () => ({}) },
+            FilamentNotification: class {
+                title(words) {
+                    done.push(words)
+
+                    return this
+                }
+                danger() {
+                    return this
+                }
+                duration() {
+                    return this
+                }
+                send() {}
+            },
+        },
+        DataTransfer: class {
+            words = {}
+            setData(type, words) {
+                this.words[type] = words
+            }
+        },
+        ClipboardEvent: class {
+            constructor(type, { clipboardData }) {
+                this.words = clipboardData.words
+            }
+        },
+    }
+    const before = Object.keys(browser).map((name) => [name, globalThis[name]])
+    Object.assign(globalThis, browser)
+    t.after(() => Object.assign(globalThis, Object.fromEntries(before)))
+
+    const event = {
+        target: {
+            closest: () => box,
+            dispatchEvent: ({ words }) => done.push(words),
+        },
+        clipboardData: { getData: () => 'Trip' },
+        preventDefault: () => done.push('taken'),
+        stopPropagation: () => {},
+    }
+
+    takeWords(event, '<h1>Trip</h1><img src="file:///C:/a.png">')
+    assert.deepEqual(done.splice(0), [
+        'taken',
+        { 'text/html': '<h2>Trip</h2>', 'text/plain': 'Trip' },
+        'Lost: 1.',
+    ])
+
+    takeWords(event, '<p>Plain words</p>')
+    assert.deepEqual(done, [])
 })

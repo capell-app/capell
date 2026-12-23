@@ -7,6 +7,8 @@
  * is typed after it, and a photo that is too big is refused with its size and the
  * site's limit. Text copied together with its pictures is still left to Filament.
  */
+import { tidyPastedText } from './word-paste.js'
+
 const BOX = '[data-text-images]'
 
 /** Rounded up, so a photo just over the limit never reads as the same size as it. */
@@ -192,6 +194,40 @@ export function takePhotos(event, files, positionIn) {
     return addPhotos(editor, files, positionIn(editor), settings)
 }
 
+/**
+ * Words copied from a word processor or another site. They are pasted again tidied, because the text
+ * box and its extensions each read the clipboard for themselves.
+ */
+export function takeWords(event, html) {
+    const tidy = html ? tidyPastedText(html) : null
+    const opened = tidy ? openBox(event.target) : null
+
+    if (!opened) {
+        return
+    }
+
+    event.preventDefault()
+    event.stopPropagation()
+
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/html', tidy.html)
+    clipboardData.setData('text/plain', event.clipboardData.getData('text'))
+
+    event.target.dispatchEvent(
+        new ClipboardEvent('paste', {
+            bubbles: true,
+            cancelable: true,
+            clipboardData,
+        }),
+    )
+
+    if (tidy.lostPictures) {
+        const { messages, refuse } = opened.settings
+
+        refuse(messages.lost.replace(':count', String(tidy.lostPictures)))
+    }
+}
+
 export function startTextImages(document) {
     // Heard on the way down, ahead of the text box's own handling.
     document.addEventListener(
@@ -205,6 +241,8 @@ export function startTextImages(document) {
                     Array.from(pasted?.files ?? []),
                     ({ state }) => state.selection.from,
                 )
+            } else {
+                takeWords(event, pasted.getData('text/html'))
             }
         },
         true,
