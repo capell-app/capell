@@ -9,7 +9,7 @@ use Capell\Core\Enums\ListenerEnum;
 use Capell\Core\EventSourcing\Events\PageRolledBack;
 use Capell\Core\Models\Page;
 use Capell\Frontend\Actions\PurgeCdnCacheByPageAction;
-use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
+use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 
 final readonly class PurgeCdnCacheOnPageRollbackSubscriber implements EventSubscriber
 {
@@ -31,7 +31,7 @@ final readonly class PurgeCdnCacheOnPageRollbackSubscriber implements EventSubsc
             return;
         }
 
-        resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($page);
+        resolve(FrontendCacheInvalidationObserver::class)->saved($page);
         PurgeCdnCacheByPageAction::run($page);
     }
 }

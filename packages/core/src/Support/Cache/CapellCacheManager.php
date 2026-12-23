@@ -27,6 +27,9 @@ final class CapellCacheManager
 
     private const int TELEMETRY_TTL_SECONDS = 86400;
 
+    /** Five years: `add` is atomic on every store only when it is given an expiry. */
+    private const int SHARED_COUNTER_TTL_SECONDS = 157_680_000;
+
     /**
      * In-memory, per-request cache to avoid repeated backend calls for the
      * same cache key during a single request lifecycle.
@@ -84,10 +87,15 @@ final class CapellCacheManager
         app()->terminating(fn () => $this->persistRuntimeDiagnostics());
     }
 
+    /**
+     * @param  (Closure(mixed): bool)|null  $accepts  Whether a stored value may still be used. A refused one is
+     *                                                built again as a missing one is: once, while others wait.
+     */
     public function rememberCache(
         string|BackedEnum $key,
         Closure $callback,
         Closure|DateTimeInterface|DateInterval|int|null $ttl = null,
+        ?Closure $accepts = null,
     ): mixed {
         if (config('capell.disable_cache') === true) {
             return $callback();
@@ -103,7 +111,8 @@ final class CapellCacheManager
         $sentinel = $this->getCacheSentinel();
 
         // Check per-request in-memory cache first to avoid repeated DB queries
-        if (array_key_exists($normalizedKey, $this->localCache)) {
+        if (array_key_exists($normalizedKey, $this->localCache)
+            && $this->accepted($this->localCache[$normalizedKey], $sentinel, $accepts)) {
             $cached = $this->localCache[$normalizedKey];
 
             $this->recordCacheRead($key, $cached !== null);
@@ -127,6 +136,10 @@ final class CapellCacheManager
         // cache miss so the callback can re-populate with the correct class.
         if (is_object($value) && $value::class === '__PHP_Incomplete_Class') {
             $this->getCacheInstance()->forget($normalizedKey);
+            $value = null;
+        }
+
+        if (! $this->accepted($value, $sentinel, $accepts)) {
             $value = null;
         }
 
@@ -157,7 +170,7 @@ final class CapellCacheManager
             return $resolved;
         }
 
-        $value = $this->rememberCacheMiss($cache, $normalizedKey, $callback, $ttl, $sentinel);
+        $value = $this->rememberCacheMiss($cache, $normalizedKey, $callback, $ttl, $sentinel, $accepts);
 
         // Keep local cache in sync with backend save (use sentinel for null)
         $this->localCache[$normalizedKey] = $value ?? $sentinel;
@@ -426,12 +439,51 @@ final class CapellCacheManager
         );
     }
 
+    /** @internal Whether the configured store can be used yet: its table may not be installed. */
+    public function storeIsAvailable(): bool
+    {
+        return $this->configuredCacheStoreIsAvailable();
+    }
+
+    /**
+     * Take the next number of a counter that every server, process, port and
+     * command shares. A counter that was lost starts again from the clock, in
+     * microseconds, so it never returns to a number it has already given out.
+     *
+     * @internal
+     */
+    public function incrementSharedCounter(string $key): int
+    {
+        return $this->withCacheIncrementLock('raw:' . $key, function () use ($key): int {
+            $cache = Cache::store();
+            $clock = (int) (microtime(true) * 1_000_000);
+            $cache->add($key, $clock, self::SHARED_COUNTER_TTL_SECONDS);
+            $incremented = $cache->increment($key);
+
+            if (is_int($incremented)) {
+                return $incremented;
+            }
+
+            // The counter was dropped in between: the clock is past every number given out.
+            $cache->put($key, $clock, self::SHARED_COUNTER_TTL_SECONDS);
+
+            return $clock;
+        });
+    }
+
+    /** @param (Closure(mixed): bool)|null $accepts */
+    private function accepted(mixed $value, string $sentinel, ?Closure $accepts): bool
+    {
+        return ! $accepts instanceof Closure || $value === null || $value === $sentinel || $accepts($value);
+    }
+
     private function rememberCacheMiss(
         CacheRepository $cache,
         string $normalizedKey,
         Closure $callback,
         DateTimeInterface|DateInterval|int $ttl,
         string $sentinel,
+        ?Closure $accepts = null,
     ): mixed {
         $callbackStarted = false;
         $lockSeconds = max(1, (int) config('capell.cache_lock_seconds', 30));
@@ -446,8 +498,12 @@ final class CapellCacheManager
                 $lockSeconds,
             )->block(
                 $lockWaitSeconds,
-                function () use ($cache, $normalizedKey, $callback, $ttl, $sentinel, &$callbackStarted): mixed {
+                function () use ($cache, $normalizedKey, $callback, $ttl, $sentinel, $accepts, &$callbackStarted): mixed {
                     $cached = $cache->get($normalizedKey);
+
+                    if (! $this->accepted($cached, $sentinel, $accepts)) {
+                        $cached = null;
+                    }
 
                     if ($cached === $sentinel) {
                         return null;
@@ -485,6 +541,10 @@ final class CapellCacheManager
             } catch (Throwable $throwable) {
                 $this->rethrowProgrammingFailure($throwable);
                 $this->cacheBackendFailureCount++;
+                $cached = null;
+            }
+
+            if (! $this->accepted($cached, $sentinel, $accepts)) {
                 $cached = null;
             }
 

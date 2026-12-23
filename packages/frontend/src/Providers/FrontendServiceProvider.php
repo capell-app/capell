@@ -148,9 +148,12 @@ use Capell\Frontend\Support\Cache\PreChangeInvalidationSnapshots;
 use Capell\Frontend\Support\Cache\PublicPageRenderDataCache;
 use Capell\Frontend\Support\Cache\PublicRenderDataCacheDependencyRegistry;
 use Capell\Frontend\Support\Cache\PublicUrlMissCache;
+use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
+use Capell\Frontend\Support\Cache\RenderedModelChangeObserver;
 use Capell\Frontend\Support\Cache\Resolvers\MediaTranslationCacheDependencyResolver;
 use Capell\Frontend\Support\Cache\Resolvers\PageableTranslationCacheDependencyResolver;
 use Capell\Frontend\Support\Cache\Resolvers\SiteTranslationCacheDependencyResolver;
+use Capell\Frontend\Support\Cache\RetrievedModelRecorder;
 use Capell\Frontend\Support\Cache\TranslationCacheDependencyRegistry;
 use Capell\Frontend\Support\Components\FrontendComponentRegistrar;
 use Capell\Frontend\Support\Components\FrontendComponentRegistry;
@@ -174,7 +177,7 @@ use Capell\Frontend\Support\Locale\VisitorLanguageCookie;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Maintenance\MaintenanceManifestStore;
 use Capell\Frontend\Support\Maintenance\MaintenancePagePathResolver;
-use Capell\Frontend\Support\ModelServing\NullRenderedModelTracker;
+use Capell\Frontend\Support\ModelServing\CapturingRenderedModelTracker;
 use Capell\Frontend\Support\Pagination\StatelessPaginationResolver;
 use Capell\Frontend\Support\Privacy\PrivacyRuntimeRenderHook;
 use Capell\Frontend\Support\Privacy\PrivacyRuntimeScript;
@@ -215,6 +218,7 @@ use Illuminate\Container\Container as LaravelContainer;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Contracts\View\Factory;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Http\Request;
@@ -224,6 +228,7 @@ use Illuminate\Routing\UrlGenerator as LaravelUrlGenerator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
@@ -242,6 +247,8 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
 
     public function packageRegistered(): void
     {
+        $this->registerRenderedModelChanges();
+
         $this
             ->registerLoggingChannel()
             ->registerThemeRuntime();
@@ -374,6 +381,7 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(PageListingCache::class);
         $this->app->scoped(PageModelCache::class);
         $this->app->scoped(PublicPageRenderDataCache::class);
+        $this->app->scoped(RenderedModelChangeLog::class);
         $this->app->scoped(PageHydrator::class);
         $this->app->bind(PublicAssetIndexData::class, static fn (Application $app, array $props): PublicAssetIndexData => BuildPublicAssetIndexDataAction::run(...$props));
         $this->app->bind(PublicHeadData::class, static fn (Application $app, array $props): PublicHeadData => BuildPublicHeadDataAction::run(...$props));
@@ -583,12 +591,31 @@ final class FrontendServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(CacheInvalidationRegistry::class);
     }
 
+    /**
+     * Registered here, not while booting: a package that clears stored pages on
+     * the same model events boots later, and a stored render must already count
+     * as old when a visitor asks for the page it cleared.
+     */
+    private function registerRenderedModelChanges(): void
+    {
+        $recorder = new RetrievedModelRecorder;
+        $this->app->instance(RetrievedModelRecorder::class, $recorder);
+
+        Event::listen('eloquent.retrieved: *', static function (string $eventName, array $payload) use ($recorder): void {
+            if (($payload[0] ?? null) instanceof Model) {
+                $recorder->retrieved($payload[0]);
+            }
+        });
+        Event::listen(['eloquent.updated: *', 'eloquent.deleted: *'], RenderedModelChangeObserver::changed(...));
+        Event::listen('eloquent.restored: *', RenderedModelChangeObserver::restored(...));
+    }
+
     private function registerFrontendContextBindings(): void
     {
         $this->app->singleton(AdminAccessCheckerInterface::class, FilamentAdminAccessChecker::class);
         $this->app->scoped(FrontendState::class, fn (): FrontendState => new FrontendState);
         $this->app->scoped(FrontendContextReader::class, fn (Application $app): FrontendState => $app->make(FrontendState::class));
-        $this->app->scopedIf(RenderedModelTracker::class, fn (): RenderedModelTracker => new NullRenderedModelTracker);
+        $this->app->scopedIf(RenderedModelTracker::class, fn (): RenderedModelTracker => new CapturingRenderedModelTracker);
         $this->app->alias(RenderedModelTracker::class, 'capell.frontend.retrieved-model-store');
         $this->app->scoped(
             'capell.frontend.layout-container-width-resolver',

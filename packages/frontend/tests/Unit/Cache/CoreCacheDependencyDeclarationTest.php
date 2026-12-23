@@ -67,3 +67,11 @@ it('keeps a declared pattern retired in a later request that only reads the cach
     // A render-only request never resolves Frontend's invalidation registry.
     expect($bootProcess()->getFromCache('scheduled-entry-card-7'))->toBeNull();
 });
+
+it('names only models of Core that exist, and the menu of the Navigation package by its own name', function (): void {
+    $named = array_keys(new ReflectionClassConstant(CacheInvalidationDependencyRegistry::class, 'BUILT_IN_DEPENDENCIES')->getValue());
+    $core = array_values(array_filter($named, static fn (string $model): bool => str_starts_with($model, 'Capell\\Core\\')));
+
+    expect(array_values(array_filter($core, class_exists(...))))->toBe($core)
+        ->and(array_values(array_diff($named, $core)))->toBe(['Capell\\Navigation\\Models\\Navigation']);
+});

@@ -13,14 +13,14 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Frontend\Actions\InvalidateFrontendSurrogateKeysAction;
 use Capell\Frontend\Actions\PurgeCdnCacheByPageAction;
-use Capell\Frontend\Support\Cache\CacheInvalidationRegistry;
+use Capell\Frontend\Support\Cache\FrontendCacheInvalidationObserver;
 
 class PurgeCdnCacheOnPageChangeListener
 {
     public function handleSaved(PageSaved $event): void
     {
         if ($event->page instanceof Page) {
-            resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($event->page);
+            resolve(FrontendCacheInvalidationObserver::class)->saved($event->page);
             PurgeCdnCacheByPageAction::run($event->page);
         }
     }
@@ -28,7 +28,7 @@ class PurgeCdnCacheOnPageChangeListener
     public function handleDeleted(PageDeleted $event): void
     {
         if ($event->page instanceof Page) {
-            resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($event->page);
+            resolve(FrontendCacheInvalidationObserver::class)->saved($event->page);
             PurgeCdnCacheByPageAction::run($event->page);
         }
     }
@@ -38,7 +38,7 @@ class PurgeCdnCacheOnPageChangeListener
         $pageUrl = PageUrl::query()->find($event->page_url_id);
 
         if ($pageUrl instanceof PageUrl) {
-            resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($pageUrl);
+            resolve(FrontendCacheInvalidationObserver::class)->saved($pageUrl);
         }
 
         if ($event->page_id === null) {
@@ -48,7 +48,7 @@ class PurgeCdnCacheOnPageChangeListener
         $page = Page::query()->find($event->page_id);
 
         if ($page instanceof Page) {
-            resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($page);
+            resolve(FrontendCacheInvalidationObserver::class)->saved($page);
         }
     }
 
@@ -69,7 +69,7 @@ class PurgeCdnCacheOnPageChangeListener
                 ->with(['languages', 'translations'])
                 ->whereKey(array_keys($pageIds))
                 ->each(function (Page $page) use ($event): void {
-                    resolve(CacheInvalidationRegistry::class)->invalidateChangedModel($page);
+                    resolve(FrontendCacheInvalidationObserver::class)->saved($page);
 
                     $event->surrogateKeys = array_values(array_unique([
                         ...$event->surrogateKeys,

@@ -38,14 +38,22 @@ it('keeps first-party wildcard model listeners to the documented bounded set', f
             continue;
         }
 
-        preg_match_all("/Event::listen\\('(eloquent\\.[^']*\\*)'/", $contents, $matches);
-        $listeners = [...$listeners, ...$matches[1]];
+        // One event, or a list of them.
+        preg_match_all("/Event::listen\\(\\s*(\\[[^\\]]*\\]|'[^']*')/", $contents, $calls);
+        preg_match_all("/'(eloquent\\.[^']*\\*)'/", implode("\n", $calls[1]), $matches);
+
+        if ($matches[1] !== []) {
+            $listeners[$file->getBasename('.php')] = $matches[1];
+        }
     }
 
+    ksort($listeners);
+
+    // Each one runs for every model of the application. docs/performance/boot-optimization-candidates.md says why.
     expect($listeners)->toBe([
-        'eloquent.created: *',
-        'eloquent.updated: *',
-        'eloquent.deleted: *',
+        'CapellServiceProvider' => ['eloquent.saved: *', 'eloquent.deleted: *', 'eloquent.restored: *'],
+        'FrontendEventBootstrapper' => ['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'],
+        'FrontendServiceProvider' => ['eloquent.retrieved: *', 'eloquent.updated: *', 'eloquent.deleted: *', 'eloquent.restored: *'],
     ]);
 });
 

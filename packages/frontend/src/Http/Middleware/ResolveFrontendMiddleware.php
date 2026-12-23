@@ -11,6 +11,7 @@ use Capell\Frontend\Actions\RecordNotFoundRequestAction;
 use Capell\Frontend\Actions\RenderFallbackPublicViewAction;
 use Capell\Frontend\Actions\RenderFrontendUnavailableResponseAction;
 use Capell\Frontend\Contracts\FrontendKernelInterface;
+use Capell\Frontend\Support\Cache\RenderedModelChangeLog;
 use Capell\Frontend\Support\Locale\FrontendLocaleScope;
 use Capell\Frontend\Support\State\FrontendState;
 use Closure;
@@ -29,6 +30,14 @@ final class ResolveFrontendMiddleware
     ) {}
 
     public function handle(Request $request, Closure $next): Response|RedirectResponse
+    {
+        return resolve(RenderedModelChangeLog::class)->whileServing(fn (): Response|RedirectResponse => $this->serve($request, $next));
+    }
+
+    /**
+     * @param  Closure(Request): Response  $next
+     */
+    private function serve(Request $request, Closure $next): Response|RedirectResponse
     {
         $this->localeScope->restore();
         $this->state->reset();
