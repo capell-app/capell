@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- Searching, sorting, filtering, clearing the filters, changing page and switching site on the Pages list no longer end in a server error when a package shows a chart above it. The chart now follows the list.
 - AI assistants and search crawlers, such as GPTBot, ClaudeBot and PerplexityBot, can read `llms.txt`, `llms-full.txt` and every other address that a package or your own application answers. They were given a 404 there while a browser got the file. An address that does not exist still gives a crawler the short plain 404, and that answer is no longer stored, so a person who asks for the same address next gets your site's own page.
 - Because crawlers can now read `robots.txt`, they also follow it. Before, they got a 404 there, which means "read everything". If your `robots.txt` asks a crawler to stay away, it does so from this release on. Open `/robots.txt` on your site and check that it says what you want.
 - Saving an extension's settings no longer fails with a server error when the form has a list of fixed choices, such as a mode or a policy. The choice is stored, from the extensions list, a direct link or the extension's own settings page.

@@ -27,6 +27,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Actions\Action;
+use Filament\Pages\Concerns\ExposesTableToWidgets;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Contracts\Support\Htmlable;
@@ -37,6 +38,9 @@ use Override;
 class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
 {
     use ApplySearchRelationsTable;
+    use ExposesTableToWidgets {
+        getWidgetData as private tableStateForWidgets;
+    }
     use HasImportExportHeaderActions;
     use HasPrimaryHeaderAction;
     use HasSiteTableFilterTabs;
@@ -81,11 +85,16 @@ class ListPages extends ListRecords implements HasPageResource, ValidatesDelete
         return ['default' => 1];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The search, sort, filters, tab and page of the list, for widgets that follow it. Such a
+     * widget needs every one of them on each change, so leaving one out breaks the whole list.
+     *
+     * @return array<string, mixed>
+     */
     #[Override]
     public function getWidgetData(): array
     {
-        return ['resource' => static::getResource()];
+        return [...$this->tableStateForWidgets(), 'resource' => static::getResource()];
     }
 
     protected function shouldCacheSiteTableFilterTabs(): bool
