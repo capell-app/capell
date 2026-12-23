@@ -35,13 +35,16 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\GuidedSetupLogo;
+use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Media\StorableUploadRule;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
+use Capell\Core\ThemeStudio\Assets\ThemeTokenValidator;
 use Capell\Core\ThemeStudio\Theme\ThemeRegistry;
 use Capell\Core\ThemeStudio\Typography\ThemeFontCatalogue;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
@@ -114,9 +117,6 @@ class GuidedSetup extends FilamentPage
     #[Locked]
     public bool $created = false;
 
-    #[Locked]
-    public int $createdPageCount = 0;
-
     /** How many of the created pages are new private drafts, so the finish screen counts what setup really added. */
     #[Locked]
     public int $draftPageCount = 0;
@@ -146,6 +146,9 @@ class GuidedSetup extends FilamentPage
 
     private ?Site $resolvedSite = null;
 
+    /** @var list<string>|null */
+    private ?array $slugsInUse = null;
+
     #[Override]
     public static function canAccess(): bool
     {
@@ -172,14 +175,6 @@ class GuidedSetup extends FilamentPage
         $site = $actor === null ? null : SiteAccess::forActor($actor)->query(Site::class)->excludingPreview()->orderBy('id')->first();
 
         return $site instanceof Site && AttachGuidedSetupLogoAction::pending($site) ? $site : null;
-    }
-
-    /** How many pages setup's Publish would put live: the placeholder home page and each created page nobody has touched. */
-    public static function publishablePageCount(Site $site): int
-    {
-        $home = ResolveGuidedSetupStateAction::placeholderHome($site) instanceof Page ? 1 : 0;
-
-        return $home + count(ResolveGuidedSetupStateAction::untouchedSetupPages($site));
     }
 
     /** Whether the person should be taken to setup now: it is owed (nothing created yet) and they may do it. */
@@ -265,7 +260,8 @@ class GuidedSetup extends FilamentPage
 
         $this->formSchema()->fill([
             'presetKey' => $this->defaultPresetKey($presets, $state),
-            'siteName' => $site->name,
+            // Nobody chose the installer's stand-in, so the person is asked rather than offered it.
+            'siteName' => $site->name === InstallSiteName::STAND_IN ? '' : $site->name,
             'tagline' => '',
             'themeKey' => null,
             'primaryColour' => null,
@@ -299,6 +295,7 @@ class GuidedSetup extends FilamentPage
                                 ->required(),
                             TextInput::make('siteName')
                                 ->label(__('capell-admin::setup.site_name'))
+                                ->helperText(__('capell-admin::setup.site_name_help'))
                                 ->required()
                                 ->maxLength(255)
                                 ->live(onBlur: true),
@@ -328,6 +325,12 @@ class GuidedSetup extends FilamentPage
                                 ->label(__('capell-admin::setup.colour'))
                                 ->helperText(__('capell-admin::setup.colour_help'))
                                 ->regex('/^#[0-9a-fA-F]{6}$/')
+                                // Visitors read links and see buttons in this colour, so one that fades into the page is refused.
+                                ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                                    if (is_string($value) && (new ThemeTokenValidator)->contrastIssues($value, $this->lookValues()['surfaceColor'] ?? '#ffffff') !== []) {
+                                        $fail((string) __('capell-admin::setup.colour_hard_to_read'));
+                                    }
+                                })
                                 ->live(onBlur: true),
                             Select::make('typePairing')
                                 ->label(__('capell-admin::setup.fonts'))
@@ -355,7 +358,7 @@ class GuidedSetup extends FilamentPage
                                 ->hiddenLabel()
                                 // Home is always created (see the help text), so it is not offered:
                                 // a checkbox for it could only ever look unticked.
-                                ->options(fn (): array => array_diff_key($this->pageOptions(), ['home' => true]))
+                                ->options(fn (): array => array_diff_key($this->pageOptions(), [BuildGuidedSetupSpecAction::HOME_SLUG => true]))
                                 ->descriptions(fn (): array => $this->pageDescriptions())
                                 ->live(),
                         ]),
@@ -523,7 +526,6 @@ class GuidedSetup extends FilamentPage
             ->requiresConfirmation()
             ->modalHeading(__('capell-admin::setup.publish_site'))
             ->modalDescription(fn (): string => (string) __('capell-admin::setup.publish_confirm_body', [
-                'count' => $this->createdPageCount,
                 'url' => $this->publicUrl(),
             ]))
             ->modalSubmitActionLabel(__('capell-admin::setup.publish_site'))
@@ -531,7 +533,7 @@ class GuidedSetup extends FilamentPage
             ->action(fn () => $this->publishSite());
     }
 
-    /** Makes every page created by setup public, or says which page stopped it and leaves all of them private. */
+    /** Puts the home page live and opens it in the editor, or says what stopped it and changes nothing. The other pages stay drafts. */
     public function publishSite(): void
     {
         $actor = auth()->user();
@@ -572,6 +574,11 @@ class GuidedSetup extends FilamentPage
 
         $this->sitePublished = true;
         Notification::make()->success()->title((string) __('capell-admin::setup.published'))->send();
+
+        // The developer track carries on with its sample page here; everyone else goes to their finished home page.
+        if (! $this->isDeveloperTrack() && $this->homeUrl !== null) {
+            $this->redirect($this->homeUrl, navigate: false);
+        }
     }
 
     public function retryLogoAction(): Action
@@ -607,13 +614,15 @@ class GuidedSetup extends FilamentPage
         return resolve(SiteSpecPresetRegistry::class)->all();
     }
 
-    /** @return array<string, string> slug => page name */
+    /** @return array<string, string> slug => page name, without the pages this site already has: setup leaves those alone */
     public function pageOptions(): array
     {
         $options = [];
+        // Once setup has made its pages they count as the site's own, so nothing is left out any more.
+        $this->slugsInUse ??= $this->created ? [] : BuildGuidedSetupSpecAction::slugsInUse($this->site());
 
         foreach ($this->selectedPreset()?->spec['pages'] ?? [] as $page) {
-            if (is_array($page) && is_string($page['slug'] ?? null)) {
+            if (is_array($page) && is_string($page['slug'] ?? null) && ($page['slug'] === BuildGuidedSetupSpecAction::HOME_SLUG || ! in_array($page['slug'], $this->slugsInUse, true))) {
                 $options[$page['slug']] = (string) ($page['name'] ?? $page['slug']);
             }
         }
@@ -678,19 +687,28 @@ class GuidedSetup extends FilamentPage
         return $themeKey !== '' && $registry->has($themeKey) ? $registry->definition($themeKey)->presetOptions() : [];
     }
 
-    /** @return array{name: string, tagline: string, colour: string, headingFont: string, bodyFont: string} */
+    /** @return array{name: string, tagline: string, colour: string, buttonText: string, page: string, text: string, headingFont: string, bodyFont: string, themeDecides: bool} */
     public function lookPreview(): array
     {
         $colour = (string) ($this->data['primaryColour'] ?? '');
         $pairing = (string) ($this->data['typePairing'] ?? '');
-        $fonts = array_key_exists($pairing, $this->typePairingOptions()) ? explode('+', $pairing, 2) : ['inter', 'inter'];
+        $values = $this->lookValues();
+        $chosen = array_key_exists($pairing, $this->typePairingOptions());
+        $fonts = $chosen ? explode('+', $pairing, 2) : [$values['headingFont'] ?? 'inter', $values['bodyFont'] ?? 'inter'];
+        $hasColour = preg_match('/^#[0-9a-fA-F]{6}$/', $colour) === 1;
+        $colour = $hasColour ? $colour : ($values['primaryColor'] ?? '#374151');
 
         return [
             'name' => trim((string) ($this->data['siteName'] ?? '')),
             'tagline' => trim((string) ($this->data['tagline'] ?? '')),
-            'colour' => preg_match('/^#[0-9a-fA-F]{6}$/', $colour) === 1 ? $colour : '#374151',
+            'colour' => $colour,
+            'buttonText' => (new ThemeTokenValidator)->contrastIssues('#ffffff', $colour) === [] ? '#ffffff' : '#1c1917',
+            'page' => $values['surfaceColor'] ?? '#ffffff',
+            'text' => $values['foregroundColor'] ?? '#111827',
             'headingFont' => ThemeFontCatalogue::stack($fonts[0]),
             'bodyFont' => ThemeFontCatalogue::stack($fonts[1]),
+            // A theme may use fonts and colours of its own, so the preview says where it is not showing the person's choice.
+            'themeDecides' => ! $chosen || ! $hasColour,
         ];
     }
 
@@ -713,6 +731,8 @@ class GuidedSetup extends FilamentPage
             (string) __('capell-admin::setup.one_liner') => $tagline !== '' ? $tagline : (string) __('capell-admin::setup.review_not_set'),
             (string) __('capell-admin::setup.theme') => (string) ($theme->name ?? ''),
             (string) __('capell-admin::setup.colour') => preg_match('/^#[0-9a-fA-F]{6}$/', $colour) === 1 ? $colour : '',
+            (string) __('capell-admin::setup.fonts') => $this->typePairingOptions()[(string) ($this->data['typePairing'] ?? '')] ?? '',
+            (string) __('capell-admin::setup.logo') => filled($this->data['logo'] ?? null) ? (string) __('capell-admin::setup.review_logo_added') : '',
             (string) __('capell-admin::setup.review_new_pages') => $pages === [] ? (string) __('capell-admin::setup.review_no_pages') : implode(', ', $pages),
         ], static fn (string $value): bool => $value !== '');
     }
@@ -883,11 +903,26 @@ class GuidedSetup extends FilamentPage
         $home = $actor === null ? null : SiteAccess::forActor($actor)->query(Page::class)->where('site_id', $site->getKey())->homePage()->orderBy('id')->first();
 
         $this->created = true;
-        $this->createdPageCount = self::publishablePageCount($site);
         $this->draftPageCount = count(ResolveGuidedSetupStateAction::untouchedSetupPages($site));
         $this->homeIsPlaceholder = ResolveGuidedSetupStateAction::placeholderHome($site) instanceof Page;
         $this->siteUrl = $this->publicUrl();
         $this->homeUrl = $home instanceof Page ? ResolvePageEditorProviderAction::run($home)['url'] : null;
+    }
+
+    /** @return array<string, string> The colours and fonts of the chosen style, or of the theme's own when none is chosen. */
+    private function lookValues(): array
+    {
+        $themeKey = (string) ($this->data['themeKey'] ?? '') ?: (string) $this->site()->theme?->key;
+        $registry = resolve(ThemeRegistry::class);
+
+        if ($themeKey === '' || ! $registry->has($themeKey)) {
+            return [];
+        }
+
+        $definition = $registry->definition($themeKey);
+        $preset = $definition->preset((string) ($this->data['lookPreset'] ?? '')) ?? $definition->presets[0] ?? null;
+
+        return array_filter($preset?->resolvedValues() ?? [], is_string(...));
     }
 
     /** @return list<string> the chosen pages setup adds as new drafts; the home page already exists */
@@ -899,7 +934,10 @@ class GuidedSetup extends FilamentPage
     /** @return list<string> */
     private function selectedSlugs(): array
     {
-        return array_values(array_unique(['home', ...array_map(strval(...), (array) ($this->data['pageSlugs'] ?? []))]));
+        return array_values(array_intersect(
+            array_unique([BuildGuidedSetupSpecAction::HOME_SLUG, ...array_map(strval(...), (array) ($this->data['pageSlugs'] ?? []))]),
+            array_keys($this->pageOptions()),
+        ));
     }
 
     private function selectAllPages(): void

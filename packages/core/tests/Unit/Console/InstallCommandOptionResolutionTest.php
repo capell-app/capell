@@ -536,33 +536,21 @@ it('keeps explicitly empty package selections out of the basic defaults', functi
     expect(callInstallCommandMethod(installCommandForOptions(['--packages' => ''], true), 'usesBasicInstall'))->toBeFalse();
 });
 
-it('asks the interactive default install for the site name and offers the application name', function (): void {
-    config(['app.name' => 'Acme Publishing']);
-    $command = installCommandForOptions([], true);
-    new ReflectionProperty(InstallCommand::class, 'basicInstall')->setValue($command, true);
-    $fallback = new ReflectionProperty(Prompt::class, 'shouldFallback');
-    $previousFallback = $fallback->getValue();
-    Prompt::fake([Key::ENTER]);
-    $fallback->setValue(null, false);
-    try {
-        expect(callInstallCommandMethod($command, 'resolveSiteName'))->toBe('Acme Publishing');
-        Prompt::assertStrippedOutputContains('What is the site called?');
-    } finally {
-        $fallback->setValue(null, $previousFallback);
-    }
-});
-
 it('offers Capell as the site name in a stock Laravel app', function (): void {
     config(['app.name' => 'Laravel']);
 
     expect(InstallSiteName::fallback())->toBe('Capell');
 });
 
-it('uses an explicit site name and leaves plan and unattended runs free of name prompts', function (): void {
+it('uses an explicit site name and never asks for one', function (): void {
     $basic = installCommandForOptions(['--site-name' => '  Hartley Dental  '], true);
     new ReflectionProperty(InstallCommand::class, 'basicInstall')->setValue($basic, true);
 
+    $unnamed = installCommandForOptions([], true);
+    new ReflectionProperty(InstallCommand::class, 'basicInstall')->setValue($unnamed, true);
+
     expect(callInstallCommandMethod($basic, 'resolveSiteName'))->toBe('Hartley Dental')
+        ->and(callInstallCommandMethod($unnamed, 'resolveSiteName'))->toBeNull()
         ->and(callInstallCommandMethod(installCommandForOptions([], false), 'resolveSiteName'))->toBeNull()
         ->and(callInstallCommandMethod(installCommandForOptions(['--plan' => true], true), 'resolveSiteName'))->toBeNull();
 });

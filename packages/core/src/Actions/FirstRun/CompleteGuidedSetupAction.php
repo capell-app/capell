@@ -13,8 +13,10 @@ use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Exceptions\GuidedSetupRefusedException;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Theme;
 use Capell\Core\Support\FirstRun\GuidedSetupLogo;
 use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
+use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -50,9 +52,10 @@ final class CompleteGuidedSetupAction
             throw_if($refusal === ResolveGuidedSetupStateAction::REASON_SET_UP, GuidedSetupRefusedException::alreadySetUp((int) $locked->getKey()));
             throw_if($refusal === ResolveGuidedSetupStateAction::REASON_EXISTING_WORK, GuidedSetupRefusedException::hasExistingWork((int) $locked->getKey()));
 
-            $plan = ApplySiteSpecToSiteAction::run($spec, $locked);
-
-            $locked->update(['name' => $spec->site->name]);
+            $this->useTheme($locked, $spec);
+            // Each draft goes live on its own later, so it is not marked as hidden from search engines.
+            $plan = ApplySiteSpecToSiteAction::run($spec, $locked, hideDrafts: false);
+            $this->rename($locked, $spec->site->name);
 
             // Re-read after the apply, which writes its own meta, so nothing recorded alongside is lost.
             $fresh = Site::query()->whereKey($locked->getKey())->firstOrFail();
@@ -86,6 +89,48 @@ final class CompleteGuidedSetupAction
         resolve(GuidedSetupStateMemo::class)->flush();
 
         return $plan;
+    }
+
+    /**
+     * The theme the person chose becomes the site's, and their main colour goes where the visual editor's theme
+     * panel keeps it, for buttons and links alike, so they can still change it there.
+     */
+    private function useTheme(Site $site, CapellSiteSpecData $spec): void
+    {
+        $theme = Theme::query()->where('key', $spec->theme->key)->first();
+
+        if (! $theme instanceof Theme) {
+            return;
+        }
+
+        if ((int) $site->theme_id !== (int) $theme->getKey()) {
+            $site->update(['theme_id' => $theme->getKey()]);
+            $site->setRelation('theme', $theme);
+        }
+
+        $colour = $spec->theme->colors->primary;
+
+        if (blank($colour)) {
+            return;
+        }
+
+        $settings = resolve(ThemeStudioSettings::class);
+        $settings->themeOverrides = [
+            ...$settings->themeOverrides,
+            $theme->key => [...(array) ($settings->themeOverrides[$theme->key] ?? []), 'primaryColor' => $colour, 'accentColor' => $colour],
+        ];
+        $settings->save();
+    }
+
+    /** The name goes everywhere visitors see it: a title that still carries the old name follows, one somebody wrote stays. */
+    private function rename(Site $site, string $name): void
+    {
+        $before = (string) $site->name;
+        $site->update(['name' => $name]);
+
+        foreach ($site->translations()->where('title', $before)->get() as $translation) {
+            $translation->update(['title' => $name]);
+        }
     }
 
     /** @param  list<string>  $drafts */

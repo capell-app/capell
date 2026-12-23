@@ -14,7 +14,7 @@ The link works once and expires after 15 minutes.
 
 ## Guided setup (new sites)
 
-On a new site that nobody has set up yet, Capell offers **Set up your site**. Use it or skip to [Create the page](#create-the-page). To use it, say what the site is for, name the site and Capell creates the starting pages for you to edit.
+On a new site that nobody has set up yet, Capell offers **Set up your site**. Use it or skip to [Create the page](#create-the-page). To use it, say what the site is for, name the site and Capell creates the starting pages for you to edit. The name goes on the home page, in the browser tab and in search results. A page your site already has is left as it is.
 
 ![The guided setup page](../images/generated/admin/action-guided-setup.png)
 
@@ -30,7 +30,7 @@ Setup first asks **How are you building this site?** Choose **I am building this
 
 Once the pages exist, setup's last step lists three things to do. Each one ticks itself when it is done.
 
-1. **Publish**: **Publish site** puts the pages you have not touched live together. **Write your own home page** stays beside it if you would rather start the home page yourself.
+1. **Publish**: **Publish site** puts your home page live and opens it in the editor. Its text is finished and says only what you told setup. The other pages stay private drafts with advice on what to write; each joins the menu when you publish it from **Pages**. **Write your own home page** stays beside it if you would rather start the home page yourself.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-created-dark.png"><img src="../images/generated/admin/guided-setup-last-step-created.png" alt="The last step of guided setup straight after the pages are created, with Publish site as the only action"></picture>
 

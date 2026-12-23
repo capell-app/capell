@@ -7,6 +7,10 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A first install asks only for your email. The sign-in link then opens **Set up your site**, which asks for the site's name once and writes it on the home page, in the browser tab and in search results. `--site-name` and `--site-type` still work, and so does an install without questions.
+- **Publish site** in setup puts only the home page live and opens it in the editor. Its text is finished and claims nothing you have not said. The other pages stay private drafts with advice in them, and each joins the menu when you publish it.
+- The colour and fonts chosen in setup are the ones visitors see on buttons, links and headings, and choosing a theme there changes the site's theme. A colour too pale to read is refused. Fonts and buttons on a Foundation site need the matching Foundation release.
+- Setup leaves a page your site already has as it is, says the same number of new pages before and after making them, and no longer ticks "Make the homepage yours" for text it wrote itself.
 - "Set up your site" makes its pages on a site where a package has two pages with the same address, such as Blog's archive and author pages. It stopped with an error and made nothing.
 - A form with a colour picker opens whatever colour is stored. A name such as `light`, an `hsl()` colour or a hex colour with transparency ended in a server error.
 - The admin menu is shorter. Website keeps what an editor uses in a normal week, at most six links, and Settings keeps five: Settings, Sites, Users, Extensions and Site health. Translations, Redirects, Languages, the activity log and other screens are on the Settings screen, under plain headings, each with a line saying what it is for. Somebody who may not open Settings gets the same list with only their own screens. No address or permission changes, and the search finds every screen. A site's own screens and menu stay as they are.

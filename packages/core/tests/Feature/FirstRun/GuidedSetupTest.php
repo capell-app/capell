@@ -48,6 +48,7 @@ use Capell\Core\Support\FirstRun\SitePublicationMilestones;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
+use Capell\Core\ThemeStudio\Settings\ThemeStudioSettings;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Carbon\CarbonImmutable;
@@ -212,10 +213,7 @@ it('creates and publishes the pages of every kind of site when a package made tw
     PublishGuidedSetupSiteAction::run($site, guidedSetupAdmin());
 
     expect(data_get($site->refresh()->meta, 'guided_setup.published_at'))->not->toBeNull();
-})->with(fn (): array => array_map(
-    static fn (string $file): string => (string) data_get(json_decode((string) file_get_contents($file), true), 'key'),
-    (array) glob(dirname(__DIR__, 3) . '/resources/site-spec/presets/*.json'),
-));
+})->with('kinds of site');
 
 it('holds the uploaded logo back from the site until it is published', function (): void {
     $site = installedSite();
@@ -482,7 +480,7 @@ it('leaves a home page alone that was written directly, with no revision, after 
     $translation->refresh();
     expect($translation->title)->toBe('Our own title')
         ->and((string) $translation->content)->toBe('<p>Our own words</p>')
-        ->and(createdPage($site, 'about')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+        ->and(createdPage($site, 'about')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
 });
 
 it('does not take a home page as the placeholder once one of its translations is deleted', function (): void {
@@ -820,7 +818,7 @@ function swapTestPreset(?Closure $change = null): void
     app()->instance(SiteSpecPresetRegistry::class, $registry);
 }
 
-it('publishes what setup created when the page set is removed after the pages are created', function (): void {
+it('publishes the home page setup prepared when the page set is removed after the pages are created', function (): void {
     $site = installedSite();
     allowPublishing();
     swapTestPreset(fn (array $spec): array => $spec);
@@ -829,11 +827,11 @@ it('publishes what setup created when the page set is removed after the pages ar
 
     PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
 
-    expect(collect(guidedSetupPages($site))->every(fn (Page $page): bool => $page->publishVisibilityState() === PublishVisibilityStateEnum::published))->toBeTrue()
+    expect(homeTranslation($site)->title)->toBe('Hartley Bookings')
         ->and(guidedSetupPages($site))->toHaveCount(1);
 });
 
-it('publishes what setup created when the page set gains a page after the pages are created', function (): void {
+it('publishes the home page setup prepared when the page set gains a page after the pages are created', function (): void {
     $site = installedSite();
     allowPublishing();
     swapTestPreset(fn (array $spec): array => $spec);
@@ -848,10 +846,10 @@ it('publishes what setup created when the page set gains a page after the pages 
     PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
 
     expect(guidedSetupPages($site))->toHaveCount(1)
-        ->and(guidedSetupPages($site)[0]->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+        ->and(homeTranslation($site)->title)->toBe('Hartley Bookings');
 });
 
-it('publishes only the created pages still private: a page the person deleted stays deleted', function (): void {
+it('leaves a page the person deleted deleted when it publishes the home page', function (): void {
     $site = installedSite();
     allowPublishing();
     $admin = guidedSetupAdmin();
@@ -862,7 +860,7 @@ it('publishes only the created pages still private: a page the person deleted st
     PublishGuidedSetupSiteAction::run($site->refresh(), $admin);
 
     expect(Page::withTrashed()->whereKey($pages[0]->getKey())->firstOrFail()->trashed())->toBeTrue()
-        ->and($pages[1]->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+        ->and($pages[1]->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
 });
 
 it('reports a logo that could not be attached after publishing, and keeps the file so it can be tried again', function (): void {
@@ -909,7 +907,7 @@ function holdSetupLogo(): string
     return 'guided-setup/logo.png';
 }
 
-it('keeps Publish on offer for the untouched pages after the person edits the home page, and leaves their home page as they wrote it', function (): void {
+it('keeps Publish on offer after the person edits the home page, and leaves their home page as they wrote it', function (): void {
     $site = installedSite();
     allowPublishing();
     CompleteGuidedSetupAction::run(guidedInput('about'), $site);
@@ -921,11 +919,11 @@ it('keeps Publish on offer for the untouched pages after the person edits the ho
     PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
 
     expect((string) $home->refresh()->translations()->firstOrFail()->content)->toBe('<p>Our own words</p>')
-        ->and(createdPage($site, 'about')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published)
+        ->and(createdPage($site, 'about')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
         ->and(resolve(SitePublicationMilestones::class)->hasPublished((int) $site->getKey()))->toBeTrue();
 });
 
-it('keeps Publish on offer for the rest after a page is published and unpublished from the editor, and never republishes it', function (): void {
+it('keeps Publish on offer after a page is published and unpublished from the editor, and never republishes it', function (): void {
     $site = installedSite();
     allowPublishing();
     CompleteGuidedSetupAction::run(guidedInput('about', 'contact'), $site);
@@ -939,7 +937,7 @@ it('keeps Publish on offer for the rest after a page is published and unpublishe
     PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
 
     expect($about->refresh()->publishVisibilityState())->not->toBe(PublishVisibilityStateEnum::published)
-        ->and(createdPage($site, 'contact')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+        ->and(createdPage($site, 'contact')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
 });
 
 it('never republishes a page the person published and put back to draft', function (): void {
@@ -953,7 +951,7 @@ it('never republishes a page the person published and put back to draft', functi
     PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
 
     expect($about->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
-        ->and(createdPage($site, 'contact')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+        ->and(createdPage($site, 'contact')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
 });
 
 it('attaches nothing early when a page is scheduled from the editor, and leaves it scheduled on Publish', function (): void {
@@ -1050,5 +1048,125 @@ it('leaves a created page that a package scheduled, with no person involved, as 
     PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
 
     expect($about->refresh()->visible_from?->toDateString())->toBe($scheduled)
-        ->and(createdPage($site, 'contact')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::published);
+        ->and(createdPage($site, 'contact')->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
+});
+
+/** The words visitors read on the home page. */
+function homeTranslation(Site $site): Translation
+{
+    return $site->pages()->homePage()->firstOrFail()->translations()->firstOrFail();
+}
+
+/** Every kind of site setup offers, read from the files so a new one is covered as soon as it is added. */
+dataset('kinds of site', fn (): array => array_map(
+    static fn (string $file): string => (string) data_get(json_decode((string) file_get_contents($file), true), 'key'),
+    (array) glob(dirname(__DIR__, 3) . '/resources/site-spec/presets/*.json'),
+));
+
+it('puts only the home page live, with finished text that says nothing the business has not said', function (string $presetKey): void {
+    $site = installedSite();
+    allowPublishing();
+    $slugs = array_column(resolve(SiteSpecPresetRegistry::class)->get($presetKey)?->spec['pages'] ?? [], 'slug');
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: $presetKey, siteName: 'Marlow & Finch', pageSlugs: $slugs), $site);
+
+    expect(PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin()))->toBe(0);
+
+    $home = homeTranslation($site);
+    $words = html_entity_decode(strip_tags(implode(' ', [$home->title, (string) data_get($home->meta, 'hero'), $home->content, (string) data_get($home->meta, 'description')])), ENT_QUOTES);
+
+    expect($home->title)->toBe('Marlow & Finch')
+        ->and($home->content)->toContain('Marlow &amp; Finch')
+        ->and(mb_substr_count(mb_strtolower($words), 'welcome'))->toBeLessThanOrEqual(1)
+        ->and($words)->not->toContain(':site')
+        // Advice to the owner, in the words the page sets use for it.
+        ->and($words)->not->toMatch('/\b(say|tell|add|list|name the|point|introduce|describe|mention|show|explain|invite|customers? (buy|need|can))\b/i')
+        // Promises only the business can make.
+        ->and($words)->not->toMatch('/\b(guarantee\w*|free|prices?|quot\w+|within|always|best|qualified|years|deliver\w*|promise\w*|soon)\b/i');
+
+    foreach (guidedSetupPages($site) as $page) {
+        expect($page->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
+    }
+})->with('kinds of site');
+
+it('puts the one line the person gave under the name and in search results, as they typed it', function (): void {
+    $site = installedSite();
+    allowPublishing();
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'shop-front', siteName: 'Marlow & Finch', tagline: 'Bread <& cake> for :site'), $site);
+    PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
+
+    expect(homeTranslation($site)->meta)->toMatchArray([
+        'description' => 'Bread <& cake> for :site',
+        'hero' => '<p>Bread &lt;&amp; cake&gt; for :site</p>',
+        'slug' => '/',
+    ]);
+});
+
+it('lets search engines find a page setup drafted as soon as the person publishes it', function (): void {
+    $site = installedSite();
+    CompleteGuidedSetupAction::run(guidedInput('about'), $site);
+    $about = createdPage($site, 'about');
+
+    expect($about->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft)
+        ->and($about->meta)->not->toHaveKey('robots')
+        ->and($about->meta['noindex'] ?? false)->toBeFalse()
+        ->and($about->translations->first()?->meta['robots'] ?? null)->toBe('index,follow');
+});
+
+it('writes the name everywhere visitors see it, and leaves a title somebody wrote', function (): void {
+    $site = installedSite();
+    $title = $site->translations()->firstOrFail();
+    $title->update(['title' => $site->name]);
+
+    $french = Language::factory()->createOne(['code' => 'fr']);
+    $site->translations()->create(['language_id' => $french->getKey(), 'title' => 'La boulangerie']);
+
+    CompleteGuidedSetupAction::run(guidedInput(), $site);
+
+    expect($site->refresh()->name)->toBe('Hartley Bookings')
+        ->and($title->refresh()->title)->toBe('Hartley Bookings')
+        ->and($site->translations()->where('language_id', $french->getKey())->value('title'))->toBe('La boulangerie');
+});
+
+it('leaves a page the site already has exactly as it is, whether it is live or a draft', function (mixed $visibleFrom): void {
+    $site = installedSite();
+    allowPublishing();
+    registerNavigationApplier();
+    $contact = resolve(PageCreator::class)->createPage(['name' => 'Contact', 'translations' => ['en' => ['title' => 'Call Sam', 'content' => '<p>Sam is on the workshop line.</p>', 'slug' => 'contact']]], $site, $site->languages);
+    assert($contact instanceof Page);
+    $contact->forceFill(['visible_from' => $visibleFrom])->saveQuietly();
+    $before = [$contact->refresh()->getRawOriginal(), $contact->translations()->firstOrFail()->getRawOriginal()];
+
+    $plan = CompleteGuidedSetupAction::run(guidedInput('about', 'contact'), $site);
+    PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
+
+    expect([$contact->refresh()->getRawOriginal(), $contact->translations()->firstOrFail()->getRawOriginal()])->toBe($before)
+        // One finished page no longer holds back the menu.
+        ->and($plan->packagePartsHeld)->toBeFalse()
+        ->and($plan->appliers)->toContain('navigation')
+        ->and(data_get($site->refresh()->meta, 'guided_setup.page_uuids'))->toBe([(string) createdPage($site, 'about')->uuid]);
+})->with(['live' => [fn () => now()->subDay()], 'draft' => [PublishSentinel::draftValue(...)]]);
+
+it('gives the chosen colour to the buttons and links of the theme visitors see', function (?string $chosen, string $expected): void {
+    $site = installedSite();
+    $site->theme?->update(['key' => 'house']);
+    Theme::factory()->createOne(['key' => 'other']);
+    resolve(ThemeStudioSettings::class)->fill(['themeOverrides' => [$expected => ['radius' => 'none']]])->save();
+
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: 'studio', siteName: 'Hartley Bookings', themeKey: $chosen, primaryColour: '#0f766e', typePairing: 'fraunces+inter'), $site->refresh());
+
+    $theme = $site->refresh()->theme;
+
+    expect($theme?->key)->toBe($expected)
+        ->and(data_get($theme?->meta, 'editor.tokens.headingFont'))->toBe('fraunces')
+        ->and(resolve(ThemeStudioSettings::class)->refresh()->themeOverrides)->toBe([$expected => ['radius' => 'none', 'primaryColor' => '#0f766e', 'accentColor' => '#0f766e']]);
+})->with(["the site's own theme" => [null, 'house'], 'another theme' => ['other', 'other']]);
+
+it("does not count setup's own text as the person's edit of the home page", function (): void {
+    $site = installedSite();
+    allowPublishing();
+    $this->actingAs(guidedSetupAdmin());
+    CompleteGuidedSetupAction::run(guidedInput(), $site);
+    PublishGuidedSetupSiteAction::run($site->refresh(), guidedSetupAdmin());
+
+    expect(ResolveGuidedSetupStateAction::hasExistingWork($site))->toBeFalse();
 });

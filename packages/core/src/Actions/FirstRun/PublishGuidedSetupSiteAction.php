@@ -7,6 +7,8 @@ namespace Capell\Core\Actions\FirstRun;
 use Capell\Core\Actions\PlanSiteSpecAction;
 use Capell\Core\Actions\PublishSiteSpecSiteAction;
 use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
+use Capell\Core\EventSourcing\Enums\PageVersionSource;
+use Capell\Core\EventSourcing\Support\PageVersionContext;
 use Capell\Core\Exceptions\GuidedSetupLogoNotAttachedException;
 use Capell\Core\Exceptions\GuidedSetupRefusedException;
 use Capell\Core\Exceptions\SiteSpecPublishRefusedException;
@@ -21,11 +23,10 @@ use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
 
 /**
- * Publishes what guided setup created and nobody has touched since, once and all or nothing, from
- * the spec stored when the pages were created, so a preset changed or removed since makes no
- * difference. The home page is written and published only while it is still the install's
- * placeholder; each created page only while it is still a private draft no person has edited,
- * published, scheduled, reverted or deleted. Everything else is left exactly as the person has it.
+ * Puts the home page guided setup prepared live, once and all or nothing, from the spec stored when
+ * the pages were created, so a preset changed or removed since makes no difference. The home page is
+ * written and published only while it is still the install's placeholder. The other pages hold advice
+ * to the owner, so they stay as they are until a person publishes each one.
  * The site row is locked and re-checked inside the transaction, so a repeated or concurrent request
  * changes nothing. The logo held back since setup is attached after the transaction commits; a
  * failure to attach it leaves the site published and the logo file kept, and is reported.
@@ -51,7 +52,12 @@ final class PublishGuidedSetupSiteAction
             $stored = data_get($locked->meta, 'guided_setup.spec');
             $spec = CapellSiteSpecData::from($stored);
 
-            $published = PublishSiteSpecSiteAction::run($spec, $locked, $actor, $this->untouchedSlugs($spec, $locked));
+            // Setup writes this text, not the person, so page history does not count it as their edit.
+            $published = resolve(PageVersionContext::class)->run(
+                PageVersionSource::Import,
+                null,
+                fn (): int => PublishSiteSpecSiteAction::run($spec, $locked, $actor, $this->homeSlug($spec, $locked)),
+            );
 
             $meta = is_array($locked->refresh()->meta) ? $locked->meta : [];
             data_set($meta, 'guided_setup.published_at', now()->toIso8601String());
@@ -78,29 +84,17 @@ final class PublishGuidedSetupSiteAction
         return $published;
     }
 
-    /**
-     * The spec pages setup may still publish: the home page while it is the placeholder, and each
-     * created page nobody has touched.
-     *
-     * @return list<string>
-     */
-    private function untouchedSlugs(CapellSiteSpecData $spec, Site $site): array
+    /** @return list<string> the home page's address in the spec, or none once a person has changed the home page */
+    private function homeSlug(CapellSiteSpecData $spec, Site $site): array
     {
         $home = ResolveGuidedSetupStateAction::placeholderHome($site);
-        $untouched = array_map(static fn (Page $page): int => (int) $page->getKey(), ResolveGuidedSetupStateAction::untouchedSetupPages($site));
-
-        if ($home instanceof Page) {
-            $untouched[] = (int) $home->getKey();
-        }
-
-        $slugs = [];
 
         foreach (PlanSiteSpecAction::make()->existingPagesBySlug($spec, $site) as $slug => $found) {
-            if (in_array((int) $found['page']->getKey(), $untouched, true)) {
-                $slugs[] = (string) $slug;
+            if ($home instanceof Page && $found['page']->is($home)) {
+                return [(string) $slug];
             }
         }
 
-        return $slugs;
+        return [];
     }
 }

@@ -163,7 +163,7 @@ final class ResolveGuidedSetupStateAction
 
     /**
      * The pages setup created that nobody has touched since: still private drafts, never edited,
-     * published, scheduled or reverted by a person, and not deleted. Setup publishes only these.
+     * published, scheduled or reverted by a person, and not deleted.
      *
      * @return list<Page>
      */

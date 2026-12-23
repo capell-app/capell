@@ -10,7 +10,9 @@ use Capell\Core\Data\SiteSpec\CapellSiteSpecData;
 use Capell\Core\Data\SiteSpec\SiteSpecPresetData;
 use Capell\Core\Enums\FirstRun\GuidedSetupTrack;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
+use Capell\Core\Models\Translation;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecPresetRegistry;
 use Illuminate\Support\Facades\Validator;
@@ -39,6 +41,9 @@ final class BuildGuidedSetupSpecAction
     /** The one page the developer track creates, from Core's developer sample. */
     public const string DEVELOPER_SAMPLE_SLUG = 'sample-page';
 
+    /** Stands for the site's name in a page set's home page. */
+    private const string SITE_NAME_TOKEN = ':site';
+
     public function __construct(
         private readonly SiteSpecPresetRegistry $presets,
         private readonly SiteSpecApplierRegistry $appliers,
@@ -65,6 +70,20 @@ final class BuildGuidedSetupSpecAction
     }
 
     /**
+     * The addresses the site's own pages already use, beside its home page.
+     *
+     * @return list<string>
+     */
+    public static function slugsInUse(Site $site): array
+    {
+        return array_values($site->pages()->notHomePage()->with('translations')->get()
+            ->flatMap(fn (Page $page): array => $page->translations->map(fn (Translation $translation): mixed => $translation->meta['slug'] ?? null)->all())
+            ->filter(fn (mixed $slug): bool => is_string($slug) && $slug !== '')
+            ->unique()
+            ->all());
+    }
+
+    /**
      * @throws InvalidArgumentException when the preset is not registered
      * @throws ValidationException when the result is not a valid SiteSpec
      */
@@ -88,8 +107,11 @@ final class BuildGuidedSetupSpecAction
             'description' => trim($input->tagline) !== '' ? trim($input->tagline) : ($payload['site']['description'] ?? null),
         ];
 
-        if ($input->themeKey !== null && $input->themeKey !== '') {
-            $payload['theme']['key'] = $input->themeKey;
+        // The colour and fonts go to the theme visitors see, so without a choice it is the site's own.
+        $themeKey = filled($input->themeKey) ? $input->themeKey : $site?->theme?->key;
+
+        if (filled($themeKey)) {
+            $payload['theme']['key'] = $themeKey;
         }
 
         if ($input->primaryColour !== null && $input->primaryColour !== '') {
@@ -120,20 +142,19 @@ final class BuildGuidedSetupSpecAction
         $homeSlug = $this->existingHomeSlug($site, $language);
 
         // The developer track always makes the sample page and nothing else, whatever the browser sent.
-        $wanted = [self::HOME_SLUG, ...($input->track === GuidedSetupTrack::Developer ? [self::DEVELOPER_SAMPLE_SLUG] : $input->pageSlugs)];
+        // A page the site already has is never written over, so it is left out of what setup makes.
+        $wanted = [self::HOME_SLUG, ...array_diff(
+            $input->track === GuidedSetupTrack::Developer ? [self::DEVELOPER_SAMPLE_SLUG] : $input->pageSlugs,
+            $site instanceof Site ? self::slugsInUse($site) : [],
+        )];
         $payload['pages'] = array_values(array_filter(
             (array) ($payload['pages'] ?? []),
             static fn (mixed $page): bool => is_array($page) && in_array($page['slug'] ?? null, $wanted, true),
         ));
-        // The installer's own home page is reused, not duplicated: the spec's home page takes its stored slug.
-        if ($homeSlug !== null) {
-            $payload['pages'] = array_map(
-                static fn (array $page): array => data_get($page, 'slug') === self::HOME_SLUG
-                    ? [...$page, 'meta' => [...(array) ($page['meta'] ?? []), 'slug' => $homeSlug]]
-                    : $page,
-                $payload['pages'],
-            );
-        }
+        $payload['pages'] = array_map(
+            fn (array $page): array => data_get($page, 'slug') === self::HOME_SLUG ? $this->homePage($page, $input, $homeSlug) : $page,
+            $payload['pages'],
+        );
 
         $payload['navigations'] = array_map(
             static fn (mixed $navigation): mixed => is_array($navigation) && is_array($navigation['pageSlugs'] ?? null)
@@ -162,6 +183,44 @@ final class BuildGuidedSetupSpecAction
         }
 
         return $validation['spec'];
+    }
+
+    /**
+     * The home page visitors see once the site is published: the page set's finished text with the site's name in
+     * it, and the person's own line, when they gave one, under the name and in search results.
+     *
+     * @param  array<array-key, mixed>  $page
+     * @return array<array-key, mixed>
+     */
+    private function homePage(array $page, GuidedSetupInputData $input, ?string $homeSlug): array
+    {
+        $name = trim($input->siteName);
+        $line = trim($input->tagline);
+        $meta = (array) ($page['meta'] ?? []);
+
+        foreach (['title', 'description'] as $field) {
+            if (is_string($page[$field] ?? null)) {
+                $page[$field] = str_replace(self::SITE_NAME_TOKEN, $name, $page[$field]);
+            }
+        }
+
+        foreach ((array) ($page['sections'] ?? []) as $index => $section) {
+            if (is_array($section) && is_string($section['content'] ?? null)) {
+                $page['sections'][$index]['content'] = str_replace(self::SITE_NAME_TOKEN, e($name), $section['content']);
+            }
+        }
+
+        if ($line !== '') {
+            $page['description'] = $line;
+            $meta['hero'] = '<p>' . e($line) . '</p>';
+        }
+
+        // The installer's own home page is reused, not duplicated, so the spec's home page takes its stored slug.
+        if ($homeSlug !== null) {
+            $meta['slug'] = $homeSlug;
+        }
+
+        return $meta === [] ? $page : [...$page, 'meta' => $meta];
     }
 
     /**

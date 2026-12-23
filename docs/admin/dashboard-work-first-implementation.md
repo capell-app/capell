@@ -130,7 +130,7 @@ actions menu; Reset to default sits in the Edit dashboard panel's footer.
 
 ## Guided setup redirect
 
-A site nobody has set up opens guided setup instead of the dashboard, for people who may
-edit it. Set `capell-admin.dashboard.guided_setup.redirect` (environment variable
+A site nobody has set up opens guided setup instead of the dashboard, on sign-in too, for
+people who may edit it. Set `capell-admin.dashboard.guided_setup.redirect` (environment variable
 `CAPELL_GUIDED_SETUP_REDIRECT`) to `false` for provisioned sites that should open on the
 dashboard.
