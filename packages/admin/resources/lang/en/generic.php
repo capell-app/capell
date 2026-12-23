@@ -129,6 +129,8 @@ return [
     'convert_layout_element_assets' => 'Convert these page assets to shared layout element assets?',
     'copy' => 'Copy',
     'copy_page_layout' => 'or :link before making page-specific changes.',
+    'layout_used_by_pages' => '{0} No page uses this layout yet.|{1} Used by 1 page|[2,*] Used by :count pages. Changes to the layout show on all of them.',
+    'layout_used_by_pages_on_your_sites' => '{0} No page on your sites uses this layout yet.|{1} Used by 1 page on your sites|[2,*] Used by :count pages on your sites. Changes to the layout show on all of them.',
     'page_layout_select_info' => 'Choose the layout that controls the shared header, footer, regions, and frontend structure for this page.',
     'page_setup_description' => 'Set the page name, site, and where it belongs before writing content.',
     'page_site_info' => 'Choose which site this page belongs to. The selected site controls available languages, URLs, and layouts.',

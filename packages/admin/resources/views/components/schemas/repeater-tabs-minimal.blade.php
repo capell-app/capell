@@ -1,10 +1,9 @@
 @php
     $containers = $getItems();
     $fieldWrapperView = $getFieldWrapperView();
-    $isCompact = $isCompact();
-    $isContained = $isContained();
 @endphp
 
+{{-- One item has no tabs and so no box round it: its fields line up with the rest of the form. --}}
 <x-dynamic-component
     :component="$fieldWrapperView"
     :field="$field"
@@ -13,9 +12,6 @@
         $attributes->merge($getExtraAttributes(), escape: false)
             ->merge($getExtraAlpineAttributeBag()->getAttributes(), escape: false)->class([
             'fi-fo-repeater fi-fo-repeater-minimal',
-            'fi-contained' => $isContained,
-            'p-4' => $isCompact && $isContained,
-            'p-6' => ! $isCompact && $isContained,
         ])
     "
 >
