@@ -115,7 +115,7 @@ it('reads every row, a few hundred at a time and without a transaction', functio
 it('leaves out tokens and logs, which hold no link anybody follows', function (): void {
     $file = ($this->file)();
     StandInPackageContent::query()->create(['door_code_token' => $file->getUrl()]);
-    UpgradeLogEntry::query()->create(['type' => 'step', 'key' => 'stand-in', 'status' => 'done', 'meta' => ['url' => $file->getUrl()]]);
+    UpgradeLogEntry::query()->create(['type' => 'step', 'key' => 'stand-in', 'status' => 'done', 'ran_at' => now(), 'meta' => ['url' => $file->getUrl()]]);
 
     expect(MediaLinkedInText::keysAmong([$file]))->toBe([]);
 });
