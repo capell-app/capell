@@ -40,6 +40,7 @@ use Capell\Admin\Tests\Fixtures\Autoload\TestDashboardFilamentWidgetForRegistrar
 use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Pages\FixtureClusteredPage;
 use Capell\Admin\Tests\Fixtures\ClusterPackage\src\Filament\Pages\FixtureInheritingClusteredPage;
 use Capell\Admin\Tests\Fixtures\Extensions\FakeExtensionCatalogueMetadataProvider;
+use Capell\Admin\Tests\Fixtures\Metrics\SiteAdminMetricsTestCollector;
 use Capell\Core\Actions\DisablePackageAction;
 use Capell\Core\Actions\EnablePackageAction;
 use Capell\Core\Actions\Scaffolding\ScaffoldPackageAction;
@@ -58,6 +59,7 @@ use Capell\Core\Support\Extensions\ExtensionPosition;
 use Capell\Core\Support\Extensions\InstalledExtensionRepository;
 use Capell\Core\Support\Manifest\CapellManifestData;
 use Capell\Core\Support\Marketplace\MarketplaceAssetUrl;
+use Capell\Core\Support\Metrics\MetricCollectorRegistry;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Capell\Core\Support\Packages\PackageSurfaceRegistrar;
@@ -448,6 +450,7 @@ it('says everything is up to date when the Update available list is empty', func
     )->textContent);
 
     expect($emptyHeading('updates'))->toBe(__('capell-admin::generic.extensions_up_to_date_heading'))
+        ->and($emptyHeading('uninstalled'))->toBe('Nothing else to add here')
         ->and($emptyHeading('installed'))->toBe(__('capell-admin::generic.no_extensions_available_heading'));
 });
 
@@ -2030,6 +2033,7 @@ it('keeps the extensions hub free of sub navigation and moves sibling extension 
 
 it('does not suppress core page navigation when registering extension pages', function (): void {
     test()->actingAsAdmin();
+    resolve(MetricCollectorRegistry::class)->register(SiteAdminMetricsTestCollector::class);
 
     CapellAdmin::registerExtensionPage('vendor/local-extension', PlainRegisteredExtensionPage::class);
 

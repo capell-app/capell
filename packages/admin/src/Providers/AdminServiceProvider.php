@@ -98,6 +98,7 @@ use Capell\Admin\Filament\Pages\Reports\DemoInstallHealthReport;
 use Capell\Admin\Filament\Pages\Reports\PackageReadinessReport;
 use Capell\Admin\Filament\Pages\Reports\PublicRenderSafetyReport;
 use Capell\Admin\Filament\Pages\Reports\PublishingReadinessReport;
+use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Plugin\CapellAdminPlugin;
 use Capell\Admin\Filament\Resources\Pages\Tables\PagesTable;
 use Capell\Admin\Filament\Resources\Redirects\Pages\ManageRedirects;
@@ -425,6 +426,12 @@ use Throwable;
 class AdminServiceProvider extends AbstractPackageServiceProvider
 {
     public const string CSS_LAYER_ORDER_ASSET_ID = 'admin-layer-order';
+
+    /** Capell's own elements, for every panel that shows them. */
+    public const string CSS_ADMIN_ASSET_ID = 'capell-admin';
+
+    /** Filament's own elements, for Capell's panel and never an application's. */
+    public const string CSS_PANEL_ASSET_ID = 'capell-panel';
 
     /**
      * Livewire's nesting limit for admin component updates. Rich text nests a block per level: a table cell typed
@@ -947,6 +954,8 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 self::CSS_LAYER_ORDER_ASSET_ID,
                 __DIR__ . '/../../resources/css/filament/admin/layer-order.css',
             )->loadedOnRequest(),
+            Css::make(self::CSS_ADMIN_ASSET_ID, __DIR__ . '/../../resources/css/capell-admin.css')->loadedOnRequest(),
+            Css::make(self::CSS_PANEL_ASSET_ID, __DIR__ . '/../../resources/css/capell-panel.css')->loadedOnRequest(),
         ], self::$packageName);
 
         return $this;
@@ -1254,6 +1263,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
     private function registerPages(): self
     {
+        // It needs no permission, so the role editor does not offer one.
+        config()->push('filament-shield.pages.exclude', SettingsListPage::class);
+        CapellAdmin::contributeToAdminSurface(AdminSurfaceContributionData::page(SettingsListPage::class));
+
         return $this->registerAdminSurfaceCases(
             PageEnum::cases(),
             static fn (PageEnum $pageEnum): AdminSurfaceContributionData => AdminSurfaceContributionData::page($pageEnum->value),

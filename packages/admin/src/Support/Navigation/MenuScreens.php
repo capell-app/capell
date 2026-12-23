@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Navigation;
 
+use Capell\Admin\Enums\SettingsSectionEnum;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -14,7 +15,8 @@ use ReflectionMethod;
 use Throwable;
 
 /**
- * The screens in the panel's own menu that the signed-in person may open, for the admin search.
+ * The screens in the panel's own menu that the signed-in person may open, for the admin search, and the ones that left
+ * the menu while they are empty.
  * It follows the sidebar's rules, but never asks a screen for its badge: Filament works out every
  * badge while it builds the sidebar, and each one can run a query of its own.
  */
@@ -25,16 +27,14 @@ final readonly class MenuScreens
         private ExtensionPageMenu $extensionPages,
     ) {}
 
-    /** @return list<NavigationItem> in sidebar order, each with a label and an address */
+    /** @return list<NavigationItem> in sidebar order, then those the Settings screen lists, each with a label and an address */
     public function all(Panel $panel): array
     {
         if (! $panel->hasNavigation()) {
             return [];
         }
 
-        $groups = $panel->hasNavigationBuilder()
-            ? $panel->buildNavigation()
-            : $this->organiser->organise([NavigationGroup::make()->items($this->items($panel))]);
+        [$groups, $listed] = $panel->hasNavigationBuilder() ? [$panel->buildNavigation(), []] : $this->arrange($panel);
 
         $screens = [];
         foreach ($groups as $group) {
@@ -42,6 +42,8 @@ final readonly class MenuScreens
                 array_push($screens, ...$this->withChildren($item));
             }
         }
+
+        array_push($screens, ...array_column($listed, 1));
 
         // The sidebar links to Recently deleted from its footer, outside the groups.
         if (in_array(RecentlyDeletedPage::class, $panel->getPages(), true) && RecentlyDeletedPage::canAccess()) {
@@ -52,6 +54,30 @@ final readonly class MenuScreens
             $screens,
             static fn (NavigationItem $item): bool => $item->isVisible() && filled($item->getUrl()),
         ));
+    }
+
+    /**
+     * The screens the person reaches from the Settings screen, each with its heading. None when the
+     * panel has a menu of its owner's own making, or when Capell is a guest in a host's panel.
+     *
+     * @return list<array{SettingsSectionEnum, NavigationItem}>
+     */
+    public function onSettingsScreen(Panel $panel): array
+    {
+        if (! $panel->hasNavigation() || $panel->hasNavigationBuilder()) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $this->arrange($panel)[1],
+            static fn (array $listed): bool => $listed[1]->isVisible() && filled($listed[1]->getUrl()),
+        ));
+    }
+
+    /** @return array{list<NavigationGroup>, list<array{SettingsSectionEnum, NavigationItem}>} */
+    private function arrange(Panel $panel): array
+    {
+        return $this->organiser->arrange([NavigationGroup::make()->items($this->items($panel))]);
     }
 
     /** @return list<NavigationItem> */
@@ -90,13 +116,20 @@ final readonly class MenuScreens
     }
 
     /**
-     * The checks Filament makes in registerNavigationItems() before it lists a screen.
+     * The checks Filament makes in registerNavigationItems() before it lists a screen. A screen that is only out of the
+     * menu because it is empty is still found, so somebody looking for it can open it.
      *
      * @param  class-string<Page>|class-string<resource>  $screen
      */
     private function isInMenu(string $screen): bool
     {
-        if (filled($screen::getCluster()) || $this->extensionPages->hides($screen) || ! $screen::shouldRegisterNavigation()) {
+        if (filled($screen::getCluster()) || $this->extensionPages->hides($screen)) {
+            return false;
+        }
+
+        $listed = is_a($screen, FoundWhileOutOfMenu::class, true) ? $screen::belongsInMenu() : $screen::shouldRegisterNavigation();
+
+        if (! $listed) {
             return false;
         }
 

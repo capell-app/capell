@@ -10,4 +10,5 @@ return [
     'page_changes_need_review_body' => 'Besucher sehen diese Seite, und Änderungen daran müssen geprüft werden. Mit „Entwurf speichern“ behalten Sie sie in einer Kopie zur Prüfung, mit „Zur Prüfung einreichen“ senden Sie sie an eine Prüferin oder einen Prüfer. Die Seite bleibt unverändert, bis die Änderungen veröffentlicht werden.',
     'staged_page_locked' => 'Diese Änderungen können nicht mehr bearbeitet werden',
     'staged_page_locked_body' => 'Sie sind in Prüfung, freigegeben oder veröffentlicht, damit live geht, was geprüft wurde. Werden sie an Sie zurückgegeben, können Sie sie wieder bearbeiten.',
+    'photos_restored_too' => '{1} 1 Foto kam ebenfalls aus dem Papierkorb zurück.|[2,*] :count Fotos kamen ebenfalls aus dem Papierkorb zurück.',
 ];

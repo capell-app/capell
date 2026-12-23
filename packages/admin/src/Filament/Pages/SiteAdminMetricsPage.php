@@ -8,12 +8,13 @@ use BackedEnum;
 use Capell\Admin\Actions\Metrics\ReadSiteAdminMetricSeriesAction;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Filament\Concerns\HasCapellPageShield;
+use Capell\Admin\Support\Navigation\FoundWhileOutOfMenu;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Override;
 
-final class SiteAdminMetricsPage extends Page
+final class SiteAdminMetricsPage extends Page implements FoundWhileOutOfMenu
 {
     use HasCapellPageShield;
 
@@ -41,6 +42,20 @@ final class SiteAdminMetricsPage extends Page
     public static function getNavigationGroup(): NavigationGroupEnum
     {
         return NavigationGroupEnum::Reports;
+    }
+
+    #[Override]
+    public static function belongsInMenu(): bool
+    {
+        return parent::shouldRegisterNavigation();
+    }
+
+    /** Out of the menu while nothing registers a metric; the page still opens by its address. */
+    #[Override]
+    public static function shouldRegisterNavigation(): bool
+    {
+        return self::belongsInMenu()
+            && ReadSiteAdminMetricSeriesAction::make()->hasRegisteredDefinitions();
     }
 
     #[Override]

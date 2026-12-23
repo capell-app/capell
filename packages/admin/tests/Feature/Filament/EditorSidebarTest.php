@@ -5,8 +5,10 @@ declare(strict_types=1);
 use Capell\Admin\Actions\AssignPermissionsToRole;
 use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\GrantCapellDefaultRolePermissionsAction;
+use Capell\Admin\Actions\Navigation\BuildSettingsScreensAction;
 use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
+use Capell\Admin\Data\Navigation\SettingsHubGroupData;
 use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
@@ -57,6 +59,14 @@ function editorSidebar(): array
     return $sidebar;
 }
 
+/** @return array<string, list<string>> heading on the Settings screen => the screens under it */
+function settingsScreensOf(): array
+{
+    return collect(BuildSettingsScreensAction::run())
+        ->mapWithKeys(fn (SettingsHubGroupData $group): array => [$group->group->getLabel() => array_column($group->entries, 'label')])
+        ->all();
+}
+
 it('shows an editor only the writing and publishing screens', function (): void {
     test()->actingAsRole('editor');
 
@@ -77,9 +87,13 @@ it('shows an administrator Pages and Media first, then the tools for running the
 
     $sidebar = editorSidebar();
 
-    expect(array_slice($sidebar['Website'], 0, 3))->toBe(['Pages', 'Media', 'Translations'])
-        ->and($sidebar['Website'])->toContain(__('capell-admin::dashboard.tools_heading'))
-        ->and($sidebar['Settings'])->toContain('Settings', 'Site health', 'Users');
+    expect($sidebar['Website'])->toBe(['Pages', 'Media'])
+        ->and($sidebar['Settings'])->toContain('Settings', 'Site health', 'Users')
+        ->and(settingsScreensOf())->toMatchArray([
+            'Web addresses' => ['Redirects'],
+            'Languages' => ['Translations', 'Languages'],
+            'Running the site' => ['Charts and figures'],
+        ]);
 
     get(DashboardToolsPage::getUrl())->assertOk();
 });
@@ -87,5 +101,6 @@ it('shows an administrator Pages and Media first, then the tools for running the
 it('keeps site-wide figures for the administrator role', function (): void {
     test()->actingAsRole('administrator');
 
-    expect(editorSidebar()['Website'])->toBe(['Pages', 'Media', 'Redirects', __('capell-admin::dashboard.tools_heading')]);
+    expect(editorSidebar()['Website'])->toBe(['Pages', 'Media'])
+        ->and(settingsScreensOf())->toBe(['Web addresses' => ['Redirects'], 'Running the site' => ['Charts and figures']]);
 });

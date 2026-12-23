@@ -9,6 +9,7 @@ use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
+use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Pages\UpgradePage;
@@ -28,6 +29,7 @@ use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\FilamentPanels;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\NavigationLimits;
+use Capell\Admin\Tests\Support\StoredWebhookEvent;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -111,6 +113,10 @@ it('keeps the core sidebar within the agreed limits', function (): void {
 
     expect($groups->count())->toBeLessThanOrEqual(NavigationLimits::maxGroups());
 
+    expect(sidebarItemKeysByGroup($groups)['Website'])->toHaveCount(2)
+        ->and(NavigationLimits::maxWebsiteItems())->toBe(6)
+        ->and(count(sidebarItemKeysByGroup($groups)['Settings']))->toBeLessThanOrEqual(5);
+
     foreach ($groups as $group) {
         $count = collect($group->getItems())->count();
         expect($count)->toBeLessThanOrEqual(NavigationLimits::maxItemsPerGroup(), PlainLabel::from($group->getLabel()) . ' is over the item limit');
@@ -152,17 +158,18 @@ function sidebarItemKeysByGroup(Collection $groups): array
 
 it('shows a super admin Settings for running the site, with the developer tools in their own group after it', function (): void {
     // Catches: a fresh install, which has no developer role, hiding the tools from the super admin.
+    StoredWebhookEvent::create();
     test()->actingAsAdmin();
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
     expect($groups)->not->toHaveKey('Tools')->not->toHaveKey('System')
         ->and(array_key_last($groups))->toBe('Developer')
-        ->and($groups['Settings'])->toContain(SettingsPage::class, SiteResource::class, LanguageResource::class, SiteHealthPage::class, ExtensionsPage::class)
-        ->not->toContain(InboundWebhookEventResource::class)
+        ->and($groups['Settings'])->toBe([SettingsPage::class, SiteResource::class, UserResource::class, ExtensionsPage::class, SiteHealthPage::class])
         ->and($groups['Developer'])->toContain(InboundWebhookEventResource::class);
 });
 
 it('shows a developer the developer tools in their own group, not under Settings', function (): void {
+    StoredWebhookEvent::create();
     $this->actingAsDeveloper();
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
@@ -180,7 +187,7 @@ it('lets a site owner without developer permissions run the site from Settings a
     $groups = sidebarItemKeysByGroup(bootAdminNavigation());
 
     expect($groups)->toHaveKey('Settings')->not->toHaveKey('Developer')
-        ->and($groups['Settings'])->toContain(SiteResource::class, LanguageResource::class, SiteHealthPage::class);
+        ->and($groups['Settings'])->toBe([SettingsListPage::class, SiteResource::class, SiteHealthPage::class]);
 });
 
 it('shows cluster and resource sub-navigation as tabs above the content so tables keep the full width', function (): void {
