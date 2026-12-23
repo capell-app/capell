@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Capell\Core\Concerns;
 
+use Capell\Core\Actions\Media\RestoreMediaWithOwnerAction;
 use Capell\Core\Contracts\Media\MediaContract;
 use Capell\Core\Enums\MediaConversionEnum;
 use Capell\Core\Support\Media\MediaCropPresetRepository;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Http\UploadedFile;
 use Spatie\Image\Enums\Fit;
@@ -31,6 +33,14 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 trait HasCapellMedia
 {
     use SpatieInteractsWithMedia;
+
+    /** A record that comes back from the bin brings back the files that were moved to the trash meanwhile. */
+    public static function bootHasCapellMedia(): void
+    {
+        static::registerModelEvent('restoring', static function (Model $owner): void {
+            RestoreMediaWithOwnerAction::run($owner->newQueryWithoutScopes()->whereKey($owner->getKey()));
+        });
+    }
 
     public function addMediaFromUploadedFile(UploadedFile $file, string $collection = 'default'): MediaContract
     {

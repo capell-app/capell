@@ -12,10 +12,13 @@ use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
+use Capell\Admin\Filament\Pages\SecurityPage;
+use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteAdminMetricsPage;
 use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Filament\Pages\TranslationBoardPage;
+use Capell\Admin\Filament\Pages\UpgradePage;
 use Capell\Admin\Filament\Resources\Activities\ActivityResource;
 use Capell\Admin\Filament\Resources\BlockTemplates\BlockTemplateResource;
 use Capell\Admin\Filament\Resources\Blueprints\BlueprintResource;
@@ -31,6 +34,7 @@ use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Filament\PlainLabel;
 use Capell\Admin\Support\Navigation\MenuScreens;
+use Capell\Admin\Support\Navigation\SettingsScreens;
 use Capell\Admin\Support\PaletteAccess;
 use Filament\Facades\Filament;
 use Filament\Navigation\NavigationItem;
@@ -65,10 +69,13 @@ final class BuildScreenSearchEntriesAction
         RoleResource::class => ['capell-admin::search_screens.roles.about', 'capell-admin::search_screens.roles.words'],
         ActivityResource::class => ['capell-admin::search_screens.activity.about', 'capell-admin::search_screens.activity.words'],
         SettingsPage::class => ['capell-admin::search_screens.settings.about', 'capell-admin::search_screens.settings.words'],
+        SettingsListPage::class => ['capell-admin::settings_screens.list_subheading', 'capell-admin::search_screens.settings.words'],
         SiteResource::class => ['capell-admin::search_screens.sites.about', 'capell-admin::search_screens.sites.words'],
         LanguageResource::class => ['capell-admin::search_screens.languages.about', 'capell-admin::search_screens.languages.words'],
         SiteHealthPage::class => ['capell-admin::search_screens.site_health.about', 'capell-admin::search_screens.site_health.words'],
         ReportsPage::class => ['capell-admin::search_screens.reports.about', 'capell-admin::search_screens.reports.words'],
+        SecurityPage::class => ['capell-admin::search_screens.security.about', 'capell-admin::search_screens.security.words'],
+        UpgradePage::class => ['capell-admin::search_screens.upgrade.about', 'capell-admin::search_screens.upgrade.words'],
         ExtensionsPage::class => ['capell-admin::search_screens.extensions.about', 'capell-admin::search_screens.extensions.words'],
         InboundWebhookEventResource::class => ['capell-admin::search_screens.webhook_events.about', 'capell-admin::search_screens.webhook_events.words'],
         RecentlyDeletedPage::class => ['capell-admin::search_screens.recently_deleted.about', 'capell-admin::search_screens.recently_deleted.words'],
@@ -90,15 +97,24 @@ final class BuildScreenSearchEntriesAction
         );
     }
 
+    /** One line saying what a screen is for: the package's own, or Core's for a Core screen. */
+    public function about(string $screen): ?string
+    {
+        $about = $this->text($screen)[0] ?? null;
+
+        return SettingsScreens::describedBy($screen)['about'] ?? ($about === null ? null : (string) __($about));
+    }
+
     private function entry(NavigationItem $item): AdminSearchEntryData
     {
-        [$about, $words] = $this->text($item->getKey()) ?? [null, null];
+        $words = $this->text($item->getKey())[1] ?? null;
+        $words = $words === null ? SettingsScreens::describedBy($item->getKey())['words'] ?? null : (string) __($words);
 
         return new AdminSearchEntryData(
             label: PlainLabel::from($item->getLabel()),
             url: (string) $item->getUrl(),
-            keywords: $words === null ? [] : [(string) __($words)],
-            about: $about === null ? null : (string) __($about),
+            keywords: $words === null ? [] : [$words],
+            about: $this->about($item->getKey()),
         );
     }
 

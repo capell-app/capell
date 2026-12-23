@@ -65,6 +65,7 @@ class TitleWithSlugInput
         ?Closure $slugSlugifier = null,
         string|Closure $slugRuleRegex = '/^[a-z0-9\-\_]*$/',
         string|Closure|null $slugLabelPostfix = null,
+        bool|Closure $urlVisitLinkVisible = true,
     ): FusedGroup {
         $fieldTitle ??= 'title';
         $fieldSlug ??= 'slug';
@@ -143,6 +144,7 @@ class TitleWithSlugInput
             // Custom SlugInput methods
             ->slugInputAutoUpdateDisabledStatePath('slug_auto_update_disabled')
             ->slugInputVisitLinkRoute($urlVisitLinkRoute)
+            ->slugInputVisitLinkVisible($urlVisitLinkVisible)
             ->slugInputVisitLinkLabel($urlVisitLinkLabel)
             ->slugInputContext(fn (string $context): string => in_array($context, ['edit', 'editOption'], true) ? 'edit' : 'create')
             ->slugInputRecordSlug(fn (?Model $record): ?string => $record?->getAttribute($fieldSlug))

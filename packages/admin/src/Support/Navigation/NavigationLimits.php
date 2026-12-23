@@ -15,6 +15,12 @@ final class NavigationLimits
         return (int) config('capell-admin.navigation.max_groups', 9);
     }
 
+    /** The Website group's own, lower limit; what does not fit is listed on the Settings screen. */
+    public static function maxWebsiteItems(): int
+    {
+        return max(1, (int) config('capell-admin.navigation.max_website_items', 6));
+    }
+
     public static function maxItemsPerGroup(): int
     {
         return max(2, (int) config('capell-admin.navigation.max_items_per_group', 12));

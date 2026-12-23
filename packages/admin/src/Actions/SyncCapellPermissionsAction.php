@@ -9,6 +9,7 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Facades\CapellAdmin;
+use Capell\Admin\Filament\Pages\SettingsListPage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
 use Capell\Core\Actions\Permissions\ResolveDeclaredPermissionsAction;
 use Capell\Core\Data\PackageData;
@@ -52,7 +53,7 @@ class SyncCapellPermissionsAction
                 CapellAdmin::getAdminSurfaceRegistry()->resources(),
                 Filament::getResources(),
             ),
-            pages: array_merge(PageEnum::cases(), CapellAdmin::getAdminSurfaceRegistry()->pages()),
+            pages: $this->pagesWithPermission(array_merge(PageEnum::cases(), CapellAdmin::getAdminSurfaceRegistry()->pages())),
             widgets: array_merge(FilamentWidgetEnum::cases(), array_map(
                 static fn (string|WidgetConfiguration $widget): string => $widget instanceof WidgetConfiguration ? $widget->widget : $widget,
                 array_values(Filament::getWidgets()),
@@ -67,7 +68,7 @@ class SyncCapellPermissionsAction
         );
 
         AssignPermissionsToRole::run(
-            pages: Filament::getPages(),
+            pages: $this->pagesWithPermission(Filament::getPages()),
         );
 
         EnsureCapellPermissionsAction::run();
@@ -95,5 +96,16 @@ class SyncCapellPermissionsAction
         resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
         return $gained;
+    }
+
+    /**
+     * The Settings list only links to screens the person may already open, so there is no permission to give for it.
+     *
+     * @param  array<array-key, PageEnum|class-string>  $pages
+     * @return list<PageEnum|class-string>
+     */
+    private function pagesWithPermission(array $pages): array
+    {
+        return array_values(array_filter($pages, static fn (PageEnum|string $page): bool => $page !== SettingsListPage::class));
     }
 }

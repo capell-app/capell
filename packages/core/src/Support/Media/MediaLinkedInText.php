@@ -1,0 +1,134 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Core\Support\Media;
+
+use Capell\Core\Models\Media;
+use Spatie\MediaLibrary\Support\PathGenerator\PathGeneratorFactory;
+use Throwable;
+
+/**
+ * Finds the files whose own public address somebody pasted into stored text: a page's words, a menu, a setting.
+ *
+ * The text is read once however many files are asked about, bin included, so the cost follows the amount of text.
+ *
+ * @internal
+ */
+final class MediaLinkedInText
+{
+    /** A slash, or a slash an address holds in encoded form, however many times it was encoded. */
+    private const string SLASH = '~\\\\+/|%(?:25)*2F~i';
+
+    private const string UNICODE_ESCAPES = '~\\\\+(u[0-9a-f]{4})~i';
+
+    /** An address ends at a space, a quote or a tag. Brackets may be part of the file's name. */
+    private const string ADDRESS = '~[^\x00-\x20"\'<>()\\\\]*/[^\x00-\x20"\'<>\\\\?#/]+~';
+
+    /**
+     * When a table cannot be read, any of the files may be linked from it, so all of them are returned.
+     *
+     * @param  iterable<Media>  $media
+     * @param  string|null  $unreadable  set to the table that could not be read
+     * @return list<int> the keys of the files that stored text links to
+     */
+    public static function keysAmong(iterable $media, ?string &$unreadable = null): array
+    {
+        /** @var array<string, array<int, string>> $names file names without extension, by folder then media key */
+        $names = [];
+        $keys = [];
+
+        foreach ($media as $file) {
+            $paths = PathGeneratorFactory::create($file);
+            $keys[] = (int) $file->getKey();
+
+            foreach ([$paths->getPath($file), $paths->getPathForConversions($file), $paths->getPathForResponsiveImages($file)] as $folder) {
+                $names[trim($folder, '/')][(int) $file->getKey()] = self::withoutExtension($file->file_name);
+            }
+        }
+
+        if ($names === []) {
+            return [];
+        }
+
+        $found = [];
+        $table = null;
+
+        try {
+            foreach (StoredText::each($table) as $text) {
+                $found += self::keysIn($text, $names);
+            }
+        } catch (Throwable $throwable) {
+            report($throwable);
+            $unreadable = $table;
+
+            return $keys;
+        }
+
+        return array_keys($found);
+    }
+
+    /**
+     * @param  array<string, array<int, string>>  $names
+     * @return array<int, true>
+     */
+    private static function keysIn(string $text, array $names): array
+    {
+        $found = [];
+
+        if (preg_match_all(self::ADDRESS, self::plain($text), $addresses) < 1) {
+            return $found;
+        }
+
+        foreach (array_unique($addresses[0]) as $address) {
+            // An address inside another address is encoded twice.
+            foreach (array_unique([$address, rawurldecode($address), rawurldecode(rawurldecode($address))]) as $form) {
+                $segments = explode('/', $form);
+                $linkedName = self::withoutExtension(array_pop($segments));
+
+                if ($linkedName === '') {
+                    continue;
+                }
+
+                $folder = '';
+
+                foreach (['', ...array_reverse($segments)] as $segment) {
+                    $folder = trim($segment . '/' . $folder, '/');
+
+                    foreach ($names[$folder] ?? [] as $key => $name) {
+                        // A smaller copy adds to the file's name, and a space in a name ends the address early.
+                        if (str_starts_with($linkedName, $name) || str_starts_with($name, $linkedName)) {
+                            $found[$key] = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /** The text as a reader sees it: JSON writes / as \/ and é as \u00e9, and HTML writes & as &amp;. */
+    private static function plain(string $text): string
+    {
+        $text = (string) preg_replace(self::SLASH, '/', $text);
+
+        if (str_contains($text, '\\u') || str_contains($text, '\\U')) {
+            $text = (string) preg_replace_callback(
+                '~(?:\\\\+u[0-9a-f]{4})+~i',
+                static fn (array $escapes): string => (string) (json_decode('"' . preg_replace(self::UNICODE_ESCAPES, '\\\\$1', $escapes[0]) . '"') ?? $escapes[0]),
+                $text,
+            );
+        }
+
+        return str_contains($text, '&') ? html_entity_decode($text, ENT_QUOTES | ENT_HTML5) : $text;
+    }
+
+    /** Not pathinfo(), which drops accented letters at the start of a name on some servers. */
+    private static function withoutExtension(string $fileName): string
+    {
+        $dot = strrpos($fileName, '.');
+
+        return $dot === false || $dot === 0 ? $fileName : substr($fileName, 0, $dot);
+    }
+}

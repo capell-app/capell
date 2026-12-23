@@ -83,7 +83,7 @@ picks it from **Add widget**; their choice is saved for them alone, and **Reset 
 default** clears it. The Filament account and information cards are not shown on
 the dashboard; signing out stays in the account menu.
 
-Dashboard tools needs the `View:DashboardToolsPage` permission, which the admin
+Charts and figures needs the `View:DashboardToolsPage` permission, which the admin
 role has by default and editors do not. The analytics dashboard shows the visit
 panels with their own site, language and period filters.
 
@@ -145,7 +145,7 @@ Each bucket maps to an admin surface:
 | Dashboard enum                   | Surface                                               |
 | -------------------------------- | ----------------------------------------------------- |
 | `DashboardEnum::Main`            | Installed admin dashboard at `/admin`.                |
-| `DashboardEnum::MarketingStudio` | Marketing widgets available in Dashboard tools.       |
+| `DashboardEnum::MarketingStudio` | Marketing widgets available in Charts and figures.    |
 | `DashboardEnum::Extensions`      | Extensions dashboard at `/admin/extensions`.          |
 | `DashboardEnum::SystemHealth`    | Reserved for system-health dashboard integrations.    |
 | `DashboardEnum::NotInstalled`    | Setup/empty state before Admin has an installed site. |

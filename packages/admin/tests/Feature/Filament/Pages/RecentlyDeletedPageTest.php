@@ -52,8 +52,9 @@ it('is reachable at its own admin address', function (): void {
 
 it('lists and restores recently deleted pages and media', function (): void {
     $page = Page::factory()->createOne(['name' => 'Archived page']);
+    // The photo of another page: this page's own photo would come back with it.
     $media = CapellMedia::factory()
-        ->model($page)
+        ->model(Page::factory()->createOne())
         ->createOne(['name' => 'Archived media', 'file_name' => 'archived-media.jpg']);
 
     $page->delete();

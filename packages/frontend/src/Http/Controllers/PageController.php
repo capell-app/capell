@@ -14,6 +14,7 @@ use Capell\Frontend\Actions\RenderFrontendUnavailableResponseAction;
 use Capell\Frontend\Actions\ResolveSystemPageAction;
 use Capell\Frontend\Contracts\FrontendContextReader;
 use Capell\Frontend\Data\FrontendRenderContextData;
+use Capell\Frontend\Support\Kernel\Steps\PageResolveStep;
 use Illuminate\Contracts\Support\Responsable;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Foundation\Bus\DispatchesJobs;
@@ -44,7 +45,7 @@ class PageController extends BaseController
                     language: $context->language(),
                     layout: $context->layout(),
                     theme: $context->theme(),
-                    status: $context->isError() ? SymfonyResponse::HTTP_NOT_FOUND : null,
+                    status: $context->isError() ? $this->errorStatus() : null,
                     isError: $context->isError(),
                 ),
             );
@@ -65,7 +66,7 @@ class PageController extends BaseController
                         language: $language,
                         layout: $context->layout(),
                         theme: $context->theme(),
-                        status: SymfonyResponse::HTTP_NOT_FOUND,
+                        status: $this->errorStatus(),
                         isError: true,
                     ),
                 );
@@ -81,6 +82,11 @@ class PageController extends BaseController
         }
 
         return response()->noContent(404);
+    }
+
+    private function errorStatus(): int
+    {
+        return PageResolveStep::answersGone(request()) ? SymfonyResponse::HTTP_GONE : SymfonyResponse::HTTP_NOT_FOUND;
     }
 
     /**

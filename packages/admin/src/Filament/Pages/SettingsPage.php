@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Pages;
 use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Navigation\BuildSettingsHubAction;
+use Capell\Admin\Actions\Navigation\BuildSettingsScreensAction;
 use Capell\Admin\Actions\NormalizeDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\Reports\BuildReportVisibilityFormStateAction;
@@ -123,6 +124,9 @@ class SettingsPage extends AbstractAdminSettingsPage
                 View::make('capell-admin::filament.pages.partials.settings-search')
                     ->viewData(fn (): array => ['results' => $this->settingsSearchResults()])
                     ->columnSpanFull(),
+                View::make('capell-admin::filament.pages.partials.settings-screens')
+                    ->viewData(fn (): array => ['groups' => BuildSettingsScreensAction::run()])
+                    ->columnSpanFull(),
                 View::make('capell-admin::filament.pages.partials.settings-hub')
                     ->viewData(fn (): array => ['groups' => BuildSettingsHubAction::run()])
                     ->columnSpanFull(),
@@ -155,7 +159,7 @@ class SettingsPage extends AbstractAdminSettingsPage
             $this->form,
             $this->settingsSearch,
             fn (string $tab): string => static::getUrl(['tab' => $tab]),
-            BuildSettingsHubAction::run(),
+            [...BuildSettingsScreensAction::run(), ...BuildSettingsHubAction::run()],
         );
     }
 
