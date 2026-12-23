@@ -13,6 +13,7 @@ use Capell\Admin\Filament\Concerns\HasCapellPageShield;
 use Capell\Admin\Filament\Concerns\Validate\PageValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Support\AdminSurfaceLookup;
+use Capell\Admin\Support\Media\RestoredPhotosMessage;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
@@ -114,7 +115,7 @@ class RecentlyDeletedPage extends FilamentPage implements ValidatesDelete
             $notification->success();
         }
 
-        $notification->send();
+        RestoredPhotosMessage::addTo($notification)->send();
     }
 
     public function forceDeleteRecord(string $resource, int $id): void

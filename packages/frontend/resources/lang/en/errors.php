@@ -36,6 +36,11 @@ return [
     'not_found_headline' => 'We can’t find that page',
     'not_found_description' => 'The page you’re looking for may have moved or no longer exists.',
 
+    'gone_title' => 'Page removed',
+    'gone_message' => 'Page removed',
+    'gone_headline' => 'This page has been removed',
+    'gone_description' => 'The page that was here has been taken down.',
+
     'page_expired_title' => 'Page expired',
     'page_expired_message' => 'Page expired',
     'page_expired_headline' => 'Your session expired',

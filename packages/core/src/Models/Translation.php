@@ -201,7 +201,9 @@ class Translation extends Model implements HasMedia, HasMediaContract, Userstamp
             ['translatable_type', 'translatable_id', 'language_id'],
             ['pageable_type', 'pageable_id', 'language_id'],
         )
-            ->whereIn('pageable_type', CapellCore::getPageVariationNames());
+            ->whereIn('pageable_type', CapellCore::getPageVariationNames())
+            // Aliases and redirects share the page and language, and are not its own address.
+            ->whereNull('type');
     }
 
     public function registerMediaCollections(): void

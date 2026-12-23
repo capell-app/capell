@@ -28,6 +28,14 @@ final class MediaDisplay
         };
     }
 
+    /** The name people gave the file. Its stored file name is a random code, so that shows only when there is no name. */
+    public static function name(Media $media): string
+    {
+        $name = mb_trim((string) $media->name);
+
+        return $name !== '' ? $name : self::fileName($media);
+    }
+
     /** YouTube items store a bookkeeping file name; show the video id instead. */
     public static function fileName(Media $media): string
     {

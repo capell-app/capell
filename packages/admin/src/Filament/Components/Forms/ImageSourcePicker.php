@@ -13,6 +13,7 @@ use Capell\Core\Support\Media\ImageUrlPolicy;
 use Capell\Core\Support\Media\StorableUploadRule;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Forms\Components\BaseFileUpload;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -39,6 +40,8 @@ class ImageSourcePicker extends Group
     protected string $defaultSource = 'auto';
 
     protected bool $isCompact = false;
+
+    protected bool $mediaFieldOnlyUploads = false;
 
     #[Override]
     public static function make(array|Closure|string $schema = []): static
@@ -154,6 +157,9 @@ class ImageSourcePicker extends Group
                 // Without this the label is built from the field name and reads "Image id".
                 ->label(Str::headline($this->mediaName));
         }
+
+        // Core's own media field only uploads. A package can bind one that also lets people pick from Media.
+        $this->mediaFieldOnlyUploads = $mediaField instanceof BaseFileUpload;
 
         $fields = [
             $this->sourceSelector($typePath, $defaultSource),
@@ -328,9 +334,13 @@ class ImageSourcePicker extends Group
 
         return collect($this->allowedSources)
             ->sortBy(static fn (ImageSourceType $source): int => in_array($source, $order, true) ? (int) array_search($source, $order, true) : count($order))
-            ->mapWithKeys(static fn (ImageSourceType $source): array => [$source->value => match ($source) {
-                ImageSourceType::Media => (string) __('capell-admin::form.image_source_option_media'),
-                ImageSourceType::Upload => (string) __('capell-admin::form.image_source_option_upload'),
+            ->mapWithKeys(fn (ImageSourceType $source): array => [$source->value => match ($source) {
+                ImageSourceType::Media => $this->mediaFieldOnlyUploads
+                    ? (string) __('capell-admin::media_usage.upload_photo')
+                    : (string) __('capell-admin::form.image_source_option_media'),
+                ImageSourceType::Upload => $this->mediaFieldOnlyUploads && in_array(ImageSourceType::Media, $this->allowedSources, true)
+                    ? (string) __('capell-admin::media_usage.upload_file_only')
+                    : (string) __('capell-admin::form.image_source_option_upload'),
                 ImageSourceType::Url => (string) __('capell-admin::form.image_source_option_url'),
                 default => resolve(EnumPresentationRegistry::class)->label($source),
             }])

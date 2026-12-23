@@ -10,6 +10,14 @@ Two people who created pages at the same moment could give both pages the same p
 
 Pages that an earlier release deleted by mistake are not brought back by the repair. Open **Pages**, use the **Deleted records** filter and restore the ones you miss.
 
+## A shorter admin menu
+
+Website and Settings in the admin menu show fewer links. Translations, Redirects, Languages, the activity log and other screens people do not need every day are now on the Settings screen, under plain headings. People who may not open Settings see a Settings link to a list of only their own screens.
+
+No address, permission or role changes, and the admin search finds every screen by its old and new name. Dashboard tools is now called **Charts and figures**. Your own screens and menu links keep their place. A package of your own can say where its screen is listed: see [the Settings screen lists the rest](../packages/admin-extensions.md#the-settings-screen-lists-the-rest).
+
+If your site compiles its own admin theme, run `npm run build` after the update.
+
 ## Block Library moves into Layout Builder
 
 Layout Builder 1.0.65 and later include Block Library. A site whose `composer.json` still requires `capell-app/block-library` can stay on Layout Builder 1.0.64.1 and Theme Foundation 1.0.63, even after `composer update`. This happens once the requirements are in alphabetical order, which `composer require` does when `sort-packages` is on. To move on, run this command, leaving out any package your `composer.json` does not already require, because Composer would install it. If your site pins Capell packages to exact versions, raise those pins first.

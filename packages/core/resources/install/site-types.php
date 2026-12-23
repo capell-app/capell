@@ -118,7 +118,7 @@ return [
     'extension_bundles' => [
         'developer-tools' => [
             'label' => 'Developer tools',
-            'description' => 'A content API, health checks and error alerts for the people building and running the site.',
+            'description' => 'Health checks, error alerts and a content API for your developer.',
             'packages' => [],
             'recommended' => [
                 'capell-app/api' => 'Read-only JSON access to published pages for a separate front end.',
@@ -129,7 +129,7 @@ return [
         ],
         'shop' => [
             'label' => 'Shop',
-            'description' => 'Packages for selling online, offered one at a time.',
+            'description' => 'Products, shop pages and checkout through Stripe.',
             'packages' => [],
             'optional' => [
                 'capell-app/shop' => 'The base the other shop packages build on.',
