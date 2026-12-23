@@ -12,30 +12,13 @@ use Capell\Core\Support\Install\InstalledPackageManifestDiscovery;
 use Capell\Core\Support\Media\MediaLinkedInText;
 use Capell\Core\Support\Media\StoredText;
 use Capell\Core\Support\TableName;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
+use Capell\Core\Tests\Support\StandInPackageContent;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
-
-/** The content of a package Core knows nothing about, on a connection of its own. */
-final class StandInPackageContent extends Model
-{
-    use HasFactory;
-
-    public $timestamps = false;
-
-    protected $connection = 'stand_in';
-
-    protected $table = 'noticeboards';
-
-    protected $guarded = [];
-
-    protected $casts = ['tiles' => 'array'];
-}
 
 beforeEach(function (): void {
     $this->morphMap = Relation::morphMap();
@@ -78,7 +61,7 @@ it('finds a link in the settings of a theme and in a saved block', function (): 
     expect(MediaLinkedInText::keysAmong([$inTheme, $inBlock, $spare]))->toEqualCanonicalizing([$inTheme->id, $inBlock->id]);
 });
 
-it('reads a table that only the manifest of a package names, unless the package only records visits', function (): void {
+it('reads a table that only the manifest of a package names', function (): void {
     $file = ($this->file)();
     DB::table('cache')->insert(['key' => 'stand-in', 'value' => $file->getUrl(), 'expiration' => now()->addDay()->getTimestamp()]);
     expect(MediaLinkedInText::keysAmong([$file]))->toBe([]);
@@ -86,10 +69,9 @@ it('reads a table that only the manifest of a package names, unless the package 
     $manifests = resolve(InstalledPackageManifestDiscovery::class)->discover();
     $manifest = clone $manifests['capell-app/admin'];
     $manifest->database = ['requiredTables' => ['cache', 'a_table_not_created_yet']];
-    $this->mock(InstalledPackageManifestDiscovery::class)->shouldReceive('discover')->andReturn(['vendor/noticeboard' => $manifest], ['capell-app/insights' => $manifest]);
+    $this->mock(InstalledPackageManifestDiscovery::class)->shouldReceive('discover')->andReturn(['vendor/noticeboard' => $manifest]);
 
-    expect(MediaLinkedInText::keysAmong([$file]))->toBe([$file->id])
-        ->and(MediaLinkedInText::keysAmong([$file]))->toBe([]);
+    expect(MediaLinkedInText::keysAmong([$file]))->toBe([$file->id]);
 });
 
 it('reads every row, a few hundred at a time and without a transaction', function (): void {

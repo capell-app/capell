@@ -41,9 +41,6 @@ final class StoredText
         'content_graph_edges', 'redirect_health_snapshots', 'redirect_hit_days',
     ];
 
-    /** Packages that only record visits, sign-ins and which page addresses are cached. Their tables grow with every visitor. */
-    private const array PACKAGES_WITHOUT_LINKS = ['capell-app/insights', 'capell-app/login-audit', 'capell-app/html-cache'];
-
     /** Passwords, tokens, keys, signatures and fingerprints. */
     private const string COLUMNS_WITHOUT_LINKS = '/(?:^|_)(?:password|token|secret|credentials|encrypted|private_key|public_key|api_key|signature|hash|digest|uuid)$/';
 
@@ -119,14 +116,8 @@ final class StoredText
         // A package that is switched off keeps its content, so its tables are read too.
         $named = CapellCore::getProtectedTables();
 
-        foreach (resolve(InstalledPackageManifestDiscovery::class)->discover() as $package => $manifest) {
-            $tables = array_map(TableName::physical(...), array_filter((array) ($manifest->database['requiredTables'] ?? []), is_string(...)));
-
-            if (in_array($package, self::PACKAGES_WITHOUT_LINKS, true)) {
-                $skipped = [...$skipped, ...$tables];
-            } else {
-                $named = [...$named, ...$tables];
-            }
+        foreach (resolve(InstalledPackageManifestDiscovery::class)->discover() as $manifest) {
+            $named = [...$named, ...array_map(TableName::physical(...), array_filter((array) ($manifest->database['requiredTables'] ?? []), is_string(...)))];
         }
 
         $found = [];
