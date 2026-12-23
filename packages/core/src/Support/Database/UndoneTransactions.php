@@ -11,6 +11,8 @@ use Illuminate\Database\Events\ConnectionEstablished;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionCommitting;
+use PDO;
+use PDOException;
 use PDOStatement;
 use WeakMap;
 
@@ -25,9 +27,6 @@ use WeakMap;
  */
 final class UndoneTransactions
 {
-    /** PostgreSQL and SQL Server refuse every later statement themselves. */
-    private const array DRIVERS = ['mysql', 'mariadb', 'sqlite'];
-
     /** @var WeakMap<Connection, string|null> The last statement a connection started, until it has succeeded. */
     private WeakMap $unanswered;
 
@@ -63,7 +62,7 @@ final class UndoneTransactions
     private function follow(Connection $connection): void
     {
         // The event comes again when a connection is renewed, and a callback cannot be taken away.
-        if (isset($this->undone[$connection]) || ! in_array($connection->getDriverName(), self::DRIVERS, true)) {
+        if (isset($this->undone[$connection])) {
             return;
         }
 
@@ -106,13 +105,24 @@ final class UndoneTransactions
                 return;
             }
 
-            // The driver learns that the transaction has gone from the answer to the next statement.
-            $answer = $connection->getPdo()->query('select 1');
-            $answer instanceof PDOStatement && $answer->fetchAll();
-            $this->undone[$connection] = ! $connection->getPdo()->inTransaction();
+            $this->undone[$connection] = $this->isGone($connection->getPdo());
             $this->unanswered[$connection] = null;
         }
 
         throw_if($this->undone[$connection], DeadlockException::class, 'Deadlock found when trying to get lock: the database undid this save earlier, and the error was caught on the way.');
+    }
+
+    private function isGone(PDO $database): bool
+    {
+        try {
+            // The driver learns that the transaction has gone from the answer to the next statement.
+            $answer = $database->query('select 1');
+            $answer instanceof PDOStatement && $answer->fetchAll();
+        } catch (PDOException) {
+            // PostgreSQL refuses every later statement of a stopped transaction itself, and says so better.
+            return false;
+        }
+
+        return ! $database->inTransaction();
     }
 }

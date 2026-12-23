@@ -36,6 +36,10 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            // Livewire's own request handler, which happens to be called update. No model is involved.
+            'packages/admin/src/Support/Livewire/ContainedHandleComponents.php' => [
+                'update|parent::update($snapshot, $updates, $calls)',
+            ],
             // Language matching uses only Page morph owners selected by the caller's
             // explicit SiteAccess boundary, preserving authorised non-live workspaces.
             // Generic Translation scoping would silently force the live Page scope.
