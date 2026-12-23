@@ -1,4 +1,5 @@
 @php
+    use Capell\Admin\Support\Publishing\ScheduleTime;
     use Filament\Support\Enums\IconSize;
     use Filament\Support\Icons\Heroicon;
 
@@ -57,7 +58,9 @@
                     data-publish-summary
                 >
                     @if ($view->isScheduled() && $view->goesLiveAt !== null)
-                        {{ __('capell-admin::publish_panel.summary_scheduled', ['date' => $view->goesLiveAt->translatedFormat('j M Y, H:i')]) }}
+                        {{ __('capell-admin::publish_panel.summary_scheduled', ['date' => ScheduleTime::format($view->goesLiveAt, $view->timezone)]) }}
+                    @elseif ($this->isWaitingForReview)
+                        {{ __('capell-admin::publish_panel.summary_in_review') }}
                     @elseif ($view->isExpired())
                         {{ __('capell-admin::publish_panel.summary_off_site') }}
                     @else

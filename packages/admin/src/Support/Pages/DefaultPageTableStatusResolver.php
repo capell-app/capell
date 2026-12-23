@@ -6,6 +6,7 @@ namespace Capell\Admin\Support\Pages;
 
 use Capell\Admin\Contracts\Pages\PageTableStatusResolver;
 use Capell\Admin\Data\Pages\PageTableStatusData;
+use Capell\Admin\Support\Publishing\ScheduleTime;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
 use Capell\Core\Models\Contracts\Publishable;
@@ -85,7 +86,7 @@ class DefaultPageTableStatusResolver implements PageTableStatusResolver
             label: (string) __('capell-admin::table.page_status_expired'),
             shortLabel: (string) __('capell-admin::table.page_status_expired_short'),
             tooltip: (string) __('capell-admin::table.page_status_expired_tooltip', [
-                'date' => $this->formatDate($visibleUntil),
+                'date' => $this->formatDate($visibleUntil, $page),
             ]),
             color: 'gray',
             icon: Heroicon::OutlinedExclamationTriangle,
@@ -107,7 +108,7 @@ class DefaultPageTableStatusResolver implements PageTableStatusResolver
             label: (string) __('capell-admin::table.page_status_scheduled'),
             shortLabel: $this->shortFutureLabel($visibleFrom),
             tooltip: (string) __('capell-admin::table.page_status_scheduled_tooltip', [
-                'date' => $this->formatDate($visibleFrom),
+                'date' => $this->formatDate($visibleFrom, $page),
             ]),
             color: 'warning',
             icon: Heroicon::OutlinedClock,
@@ -129,9 +130,12 @@ class DefaultPageTableStatusResolver implements PageTableStatusResolver
         return (string) __('capell-admin::table.page_status_hours_short', ['count' => $hours]);
     }
 
-    private function formatDate(CarbonImmutable $date): string
+    private function formatDate(CarbonImmutable $date, Model $page): string
     {
-        return $date->translatedFormat('j F Y, H:i');
+        // A list loads its pages' sites. Asking for one here would add a query to every row of a list that does not.
+        $zone = ScheduleTime::zoneFor($page->relationLoaded('site') ? $page : null);
+
+        return ScheduleTime::format($date, $zone, 'j F Y, H:i');
     }
 
     private function carbonImmutable(mixed $date): ?CarbonImmutable

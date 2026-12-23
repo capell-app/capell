@@ -108,7 +108,6 @@ return [
     'collapsible' => 'Collapsible',
     'colspan_info' => 'Set columns between 1-12. Default: 12 full width, 6 half width, etc.',
     'component_view_file_info' => 'Optional Blade view override for this record, such as widgets.hero or capell-foundation-theme::components.widget.asset.card. Leave blank to use the selected component or inherited blueprint view.',
-    'conflicting_variants' => 'conflicting variants',
     'component_item_info' => 'Choose the Blade component for each repeated item or asset in this widget, such as list rows, cards, slides or results.',
     'component_name_help' => 'Name for the new :type component. Capell creates it in resources/views/components/:type/.',
     'component_source' => 'Start from',

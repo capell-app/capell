@@ -556,11 +556,14 @@ it('updates draft preview language from the active saved tab and disables unsave
     $component = Livewire::withQueryParams(['language_id' => $french->id])->test(EditPage::class, ['record' => $page->getRouteKey()]);
     $component->assertActionEnabled('previewDraftPage');
 
-    $action = $component->instance()->getAction('previewDraftPage');
-    expect($action->getUrl())->toContain('language_id=' . $french->id);
+    $component->call('previewPage');
+
+    expect($component->effects['returns'][0] ?? null)->toContain('language_id=' . $french->id);
 
     $page->translations()->where('language_id', $french->id)->delete();
-    $component->set('data.activeTab', 2)->assertActionDisabled('previewDraftPage');
+    $component->set('data.activeTab', 2)->assertActionDisabled('previewDraftPage')
+        ->call('previewPage')
+        ->assertReturned(null);
 });
 
 it('keeps the final parent language warning honest when the editor cannot update the parent', function (): void {

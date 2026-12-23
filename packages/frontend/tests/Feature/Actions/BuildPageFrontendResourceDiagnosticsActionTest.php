@@ -37,6 +37,11 @@ it('builds resource-plan ownership graph diagnostics and budget data for a page'
         ->and($galleryAssets[0]['package'])->toBe('capell-app/gallery')
         ->and($diagnostics['conflicts'])->toBe([])
         ->and($diagnostics['budgetResult']->passes)->toBeBool();
+
+    $pageHealth = view('capell-admin::pages.frontend-resource-diagnostics', $diagnostics)->render();
+
+    expect($pageHealth)->toContain($galleryAssets[0]['source'])
+        ->and($pageHealth)->toContain('capell-app/gallery');
 });
 
 it('builds a filtered debug overlay payload from resource diagnostics', function (): void {

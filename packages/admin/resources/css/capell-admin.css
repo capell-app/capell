@@ -77,8 +77,8 @@
     }
 }
 
-/* Page editor on a phone: Save, Save draft, Preview and More sit in a bar fixed to the bottom of
-   the screen, so saving never means scrolling back to the top. */
+/* Page editor on a phone: the saved status, then Save, Save draft, Preview and More, sit in a bar
+   fixed to the bottom of the screen, so saving never means scrolling back to the top. */
 @media (max-width: 39.99rem) {
     .capell-page-editor .fi-header .fi-header-actions-ctn {
         position: fixed;
@@ -101,7 +101,7 @@
     }
 
     .capell-page-editor {
-        padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+        padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
     }
 }
 
