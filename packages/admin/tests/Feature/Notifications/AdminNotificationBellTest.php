@@ -144,6 +144,6 @@ it('shows the bell on PostgreSQL only when the data is stored as JSON', function
     ['pgsql', 'text', false],
     ['pgsql', 'jsonb', true],
     ['pgsql', 'json', true],
-    ['mysql', 'text', true],
+    ['sqlite', 'text', true],
     ['mariadb', 'longtext', true],
 ]);

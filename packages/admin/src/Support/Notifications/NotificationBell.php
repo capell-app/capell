@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Notifications;
 
+use Capell\Core\Enums\Database\DatabaseFamily;
+use Capell\Core\Facades\CapellDatabase;
 use Illuminate\Database\Connection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -94,7 +96,7 @@ final class NotificationBell
         }
 
         // The bell looks inside the data. PostgreSQL can do that to JSON only, the others to text as well.
-        $readable = $connection->getDriverName() === 'pgsql' ? ['json'] : ['json', 'text', 'char'];
+        $readable = CapellDatabase::for($connection)->family() === DatabaseFamily::PostgreSql ? ['json'] : ['json', 'text', 'char'];
 
         return Str::contains((string) $types['data'], $readable, ignoreCase: true);
     }
