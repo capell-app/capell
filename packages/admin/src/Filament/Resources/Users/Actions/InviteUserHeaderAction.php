@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Users\Actions;
 use Capell\Admin\Actions\Users\InviteUserAction;
 use Capell\Admin\Data\Users\UserInvitationData;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\SiteAccessFields;
 use Filament\Actions\Action;
@@ -14,6 +15,8 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\HtmlString;
@@ -46,15 +49,22 @@ final class InviteUserHeaderAction
                     ->descriptions(fn (): array => self::presetDescriptions())
                     ->default(fn (): ?string => self::grantablePresets()[0]->value ?? null)
                     ->in(fn (): array => array_keys(self::presetOptions()))
+                    // The sites on offer can differ from role to role.
+                    ->live(condition: fn (): bool => ! self::reachesEverySite())
+                    ->afterStateUpdated(function (Get $get, Set $set): void {
+                        $set('site_ids', self::startingSites($get('preset'), (array) $get('site_ids')));
+                    })
                     ->required(),
                 Select::make('site_ids')
                     ->label(__('capell-admin::invitations.form.sites'))
-                    ->helperText(__('capell-admin::invitations.form.sites_help'))
-                    ->options(fn (): array => SiteAccessFields::siteOptions())
+                    ->helperText(fn (): string => (string) (self::reachesEverySite() ? __('capell-admin::invitations.form.sites_help') : __('capell-admin::invitations.form.own_sites_help')))
+                    ->options(fn (Get $get): array => self::siteOptions($get('preset')))
                     ->multiple()
-                    ->in(fn (): array => array_keys(SiteAccessFields::siteOptions()))
-                    ->placeholder(__('capell-admin::invitations.form.sites_placeholder'))
-                    ->visible(fn (): bool => SiteAccessFields::siteOptions() !== []),
+                    ->default(fn (): array => self::startingSites(self::grantablePresets()[0]->value ?? null))
+                    ->in(fn (Get $get): array => array_keys(self::siteOptions($get('preset'))))
+                    ->placeholder(fn (): string => (string) (self::reachesEverySite() ? __('capell-admin::invitations.form.sites_placeholder') : __('capell-admin::invitations.form.own_sites_placeholder')))
+                    ->required(fn (): bool => ! self::reachesEverySite())
+                    ->visible(fn (): bool => ! self::reachesEverySite() || SiteAccessFields::siteOptions() !== []),
             ])
             ->action(function (array $data): void {
                 $actor = self::actor();
@@ -85,7 +95,59 @@ final class InviteUserHeaderAction
     {
         $actor = self::actor();
 
-        return $actor instanceof Authenticatable ? InviteUserAction::grantablePresets($actor) : [];
+        if (! $actor instanceof Authenticatable) {
+            return [];
+        }
+
+        return array_map(RolePreset::from(...), AccountQuestionMemo::remember('presets-to-invite-with', [$actor], [], static fn (): array => array_map(
+            static fn (RolePreset $preset): string => $preset->value,
+            InviteUserAction::grantablePresets($actor),
+        )));
+    }
+
+    private static function reachesEverySite(): bool
+    {
+        $actor = self::actor();
+
+        return $actor instanceof Authenticatable && InviteUserAction::reachesEverySite($actor);
+    }
+
+    /**
+     * The sites to choose from. Someone who does not work on every site sees only those they
+     * administer and can give the chosen role on. The invitation itself checks both again.
+     *
+     * @return array<int, string>
+     */
+    private static function siteOptions(mixed $preset): array
+    {
+        if (self::reachesEverySite()) {
+            return SiteAccessFields::siteOptions();
+        }
+
+        $actor = self::actor();
+        $preset = is_string($preset) ? RolePreset::tryFrom($preset) : null;
+
+        return $actor instanceof Authenticatable && $preset instanceof RolePreset
+            ? AccountQuestionMemo::remember('sites-to-invite-to', [$actor], [$preset->value], static fn (): array => InviteUserAction::siteOptionsFor($actor, $preset))
+            : [];
+    }
+
+    /**
+     * What the sites field holds when the form opens or the role changes: the choices that still
+     * apply, or the only site there is. Someone who works on every site starts with none, which means all.
+     *
+     * @param  array<array-key, mixed>  $chosen
+     * @return list<int>
+     */
+    private static function startingSites(mixed $preset, array $chosen = []): array
+    {
+        $siteIds = array_keys(self::siteOptions($preset));
+
+        if (count($siteIds) === 1 && ! self::reachesEverySite()) {
+            return $siteIds;
+        }
+
+        return array_values(array_intersect($siteIds, array_map(intval(...), array_filter($chosen, is_numeric(...)))));
     }
 
     /**

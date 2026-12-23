@@ -64,7 +64,7 @@ final class SendTwoFactorRemindersAction
                         opensProfile: $panel instanceof Panel && $panel->hasProfile(),
                         requesterName: (string) $actor->getAttribute('name'),
                         siteName: AccountEmail::siteName($user, $url),
-                    )->locale(AccountEmail::locale($user)));
+                    )->forSiteAt(AccountEmail::siteUrl($user))->locale(AccountEmail::locale($user)));
                 },
                 self::REMIND_EVERY_SECONDS,
             );

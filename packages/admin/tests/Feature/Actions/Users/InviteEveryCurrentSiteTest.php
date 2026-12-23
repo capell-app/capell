@@ -199,7 +199,7 @@ it('changes nobody else, so earlier account-wide roles and super admins stay as 
         ->and(SiteAccess::forActor($actor)->isGlobal())->toBeTrue();
 });
 
-it('refuses an inviter who manages only some sites, whatever sites the request names', function (bool $teams, array $chosen): void {
+it('refuses an inviter who manages only some sites when the request names no site or one of the others', function (bool $teams, array $chosen): void {
     siteRolesPerTeam($teams);
     $inviter = administratorOf($this->first);
     resolve(PermissionRegistrar::class)->setPermissionsTeamId($teams ? $this->first->getKey() : null);
@@ -209,7 +209,7 @@ it('refuses an inviter who manages only some sites, whatever sites the request n
         ->and(fn (): RealSiteScopedAdminResourceUser => invite($inviter, $siteIds))->toThrow(AuthorizationException::class)
         ->and(invitedColleague())->toBeNull();
     Notification::assertNothingSent();
-})->with([false, true])->with(['no sites' => [[]], 'their own site' => [['first']], 'a site they cannot open' => [['second']]]);
+})->with([false, true])->with(['no sites' => [[]], 'a site they cannot open' => [['second']], 'their own site and another' => [['first', 'second']]]);
 
 it('sends nothing when a site-limited person forges the invitation request', function (bool $namesEverySite): void {
     $siteIds = $namesEverySite ? [$this->first->getKey(), $this->second->getKey()] : [];
@@ -217,7 +217,7 @@ it('sends nothing when a site-limited person forges the invitation request', fun
     test()->actingAs($inviter);
     $before = everyRoleRow();
 
-    $list = Livewire::test(ListUsers::class)->assertActionHidden('inviteUser');
+    $list = Livewire::test(ListUsers::class);
 
     try {
         $list->call('mountAction', 'inviteUser')

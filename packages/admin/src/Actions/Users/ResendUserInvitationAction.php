@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Users;
 
+use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
 use Capell\Admin\Notifications\UserInvitationNotification;
 use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
+use Capell\Core\Models\Site;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -52,7 +55,7 @@ final class ResendUserInvitationAction
             return false;
         }
 
-        return self::heldRoles($user)->every(static fn (Role $role): bool => resolve(RoleGrantGuard::class)->canGrant($actor, $role));
+        return self::mayGrantHeldRoles($user, $actor);
     }
 
     public function handle(Authenticatable $user, Authenticatable $actor): void
@@ -69,7 +72,42 @@ final class ResendUserInvitationAction
             inviterName: (string) $actor->getAttribute('name'),
             siteName: AccountEmail::siteName($user, $acceptUrl),
             preset: $this->presetFor($user),
+            siteUrl: AccountEmail::siteUrl($user),
         )->locale(AccountEmail::locale($user)));
+    }
+
+    /**
+     * Someone who does not work on every site needs to administer each site the person was invited
+     * to, and to hold there what the person's role on it allows. The panel's own sign-in role is
+     * the one role every invited person holds on the account.
+     */
+    private static function mayGrantHeldRoles(Authenticatable $user, Authenticatable $actor): bool
+    {
+        $guard = resolve(RoleGrantGuard::class);
+        $roles = self::heldRoles($user);
+
+        if (InviteUserAction::reachesEverySite($actor)) {
+            return $roles->every(static fn (Role $role): bool => $guard->canGrant($actor, $role));
+        }
+
+        $roles = $roles->keyBy(static fn (Role $role): int => (int) $role->getKey());
+        $sites = InviteUserAction::administeredSites($actor)->keyBy(static fn (Site $site): int => (int) $site->getKey());
+
+        return self::roleRows($user)->get(['role_id', self::teamColumn() . ' as site_id'])->every(static function (object $row) use ($guard, $actor, $roles, $sites): bool {
+            $role = $roles->get((int) $row->role_id);
+
+            if (! $role instanceof Role) {
+                return false;
+            }
+
+            if ($row->site_id === null) {
+                return $role->name === Utils::getPanelUserRoleName();
+            }
+
+            $site = $sites->get((int) $row->site_id);
+
+            return $site instanceof Site && $guard->grantableOnSite($actor, $site, new Collection([$role]))->isNotEmpty();
+        });
     }
 
     /**
@@ -79,12 +117,19 @@ final class ResendUserInvitationAction
      */
     private static function heldRoles(Authenticatable $user): Collection
     {
-        $pivot = (string) config('permission.table_names.model_has_roles', 'model_has_roles');
+        return Role::query()->whereIn('id', self::roleRows($user)->select('role_id'))->get();
+    }
 
-        return Role::query()->whereIn('id', DB::table($pivot)
+    private static function roleRows(Authenticatable $user): Builder
+    {
+        return DB::table((string) config('permission.table_names.model_has_roles', 'model_has_roles'))
             ->whereIn('model_type', array_values(array_unique([$user::class, $user->getMorphClass()])))
-            ->where('model_id', $user->getKey())
-            ->select('role_id'))->get();
+            ->where('model_id', $user->getKey());
+    }
+
+    private static function teamColumn(): string
+    {
+        return (string) config('permission.column_names.team_foreign_key', 'team_id');
     }
 
     /** The one default role they hold, wherever they hold it; none when it differs from site to site. */

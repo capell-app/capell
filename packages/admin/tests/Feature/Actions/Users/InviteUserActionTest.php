@@ -107,7 +107,7 @@ it('refuses to invite an email address that already has an account', function ()
     inviteClient();
 })->throws(ValidationException::class);
 
-it('only lets people who can assign roles across every site send invitations', function (): void {
+it('does not let an editor send invitations', function (): void {
     $editor = test()->createUserWithRole('editor');
 
     inviteClient($editor);
@@ -219,8 +219,7 @@ it('kills the invitation link when someone saves a password for the invitee', fu
 it('refuses an inviter who may invite but lacks a permission the preset grants', function (): void {
     $actor = test()->createUserWithRole('super_admin');
 
-    // Today only global administrators pass canInvite, and they hold every
-    // permission; stand in a guard that says the inviter lacks one.
+    // A super admin holds every permission; stand in a guard that says the inviter lacks one.
     app()->instance(RoleGrantGuard::class, new class extends RoleGrantGuard
     {
         public function canGrant(Authenticatable $actor, Role $role): bool

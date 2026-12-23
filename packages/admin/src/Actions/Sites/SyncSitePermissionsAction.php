@@ -45,8 +45,9 @@ final class SyncSitePermissionsAction
      * the Manage site permissions form still apply to the actor, the person and the roles.
      *
      * @param  list<int>  $roleIds
+     * @param  bool  $newAccount  The actor has just created this account themselves, so it is on no site where they could see it.
      */
-    public function grant(User $actor, Site $site, User $user, array $roleIds): void
+    public function grant(User $actor, Site $site, User $user, array $roleIds, bool $newAccount = false): void
     {
         $this->refuseRolesBeyondTheActor($actor, $site, $roleIds);
 
@@ -61,7 +62,7 @@ final class SyncSitePermissionsAction
             return SyncSitePermissionsData::fromArray([
                 'assignments' => [['user_id' => $userId, 'role_ids' => [...$heldRoleIds, ...$roleIds]]],
             ]);
-        }, onlyUserId: $userId);
+        }, onlyUserId: $userId, newUserId: $newAccount && $user->wasRecentlyCreated ? $userId : null);
     }
 
     /**
@@ -90,7 +91,7 @@ final class SyncSitePermissionsAction
     }
 
     /** @param  int|null  $onlyUserId  Compare this one person's roles and leave everyone else's out of the review. */
-    public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false, ?int $onlyUserId = null): SitePermissionsReviewData
+    public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false, ?int $onlyUserId = null, ?int $newUserId = null): SitePermissionsReviewData
     {
         $freshActor = $actor->newQuery()->whereKey($actor->getKey())->when($lock, fn ($query) => $query->lockForUpdate())->first();
         if (! $freshActor instanceof User || ! $freshActor->can('managePermissions', $site)) {
@@ -116,7 +117,7 @@ final class SyncSitePermissionsAction
             ->when($lock, fn ($query) => $query->lockForUpdate())->get()->keyBy('id');
 
         $this->assertAssignmentsExcludeReservedRoles($input, $site);
-        $this->assertActorMayChangeMembers($freshActor, $site, $users, $roles, $input, $rows);
+        $this->assertActorMayChangeMembers($freshActor, $site, $users, $roles, $input, $rows, $newUserId);
 
         $desired = [];
         foreach ($input->assignments as $assignment) {
@@ -213,14 +214,14 @@ final class SyncSitePermissionsAction
     }
 
     /** @param  callable(): SyncSitePermissionsData  $resolveInput  Called once the site lock is held, so it reads current assignments. */
-    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null, ?int $onlyUserId = null, bool $revocationsConfirmed = false): void
+    private function synchronise(User $actor, Site $site, callable $resolveInput, ?string $confirmationToken = null, ?int $onlyUserId = null, bool $revocationsConfirmed = false, ?int $newUserId = null): void
     {
-        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken, $onlyUserId, $revocationsConfirmed): bool {
+        $changed = DB::transaction(function () use ($actor, $site, $resolveInput, $confirmationToken, $onlyUserId, $revocationsConfirmed, $newUserId): bool {
             // Serialise this workflow even when the site currently has no assignments.
             $site->newQuery()->whereKey($site->getKey())->lockForUpdate()->firstOrFail();
             $input = $resolveInput();
             try {
-                $review = $this->review($actor, $site, $input, lock: true, onlyUserId: $onlyUserId);
+                $review = $this->review($actor, $site, $input, lock: true, onlyUserId: $onlyUserId, newUserId: $newUserId);
             } catch (AuthorizationException $authorizationException) {
                 if ($confirmationToken !== null) {
                     $this->stale();
@@ -259,8 +260,9 @@ final class SyncSitePermissionsAction
      * @param  Collection<int, User>  $users
      * @param  Collection<int, Role>  $roles
      * @param  list<array{model_id: int, role_id: int, model_type: string}>  $rows
+     * @param  int|null  $newUserId  An account the actor created in this same step, which is no stranger although no site shows it yet.
      */
-    private function assertActorMayChangeMembers(User $actor, Site $site, Collection $users, Collection $roles, SyncSitePermissionsData $input, array $rows): void
+    private function assertActorMayChangeMembers(User $actor, Site $site, Collection $users, Collection $roles, SyncSitePermissionsData $input, array $rows, ?int $newUserId): void
     {
         if (SiteAccess::forActor($actor)->isGlobal()) {
             return;
@@ -311,7 +313,7 @@ final class SyncSitePermissionsAction
                 continue;
             }
 
-            if (! in_array($userId, $attachable, true) || ($user instanceof User && SiteUserVisibility::isGlobalAccount($user))) {
+            if (($userId !== $newUserId && ! in_array($userId, $attachable, true)) || ($user instanceof User && SiteUserVisibility::isGlobalAccount($user))) {
                 throw ValidationException::withMessages([
                     'assignments' => __('capell-admin::site_permissions.user_not_available'),
                 ]);
