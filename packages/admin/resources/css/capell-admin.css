@@ -46,6 +46,14 @@
     line-height: 1.5rem;
 }
 
+.capell-list-kit-tile.fi-color .fi-wi-stats-overview-stat-value {
+    color: var(--color-700);
+}
+
+.dark .capell-list-kit-tile.fi-color .fi-wi-stats-overview-stat-value {
+    color: var(--color-400);
+}
+
 /* The chart keeps its own heading inside "Figures", but not a second frame. */
 .capell-list-kit-figures .fi-wi-chart .fi-section {
     background: transparent;

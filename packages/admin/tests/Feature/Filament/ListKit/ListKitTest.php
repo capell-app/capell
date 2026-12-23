@@ -74,7 +74,7 @@ it('draws the tiles as one low row, which scrolls sideways on a phone', function
 it('keeps the button of closed filters in the search row, without a row of its own', function (): void {
     $css = (string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-panel.css');
 
-    expect($css)->toMatch('/\.fi-ta-filters-above-content-ctn:not\(\.fi-open\):has\(\+ \.fi-ta-header-toolbar[^{]*\{[^}]*height: 0;/');
+    expect($css)->toMatch('/\.fi-ta-filters-above-content-ctn:not\(\.fi-open\):has\(\s*\+ \.fi-ta-header-toolbar[^{]*\{[^}]*height: 0;/');
 });
 
 it('opens the list showing only the rows a tile counted when its link is followed', function (): void {

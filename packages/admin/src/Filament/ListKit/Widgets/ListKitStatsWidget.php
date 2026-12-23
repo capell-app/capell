@@ -63,13 +63,18 @@ final class ListKitStatsWidget extends StatsOverviewWidget
 
         foreach ($tiles as $tile) {
             $value = $values[$tile->key] ?? 0;
+            $colour = $value > 0 ? $tile->getColor() : 'gray';
 
             $stats[] = Stat::make($tile->getLabel(), number_format($value))
                 ->icon($tile->getIcon())
-                ->color($value > 0 ? $tile->getColor() : 'gray')
+                ->color($colour)
                 ->url(ListKit::listUrl($resource, $tile->getFilters()))
-                // The tiles are one line high, so what a tile means shows when it is pointed at.
-                ->extraAttributes(array_filter(['class' => self::TILE_CLASS, 'title' => $value > 0 ? $tile->getDescription() : '']));
+                // The tiles are one line high: the number carries the colour, and what a tile
+                // means shows when it is pointed at.
+                ->extraAttributes(array_filter([
+                    'class' => $colour === 'gray' ? self::TILE_CLASS : self::TILE_CLASS . ' fi-color fi-color-' . $colour,
+                    'title' => $value > 0 ? $tile->getDescription() : '',
+                ]));
         }
 
         return $stats;
