@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Dashboard\Alerts;
 
+use Capell\Admin\Actions\Diagnostics\BuildSiteHealthReportAction;
 use Capell\Admin\Contracts\Dashboard\DashboardAlertContributor;
 use Capell\Admin\Data\Dashboard\DashboardAlertData;
 use Capell\Admin\Data\Dashboard\DashboardAlertSignalData;
@@ -12,8 +13,12 @@ use Capell\Admin\Filament\Pages\SiteHealthPage;
 use Capell\Admin\Models\FailedJob;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\Health\RunHealthCheckAction;
+use Capell\Core\Contracts\Health\HealthCheck;
+use Capell\Core\Data\Health\HealthCheckResultData;
 use Capell\Core\Enums\Health\HealthSeverity;
+use Capell\Core\Models\Site;
 use Capell\Core\Support\Health\HealthCheckRegistry;
+use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Access\Authorizable;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +42,11 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
 
     public function __construct(private HealthCheckRegistry $registry, private RunHealthCheckAction $runner) {}
 
+    public static function checksCacheKey(?int $siteId): string
+    {
+        return self::CHECKS_CACHE_KEY . '.' . ($siteId ?? 'none');
+    }
+
     #[Override]
     public function alerts(Authenticatable $actor, ?int $siteId): array
     {
@@ -44,33 +54,56 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
             return [];
         }
 
+        $checks = $this->checks($siteId);
+
         return [new DashboardAlertData(
             key: 'health',
             title: (string) __('capell-admin::dashboard.alerts.health.title'),
-            healthyMessage: (string) __('capell-admin::dashboard.alerts.health.healthy'),
-            signals: array_values(array_filter([$this->checks(), $this->failedJobs(), $this->backlog()])),
+            healthyMessage: trans_choice('capell-admin::dashboard.alerts.health.healthy', $checks['warnings'] ?? 0, ['count' => $checks['warnings'] ?? 0]),
+            signals: array_values(array_filter([$this->checksSignal($checks), $this->failedJobs(), $this->backlog()])),
             sort: 10,
             url: SiteHealthPage::getUrl(),
         )];
     }
 
-    private function checks(): ?DashboardAlertSignalData
+    /**
+     * The same report as Site health, so the two screens never disagree. Null when a package's
+     * part of the report cannot be read; the card then says so and keeps its other lines.
+     *
+     * @return array{failing: int, warnings: int, critical: int, total: int}|null
+     */
+    private function checks(?int $siteId): ?array
     {
-        /** @var array{failing: int, critical: int, total: int} $summary */
-        $summary = Cache::remember(self::CHECKS_CACHE_KEY, self::CHECKS_CACHE_SECONDS, function (): array {
-            $failing = 0;
-            $critical = 0;
-            $checks = $this->registry->checks();
-            foreach ($checks as $check) {
-                $result = $this->runner->handle($check->id());
-                if ($result->status->failed()) {
-                    $failing++;
-                    $critical += $result->severity === HealthSeverity::Critical ? 1 : 0;
-                }
-            }
+        $siteId ??= $this->firstSiteId();
 
-            return ['failing' => $failing, 'critical' => $critical, 'total' => count($checks)];
-        });
+        try {
+            /** @var array{failing: int, warnings: int, critical: int, total: int} $summary */
+            $summary = Cache::remember(self::checksCacheKey($siteId), self::CHECKS_CACHE_SECONDS, function () use ($siteId): array {
+                $counts = BuildSiteHealthReportAction::run($siteId)->counts();
+                $critical = collect($this->registry->checks())
+                    ->map(fn (HealthCheck $check): HealthCheckResultData => $this->runner->handle($check->id()))
+                    ->filter(static fn (HealthCheckResultData $result): bool => $result->status->failed() && $result->severity === HealthSeverity::Critical)
+                    ->count();
+
+                return ['failing' => $counts['failing'], 'warnings' => $counts['warnings'], 'critical' => $critical, 'total' => array_sum($counts)];
+            });
+        } catch (Throwable $throwable) {
+            report($throwable);
+
+            return null;
+        }
+
+        return $summary;
+    }
+
+    /**
+     * @param  array{failing: int, warnings: int, critical: int, total: int}|null  $summary
+     */
+    private function checksSignal(?array $summary): ?DashboardAlertSignalData
+    {
+        if ($summary === null) {
+            return new DashboardAlertSignalData('health-checks', (string) __('capell-admin::dashboard.alerts.health.checks_not_read'), 0, DashboardAlertStateEnum::Unavailable);
+        }
 
         if ($summary['total'] === 0) {
             return null;
@@ -86,6 +119,14 @@ final readonly class HealthDashboardAlertContributor implements DashboardAlertCo
                 default => DashboardAlertStateEnum::Healthy,
             },
         );
+    }
+
+    /** The site that Site health opens with. */
+    private function firstSiteId(): ?int
+    {
+        $siteId = SiteAccess::current()->query(Site::class)->orderBy('name')->value('id');
+
+        return is_numeric($siteId) ? (int) $siteId : null;
     }
 
     private function failedJobs(): ?DashboardAlertSignalData

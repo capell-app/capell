@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import capellMediaDropUpload from '../../resources/js/components/media-drop-upload.js'
 
-function fixture(t, { openModal = false } = {}) {
+function fixture(t, { openModal = false, uploadFails = false } = {}) {
     const previousDocument = globalThis.document
     globalThis.document = {
         querySelector: (selector) =>
@@ -15,10 +15,11 @@ function fixture(t, { openModal = false } = {}) {
     const calls = []
     const component = Object.assign(capellMediaDropUpload(), {
         $wire: {
-            uploadMultiple: (name, files, done) => {
+            uploadMultiple: (name, files, done, failed) => {
                 calls.push({ name, files })
-                done()
+                uploadFails ? failed() : done()
             },
+            reportFailedDrop: () => calls.push({ name: 'reportFailedDrop' }),
             uploadDroppedFiles: () => {
                 calls.push({ name: 'uploadDroppedFiles' })
 
@@ -60,6 +61,18 @@ test('uploads files dropped on the page to the current site', async (t) => {
         calls.map((call) => call.name),
         ['droppedFiles', 'uploadDroppedFiles'],
     )
+})
+
+test('says so when dropped files do not arrive, and takes the next drop', (t) => {
+    const { component, calls } = fixture(t, { uploadFails: true })
+
+    component.drop(dropEvent())
+
+    assert.deepEqual(
+        calls.map((call) => call.name),
+        ['droppedFiles', 'reportFailedDrop'],
+    )
+    assert.equal(component.uploading, false)
 })
 
 for (const [label, selector] of [

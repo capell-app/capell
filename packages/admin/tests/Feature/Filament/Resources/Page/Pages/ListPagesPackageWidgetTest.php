@@ -70,3 +70,19 @@ it('keeps the Pages list working under a package widget that follows the list', 
 
     expect(widgetTextAfter($filtered, calls: [['removeTableFilters']]))->toContain('listed:14');
 });
+
+it('keeps the panels of packages closed behind Figures, and the tiles of the list above it', function (): void {
+    test()->actingAsAdmin();
+    app()->tag([ReadsListStateWidget::class], PageResourceWidgetExtender::TAG);
+    $figures = __('capell-admin::list_kit.figures');
+
+    $html = Livewire::test(ListPages::class)->assertSuccessful()->html();
+
+    expect($html)->toMatch('/ListKitStatsWidget.*?isCollapsed:\s+true.*?' . $figures . '.*?listed:/s');
+});
+
+it('shows no Figures when no package adds a panel', function (): void {
+    test()->actingAsAdmin();
+
+    Livewire::test(ListPages::class)->assertSuccessful()->assertDontSee(__('capell-admin::list_kit.figures'));
+});

@@ -11,8 +11,61 @@
     }
 }
 
+/* While a list's filters are closed, their button had a row of its own. It sits at the end of the
+   search row below, and the filters open above the list as before. */
+.fi-ta-filters-above-content-ctn:not(.fi-open):has(
+        + .fi-ta-header-toolbar:not([x-cloak], [style*='display: none'])
+    ) {
+    position: relative;
+    height: 0;
+    padding-block: 0;
+    border-bottom-width: 0;
+}
+
+.fi-ta-filters-above-content-ctn:not(.fi-open):has(
+        + .fi-ta-header-toolbar:not([x-cloak], [style*='display: none'])
+    )
+    > .fi-ta-filters-trigger-action-ctn {
+    position: absolute;
+    top: 0.75rem;
+    inset-inline-end: 1rem;
+    display: flex;
+    align-items: center;
+    height: 2.25rem;
+}
+
+.fi-ta-filters-above-content-ctn:not(.fi-open) + .fi-ta-header-toolbar {
+    padding-inline-end: 4rem;
+}
+
 .choices__inner .select-selected-hidden {
     display: none;
+}
+
+/* Somebody who works with the keyboard sees where they are. Filament draws a ring on icon buttons
+   and fields, but none on menu links, tabs and links in a row, and on a coloured button only one in
+   the button's own pale colour. */
+.fi-sidebar-item-btn:focus-visible,
+.fi-tabs-item:focus-visible,
+.fi-ta-cell a:focus-visible,
+.fi-btn:focus-visible {
+    outline: 2px solid var(--primary-600);
+    outline-offset: 2px;
+}
+
+.fi-sidebar-item-btn:focus-visible,
+.fi-tabs-item:focus-visible {
+    outline-offset: -2px;
+}
+
+.dark
+    :is(
+        .fi-sidebar-item-btn,
+        .fi-tabs-item,
+        .fi-ta-cell a,
+        .fi-btn
+    ):focus-visible {
+    outline-color: var(--primary-400);
 }
 
 /* The header search on a phone is one icon; tapping it opens the field across the header, so the

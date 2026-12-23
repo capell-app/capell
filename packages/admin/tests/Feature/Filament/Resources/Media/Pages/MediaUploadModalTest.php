@@ -136,6 +136,40 @@ it('uploads dropped files to the current site at once', function (): void {
         ->and($uploads->pluck('model_id')->unique()->all())->toBe([$site->getKey()]);
 });
 
+it('says how large a file can be, and why one was refused, before anything is stored', function (UploadedFile $file, string $message): void {
+    config()->set('media-library.max_file_size', 1024 * 1024);
+    $site = Site::factory()->createOne();
+    session()->put('capell.current_site_id', $site->getKey());
+
+    $component = Livewire::test(ListMedia::class)
+        ->mountAction('upload-files')
+        ->assertMountedActionModalSee('Each file can be up to 1 MB.')
+        ->setActionData(['files' => [$file]])
+        ->callMountedAction()
+        ->assertHasActionErrors(['files']);
+
+    expect($component->errors()->all())->toBe([$message]);
+
+    Livewire::test(ListMedia::class)
+        ->set('droppedFiles', [$file])
+        ->call('uploadDroppedFiles')
+        ->assertNotified(__('capell-admin::media.upload_drop_failed'));
+
+    expect(CapellMedia::query()->count())->toBe(0);
+})->with([
+    'a file over the limit' => fn (): array => [UploadedFile::fake()->create('film.pdf', 1500, 'application/pdf'), '"film.pdf" was not uploaded: it is over 1 MB. Make it smaller and upload it again.'],
+    'text called .jpg' => fn (): array => [UploadedFile::fake()->createWithContent('notes.jpg', 'only words'), '"notes.jpg" was not uploaded: it is damaged or is not a photo. Open it on your computer, save it again as a JPG or PNG and upload that.'],
+    'an empty photo' => fn (): array => [UploadedFile::fake()->createWithContent('empty.png', ''), '"empty.png" was not uploaded: it is damaged or is not a photo. Open it on your computer, save it again as a JPG or PNG and upload that.'],
+]);
+
+it('says so when dropped files never arrived', function (): void {
+    Site::factory()->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->call('reportFailedDrop')
+        ->assertNotified(__('capell-admin::media.upload_drop_failed'));
+});
+
 it('offers no drop upload while viewing all sites', function (): void {
     Site::factory()->count(2)->create();
 
