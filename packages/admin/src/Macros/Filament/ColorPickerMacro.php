@@ -7,6 +7,7 @@ namespace Capell\Admin\Macros\Filament;
 use Capell\Core\Actions\ColorTypeDetectorAction;
 use Closure;
 use Filament\Forms\Components\ColorPicker;
+use InvalidArgumentException;
 
 /**
  * @mixin ColorPicker
@@ -28,7 +29,12 @@ class ColorPickerMacro
                     return 'rgba';
                 }
 
-                $format = ColorTypeDetectorAction::run($state);
+                try {
+                    $format = ColorTypeDetectorAction::run($state);
+                } catch (InvalidArgumentException) {
+                    // The picker still shows a value it does not know, so the form must open for it to be replaced.
+                    $format = str_starts_with(strtolower(trim($state)), 'hsl') ? 'hsl' : 'hex';
+                }
 
                 return match ($format) {
                     'hex', 'rgba', 'hsl', 'rgb' => $format,

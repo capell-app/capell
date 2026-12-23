@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- A form with a colour picker opens whatever colour is stored. A name such as `light`, an `hsl()` colour or a hex colour with transparency ended in a server error.
 - A form with one language lines its translated fields up with the rest of the page. They stood in from everything below them, because the space inside the box round the language tabs stayed when there were no tabs.
 - The page editor's notices, such as "Sam is editing this page" or "You are offline", look like the admin's other notices: an icon, one coloured button for the main step and a clear gap to the form. If the browser still has an older script than the page, one sentence asks for a reload; the notice used to show empty buttons and an empty text box.
 - The layout select shows the chosen layout's name alone. The line under it says how many pages use the layout, leaving out pages in the bin, and **Edit layout** above it opens the chosen layout in a new tab, for people who may edit it. The same goes for new pages, articles and events.
