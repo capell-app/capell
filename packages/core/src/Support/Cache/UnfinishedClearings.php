@@ -6,6 +6,7 @@ namespace Capell\Core\Support\Cache;
 
 use Capell\Core\Actions\PublicRead\WithdrawPublicReadProjectionsAction;
 use Capell\Core\Events\StoredCopiesOutdated;
+use Capell\Core\Octane\Resettable;
 use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Core\Support\Database\RuntimeSchemaState;
 use Capell\Core\Support\TableName;
@@ -13,6 +14,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Override;
 use Throwable;
 
 /**
@@ -25,7 +27,7 @@ use Throwable;
  *
  * The rows live in the table of owed withdrawals, which that same check already reads.
  */
-final class UnfinishedClearings
+final class UnfinishedClearings implements Resettable
 {
     public const string STEP = 'core.after-save';
 
@@ -71,6 +73,12 @@ final class UnfinishedClearings
         $this->open[$receipt] = true;
 
         return $receipt;
+    }
+
+    #[Override]
+    public function flushOctaneState(): void
+    {
+        $this->open = [];
     }
 
     /**

@@ -855,7 +855,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         $this->app->singleton(CapellCacheManager::class);
         $this->app->singleton(UnfinishedClearings::class);
         $this->app->singleton(AfterSave::class);
-        $this->app->tag([AfterSave::class], Resettable::TAG);
+        $this->app->tag([AfterSave::class, UnfinishedClearings::class], Resettable::TAG);
         // Fired once everything that waited for the commit has run.
         Event::listen(TransactionCommitted::class, function (): void {
             if ($this->app->resolved(UnfinishedClearings::class)) {

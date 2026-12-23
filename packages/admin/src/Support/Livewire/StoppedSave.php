@@ -23,12 +23,17 @@ final class StoppedSave
 {
     private const int RETRIES = 2;
 
+    private static bool $isListening = false;
+
+    /** Held only while a request runs in handle(). */
     private static mixed $component = null;
 
     /** Livewire's exception hook, which is the only place that knows the component the error came from. */
     public static function note(mixed $component, Throwable $throwable): void
     {
-        self::$component = ConcurrencyErrors::caused($throwable) ? $component : null;
+        if (self::$isListening) {
+            self::$component = ConcurrencyErrors::caused($throwable) ? $component : null;
+        }
     }
 
     /**
@@ -43,13 +48,12 @@ final class StoppedSave
         $notifications = clone resolve(NotificationMailbox::class);
 
         for ($retries = 0; ; $retries++) {
-            self::$component = null;
+            self::$isListening = true;
 
             try {
                 return $update($calls);
             } catch (Throwable $throwable) {
-                $component = self::noted();
-                self::$component = null;
+                $component = self::$component;
 
                 throw_unless(ConcurrencyErrors::caused($throwable) && self::isForm($component), $throwable);
 
@@ -67,6 +71,9 @@ final class StoppedSave
 
                     continue;
                 }
+            } finally {
+                self::$isListening = false;
+                self::$component = null;
             }
 
             report($throwable);
@@ -77,12 +84,6 @@ final class StoppedSave
 
             return $result;
         }
-    }
-
-    /** The hook sets it while the request runs. */
-    private static function noted(): mixed
-    {
-        return self::$component;
     }
 
     /** @phpstan-assert-if-true HasActions|HasSchemas $component */
