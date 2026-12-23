@@ -11,6 +11,13 @@
     }
 }
 
+/* A section without a frame is a grid whose one column grows to its longest sentence, past the edge of
+   a phone, and the panel hides what sticks out. The column keeps to the screen and the text wraps. */
+.fi-section.fi-section-not-contained:not(.fi-aside),
+.fi-section.fi-section-not-contained:not(.fi-aside) > .fi-section-content-ctn {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .choices__inner .select-selected-hidden {
     display: none;
 }
