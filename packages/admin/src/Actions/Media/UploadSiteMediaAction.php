@@ -8,6 +8,7 @@ use Capell\Admin\Data\Media\MediaUploadAttemptData;
 use Capell\Admin\Data\Media\MediaUploadBatchData;
 use Capell\Admin\Data\Media\MediaUploadFileData;
 use Capell\Admin\Enums\MediaUploadStatus;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Core\Exceptions\UploadContentRefusedException;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
@@ -75,7 +76,12 @@ final class UploadSiteMediaAction
         $files = [];
         foreach (is_array($uploadedFiles) ? $uploadedFiles : [] as $file) {
             if ($file instanceof TemporaryUploadedFile) {
-                $this->throwIfRefused(resolve(UploadContentPolicy::class)->refusalForUpload($file));
+                $refusal = LibraryUploadRule::refusal($file);
+
+                if ($refusal !== null) {
+                    throw ValidationException::withMessages(['files' => $refusal]);
+                }
+
                 $identity = $file->getFilename();
                 $files['temporary:' . $identity] = new MediaUploadFileData(
                     path: $identity,

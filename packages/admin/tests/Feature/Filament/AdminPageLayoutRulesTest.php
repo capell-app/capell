@@ -22,6 +22,7 @@ use Filament\Pages\BasePage;
 use Filament\Pages\Page;
 use Filament\Panel;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
 uses(CreatesAdminUser::class);
@@ -86,6 +87,7 @@ it('offers no other primary button on Site edit when Save sits below the form, a
 
 it('shows Reset to default on its own on a built-in role, which has no delete action', function (): void {
     $role = Role::findOrCreate('editor', 'web');
+    $role->givePermissionTo(Permission::findOrCreate('custom.permission', 'web'));
 
     $page = Livewire::test(EditRole::class, ['record' => $role->getKey()])
         ->assertSuccessful()
