@@ -20,6 +20,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 use function Pest\Laravel\assertDatabaseHas;
@@ -88,14 +89,16 @@ it('renders layouts as cards with expandable container metadata', function (): v
         ->assertSee(__('capell-admin::table.last_updated'));
 });
 
-it('labels a layout card without a preview image in plain words', function (): void {
-    Layout::factory()->createOne(['name' => 'Plain layout', 'admin' => []]);
+it('names a layout once on its card and leaves out a picture that does not exist', function (): void {
+    Layout::factory()->createOne(['name' => 'Plain layout', 'key' => 'plain', 'admin' => []]);
 
-    Livewire::test(ListLayouts::class)
-        ->assertSuccessful()
-        ->assertSee('Plain layout')
-        ->assertSee('No preview image yet')
-        ->assertDontSee('Layout preview fallback');
+    $html = Livewire::test(ListLayouts::class)->assertSuccessful()->html();
+    $card = Str::between($html, 'data-capell-layout-card="plain"', '<details');
+
+    expect(mb_substr_count($card, 'Plain layout'))->toBe(1)
+        ->and($card)->not->toContain('<img')
+        ->and($card)->not->toContain('No preview image')
+        ->and($html)->not->toContain(__('capell-admin::form.enabled'));
 });
 
 it('makes disabled and unused layouts obvious in the list', function (): void {
