@@ -7,6 +7,7 @@ namespace Capell\Admin\Http\Controllers;
 use Capell\Admin\Actions\Pages\ResolvePageJourneyLanguageAction;
 use Capell\Admin\Support\AdminPanelEntrypoint;
 use Capell\Admin\Support\Filament\FilamentPanels;
+use Capell\Admin\Support\PanelAdmission;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
@@ -67,7 +68,7 @@ final class PagePreviewController extends BaseController
         }
 
         abort_unless(
-            $actor->canAccessPanel(FilamentPanels::get(AdminPanelEntrypoint::panel())),
+            PanelAdmission::admits($actor, FilamentPanels::get(AdminPanelEntrypoint::panel())),
             SymfonyResponse::HTTP_FORBIDDEN,
         );
 

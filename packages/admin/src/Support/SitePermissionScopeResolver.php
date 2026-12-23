@@ -6,8 +6,11 @@ namespace Capell\Admin\Support;
 
 use Capell\Admin\Actions\Pages\ResolveContentLockRecordAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
+use Filament\Resources\Pages\Page as ResourcePage;
+use Filament\Resources\Resource;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -29,6 +32,8 @@ final class SitePermissionScopeResolver
         $requestedSiteId = $this->requestedSiteId($request);
 
         if ($requestedSiteId === null) {
+            $this->startOnAnAssignedSite($request, $user);
+
             return;
         }
 
@@ -67,6 +72,12 @@ final class SitePermissionScopeResolver
                     return (int) $siteId;
                 }
             }
+        }
+
+        // Filament passes a record's page the key, not the model, so an embedded install looks the site up.
+        $openedSiteId = InstallMode::isEmbedded() ? $this->openedRecordSiteId($request) : null;
+        if ($openedSiteId !== null) {
+            return $openedSiteId;
         }
 
         // 1. Explicit query / form parameter — only honoured when the user
@@ -110,6 +121,64 @@ final class SitePermissionScopeResolver
         }
 
         return null;
+    }
+
+    /**
+     * The site of the record a resource page opens, when the person has a role there. Without one the
+     * record's site is ignored, and the record stays out of reach in the site they do work on.
+     */
+    private function openedRecordSiteId(Request $request): ?int
+    {
+        $route = $request->route();
+        $page = $route?->getControllerClass();
+        $key = $route?->parameter('record');
+
+        if (! is_string($page) || ! is_subclass_of($page, ResourcePage::class) || (! is_string($key) && ! is_int($key))) {
+            return null;
+        }
+
+        /** @var class-string<resource> $resource */
+        $resource = $page::getResource();
+        $model = $resource::getModel();
+        $record = $model::query()->withoutGlobalScopes()
+            ->where($resource::getRecordRouteKeyName() ?? new $model()->getRouteKeyName(), $key)
+            ->first();
+
+        $siteId = match (true) {
+            $record instanceof Site => $record->getKey(),
+            $record instanceof Model && $record->hasAttribute('site_id') => $record->getAttribute('site_id'),
+            default => null,
+        };
+
+        return is_numeric($siteId) && SiteAccess::forActor($request->user(), acrossAssignedSites: true)->canSiteId((int) $siteId)
+            ? (int) $siteId
+            : null;
+    }
+
+    /**
+     * Someone in an embedded install whose roles are all on certain sites works on one of them at a time.
+     * Until they choose, that is the default site when it is theirs, or their first, and the header says so.
+     */
+    private function startOnAnAssignedSite(Request $request, ?Authenticatable $user): void
+    {
+        if (! InstallMode::isEmbedded() || ! $user instanceof Authenticatable || ! $request->hasSession()) {
+            return;
+        }
+
+        $chosen = (int) $request->session()->get('capell.current_site_id', 0);
+        $siteIds = $this->resolveAssignedSiteIds($user);
+
+        if ($siteIds->contains($chosen) || SiteAccess::forActor($user)->allowedSiteIds() !== []) {
+            return;
+        }
+
+        $start = Site::query()->whereKey($siteIds->all())->orderByDesc('default')->orderBy('id')->value('id');
+
+        if (is_numeric($start)) {
+            $request->session()->put('capell.current_site_id', (int) $start);
+        } else {
+            $request->session()->forget('capell.current_site_id');
+        }
     }
 
     private function actorBelongsToSite(?Authenticatable $actor, Site $site): bool

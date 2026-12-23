@@ -259,6 +259,7 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInte
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
 use Capell\Admin\Support\Livewire\ContainedHandleComponents;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
+use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
@@ -383,6 +384,7 @@ use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Events\RouteMatched;
@@ -549,8 +551,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->registerAdminEventSystem();
         $this->registerShortCircuitingPersistentMiddleware();
+        $this->registerLivewireSiteScope();
 
         $this->app->scoped(PaletteRequestState::class);
+        $this->app->scoped(LivewireSiteScope::class);
         $this->app->scoped(ListAdminTranslationLocalesAction::class);
         $this->app->scoped(ImpersonationCeiling::class);
         $this->app->scoped(AdminUploadGrantRepository::class);
@@ -1098,6 +1102,21 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             static fn (PersistentMiddleware $mechanism): PersistentMiddleware => $mechanism instanceof ShortCircuitingPersistentMiddleware
                 ? $mechanism
                 : new ShortCircuitingPersistentMiddleware,
+        );
+    }
+
+    /** Each component of an update works in its own screen's site, and nothing of it outlives the request. */
+    private function registerLivewireSiteScope(): void
+    {
+        $this->app->booted(static function (): void {
+            before('snapshot-verified', static function (array $snapshot): void {
+                resolve(LivewireSiteScope::class)->enter($snapshot['memo']['path'] ?? null);
+            });
+        });
+
+        $this->app->make(Dispatcher::class)->listen(
+            RequestHandled::class,
+            static fn (RequestHandled $event) => resolve(LivewireSiteScope::class)->release($event->request),
         );
     }
 
@@ -1652,7 +1671,6 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $policies = [
             Activity::class => ActivityPolicy::class,
             BlockTemplate::class => BlockTemplatePolicy::class,
-            ShieldUtils::getRoleModel() => RolePolicy::class,
             Page::class => PagePolicy::class,
             PageUrl::class => RedirectPolicy::class,
             Layout::class => LayoutPolicy::class,
@@ -1665,10 +1683,14 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             SiteDomain::class => SiteDomainPolicy::class,
         ];
 
-        $userModel = config('auth.providers.users.model');
+        // Inside a host's panel, who may manage the host's people and roles is for the host to say.
+        if (! InstallMode::isEmbedded()) {
+            $policies[ShieldUtils::getRoleModel()] = RolePolicy::class;
+            $userModel = config('auth.providers.users.model');
 
-        if (is_string($userModel) && is_a($userModel, Model::class, true)) {
-            $policies[$userModel] = UserPolicy::class;
+            if (is_string($userModel) && is_a($userModel, Model::class, true)) {
+                $policies[$userModel] = UserPolicy::class;
+            }
         }
 
         foreach ($policies as $model => $policy) {
