@@ -47,7 +47,8 @@ final class ResolveExtensionBundlesAction
             $bundles[] = new ExtensionBundleData(
                 key: (string) $key,
                 label: (string) ($bundle['label'] ?? $key),
-                description: (string) ($bundle['description'] ?? ''),
+                // The suite description says what the whole bundle gives; the plain one describes a site without it.
+                description: (string) ($bundle['suite_description'] ?? $bundle['description'] ?? ''),
                 installable: $installable,
                 toDownload: $toDownload,
                 installed: $installed,

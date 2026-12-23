@@ -78,6 +78,12 @@ final class ReadSiteAdminMetricSeriesAction
     {
         $this->authorizeActor($actor);
 
+        return $this->hasRegisteredDefinitions();
+    }
+
+    /** The same answer for the menu, which asks before it knows whether this person may open the page. */
+    public function hasRegisteredDefinitions(): bool
+    {
         return $this->definitions()->isNotEmpty();
     }
 

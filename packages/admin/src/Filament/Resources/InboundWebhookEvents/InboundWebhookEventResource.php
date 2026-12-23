@@ -48,6 +48,15 @@ final class InboundWebhookEventResource extends Resource
         return NavigationGroupEnum::Developer;
     }
 
+    /** Out of the menu until a first event arrives; the list still opens by its address. */
+    #[Override]
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation()
+            && resolve(RuntimeSchemaState::class)->hasTable((new InboundWebhookEvent)->getTable())
+            && InboundWebhookEvent::query()->exists();
+    }
+
     #[Override]
     public static function getModelLabel(): string
     {

@@ -43,6 +43,14 @@ final class SiteAdminMetricsPage extends Page
         return NavigationGroupEnum::Reports;
     }
 
+    /** Out of the menu while nothing registers a metric; the page still opens by its address. */
+    #[Override]
+    public static function shouldRegisterNavigation(): bool
+    {
+        return parent::shouldRegisterNavigation()
+            && ReadSiteAdminMetricSeriesAction::make()->hasRegisteredDefinitions();
+    }
+
     #[Override]
     public function getTitle(): string
     {

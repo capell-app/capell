@@ -266,10 +266,9 @@ class ExtensionsPage extends Dashboard implements ExtensionTableDataSource, HasA
                     ->title(trans_choice('capell-admin::generic.extension_bundles_installed', $installed, ['bundle' => $bundle->label, 'count' => $installed]))
                     ->success();
 
-                // Packages Composer still has to add keep the notification open with the command to run.
                 if ($bundle->downloadCommand() !== null) {
                     $notification
-                        ->body(__('capell-admin::generic.extension_bundles_download_body', ['command' => $bundle->downloadCommand()]))
+                        ->body(__('capell-admin::extension_bundles.not_downloaded'))
                         ->persistent();
                 }
 
