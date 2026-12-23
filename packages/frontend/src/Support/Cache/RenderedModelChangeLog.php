@@ -73,7 +73,7 @@ final class RenderedModelChangeLog
     ];
 
     /** @var array<string, true>|null */
-    private static ?array $onEveryPage = null;
+    private ?array $onEveryPage = null;
 
     private ?int $openedAt = null;
 
@@ -269,7 +269,7 @@ final class RenderedModelChangeLog
     /** @return array<string, true> */
     private function onEveryPage(): array
     {
-        return self::$onEveryPage ??= array_fill_keys(array_map(
+        return $this->onEveryPage ??= array_fill_keys(array_map(
             static fn (string $model): string => (new $model)->getTable(),
             self::ON_EVERY_PAGE,
         ), true);
