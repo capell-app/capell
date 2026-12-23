@@ -487,11 +487,6 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
      *
      * @param  Model&Pageable<TModel>&Publishable  $page
      */
-    /**
-     * @template TModel of Model
-     *
-     * @param  Model&Pageable<TModel>&Publishable  $page
-     */
     private static function globalSearchPublishState(Model&Pageable&Publishable $page): RecordStateData
     {
         $status = resolve(PageTableStatusResolver::class)->resolve($page);

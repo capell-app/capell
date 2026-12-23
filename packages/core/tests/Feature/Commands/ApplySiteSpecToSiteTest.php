@@ -21,6 +21,7 @@ use Capell\Core\Models\Translation;
 use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\SiteSpec\SiteSpecApplierRegistry;
 use Capell\Core\Support\SiteSpec\SiteSpecHasher;
+use Capell\Core\Support\SiteSpec\SiteSpecPageSlug;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -364,6 +365,21 @@ it('refuses to guess when two pages on the site share a slug', function (): void
 
     expect(fn (): mixed => PlanSiteSpecAction::run(applySpec(applySpecPayload(basePages())), $site->refresh()))
         ->toThrow(RuntimeException::class, 'More than one page');
+});
+
+it('ignores two pages that share a slug the spec never uses', function (): void {
+    $site = BuildCapellSiteFromSpecAction::run(applySpec(applySpecPayload(basePages())));
+
+    foreach (['Archive', 'Author'] as $name) {
+        $page = Page::factory()->site($site)->withTranslations($site->language)->createOne(['name' => $name]);
+        $translation = $page->translations()->firstOrFail();
+        Translation::withoutEvents(fn () => $translation->update(['meta' => array_merge($translation->meta ?? [], ['slug' => '*'])]));
+    }
+
+    $spec = applySpec(applySpecPayload(basePages()));
+
+    expect(array_keys(PlanSiteSpecAction::make()->existingPagesBySlug($spec, $site->refresh())))
+        ->toEqualCanonicalizing(array_map(SiteSpecPageSlug::for(...), $spec->pages));
 });
 
 it('writes the page properties of a page the spec adds to an existing site', function (): void {
