@@ -8,6 +8,7 @@ use Capell\Core\Models\Site;
 use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Fixtures\Models\UserWithoutNotifications;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Filament\Facades\Filament;
 use Filament\Livewire\DatabaseNotifications;
 use Filament\Notifications\Notification;
 use Illuminate\Database\Connection;
@@ -26,13 +27,13 @@ use function Pest\Laravel\get;
 uses(CreatesAdminUser::class);
 
 /** The table Laravel's notifications:table migration creates, which capell:install adds to an app. */
-function createNotificationsTable(): void
+function createNotificationsTable(string $data = 'text'): void
 {
-    Schema::create('notifications', function (Blueprint $table): void {
+    Schema::create('notifications', function (Blueprint $table) use ($data): void {
         $table->uuid('id')->primary();
         $table->string('type');
         $table->morphs('notifiable');
-        $table->text('data');
+        $table->addColumn($data, 'data');
         $table->timestamp('read_at')->nullable();
         $table->timestamps();
     });
@@ -99,18 +100,22 @@ it('keeps the admin working with no bell when the bell could not read the notifi
 ]);
 
 it('reads the table once, and again after a migration', function (): void {
-    createNotificationsTable();
-    test()->actingAsAdmin();
-    Site::factory()->createOne();
-    $open = function (): array {
+    createNotificationsTable(data: 'json');
+    test()->actingAs(User::factory()->createOne());
+
+    // Every database asks for a table's columns in its own words, so the words are taken from this one.
+    DB::enableQueryLog();
+    Schema::getColumns('notifications');
+    $look = DB::getQueryLog()[0]['query'];
+
+    // What each full page of the admin asks its panel, without the rest of the page.
+    $open = function () use ($look): array {
         Once::flush();
         DB::flushQueryLog();
-        DB::enableQueryLog();
-        $html = (string) get(CapellDashboard::getUrl())->assertOk()->getContent();
 
         return [
-            'bell' => str_contains($html, 'database-notifications'),
-            'looks' => collect(DB::getQueryLog())->filter(fn (array $query): bool => preg_match('/pragma_table_\w+\([\'"]notifications/', $query['query']) === 1)->count(),
+            'bell' => Filament::getPanel('admin')?->hasDatabaseNotifications(),
+            'looks' => collect(DB::getQueryLog())->where('query', $look)->count(),
         ];
     };
 
