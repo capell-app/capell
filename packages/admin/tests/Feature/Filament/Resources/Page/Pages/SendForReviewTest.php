@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Filament\Widgets\Dashboard\DashboardApprovalsTable;
 use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
+use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Contracts\Publishing\AuthorizesPublicationTransition;
 use Capell\Core\Data\Publishing\PublicationTransitionRequestData;
@@ -60,6 +61,8 @@ beforeEach(function (): void {
         $table->timestamp('read_at')->nullable();
         $table->timestamps();
     });
+    // What Capell does after migrations: PostgreSQL can read inside the data only as JSON.
+    StoreNotificationDataAsJsonAction::run();
 
     $this->site = Site::factory()->withTranslations()->createOne();
     $this->author = reviewPerson('Ada Author', $this->site, RolePreset::Author);

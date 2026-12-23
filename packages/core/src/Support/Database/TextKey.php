@@ -18,6 +18,12 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class TextKey
 {
+    /** Whether this model's database refuses to compare a number with text. */
+    public static function mustBeText(Model $model): bool
+    {
+        return CapellDatabase::for($model)->family() === DatabaseFamily::PostgreSql;
+    }
+
     /**
      * @template TModel of Model
      *
@@ -26,7 +32,7 @@ final class TextKey
      */
     public static function whereMatches(Builder $query, string $textColumn, string $keyColumn): Builder
     {
-        if (CapellDatabase::for($query->getModel())->family() !== DatabaseFamily::PostgreSql) {
+        if (! self::mustBeText($query->getModel())) {
             return $query->whereColumn($textColumn, '=', $keyColumn);
         }
 

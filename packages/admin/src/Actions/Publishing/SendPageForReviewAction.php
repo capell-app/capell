@@ -13,6 +13,7 @@ use Capell\Core\Models\Page;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\DB;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 use Throwable;
@@ -37,8 +38,9 @@ final class SendPageForReviewAction
         SubmitPageForReviewAction::run($page);
 
         // The page is on their dashboard by now, so failing to tell people never makes sending it fail.
+        // A savepoint of its own: PostgreSQL refuses every later query in an open transaction once one has failed.
         try {
-            $peopleTold = $this->tellPublishers($page, $sender);
+            $peopleTold = DB::transaction(fn (): int => $this->tellPublishers($page, $sender));
         } catch (Throwable $throwable) {
             report($throwable);
             $peopleTold = 0;

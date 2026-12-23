@@ -9,10 +9,13 @@ use Capell\Admin\Filament\Livewire\PublishStatusPanel;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Core\Models\AssetAttachment;
 use Capell\Core\Models\Language;
+use Capell\Core\Models\Media;
 use Capell\Core\Models\Page;
 use Filament\Facades\Filament;
 use Filament\Tables\Contracts\HasTable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -61,6 +64,20 @@ final class PostgresqlInstallTest extends TestCase
             ->callAction('publishNow');
 
         $this->get(PageResource::getUrl('edit', ['record' => $page]))->assertOk()->assertSee($name);
+
+        // Attachments keep the key of any model as text, which PostgreSQL does not compare with a number.
+        $picture = $page->addMedia(UploadedFile::fake()->image('harbour.png', 40, 40))->toMediaCollection('image');
+        $page->assets()->create([
+            'related_type' => $page->getMorphClass(),
+            'asset_type' => $picture->getMorphClass(),
+            'asset_id' => $picture->getKey(),
+            'order' => 1,
+        ]);
+        $attachment = Page::query()->whereHas('assets')->with('assets.asset')->sole()->assets->sole();
+
+        $this->assertTrue($attachment->asset?->is($picture), 'The page loads the picture attached to it.');
+        $this->assertCount(1, Media::query()->whereHas('assetRelations')->with('assetRelations')->sole()->assetRelations, 'The picture knows where it is used.');
+        $this->assertSame(1, AssetAttachment::query()->whereHasMorph('related', [Page::class])->count());
 
         $lists = 0;
 

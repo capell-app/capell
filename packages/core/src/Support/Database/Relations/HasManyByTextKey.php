@@ -36,21 +36,26 @@ final class HasManyByTextKey extends HasMany
         );
     }
 
-    /** Laravel would write a numeric key into the SQL as a number, which PostgreSQL will not match with text. */
+    /**
+     * Laravel writes numeric keys into the SQL as numbers, which PostgreSQL will not match with text. The other
+     * databases will, and written out like that the keys do not count towards their limit on bound values.
+     */
     #[Override]
     protected function whereInMethod(Model $model, $key): string
     {
-        return 'whereIn';
+        return TextKey::mustBeText($this->related) ? 'whereIn' : parent::whereInMethod($model, $key);
     }
 
     /**
      * @param  array<int, TDeclaringModel>  $models
      * @param  string|null  $key
-     * @return array<int, string>
+     * @return array<int, int|string|null>
      */
     #[Override]
     protected function getKeys(array $models, $key = null): array
     {
-        return array_map(strval(...), parent::getKeys($models, $key));
+        $keys = parent::getKeys($models, $key);
+
+        return TextKey::mustBeText($this->related) ? array_map(strval(...), $keys) : $keys;
     }
 }

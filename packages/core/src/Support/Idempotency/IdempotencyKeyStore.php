@@ -10,9 +10,13 @@ use Capell\Core\Exceptions\MismatchedIdempotentPayload;
 use Capell\Core\Exceptions\StaleIdempotencyClaim;
 use Capell\Core\Models\IdempotencyKey;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\DeadlockException;
+use Illuminate\Database\DetectsConcurrencyErrors;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Makes an operation run once per key. The first caller to claim a key acquires it and performs the operation; a
@@ -24,6 +28,13 @@ use InvalidArgumentException;
  */
 final class IdempotencyKeyStore
 {
+    use DetectsConcurrencyErrors;
+
+    private const int ATTEMPTS = 20;
+
+    /** A lock can also time out after a long wait. That is not two callers meeting, so it is not waited for again. */
+    private const float RETRY_SECONDS = 5.0;
+
     /** A stable key for one call to an external provider (an AI model, a payment gateway) within an execution. */
     public static function forProviderCall(string $executionId): string
     {
@@ -36,36 +47,19 @@ final class IdempotencyKeyStore
     {
         throw_if($ttlSeconds < 1, InvalidArgumentException::class, 'An idempotency key needs a positive lifetime.');
 
-        return DB::transaction(function () use ($key, $payloadHash, $ttlSeconds): IdempotencyClaim {
-            $row = IdempotencyKey::query()->where('key', $key)->lockForUpdate()->first();
+        // Two callers claiming one key together can lock each other out, and the database then refuses one or both. A
+        // key can also be released between a refused insert and the look at who holds it. Either way the caller looks
+        // again, to find the key in progress or free. Inside a caller's own transaction it cannot: the database may
+        // have undone their work too, so the error is theirs.
+        $retryUntil = DB::transactionLevel() === 0 ? microtime(true) + self::RETRY_SECONDS : 0.0;
 
-            if (! $row instanceof IdempotencyKey) {
-                try {
-                    $fresh = $this->freshClaim($key, $payloadHash, $ttlSeconds);
-                    // Its own savepoint: PostgreSQL refuses every later query in a transaction once one has failed.
-                    DB::transaction(static fn (): IdempotencyKey => IdempotencyKey::query()->create($fresh));
-
-                    return new IdempotencyClaim($key, IdempotencyClaimState::Acquired, token: $fresh['claim_token']);
-                } catch (UniqueConstraintViolationException) {
-                    $row = IdempotencyKey::query()->where('key', $key)->lockForUpdate()->sole();
-                }
-            }
-
-            if ($row->hasExpired()) {
-                $fresh = $this->freshClaim($key, $payloadHash, $ttlSeconds);
-                $row->fill($fresh)->save();
-
-                return new IdempotencyClaim($key, IdempotencyClaimState::Acquired, token: $fresh['claim_token']);
-            }
-
-            throw_unless(hash_equals($row->payload_hash, $payloadHash), MismatchedIdempotentPayload::forKey($key));
-
-            if ($row->status === IdempotencyKeyStatus::Completed) {
-                return new IdempotencyClaim($key, IdempotencyClaimState::Completed, $row->result);
-            }
-
-            return new IdempotencyClaim($key, IdempotencyClaimState::InProgress);
-        });
+        return retry(
+            self::ATTEMPTS,
+            fn (): IdempotencyClaim => DB::transaction(fn (): IdempotencyClaim => $this->claimOnce($key, $payloadHash, $ttlSeconds)),
+            static fn (int $attempt): int => random_int(1, 10 * $attempt),
+            fn (Throwable $throwable): bool => microtime(true) < $retryUntil
+                && ($throwable instanceof ModelNotFoundException || $this->causedByConcurrencyError($throwable)),
+        );
     }
 
     /**
@@ -109,6 +103,41 @@ final class IdempotencyKeyStore
             ->where('status', IdempotencyKeyStatus::Pending->value)
             ->where('claim_token', $claim->token)
             ->delete();
+    }
+
+    private function claimOnce(string $key, string $payloadHash, int $ttlSeconds): IdempotencyClaim
+    {
+        $row = IdempotencyKey::query()->where('key', $key)->lockForUpdate()->first();
+
+        if (! $row instanceof IdempotencyKey) {
+            try {
+                $fresh = $this->freshClaim($key, $payloadHash, $ttlSeconds);
+                // Its own savepoint: PostgreSQL refuses every later query in a transaction once one has failed.
+                DB::transaction(static fn (): IdempotencyKey => IdempotencyKey::query()->create($fresh));
+
+                return new IdempotencyClaim($key, IdempotencyClaimState::Acquired, token: $fresh['claim_token']);
+            } catch (UniqueConstraintViolationException) {
+                $row = IdempotencyKey::query()->where('key', $key)->lockForUpdate()->sole();
+            } catch (DeadlockException $exception) {
+                // Laravel wraps the query's own error because of the savepoint. Callers know the error itself.
+                throw $exception->getPrevious() ?? $exception;
+            }
+        }
+
+        if ($row->hasExpired()) {
+            $fresh = $this->freshClaim($key, $payloadHash, $ttlSeconds);
+            $row->fill($fresh)->save();
+
+            return new IdempotencyClaim($key, IdempotencyClaimState::Acquired, token: $fresh['claim_token']);
+        }
+
+        throw_unless(hash_equals($row->payload_hash, $payloadHash), MismatchedIdempotentPayload::forKey($key));
+
+        if ($row->status === IdempotencyKeyStatus::Completed) {
+            return new IdempotencyClaim($key, IdempotencyClaimState::Completed, $row->result);
+        }
+
+        return new IdempotencyClaim($key, IdempotencyClaimState::InProgress);
     }
 
     /**

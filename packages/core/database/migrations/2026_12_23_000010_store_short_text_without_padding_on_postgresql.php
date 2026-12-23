@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Support\TableName;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -20,12 +21,15 @@ return new class extends Migration
         if (TableName::existsAndIsOwned('asset_attachments', '2026_05_10_190832_15_create_asset_attachments_table')) {
             $table = TableName::resolve('asset_attachments');
 
-            if ($this->isPadded($table, 'related_id')) {
-                Schema::table($table, static fn (Blueprint $blueprint) => $blueprint->string('related_id', 36)->change());
-            }
+            $padded = array_filter(['related_id', 'asset_id'], fn (string $column): bool => $this->isPadded($table, $column));
 
-            if ($this->isPadded($table, 'asset_id')) {
-                Schema::table($table, static fn (Blueprint $blueprint) => $blueprint->string('asset_id', 36)->change());
+            // One statement for both columns, so PostgreSQL rewrites the table once. Laravel would send one for each.
+            if ($padded !== []) {
+                DB::statement(sprintf(
+                    'ALTER TABLE %s %s',
+                    DB::connection()->getQueryGrammar()->wrapTable($table),
+                    implode(', ', array_map(static fn (string $column): string => sprintf('ALTER COLUMN %s TYPE varchar(36)', $column), $padded)),
+                ));
             }
         }
 
