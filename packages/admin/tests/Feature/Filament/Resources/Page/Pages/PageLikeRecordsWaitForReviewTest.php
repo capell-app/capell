@@ -68,6 +68,7 @@ beforeEach(function (): void {
         $table->softDeletes();
         $table->timestamps();
     });
+    $this->morphMap = Relation::morphMap();
     Relation::morphMap(['reviewable_story' => ReviewableStory::class]);
     CapellCore::registerPageVariation(new PageVariationData(name: 'story', model: ReviewableStory::class, resourceName: 'page'));
     Gate::policy(ReviewableStory::class, new class
@@ -109,6 +110,8 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    // The map is static, so a story left in it would reach later tests in the same process.
+    Relation::morphMap($this->morphMap, merge: false);
     auth()->logout();
     resolve(PermissionRegistrar::class)->setPermissionsTeamId(null);
     resolve(PermissionRegistrar::class)->teams = false;
