@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- **Save changes** and **Cancel** stay at the foot of the window on long forms, such as a person, a site and Settings. On screens with a **More** menu, a red action such as **Delete** is always in that menu, even on its own.
 - A form with a colour picker opens whatever colour is stored. A name such as `light`, an `hsl()` colour or a hex colour with transparency ended in a server error.
 - The admin menu is shorter. Website keeps what an editor uses in a normal week, at most six links, and Settings keeps five: Settings, Sites, Users, Extensions and Site health. Translations, Redirects, Languages, the activity log and other screens are on the Settings screen, under plain headings, each with a line saying what it is for. Somebody who may not open Settings gets the same list with only their own screens. No address or permission changes, and the search finds every screen. A site's own screens and menu stay as they are.
 - **Dashboard tools** is now called **Charts and figures**. The search still finds it by its old name.

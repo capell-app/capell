@@ -67,6 +67,7 @@ use Filament\GlobalSearch\Providers\DefaultGlobalSearchProvider;
 use Filament\Navigation\NavigationItem;
 use Filament\Navigation\NavigationManager;
 use Filament\Notifications\Notification;
+use Filament\Pages\BasePage;
 use Filament\Pages\Enums\SubNavigationPosition;
 use Filament\Pages\Page as FilamentPage;
 use Filament\Pages\SettingsPage as FilamentSettingsPage;
@@ -203,6 +204,7 @@ class CapellAdminPlugin implements Plugin
 
         $this->configureCreateActions();
         $this->configureFormSections();
+        $this->keepSaveInView();
     }
 
     public function discoverConfigurators(string $in, string $for): static
@@ -611,6 +613,19 @@ class CapellAdminPlugin implements Plugin
                 name: PanelsRenderHook::PAGE_HEADER_HEADING_AFTER,
                 hook: fn (): mixed => CapellScreen::isCurrent() ? EditRecordAfterHeading::render() : null,
             );
+    }
+
+    /**
+     * Save and Cancel stay at the foot of the window until the end of a long form is in view. The
+     * page editor opts out, as its Save is in the header. Filament keeps this setting for every
+     * panel in the process, so it goes back after the request for an application's other panels.
+     */
+    private function keepSaveInView(): void
+    {
+        $before = BasePage::$formActionsAreSticky;
+
+        BasePage::stickyFormActions();
+        app()->terminating(static fn () => BasePage::stickyFormActions($before));
     }
 
     private function bootEmbedded(): void
