@@ -42,6 +42,32 @@
     display: none;
 }
 
+/* Somebody who works with the keyboard sees where they are. Filament draws a ring on icon buttons
+   and fields, but none on menu links, tabs and links in a row, and on a coloured button only one in
+   the button's own pale colour. */
+.fi-sidebar-item-btn:focus-visible,
+.fi-tabs-item:focus-visible,
+.fi-ta-cell a:focus-visible,
+.fi-btn:focus-visible {
+    outline: 2px solid var(--primary-600);
+    outline-offset: 2px;
+}
+
+.fi-sidebar-item-btn:focus-visible,
+.fi-tabs-item:focus-visible {
+    outline-offset: -2px;
+}
+
+.dark
+    :is(
+        .fi-sidebar-item-btn,
+        .fi-tabs-item,
+        .fi-ta-cell a,
+        .fi-btn
+    ):focus-visible {
+    outline-color: var(--primary-400);
+}
+
 /* The header search on a phone is one icon; tapping it opens the field across the header, so the
    phone header holds the menu, a search icon and the account. */
 @media (max-width: 39.99rem) {
