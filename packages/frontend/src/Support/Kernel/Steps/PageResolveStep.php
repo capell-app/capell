@@ -11,11 +11,15 @@ use Capell\Frontend\Actions\ResolvePublicPageRequestAction;
 use Capell\Frontend\Data\FrontendWork;
 use Capell\Frontend\Data\PageResolutionData;
 use Capell\Frontend\Data\PublicPageResolutionInputData;
+use Capell\Frontend\Http\Controllers\PageController;
+use Capell\Frontend\Support\Cache\PrivateFrontendResponse;
 use Capell\Frontend\Support\Http\CrawlerDetector;
 use Capell\Frontend\Support\Logging\FrontendLogger;
 use Capell\Frontend\Support\Routing\PageResolutionRouteMetadataApplier;
 use Closure;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 
 final class PageResolveStep
 {
@@ -47,13 +51,15 @@ final class PageResolveStep
             ]);
         }
 
+        $abortMissingForBot = $this->shouldAbortForBot($work);
+
         $resolution = ResolvePublicPageRequestAction::run(new PublicPageResolutionInputData(
             site: $site,
             language: $language,
             url: $url,
             revisionPageId: $revisionPageId,
             wildcardAlreadyAttempted: $work->request->attributes->get('_frontend_wildcard_attempted') === true,
-            abortMissingForBot: $this->shouldAbortForBot($work),
+            abortMissingForBot: $abortMissingForBot,
             request: $work->request,
         ));
 
@@ -74,6 +80,12 @@ final class PageResolveStep
         }
 
         if ($resolution->shouldAbort404 || ! $resolution->page instanceof Pageable) {
+            // The plain answer is for this crawler alone. Stored by address, it would
+            // replace the site's own not-found page for the next person who asks.
+            if ($abortMissingForBot) {
+                PrivateFrontendResponse::mark($work->request);
+            }
+
             $this->set404($work);
 
             return $work;
@@ -84,14 +96,32 @@ final class PageResolveStep
         return $next($work);
     }
 
+    /**
+     * The plain 404 keeps a flood of guessed addresses cheap on Core's own page route.
+     * An address another route answers, such as llms.txt, robots.txt or a feed, exists
+     * without a page behind it, so who asks never decides whether it is served.
+     */
     private function shouldAbortForBot(FrontendWork $work): bool
     {
+        if (! $this->isAnsweredByPageRoute($work->request)) {
+            return false;
+        }
+
         $userAgent = $work->request->headers->get('User-Agent') ?? '';
 
         // An absent User-Agent used to fall through here as "not a bot"; keep
         // that behaviour so a header-stripping proxy still gets the soft path,
         // and defer the actual classification to the shared detector.
         return $userAgent !== '' && $this->crawlers->isCrawler($userAgent);
+    }
+
+    private function isAnsweredByPageRoute(Request $request): bool
+    {
+        $route = $request->route();
+
+        return ! $route instanceof Route
+            || $route->isFallback
+            || $route->getControllerClass() === PageController::class;
     }
 
     private function applyResolution(FrontendWork $work, PageResolutionData $resolution): void
