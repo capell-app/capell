@@ -12,7 +12,7 @@ return [
     'application_locale' => 'Application default (:locale)',
     'default_image_source_conflict' => 'Choose a default image source permitted by the selected image policy.',
     'site_timezone' => 'Time zone',
-    'site_timezone_helper' => 'Publishing dates for this site are chosen and shown in this time zone. Pages already scheduled still go live at the same moment.',
+    'site_timezone_helper' => "Used to choose and show this site's publishing dates. Pages already scheduled go live at the same moment.",
     'site_timezone_placeholder' => 'Not chosen: :zone is used',
     'site_domain_port' => 'Port',
     'analytics_collection_enabled' => 'Collect privacy-first analytics',
