@@ -60,5 +60,6 @@ it('opens each default role from a fresh install without the permission grid', f
 
     Livewire::test(EditRole::class, ['record' => $record->getKey()])
         ->assertSee(__('capell-admin::role_presets.custom_hint'))
-        ->assertDontSee(__('capell-admin::role_editor.search_placeholder'));
+        ->assertDontSee(__('capell-admin::role_editor.search_placeholder'))
+        ->assertActionHidden('resetRolePermissions');
 })->with(RolePreset::cases());

@@ -223,6 +223,16 @@ it('ships stylesheets a browser can read without a build', function (string $sty
         ->not->toContain('@import');
 })->with(['capell-admin.css', 'capell-panel.css']);
 
+it('shows with an outline which menu link, tab, row link or button the keyboard is on', function (string $control): void {
+    $css = (string) preg_replace('~/\*.*?\*/~s', '', File::get(dirname(__DIR__, 4) . '/resources/css/capell-panel.css'));
+    preg_match_all('/([^{}]+)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER);
+
+    $outlines = array_filter($rules, static fn (array $rule): bool => in_array($control . ':focus-visible', array_map(trim(...), explode(',', $rule[1])), true)
+        && preg_match('/outline:\s*2px solid/', $rule[2]) === 1);
+
+    expect($outlines)->toHaveCount(1);
+})->with(['.fi-sidebar-item-btn', '.fi-tabs-item', '.fi-ta-cell a', '.fi-btn']);
+
 it("keeps rules for Filament's own elements out of the stylesheet an application's panel also loads", function (): void {
     $css = (string) preg_replace('~/\*.*?\*/~s', '', File::get(dirname(__DIR__, 4) . '/resources/css/capell-admin.css'));
     preg_match_all('/([^{}]+)\{/', $css, $rules);

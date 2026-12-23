@@ -19,6 +19,7 @@ use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Media\MediaResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Filament\RawState;
+use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Models\Media;
 use Capell\Core\Models\Site;
@@ -133,6 +134,18 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
         $this->retryUploadFiles();
     }
 
+    /** The browser or the server stopped the files on their way here; nearly always one is too large. */
+    public function reportFailedDrop(): void
+    {
+        abort_unless(static::getResource()::canCreate(), 403);
+
+        Notification::make()
+            ->title(__('capell-admin::media.upload_drop_failed'))
+            ->body(__('capell-admin::media.upload_drop_failed_body', ['limit' => LibraryUploadRule::maximumSize()]))
+            ->danger()
+            ->send();
+    }
+
     #[Override]
     public function content(Schema $schema): Schema
     {
@@ -194,7 +207,10 @@ class ListMedia extends ListRecords implements HasTableLayoutPreference
                             FileUpload::make('files')
                                 ->preventFilePathTampering()
                                 ->label(__('capell-admin::media.upload_files_field'))
-                                ->helperText(__('capell-admin::media.upload_files_helper'))
+                                ->helperText(__('capell-admin::media.upload_files_helper', ['limit' => LibraryUploadRule::maximumSize()]))
+                                // Tells the browser too, so it says so before it sends a file that is too large.
+                                ->maxSize(LibraryUploadRule::maximumKilobytes())
+                                ->rule(new LibraryUploadRule)
                                 ->multiple()
                                 ->panelLayout('grid')
                                 ->maxParallelUploads(3)

@@ -10,6 +10,7 @@ use Capell\Admin\Actions\Shield\BuildRolePermissionChangeSetAction;
 use Capell\Admin\Actions\Shield\LogRolePermissionChangesAction;
 use Capell\Admin\Actions\Shield\ResetRoleToDefaultPermissionsAction;
 use Capell\Admin\Actions\Shield\ResolveDefaultRolePermissionsAction;
+use Capell\Admin\Actions\Shield\ResolvePackagePermissionsHeldByRoleAction;
 use Capell\Admin\Data\Shield\RolePermissionChangeSetData;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
@@ -57,7 +58,9 @@ class EditRole extends ShieldEditRole
         return $component->aboveContent(
             Text::make(fn (): string => $this->permissionChangePreview())
                 ->color('gray'),
-        );
+        )
+            // What a default role can do is fixed, and so is its name: there is nothing to save.
+            ->hidden(fn (): bool => RoleResource::isDefaultRole($this->roleRecord()));
     }
 
     public function permissionChangePreview(): string
@@ -88,7 +91,7 @@ class EditRole extends ShieldEditRole
                 ->requiresConfirmation()
                 ->modalHeading(__('capell-admin::generic.reset_role_permissions_heading'))
                 ->modalDescription(__('capell-admin::generic.reset_role_permissions_description'))
-                ->visible(fn (): bool => $this->isBuiltInRole())
+                ->visible(fn (): bool => $this->canBeSetBack())
                 ->authorize('update')
                 ->action(function (): void {
                     $actor = auth()->user();
@@ -164,6 +167,23 @@ class EditRole extends ShieldEditRole
     {
         return RolePreset::forRoleName($this->roleRecord()->name) instanceof RolePreset
             || $this->roleRecord()->name === config('capell.roles.super_admin', 'super_admin');
+    }
+
+    /** A default role that holds exactly its own permissions has nothing to set back. */
+    private function canBeSetBack(): bool
+    {
+        $role = $this->roleRecord();
+
+        if (! RoleResource::isDefaultRole($role)) {
+            return $this->isBuiltInRole();
+        }
+
+        $afterReset = $this->normalizePermissionNames([
+            ...ResolveDefaultRolePermissionsAction::run($role->name, $role->guard_name),
+            ...ResolvePackagePermissionsHeldByRoleAction::run($role),
+        ]);
+
+        return $afterReset !== $this->permissionNamesForRole();
     }
 
     /**

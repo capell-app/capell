@@ -26,8 +26,8 @@ final class ListKit
     public const int CACHE_SECONDS = 60;
 
     /**
-     * The header widgets for a resource's list page: the stat tiles, then the chart when
-     * the resource declares one.
+     * The header widgets for a resource's list page: the stat tiles, then the chart, closed
+     * behind "Figures", when the resource declares one.
      *
      * @param  class-string<resource&DeclaresListKit>  $resource
      * @return list<WidgetConfiguration>
