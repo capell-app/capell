@@ -266,7 +266,7 @@ final class SiteAccessQueryAllowList
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
                 // The caller supplies the scoped PageResource query; translation predicates stay correlated to those pages.
-                'applyNameSearch|$query->where(\'name\', \'like\', sprintf(\'%%%s%%\', $search))->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(\'title\', \'like\', sprintf(\'%%%s%%\', $search)))',
+                'applyNameSearch|$query->whereLike(\'name\', sprintf(\'%%%s%%\', $search))->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->whereLike(\'title\', sprintf(\'%%%s%%\', $search)))',
                 // Only global language names/codes are returned; the site predicate selects definitions without returning site data.
                 'getLanguageSearchResults|$query->whereHas(\'sites\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(' . TableName::class . '::resolve(\'sites\') . \'.id\', $activeTabSiteId))',
                 // PageResource supplies the SiteAccess-scoped page query; the translation filter stays correlated to each visible page.
@@ -286,7 +286,7 @@ final class SiteAccessQueryAllowList
             ],
             'packages/admin/src/Actions/HeaderNavigation/SearchHeaderNavigationPagesAction.php' => [
                 // The caller starts at SiteAccess::forActor; this nested search predicate stays correlated to its visible pages.
-                'applySearchConstraint|$query->where(' . TableName::class . '::resolve(\'pages\') . \'.name\', \'like\', $like)->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(\'title\', \'like\', $like)->orWhere(\'meta->slug\', \'like\', $like))->orWhereHas(\'pageUrls\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(\'url\', \'like\', $like))',
+                'applySearchConstraint|$query->whereLike(' . TableName::class . '::resolve(\'pages\') . \'.name\', $like)->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->whereLike(\'title\', $like)->orWhereLike(\'meta->slug\', $like))->orWhereHas(\'pageUrls\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->whereLike(\'url\', $like))',
             ],
             'packages/admin/src/Actions/Themes/CreateAvailableThemeAction.php' => [
                 // The receiver is a validated ThemeDefinitionData from the definition catalogue; assets are path strings, not a relation.
