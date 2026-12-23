@@ -1,0 +1,90 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Capell\Admin\Filament\Livewire\PublishStatusPanel;
+use Capell\Admin\Filament\Resources\Pages\PageResource;
+use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
+use Capell\Admin\Filament\Resources\Roles\RoleResource;
+use Capell\Core\Models\Language;
+use Capell\Core\Models\Page;
+use Filament\Facades\Filament;
+use Filament\Tables\Contracts\HasTable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+/**
+ * Copied into the disposable host by verify-postgresql-install.sh. It uses the
+ * host's installed database rather than a refreshed schema.
+ */
+final class PostgresqlInstallTest extends TestCase
+{
+    public function test_the_admin_and_a_public_page_work_on_postgresql(): void
+    {
+        $this->assertSame('pgsql', DB::connection()->getDriverName());
+        $this->assertSame('json', Schema::getColumnType('notifications', 'data'));
+
+        $this->withoutVite();
+        $this->actingAs(User::query()->where('email', (string) getenv('CAPELL_POSTGRESQL_INSTALL_EMAIL'))->firstOrFail());
+        $panel = Filament::getDefaultPanel();
+        Filament::setCurrentPanel($panel);
+
+        // The first visit goes to guided setup.
+        $this->followingRedirects()->get($panel->getUrl())->assertOk();
+
+        $name = 'PostgreSQL page ' . Str::lower(Str::random(8));
+
+        Livewire::test(CreatePage::class)
+            ->assertSuccessful()
+            ->set('data.translations', [])
+            ->fillForm([
+                'name' => $name,
+                'translations' => [
+                    (string) Str::uuid() => [
+                        'language_id' => Language::query()->firstOrFail()->getKey(),
+                        'title' => $name,
+                    ],
+                ],
+            ])
+            ->call('createAsDraft')
+            ->assertHasNoFormErrors();
+
+        $page = Page::query()->where('name', $name)->sole();
+
+        Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()])
+            ->callAction('publishNow');
+
+        $this->get(PageResource::getUrl('edit', ['record' => $page]))->assertOk()->assertSee($name);
+
+        $lists = 0;
+
+        foreach ($panel->getResources() as $resource) {
+            // A fresh install syncs no Role permissions, so it refuses that screen on every database.
+            if (! str_starts_with($resource, 'Capell\\') || $resource === RoleResource::class) {
+                continue;
+            }
+
+            $this->assertSame(200, $this->get($resource::getUrl('index'))->getStatusCode(), $resource);
+
+            $list = Livewire::test($resource::getPages()['index']->getPage());
+
+            if ($list->instance() instanceof HasTable && $list->instance()->getTable()->isSearchable()) {
+                $list->call('loadTable')->set('tableSearch', 'home')->assertOk();
+                $lists++;
+            }
+        }
+
+        $this->assertGreaterThan(5, $lists);
+
+        auth()->logout();
+        $this->flushSession();
+
+        $this->get($page->refresh()->pageUrl->full_url)->assertOk()->assertSee($name);
+    }
+}

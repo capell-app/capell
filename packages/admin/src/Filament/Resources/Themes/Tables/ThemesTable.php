@@ -383,7 +383,7 @@ class ThemesTable implements TableConfigurator
         $query = SiteAccess::current()->scope(SiteAccess::current()->query(Site::class)->ordered(), 'id');
 
         if (is_string($search) && $search !== '') {
-            $query->where('name', 'like', sprintf('%%%s%%', $search));
+            $query->whereLike('name', sprintf('%%%s%%', $search));
         }
 
         return $query
@@ -406,7 +406,7 @@ class ThemesTable implements TableConfigurator
             ->orderBy((new Page)->getLftName());
 
         if (is_string($search) && $search !== '') {
-            $query->where('name', 'like', sprintf('%%%s%%', $search));
+            $query->whereLike('name', sprintf('%%%s%%', $search));
         }
 
         return $query->with(['blueprint.roleRestrictions', 'site'])->lazy(200)

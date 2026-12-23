@@ -14,6 +14,7 @@ use Capell\Core\Actions\HostMonitor\CatchUpDeferredTasksAction;
 use Capell\Core\Actions\HostMonitor\PruneHostLoadRollupsAction;
 use Capell\Core\Actions\HostMonitor\RecordHostSampleAction;
 use Capell\Core\Actions\HostMonitor\RollUpHostLoadAction;
+use Capell\Core\Actions\Notifications\StoreNotificationDataAsJsonAction;
 use Capell\Core\Actions\RegisterModelMorphMapAction;
 use Capell\Core\Actions\ResolvePublicPageableMorphTypesAction;
 use Capell\Core\Actions\Translations\HydratePageLanguagesAction;
@@ -444,6 +445,11 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             // The cache manager probes a cache table on its own connection itself.
             if (app()->resolved(CapellCacheManager::class)) {
                 resolve(CapellCacheManager::class)->flushLocalCache();
+            }
+        });
+        Event::listen(MigrationsEnded::class, static function (MigrationsEnded $event): void {
+            if ($event->method === 'up' && ! ($event->options['pretend'] ?? false)) {
+                StoreNotificationDataAsJsonAction::run();
             }
         });
         $this->app->scoped(ProjectBuildArtifactHandlerRegistry::class);

@@ -43,6 +43,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Theme;
 use Capell\Core\Support\Browser\ClipboardScript;
+use Capell\Core\Support\Database\TextKey;
 use Capell\Core\Support\Media\ExternalVideoUrl;
 use Capell\Core\Support\Media\StorableUploadRule;
 use Capell\Core\Support\Permissions\SiteAccess;
@@ -617,10 +618,13 @@ class MediaTable implements TableConfigurator
         $attachments = new AssetAttachment;
 
         return SiteAccess::current()->scopeAssetAttachments(
-            SiteAccess::current()->query(AssetAttachment::class)
-                ->selectRaw('1')
-                ->where($attachments->qualifyColumn('asset_type'), $query->getModel()->getMorphClass())
-                ->whereColumn($attachments->qualifyColumn('asset_id'), $query->qualifyColumn($query->getModel()->getKeyName())),
+            TextKey::whereMatches(
+                SiteAccess::current()->query(AssetAttachment::class)
+                    ->selectRaw('1')
+                    ->where($attachments->qualifyColumn('asset_type'), $query->getModel()->getMorphClass()),
+                $attachments->qualifyColumn('asset_id'),
+                $query->getModel()->getQualifiedKeyName(),
+            ),
         )->toBase();
     }
 
@@ -630,10 +634,13 @@ class MediaTable implements TableConfigurator
         $attachments = new AssetAttachment;
 
         return SiteAccess::current()->scopeAssetAttachments(
-            SiteAccess::current()->query(AssetAttachment::class)
-                ->selectRaw('COUNT(*)')
-                ->where($attachments->qualifyColumn('asset_type'), $query->getModel()->getMorphClass())
-                ->whereColumn($attachments->qualifyColumn('asset_id'), $query->qualifyColumn($query->getModel()->getKeyName())),
+            TextKey::whereMatches(
+                SiteAccess::current()->query(AssetAttachment::class)
+                    ->selectRaw('COUNT(*)')
+                    ->where($attachments->qualifyColumn('asset_type'), $query->getModel()->getMorphClass()),
+                $attachments->qualifyColumn('asset_id'),
+                $query->getModel()->getQualifiedKeyName(),
+            ),
         )->toBase();
     }
 

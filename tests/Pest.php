@@ -48,6 +48,8 @@ pest()->extend(AdminTestCase::class)->group('admin')->in('../packages/admin/test
 pest()->extend(FrontendTestCase::class)->group('frontend')->in('../packages/frontend/tests');
 pest()->extend(MarketplaceTestCase::class)->group('marketplace')->in('../packages/marketplace/tests');
 pest()->group('database-portability')->in(
+    '../packages/admin/tests/Feature/Database/DatabaseFamilyAdminScreensTest.php',
+    '../packages/core/tests/Feature/Database/DatabaseFamilyQueriesTest.php',
     '../packages/core/tests/Feature/Database/DatabasePortabilityEnvironmentTest.php',
     '../packages/core/tests/Feature/Permissions/GlobalPermissionTeamUniquenessMigrationTest.php',
     '../packages/core/tests/Feature/Permissions/PermissionTeamsMigrationTest.php',

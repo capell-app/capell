@@ -121,6 +121,7 @@ trait HasMigrations
             '2026_12_16_000010_add_embedded_install_tables_and_user_columns',
             '2026_12_19_000010_clear_saved_page_editing_modes',
             '2026_12_21_000010_drop_stale_permission_pivot_primary_keys',
+            '2026_12_23_000010_store_short_text_without_padding_on_postgresql',
         ]);
     }
 

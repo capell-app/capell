@@ -42,7 +42,8 @@ final class IdempotencyKeyStore
             if (! $row instanceof IdempotencyKey) {
                 try {
                     $fresh = $this->freshClaim($key, $payloadHash, $ttlSeconds);
-                    IdempotencyKey::query()->create($fresh);
+                    // Its own savepoint: PostgreSQL refuses every later query in a transaction once one has failed.
+                    DB::transaction(static fn (): IdempotencyKey => IdempotencyKey::query()->create($fresh));
 
                     return new IdempotencyClaim($key, IdempotencyClaimState::Acquired, token: $fresh['claim_token']);
                 } catch (UniqueConstraintViolationException) {

@@ -8,12 +8,15 @@ use Capell\Core\Concerns\HasCapellTable;
 use Capell\Core\Database\Factories\AssetAttachmentFactory;
 use Capell\Core\Models\Concerns\HasUserstamps;
 use Capell\Core\Models\Contracts\Userstampable;
+use Capell\Core\Support\Database\Relations\BelongsToByTextKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Foundation\Auth\User as AuthenticatableUser;
+use Override;
 
 /**
  * @property int $id
@@ -89,5 +92,27 @@ class AssetAttachment extends Model implements Userstampable
     public function asset(): MorphTo
     {
         return $this->morphTo();
+    }
+
+    /**
+     * Laravel asks whether the related or asset record exists through a BelongsTo built here. The
+     * userstamp relations keep Laravel's own, as their columns are numbers.
+     *
+     * @template TRelatedModel of Model
+     * @template TDeclaringModel of Model
+     *
+     * @param  Builder<TRelatedModel>  $query
+     * @param  TDeclaringModel  $child
+     * @param  string  $foreignKey
+     * @param  string  $ownerKey
+     * @param  string  $relation
+     * @return BelongsTo<TRelatedModel, TDeclaringModel>
+     */
+    #[Override]
+    protected function newBelongsTo(Builder $query, Model $child, $foreignKey, $ownerKey, $relation): BelongsTo
+    {
+        return in_array($foreignKey, ['related_id', 'asset_id'], true)
+            ? new BelongsToByTextKey($query, $child, $foreignKey, $ownerKey, $relation)
+            : parent::newBelongsTo($query, $child, $foreignKey, $ownerKey, $relation);
     }
 }
