@@ -81,6 +81,7 @@ return [
     'media_set_details_credit' => 'Rights credit',
     'media_set_details_done' => '{0} Nothing was changed.|{1} Updated 1 item.|[2,*] Updated :count items.',
     'media_selected_count' => 'Selected records: :count.',
+    'media_moved_to_trash' => '{0}No file was moved to the trash|{1}1 file moved to the trash|[2,*]:count files moved to the trash',
     'media_repair_done' => 'Media health action completed: :repaired repaired, :skipped skipped.',
     'media_repair_unreadable_table' => 'The database table ":table" could not be read, so every file was kept. Ask the person who looks after your site to check it.',
     'media_repair_reason_inaccessible' => 'record is no longer accessible',

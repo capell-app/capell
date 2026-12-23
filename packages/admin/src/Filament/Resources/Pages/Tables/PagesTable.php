@@ -15,7 +15,9 @@ use Capell\Admin\Enums\AdminZone;
 use Capell\Admin\Enums\FilamentColorEnum;
 use Capell\Admin\Enums\PageAttentionEnum;
 use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Filament\Actions\ForceDeleteAction;
 use Capell\Admin\Filament\Actions\ForceDeleteBulkAction;
+use Capell\Admin\Filament\Actions\RestorePageAction;
 use Capell\Admin\Filament\Actions\RestorePageBulkAction;
 use Capell\Admin\Filament\Actions\Table\ReplicatePageAction;
 use Capell\Admin\Filament\Components\Tables\Actions\EditAction;
@@ -44,6 +46,7 @@ use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
 use Capell\Admin\Support\DatabaseUrlExpression;
 use Capell\Admin\Support\Loader\SiteLoader;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\PageUrlPresenter;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Actions\GetEditPageResourceUrlAction;
@@ -113,6 +116,7 @@ class PagesTable implements TableConfigurator
             ->columnManagerColumns(3)
             ->recordClasses(self::recordClasses(...))
             ->recordActions([
+                RestorePageAction::make(),
                 EditAction::make()->url(self::getJourneyRecordUrl(...)),
                 ActionGroup::make([
                     VisitUrlAction::make(),
@@ -152,7 +156,9 @@ class PagesTable implements TableConfigurator
                             'impact' => BuildPageDeletionImpactAction::run($record),
                         ]))
                         ->before(self::beforeRecordDelete(...))
-                        ->after(self::afterRecordDeleted(...)),
+                        ->after(self::afterRecordDeleted(...))
+                        ->successNotification(DeletedRecordsMessage::afterOne(...)),
+                    ForceDeleteAction::make(),
                 ])
                     ->color('gray'),
             ])
@@ -169,7 +175,9 @@ class PagesTable implements TableConfigurator
                         'impact' => resolve(BuildPageDeletionImpactAction::class)->handleMany($records),
                     ]))
                     ->before(self::beforeBulkDelete(...))
-                    ->after(self::afterBulkDelete(...)),
+                    ->after(self::afterBulkDelete(...))
+                    ->successNotification(DeletedRecordsMessage::afterSeveral(...))
+                    ->failureNotification(DeletedRecordsMessage::afterSeveral(...)),
                 RestorePageBulkAction::make(),
                 ForceDeleteBulkAction::make()
                     ->authorizeIndividualRecords('forceDelete')

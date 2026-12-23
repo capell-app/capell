@@ -23,7 +23,7 @@ return [
         ],
         'remove_page' => [
             'question' => 'Wie entferne ich eine Seite?',
-            'answer' => 'Öffnen Sie die Seite, dann „:more“ und „:delete“. Besucher können sie nicht mehr öffnen. Sie können sie unter den kürzlich gelöschten Einträgen zurückholen.',
+            'answer' => 'Öffnen Sie die Seite, dann „:more“ und „:delete“. Besucher können sie nicht mehr öffnen. Zum Zurückholen filtern Sie die Seitenliste nach gelöschten Einträgen.',
             'words' => 'entfernen löschen lösche papierkorb weg ausblenden seiten',
         ],
         'change_content' => [

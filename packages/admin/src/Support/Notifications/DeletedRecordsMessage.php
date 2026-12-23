@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Capell\Admin\Support\Notifications;
+
+use Capell\Admin\Filament\ListKit\ListKit;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\Page as ResourcePage;
+use Filament\Resources\Resource;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
+use Livewire\Component;
+
+/**
+ * Says in the message after a delete where the record can be brought back, with a link that opens the
+ * list with only deleted records. People who may not bring it back are not sent there.
+ */
+final class DeletedRecordsMessage
+{
+    /** @param  class-string<resource>  $resource  a list with Filament's trashed filter */
+    public static function url(string $resource): string
+    {
+        return ListKit::listUrl($resource, ['trashed' => ['value' => '0']]);
+    }
+
+    public static function afterOne(Notification $notification, Component $livewire, Model $record): Notification
+    {
+        return self::addTo($notification, $livewire, [$record]);
+    }
+
+    /** @param  iterable<Model>  $records */
+    public static function afterSeveral(Notification $notification, Component $livewire, iterable $records): Notification
+    {
+        return self::addTo($notification, $livewire, $records);
+    }
+
+    /** @param  iterable<Model>  $records */
+    private static function addTo(Notification $notification, Component $livewire, iterable $records): Notification
+    {
+        if (! $livewire instanceof ResourcePage) {
+            return $notification;
+        }
+
+        $resource = $livewire::getResource();
+
+        if (! is_subclass_of($resource, Resource::class)) {
+            return $notification;
+        }
+
+        $deleted = self::deleted($records);
+        $restorable = collect($deleted)->contains(static fn (Model $record): bool => Gate::allows('restore', $record));
+
+        if (! $restorable || ! $resource::canViewAny()) {
+            return $notification;
+        }
+
+        $label = Str::lower($resource::getPluralModelLabel());
+        $line = trans_choice('capell-admin::message.deleted_bring_back', count($deleted));
+        $body = (string) $notification->getBody();
+
+        return $notification
+            ->body($body === '' ? $line : $body . "\n" . $line)
+            ->actions([
+                Action::make('show-deleted')
+                    ->label(__('capell-admin::button.show_deleted', ['label' => $label]))
+                    ->button()
+                    ->url(self::url($resource)),
+            ]);
+    }
+
+    /**
+     * Read again: a delete may work on its own copy of the record, and some of a selection may be left.
+     *
+     * @param  iterable<Model>  $records
+     * @return list<Model>
+     */
+    private static function deleted(iterable $records): array
+    {
+        $deleted = [];
+
+        foreach ($records as $record) {
+            $fresh = $record->fresh();
+
+            if ($fresh instanceof Model && method_exists($fresh, 'trashed') && $fresh->trashed()) {
+                $deleted[] = $fresh;
+            }
+        }
+
+        return $deleted;
+    }
+}

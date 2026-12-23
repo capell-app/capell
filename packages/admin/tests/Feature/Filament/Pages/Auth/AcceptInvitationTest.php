@@ -9,7 +9,6 @@ use Capell\Admin\Enums\PageEnum;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Pages\Auth\AcceptInvitation;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Notifications\UserInvitationNotification;
@@ -73,18 +72,16 @@ it('invites a client editor from the users list and lets them sign in after choo
     expect(Filament::auth()->id())->toBe($invitee->getKey());
 });
 
-it('shows an invited client editor the Recently deleted link and page, since the invitation says they can bring pages back', function (): void {
+it('lets an invited client editor open the deleted pages, since the invitation says they can bring pages back', function (): void {
     pendingInvitationQuery();
     $invitee = User::query()->where('email', 'client@example.test')->firstOrFail();
     resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 
     test()->actingAs($invitee);
 
-    test()->get(PageResource::getUrl())
+    test()->get(PageResource::getUrl('index', ['filters' => ['trashed' => ['value' => '0']]]))
         ->assertSuccessful()
-        ->assertSee(RecentlyDeletedPage::getUrl(), escape: false);
-
-    test()->get(RecentlyDeletedPage::getUrl())->assertSuccessful();
+        ->assertSee('No deleted pages');
 });
 
 it('rejects an invitation page without a valid signature', function (): void {

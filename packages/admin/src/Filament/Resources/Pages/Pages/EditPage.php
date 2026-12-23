@@ -76,6 +76,7 @@ use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
 use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\VisitorAccess;
@@ -3003,7 +3004,8 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
                 if (! $livewire->validateDelete($this->record)) {
                     $action->halt();
                 }
-            });
+            })
+            ->successNotification(DeletedRecordsMessage::afterOne(...));
     }
 
     /**

@@ -92,7 +92,6 @@ final class AdminRoleTemplatePermissions implements RoleTemplatePermissions
             CapellPermission::PublishPage->name(),
             CapellPermission::RollbackPage->name(),
             ...$this->affixes('Page', ['restore']),
-            self::permission('view', 'RecentlyDeletedPage'),
         ]));
     }
 

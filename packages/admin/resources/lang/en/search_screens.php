@@ -8,11 +8,11 @@ declare(strict_types=1);
  */
 return [
     'dashboard' => ['about' => 'The first screen you see', 'words' => 'home start overview'],
-    'pages' => ['about' => 'Write, change and publish pages', 'words' => 'content text homepage'],
-    'media' => ['about' => 'Images, videos and files for your pages', 'words' => 'images photos pictures videos files uploads documents pdf'],
+    'pages' => ['about' => 'Write, change and publish pages', 'words' => 'content text homepage trash bin deleted restore'],
+    'media' => ['about' => 'Images, videos and files for your pages', 'words' => 'images photos pictures videos files uploads documents pdf trash bin deleted restore'],
     'translations' => ['about' => 'See which pages still need translating', 'words' => 'translate languages multilingual'],
     'redirects' => ['about' => 'Send visitors from an old address to a new one', 'words' => 'old new web address forward moved renamed url link 301'],
-    'layouts' => ['about' => 'Reuse one page arrangement on many pages', 'words' => 'templates structure columns arrange'],
+    'layouts' => ['about' => 'Reuse one page arrangement on many pages', 'words' => 'templates structure columns arrange trash bin deleted restore'],
     'themes' => ['about' => 'Change how the site looks', 'words' => 'look colours fonts design style appearance'],
     'block_templates' => ['about' => 'Blocks saved to use again', 'words' => 'saved blocks reusable sections'],
     'blueprints' => ['about' => 'Set up the types of page and content', 'words' => 'page types content types fields'],
@@ -23,11 +23,10 @@ return [
     'roles' => ['about' => 'Choose what people are allowed to do', 'words' => 'permissions allowed access rights'],
     'activity' => ['about' => 'See who changed what, and when', 'words' => 'who changed what history audit'],
     'settings' => ['about' => 'Choose how the site and the admin work', 'words' => 'options preferences configuration'],
-    'sites' => ['about' => 'Your websites and their web addresses', 'words' => 'websites domains web address'],
+    'sites' => ['about' => 'Your websites and their web addresses', 'words' => 'websites domains web address trash bin deleted restore'],
     'languages' => ['about' => 'The languages your sites are published in', 'words' => 'translate locale multilingual'],
     'site_health' => ['about' => 'Check the site for problems', 'words' => 'problems errors broken status security'],
     'reports' => ['about' => 'Lists of things to check or fix', 'words' => 'accessibility publishing readiness'],
     'extensions' => ['about' => 'Add features to the site', 'words' => 'features plugins add-ons addons packages'],
     'webhook_events' => ['about' => 'Messages received from payment, email and other providers', 'words' => 'integrations providers'],
-    'recently_deleted' => ['about' => 'Bring back deleted pages, media and layouts', 'words' => 'bin trash undo restore recover bring back'],
 ];

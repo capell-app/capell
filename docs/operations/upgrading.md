@@ -389,6 +389,12 @@ The dashboard Capell info widget also links to the Upgrades page so the upgrade 
 
 An earlier upgrade could create the Author role with nothing but the permissions for page addresses, so Authors could not open pages or media. A site without an Author role now gets the full one. The upgrade never changes an Author role that is already there, because it cannot tell whether someone chose those permissions. When yours holds only page addresses, the upgrade output says so. If you did not set it up that way, open **Roles**, edit **Author** and choose **Reset permissions**.
 
+## Recently deleted is gone
+
+Pages, Media, Layouts and Sites now restore from their own lists: choose **Only deleted records** in the list's filter, or follow the link in the message after a delete. There is nothing to do. A bookmark to `/recently-deleted` in the standalone admin opens the deleted pages. Who may restore is still decided by the restore permission of each kind of record, such as `Restore:Page`. The old `View:RecentlyDeletedPage` permission no longer does anything, and a role that still holds it needs no change.
+
+Code of your own that uses `RecentlyDeletedPage`, `PageEnum::RecentlyDeleted` or `ListRecentlyDeletedRecordsAction` must stop doing so.
+
 ## Package permissions for Authors and Editors
 
 A package can add a permission to the Author or Editor role. `php artisan capell:upgrade` gives the same permission to Administrator, so run it whenever you install or update a package. Until it has run, an Administrator may do less than an Editor, and so cannot change an Editor's account. **Reset permissions** on the Roles screen keeps a permission the role holds from a package, and never adds one. Administrator also keeps any package permission that Editor or Author still holds. A permission an owner added by hand goes, unless a package lists it without saying which roles it is for.

@@ -10,7 +10,6 @@ use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SettingsPage;
 use Capell\Admin\Filament\Pages\SiteAdminMetricsPage;
@@ -71,7 +70,6 @@ final class BuildScreenSearchEntriesAction
         ReportsPage::class => ['capell-admin::search_screens.reports.about', 'capell-admin::search_screens.reports.words'],
         ExtensionsPage::class => ['capell-admin::search_screens.extensions.about', 'capell-admin::search_screens.extensions.words'],
         InboundWebhookEventResource::class => ['capell-admin::search_screens.webhook_events.about', 'capell-admin::search_screens.webhook_events.words'],
-        RecentlyDeletedPage::class => ['capell-admin::search_screens.recently_deleted.about', 'capell-admin::search_screens.recently_deleted.words'],
     ];
 
     /** @return list<AdminSearchEntryData> */

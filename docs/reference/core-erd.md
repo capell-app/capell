@@ -89,12 +89,12 @@ The extension and marketplace tables intentionally use stable string keys such a
 
 ## External Tables Referenced By Core
 
-| Table    | Source                  | How core uses it                                                                            |
-| -------- | ----------------------- | ------------------------------------------------------------------------------------------- |
-| `users`  | Host Laravel app        | Userstamps, content locks, upgrade runs, admin notification subscriptions, and audit users. |
-| `roles`  | Spatie Permission       | Page-type access restrictions through `page_role_restrictions.role_id`.                     |
-| `media`  | Spatie Media Library    | Capell media collections and media metadata.                                                |
-| `activity_log` | Spatie Laravel Activitylog | Activity/audit trail for core models that log activity.                              |
+| Table          | Source                     | How core uses it                                                                            |
+| -------------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `users`        | Host Laravel app           | Userstamps, content locks, upgrade runs, admin notification subscriptions, and audit users. |
+| `roles`        | Spatie Permission          | Page-type access restrictions through `page_role_restrictions.role_id`.                     |
+| `media`        | Spatie Media Library       | Capell media collections and media metadata.                                                |
+| `activity_log` | Spatie Laravel Activitylog | Activity/audit trail for core models that log activity.                                     |
 
 ## Relationship Notes
 
@@ -134,5 +134,5 @@ Historical trash without a recorded page batch must be restored explicitly; its
 trashed ancestors are restored too, while descendant membership is never guessed
 from `deleted_at`. Admin recovery names only descendants allowed by the page view
 policy and explains separate recovery. Inaccessible descendants are neither named
-nor counted. Recently Deleted applies the same view policy before rendering names
-or totals and displays the recovery guidance before any action.
+nor counted. The Pages list applies the same view policy before rendering names
+or totals, and its Restore action shows the recovery guidance before it runs.

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Support\Navigation;
 
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 use Filament\Pages\Page;
@@ -42,11 +41,6 @@ final readonly class MenuScreens
             foreach (collect($group->getItems()) as $item) {
                 array_push($screens, ...$this->withChildren($item));
             }
-        }
-
-        // The sidebar links to Recently deleted from its footer, outside the groups.
-        if (in_array(RecentlyDeletedPage::class, $panel->getPages(), true) && RecentlyDeletedPage::canAccess()) {
-            $screens[] = $this->item(RecentlyDeletedPage::class);
         }
 
         return array_values(array_filter(

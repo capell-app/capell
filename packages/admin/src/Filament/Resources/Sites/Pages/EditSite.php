@@ -23,6 +23,7 @@ use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Sites\Widgets\SiteAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Admin\Support\Schemas\AdminSchemaExtensionPipeline;
 use Capell\Core\Actions\DeleteSiteAction;
 use Capell\Core\Actions\PreviewSiteDeletionImpactAction;
@@ -111,13 +112,14 @@ class EditSite extends EditRecord
             ...$extenderActions,
             RestoreAction::make()
                 ->successNotification(RestoredPhotosMessage::addTo(...))
-                ->failureNotificationTitle(__('capell-admin::message.recently_deleted_restore_cascade_denied'))
+                ->failureNotificationTitle(__('capell-admin::message.restore_cascade_denied'))
                 ->using(fn (Site $record): bool => RestoreSiteAction::run($record)),
             DeleteAction::make()
                 ->modalDescription(fn (Site $record): string => BuildSiteDeletionImpactDescriptionAction::run(
                     PreviewSiteDeletionImpactAction::run($record),
                 ))
-                ->using(fn (Site $record): bool => DeleteSiteAction::run($record)),
+                ->using(fn (Site $record): bool => DeleteSiteAction::run($record))
+                ->successNotification(DeletedRecordsMessage::afterOne(...)),
             ForceDeleteAction::make(),
             ActionGroup::make([
                 ManageSitePermissionsAction::make(),

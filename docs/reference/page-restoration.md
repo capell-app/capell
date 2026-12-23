@@ -18,8 +18,9 @@ counts. Visibility is evaluated afresh rather than retained across actions.
 
 ## Entry points and authorisation
 
-The edit action, list bulk action and Recently Deleted use the Admin restore
-action. There is no separate list row restore action. The Core model boundary
+The edit action, the list row action and the list bulk action use the Admin
+restore action. The row action asks for `Restore:Page`; the bulk action asks for
+`RestoreAny:Page` as well. The Core model boundary
 also checks every member, so direct `Page::restore()` and `restoreQuietly()` do
 not bypass the acting user's policy or site scope. Unauthenticated console
 maintenance is trusted; an unauthenticated web request is refused. Query-builder

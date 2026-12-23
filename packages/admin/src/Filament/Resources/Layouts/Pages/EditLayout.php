@@ -22,6 +22,7 @@ use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Layouts\LayoutCardData;
 use Capell\Admin\Support\Media\RestoredPhotosMessage;
+use Capell\Admin\Support\Notifications\DeletedRecordsMessage;
 use Capell\Core\Actions\ContentGraph\ReconcileContentImpactAction;
 use Capell\Core\Data\EditorImpact\EditorImpactPreviewData;
 use Capell\Core\Facades\CapellCore;
@@ -138,7 +139,8 @@ class EditLayout extends EditRecord implements ValidatesDelete
                         $livewire->dispatch('delete-action-halted');
                         $action->halt();
                     }
-                }),
+                })
+                ->successNotification(DeletedRecordsMessage::afterOne(...)),
             ForceDeleteAction::make(),
             ActionGroup::make([
                 CreateAction::make()

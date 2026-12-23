@@ -57,7 +57,7 @@ final class RestorePageBulkAction extends RestoreBulkAction
                 }
 
                 if ($notices !== []) {
-                    Notification::make()->title(__('capell-admin::message.recently_deleted_restored'))
+                    Notification::make()->title(__('capell-admin::message.record_restored'))
                         ->body(implode("\n", array_unique($notices)))->warning()->send();
                 }
             });

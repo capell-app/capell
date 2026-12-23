@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use Capell\Admin\Filament\Pages\RecentlyDeletedPage;
 use Capell\Admin\Filament\Resources\Layouts\Pages\EditLayout;
 use Capell\Admin\Filament\Resources\Layouts\Pages\ListLayouts;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
@@ -40,10 +39,10 @@ it('says how many photos came back with what was restored', function (string $ki
     expect(Media::query()->whereKey($photos->modelKeys())->count())->toBe(2)
         ->and(FilamentNotificationSnapshots::pull()->map(fn (Notification $message): string => (string) $message->getBody())->implode(' '))->toContain('2 photos came back from the trash too.');
 })->with([
-    'a page, in Recently deleted' => ['page', fn (Page $page) => (new RecentlyDeletedPage)->restoreRecord('page', $page->id)],
+    'a page, in its row' => ['page', fn (Page $page) => Livewire::test(ListPages::class)->filterTable('trashed', false)->callAction(TestAction::make('restore')->table($page))],
     'a page, in its editor' => ['page', fn (Page $page) => Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->callAction('restore')],
     'a page, in the list' => ['page', fn (Page $page) => Livewire::test(ListPages::class)->filterTable('trashed', false)->selectTableRecords([$page->id])->callAction(TestAction::make('restore')->table()->bulk())],
-    'a layout, in Recently deleted' => ['layout', fn (Layout $layout) => (new RecentlyDeletedPage)->restoreRecord('layout', $layout->id)],
+    'a layout, in its row' => ['layout', fn (Layout $layout) => Livewire::test(ListLayouts::class)->filterTable('trashed', false)->callAction(TestAction::make('restore')->table($layout))],
     'a layout, in its editor' => ['layout', fn (Layout $layout) => Livewire::test(EditLayout::class, ['record' => $layout->getRouteKey()])->callAction('restore')],
     'a layout, in the list' => ['layout', fn (Layout $layout) => Livewire::test(ListLayouts::class)->filterTable('trashed', false)->selectTableRecords([$layout->id])->callAction(TestAction::make('restore')->table()->bulk())],
     'a site, in its editor' => ['site', fn (Site $site) => Livewire::test(EditSite::class, ['record' => $site->getRouteKey()])->callAction('restore')],
@@ -55,7 +54,7 @@ it('says nothing about photos when none came back', function (): void {
     $page = Page::factory()->createOne();
     $page->delete();
 
-    (new RecentlyDeletedPage)->restoreRecord('page', $page->id);
+    Livewire::test(ListPages::class)->filterTable('trashed', false)->callAction(TestAction::make('restore')->table($page));
 
     expect(FilamentNotificationSnapshots::pull()->map(fn (Notification $message): string => (string) $message->getBody())->all())->toBe(['']);
 });
