@@ -26,4 +26,10 @@
     @if ($impact->reviewLabel !== null && $impact->reviewLabel !== '')
         <span>{{ $impact->reviewLabel }}</span>
     @endif
+
+    @if ($impact->pagesLabel !== null && $impact->pagesLabel !== '')
+        <p class="basis-full font-medium text-gray-950 dark:text-white">
+            {{ $impact->pagesLabel }}
+        </p>
+    @endif
 </div>
