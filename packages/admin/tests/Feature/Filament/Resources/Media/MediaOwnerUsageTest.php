@@ -12,7 +12,9 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PropertyDefinition;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Media\MediaUse;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)
@@ -135,3 +137,11 @@ it('does not count a page that no longer exists', function (): void {
 
     expect(BuildMediaHealthStateAction::run($orphan)->usageCount)->toBe(0);
 });
+
+it('looks up attachments by index, so a large library filters quickly', function (): void {
+    $query = MediaUse::whereUsed(CapellMedia::query());
+    $plan = collect(DB::select('EXPLAIN QUERY PLAN ' . $query->toSql(), $query->getBindings()))->pluck('detail');
+
+    expect($plan->first(fn (string $step): bool => str_contains($step, 'asset_attachments')))
+        ->toContain('asset_type=? AND asset_id=?');
+})->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'Reads the plan of SQLite.');

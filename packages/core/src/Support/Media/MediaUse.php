@@ -144,19 +144,19 @@ final class MediaUse
      * Matches a text column that holds the keys of any model with a model's own key.
      *
      * PostgreSQL refuses to compare the two, and the others then read every row. Turning the key into text, not the
-     * column into a number, keeps the column's index in use. On MySQL a cast would bring the connection's collation
-     * with it, which can clash with the column's; CONCAT() of a number does not.
+     * column into a number, keeps the column's index in use. PostgreSQL needs VARCHAR for that, not TEXT. MySQL must
+     * not use a cast: it brings the connection's collation with it, which can clash with the column's.
      */
     public static function whereTextKey(QueryBuilder $query, Model $model, string $textColumn, string $keyColumn): QueryBuilder
     {
-        $asText = match (CapellDatabase::for($model)->family()) {
-            DatabaseFamily::MySql, DatabaseFamily::MariaDb => 'CONCAT(%s)',
-            DatabaseFamily::PostgreSql => 'CAST(%s AS VARCHAR)',
-            DatabaseFamily::Sqlite => 'CAST(%s AS TEXT)',
-        };
+        $platform = CapellDatabase::for($model);
         $grammar = $query->getGrammar();
+        $key = $grammar->wrap($keyColumn);
+        $keyAsText = $platform->family() === DatabaseFamily::PostgreSql
+            ? SqlFragment::raw(sprintf('CAST(%s AS VARCHAR)', $key))
+            : $platform->queryDialect()->concatenate(SqlFragment::raw($key), SqlFragment::raw("''"));
 
-        SqlFragment::raw($grammar->wrap($textColumn) . ' = ' . sprintf($asText, $grammar->wrap($keyColumn)))->applyWhere($query);
+        new SqlFragment($grammar->wrap($textColumn) . ' = ' . $keyAsText->sql, $keyAsText->bindings)->applyWhere($query);
 
         return $query;
     }
