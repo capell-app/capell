@@ -130,9 +130,11 @@ it('counts both when two processes raise a new or an expired counter at the same
 it('stops the whole save when the database finds a deadlock while the save raises a counter', function (): void {
     $page = Page::factory()->createOne(['name' => 'Before']);
     $manager = new CapellCacheManager;
+    // The cache stores the key in another form, so the row is found by being the only one.
+    DB::table('counter_cache')->delete();
     $manager->incrementCacheKey('counter-in-a-save');
+    $counter = (string) DB::table('counter_cache')->sole()->key;
     DB::table('counter_cache')->insert(array_map(static fn (int $number): array => ['key' => 'filler-' . $number, 'value' => '0', 'expiration' => 0], range(1, 400)));
-    $counter = (string) DB::table('counter_cache')->where('key', 'like', '%counter-in-a-save%')->value('key');
     $marks = $this->marks;
 
     $process = inAnotherProcess(static function () use ($page, $counter, $marks): void {

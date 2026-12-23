@@ -106,7 +106,7 @@ _Healthy looks like deliberate global and per-site maintenance state, with gener
 
 ## Page tree
 
-**Page tree** says whether every page is under its own parent. Pages created at the same moment could once end up in the wrong place. Lists can then show a page under the wrong parent. The pages themselves and their addresses are not changed. In earlier releases, deleting a page while the tree was wrong could delete others with it: look in **Recently deleted** if a page is missing. The section gives the command that puts it right, `php artisan capell:repair-page-tree`. See [Checking and repairing the page tree](../../packages/core/docs/page-management.md#checking-and-repairing-the-page-tree).
+**Page tree** says whether every page is under its own parent. Pages created at the same moment could once end up in the wrong place. Lists can then show a page under the wrong parent. The pages themselves and their addresses are not changed. In earlier releases, deleting a page while the tree was wrong could delete others with it: if a page is missing, open **Pages** and use the **Deleted records** filter. The section gives the command that puts it right, `php artisan capell:repair-page-tree`. See [Checking and repairing the page tree](../../packages/core/docs/page-management.md#checking-and-repairing-the-page-tree).
 
 ## Server load monitor
 

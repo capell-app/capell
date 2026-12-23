@@ -8,7 +8,7 @@ Two people who created pages at the same moment could give both pages the same p
 
 `php artisan capell:upgrade` checks the tree. If pages are in the wrong place and every page has a parent on its own site, it puts them right and says how many. No address, status or date changes. If a page's parent is missing or on another site, only you can say where it belongs, so the upgrade changes nothing and tells you to run `php artisan capell:repair-page-tree`.
 
-Pages that an earlier release deleted by mistake are not brought back by the repair. Look in **Recently deleted** and restore the ones you miss.
+Pages that an earlier release deleted by mistake are not brought back by the repair. Open **Pages**, use the **Deleted records** filter and restore the ones you miss.
 
 ## Block Library moves into Layout Builder
 
