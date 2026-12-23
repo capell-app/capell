@@ -73,7 +73,10 @@ export default function capellMediaDropUpload() {
                     this.$wire
                         .uploadDroppedFiles()
                         .finally(() => (this.uploading = false)),
-                () => (this.uploading = false),
+                () => {
+                    this.uploading = false
+                    this.$wire.reportFailedDrop()
+                },
             )
         },
     }
