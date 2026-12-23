@@ -93,7 +93,7 @@ Contributors receive the resolved `FrontendContextReader` and mutable `FrontendR
 
 - `SiteResolveStep`: resolves the site, language, domain, and canonical page-relative path from the full URL. It assigns that path to both `FrontendState::effectiveUrl()` and `FrontendState::relativePath()` and may redirect to the default site when enabled.
 - `SetUrlGeneratorStep`: applies the frontend URL generator state for the resolved request, then restores Laravel's previous forced root and scheme when the step finishes or throws.
-- `PageResolveStep`: resolves the target page, supports wildcard routes, error page fallback, and returns 404 for bot user agents when no page is found.
+- `PageResolveStep`: resolves the target page, supports wildcard routes, error page fallback, and returns a plain 404 to crawlers when no page is found. That applies only to Capell's own page route: an address another route answers, such as `llms.txt` or a feed, is served whoever asks.
 - `LayoutResolverStep`: chooses the layout for the resolved page.
 - `ThemeResolverStep`: chooses the theme for rendering.
 - `RegisterThemeViewsStep`: registers theme view paths for Blade.
@@ -102,7 +102,7 @@ Contributors receive the resolved `FrontendContextReader` and mutable `FrontendR
 ## Error and redirect handling
 
 - Redirects short-circuit the pipeline and return immediately from the Kernel.
-- Errors also short-circuit; bots receive an immediate 404 when the page cannot be resolved.
+- Errors also short-circuit; on Capell's page route crawlers receive an immediate plain 404 when the page cannot be resolved. It is never stored, so the next person still gets the site's own not-found page.
 
 ## Config toggles
 

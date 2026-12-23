@@ -7,7 +7,7 @@ namespace Capell\Admin\Filament\Pages;
 use BackedEnum;
 use Capell\Admin\Actions\BuildSettingsSchemaComponentsAction;
 use Capell\Admin\Actions\Extensions\ResolveExtensionUninstallAvailabilityAction;
-use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Data\Extensions\ExtensionUninstallAvailabilityData;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Support\Navigation\NavigationGroupResolver;
@@ -135,11 +135,7 @@ abstract class AbstractPackageSettingsPage extends AbstractAdminSettingsPage
 
             $this->callHook('beforeSave');
 
-            PersistMissingSettingsDefaultsAction::run($this->settingsClass());
-
-            $settings = resolve($this->settingsClass());
-            $settings->fill($data);
-            $settings->save();
+            SaveSettingsAction::run($this->settingsClass(), $data);
 
             $this->callHook('afterSave');
         } catch (Halt $exception) {

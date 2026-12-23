@@ -19,6 +19,7 @@ it('identifies crawlers that never spell "bot"', function (string $userAgent): v
     'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome-Lighthouse',
     'Mozilla/5.0 (compatible; Yahoo! Slurp; http://help.yahoo.com/help/us/ysearch/slurp)',
     'Mozilla/5.0 (compatible; Baiduspider/2.0)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +claude-user@anthropic.com)',
     'curl/8.4.0',
     'python-requests/2.31.0',
     'Mozilla/5.0 (Macintosh) HeadlessChrome/120.0.0.0',

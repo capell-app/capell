@@ -11,6 +11,7 @@ use Capell\Admin\Actions\NormalizeDashboardFilamentWidgetSettingsAction;
 use Capell\Admin\Actions\PersistMissingSettingsDefaultsAction;
 use Capell\Admin\Actions\Reports\BuildReportVisibilityFormStateAction;
 use Capell\Admin\Actions\Reports\NormalizeReportVisibilitySettingsAction;
+use Capell\Admin\Actions\SaveSettingsAction;
 use Capell\Admin\Actions\Settings\SearchSettingsAction;
 use Capell\Admin\Data\Settings\SettingsSearchResultData;
 use Capell\Admin\Enums\DashboardEnum;
@@ -194,18 +195,15 @@ class SettingsPage extends AbstractAdminSettingsPage
                     $this->dispatch('refresh-sidebar');
                 }
 
-                PersistMissingSettingsDefaultsAction::run($settingsClass);
+                if (is_a($settingsClass, ThemeStudioSettings::class, true) && is_array($values['brandProfile'] ?? null)) {
+                    PersistMissingSettingsDefaultsAction::run($settingsClass);
 
-                $settings = resolve($settingsClass);
-
-                if ($settings instanceof ThemeStudioSettings && is_array($values['brandProfile'] ?? null)) {
-                    $values['brandProfile'] = BrandProfileData::from($settings->brandProfile)
+                    $values['brandProfile'] = BrandProfileData::from(resolve($settingsClass)->brandProfile)
                         ->merge($values['brandProfile'])
                         ->toArray();
                 }
 
-                $settings->fill($values);
-                $settings->save();
+                $settings = SaveSettingsAction::run($settingsClass, $values);
 
                 if ($settings instanceof ThemeStudioSettings) {
                     $themeStudioSettingsSaved = true;
