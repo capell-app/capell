@@ -448,7 +448,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
                 resolve(CapellCacheManager::class)->flushLocalCache();
             }
         });
-        $this->app->singleton(StoreNotificationDataAsJsonAction::class);
+        $this->app->scoped(StoreNotificationDataAsJsonAction::class);
         $ownConnection = config('database.default');
         Event::listen(MigrationsEnded::class, static function (MigrationsEnded $event) use ($ownConnection): void {
             // `migrate --database=other` makes the other connection the default while it runs.
