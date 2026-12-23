@@ -203,7 +203,7 @@ Spatie's `PermissionRegistrar` is a container singleton that reads its table nam
 | Site switcher, lockdown banner and record heading hooks | Scoped: rendered only when `CapellScreen::isCurrent()` |
 | Page editor autosave and its "Saved" status | Keep: the hook is limited to `EditPage` |
 | Opening the home page editor on the first sign-in | Skip |
-| `UserPolicy` and `RolePolicy` on the host's User and Role models | Skip |
+| `UserPolicy` and `RolePolicy` on the host's User and Role models | Only while the host has no policy for the model, and only when `capell-admin.embedded.refuse_accounts_without_policy` is not `false`. The installer sets it to `false`, so this covers installs from before that setting (`HostAccountPolicies`) |
 | Recently deleted link and agent bridge hooks | Skip |
 | Clearing the panel's navigation groups and setting Capell's | Skip |
 | Binding `NavigationManager` to `WorkspaceNavigationManager` | Skip. The host's manager is wrapped by `EmbeddedNavigationManager`, which drops only Capell's own items |
@@ -213,7 +213,7 @@ Spatie's `PermissionRegistrar` is a container singleton that reads its table nam
 | `CreateAction::configureUsing` | Keep. It configures Capell's own `CreateAction` subclass, so host create actions are unchanged in both modes |
 | Capell dashboard page | Skip: removed from the discovered pages |
 | Dashboard widgets added to the panel | Skip: registered as Livewire components only, so Capell's pages can render them but the host's dashboard does not gain them |
-| Users and Roles resources | Skip |
+| Users and Roles resources | Skip, on every panel of the application that adds Capell |
 | Shield panel plugin | Skip (embedded mode is read from `InstallMode`, not only the plugin flag) |
 | Spatie translatable panel plugin | Keep, when the panel does not already have it |
 | Installed package admin providers, configurators, extension panel wiring (`InstalledPanelRuntime::extend`) | Keep |
@@ -249,6 +249,7 @@ The rest of the option's contract:
 - Refuses unless `--admin-email` names an existing account, and refuses `--force`, `--demo`, `--theme`, `--site-type` and `--packages`. It installs Core and Admin only; themes and extensions are added from Admin afterwards. The theme prompt is not offered.
 - Refuses when the provider already adds `CapellAdminPlugin` without `->embedded()`, or when `panel()` is not a single `return $panel->...` chain, and asks for the line to be added by hand. It also refuses when the database already holds a standalone install.
 - Writes `CAPELL_PANEL_MODE=embedded` to `.env` before it touches the provider (`CapellAdminPlugin::make()->embedded()` refuses to boot without it). Without a `.env`, the environment must already set it.
+- Writes `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false` to `.env` when the key is not there, and says that a Users or Roles screen of the host's needs a policy.
 - Adds the plugin line and its import with `EmbeddedPanelPluginPatch`, the only install patch that runs in embedded mode. `UserModelPatch`, `AdminPanelThemePatch`, the runtime role patch and the welcome route are not run. The doctor accepts the host's own `bootstrap/app.php` for the combined role.
 - Skips the panel scaffold, `filament:upgrade`, the permission sync, Shield, the Tailwind sources, the resource rebuild, the sitemap, developer tooling and every frontend after-install step.
 - Gives the named account the Administrator role on every site in `capell_role_assignments`.

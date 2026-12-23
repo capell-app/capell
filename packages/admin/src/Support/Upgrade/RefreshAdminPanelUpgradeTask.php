@@ -10,6 +10,7 @@ use Capell\Admin\Enums\PermissionSyncMode;
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Support\AdminRuntimeActivator;
+use Capell\Admin\Support\Permissions\HostAccountPolicies;
 use Capell\Core\Contracts\UpgradeTaskContract;
 use Capell\Core\Data\UpgradeContext;
 use Capell\Core\Enums\Install\InstallMode;
@@ -63,6 +64,12 @@ final readonly class RefreshAdminPanelUpgradeTask implements UpgradeTaskContract
 
         if ($gained !== null && $this->authorOnlyChangesPageAddresses()) {
             $context->addNote(__('capell-admin::message.author_only_changes_page_addresses'));
+        }
+
+        $accounts = HostAccountPolicies::notice();
+
+        if ($accounts !== null) {
+            $context->addNote($accounts);
         }
 
         $this->call('filament:clear-cached-components');

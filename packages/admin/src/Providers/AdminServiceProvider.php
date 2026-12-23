@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Providers;
 
-use BezhanSalleh\FilamentShield\Support\Utils as ShieldUtils;
 use Capell\Admin\Actions\CreateDefaultPagesAction;
 use Capell\Admin\Actions\Media\StoreAdminUploadedFilesAction;
 use Capell\Admin\Actions\Media\ValidateAdminUploadStateAction;
@@ -182,11 +181,9 @@ use Capell\Admin\Policies\LayoutPolicy;
 use Capell\Admin\Policies\MediaPolicy;
 use Capell\Admin\Policies\PagePolicy;
 use Capell\Admin\Policies\RedirectPolicy;
-use Capell\Admin\Policies\RolePolicy;
 use Capell\Admin\Policies\SiteDomainPolicy;
 use Capell\Admin\Policies\SitePolicy;
 use Capell\Admin\Policies\ThemePolicy;
-use Capell\Admin\Policies\UserPolicy;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\Activity\ActivityResourceLinkRegistry;
 use Capell\Admin\Support\Activity\AdminActivitySettingsReader;
@@ -231,6 +228,7 @@ use Capell\Admin\Support\DashboardReports\NullActivityTrailQueryProvider;
 use Capell\Admin\Support\Diagnostics\Checks\AdminPanelUserRoleCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminUserAccessCheck;
+use Capell\Admin\Support\Diagnostics\Checks\HostAccountPolicyCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
@@ -280,6 +278,7 @@ use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
+use Capell\Admin\Support\Permissions\HostAccountPolicies;
 use Capell\Admin\Support\Properties\PropertyConstraintPageAuthoringValidator;
 use Capell\Admin\Support\ProvenanceRouteCollection;
 use Capell\Admin\Support\Publish\WorkflowPublishPanelExtender;
@@ -584,7 +583,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             'Capell\\Admin\\Support\\Media\\LegacyAdminMediaFieldFactoryAdapter',
         );
         $this->app->bind(AdminPanelUrlResolver::class, FilamentAdminPanelUrlResolver::class);
-        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class], DoctorCheck::TAG);
+        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class], DoctorCheck::TAG);
         $this->app->singleton(InstalledPanelRuntime::class);
         $this->securePeekPreviews();
         // Each route records who serves it as it is registered, before any route is cached.
@@ -1688,13 +1687,10 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         ];
 
         // Inside a host's panel, who may manage the host's people and roles is for the host to say.
-        if (! InstallMode::isEmbedded()) {
-            $policies[ShieldUtils::getRoleModel()] = RolePolicy::class;
-            $userModel = config('auth.providers.users.model');
-
-            if (is_string($userModel) && is_a($userModel, Model::class, true)) {
-                $policies[$userModel] = UserPolicy::class;
-            }
+        if (InstallMode::isEmbedded()) {
+            $this->app->booted(static fn () => HostAccountPolicies::register());
+        } else {
+            $policies = [...$policies, ...HostAccountPolicies::models()];
         }
 
         foreach ($policies as $model => $policy) {

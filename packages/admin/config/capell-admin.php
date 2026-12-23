@@ -299,5 +299,10 @@ return [
         // The sidebar group Capell's screens sit under in a host's panel, when the plugin is
         // added with CapellAdminPlugin::make()->embedded(). Null uses the translated "Content".
         'navigation_group' => null,
+
+        // Filament opens a screen for a model without a policy to everybody who may enter the panel.
+        // Capell keeps the host's own Users and Roles screens closed until each has a policy, unless
+        // this is false. The installer sets it to false for a new install, so the host's rules apply alone.
+        'refuse_accounts_without_policy' => env('CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY', true),
     ],
 ];

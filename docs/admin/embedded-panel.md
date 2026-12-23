@@ -12,7 +12,7 @@ If your application already runs a Filament panel, you can add Capell's screens 
     php artisan capell:install --panel=backoffice --admin-email=you@example.com
     ```
 
-    `--plan` lists every file and table the install would change, and changes nothing. The install adds the plugin line below to your panel provider and sets `CAPELL_PANEL_MODE=embedded` in `.env`. The account gets the Administrator role on every site.
+    `--plan` lists every file and table the install would change, and changes nothing. The install adds the plugin line below to your panel provider and sets two values in `.env`: `CAPELL_PANEL_MODE=embedded` and `CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false`. Set both in your other environments too. The account gets the Administrator role on every site.
 
     ```php
     ->plugin(CapellAdminPlugin::make()->embedded())
@@ -28,15 +28,17 @@ If your application already runs a Filament panel, you can add Capell's screens 
     @source '../../../../storage/capell/tailwind-classes.txt';
     ```
 
-3. Before you deploy, make sure your User model implements `Filament\Models\Contracts\FilamentUser`. Filament lets any signed-in account into a panel on a local machine, and nobody into it elsewhere until your model has `canAccessPanel()`. `php artisan capell:doctor` says so when people with a Capell role cannot open the panel.
+3. If your panel has a Users or Roles screen of its own, make sure its model has a policy, for example with `php artisan make:policy UserPolicy --model=User`. Without one, Filament opens the screen to everybody who may enter the panel. Capell's own roles do not decide this. `php artisan capell:doctor` names a model that has no policy.
 
-4. Give other people a Capell role. Capell does not read your own roles or permissions. Each role adds to the one before it:
+4. Before you deploy, make sure your User model implements `Filament\Models\Contracts\FilamentUser`. Filament lets any signed-in account into a panel on a local machine, and nobody into it elsewhere until your model has `canAccessPanel()`. `php artisan capell:doctor` says so when people with a Capell role cannot open the panel.
 
-    | Role          | Value           | Can                                                                                                                     |
-    | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------- |
-    | Author        | `author`        | Create and edit pages, page addresses, redirects and media                                                              |
-    | Editor        | `editor`        | Also publish, restore and roll back pages, and open Recently deleted                                                    |
-    | Administrator | `administrator` | Also delete pages, media and redirects, and manage menus, its site's settings, page restrictions and the public sitemap |
+5. Give other people a Capell role. Capell does not read your own roles or permissions. Each role adds to the one before it:
+
+    | Role          | Value           | Can                                                                                                                                                         |
+    | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+    | Author        | `author`        | Create and edit pages, page addresses, redirects and media. On a page that is already live, they can also publish their changes, which visitors see at once |
+    | Editor        | `editor`        | Also publish, restore and roll back pages, and open Recently deleted                                                                                        |
+    | Administrator | `administrator` | Also delete pages, media and redirects, and manage menus, its site's settings, page restrictions and the public sitemap                                     |
 
     There is no screen for this in your panel yet, so give roles from code:
 
@@ -49,13 +51,13 @@ If your application already runs a Filament panel, you can add Capell's screens 
 
     Settings, Extensions, Layouts, Themes, Blueprints, Languages, Security, Site health, Upgrade and Reports are developer tools. They open for an account whose `show_developer_tools` column is on. The installer switches it on for the account you name.
 
-Who may open your panel is still decided by your own `canAccessPanel()`. Capell decides only who may use Capell's screens. It puts no policy on your User or Role model.
+Who may open your panel is still decided by your own `canAccessPanel()`. Capell decides only who may use Capell's screens. Your own policies decide who may manage your users and roles. An install from an earlier release keeps Capell's rule there until you add a policy: see [Your own Users and Roles screens](../operations/upgrading.md#your-own-users-and-roles-screens).
 
 ## Which site people work on
 
 - Somebody with a role on every site sees all sites until they pick one from the switcher.
 - Somebody with roles on certain sites works on one at a time. They start on the default site when it is one of theirs, or on their first, and the switcher offers only their own sites.
-- A page, menu or other record opened from a link opens in its own site, and only for somebody with a role there.
+- A page, menu or site opened from a link opens in its own site, and only for somebody with a role there. Other records, such as an image, answer "not found" until that person switches to the record's site.
 
 ## Show pages to visitors
 
@@ -63,14 +65,14 @@ Who may open your panel is still decided by your own `canAccessPanel()`. Capell 
 
 ```bash
 composer require capell-app/frontend capell-app/marketplace capell-app/navigation capell-app/layout-builder capell-app/theme-foundation -W
-php artisan capell:upgrade
 php artisan capell:extension-install capell-app/navigation
 php artisan capell:extension-install capell-app/layout-builder
 php artisan capell:extension-install capell-app/theme-foundation
+php artisan capell:upgrade
 php artisan capell:frontend-after-install --apply
 ```
 
-- `capell:upgrade` creates the tables of Frontend and Marketplace. `capell:extension-install` does not accept those two. Until it has run, the Extensions screen shows an error.
+- `capell:upgrade` creates the tables of Frontend and Marketplace, which `capell:extension-install` does not accept. Run it after the three installs, because Theme Foundation's upgrade needs a table that Layout Builder creates. Until it has run, the Extensions screen shows an error.
 - Navigation has a setup command of its own that makes the first menus, listed by `php artisan list capell`. Run it once. Until then, **New Menu** asks for a blueprint that does not exist.
 - `capell:frontend-after-install` prints an import and an `input` line for `vite.config.js` when they are missing. Add them and run it again.
 

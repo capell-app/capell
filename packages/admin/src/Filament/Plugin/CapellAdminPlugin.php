@@ -872,8 +872,8 @@ class CapellAdminPlugin implements Plugin
             $this->discoverInstalledPackageFilamentResources(),
         )));
 
-        if ($this->embedded) {
-            // The host's users and roles stay the host's to manage.
+        if (InstallMode::isEmbedded()) {
+            // The host's users and roles stay the host's to manage, on every panel that adds Capell.
             $resources = array_values(array_diff($resources, [UserResource::class, RoleResource::class]));
         }
 

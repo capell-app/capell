@@ -11,11 +11,10 @@ use Capell\Admin\Data\Dashboard\FirstRunStateData;
 use Capell\Admin\Data\Dashboard\FirstRunTaskData;
 use Capell\Admin\Filament\Resources\Pages\PageResource;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
-use Capell\Admin\Policies\RolePolicy;
-use Capell\Admin\Policies\UserPolicy;
 use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\SitePermissionScopeResolver;
 use Capell\Admin\Tests\AdminTestCase;
+use Capell\Admin\Tests\Support\PostsLivewireUpdates;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Page;
@@ -33,16 +32,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Testing\TestResponse;
 use Livewire\Component;
-use Livewire\Livewire;
-use Livewire\Mechanisms\HandleRequests\HandleRequests;
 
 use function Livewire\on;
 
 use Override;
 use PHPUnit\Framework\Attributes\TestWith;
-use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
 
 /**
@@ -51,6 +46,8 @@ use Spatie\Permission\PermissionRegistrar;
  */
 final class EmbeddedPanelEditingTest extends AdminTestCase
 {
+    use PostsLivewireUpdates;
+
     /** @var array<string, class-string<Model>> */
     private array $originalMorphMap = [];
 
@@ -202,6 +199,14 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
             ->assertSee(__('capell-admin::generic.use_site_in_admin', ['site' => $second->site->name]))
             ->assertDontSee(__('capell-admin::generic.use_site_in_admin', ['site' => $outside->site->name]));
         $this->get($list . '?site=' . $second->site_id)->assertOk()->assertSee($second->name)->assertDontSee($first->name);
+
+        // With the second site chosen, a page of the first still opens in its own, and the switcher says so.
+        // The host's header has no Tools menu to hold the switcher on a small screen, so it is not hidden there.
+        $html = (string) $this->get(PageResource::getUrl('edit', ['record' => $first], panel: 'backoffice'))->assertOk()
+            ->assertSee(__('capell-admin::generic.site_switcher_label', ['site' => $first->site->name]))
+            ->getContent();
+        $this->assertMatchesRegularExpression('/<div[^>]*data-capell-site-switcher[^>]*>/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<div[^>]*(max-lg:hidden[^>]*data-capell-site-switcher|data-capell-site-switcher[^>]*max-lg:hidden)[^>]*>/', $html);
     }
 
     public function test_settings_open_when_the_host_has_no_users_screen(): void
@@ -213,12 +218,6 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
         $this->actingAs($administrator);
 
         $this->get('/backoffice/settings')->assertOk();
-    }
-
-    public function test_the_hosts_people_and_roles_get_no_capell_policy(): void
-    {
-        $this->assertNotInstanceOf(UserPolicy::class, Gate::getPolicyFor(HostAccount::class));
-        $this->assertNotInstanceOf(RolePolicy::class, Gate::getPolicyFor(config('permission.models.role')));
     }
 
     /** What an extension's policy asks of the person's model, on every page that draws the menu. */
@@ -244,6 +243,18 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
         $this->actingAs($this->everySiteAccount(RoleTemplate::Administrator));
 
         $this->get(PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'))->assertOk()->assertSee('data-page-editor-autosave', false);
+    }
+
+    /** Filament asks before leaving only where the panel says so, and this host's panel does not. */
+    public function test_leaving_the_page_editor_with_unsaved_words_asks_first(): void
+    {
+        $page = $this->pageOn(Site::factory()->createOne());
+        $this->actingAs($this->account([RoleTemplate::Editor->value => $page->site]));
+
+        $this->assertFalse(Filament::getPanel('backoffice')?->hasUnsavedChangesAlerts());
+        foreach ([PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'), PageResource::getUrl('create', panel: 'backoffice')] as $url) {
+            $this->get($url)->assertOk()->assertSee('setUpFilamentUnsavedDataChangesAlert', false);
+        }
     }
 
     /** A host may call its panel "admin" too; where its sign-in leads is still the host's choice. */
@@ -316,20 +327,7 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
     /** The page editor's Livewire snapshot, as the browser receives it. */
     private function editor(Page $page): string
     {
-        $html = (string) $this->get(PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'))->assertOk()->getContent();
-
-        return array_find(
-            $this->snapshots($html),
-            static fn (string $snapshot): bool => json_decode($snapshot, true)['memo']['name'] === EditPage::class,
-        ) ?? throw new RuntimeException('The page editor was not on the page.');
-    }
-
-    /** @return list<string> */
-    private function snapshots(string $html): array
-    {
-        preg_match_all('/wire:snapshot="([^"]+)"/', $html, $matches);
-
-        return array_map(static fn (string $snapshot): string => html_entity_decode($snapshot, ENT_QUOTES), $matches[1]);
+        return $this->snapshotOf(EditPage::class, PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice'));
     }
 
     /**
@@ -346,17 +344,5 @@ final class EmbeddedPanelEditingTest extends AdminTestCase
             'updates' => [sprintf('data.translations.%s.title', $translation) => $title],
             'calls' => [['path' => '', 'method' => $method, 'params' => []]],
         ];
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $components
-     */
-    private function update(array $components): TestResponse
-    {
-        // A browser's next request starts afresh; the test's application would keep what the last one left.
-        Livewire::flushState();
-        $this->app->forgetScopedInstances();
-
-        return $this->postJson(resolve(HandleRequests::class)->getUpdateUri(), ['components' => $components], ['X-Livewire' => 'true']);
     }
 }

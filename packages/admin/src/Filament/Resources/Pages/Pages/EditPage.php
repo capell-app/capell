@@ -248,6 +248,9 @@ class EditPage extends EditRecord implements HasPageResource, ValidatesDelete
 
     protected bool $wasSavedInThisRequest = false;
 
+    /** A host's panel need not ask before somebody leaves with unsaved words; the page editor always does. */
+    protected ?bool $hasUnsavedDataChangesAlert = true;
+
     protected ?bool $isWaitingForReview = null;
 
     /**

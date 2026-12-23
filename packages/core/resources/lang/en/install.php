@@ -43,11 +43,14 @@ return [
         'starter_users_refused' => '{1} Skipped :count starter account: an embedded install never adds accounts to the host application.|[2,*] Skipped :count starter accounts: an embedded install never adds accounts to the host application.',
         'intro' => 'Installing Capell into the :panel panel (:path).',
         'complete' => 'Capell is installed into the :panel panel. Sign in as :email to open it.',
+        'accounts_open' => 'If your panel has a Users or Roles screen of its own, add a policy for its model first: without one, Filament opens the screen to everybody who may enter the panel.',
+        'accounts_closed' => 'If your panel has a Users or Roles screen of its own, Capell keeps it closed to everybody but its Administrators until you add a policy for its model or set CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false in the environment.',
         'plan' => [
             'title' => 'Capell install plan for the :panel panel',
             'files' => 'Files changed',
             'provider' => ':path: adds ->plugin(CapellAdminPlugin::make()->embedded()) and its use line',
             'env' => '.env: sets CAPELL_PANEL_MODE=embedded',
+            'accounts_env' => '.env: sets CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY=false, so your own rules alone decide who manages people and roles',
             'migrations' => 'database/migrations and database/settings: Capell migrations are published (the Spatie permission migration is not)',
             'storage_link' => 'public/storage: linked with storage:link when the link is missing',
             'tables_created' => 'Capell tables created',
@@ -293,6 +296,7 @@ return [
             'first_page' => [
                 'editable' => 'Published, and you can edit it in Admin',
                 'present_unverified' => 'Published. Admin will offer its edit link from the next request',
+                'not_served' => 'Ready to edit in Admin. Visitors do not see it yet',
                 'present_unverified_no_admin' => 'Published. No Admin panel is installed to edit it',
                 'draft' => 'Created but not published yet',
                 'missing' => 'Not created yet',
