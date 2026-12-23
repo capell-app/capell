@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Support\Navigation;
 
 use Capell\Admin\Contracts\Diagnostics\SiteHealthSubpage;
+use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\AbstractExtensionPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
@@ -26,6 +27,11 @@ final readonly class ExtensionPageMenu
     public function hides(string $page): bool
     {
         if (! is_subclass_of($page, Page::class) || $this->registry->packageNameForPage($page) === null) {
+            return false;
+        }
+
+        // A page that takes a Core screen's place in the menu has to be in it, or the Core screen would show instead.
+        if (in_array($page, CapellAdmin::getNavigationReplacements(), true)) {
             return false;
         }
 

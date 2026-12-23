@@ -291,6 +291,8 @@ return [
         // Sidebar limits, enforced by the navigation tests with every
         // first-party package installed. Raising one is a reviewed decision.
         'max_groups' => 9,
+        // Links in the Website group; the rest are listed on the Settings screen.
+        'max_website_items' => 6,
         'max_items_per_group' => 12,
         'min_items_per_group' => 2,
     ],

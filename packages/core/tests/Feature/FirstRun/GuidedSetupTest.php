@@ -194,6 +194,29 @@ it('creates the chosen pages as private drafts on the existing site and records 
         ->and(ResolveGuidedSetupStateAction::run($user)->needsSetup)->toBeFalse();
 });
 
+it('creates and publishes the pages of every kind of site when a package made two pages with one address', function (string $presetKey): void {
+    $site = installedSite();
+    allowPublishing();
+
+    // Blog adds an archive page and an author page, both at the address "*".
+    foreach (['Archive', 'Author'] as $name) {
+        $page = Page::factory()->site($site)->withTranslations($site->language)->createOne(['name' => $name]);
+        $translation = $page->translations()->firstOrFail();
+        Translation::withoutEvents(fn () => $translation->update(['meta' => array_merge($translation->meta ?? [], ['slug' => '*'])]));
+    }
+
+    CompleteGuidedSetupAction::run(new GuidedSetupInputData(presetKey: $presetKey, siteName: 'Hartley Bookings', pageSlugs: ['about', 'contact']), $site);
+
+    expect(data_get($site->refresh()->meta, 'guided_setup.page_uuids'))->not->toBeEmpty();
+
+    PublishGuidedSetupSiteAction::run($site, guidedSetupAdmin());
+
+    expect(data_get($site->refresh()->meta, 'guided_setup.published_at'))->not->toBeNull();
+})->with(fn (): array => array_map(
+    static fn (string $file): string => (string) data_get(json_decode((string) file_get_contents($file), true), 'key'),
+    (array) glob(dirname(__DIR__, 3) . '/resources/site-spec/presets/*.json'),
+));
+
 it('holds the uploaded logo back from the site until it is published', function (): void {
     $site = installedSite();
     Storage::fake(GuidedSetupLogo::DISK);

@@ -22,7 +22,7 @@ use Override;
  */
 final class ListKitStatsWidget extends StatsOverviewWidget
 {
-    /** On a phone the tiles become one compact row that scrolls sideways (capell-admin.css). */
+    /** One low row of tiles, which on a phone scrolls sideways (capell-admin.css). */
     public const string TILES_CLASS = 'capell-list-kit-tiles';
 
     public const string TILE_CLASS = 'capell-list-kit-tile';
@@ -63,13 +63,18 @@ final class ListKitStatsWidget extends StatsOverviewWidget
 
         foreach ($tiles as $tile) {
             $value = $values[$tile->key] ?? 0;
+            $colour = $value > 0 ? $tile->getColor() : 'gray';
 
             $stats[] = Stat::make($tile->getLabel(), number_format($value))
-                ->description($value > 0 && $tile->getDescription() !== '' ? $tile->getDescription() : null)
                 ->icon($tile->getIcon())
-                ->color($value > 0 ? $tile->getColor() : 'gray')
+                ->color($colour)
                 ->url(ListKit::listUrl($resource, $tile->getFilters()))
-                ->extraAttributes(['class' => self::TILE_CLASS]);
+                // The tiles are one line high: the number carries the colour, and what a tile
+                // means shows when it is pointed at.
+                ->extraAttributes(array_filter([
+                    'class' => $colour === 'gray' ? self::TILE_CLASS : self::TILE_CLASS . ' fi-color fi-color-' . $colour,
+                    'title' => $value > 0 ? $tile->getDescription() : '',
+                ]));
         }
 
         return $stats;
