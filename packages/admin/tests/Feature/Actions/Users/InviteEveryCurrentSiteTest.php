@@ -237,6 +237,22 @@ it('sends nothing when a site-limited person forges the invitation request', fun
     Notification::assertNothingSent();
 })->with(['no sites' => [false], 'every site' => [true]]);
 
+it('never turns a chosen site that has gone into every site when the role is changed', function (): void {
+    test()->actingAs(globalInviter());
+
+    Livewire::test(ListUsers::class)
+        ->mountAction('inviteUser')
+        ->set('mountedActions.0.data.name', 'New Colleague')
+        ->set('mountedActions.0.data.email', 'colleague@example.test')
+        ->set('mountedActions.0.data.site_ids', [999999])
+        ->set('mountedActions.0.data.preset', RolePreset::Administrator->value)
+        ->callMountedAction()
+        ->assertHasActionErrors(['site_ids.0']);
+
+    expect(invitedColleague())->toBeNull();
+    Notification::assertNothingSent();
+});
+
 it('checks the inviter again on each site, so one who loses their access while inviting creates no account', function (): void {
     $actor = globalInviter();
 

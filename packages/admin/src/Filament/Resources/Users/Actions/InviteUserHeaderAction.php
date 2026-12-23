@@ -52,7 +52,10 @@ final class InviteUserHeaderAction
                     // The sites on offer can differ from role to role.
                     ->live(condition: fn (): bool => ! self::reachesEverySite())
                     ->afterStateUpdated(function (Get $get, Set $set): void {
-                        $set('site_ids', self::startingSites($get('preset'), (array) $get('site_ids')));
+                        // For someone who works on every site an empty field means all of them, so nothing is taken out.
+                        if (! self::reachesEverySite()) {
+                            $set('site_ids', self::startingSites($get('preset'), (array) $get('site_ids')));
+                        }
                     })
                     ->required(),
                 Select::make('site_ids')
