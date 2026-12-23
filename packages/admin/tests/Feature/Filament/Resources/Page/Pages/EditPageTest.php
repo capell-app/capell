@@ -285,7 +285,7 @@ it('edit page hides authoring surface markup', function (string $editingMode): v
     'title and layout' => ['layout_first'],
 ]);
 
-it('shows page state and the page url as a link in the edit page subheading', function (): void {
+it('shows page state and a switched-off page url as plain text in the edit page subheading', function (): void {
     $site = Site::factory()
         ->withTranslations(siteDomainData: [
             'scheme' => 'https',
@@ -317,12 +317,12 @@ it('shows page state and the page url as a link in the edit page subheading', fu
     assert($subheading instanceof Htmlable);
 
     // Site, Page type, and Layout remain in the form; the header surfaces state
-    // and the URL — rendered as a clickable link when one is resolvable.
+    // and the URL, which is a link only while visitors can open the page.
     expect($subheading->toHtml())
         ->toContain(__('capell-admin::table.page_availability_no_active_url'))
         ->toContain(__('capell-admin::table.url'))
         ->toContain('https://example.test/context-page')
-        ->toContain('<a href="https://example.test/context-page"')
+        ->not->toContain('<a href="https://example.test/context-page"')
         ->not->toContain(__('capell-admin::table.site'))
         ->not->toContain(__('capell-admin::generic.page_type'))
         ->not->toContain(__('capell-admin::table.layout'))
