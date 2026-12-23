@@ -18,6 +18,9 @@ const FAILED_CHECKS_BEFORE_LOCK = 2
 
 export default function capellContentLockHeartbeat(config) {
     return {
+        // Raise this, and the number content-lock-heartbeat.blade.php asks for, when the notices there
+        // read something new from this script. A page with an older script then asks for a reload.
+        noticeVersion: 1,
         heartbeatUrl: config.heartbeatUrl ?? '',
         releaseUrl: config.releaseUrl ?? '',
         logoutUrl: config.logoutUrl ?? '',
