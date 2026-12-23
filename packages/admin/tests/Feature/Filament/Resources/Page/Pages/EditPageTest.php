@@ -1309,9 +1309,11 @@ it('requires confirmation before adding redirects from the url change notificati
 });
 
 it('warns when the page URL changes and clears the warning on the next save', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
-    $originalUrl = $page->pageUrl()->where('language_id', $language->getKey())->value('url');
 
     $component = Livewire::test(EditPage::class, [
         'record' => $page->getRouteKey(),
@@ -1335,16 +1337,7 @@ it('warns when the page URL changes and clears the warning on the next save', fu
         'type' => null,
     ]);
 
-    assertDatabaseHas(PageUrl::class, [
-        'pageable_id' => $page->getKey(),
-        'pageable_type' => $page->getMorphClass(),
-        'language_id' => $language->getKey(),
-        'url' => $originalUrl,
-        'type' => 'redirect',
-        'is_manual' => false,
-    ]);
-
-    assertDatabaseCount(PageUrl::class, 2);
+    assertDatabaseCount(PageUrl::class, 1);
 
     $component
         ->call('save')
@@ -1379,6 +1372,9 @@ it('does not show warning when url does not change', function (): void {
 });
 
 it('adds url redirect when url changes and user confirms', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
 
@@ -1420,6 +1416,9 @@ it('adds url redirect when url changes and user confirms', function (): void {
 });
 
 it('records redirects for child and grandchild urls after reparenting a page through the editor', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $site = Site::factory()->recycle($language)->withTranslations()->createOne();
     $oldParent = Page::factory()->recycle($site)->recycle($language)->withTranslations(slug: 'old-parent')->createOne();
@@ -1522,6 +1521,9 @@ it('records redirects for child and grandchild urls after reparenting a page thr
 });
 
 it('requires page url create permission before adding url redirects from page edits', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     foreach (['View:Page', 'Update:Page', 'Create:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
     }
@@ -1551,10 +1553,13 @@ it('requires page url create permission before adding url redirects from page ed
         ->dispatch('add-url-redirects', [$language->id => $originalUrl])
         ->assertForbidden();
 
-    assertDatabaseCount(PageUrl::class, 2);
+    assertDatabaseCount(PageUrl::class, 1);
 });
 
 it('ignores tampered redirect event payloads that were not recorded url changes', function (): void {
+    // The editor offers a redirect only where none is added automatically.
+    config(['capell-redirects.auto_redirects.enabled' => false]);
+
     $language = Language::factory()->createOne();
     $otherLanguage = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
