@@ -18,6 +18,9 @@ final class ListKitFixtureResource extends RedirectResource implements DeclaresL
 {
     public static int $chartCalls = 0;
 
+    /** @var list<int|float>|null the bars of the chart; null counts the rows */
+    public static ?array $chartValues = null;
+
     #[Override]
     public static function getSlug(?Panel $panel = null): string
     {
@@ -53,7 +56,7 @@ final class ListKitFixtureResource extends RedirectResource implements DeclaresL
             ->data(function (Builder $query): array {
                 self::$chartCalls++;
 
-                return ['labels' => ['a', 'b'], 'series' => [['label' => 'Rows', 'data' => [$query->count(), 1]]]];
+                return ['labels' => ['a', 'b'], 'series' => [['label' => 'Rows', 'data' => self::$chartValues ?? [$query->count(), 1]]]];
             });
     }
 }

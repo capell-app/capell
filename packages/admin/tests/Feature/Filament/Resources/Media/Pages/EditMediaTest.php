@@ -182,7 +182,8 @@ it('shows shared media impact before the media item is saved', function (): void
         ->assertSee('Shared layout')
         ->assertSee($site->name)
         ->assertSee('http://example.test/landing')
-        ->assertSee(__('capell-core::generic.content_impact_consequence_strong'));
+        ->assertSee(__('capell-core::generic.content_impact_consequence_strong'))
+        ->assertSeeHtmlInOrder(['<details>', 'Used in 2 places', '</summary>', 'Shared landing', '</details>']);
 });
 
 it('loads focal point and crop preset state for an image', function (): void {

@@ -28,8 +28,40 @@
     }
 }
 
-/* List kit tiles on a phone: one row of compact tiles that scrolls sideways, each snapping into
-   place, instead of a stack that pushes the list below the fold. */
+/* List kit tiles: one low row, each tile its label and its number on one line, so the list below
+   starts near the top of the screen. */
+.capell-list-kit-tile {
+    padding: 0.5rem 0.875rem;
+}
+
+.capell-list-kit-tile .fi-wi-stats-overview-stat-content {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.capell-list-kit-tile .fi-wi-stats-overview-stat-value {
+    font-size: 1rem;
+    line-height: 1.5rem;
+}
+
+.capell-list-kit-tile.fi-color .fi-wi-stats-overview-stat-value {
+    color: var(--color-700);
+}
+
+.dark .capell-list-kit-tile.fi-color .fi-wi-stats-overview-stat-value {
+    color: var(--color-400);
+}
+
+/* The chart keeps its own heading inside "Figures", but not a second frame. */
+.capell-list-kit-figures .fi-wi-chart .fi-section {
+    background: transparent;
+    box-shadow: none;
+}
+
+/* On a phone the row scrolls sideways, each tile snapping into place, instead of a stack that
+   pushes the list below the fold. */
 @media (max-width: 39.99rem) {
     .capell-list-kit-tiles .fi-section-content {
         display: flex;
@@ -42,23 +74,14 @@
 
     .capell-list-kit-tiles .fi-section-content > * {
         flex: 0 0 auto;
-        width: 9.5rem;
+        width: auto;
         scroll-snap-align: start;
-    }
-
-    .capell-list-kit-tile {
-        padding: 0.75rem;
     }
 
     .capell-list-kit-tile .fi-wi-stats-overview-stat-label {
         font-size: 0.75rem;
         line-height: 1rem;
-        white-space: normal;
-    }
-
-    .capell-list-kit-tile .fi-wi-stats-overview-stat-value {
-        font-size: 1.25rem;
-        line-height: 1.75rem;
+        white-space: nowrap;
     }
 }
 

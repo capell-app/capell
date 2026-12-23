@@ -35,6 +35,7 @@ beforeEach(function (): void {
     Livewire::withoutLazyLoading();
     test()->actingAsAdmin();
     ListKitFixtureResource::$chartCalls = 0;
+    ListKitFixtureResource::$chartValues = null;
 });
 
 it('renders the tiles, chart, collapsed filters and one header menu on a list that adopts the kit', function (): void {
@@ -67,7 +68,7 @@ it('renders each declared tile with its count and a link carrying its filter', f
     expect(RenderedListKitTiles::counts($widget->html()))->toBe(['Everything' => '3', 'Switched off' => '1']);
 });
 
-it('marks the tiles as one compact row that scrolls sideways on a phone', function (): void {
+it('draws the tiles as one low row, which scrolls sideways on a phone', function (): void {
     PageUrl::factory()->redirect()->createOne(['status' => false]);
 
     $html = renderListKitTiles()->html();
@@ -75,7 +76,14 @@ it('marks the tiles as one compact row that scrolls sideways on a phone', functi
 
     expect(substr_count($html, ListKitStatsWidget::TILE_CLASS . '"') + substr_count($html, ListKitStatsWidget::TILE_CLASS . ' '))->toBe(2)
         ->and($html)->toMatch('/class="' . ListKitStatsWidget::TILES_CLASS . ' fi-sc-section">.*class="fi-section-content /s')
+        ->and($css)->toMatch('/\.' . ListKitStatsWidget::TILE_CLASS . ' \.fi-wi-stats-overview-stat-content \{[^}]*display: flex;/')
         ->and($css)->toMatch('/\.' . ListKitStatsWidget::TILES_CLASS . ' \.fi-section-content \{[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory;/');
+});
+
+it('keeps the button of closed filters in the search row, without a row of its own', function (): void {
+    $css = (string) file_get_contents(dirname(__DIR__, 4) . '/resources/css/capell-panel.css');
+
+    expect($css)->toMatch('/\.fi-ta-filters-above-content-ctn:not\(\.fi-open\):has\(\s*\+ \.fi-ta-header-toolbar[^{]*\{[^}]*height: 0;/');
 });
 
 it('opens the list showing only the rows a tile counted when its link is followed', function (): void {
@@ -164,4 +172,20 @@ it('opens "More filters" while a filter inside it is in use, and that filter sti
 
 it('shows every filter of a list that has five or fewer', function (): void {
     expect(moreFiltersOf(Livewire::test(ListUsers::class)->assertSuccessful()))->toBeNull();
+});
+
+it('keeps the chart closed behind Figures', function (): void {
+    PageUrl::factory()->redirect()->count(3)->create();
+
+    $html = Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])->html();
+
+    expect($html)->toMatch('/isCollapsed:\s+true.*?' . __('capell-admin::list_kit.figures') . '.*?Fixture chart/s');
+});
+
+it('leaves out a chart whose bars are all zero', function (): void {
+    ListKitFixtureResource::$chartValues = [0, 0.0];
+
+    Livewire::test(ListKitChartWidget::class, ['resource' => ListKitFixtureResource::class])
+        ->assertDontSeeText(__('capell-admin::list_kit.figures'))
+        ->assertDontSeeText('Fixture chart');
 });

@@ -32,8 +32,8 @@ final class ListKit
     private const int FILTERS_IN_SIGHT = 4;
 
     /**
-     * The header widgets for a resource's list page: the stat tiles, then the chart when
-     * the resource declares one.
+     * The header widgets for a resource's list page: the stat tiles, then the chart, closed
+     * behind "Figures", when the resource declares one.
      *
      * @param  class-string<resource&DeclaresListKit>  $resource
      * @return list<WidgetConfiguration>

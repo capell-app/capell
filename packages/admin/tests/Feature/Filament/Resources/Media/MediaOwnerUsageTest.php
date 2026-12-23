@@ -15,6 +15,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Support\Media\MediaUse;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 uses(CreatesAdminUser::class)
@@ -28,15 +29,19 @@ beforeEach(function (): void {
 
 it('shows a photo by its own name on the cards', function (): void {
     config()->set('capell-admin.media_library.default_layout', 'grid');
+    // As on a real site, where the picture's own address holds the file name.
+    config()->set('filesystems.disks.public.url', 'https://example.test/storage');
+    Storage::forgetDisk('public');
 
     CapellMedia::factory()->model(Page::factory()->createOne())->createOne([
         'name' => 'Lemon drizzle cake',
         'file_name' => 'j8Kq2vXcT0b7RzLwN5aYdQeHsUfGmPiO1x3VnB9rMkEtJhCgWlSuZyAoDpFI4K6R.jpg',
     ]);
 
-    Livewire::test(ListMedia::class)
-        ->assertSee('Lemon drizzle cake')
-        ->assertDontSee('j8Kq2vXcT0b7RzLwN5aYdQeHsUfGmPiO1x3VnB9rMkEtJhCgWlSuZyAoDpFI4K6R.jpg');
+    $words = strip_tags(Livewire::test(ListMedia::class)->assertSuccessful()->html());
+
+    expect($words)->toContain('Lemon drizzle cake')
+        ->not->toContain('j8Kq2vXcT0b7RzLwN5aYdQeHsUfGmPiO1x3VnB9rMkEtJhCgWlSuZyAoDpFI4K6R');
 });
 
 it('counts a photo put on a page as used and leaves it out of the unused filter', function (): void {
