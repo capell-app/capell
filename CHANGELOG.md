@@ -7,7 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
-- Capell works on PostgreSQL 16 and later, as the requirements say. Before:
+- The admin and public pages of Capell's own packages work on PostgreSQL 16 and later. Before:
     - Every admin page and the home page stopped with an error, because the query for a site's default domain has no meaning there.
     - The media list, and pages that use media, failed for the same kind of reason.
     - Searching a list for a word failed wherever the list also shows record numbers.
@@ -15,7 +15,7 @@ the `Update Changelog` workflow.
     - The notifications table was created with a column the notification bell cannot read.
     - Searches in the admin found a name only in the exact case it was typed.
 
-    `php artisan capell:upgrade`, or the ordinary `migrate`, changes five column types on an existing PostgreSQL site; there is nothing to run by hand. The other databases keep their columns and results.
+    `php artisan capell:upgrade`, or the ordinary `migrate`, changes five column types on an existing PostgreSQL site; there is nothing to run by hand. The other databases keep their columns and results. The default theme also installs companion packages, and public pages that use them can still fail on PostgreSQL until those packages are corrected.
 
 - The language filter on the Pages list offers every language on the **All** tab. With more than one site it was empty there.
 - A record that is edited, unpublished, deleted, restored or reaches its start or end date is now right on the next visit to every page that shows it. Before, the page could be stored again from saved page data with the old words, so visitors kept seeing a section or a menu its owner had taken down. A changed theme or site type shows on the next visit too. For a package's or your application's own model, register it with `CapellCore::registerModels()`: stored HTML is cleared only for registered models. A package that shows records from its own cache must also declare them; see [Stored page data and changed records](packages/frontend/docs/page-site-loading.md#stored-page-data-and-changed-records).
