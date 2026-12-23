@@ -307,8 +307,10 @@ class PagesTable implements TableConfigurator
                 ->toggleable(),
             PageAvailabilityColumn::make('availability')
                 ->toggleable(isToggledHiddenByDefault: true),
-            PagePublishStatusColumn::make('publish_status'),
-            DateColumn::make('updated_at'),
+            PagePublishStatusColumn::make('publish_status')
+                ->hidden(self::showsOnlyDeleted(...)),
+            DateColumn::make('updated_at')
+                ->hidden(self::showsOnlyDeleted(...)),
             TextColumn::make('translation.title')
                 ->label(__('capell-admin::table.title'))
                 ->state(static fn (PageModel $record): ?string => $record->title)
@@ -436,6 +438,14 @@ class PagesTable implements TableConfigurator
     protected static function applySiteFilterQuery(Builder $query): Builder
     {
         return SiteAccess::current()->scope($query, 'id')->ordered();
+    }
+
+    /** Every row then says "Deleted", so the date it was deleted and its Restore button get the room, on a phone above all. */
+    protected static function showsOnlyDeleted(HasTable $livewire): bool
+    {
+        $value = $livewire->getTableFilterState('trashed')['value'] ?? null;
+
+        return filled($value) && ! (bool) $value;
     }
 
     /**

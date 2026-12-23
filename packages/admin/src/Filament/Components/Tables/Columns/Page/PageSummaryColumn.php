@@ -146,10 +146,15 @@ class PageSummaryColumn extends TextColumn
     }
 
     /**
-     * Only what is wrong with the page: a healthy row shows no chip at all.
+     * Only what is wrong with the page: a healthy row shows no chip at all. A deleted page's address and
+     * title are deleted with it and come back with it, so they are not missing.
      */
     private function health(Page $page): string
     {
+        if ($page->trashed()) {
+            return '';
+        }
+
         return collect([
             $this->urlWarning($page),
             $this->hasTitle($page) ? null : $this->warningChip((string) __('capell-admin::table.page_health_missing_title')),

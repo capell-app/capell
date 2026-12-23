@@ -142,6 +142,22 @@ it('does not offer to edit a deleted photo, whose page would not open', function
         ->assertDontSee(MediaResource::getUrl('edit', ['record' => $photo]), escape: false);
 });
 
+it('keeps deleted pages short, so Restore fits on a phone, and does not call their address missing', function (): void {
+    $page = Page::factory()->withTranslations()->createOne();
+    $page->delete();
+
+    deletedIn(ListPages::class)
+        ->assertCanSeeTableRecords([$page])
+        ->assertTableColumnHidden('publish_status')
+        ->assertTableColumnHidden('updated_at')
+        ->assertTableColumnVisible('deleted_at')
+        ->assertDontSee('data-page-summary-health', escape: false);
+
+    Livewire::test(ListPages::class)
+        ->assertTableColumnVisible('publish_status')
+        ->assertTableColumnVisible('updated_at');
+});
+
 it('permanently deletes a deleted record from its row', function (string $kind): void {
     $record = deletedOn(Site::factory()->createOne(), $kind);
 
