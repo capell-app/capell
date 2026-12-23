@@ -56,6 +56,7 @@ use Capell\Admin\Support\Schemas\SectionNesting;
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
 use Closure;
 use Filament\Actions\Action;
@@ -741,18 +742,17 @@ class CapellAdminPlugin implements Plugin
     }
 
     /**
-     * Dates read "13 Jul 2027, 19:30" in every table and detail view, as they do beside
-     * Publish. Filament writes "Jul 13, 2027 19:30:00". An application that set a format of
-     * its own keeps it.
+     * Tables and detail views write dates as the rest of Capell does. Filament's own formats
+     * are replaced; an application that set a format of its own keeps it.
      */
     private function applyDateFormats(Table|Schema $container): void
     {
         if ($container->getDefaultDateDisplayFormat() === 'M j, Y') {
-            $container->defaultDateDisplayFormat('j M Y');
+            $container->defaultDateDisplayFormat(DisplayDate::dateFormat());
         }
 
         if ($container->getDefaultDateTimeDisplayFormat() === 'M j, Y H:i:s') {
-            $container->defaultDateTimeDisplayFormat('j M Y, H:i');
+            $container->defaultDateTimeDisplayFormat(DisplayDate::dateTimeFormat());
         }
     }
 
