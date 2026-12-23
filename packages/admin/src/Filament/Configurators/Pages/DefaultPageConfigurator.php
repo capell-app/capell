@@ -220,7 +220,6 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
         return [
             Group::make([
                 LayoutSelect::make('layout_id')
-                    ->helperText(__('capell-admin::generic.page_layout_select_info'))
                     ->reactive()
                     ->modifyQueryUsing(
                         fn (Builder $query, Get $get): Builder => $query->when(
@@ -339,7 +338,9 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     ...$layoutFields,
                     Group::make($children)
                         ->columnSpanFull()
-                        ->visible(static fn (Get $get): bool => filled($get('layout_id'))),
+                        // With nothing in it to show, it would leave an empty row in the form.
+                        ->visible(static fn (Get $get, Group $component): bool => filled($get('layout_id'))
+                            && ($component->getChildSchema()?->getComponents() ?? []) !== []),
                 ]);
                 $hasLayoutTab = true;
             }
