@@ -1127,13 +1127,13 @@ it('writes the name everywhere visitors see it, and leaves a title somebody wrot
         ->and($site->translations()->where('language_id', $french->getKey())->value('title'))->toBe('La boulangerie');
 });
 
-it('leaves a page the site already has exactly as it is, whether it is live or a draft', function (mixed $visibleFrom): void {
+it('leaves a page the site already has exactly as it is, whether it is live or a draft', function (bool $live): void {
     $site = installedSite();
     allowPublishing();
     registerNavigationApplier();
     $contact = resolve(PageCreator::class)->createPage(['name' => 'Contact', 'translations' => ['en' => ['title' => 'Call Sam', 'content' => '<p>Sam is on the workshop line.</p>', 'slug' => 'contact']]], $site, $site->languages);
     assert($contact instanceof Page);
-    $contact->forceFill(['visible_from' => $visibleFrom])->saveQuietly();
+    $contact->forceFill(['visible_from' => $live ? now()->subDay() : PublishSentinel::draftValue()])->saveQuietly();
     $before = [$contact->refresh()->getRawOriginal(), $contact->translations()->firstOrFail()->getRawOriginal()];
 
     $plan = CompleteGuidedSetupAction::run(guidedInput('about', 'contact'), $site);
@@ -1144,7 +1144,7 @@ it('leaves a page the site already has exactly as it is, whether it is live or a
         ->and($plan->packagePartsHeld)->toBeFalse()
         ->and($plan->appliers)->toContain('navigation')
         ->and(data_get($site->refresh()->meta, 'guided_setup.page_uuids'))->toBe([(string) createdPage($site, 'about')->uuid]);
-})->with(['live' => [fn () => now()->subDay()], 'draft' => [PublishSentinel::draftValue(...)]]);
+})->with(['live' => true, 'draft' => false]);
 
 it('gives the chosen colour to the buttons and links of the theme visitors see', function (?string $chosen, string $expected): void {
     $site = installedSite();
