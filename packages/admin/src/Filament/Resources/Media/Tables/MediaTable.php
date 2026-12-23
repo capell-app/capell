@@ -29,6 +29,7 @@ use Capell\Admin\Filament\Resources\Themes\Tables\ThemesTable;
 use Capell\Admin\Filament\Resources\Themes\ThemeResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Capell\Admin\Support\Media\MediaDisplay;
+use Capell\Admin\Support\Media\MediaOwnerUsage;
 use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Database\SqlFragment;
@@ -362,7 +363,7 @@ class MediaTable implements TableConfigurator
                     ->extraImgAttributes(['loading' => 'lazy', 'alt' => '']),
                 TextColumn::make('name')
                     ->label(__('capell-admin::table.name'))
-                    ->state(fn (Media $record): string => MediaDisplay::fileName($record) !== '' ? MediaDisplay::fileName($record) : (string) $record->name)
+                    ->state(MediaDisplay::name(...))
                     ->weight(FontWeight::Medium)
                     ->searchable(['name', 'file_name'])
                     ->sortable()
@@ -413,7 +414,6 @@ class MediaTable implements TableConfigurator
                 ->toggleable(),
             NameColumn::make('name')
                 ->label(__('capell-admin::table.name'))
-                ->description(fn (Media $record): string => MediaDisplay::fileName($record))
                 ->searchable(['name', 'file_name'])
                 ->copyable()
                 ->copyableState(fn (Media $record): string => $record->file_name)
@@ -464,7 +464,7 @@ class MediaTable implements TableConfigurator
                 ->getStateUsing(fn (Media $record): int => (int) $record->getAttribute('tracked_usage_count'))
                 ->formatStateUsing(fn (Media $record, int $state): string => $state === 0
                     ? self::zeroUsageLabel($record)
-                    : trans_choice('capell-admin::media.usage_count', $state, ['count' => $state]))
+                    : self::usageLabel($record))
                 ->tooltip(fn (int $state): string => $state === 0
                     ? self::noTrackedUsageTooltip()
                     : trans_choice('capell-admin::table.asset_usage_count_tooltip', $state, ['count' => $state]))
@@ -573,7 +573,7 @@ class MediaTable implements TableConfigurator
     {
         $media = $query->getModel();
 
-        $counts = [self::trackedUsageCountSubquery($query), ...PropertyMediaUsage::correlatedCounts(
+        $counts = [self::trackedUsageCountSubquery($query), MediaOwnerUsage::subquery($query)->selectRaw('COUNT(*)'), ...PropertyMediaUsage::correlatedCounts(
             $query,
             SiteAccess::current()->query(PagePropertyValue::class),
             SiteAccess::current()->query(TermPropertyValue::class),
@@ -591,18 +591,25 @@ class MediaTable implements TableConfigurator
             array_values(array_merge(...array_map(static fn (QueryBuilder $count): array => $count->getBindings(), $counts))),
         )->applySelect($query->getQuery());
 
+        $ownerUsage = MediaOwnerUsage::subquery($query)->selectRaw('COUNT(*)');
+
+        new SqlFragment(
+            '(' . $ownerUsage->toSql() . ') as ' . $query->getQuery()->getGrammar()->wrap('owner_usage_count'),
+            array_values($ownerUsage->getBindings()),
+        )->applySelect($query->getQuery());
+
         return $query;
     }
 
     /**
-     * Asset attachments plus pages and terms whose property values use the media item.
+     * The record the file belongs to, asset attachments, and pages and terms whose property values use the media item.
      *
      * @param  Builder<Media>  $query
      * @return list<QueryBuilder>
      */
     protected static function trackedUsageExistenceSubqueries(Builder $query): array
     {
-        return [self::trackedUsageSubquery($query), ...PropertyMediaUsage::correlatedExistence(
+        return [self::trackedUsageSubquery($query), MediaOwnerUsage::subquery($query)->selectRaw('1'), ...PropertyMediaUsage::correlatedExistence(
             $query,
             SiteAccess::current()->query(PagePropertyValue::class),
             SiteAccess::current()->query(TermPropertyValue::class),
@@ -700,7 +707,11 @@ class MediaTable implements TableConfigurator
     {
         $usage = (int) $media->getAttribute('tracked_usage_count');
 
-        return $usage === 0 ? self::zeroUsageLabel($media) : trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]);
+        return match (true) {
+            $usage === 0 => self::zeroUsageLabel($media),
+            $usage === 1 && $media->model instanceof Pageable && (int) $media->getAttribute('owner_usage_count') === 1 => (string) __('capell-admin::media_usage.used_on_one_page'),
+            default => trans_choice('capell-admin::media.usage_count', $usage, ['count' => $usage]),
+        };
     }
 
     /** Unused is already said by the usage badge, so it is not a health issue on a card. */

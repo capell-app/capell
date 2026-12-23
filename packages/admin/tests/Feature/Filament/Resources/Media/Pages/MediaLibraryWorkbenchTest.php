@@ -47,7 +47,7 @@ it('opens the media library as cards and remembers each person’s layout', func
         ->and(collect($component->instance()->getTable()->getColumnsLayout())->first())->toBeInstanceOf(Stack::class);
 
     // Cards show the file name as the title and the readable owner line.
-    $component->assertSee('campaign-hero.png')->assertSee(__('capell-admin::media.attached_to'));
+    $component->assertSee('Campaign hero')->assertSee(__('capell-admin::media.attached_to'));
 
     $component->callTableAction('switch-layout')
         ->assertTableColumnExists('usage_count');
@@ -96,8 +96,8 @@ it('keeps Edit and the other record actions on each card', function (): void {
 it("shows a person limited to one site only that site's cards", function (): void {
     $own = Site::factory()->createOne();
     $other = Site::factory()->createOne();
-    $ownMedia = CapellMedia::factory()->model($own)->fileType('png')->createOne(['collection_name' => 'uploads', 'file_name' => 'own-site-card.png']);
-    $otherMedia = CapellMedia::factory()->model($other)->fileType('png')->createOne(['collection_name' => 'uploads', 'file_name' => 'other-site-card.png']);
+    $ownMedia = CapellMedia::factory()->model($own)->fileType('png')->createOne(['collection_name' => 'uploads', 'name' => 'Own site card', 'file_name' => 'own-site-card.png']);
+    $otherMedia = CapellMedia::factory()->model($other)->fileType('png')->createOne(['collection_name' => 'uploads', 'name' => 'Other site card', 'file_name' => 'other-site-card.png']);
 
     test()->actingAs(ScopedAdminUser::make(collect([$own->getKey()])));
 
@@ -108,8 +108,8 @@ it("shows a person limited to one site only that site's cards", function (): voi
     $component
         ->assertCanSeeTableRecords([$ownMedia])
         ->assertCanNotSeeTableRecords([$otherMedia])
-        ->assertSee('own-site-card.png')
-        ->assertDontSee('other-site-card.png');
+        ->assertSee('Own site card')
+        ->assertDontSee('Other site card');
 });
 
 it('counts each tile in SQL and opening the tile shows exactly the files it counted', function (): void {

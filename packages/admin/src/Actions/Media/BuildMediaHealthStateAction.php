@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Media;
 
 use Capell\Admin\Data\Media\MediaHealthStateData;
 use Capell\Admin\Support\Media\MediaDuplicateIndex;
+use Capell\Admin\Support\Media\MediaOwnerUsage;
 use Capell\Core\Models\Media;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -37,6 +38,6 @@ final class BuildMediaHealthStateAction
 
         return is_numeric($projectedCount)
             ? (int) $projectedCount
-            : SiteAccess::current()->trackedUsageCount($media);
+            : SiteAccess::current()->trackedUsageCount($media) + MediaOwnerUsage::count($media);
     }
 }

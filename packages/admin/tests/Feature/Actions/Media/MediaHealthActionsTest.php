@@ -65,8 +65,10 @@ it('builds combined alt rights duplicate and usage health state', function (): v
     $duplicateState = BuildMediaHealthStateAction::run($duplicateA);
 
     expect($missingState->issues())
-        ->toContain('missing_alt', 'missing_rights', 'unused')
-        ->and($missingState->usageCount)->toBe(0)
+        ->toContain('missing_alt', 'missing_rights')
+        // The page the file was added to uses it.
+        ->not->toContain('unused')
+        ->and($missingState->usageCount)->toBe(1)
         ->and($usedState->issues())->toBe(['healthy'])
         ->and($usedState->usageCount)->toBe(1)
         ->and($duplicateState->issues())->toContain('duplicate')

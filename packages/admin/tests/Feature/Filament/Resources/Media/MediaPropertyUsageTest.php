@@ -13,6 +13,7 @@ use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\PagePropertyValue;
 use Capell\Core\Models\PropertyDefinition;
+use Capell\Core\Models\Site;
 use Capell\Core\Models\Term;
 use Capell\Core\Models\TermPropertyValue;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
@@ -31,7 +32,7 @@ beforeEach(function (): void {
 
 function mediaUsedOnlyByProperty(Page $page, PropertyRequirement $requirement = PropertyRequirement::None, string $name = 'Property image'): CapellMedia
 {
-    $media = CapellMedia::factory()->model(Page::factory()->create())->createOne(['name' => $name, 'file_name' => 'property.jpg']);
+    $media = CapellMedia::factory()->model(Site::factory()->create())->createOne(['name' => $name, 'file_name' => 'property.jpg', 'collection_name' => 'uploads']);
     $definition = PropertyDefinition::factory()->create(['type' => PropertyType::Media, 'requirement' => $requirement]);
     BlueprintPropertySet::factory()->create(['blueprint_id' => $page->blueprint_id, 'property_set_id' => $definition->property_set_id]);
 
@@ -51,7 +52,7 @@ it('counts and filters media used only through property values', function (): vo
     $page = Page::factory()->create(['name' => 'Spring catalogue']);
     $used = mediaUsedOnlyByProperty($page);
     TermPropertyValue::factory()->create(['value_text' => null, 'media_id' => $used->id]);
-    $unused = CapellMedia::factory()->model($page)->createOne(['name' => 'Spare image', 'file_name' => 'spare.jpg']);
+    $unused = CapellMedia::factory()->model(Site::factory()->create())->createOne(['name' => 'Spare image', 'file_name' => 'spare.jpg', 'collection_name' => 'uploads']);
 
     Livewire::test(ListMedia::class)
         ->assertSuccessful()
