@@ -279,21 +279,7 @@ class CapellAdminPlugin implements Plugin
 
         $panel->renderHook(
             name: PanelsRenderHook::STYLES_BEFORE,
-            hook: function (): string {
-                foreach (FilamentAsset::getStyles([AdminServiceProvider::$packageName]) as $style) {
-                    if (! $style instanceof Css) {
-                        continue;
-                    }
-
-                    if ($style->getId() !== AdminServiceProvider::CSS_LAYER_ORDER_ASSET_ID) {
-                        continue;
-                    }
-
-                    return $style->getHtml()->toHtml();
-                }
-
-                return '';
-            },
+            hook: fn (): string => $this->stylesheets(AdminServiceProvider::CSS_LAYER_ORDER_ASSET_ID, AdminServiceProvider::CSS_ADMIN_ASSET_ID, AdminServiceProvider::CSS_PANEL_ASSET_ID),
         );
 
         if (! CapellCore::getPackage(AdminServiceProvider::$packageName)->isInstalled()) {
@@ -538,6 +524,20 @@ class CapellAdminPlugin implements Plugin
         return $this;
     }
 
+    /** Links to Admin's published stylesheets. They load before the panel's theme, which can still override them. */
+    private function stylesheets(string ...$ids): string
+    {
+        $links = [];
+
+        foreach (FilamentAsset::getStyles([AdminServiceProvider::$packageName]) as $style) {
+            if ($style instanceof Css && in_array($style->getId(), $ids, true)) {
+                $links[] = $style->getHtml()->toHtml();
+            }
+        }
+
+        return implode("\n", $links);
+    }
+
     private function registerEmbedded(Panel $panel): void
     {
         throw_unless(InstallMode::isEmbedded(), LogicException::class, sprintf(
@@ -577,8 +577,12 @@ class CapellAdminPlugin implements Plugin
         /** @var view-string $lockdownBannerView */
         $lockdownBannerView = 'capell-admin::components.header.lockdown-banner';
 
-        // Capell's site switcher, lockdown banner and record heading extensions, on Capell's screens only.
+        // Capell's styles, site switcher, lockdown banner and record heading extensions, on Capell's screens only.
         $panel
+            ->renderHook(
+                name: PanelsRenderHook::STYLES_BEFORE,
+                hook: fn (): string => CapellScreen::isCurrent() ? $this->stylesheets(AdminServiceProvider::CSS_ADMIN_ASSET_ID) : '',
+            )
             ->renderHook(
                 name: PanelsRenderHook::GLOBAL_SEARCH_BEFORE,
                 hook: fn (): ?View => CapellScreen::isCurrent()

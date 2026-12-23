@@ -16,16 +16,16 @@ A consistency change must not rename a public class, route, translation key, con
 
 The July 2026 standards inventory covered the following surfaces before rules were selected:
 
-| Surface                                         |        Repository population |                                     Representative sample | Dominant findings                                                           |
-| ----------------------------------------------- | ---------------------------: | --------------------------------------------------------: | --------------------------------------------------------------------------- |
-| PHP under `packages/`, `tests/`, and `scripts/` |                  3,451 files |                                     repository-wide check | 100% use `declare(strict_types=1)`                                          |
+| Surface                                         |        Repository population |                                     Representative sample | Dominant findings                                                                        |
+| ----------------------------------------------- | ---------------------------: | --------------------------------------------------------: | ---------------------------------------------------------------------------------------- |
+| PHP under `packages/`, `tests/`, and `scripts/` |                  3,451 files |                                     repository-wide check | 100% use `declare(strict_types=1)`                                                       |
 | Actions                                         |                  405 classes |                               24 across all host packages | verb-led operations, `handle()`, explicit returns, explicit `AsObject` + `AsFake` traits |
-| Support code                                    |                    373 files |                               25 across all host packages | focused collaborators, typed APIs, early returns                            |
-| Enums                                           |                    149 enums |                               20 across all host packages | singular concepts; suffix usage is split and therefore compatibility-owned  |
-| Livewire components                             |                    9 classes |                                                     all 9 | typed public state and authorisation at mutations                           |
-| Blade views                                     |                    189 views | 21 across public, admin, installer, and marketplace views | kebab-case component paths, pre-hydrated public data, Tailwind-first markup |
-| Migrations                                      |                     49 files |                               24 across all host packages | anonymous classes, typed `up()`/`down()`, snake-case schema names           |
-| Pest tests                                      | 1,180 PHP test/support files |                30 across all host packages and root tests | `it('...')`, factories/helpers, deterministic setup                         |
+| Support code                                    |                    373 files |                               25 across all host packages | focused collaborators, typed APIs, early returns                                         |
+| Enums                                           |                    149 enums |                               20 across all host packages | singular concepts; suffix usage is split and therefore compatibility-owned               |
+| Livewire components                             |                    9 classes |                                                     all 9 | typed public state and authorisation at mutations                                        |
+| Blade views                                     |                    189 views | 21 across public, admin, installer, and marketplace views | kebab-case component paths, pre-hydrated public data, Tailwind-first markup              |
+| Migrations                                      |                     49 files |                               24 across all host packages | anonymous classes, typed `up()`/`down()`, snake-case schema names                        |
+| Pest tests                                      | 1,180 PHP test/support files |                30 across all host packages and root tests | `it('...')`, factories/helpers, deterministic setup                                      |
 
 Not every majority is safe to enforce retroactively. Only about 64% of Actions are final, and enum names are split between semantic names and an `Enum` suffix. New code follows the defaults below, while existing extension and compatibility surfaces remain unchanged until a dedicated migration is justified.
 
@@ -198,7 +198,7 @@ Use Tailwind utilities in Blade for layout, spacing, typography, colour, borders
 
 Project-authored CSS is limited to these established homes:
 
-- `packages/admin/resources/css/capell-admin.css` for Filament/vendor selectors and admin-wide integration;
+- `packages/admin/resources/css/capell-admin.css` for Capell's own admin elements (every selector starts with a `capell-` class), and `capell-panel.css` beside it for Filament/vendor selectors in Capell's panel; both are served without a build, so they are plain CSS;
 - `packages/frontend/resources/css/base/*.css` for public base tokens, typography, links, interactions, and the default theme;
 - `packages/frontend/resources/css/capell-frontend.css` as the frontend source entry point;
 - `packages/frontend/publishes/build/capell-frontend.css` as a generated/published artifact, never a hand-edited source.
