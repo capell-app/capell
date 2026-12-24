@@ -10,6 +10,7 @@ use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\RoleAssignment;
+use Capell\Core\Support\Permissions\HostUserType;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -126,7 +127,7 @@ final class CheckAdminPanelAccessAction
     private function embeddedAccess(Model $userPrototype, Panel $panel, array $evidence): DoctorCheckResultData
     {
         $holders = RoleAssignment::query()
-            ->where('assignable_type', $userPrototype->getMorphClass())
+            ->whereIn('assignable_type', HostUserType::namesFor($userPrototype))
             ->distinct()
             ->limit(250)
             ->pluck('assignable_id')

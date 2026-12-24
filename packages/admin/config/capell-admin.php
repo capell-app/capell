@@ -306,5 +306,14 @@ return [
         // Capell keeps the host's own Users and Roles screens closed until each has a policy, unless
         // this is false. The installer sets it to false for a new install, so the host's rules apply alone.
         'refuse_accounts_without_policy' => env('CAPELL_REFUSE_ACCOUNTS_WITHOUT_POLICY', true),
+
+        // Extra Capell permissions for its three roles, on top of what Capell and its extensions
+        // give them. For example 'editor' => ['ViewAny:Submission', 'View:Submission'].
+        // An Administrator also gets what the other two are given here.
+        'role_permissions' => [
+            'author' => [],
+            'editor' => [],
+            'administrator' => [],
+        ],
     ],
 ];

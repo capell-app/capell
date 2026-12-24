@@ -22,6 +22,8 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\Permissions\DeveloperTools;
+use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -131,9 +133,26 @@ final class SiteAccessQueryAllowList
             // site or on every site, whoever is asking, and each person found is then asked the publish policy.
             'packages/admin/src/Actions/Publishing/FindPagePublishersAction.php' => [
                 'handle|$model::query()->findMany($this->candidateIds((new $model())->getMorphClass(), $siteId))',
-                'candidateIds|' . RoleAssignment::class . '::query()->where(\'assignable_type\', $morphClass)',
                 'holders|' . DB::class . '::table(config()->string(\'permission.table_names.\' . $table, $table))->where(\'model_type\', $morphClass)',
             ],
+            // In an application's own panel Capell keeps who holds which role in one table of its own. The lookup by role
+            // takes the site as an argument, and is asked by jobs and notifications that act for nobody.
+            'packages/admin/src/Support/Embedded/CapellPeople.php' => [
+                'query|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($person))',
+                // Accounts with developer tools and no role have no site to start from. Only Capell's owner is shown them.
+                'withDeveloperToolsOnly|$person->newQuery()->where(' . DeveloperTools::class . '::COLUMN, true)->orderBy($person->getQualifiedKeyName())->get()',
+                'query|$person->newQuery()->whereKey($holders->distinct()->pluck(\'assignable_id\')->all())->orderBy($person->getQualifiedKeyName())',
+            ],
+            // The one origin of the people screen's list, narrowed in the next statement to the actor's own sites.
+            'packages/admin/src/Support/Users/CapellRoleRules.php' => ['visibleTo|' . RoleAssignment::class . '::query()->whereIn(\'template\', $known)->whereIn(\'assignable_type\', ' . HostUserType::class . '::namesFor($actor))'],
+            // Locks one role the caller was already allowed to change, by its own key.
+            // The second asks only whether the same person holds a role on any site at all, to know whether the last one went.
+            'packages/admin/src/Actions/Embedded/ChangeCapellRoleAction.php' => [
+                'handle|' . RoleAssignment::class . '::query()->lockForUpdate()->find($assignment->getKey())',
+                'switchDeveloperToolsOffWithTheLastRole|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . "::namesFor(\$person))->where('assignable_id', (string) \$person->getKey())->lockForUpdate()->first()",
+            ],
+            // An installation-wide health check that counts rows and reads none.
+            'packages/admin/src/Support/Permissions/RowsUnderEarlierUserName.php' => ['counts|' . DB::class . '::table($table)'],
             // Accounts are installation-wide. This is the one origin of the picker and
             // attach queries; SiteUserVisibility narrows it to the actor's reach.
             'packages/admin/src/Support/Users/SiteUserVisibility.php' => ['root|(new $userModel())->newQuery()'],
@@ -172,7 +191,7 @@ final class SiteAccessQueryAllowList
             ],
             'packages/admin/src/Actions/Diagnostics/CheckAdminPanelAccessAction.php' => ['handle|$userModel::query()->limit(250)->get()->all()', 'handle|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->pluck($rolePrototype->getKeyName())', 'handle|' . DB::class . '::table($pivotTable)->whereIn(\'role_id\', $roleIds)->where(\'model_type\', $userMorphType)->count()',
                 // Inside a host's panel the doctor counts the people given a Capell role, on any site.
-                'embeddedAccess|' . RoleAssignment::class . '::query()->where(\'assignable_type\', $userPrototype->getMorphClass())->distinct()->limit(250)->pluck(\'assignable_id\')->all()',
+                'embeddedAccess|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($userPrototype))->distinct()->limit(250)->pluck(\'assignable_id\')->all()',
                 'embeddedAccess|$userPrototype->newQuery()->whereKey($holders)->get()',
             ],
             // Reads only which site the opened record is on; the answer is dropped unless the person has a role there.

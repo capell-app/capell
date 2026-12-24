@@ -63,6 +63,7 @@ use Capell\Core\Console\Commands\PruneBackupsCommand;
 use Capell\Core\Console\Commands\PruneEditorScratchDraftsCommand;
 use Capell\Core\Console\Commands\PruneMetricDailyRollupsCommand;
 use Capell\Core\Console\Commands\PublishComponentsCommand;
+use Capell\Core\Console\Commands\PublishExtensionFilesCommand;
 use Capell\Core\Console\Commands\PublishMigrationsCommand;
 use Capell\Core\Console\Commands\PurgeSoftDeletedMediaCommand;
 use Capell\Core\Console\Commands\ReconcilePublicReadProjectionsCommand;
@@ -227,6 +228,7 @@ use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
 use Capell\Core\Support\FirstRun\GuidedSetupStateMemo;
 use Capell\Core\Support\Health\ActivityMaintenanceLockHealthCheck;
 use Capell\Core\Support\Health\DiskCapacityHealthCheck;
+use Capell\Core\Support\Health\ExtensionFilesHealthCheck;
 use Capell\Core\Support\Health\HealthCheckRegistry;
 use Capell\Core\Support\Health\PackageCacheHealthCheck;
 use Capell\Core\Support\HostMonitor\DeferrableTaskPolicy;
@@ -282,6 +284,7 @@ use Capell\Core\Support\Permissions\EmbeddedAbilityGate;
 use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\EmbeddedUserQuestions;
 use Capell\Core\Support\Permissions\GlobalAdminRequestState;
+use Capell\Core\Support\Permissions\LaravelPolicyNames;
 use Capell\Core\Support\Permissions\NoRoleTemplatePermissions;
 use Capell\Core\Support\Permissions\TraitUserAccess;
 use Capell\Core\Support\Plugins\PluginPackagesFetcher;
@@ -345,7 +348,9 @@ use Capell\Core\Support\Themes\ThemeChromeRegistry;
 use Capell\Core\Support\Themes\ThemeInstallDefaultsRegistry;
 use Capell\Core\Support\Upgrade\IndexPropertyValueReferencesUpgradeStep;
 use Capell\Core\Support\Upgrade\LiftGuidedSetupHiddenMarksUpgradeStep;
+use Capell\Core\Support\Upgrade\PutExtensionFilesInPlaceUpgradeTask;
 use Capell\Core\Support\Upgrade\RecordPublishedSitesUpgradeStep;
+use Capell\Core\Support\Upgrade\RenameStoredPeopleUpgradeTask;
 use Capell\Core\Support\Upgrade\RepairPageTreeUpgradeStep;
 use Capell\Core\Support\Url\PageUrlRewriteContext;
 use Capell\Core\ThemeStudio\Assets\ThemeTokenStore;
@@ -547,6 +552,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ExportSiteSpecCommand::class,
             ImportSiteSpecCommand::class,
             InstallExtensionCommand::class,
+            PublishExtensionFilesCommand::class,
             ImportMarketplaceReceiptsCommand::class,
             UninstallExtensionCommand::class,
             InstallCommand::class,
@@ -654,8 +660,10 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
         Event::listen(Login::class, RecordLastSignIn::class);
         // Sites that were live before go-live dates were recorded.
         $this->app->tag([RecordPublishedSitesUpgradeStep::class, LiftGuidedSetupHiddenMarksUpgradeStep::class], 'capell.upgrade-steps');
+        $this->app->tag([RenameStoredPeopleUpgradeTask::class], 'capell.upgrade-tasks');
         // Page trees damaged before changes to them took turns.
         $this->app->tag([RepairPageTreeUpgradeStep::class], 'capell.upgrade-steps');
+        $this->app->tag([PutExtensionFilesInPlaceUpgradeTask::class], 'capell.upgrade-tasks');
         $this->app->tag([AiProvenancePageStateContributor::class], PageStateContributor::TAG);
 
         return $this;
@@ -786,6 +794,13 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             $morphMap[Str::snake($name)] = $modelClass;
         }
 
+        if (InstallMode::isEmbedded()) {
+            // The application's own models keep the names its tables already store them under.
+            RegisterModelMorphMapAction::run($morphMap);
+
+            return $this;
+        }
+
         $userModel = config('auth.providers.users.model');
 
         if (is_string($userModel) && is_subclass_of($userModel, Model::class)) {
@@ -804,9 +819,12 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
 
     private function registerGatePolicyGuesser(): self
     {
-        Gate::guessPolicyNamesUsing(
-            fn (string $modelClass): string => 'App\\Policies\\' . class_basename($modelClass) . 'Policy',
-        );
+        $capellGuess = static fn (string $modelClass): string => 'App\\Policies\\' . class_basename($modelClass) . 'Policy';
+
+        // An application that has Capell in its own panel may keep its policies in folders, as Laravel lets it.
+        Gate::guessPolicyNamesUsing(InstallMode::isEmbedded()
+            ? static fn (string $modelClass): array => [...LaravelPolicyNames::for($modelClass), $capellGuess($modelClass)]
+            : $capellGuess);
 
         return $this;
     }
@@ -966,6 +984,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             ));
             $registry->register(new ActivityMaintenanceLockHealthCheck(resolve(ActivityMaintenanceLock::class)));
             $registry->register(new PackageCacheHealthCheck($this->app));
+            $registry->register(new ExtensionFilesHealthCheck($this->app));
         });
         $this->app->singleton(PresentationPresetRegistry::class);
         $this->app->singleton(VendorAssetConditionRegistry::class);

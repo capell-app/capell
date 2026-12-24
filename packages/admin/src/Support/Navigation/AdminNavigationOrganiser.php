@@ -11,6 +11,7 @@ use Capell\Admin\Filament\Pages\AnalyticsDashboard;
 use Capell\Admin\Filament\Pages\CapellDashboard;
 use Capell\Admin\Filament\Pages\DashboardToolsPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Pages\Reports\ReportsPage;
 use Capell\Admin\Filament\Pages\SecurityPage;
 use Capell\Admin\Filament\Pages\SettingsListPage;
@@ -70,6 +71,7 @@ final class AdminNavigationOrganiser
         SiteResource::class,
         UserResource::class,
         RoleResource::class,
+        PeoplePage::class,
         ExtensionsPage::class,
         SiteHealthPage::class,
         LanguageResource::class,
@@ -105,6 +107,7 @@ final class AdminNavigationOrganiser
     public function arrange(array $groups): array
     {
         $keepsMenuShort = $this->keepsMenuShort();
+        $isGuest = $this->isGuestInAHostsPanel();
         $ungrouped = [];
         $grouped = [];
         $own = [];
@@ -196,7 +199,12 @@ final class AdminNavigationOrganiser
         $listed = [];
         foreach ($sidebar as $case) {
             $items = $this->prepare($grouped[$case->value] ?? [], $replaced);
-            [$prepared[$case->value], $groupListed] = $keepsMenuShort ? $this->settingsScreens->split($case, $items) : [$items, []];
+            [$prepared[$case->value], $groupListed] = match (true) {
+                // A host's menu gives Capell one group, so screens for building a site are on the Settings screen there.
+                $isGuest && in_array($case, [NavigationGroupEnum::Design, NavigationGroupEnum::Developer], true) => [[], $this->settingsScreens->listed($case, $items)],
+                $keepsMenuShort => $this->settingsScreens->split($case, $items),
+                default => [$items, []],
+            };
             array_push($listed, ...$this->withChildren($groupListed));
         }
 
@@ -272,7 +280,7 @@ final class AdminNavigationOrganiser
         return $groups;
     }
 
-    /** Only Capell's own panel has the Settings screen to move links to: a host's panel and an owner's own menu stay as they are. */
+    /** Only a panel with Capell's Settings screen has somewhere to move links to, and a menu of the owner's own making stays as it is. */
     private function keepsMenuShort(): bool
     {
         $panel = Filament::getCurrentOrDefaultPanel();
@@ -284,9 +292,16 @@ final class AdminNavigationOrganiser
             return false;
         }
 
-        $plugin = $panel->getPlugin(CapellAdminPlugin::ID);
+        return $panel->getPlugin(CapellAdminPlugin::ID) instanceof CapellAdminPlugin;
+    }
 
-        return $plugin instanceof CapellAdminPlugin && ! $plugin->isEmbedded();
+    /** Whether Capell is one group in a menu that belongs to the application. */
+    private function isGuestInAHostsPanel(): bool
+    {
+        $panel = Filament::getCurrentOrDefaultPanel();
+        $plugin = $panel?->hasPlugin(CapellAdminPlugin::ID) === true ? $panel->getPlugin(CapellAdminPlugin::ID) : null;
+
+        return $plugin instanceof CapellAdminPlugin && $plugin->isEmbedded();
     }
 
     /**

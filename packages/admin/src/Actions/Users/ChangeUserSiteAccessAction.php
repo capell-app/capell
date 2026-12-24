@@ -9,6 +9,7 @@ use Capell\Admin\Support\Users\HiddenRoles;
 use Capell\Admin\Support\Users\PersonSiteRoles;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Core\Contracts\Permissions\UserAccess;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Closure;
@@ -37,11 +38,12 @@ final class ChangeUserSiteAccessAction
 
     /**
      * Whether the signed-in person may change this person's sites at all, which also decides if the
-     * buttons show. Nobody is a super admin on an embedded install, where roles belong to the host.
+     * buttons show. Nobody may on an embedded install, where these roles belong to the host: see PeoplePage.
      */
     public static function allows(mixed $actor, mixed $user): bool
     {
-        return $actor instanceof User
+        return ! InstallMode::isEmbedded()
+            && $actor instanceof User
             && $user instanceof User
             && resolve(UserAccess::class)->isGlobalAdministrator($actor)
             && ! SuperAdminProtection::isOwnAccount($actor, $user);
