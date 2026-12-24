@@ -289,6 +289,22 @@ it('edits modal-only media owners from the grouped owner actions', function (): 
         ->assertMountedActionModalSee('Media owner theme');
 });
 
+it('keeps the colour changed in the theme opened from a picture row', function (): void {
+    Blueprint::factory()->theme()->default()->create();
+    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#0f766e', 'accentColor' => '#b91c1c']]]]);
+    $media = CapellMedia::factory()->model($theme)->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->mountTableAction('edit-owner-theme', $media)
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#0f766e', 'meta.editor.brand.accentColor' => '#b91c1c'])
+        ->fillForm(['meta' => ['editor' => ['brand' => ['primaryColor' => '#123456']]]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(data_get($theme->refresh()->meta, 'editor.brand.primaryColor'))->toBe('#123456')
+        ->and(data_get($theme->meta, 'editor.brand.accentColor'))->toBe('#b91c1c');
+});
+
 it('saves the page type a picture belongs to', function (): void {
     $blueprint = Blueprint::factory()->page()->createOne(['name' => 'News']);
     $media = CapellMedia::factory()->model($blueprint)->createOne();

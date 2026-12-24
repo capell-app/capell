@@ -25,6 +25,10 @@ use Livewire\Livewire;
 uses(CreatesAdminUser::class)
     ->group('layout');
 
+afterEach(function (): void {
+    Notice::uninstall();
+});
+
 it('reports accessible pages, locales, and public urls for a layout', function (): void {
     test()->actingAsAdmin();
 

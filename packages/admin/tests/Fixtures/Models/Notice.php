@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Schema\Blueprint as TableBlueprint;
 use Illuminate\Support\Facades\Schema;
@@ -59,6 +60,12 @@ class Notice extends Model implements Pageable, Publishable
         });
 
         CapellCore::registerPageVariation(new PageVariationData(name: 'notice', model: self::class));
+    }
+
+    /** Laravel keeps the names of models for the whole process, so later tests would still find this kind. */
+    public static function uninstall(): void
+    {
+        Relation::morphMap(array_diff(Relation::morphMap(), [self::class]), merge: false);
     }
 
     #[Override]

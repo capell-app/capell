@@ -20,6 +20,10 @@ use Filament\Resources\Pages\ListRecords;
 
 uses(CreatesAdminUser::class);
 
+afterEach(function (): void {
+    Notice::uninstall();
+});
+
 it('opens, sorts, searches, filters and saves on every admin list without an error', function (): void {
     test()->actingAsAdmin();
     app()->tag([ReadsListStateWidget::class], PageResourceWidgetExtender::TAG);

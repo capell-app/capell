@@ -170,13 +170,12 @@ class LayoutsTable implements TableConfigurator
                     ->icon('heroicon-o-swatch')
                     ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
                     ->schema(fn (Schema $schema, Layout $record): Schema => ThemeResource::form($schema->record($record->theme)))
-                    ->fillForm(fn (Layout $record): array => $record->theme?->attributesToArray() ?? [])
+                    ->fillForm(fn (Layout $record): array => $record->theme instanceof Theme
+                        ? ThemesTable::editorRecordData($record->theme, $record->theme->attributesToArray())
+                        : [])
                     ->modalHeading(fn (Layout $record): string => $record->theme->name ?? '')
                     ->slideOver()
                     ->modalWidth(Width::ScreenLarge)
-                    ->mutateDataUsing(fn (array $data, Layout $record): array => $record->theme instanceof Theme
-                        ? ThemesTable::editorRecordData($record->theme, $data)
-                        : $data)
                     ->action(function (Layout $record, array $data): void {
                         $record->theme?->update($data);
                     })

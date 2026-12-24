@@ -190,6 +190,22 @@ it('saves the theme and the page type opened from a site row, and leaves the sit
         ->and($site->refresh()->name)->toBe('Harbour');
 });
 
+it('keeps the colour changed in the theme opened from a site row', function (): void {
+    Blueprint::factory()->theme()->default()->create();
+    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#0f766e', 'accentColor' => '#b91c1c']]]]);
+    $site = Site::factory()->theme($theme)->createOne();
+
+    Livewire::test(ListSites::class)
+        ->mountTableAction('edit-theme', $site)
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#0f766e', 'meta.editor.brand.accentColor' => '#b91c1c'])
+        ->fillForm(['meta' => ['editor' => ['brand' => ['primaryColor' => '#123456']]]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(data_get($theme->refresh()->meta, 'editor.brand.primaryColor'))->toBe('#123456')
+        ->and(data_get($theme->meta, 'editor.brand.accentColor'))->toBe('#b91c1c');
+});
+
 it('can delete site', function (): void {
     $site = Site::factory()->createOne();
 

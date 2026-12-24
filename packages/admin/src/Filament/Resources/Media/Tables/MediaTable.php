@@ -814,11 +814,12 @@ class MediaTable implements TableConfigurator
             ->label(__('capell-admin::button.edit_theme'))
             ->authorize(fn (): bool => CapellAbility::allows(ResourceEnum::Theme->permission('update')))
             ->schema(fn (Schema $schema, Media $record): Schema => ThemeResource::form($schema->record($record->model)))
-            ->fillForm(fn (Media $record): array => $record->model instanceof Theme ? $record->model->attributesToArray() : [])
+            ->fillForm(fn (Media $record): array => $record->model instanceof Theme
+                ? ThemesTable::editorRecordData($record->model, $record->model->attributesToArray())
+                : [])
             ->modalHeading(fn (Media $record): string => $record->model instanceof Theme ? $record->model->name : '')
             ->slideOver()
             ->modalWidth(Width::ScreenLarge)
-            ->mutateDataUsing(fn (array $data, Media $record): array => $record->model instanceof Theme ? ThemesTable::editorRecordData($record->model, $data) : $data)
             ->action(fn (Media $record, array $data): mixed => $record->model instanceof Theme ? $record->model->update($data) : null)
             ->hidden(fn (Media $record): bool => ! $record->model instanceof Theme || $record->model->trashed());
     }
