@@ -7,6 +7,7 @@ the `Update Changelog` workflow.
 
 ## Unreleased
 
+- An extension you add works at once for the people it is for. Author, Editor and Administrator receive the permissions it declares for them when it is installed, not at the next upgrade. A permission you take away stays away when the extension is added again or upgraded, and your own roles never change.
 - When Capell runs inside an existing Filament panel:
     - The page editor's buttons save again. Every save answered "not found", because the update lost the site the page is on. The same fix covers ordinary installs that keep roles per site.
     - People with a role on every site see the pages of all sites until they pick one, and people with roles on certain sites start on one of theirs. The site switcher also works on a phone, and offers only the sites a person works on.

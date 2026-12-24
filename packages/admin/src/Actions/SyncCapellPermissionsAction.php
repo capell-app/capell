@@ -73,9 +73,10 @@ class SyncCapellPermissionsAction
 
         EnsureCapellPermissionsAction::run();
 
-        // An extension install creates records and the super admin grant above. Of the other roles only Administrator
-        // changes, and only to keep up with what the package gave Author or Editor as it installed.
+        // An extension install seeds and upgrades no role. It gives the default roles what the added extension declares
+        // for them, the first time only, and keeps Administrator up with what Author or Editor was given.
         if ($mode === PermissionSyncMode::Extension) {
+            GrantDeclaredPermissionRolesAction::run($declared, mode: $mode);
             $gained = GrantAdministratorPackageDefaultsAction::run($declared);
             resolve(PermissionRegistrar::class)->forgetCachedPermissions();
 

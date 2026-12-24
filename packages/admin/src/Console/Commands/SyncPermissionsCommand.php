@@ -16,7 +16,7 @@ class SyncPermissionsCommand extends Command
     protected $hidden = true;
 
     protected $signature = 'capell:admin-sync-permissions
-        {--mode=install : Permission sync mode (install, upgrade, or extension: records and the super admin grant only)}';
+        {--mode=install : Permission sync mode (install, upgrade, or extension: records, the super admin grant and what a new extension declares for the default roles)}';
 
     public function handle(): int
     {
@@ -27,8 +27,8 @@ class SyncPermissionsCommand extends Command
             'extension' => PermissionSyncMode::Extension,
         ];
 
-        // An unknown mode is refused rather than read as install: install also grants the default roles, so a mistyped
-        // extension sync would hand permissions to roles other than the super admin.
+        // An unknown mode is refused rather than read as install: install also seeds the default roles, so a mistyped
+        // extension sync would hand them more than the extension declares.
         if (! array_key_exists($requested, $modes)) {
             $this->error(sprintf('Unknown --mode "%s". Use one of: %s.', $requested, implode(', ', array_keys($modes))));
 

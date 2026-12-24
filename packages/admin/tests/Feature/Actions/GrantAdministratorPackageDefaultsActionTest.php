@@ -141,19 +141,13 @@ it('changes no renamed role, no role of an owner, and no role made for one site'
     }
 });
 
-it('keeps up when a package installed after the upgrade gives Author or Editor its permission', function (bool $perSite): void {
+it('gives Administrator what an extension added after the upgrade declares for Author or Editor', function (bool $perSite): void {
     storeRolesPerSite($perSite);
     existingInstallWithPackage();
     DB::table(TableName::resolve('admin_permission_default_grants'))->delete();
     DB::table(TableName::resolve('admin_permission_default_role_grants'))->delete();
     Role::findByName('author', 'web')->revokePermissionTo(SHIPPED_FOR_WRITERS);
     Role::findByName('editor', 'web')->revokePermissionTo(SHIPPED_FOR_WRITERS);
-
-    // Installing the package records its permissions; no writer holds this one yet, so neither does Administrator.
-    expect(SyncCapellPermissionsAction::run(PermissionSyncMode::Extension))->toBe([]);
-
-    // The package's own installer gives it to Editor.
-    Role::findByName('editor', 'web')->givePermissionTo(SHIPPED_FOR_WRITERS);
 
     expect(SyncCapellPermissionsAction::run(PermissionSyncMode::Extension))->toBe([SHIPPED_FOR_WRITERS])
         ->and(administratorMayWrite())->toBeTrue()

@@ -14,8 +14,9 @@ use Throwable;
 
 /**
  * After an extension is installed, creates the permission records for its admin resources, pages and widgets and
- * grants them to the super admin only. Without it, a super admin without a Gate bypass is refused every screen the
- * extension adds until someone runs capell:admin-sync-permissions. No other role gains anything.
+ * grants them to the super admin. Without it, a super admin without a Gate bypass is refused every screen the
+ * extension adds until someone runs capell:admin-sync-permissions. Author, Editor and Administrator receive what the
+ * extension declares for them, the first time it is installed only. No other role gains anything.
  *
  * It always runs in a fresh process: a panel this process already booted does not pick up the resources of a provider
  * enabled after it, so an in-process sync would miss exactly the screens the extension adds.
