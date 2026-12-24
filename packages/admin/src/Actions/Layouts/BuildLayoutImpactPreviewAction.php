@@ -12,7 +12,6 @@ use Capell\Core\Data\EditorImpact\EditorImpactPreviewData;
 use Capell\Core\Data\EditorImpact\EditorImpactUrlData;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Layout;
-use Capell\Core\Models\Page;
 use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Impact\ImpactPlanFingerprint;
@@ -46,12 +45,13 @@ final class BuildLayoutImpactPreviewAction
 
     /**
      * Lists the accessible, viewable pages the constraint selects, as the editor impact preview for $target.
+     * Every registered kind of page counts, whether or not it extends Core's own page.
      *
-     * @param  Closure(Builder<Page>): Builder<Page>  $constrain
+     * @param  Closure(Builder<Model&Pageable<Model>>): Builder<Model&Pageable<Model>>  $constrain
      */
     public function previewFor(Model $target, Closure $constrain, bool $includeConsequences = false): EditorImpactPreviewData
     {
-        /** @var Collection<int, Page> $pages */
+        /** @var Collection<int, Model&Pageable<Model>> $pages */
         $pages = collect();
 
         foreach (CapellCore::getPageVariationModels() as $pageClass) {
@@ -59,7 +59,7 @@ final class BuildLayoutImpactPreviewAction
                 continue;
             }
 
-            /** @var class-string<Page&Pageable> $pageClass */
+            /** @var class-string<Model&Pageable<Model>> $pageClass */
             $pages = $pages->merge(
                 $constrain(SiteAccess::current()->scope(
                     SiteAccess::current()->query($pageClass),
@@ -70,12 +70,12 @@ final class BuildLayoutImpactPreviewAction
                         'pageUrls.siteDomain',
                     ])
                     ->get()
-                    ->filter(fn (Page $page): bool => Gate::allows('view', $page)),
+                    ->filter(fn (Model&Pageable $page): bool => Gate::allows('view', $page)),
             );
         }
 
         $impactPages = $pages
-            ->map(fn (Page $page): EditorImpactPageData => $this->pageData($page))
+            ->map(fn (Model&Pageable $page): EditorImpactPageData => $this->pageData($page))
             ->sortBy(fn (EditorImpactPageData $page): string => $page->site . '|' . $page->name . '|' . $page->type)
             ->values();
 
@@ -100,7 +100,8 @@ final class BuildLayoutImpactPreviewAction
         return $preview;
     }
 
-    private function pageData(Page $page): EditorImpactPageData
+    /** @param  Model&Pageable<Model>  $page */
+    private function pageData(Model&Pageable $page): EditorImpactPageData
     {
         $site = $page->getRelation('site');
         $urls = collect($page->pageUrls)

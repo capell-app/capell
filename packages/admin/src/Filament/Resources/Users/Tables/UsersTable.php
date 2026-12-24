@@ -15,12 +15,11 @@ use Capell\Admin\Filament\ListKit\ListKit;
 use Capell\Admin\Filament\Resources\Users\Actions\UserAccountActions;
 use Capell\Admin\Filament\Resources\Users\UserResource;
 use Capell\Admin\Support\Bridges\UserResourceBridgeResolver;
-use Capell\Admin\Support\Users\HiddenRoles;
+use Capell\Admin\Support\Users\ListedRoles;
 use Capell\Admin\Support\Users\OutrankingRoles;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SuperAdminProtection;
 use Capell\Admin\Support\Users\UserListState;
-use Capell\Core\Contracts\Permissions\UserAccess;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
@@ -31,18 +30,20 @@ use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\BaseFilter;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
+use Illuminate\Contracts\Pagination\CursorPaginator;
+use Illuminate\Contracts\Pagination\Paginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Schema;
 use Override;
-use Spatie\Permission\Models\Role;
 
 class UsersTable implements TableConfigurator
 {
@@ -56,10 +57,11 @@ class UsersTable implements TableConfigurator
         $userModel = self::userModel($table);
         $tracksTwoFactor = $userModel instanceof Model && UserListState::tracksTwoFactor($userModel);
         $tracksLastSignIn = $userModel instanceof Model && UserListState::tracksLastSignIn($userModel);
-        // Read once per render so the status column costs three queries, not three per row.
+        // Read once per render so the status column costs three queries, not three per row, and the role column one.
         $pendingEmails = null;
         $adminAccessIds = false;
         $noSiteIds = null;
+        $roleNames = [];
 
         return ListKit::collapsibleFilters($table)
             ->columns([
@@ -72,16 +74,17 @@ class UsersTable implements TableConfigurator
                 NameColumn::make('name'),
                 TextColumn::make('roles.name')
                     ->label(__('capell-admin::table.role'))
-                    ->state(fn (Model $record): array => $record instanceof Authenticatable
-                        // Someone holding a role on several sites has it once per site; name it once.
-                        ? array_values(array_unique(array_filter(
-                            resolve(UserAccess::class)->roleNames($record),
-                            static fn (string $name): bool => ! HiddenRoles::isHidden($name),
-                        )))
-                        : [])
+                    ->state(function (Model $record, HasTable $livewire) use (&$roleNames): array {
+                        $key = (string) $record->getKey();
+
+                        if (! isset($roleNames[$key])) {
+                            $roleNames = ListedRoles::namesFor([$record, ...self::listedPeople($livewire)], auth()->user());
+                        }
+
+                        return $roleNames[$key];
+                    })
                     ->formatStateUsing(fn (string $state): string => RoleLabel::label($state))
                     ->badge()
-                    ->sortable()
                     ->toggleable(),
                 TextColumn::make('email')
                     ->label(__('capell-admin::table.email'))
@@ -155,9 +158,11 @@ class UsersTable implements TableConfigurator
             ])
             ->filters([
                 SelectFilter::make('roles')
-                    ->relationship('roles', 'name', modifyQueryUsing: fn (Builder $query): Builder => HiddenRoles::exclude($query)->orderBy('name'))
-                    ->getOptionLabelFromRecordUsing(fn (Role $record): string => RoleLabel::label($record->name))
-                    ->label(__('capell-admin::table.role')),
+                    ->label(__('capell-admin::table.role'))
+                    ->options(fn (): array => ListedRoles::options(auth()->user()))
+                    ->query(fn (Builder $query, array $data): Builder => filled($data['value'] ?? null)
+                        ? ListedRoles::whereHolds($query, (string) $data['value'], auth()->user())
+                        : $query),
                 SelectFilter::make('status')
                     ->label(__('capell-admin::users_list.columns.status'))
                     ->options(UserAccountStatus::options())
@@ -215,6 +220,17 @@ class UsersTable implements TableConfigurator
             ])
             ->emptyStateHeading(__('capell-admin::generic.no_users'))
             ->emptyStateIcon('heroicon-o-users');
+    }
+
+    /** @return list<Model> the people on the page being shown */
+    private static function listedPeople(HasTable $livewire): array
+    {
+        $records = $livewire->getTableRecords();
+
+        return array_values(array_filter(
+            $records instanceof Paginator || $records instanceof CursorPaginator ? $records->items() : $records->all(),
+            static fn (mixed $record): bool => $record instanceof Model,
+        ));
     }
 
     private static function twoFactorReminderBulkAction(): BulkAction
