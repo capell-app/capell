@@ -6,6 +6,8 @@ namespace Capell\Frontend\Support\Cache;
 
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Cache\AfterSave;
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -43,10 +45,16 @@ final class PublicUrlMissCache
 
     public static function invalidate(): void
     {
+        resolve(AfterSave::class)->once('frontend.url-misses', self::raiseGeneration(...));
+    }
+
+    private static function raiseGeneration(): void
+    {
         try {
             Cache::add(self::GENERATION_KEY, 0);
             Cache::increment(self::GENERATION_KEY);
-        } catch (Throwable) {
+        } catch (Throwable $throwable) {
+            ConcurrencyErrors::rethrow($throwable);
             // Without a cache nothing is remembered, so nothing is stale.
         }
     }

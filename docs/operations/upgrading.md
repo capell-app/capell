@@ -2,6 +2,14 @@
 
 Check the [support window and LTS policy](support-policy.md) for supported Foundation lines, security coverage and stable API deprecation commitments before choosing a target release.
 
+## The page tree is checked, and repaired where that is safe
+
+Two people who created pages at the same moment could give both pages the same place in the page tree. Deleting one page could then also delete pages of another site. This release stops both.
+
+`php artisan capell:upgrade` checks the tree. If pages are in the wrong place and every page has a parent on its own site, it puts them right and says how many. No address, status or date changes. If a page's parent is missing or on another site, only you can say where it belongs, so the upgrade changes nothing and tells you to run `php artisan capell:repair-page-tree`.
+
+Pages that an earlier release deleted by mistake are not brought back by the repair. Open **Pages**, use the **Deleted records** filter and restore the ones you miss.
+
 ## A shorter admin menu
 
 Website and Settings in the admin menu show fewer links. Translations, Redirects, Languages, the activity log and other screens people do not need every day are now on the Settings screen, under plain headings. People who may not open Settings see a Settings link to a list of only their own screens.

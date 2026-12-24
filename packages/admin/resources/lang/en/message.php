@@ -346,4 +346,8 @@ return [
     'staged_page_locked_body' => 'They are in review, approved or published, so what the reviewer sees is what goes live. If they are sent back to you, you can edit them again.',
     'not_installed_body' => 'Capell is not set up on this site yet. Run this command on the server from the project folder, then reload this page.',
     'not_installed_heading' => 'Finish installing Capell',
+    'save_stopped' => 'Not saved: someone else was saving at the same moment',
+    'save_stopped_body' => 'What you entered is still here. Save it again.',
+    'save_may_be_incomplete' => 'This may not be saved completely: someone else was saving at the same moment',
+    'save_may_be_incomplete_body' => 'What you entered is still here. Check it, then save it again.',
 ];

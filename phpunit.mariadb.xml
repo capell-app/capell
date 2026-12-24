@@ -17,6 +17,18 @@
     <testsuite name="MariaDBStalePermissionPivotPrimaryKey">
       <file>packages/core/tests/MariaDB/StalePermissionPivotPrimaryKeyTest.php</file>
     </testsuite>
+    <testsuite name="MariaDBPageTreeConcurrency">
+      <file>packages/core/tests/MariaDB/PageTreeConcurrencyTest.php</file>
+    </testsuite>
+    <testsuite name="MariaDBCacheCounterConcurrency">
+      <file>packages/core/tests/MariaDB/CacheCounterConcurrencyTest.php</file>
+    </testsuite>
+    <testsuite name="MariaDBSaveTogetherConcurrency">
+      <file>packages/core/tests/MariaDB/SaveTogetherConcurrencyTest.php</file>
+    </testsuite>
+    <testsuite name="MariaDBSaveSamePageConcurrency">
+      <file>packages/admin/tests/MariaDB/SaveSamePageConcurrencyTest.php</file>
+    </testsuite>
     <testsuite name="MariaDBAssetAttachmentKeys">
       <file>packages/core/tests/MariaDB/AssetAttachmentKeysTest.php</file>
     </testsuite>

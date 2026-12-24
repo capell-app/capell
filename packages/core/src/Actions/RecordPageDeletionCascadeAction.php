@@ -6,10 +6,11 @@ namespace Capell\Core\Actions;
 
 use Capell\Core\Models\DeletionBatch;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageFamily;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
 
-/** Record live subtree members before the nested-set hook deletes descendants. */
+/** Record live subtree members before the pages beneath it are deleted. */
 final class RecordPageDeletionCascadeAction
 {
     use AsFake;
@@ -23,7 +24,8 @@ final class RecordPageDeletionCascadeAction
             return;
         }
 
-        $ids = $current->descendants()->getQuery()->lockForUpdate()->toBase()->pluck($page->getKeyName())->all();
+        // Only pages of this site that lead back to this page; the query keeps pages already in the trash out.
+        $ids = $current->newQuery()->whereKey(PageFamily::descendantIds($current, lock: true))->lockForUpdate()->toBase()->pluck($page->getKeyName())->all();
         $ids[] = $page->getKey();
         PrunePageDeletionMembershipAction::run($page, array_map(intval(...), $ids), pageBatchesOnly: true);
         $batch = DeletionBatch::on($page->getConnectionName())->create([

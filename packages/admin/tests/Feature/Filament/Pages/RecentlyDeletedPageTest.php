@@ -266,29 +266,31 @@ it('refuses a restore cascade check for a page that is no longer trashed', funct
         ->and($page->fresh()->trashed())->toBeFalse();
 });
 
-it('refuses the whole restore cascade when a related page is outside site access', function (string $foreignRelation): void {
+it('never restores a page of another site with the selected page', function (string $foreignRelation): void {
     $parent = Page::factory()->createOne();
     $child = Page::factory()->createOne();
     $child->appendToNode($parent)->save();
     $parent->delete();
+    expect($child->fresh()->trashed())->toBeFalse();
+    $child->delete();
     $selected = $foreignRelation === 'child' ? $parent : $child;
     $foreign = $foreignRelation === 'child' ? $child : $parent;
 
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$selected->site_id]);
-    $actor->givePermissionTo(Permission::findOrCreate('View:RecentlyDeletedPage', 'web'));
+    $actor->givePermissionTo([Permission::findOrCreate('View:RecentlyDeletedPage', 'web'), Permission::findOrCreate('Update:Page', 'web'), Permission::findOrCreate('Publish:Page', 'web')]);
     Gate::before(fn (User $user, string $ability, array $arguments): ?bool => $ability === 'restore'
         ? $user->assignedSiteIds->contains($arguments[0]->site_id)
         : null);
     expect(Gate::allows('restore', $selected))->toBeTrue()
         ->and(Gate::denies('restore', $foreign))->toBeTrue();
 
-    $component = Livewire::test(RecentlyDeletedPage::class)
+    Livewire::test(RecentlyDeletedPage::class)
         ->call('restoreRecord', 'page', (int) $selected->getKey());
 
-    expect(Page::onlyTrashed()->whereKey([$parent->id, $child->id])->count())->toBe(2);
-    $component->assertNotified(__('capell-admin::message.recently_deleted_restore_cascade_denied'));
+    expect($selected->fresh()->trashed())->toBeFalse()
+        ->and($foreign->fresh()->trashed())->toBeTrue();
 })->with(['child', 'ancestor']);
 
 it('refuses a recorded cascade member becoming trashed during the restore ability checks without restoring any page', function (): void {
