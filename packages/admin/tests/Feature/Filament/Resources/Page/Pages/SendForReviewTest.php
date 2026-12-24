@@ -221,7 +221,9 @@ it('offers an author no publishing controls in the panel, and the server refuses
 
     expect($this->page->refresh()->publishVisibilityState())->toBe(PublishVisibilityStateEnum::draft);
 
+    workAs($this->editor);
     $this->page->forceFill(['visible_from' => now()->subDay()])->save();
+    workAs($this->author);
     $refused[] = UnpublishRecordAction::run($this->page->refresh(), $this->author->fresh());
     $refused[] = ScheduleRecordUnpublishAction::run($this->page->refresh(), $this->author->fresh(), CarbonImmutable::now()->addWeek());
 

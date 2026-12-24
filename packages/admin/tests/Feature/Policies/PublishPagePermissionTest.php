@@ -63,12 +63,13 @@ function publishAllowed(Page $page, PublicationTransition $transition): bool
 it('lets a role that can update pages edit and submit but not publish without the publish permission', function (): void {
     contributorRole()->revokePermissionTo(CapellPermission::PublishPage->name());
     $site = Site::factory()->hasSiteDomains()->createOne();
-    actingAsContributorOn($site);
     $page = contributorPage($site);
+    actingAsContributorOn($site);
 
+    // Moving a page visitors see back to draft takes it off the site, so it is publishing too.
     expect(publishAllowed($page, PublicationTransition::PublishNow))->toBeFalse()
         ->and(publishAllowed($page, PublicationTransition::Unpublish))->toBeFalse()
-        ->and(publishAllowed($page, PublicationTransition::RevertToDraft))->toBeTrue();
+        ->and(publishAllowed($page, PublicationTransition::RevertToDraft))->toBeFalse();
 
     SubmitPageForReviewAction::run($page);
 

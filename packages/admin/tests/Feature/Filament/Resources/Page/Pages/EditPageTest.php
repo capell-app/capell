@@ -28,6 +28,7 @@ use Capell\Admin\Support\Widgets\WidgetDiscovery;
 use Capell\Admin\Tests\Fixtures\Widgets\FormattedFieldFilamentWidget;
 use Capell\Core\Actions\Redirects\CreateAutomaticRedirectAction;
 use Capell\Core\Contracts\Pageable;
+use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
 use Capell\Core\Enums\ContentStructure;
 use Capell\Core\Enums\PageTypeEnum;
 use Capell\Core\Enums\PublishVisibilityStateEnum;
@@ -391,7 +392,14 @@ it('renders the edit page without a canonical page url', function (): void {
         ->toBeNull();
 });
 
+it('offers no Preview when nothing installed can draw the page', function (): void {
+    Livewire::test(EditPage::class, ['record' => Page::factory()->pending()->createOne()->getRouteKey()])
+        ->assertSuccessful()
+        ->assertActionHidden('previewDraftPage');
+});
+
 it('offers Preview on draft and live pages', function (): void {
+    app()->instance(ThemePreviewRendererInterface::class, Mockery::mock(ThemePreviewRendererInterface::class));
     Route::get('/admin/preview/page/{page}', fn (): string => 'Preview')
         ->name('capell.admin.preview-page');
 
@@ -1524,13 +1532,13 @@ it('requires page url create permission before adding url redirects from page ed
     // The editor offers a redirect only where none is added automatically.
     config(['capell-redirects.auto_redirects.enabled' => false]);
 
-    foreach (['View:Page', 'Update:Page', 'Create:PageUrl'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page', 'Create:PageUrl'] as $permission) {
         Permission::findOrCreate($permission);
     }
 
     $language = Language::factory()->createOne();
     $page = Page::factory()->recycle($language)->withTranslations(slug: 'old-slug')->create();
-    $user = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $user = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $user->assignedSiteIds = collect([$page->site_id]);
 
     test()->actingAs($user);

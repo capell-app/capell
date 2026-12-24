@@ -6,6 +6,7 @@ namespace Capell\Marketplace\Jobs;
 
 use Capell\Core\Actions\BuildPackageCacheAction;
 use Capell\Core\Actions\Extensions\LiftExtensionQuarantineAction;
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\Extensions\QuarantineExtensionsAction;
 use Capell\Core\Actions\Extensions\VerifyInstalledExtensionAction;
 use Capell\Core\Data\Extensions\ExtensionQuarantineEvidenceData;
@@ -625,7 +626,7 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
         RecordMarketplaceInstallAttemptEventAction::run(
             attempt: $attempt,
             level: $level,
-            message: MarketplaceOperationVocabulary::translate($attempt->operation, $translationKey),
+            message: MarketplaceOperationVocabulary::translate($attempt->operation, $translationKey, array_filter($context, is_string(...))),
             stage: $stage,
             context: $context,
             outputExcerpt: $outputExcerpt,
@@ -698,6 +699,20 @@ abstract class AbstractMarketplaceOperationJob implements ShouldBeUnique, Should
             versionConstraint: $attempt->version_constraint ?: '*',
             timeoutSeconds: static::composerTimeoutSeconds(),
         );
+    }
+
+    /** Runs after the operation succeeded, so a failure is told on the timeline and never undoes it. */
+    protected function putExtensionFilesInPlace(MarketplaceInstallAttempt $attempt): void
+    {
+        if (PutExtensionFilesInPlaceAction::run()) {
+            $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Success, 'timeline_extension_files_placed', MarketplaceInstallFailureStage::Notification);
+
+            return;
+        }
+
+        $this->recordEvent($attempt, MarketplaceInstallAttemptEventLevel::Warning, 'timeline_extension_files_failed', MarketplaceInstallFailureStage::Notification, [
+            'command' => PutExtensionFilesInPlaceAction::COMMAND,
+        ]);
     }
 
     protected function propagateRuntimeState(MarketplaceInstallAttempt $attempt): ?string

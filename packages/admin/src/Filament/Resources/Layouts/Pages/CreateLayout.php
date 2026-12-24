@@ -6,6 +6,7 @@ namespace Capell\Admin\Filament\Resources\Layouts\Pages;
 
 use Capell\Admin\Enums\ResourceEnum;
 use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
 use Capell\Admin\Support\AdminSurfaceLookup;
 use Filament\Actions\Action;
@@ -15,6 +16,7 @@ use Override;
 class CreateLayout extends CreateRecord
 {
     use HasConfigurableFormActionPosition;
+    use SavesAllOrNothing;
 
     /** @return class-string<LayoutResource> */
     #[Override]

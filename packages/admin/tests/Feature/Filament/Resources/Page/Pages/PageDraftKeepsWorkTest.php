@@ -14,6 +14,7 @@ use Capell\Core\Models\Language;
 use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
+use Capell\Tests\Fixtures\Models\User;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Facades\Filament;
 use Illuminate\Http\UploadedFile;
@@ -124,7 +125,7 @@ it('asks about an older draft of a record that records no versions when its text
     Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', false);
 
     $this->travel(5)->minutes();
-    DB::table($translation->getTable())->where('id', $translation->getKey())->update(['updated_at' => now()]);
+    DB::table($translation->getTable())->where('id', $translation->getKey())->update(['title' => 'Text a colleague saved', 'updated_at' => now(), 'updated_by' => User::factory()->createOne()->getKey()]);
 
     Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
 });
@@ -135,7 +136,11 @@ it('asks about a draft typed after someone else saved the record it was opened o
     $leftOpen = Livewire::test(EditPageSubclass::class, ['record' => $page->getRouteKey()]);
 
     $this->travel(5)->minutes();
+    $me = auth()->user();
+    assert($me instanceof User);
+    test()->actingAs(User::factory()->createOne());
     $translation->update(['content' => '<p>Text a colleague saved</p>']);
+    test()->actingAs($me);
 
     $this->travel(5)->minutes();
     $leftOpen->set('data.name', 'Typed later')->assertSet('pageVersionOpen', 0);

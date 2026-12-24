@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Diagnostics;
 
 use Capell\Admin\Support\AdminPanelEntrypoint;
+use Capell\Admin\Support\PanelAdmission;
 use Capell\Core\Data\Diagnostics\DoctorCheckResultData;
 use Capell\Core\Enums\Diagnostics\DoctorCheckSeverity;
+use Capell\Core\Enums\Install\InstallMode;
+use Capell\Core\Models\RoleAssignment;
+use Capell\Core\Support\Permissions\HostUserType;
 use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -60,6 +64,10 @@ final class CheckAdminPanelAccessAction
             $panelRegistered = false;
         }
 
+        if (InstallMode::isEmbedded()) {
+            return $this->embeddedAccess($userPrototype, $panel, [...$baseEvidence, 'panel_registered' => $panelRegistered]);
+        }
+
         /** @var list<Model&Authenticatable> $users */
         $users = $userModel::query()->limit(250)->get()->all();
         $accessibleUsers = 0;
@@ -110,9 +118,47 @@ final class CheckAdminPanelAccessAction
         return new DoctorCheckResultData('Admin user access', true, sprintf('%d configured user(s) have effective admin panel access.', $accessibleUsers), id: 'core.admin.access', severity: DoctorCheckSeverity::Critical, evidence: $evidence);
     }
 
-    /** @param array<string, mixed> $evidence */
-    private function failed(string $message, array $evidence): DoctorCheckResultData
+    /**
+     * Inside a host's panel, Capell's roles are in its own table and the host decides who opens the panel.
+     * Only people given a Capell role are looked at, as the host may have any number of other accounts.
+     *
+     * @param  array<string, mixed>  $evidence
+     */
+    private function embeddedAccess(Model $userPrototype, Panel $panel, array $evidence): DoctorCheckResultData
     {
-        return new DoctorCheckResultData('Admin user access', false, $message, 'Create a user with the configured guard and grant effective access to the Filament admin panel.', id: 'core.admin.access', severity: DoctorCheckSeverity::Critical, evidence: $evidence);
+        $holders = RoleAssignment::query()
+            ->whereIn('assignable_type', HostUserType::namesFor($userPrototype))
+            ->distinct()
+            ->limit(250)
+            ->pluck('assignable_id')
+            ->all();
+        $users = $userPrototype->newQuery()->whereKey($holders)->get();
+        $accessible = $users->filter(function (Model $user) use ($panel): bool {
+            try {
+                return PanelAdmission::admits($user, $panel);
+            } catch (Throwable) {
+                return false;
+            }
+        })->count();
+
+        $evidence = [...$evidence, 'user_count' => $users->count(), 'matching_assignment_count' => count($holders), 'accessible_user_count' => $accessible];
+
+        if ($users->isEmpty()) {
+            return $this->failed('Nobody has been given a Capell role.', $evidence, 'Give an existing account the Administrator role: php artisan capell:install --panel=<panel id> --admin-email=<email>, or UserAccess::assignGlobally() on an installed site.');
+        }
+
+        if ($accessible === 0) {
+            return $this->failed('Nobody with a Capell role can open the panel.', $evidence, $userPrototype instanceof FilamentUser
+                ? 'Let those people in from canAccessPanel() on your User model.'
+                : 'Outside a local machine Filament lets in only a User model that implements Filament\\Models\\Contracts\\FilamentUser. Add it, with a canAccessPanel() method that lets those people in.');
+        }
+
+        return new DoctorCheckResultData('Admin user access', true, sprintf('%d account(s) with a Capell role can open the panel.', $accessible), id: 'core.admin.access', severity: DoctorCheckSeverity::Critical, evidence: $evidence);
+    }
+
+    /** @param array<string, mixed> $evidence */
+    private function failed(string $message, array $evidence, string $fix = 'Create a user with the configured guard and grant effective access to the Filament admin panel.'): DoctorCheckResultData
+    {
+        return new DoctorCheckResultData('Admin user access', false, $message, $fix, id: 'core.admin.access', severity: DoctorCheckSeverity::Critical, evidence: $evidence);
     }
 }

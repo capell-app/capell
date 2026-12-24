@@ -171,11 +171,13 @@ test.describe('editor to anonymous golden path', () => {
         await diagnostics.step('preview draft privately', async () => {
             const previewPagePromise = adminContext.waitForEvent('page')
             await adminPage
-                .getByRole('link', { name: 'Preview saved draft', exact: true })
+                .getByRole('button', { name: 'Preview', exact: true })
                 .click()
             const previewPage = await previewPagePromise
             diagnostics.registerPage(previewPage, 'draft-preview')
             allowStylesheetRecovery(previewPage)
+            // The tab opens empty, and gets its address once the server has the preview.
+            await previewPage.waitForURL((url) => url.href !== 'about:blank')
             await previewPage.waitForLoadState('domcontentloaded')
             await expect(
                 previewPage
@@ -257,11 +259,11 @@ test.describe('editor to anonymous golden path', () => {
             await adminPage
                 .getByRole('button', { name: 'Publish', exact: true })
                 .click()
-            // Autosave also shows "Saved", so look in the notifications.
+            // The header also shows "Published", so look in the notifications.
             await expect(
                 adminPage
                     .locator('.fi-no-notification')
-                    .getByText('Saved', { exact: true })
+                    .getByText('Published', { exact: true })
                     .last(),
             ).toBeVisible()
             diagnostics.assertHealthy('republish')

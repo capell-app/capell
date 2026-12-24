@@ -83,6 +83,7 @@ final class ImageBox
                     'size' => __('capell-admin::image_box.problems.too_big', ['limit' => self::limit($component)]),
                     'type' => __('capell-admin::image_box.problems.type', ['types' => self::typeNames($types)]),
                     'failed' => __('capell-admin::image_box.problems.failed'),
+                    'lost' => __('capell-admin::image_box.problems.lost'),
                     'uploading' => __('capell-admin::image_box.uploading'),
                 ],
             ], JSON_THROW_ON_ERROR)),

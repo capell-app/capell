@@ -23,6 +23,7 @@ use Capell\Core\Enums\Upgrade\UpgradeStage;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\UpgradeRun;
 use Capell\Core\Models\UpgradeRunEvent;
+use Capell\Core\Support\Packages\TrustedCorePackages;
 use Capell\Core\Support\TableName;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -458,7 +459,12 @@ class UpgradePage extends Page
             return (string) __('capell-admin::generic.unknown');
         }
 
-        return 'composer update ' . implode(' ', $composerNames);
+        $others = array_filter($composerNames, static fn (string $name): bool => ! TrustedCorePackages::contains($name));
+
+        // Core refuses older siblings, so a command that names one of them alone would change nothing.
+        return count($others) === count($composerNames)
+            ? 'composer update ' . implode(' ', $composerNames)
+            : implode(' ', ["composer update 'capell-app/*'", ...$others, '-W']);
     }
 
     /**

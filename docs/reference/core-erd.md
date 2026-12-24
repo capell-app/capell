@@ -89,18 +89,18 @@ The extension and marketplace tables intentionally use stable string keys such a
 
 ## External Tables Referenced By Core
 
-| Table    | Source                  | How core uses it                                                                            |
-| -------- | ----------------------- | ------------------------------------------------------------------------------------------- |
-| `users`  | Host Laravel app        | Userstamps, content locks, upgrade runs, admin notification subscriptions, and audit users. |
-| `roles`  | Spatie Permission       | Page-type access restrictions through `page_role_restrictions.role_id`.                     |
-| `media`  | Spatie Media Library    | Capell media collections and media metadata.                                                |
-| `activity_log` | Spatie Laravel Activitylog | Activity/audit trail for core models that log activity.                              |
+| Table          | Source                     | How core uses it                                                                            |
+| -------------- | -------------------------- | ------------------------------------------------------------------------------------------- |
+| `users`        | Host Laravel app           | Userstamps, content locks, upgrade runs, admin notification subscriptions, and audit users. |
+| `roles`        | Spatie Permission          | Page-type access restrictions through `page_role_restrictions.role_id`.                     |
+| `media`        | Spatie Media Library       | Capell media collections and media metadata.                                                |
+| `activity_log` | Spatie Laravel Activitylog | Activity/audit trail for core models that log activity.                                     |
 
 ## Relationship Notes
 
 | Relationship                                                 | Type                | Notes                                                                                       |
 | ------------------------------------------------------------ | ------------------- | ------------------------------------------------------------------------------------------- |
-| `pages.parent_id -> pages.id`                                | Self-reference      | Backed by nested set columns for hierarchy.                                                 |
+| `pages.parent_id -> pages.id`                                | Self-reference      | Decides the hierarchy. The nested set columns follow it and keep the order.                 |
 | `page_urls.pageable_*`                                       | Polymorphic         | Routes page-like records; core primarily uses `Page`.                                       |
 | `translations.translatable_*`                                | Polymorphic         | Localizes records; core primarily uses `Page`, `Site`, `Media`, and related content models. |
 | `media.model_*`                                              | Polymorphic         | Spatie Media Library ownership for Capell media collections.                                |

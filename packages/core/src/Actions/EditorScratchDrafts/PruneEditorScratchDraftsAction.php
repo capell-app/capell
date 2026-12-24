@@ -6,6 +6,7 @@ namespace Capell\Core\Actions\EditorScratchDrafts;
 
 use Capell\Core\Models\EditorScratchDraft;
 use Capell\Core\Support\EditorScratchDrafts\EditorDraftImages;
+use Capell\Core\Support\EditorScratchDrafts\EditorDraftUploads;
 use Carbon\CarbonImmutable;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -24,6 +25,7 @@ final class PruneEditorScratchDraftsAction
             ->delete();
 
         resolve(EditorDraftImages::class)->prune($now);
+        resolve(EditorDraftUploads::class)->prune($now);
 
         return $pruned;
     }

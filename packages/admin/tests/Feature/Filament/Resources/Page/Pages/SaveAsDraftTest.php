@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Resources\Pages\Pages\CreatePage;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
 use Capell\Admin\Settings\AdminSettings;
 use Capell\Admin\Support\AdminZoneRegistry;
+use Capell\Admin\Support\Pages\PagePublishSentinel;
 use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
@@ -71,7 +72,7 @@ it('lets a site content editor save a default-group page as draft without editin
     $site = Site::factory()->hasSiteDomains()->createOne();
     $blueprint = Blueprint::factory()->page()->group(BlueprintGroupEnum::Default->value)->createOne();
     $layout = Layout::factory()->site($site)->createOne();
-    $page = Page::factory()->site($site)->type($blueprint)->layout($layout)->withTranslations()->createOne();
+    $page = Page::factory()->site($site)->type($blueprint)->layout($layout)->withTranslations()->createOne(['visible_from' => PagePublishSentinel::draftValue()]);
     $blueprintAttributes = $blueprint->refresh()->getAttributes();
     $layoutAttributes = $layout->refresh()->getAttributes();
     $permissions = ['View:Page', 'Update:Page'];

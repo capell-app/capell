@@ -19,6 +19,8 @@ use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
+use Capell\Admin\Filament\Pages\PeoplePage;
 use Capell\Admin\Filament\Resources\Sites\SiteResource;
 use Capell\Admin\Filament\Resources\Sites\Widgets\SiteAlertsWidget;
 use Capell\Admin\Support\AdminSurfaceLookup;
@@ -51,6 +53,7 @@ class EditSite extends EditRecord
     use HasCreateActionOnEditPage;
     use HasExtensibleRecordHeading;
     use HasPrimaryHeaderAction;
+    use SavesAllOrNothing;
 
     /** @return class-string<SiteResource> */
     #[Override]
@@ -121,6 +124,11 @@ class EditSite extends EditRecord
             ForceDeleteAction::make(),
             ActionGroup::make([
                 ManageSitePermissionsAction::make(),
+                Action::make('capellPeople')
+                    ->label(__('capell-admin::people.open_from_site'))
+                    ->groupedIcon('heroicon-o-users')
+                    ->visible(static fn (): bool => PeoplePage::canAccess())
+                    ->url(static fn (Site $record): string => PeoplePage::getUrl(['site' => $record->getKey()])),
                 CreateSiteAction::make()
                     ->groupedIcon('heroicon-o-plus-circle')
                     ->redirectAfterCreate(),

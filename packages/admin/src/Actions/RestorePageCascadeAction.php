@@ -8,6 +8,7 @@ use Capell\Admin\Data\PageRestoreResultData;
 use Capell\Core\Actions\CollectPageRestoreCascadeIdsAction;
 use Capell\Core\Exceptions\PageRestoreCancelledException;
 use Capell\Core\Models\Page;
+use Capell\Core\Support\PageTree\PageTreeLock;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Support\Facades\Gate;
 use Lorisleiva\Actions\Concerns\AsFake;
@@ -28,7 +29,7 @@ final class RestorePageCascadeAction
     {
         // Re-read all candidates on each attempt: overlapping ancestor locks can deadlock.
         try {
-            return $page->getConnection()->transaction(function () use ($page): PageRestoreResultData {
+            return $page->getConnection()->transaction(fn (): PageRestoreResultData => PageTreeLock::run($page->getConnection(), function () use ($page): PageRestoreResultData {
                 $locked = SiteAccess::current()->query($page::class)->onlyTrashed()->whereKey($page->getKey())->lockForUpdate()->first();
                 if (! $locked instanceof Page) {
                     return new PageRestoreResultData(false);
@@ -47,7 +48,7 @@ final class RestorePageCascadeAction
                 }
 
                 return new PageRestoreResultData(true, $notice);
-            }, attempts: 3);
+            }), attempts: 3);
         } catch (PageRestoreCancelledException) {
             return new PageRestoreResultData(false);
         }

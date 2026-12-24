@@ -7,6 +7,7 @@ namespace Capell\Core\Support\Runtime;
 use Capell\Core\Data\Runtime\RuntimeRoleSelectionData;
 use Capell\Core\Enums\RuntimeRole;
 use Capell\Core\Exceptions\RuntimeRoleMisconfiguredException;
+use Capell\Core\Support\PackageRegistry\UnloadablePackages;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Contracts\Foundation\Application as ApplicationContract;
@@ -171,6 +172,11 @@ final class RuntimeRoleBootstrap
         // creating its application. Clear that instance before installing the
         // role-aware singleton so later package discovery cannot bypass it.
         $application->forgetInstance(PackageManifest::class);
+        $application->singleton(UnloadablePackages::class, static fn (): UnloadablePackages => new UnloadablePackages(
+            $application->basePath(),
+            $application->bootstrapPath('cache'),
+            inspecting: self::isRepairCommand($application),
+        ));
         $application->singleton(PackageManifest::class, static fn (): RuntimeRolePackageManifest => new RuntimeRolePackageManifest(
             files: new Filesystem,
             basePath: $application->basePath(),
@@ -178,6 +184,7 @@ final class RuntimeRoleBootstrap
             sourceManifestPath: $application->bootstrapPath('cache/packages.php'),
             role: $role,
             policy: $policy,
+            unloadable: $application->make(UnloadablePackages::class),
         ));
     }
 

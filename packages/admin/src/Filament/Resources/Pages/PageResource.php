@@ -178,17 +178,19 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
                 'site:id,name,default,language_id',
                 'translations',
                 'blueprint:id,name',
-                'ancestors',
                 'pageUrls',
             ])
-            ->withCount([
-                'children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query),
-                'pageUrls',
-            ]);
+            ->withCount('pageUrls')
+            // A package's pages, such as events, may have no parent or children.
+            ->when(static::hasPageHierarchy(), fn (Builder $query): Builder => $query
+                ->with('ancestors')
+                ->withCount(['children' => fn (Builder $query): Builder => SiteAccess::current()->scope($query)]));
     }
 
     /**
-     * @param  Page  $record
+     * @template TModel of Model
+     *
+     * @param  Model&Pageable<TModel>&Publishable  $record
      * @return array<int, Htmlable|string>
      */
     #[Override]
@@ -501,7 +503,12 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
         );
     }
 
-    private static function buildGlobalSearchBreadcrumbs(Page $record): ?HtmlString
+    /**
+     * @template TModel of Model
+     *
+     * @param  Model&Pageable<TModel>  $record
+     */
+    private static function buildGlobalSearchBreadcrumbs(Model&Pageable $record): ?HtmlString
     {
         $breadcrumbs = [];
 
@@ -509,7 +516,7 @@ class PageResource extends SiteScopedResource implements DeclaresListKit, Valida
             $breadcrumbs[] = e($record->site->name);
         }
 
-        if ($record->ancestors->isNotEmpty()) {
+        if ($record::hasPageHierarchy() && $record->ancestors->isNotEmpty()) {
             $breadcrumbs[] = $record->ancestors
                 ->pluck('name')
                 ->map(fn (string $name): string => e($name))

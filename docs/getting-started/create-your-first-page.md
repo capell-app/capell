@@ -14,13 +14,13 @@ The link works once and expires after 15 minutes.
 
 ## Guided setup (new sites)
 
-On a new site that nobody has set up yet, Capell offers **Set up your site**. Use it or skip to [Create the page](#create-the-page). To use it, say what the site is for, name the site and Capell creates the starting pages for you to edit.
+On a new site that nobody has set up yet, Capell offers **Set up your site**. Use it or skip to [Create the page](#create-the-page). To use it, say what the site is for, name the site and Capell creates the starting pages for you to edit. The name goes on the home page, in the browser tab and in search results. An email address or phone number is optional; your home page shows one only when you give it. A page your site already has is left as it is.
 
 ![The guided setup page](../images/generated/admin/action-guided-setup.png)
 
 ### Building the site in code
 
-Setup first asks **How are you building this site?** Choose **I am building this site in code** to skip the questions about a business. The screen lists the Capell packages and theme that were installed, where page configurators, a local theme and `config/capell*.php` live, the commands you will use (each with a copy button) and what to read next. **Create a sample page** makes one private draft page and takes you to the same last step, on that page. After `php artisan capell:install --packages=capell-app/admin,capell-app/frontend --theme=foundation`, setup opens on this screen.
+Setup first asks **How are you building this site?** Choose **I am building this site in code** to skip the questions about a business. The screen lists the Capell packages and theme that were installed, where page configurators, a local theme and `config/capell*.php` live, the commands you will use (each with a copy button) and what to read next. It asks for the site's name too. **Create a sample page** makes one private draft page and takes you to the same last step, on that page. After `php artisan capell:install --packages=capell-app/admin,capell-app/frontend --theme=foundation`, setup opens on this screen.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-developer-dark.png"><img src="../images/generated/admin/guided-setup-developer.png" alt="The developer screen of guided setup, listing installed packages, paths, commands and links"></picture>
 
@@ -30,7 +30,7 @@ Setup first asks **How are you building this site?** Choose **I am building this
 
 Once the pages exist, setup's last step lists three things to do. Each one ticks itself when it is done.
 
-1. **Publish**: **Publish site** puts the pages you have not touched live together. **Write your own home page** stays beside it if you would rather start the home page yourself.
+1. **Publish**: **Publish site** puts your home page live and opens it in the editor. Its text is finished and says only what you told setup. The other pages stay private drafts with advice on what to write; each joins the menu when you publish it from **Pages**. If you took the home page offline, Publish site changes nothing and says how to put it back. **Write your own home page** stays beside it if you would rather start the home page yourself.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="../images/generated/admin/guided-setup-last-step-created-dark.png"><img src="../images/generated/admin/guided-setup-last-step-created.png" alt="The last step of guided setup straight after the pages are created, with Publish site as the only action"></picture>
 
@@ -88,7 +88,7 @@ Upload under **Media** with **Upload files**, then add **Alt text** for each lan
 
 ## Preview and publish
 
-1. Choose **Preview saved draft**. The signed link shows the unpublished page to you only.
+1. Choose **Preview**. A new tab shows the page with your changes, to you only.
 2. Check the **Publish** panel for blockers and dates, then choose **Publish now**, or the publish action your approval workflow provides. Saving keeps a draft as a draft; on a published page, saving changes the live page.
 3. Open the ordinary public URL in a private browser window. Your text should appear without signing in.
 

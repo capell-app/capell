@@ -10,6 +10,7 @@ use Capell\Admin\Data\Activity\ActivityRevertSelectionData;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Support\Activity\ActivityPageAccess;
 use Capell\Admin\Support\Activity\ActivityRevertHandlerResolver;
+use Capell\Admin\Support\Permissions\CapellAbility;
 use Capell\Core\Support\Activity\ActivityLogCompat;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Database\Eloquent\Model;
@@ -96,7 +97,7 @@ final class RevertActivityAction
 
     private function actorCanRevert(): bool
     {
-        return auth()->user()?->can(CapellPermission::RevertActivityLog->name()) === true;
+        return CapellAbility::allows(CapellPermission::RevertActivityLog->name());
     }
 
     /**

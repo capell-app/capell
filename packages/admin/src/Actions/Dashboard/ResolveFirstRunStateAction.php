@@ -28,6 +28,7 @@ use Capell\Core\Models\PageRevision;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Support\FirstRun\SitePublicationMilestones;
+use Capell\Core\Support\Install\InstallSiteName;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -97,7 +98,7 @@ final class ResolveFirstRunStateAction
         $editor = $homeUrl === null ? ['url' => null, 'edited' => false] : ResolvePageEditorProviderAction::run($home);
 
         $builtIn = [
-            $this->task('site', $site instanceof Site && ResolveGuidedSetupStateAction::isSetUp($site), $siteUrl),
+            $this->task('site', $site instanceof Site && ResolveGuidedSetupStateAction::isSetUp($site) && $site->name !== InstallSiteName::STAND_IN, $siteUrl),
             $this->task('homepage', $editor['edited'] || $this->editedByPerson($access, $home), $editor['url']),
             $this->task('logo', $access->query(Media::class)
                 ->where('model_type', (new Site)->getMorphClass())
@@ -348,15 +349,15 @@ final class ResolveFirstRunStateAction
     }
 
     /**
-     * Looking at the live site, offered once the site has a public address. It ticks with go-live,
-     * because the checklist leaves with it; until then it is the link to see the result.
+     * Looking at the site, offered once it has a public address and until it goes live. Nothing records
+     * whether the person looked, so it is never shown as done.
      *
      * @return list<FirstRunTaskData>
      */
     private function viewTask(SiteAccess $access, int $siteId, bool $siteIsLive, bool $mayManage): array
     {
         // Someone who cannot edit the site gets no setup to-dos, so this one is not theirs either.
-        if (! $mayManage) {
+        if (! $mayManage || $siteIsLive) {
             return [];
         }
 
@@ -368,7 +369,7 @@ final class ResolveFirstRunStateAction
             ->get()
             ->first(fn (SiteDomain $domain): bool => ! $this->isLocalHost((string) $domain->domain));
 
-        return $domain instanceof SiteDomain ? [$this->task('view', $siteIsLive, $domain->full_url)] : [];
+        return $domain instanceof SiteDomain ? [$this->task('view', false, $domain->full_url)] : [];
     }
 
     private function isLocalHost(string $host): bool

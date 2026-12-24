@@ -12,6 +12,7 @@ use Capell\Admin\Support\Users\AccountEmail;
 use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Support\Users\RoleGrantGuard;
+use Capell\Admin\Support\Users\UserListState;
 use Capell\Core\Models\Site;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Query\Builder;
@@ -49,7 +50,7 @@ final class ResendUserInvitationAction
             return false;
         }
 
-        if (! InvitationPasswordBroker::hasPendingInvitation($user)) {
+        if (! self::mayHoldInvitation($user) || ! InvitationPasswordBroker::hasPendingInvitation($user)) {
             return false;
         }
 
@@ -118,6 +119,14 @@ final class ResendUserInvitationAction
             [resolve(PermissionRegistrar::class)->getPermissionsTeamId()],
             static fn (): bool => InviteUserAction::canInvite($actor),
         );
+    }
+
+    /** Reads the open invitations once for the whole Users list. Someone who is among them is still looked up themselves. */
+    private static function mayHoldInvitation(Authenticatable $user): bool
+    {
+        $emails = AccountQuestionMemo::remember('open-invitations', [], [], UserListState::pendingInvitationEmails(...));
+
+        return isset($emails[mb_strtolower($user->getEmailForPasswordReset())]);
     }
 
     private static function mayGrantOnSite(Authenticatable $actor, int $siteId, Role $role): bool

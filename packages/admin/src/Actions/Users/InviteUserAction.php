@@ -247,12 +247,13 @@ final class InviteUserAction
 
     /**
      * Whether the actor may create accounts, under the roles of the site that is selected.
+     * In a host's panel accounts are the host's to make; Capell's roles are given on PeoplePage.
      */
     private static function mayCreateUsers(Authenticatable $actor): bool
     {
         $userModel = config('auth.providers.users.model');
 
-        return is_string($userModel) && Gate::forUser($actor)->allows('create', $userModel);
+        return ! InstallMode::isEmbedded() && is_string($userModel) && Gate::forUser($actor)->allows('create', $userModel);
     }
 
     /**

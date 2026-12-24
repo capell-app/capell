@@ -367,3 +367,19 @@ it('ignores a tip variant Core has no copy for instead of failing the handoff', 
     expect(installTipKeys($tips))->toBe(['sign_in', 'first_page', 'package:vendor/odd'])
         ->and($tips[2]['detail'])->toContain('Events');
 });
+
+it('does not say visitors see the first page when Capell was added to a host panel', function (string $status): void {
+    config(['capell.install.mode' => 'embedded']);
+
+    $tips = (new InstallHandoffTips)->build(
+        inputData: installTipsInput(),
+        selectedPackages: ['capell-app/admin', 'capell-app/core'],
+        completed: true,
+        needsFrontendBuild: false,
+        adminUrl: 'https://example.test/backoffice',
+        adminEmail: 'owner@example.test',
+        publicUrl: 'https://example.test/',
+        firstPageStatus: $status,
+    );
+    expect(collect($tips)->where('key', 'first_page')->sole()['detail'])->toContain('Visitors do not see it yet')->not->toContain('published at');
+})->with(['editable', 'present_unverified']);

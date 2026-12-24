@@ -116,14 +116,15 @@ it('compares nine people without a pile of queries for each', function (bool $pe
     expect(usersListQueries($viewer, $afterAWrite))->toBeLessThanOrEqual($most);
 })->with([
     // The last number is the most queries the list may run.
-    'equal roles, shared by every site' => [false, false, false, 617],
-    'stronger roles, shared by every site' => [false, true, false, 577],
-    'equal roles, per site' => [true, false, false, 606],
-    'stronger roles, per site' => [true, true, false, 550],
-    'equal roles, shared by every site, after a write' => [false, false, true, 829],
-    'stronger roles, shared by every site, after a write' => [false, true, true, 773],
-    'equal roles, per site, after a write' => [true, false, true, 819],
-    'stronger roles, per site, after a write' => [true, true, true, 747],
+    // An administrator of certain sites may invite people, which is looked up once for the list: some 20 queries, however many people it shows.
+    'equal roles, shared by every site' => [false, false, false, 205],
+    'stronger roles, shared by every site' => [false, true, false, 220],
+    'equal roles, per site' => [true, false, false, 215],
+    'stronger roles, per site' => [true, true, false, 230],
+    'equal roles, shared by every site, after a write' => [false, false, true, 315],
+    'stronger roles, shared by every site, after a write' => [false, true, true, 355],
+    'equal roles, per site, after a write' => [true, false, true, 330],
+    'stronger roles, per site, after a write' => [true, true, true, 370],
 ]);
 
 it('looks up what the viewer may do once, however many invitations are waiting', function (bool $perSite): void {

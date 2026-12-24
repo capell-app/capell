@@ -271,6 +271,16 @@ php artisan marketplace:qa:extensions-lifecycle --skip-delete --stop-on-failure
 
 The report includes extension name, Composer package, install result, optional update result, uninstall result, delete result, and failure reason. Non-dry runs queue and execute the Marketplace install attempt locally, then uninstall the installed package and delete extension-owned data unless `--skip-delete` is set. Passing `--update-from` installs that exact earlier version and runs the normal queued update before uninstalling it.
 
+### `capell:extension-files`
+
+Puts the public files of every active extension, and the files of the admin, in place. Capell runs it by itself after an extension is installed, turned on or updated, so you need it only when Capell or Site Health tells you to, or when a deployment builds `public` afresh.
+
+```bash
+php artisan capell:extension-files
+```
+
+It copies only files that are missing or differ from the package's own, and reports a failure with the name of the extension. `--list` copies nothing; Site Health uses it to learn which files are needed.
+
 ### `capell:extension-audit`
 
 Validates a package directory, `capell.json`, or package directory collection against Capell extension contracts.
@@ -491,17 +501,19 @@ Upgrade summary email recipients come from `CAPELL_UPDATE_NOTIFICATION_EMAILS`. 
 
 ### `capell:admin-sync-permissions`
 
-Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open for the super admin straight away.
+Re-synchronises Capell's admin permissions with the roles defined in configuration. Run it when an upgrade reports missing permissions. Installing an extension with `capell:extension-install`, the Extensions page or the Marketplace already runs the `extension` mode, so its screens open straight away for the super admin, and for the Authors, Editors and Administrators the extension declares them for. Only the extensions just added give anything, and only permissions the site did not hold before, so adding one again gives nothing back. Your own roles never change, and an extension cannot give a default role one of Capell's own permissions. The output and the notification say who can now use the extension.
 
 ```bash
 php artisan capell:admin-sync-permissions
 php artisan capell:admin-sync-permissions --mode=upgrade
-php artisan capell:admin-sync-permissions --mode=extension
+php artisan capell:admin-sync-permissions --mode=extension --added=vendor/package:1766534400
 ```
 
-| Option    | Use it for                                                                                                                                                                    |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--mode=` | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records and grant them to the super admin only |
+| Option     | Use it for                                                                                                                                                                                                                                  |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--mode=`  | `install` (default) for a first sync, `upgrade` when reconciling an existing install, `extension` to create missing permission records, grant them to the super admin and give the default roles what the added extensions declare for them |
+| `--added=` | With `--mode=extension`: an extension just added and the Unix time its install began, as `package:time`. Repeatable. Without it no default role changes                                                                                     |
+| `--json`   | With `--mode=extension`: also print who gained access as one line of JSON                                                                                                                                                                   |
 
 ## Deployment And Maintenance
 
@@ -531,7 +543,7 @@ Failures exit non-zero. Warnings alone exit `0`, so a warning never blocks a dep
 
 Every option except `--repair-page-url-domains` is read-only. That one repairs records before reporting, so run the command without it first and read the result before letting it change anything.
 
-Checks cover required tables, the morph map, storage writability, seed data, config files, manifest contracts, installed packages, Vite inputs, generated Tailwind CSS, admin access, the homepage route, the default theme and layout, page URL site domains, runtime tooling, database backup binaries, whether the cache store can be shared between nodes, the hosting platform, and the queue worker.
+Checks cover required tables, the morph map, storage writability, seed data, config files, manifest contracts, installed packages, Vite inputs, generated Tailwind CSS, admin access, the homepage route, the default theme and layout, page URL site domains, whether every page is under its own parent, runtime tooling, database backup binaries, whether the cache store can be shared between nodes, the hosting platform, and the queue worker.
 
 Five of those relate directly to hosting:
 
@@ -544,6 +556,17 @@ Five of those relate directly to hosting:
 | `core.queue.worker`             | In production, no worker has taken Capell's heartbeat job from a monitored queue in the last 15 minutes while the scheduler is running, or, on the `database` driver, a job has waited more than 15 minutes    |
 
 `core.cache.shared-store` is a warning by design: single-node installs on the file driver are fully supported. See [web server configuration](../operations/web-server.md#multiple-nodes). `core.hosting.platform` and `core.queue.worker` are also warnings, because each hazard stops background work rather than page rendering. The scheduler sends the queue heartbeat jobs every five minutes to each queue in `CAPELL_HEALTH_QUEUES` (comma-separated, `queue` or `connection:queue`; empty means the default connection's queue), so a stopped scheduler is reported by `core.hosting.platform` alone. See [Deploy on Laravel Cloud](../operations/deploy-on-laravel-cloud.md).
+
+### `capell:repair-page-tree`
+
+Puts every page back under its own parent when the page tree is wrong. `capell:doctor` reports that as `core.pages.tree`.
+
+```bash
+php artisan capell:repair-page-tree --check
+php artisan capell:repair-page-tree
+```
+
+`--check` changes nothing and exits non-zero when there is something to repair. Without it, the command **writes data**: it works out each page's place again from its parent, in one transaction. No address, status, date or parent changes. Pages whose parent is missing, or on another site, are listed for you to correct.
 
 ### `capell:agent:doctor`
 

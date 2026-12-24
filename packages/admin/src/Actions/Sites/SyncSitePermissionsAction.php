@@ -12,6 +12,7 @@ use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\RoleGrantGuard;
 use Capell\Admin\Support\Users\RoleLabel;
 use Capell\Admin\Support\Users\SiteUserVisibility;
+use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -93,6 +94,9 @@ final class SyncSitePermissionsAction
     /** @param  int|null  $onlyUserId  Compare this one person's roles and leave everyone else's out of the review. */
     public function review(User $actor, Site $site, SyncSitePermissionsData $input, ?string $baseline = null, bool $lock = false, ?int $onlyUserId = null, ?int $newUserId = null): SitePermissionsReviewData
     {
+        // These are the application's own roles, which Capell never changes when it is a guest in a host's panel.
+        throw_if(InstallMode::isEmbedded(), AuthorizationException::class);
+
         $freshActor = $actor->newQuery()->whereKey($actor->getKey())->when($lock, fn ($query) => $query->lockForUpdate())->first();
         if (! $freshActor instanceof User || ! $freshActor->can('managePermissions', $site)) {
             if ($baseline !== null) {

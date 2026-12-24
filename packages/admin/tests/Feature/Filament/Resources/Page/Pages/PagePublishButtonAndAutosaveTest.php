@@ -26,6 +26,7 @@ use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
@@ -34,6 +35,16 @@ uses(CreatesAdminUser::class)->group('page');
 beforeEach(function (): void {
     test()->actingAsAdmin();
 });
+
+/** Saves as another person, as when a colleague works on the page too. */
+function publishButtonColleagueSaves(Closure $save): void
+{
+    $me = auth()->user();
+    assert($me instanceof User);
+    test()->actingAs(User::factory()->createOne());
+    $save();
+    test()->actingAs($me);
+}
 
 function publishButtonLivePage(): Page
 {
@@ -422,7 +433,7 @@ it('asks before reopening on an autosave older than the page, and keeps both cha
         ->call('autosave');
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->assertSet('data.name', 'Published since')
@@ -469,8 +480,10 @@ it('asks before reopening on an autosave when a colleague changed only the page 
     $this->travel(5)->minutes();
     $updatedAt = $page->refresh()->updated_at;
     // A content-only save changes the translation, not the page row, and records a version.
-    $page->translations()->firstOrFail()->update(['title' => 'Colleague title']);
-    PageSavedAction::run($page->refresh());
+    publishButtonColleagueSaves(function () use ($page): void {
+        $page->translations()->firstOrFail()->update(['title' => 'Colleague title']);
+        PageSavedAction::run($page->refresh());
+    });
 
     expect($page->refresh()->updated_at?->toIso8601String())->toBe($updatedAt?->toIso8601String());
 
@@ -487,7 +500,7 @@ it('drops an older autosave when the editor uses the published version', functio
         ->call('autosave');
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->callAction(['resolveStaleAutosave', 'useSavedPage'])
@@ -518,7 +531,7 @@ it('keeps the older autosave untouched and the question open when Keep mine cann
     $stored = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload;
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     $reopened = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])
         ->callAction('resolveStaleAutosave')
@@ -536,6 +549,29 @@ it('keeps the older autosave untouched and the question open when Keep mine cann
     expect(publishButtonAutosaves($page))->toBe(0);
 });
 
+it('keeps the question open when the form cannot take what another tab stored since', function (): void {
+    $language = Language::factory()->createOne();
+    $type = Blueprint::factory()->page()->contentStructure(ContentStructure::Html)->create();
+    $page = Page::factory()->recycle($language)->type($type)->create(['name' => 'Saved name', 'visible_from' => now()->subDay()]);
+    $translation = Translation::factory()->language($language)->translatable($page)->state(['content' => '<p>Saved</p>'])->create();
+    Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->set('data.name', 'My older autosave')->call('autosave');
+    $this->travel(5)->minutes();
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
+    $asked = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()])->assertSet('autosaveIsStale', true);
+
+    // Another tab began after that save, and typed blocks that this HTML form cannot hold.
+    $draft = EditorScratchDraft::query()->where('record_id', $page->getKey())->sole();
+    $payload = [...(array) $draft->payload, 'name' => 'Typed since', '_capell_page_version' => $asked->get('pageVersionOpen')];
+    data_set($payload, sprintf('translations.record-%d.content', $translation->getKey()), [['type' => 'cards', 'data' => ['title' => 'A card']]]);
+    $draft->update(['payload' => $payload, 'revision' => (string) Str::uuid()]);
+
+    $asked->callAction('resolveStaleAutosave')
+        ->assertNotified(__('capell-admin::scratch_drafts.restore_incompatible'))
+        ->assertSet('autosaveIsStale', true)
+        ->assertActionMounted('resolveStaleAutosave');
+    expect(EditorScratchDraft::query()->where('record_id', $page->getKey())->sole()->payload)->toBe($payload);
+});
+
 it('leaves the older autosave untouched when any other save path runs while the question is open', function (): void {
     $page = publishButtonLivePage();
 
@@ -544,7 +580,7 @@ it('leaves the older autosave untouched when any other save path runs while the 
         ->call('autosave');
 
     $this->travel(5)->minutes();
-    $page->update(['name' => 'Published since']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published since']));
 
     // A package's draft handler and header button, as Publishing Studio adds them.
     $handler = new class
@@ -609,7 +645,7 @@ it('asks before restoring an autosave made against an older copy of the page, ev
     $mine = Livewire::test(EditPage::class, ['record' => $page->getRouteKey()]);
 
     $this->travel(1)->minutes();
-    $page->update(['name' => 'Published by a colleague']);
+    publishButtonColleagueSaves(fn (): bool => $page->update(['name' => 'Published by a colleague']));
     $this->travel(1)->minutes();
 
     $mine->set('data.name', 'Typed on the older copy')->call('autosave');

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Capell\Frontend\Actions;
 
+use Capell\Core\Support\Cache\AfterSave;
+use Capell\Core\Support\Cache\AfterSaveStep;
 use Capell\Frontend\Jobs\FlushCdnPurgeBatchJob;
 use Capell\Frontend\Jobs\PurgeCdnCacheJob;
 use Capell\Frontend\Support\Cache\CdnPurgeBuffer;
@@ -26,6 +28,23 @@ final class InvalidateFrontendSurrogateKeysAction
             return;
         }
 
+        if ($awaitCdn) {
+            $this->invalidate($surrogateKeys, awaitCdn: true);
+
+            return;
+        }
+
+        resolve(AfterSave::class)->collect(
+            'frontend.surrogate-keys',
+            array_combine($surrogateKeys, $surrogateKeys),
+            fn (array $keys) => $this->invalidate(array_values($keys), awaitCdn: false),
+            AfterSaveStep::Finish,
+        );
+    }
+
+    /** @param  array<int, string>  $surrogateKeys */
+    private function invalidate(array $surrogateKeys, bool $awaitCdn): void
+    {
         $fragmentCache = resolve(FragmentCache::class);
 
         $failure = null;

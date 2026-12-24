@@ -11,17 +11,21 @@ use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Users\Pages\ListUsers;
 use Capell\Admin\Notifications\UserInvitationNotification;
+use Capell\Admin\Support\Users\InvitationPasswordBroker;
 use Capell\Admin\Tests\Fixtures\Models\RealSiteScopedAdminResourceUser as Person;
 use Capell\Core\Contracts\Permissions\RoleTemplatePermissions;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Enums\Permissions\RoleTemplate;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\DeveloperTools;
+use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -283,10 +287,45 @@ it('still refuses to put an account that already existed on the administrator’
         ->and(sitesOf($stranger))->toBe([(int) $this->notMine->getKey()]);
 });
 
-it('leaves invitations to people who work on every site where the host application keeps the accounts', function (): void {
-    $inviter = administratorOn($this->mine);
+it('lets nobody invite inside an application’s own panel, whichever sites they work on', function (bool $everySite): void {
+    $inviter = $everySite ? personOn([], 'owner@example.test') : administratorOn($this->mine);
+
+    if ($everySite) {
+        $inviter->assignGlobalRole('super_admin');
+    }
+
+    $pending = personOn([(int) $this->mine->getKey() => RolePreset::Author->roleName()], 'pending@example.test');
+    InvitationPasswordBroker::broker()->createToken($pending);
 
     expect(InviteUserAction::canInvite($inviter))->toBeTrue();
+
+    // The application's own rules let this person create accounts, and Capell's role is held on every site or on one.
+    Gate::policy(Person::class, (new class
+    {
+        public function create(): bool
+        {
+            return true;
+        }
+
+        public function update(): bool
+        {
+            return true;
+        }
+    })::class);
     config(['capell.install.mode' => InstallMode::Embedded->value]);
-    expect(InviteUserAction::administeredSites($inviter))->toBeEmpty();
-});
+    $inviter->forceFill([DeveloperTools::COLUMN => $everySite])->save();
+    $access = resolve(EmbeddedUserAccess::class);
+    $everySite ? $access->assignGlobally($inviter, RoleTemplate::Administrator->value) : $access->assignOnSite($inviter, $this->mine, RoleTemplate::Administrator->value);
+    $people = Person::query()->count();
+
+    expect(InviteUserAction::reachesEverySite($inviter))->toBe($everySite)
+        ->and(InviteUserAction::canInvite($inviter))->toBeFalse()
+        ->and(InviteUserAction::administeredSites($inviter))->toBeEmpty()
+        ->and(InviteUserAction::grantablePresets($inviter))->toBe([])
+        ->and(InviteUserAction::hasGrantablePreset($inviter))->toBeFalse()
+        ->and(ResendUserInvitationAction::canResend($pending->refresh(), $inviter))->toBeFalse()
+        ->and(fn (): mixed => InviteUserAction::run(new UserInvitationData('New Colleague', 'new@example.test', RolePreset::Author, []), $inviter))->toThrow(AuthorizationException::class)
+        ->and(Person::query()->count())->toBe($people);
+
+    Notification::assertNothingSent();
+})->with(['every site' => [true], 'one site' => [false]]);

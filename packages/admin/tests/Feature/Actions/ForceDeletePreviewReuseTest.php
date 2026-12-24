@@ -13,18 +13,23 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Spatie\Permission\Contracts\Permission as PermissionContract;
 use Spatie\Permission\Models\Permission;
 
 it('builds each graph preview once when validating a large permanent-deletion selection', function (string $type): void {
-    test()->actingAsUser();
     $records = $type === 'page' ? Page::factory()->count(100)->create() : Layout::factory()->count(100)->create();
     $records->each->delete();
+
+    test()->actingAsUser();
 
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = Site::query()->pluck('id');
 
     $resource = $type === 'page' ? ResourceEnum::Page : ResourceEnum::Layout;
-    $actor->givePermissionTo(Permission::findOrCreate($resource->permission('force_delete'), 'web'));
+    $actor->givePermissionTo(array_map(
+        fn (string $affix): PermissionContract => Permission::findOrCreate($resource->permission($affix), 'web'),
+        $type === 'page' ? ['update', 'publish', 'force_delete'] : ['force_delete'],
+    ));
     expect($actor->isGlobalAdmin())->toBeFalse();
     $validator = $type === 'page' ? new class implements ValidatesDelete
     {

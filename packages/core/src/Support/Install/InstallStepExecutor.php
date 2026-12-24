@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Core\Support\Install;
 
+use Capell\Core\Actions\Extensions\PutExtensionFilesInPlaceAction;
 use Capell\Core\Actions\FirstRun\MarkFreshInstallSitesAction;
 use Capell\Core\Actions\FirstRun\RecordInstallSuiteAction;
 use Capell\Core\Actions\Install\BuildInstallFrontendAssetsAction;
@@ -539,6 +540,10 @@ final class InstallStepExecutor
     private function runDoctorSummary(InstallRunState $state): void
     {
         $this->syncAdminPermissions($state);
+
+        if (! PutExtensionFilesInPlaceAction::run($state->reporter->report(...))) {
+            $state->reporter->error((string) __('capell-core::extensions.files.failed', ['command' => PutExtensionFilesInPlaceAction::COMMAND]));
+        }
 
         $state->reporter->step('Running Capell health summary…');
 

@@ -371,6 +371,66 @@ it('tells Composer that the retired web installer cannot be installed beside Cap
     }
 });
 
+it('keeps out the Navigation releases that would replace a menu somebody saved', function (): void {
+    $root = dirname(__DIR__, 2);
+
+    foreach (['composer.json', 'packages/core/composer.json'] as $manifestPath) {
+        $manifest = json_decode(file_get_contents($root . '/' . $manifestPath), true, 512, JSON_THROW_ON_ERROR);
+        $refused = $manifest['conflict']['capell-app/navigation'] ?? '';
+
+        expect(Semver::satisfiedBy(['1.0.1', '1.0.64', '1.0.65', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.64']);
+    }
+});
+
+it('keeps Admin and Marketplace from staying behind when Core moves to 1.0.100', function (): void {
+    $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . '/packages/core/composer.json'), true, 512, JSON_THROW_ON_ERROR);
+
+    foreach (['capell-app/admin', 'capell-app/marketplace'] as $package) {
+        $refused = $manifest['conflict'][$package] ?? '';
+
+        expect($refused)->not->toBe('', $package)
+            ->and(Semver::satisfiedBy(['1.0.1', '1.0.99', '1.0.100', '1.0.101', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.99']);
+    }
+});
+
+it('keeps out the Publishing Studio releases that go on when the page editor refused to save', function (string $path): void {
+    $manifest = json_decode(file_get_contents(dirname(__DIR__, 2) . $path), true, 512, JSON_THROW_ON_ERROR);
+    $refused = $manifest['conflict']['capell-app/publishing-studio'] ?? '';
+
+    expect($refused)->not->toBe('')
+        ->and(Semver::satisfiedBy(['1.0.1', '1.0.68', '1.0.69', '1.1.0'], $refused))->toBe(['1.0.1', '1.0.68']);
+})->with(['the package' => '/packages/admin/composer.json', 'the full library' => '/composer.json']);
+
+it('tells an owner to update Core together with the packages released beside it', function (): void {
+    $root = dirname(__DIR__, 2);
+    $texts = Finder::create()->files()->in([$root . '/docs', $root . '/packages'])
+        ->exclude(['node_modules', 'tests', 'vendor'])
+        ->name(['*.blade.php', '*.md', '*.php', '*.stub'])
+        ->append([$root . '/README.md']);
+    $alone = [];
+    $together = 0;
+
+    foreach ($texts as $text) {
+        $path = $text->getPathname();
+
+        foreach (file($path, FILE_IGNORE_NEW_LINES) ?: [] as $number => $line) {
+            if (! str_contains($line, 'composer update')) {
+                continue;
+            }
+
+            $command = explode('composer update', $line, 2)[1];
+            $together += str_contains($command, "'capell-app/*'") ? 1 : 0;
+
+            if (str_contains($command, 'capell-app/core')) {
+                $alone[] = sprintf('%s:%d', substr($path, strlen($root) + 1), $number + 1);
+            }
+        }
+    }
+
+    expect($alone)->toBe([])
+        ->and($together)->toBeGreaterThan(0);
+});
+
 it('documents the verified dual installation paths without exposing a real credential', function (): void {
     $root = dirname(__DIR__, 2);
     $readme = file_get_contents($root . '/README.md');

@@ -8,8 +8,8 @@ use Capell\Core\Enums\Publishing\PublicationTransition;
 use Capell\Core\Events\PublicationTransitioned;
 use Capell\Core\EventSourcing\Aggregates\PageAggregate;
 use Capell\Core\EventSourcing\Enums\PageWorkflowStatus;
-use Capell\Core\Models\Page;
 use Capell\Core\Models\PageWorkflowState;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 
 /**
  * Publishing or scheduling a page that is waiting for review is the answer to that review.
@@ -21,12 +21,12 @@ final class ApproveReviewOnPublication
     {
         $record = $event->request->record;
 
-        if (! $record instanceof Page
+        if (! ReviewableRecords::includes($record)
             || ! in_array($event->request->transition, [PublicationTransition::PublishNow, PublicationTransition::SchedulePublish], true)
-            || ! PageWorkflowState::query()->where('page_uuid', $record->uuid)->where('status', PageWorkflowStatus::InReview)->exists()) {
+            || ! PageWorkflowState::query()->where('page_uuid', $record->getAttribute('uuid'))->where('status', PageWorkflowStatus::InReview)->exists()) {
             return;
         }
 
-        PageAggregate::retrieve((string) $record->uuid)->approve()->persist();
+        PageAggregate::retrieve((string) $record->getAttribute('uuid'))->approve()->persist();
     }
 }

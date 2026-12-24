@@ -121,7 +121,9 @@ class ContentBuilder extends Builder
 
         $templates = array_merge($configuredTemplates, $this->persistedBlockTemplates());
 
+        // A block that may not appear at all is left out of the list of blocks to add, so no template brings it in either.
         $availableBlocks = collect(($component ?? $this)->getBlocks())
+            ->reject(fn (Block $block): bool => $block->getMaxItems() === 0)
             ->map(fn (Block $block): string => $block->getName())
             ->mapWithKeys(fn (string $blockName): array => [$blockName => true])
             ->all();
@@ -143,6 +145,29 @@ class ContentBuilder extends Builder
         }
 
         return $resolved;
+    }
+
+    /**
+     * The blocks that may still be added. Filament counts what is there in a way that fails on empty or damaged content,
+     * and the whole editor with it.
+     *
+     * @return array<Block>
+     */
+    #[Override]
+    public function getBlockPickerBlocks(): array
+    {
+        $content = $this->getRawState();
+        $types = array_filter(array_map(
+            static fn (mixed $item): mixed => is_array($item) ? ($item['type'] ?? null) : null,
+            is_array($content) ? $content : [],
+        ), is_string(...));
+        $used = array_count_values($types);
+
+        return array_filter($this->getBlocks(), static function (Block $block) use ($used): bool {
+            $maxItems = $block->getMaxItems();
+
+            return $maxItems === null || ($used[$block->getName()] ?? 0) < $maxItems;
+        });
     }
 
     /**
@@ -344,6 +369,8 @@ class ContentBuilder extends Builder
         $blocks[] = Block::make(UnavailableContentWidgetState::PLACEHOLDER_TYPE)
             ->label(__('capell-admin::widget.unavailable'))
             ->icon('heroicon-o-exclamation-triangle')
+            // It stands in for a block that is no longer installed. There is nothing to add.
+            ->maxItems(0)
             ->schema([
                 Text::make(__('capell-admin::widget.unavailable_help')),
             ]);

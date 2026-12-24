@@ -108,7 +108,7 @@ it('evaluates theme table columns and action form choices from real admin record
         ->and($previewComponents['site_id']->getSearchResults('Primary'))->toHaveKey($site->getKey())
         ->and($previewComponents['site_id']->getOptionLabel())->toBe('Primary Site')
         ->and($previewComponents['preset_key']->getOptions())->toBe(['launch' => 'Launch'])
-        ->and($applyComponents['scope']->getOptions())->toHaveKey(ThemeActivationScope::Global->value)
+        ->and(array_keys($applyComponents['scope']->getOptions()))->toBe([ThemeActivationScope::SelectedSites->value, ThemeActivationScope::Global->value])
         ->and($applyComponents['site_ids']->getOptionLabels())->toBe([$site->getKey() => 'Primary Site']);
 });
 

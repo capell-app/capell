@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Capell\Admin\Filament\Components\Forms;
 
 use Capell\Admin\Actions\GetFlatComponentKeysAction;
+use Capell\Admin\Support\Filament\RenderedStateBindings;
 use Capell\Core\Models\Language;
 use Closure;
 use Filament\Schemas\Components\Component;
@@ -63,6 +64,16 @@ class TranslatedFields extends Group
         $this->fields = $fields;
 
         return $this;
+    }
+
+    #[Override]
+    public function toHtml(): string
+    {
+        foreach ($this->getChildSchemas() as $schema) {
+            RenderedStateBindings::complete($schema);
+        }
+
+        return parent::toHtml();
     }
 
     public function getRepeater(): ?TranslationsRepeater

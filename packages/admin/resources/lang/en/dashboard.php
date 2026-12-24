@@ -351,8 +351,9 @@ return [
         ],
         'health' => [
             'title' => 'Health',
-            'healthy' => 'All checks pass and the queue is clear',
+            'healthy' => '{0} All checks pass and the queue is clear|{1} Nothing is failing. Site health has :count suggestion.|[2,*] Nothing is failing. Site health has :count suggestions.',
             'checks_failing' => '{0} No failing checks|{1} :count failing check|[2,*] :count failing checks',
+            'checks_not_read' => 'the health checks could not be read',
             'failed_jobs' => '{0} No failed jobs this week|{1} :count failed job this week|[2,*] :count failed jobs this week',
             'backlog' => '{0} Queue clear|{1} :count job waiting over :minutes minutes|[2,*] :count jobs waiting over :minutes minutes',
             'backlog_not_measured' => 'queue backlog not measured on this queue driver',

@@ -541,3 +541,14 @@ function ensureUpdateNoticeDismissalTable(): void
 
     DB::table('users')->insertOrIgnore(['id' => auth()->id()]);
 }
+
+it('gives one command that moves Core and the packages released beside it together', function (array $names, string $command): void {
+    $notice = ['affected_packages' => array_map(static fn (string $name): array => ['composer_name' => $name], $names)];
+
+    expect((new UpgradePage)->noticeComposerCommand($notice))->toBe($command);
+})->with([
+    'Core' => [['capell-app/core'], "composer update 'capell-app/*' -W"],
+    'Admin' => [['capell-app/admin'], "composer update 'capell-app/*' -W"],
+    'Core and an extension of another maker' => [['capell-app/core', 'vendor/reports'], "composer update 'capell-app/*' vendor/reports -W"],
+    'an extension' => [['capell-app/blog'], 'composer update capell-app/blog'],
+]);

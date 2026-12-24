@@ -58,12 +58,30 @@ final class StoredText
      */
     public static function each(?string &$table = null): iterable
     {
+        foreach (self::rows($table) as [, $text]) {
+            yield $text;
+        }
+    }
+
+    /**
+     * The same text with the key of the row it is in, or null for a table without one key of its own.
+     *
+     * @return iterable<array{int|string|null, string}>
+     */
+    public static function rows(?string &$table = null): iterable
+    {
         foreach (self::tables() as [$connection, $table]) {
             yield from self::textIn($connection, $table);
         }
     }
 
-    /** @return iterable<string> */
+    /** The model that keeps its rows in the table, if one is known. */
+    public static function modelFor(string $table): ?Model
+    {
+        return array_find(self::models(), static fn (Model $model): bool => $model->getTable() === $table);
+    }
+
+    /** @return iterable<array{int|string|null, string}> */
     private static function textIn(Connection $connection, string $table): iterable
     {
         $schema = $connection->getSchemaBuilder();
@@ -97,7 +115,7 @@ final class StoredText
                 $text = $row->{$column};
 
                 if (is_string($text) && $text !== '') {
-                    yield self::readable($text);
+                    yield [count($primary) === 1 ? $row->{$primary[0]} : null, self::readable($text)];
                 }
             }
         }

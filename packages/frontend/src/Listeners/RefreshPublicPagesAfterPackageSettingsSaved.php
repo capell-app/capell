@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Capell\Frontend\Listeners;
 
 use Capell\Core\Facades\CapellCore;
+use Capell\Core\Support\Cache\AfterSave;
 use Capell\Frontend\Actions\RefreshStoredPublicPagesAction;
-use Illuminate\Support\Facades\DB;
 use Spatie\LaravelSettings\Events\SettingsSaved;
 use Spatie\LaravelSettings\Settings;
 use Throwable;
@@ -24,7 +24,8 @@ final class RefreshPublicPagesAfterPackageSettingsSaved
             return;
         }
 
-        DB::afterCommit(static function (): void {
+        // One form can save several groups of settings; the pages are refreshed once for all of them.
+        resolve(AfterSave::class)->once('frontend.stored-pages', static function (): void {
             try {
                 RefreshStoredPublicPagesAction::run();
             } catch (Throwable $throwable) {

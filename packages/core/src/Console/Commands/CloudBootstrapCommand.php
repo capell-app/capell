@@ -6,6 +6,7 @@ namespace Capell\Core\Console\Commands;
 
 use Capell\Core\Actions\Install\BuildAndAnnounceInstallSpecAction;
 use Capell\Core\Actions\Install\VerifyCloudSiteBuildCompatibilityEnvelopeAction;
+use Capell\Core\Contracts\AdminPanelUrlResolver;
 use Capell\Core\Exceptions\OutboundRequestRefusedException;
 use Capell\Core\Facades\CapellCore;
 use Capell\Core\Models\Site;
@@ -392,7 +393,7 @@ class CloudBootstrapCommand extends Command
             'app_url' => $appUrl,
             'capell_version' => CapellCore::getInstalledPrettyVersion('capell-app/core'),
             'marketplace_webhook_route' => Route::has('capell.marketplace.webhook'),
-            'admin_route' => Route::has('filament.admin.pages.dashboard') || Route::has('filament.admin.auth.login'),
+            'admin_route' => resolve(AdminPanelUrlResolver::class)->resolve() !== null,
             'install_theme' => resolve(ThemePackageCandidates::class)->inputThemeKey($this->cloudConfigString('install_theme', 'default')) ?? 'default',
             'install_package_count' => count(array_filter(explode(',', $this->cloudConfigString('install_packages')))),
         ];

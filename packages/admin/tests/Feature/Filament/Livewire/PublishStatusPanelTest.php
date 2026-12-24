@@ -15,9 +15,12 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\PageWorkflowState;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Publishing\PageReviewGuard;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Translation\Translator;
 use Livewire\Features\SupportTesting\Testable;
@@ -44,6 +47,46 @@ function panelFor(Page $page): Testable
 {
     return Livewire::test(PublishStatusPanel::class, ['recordClass' => Page::class, 'recordId' => $page->getKey()]);
 }
+
+it('checks a copy staged for review where its translations and addresses are', function (): void {
+    test()->actingAsAdmin();
+    $page = Page::factory()->withTranslations()->create(['visible_from' => now()->subDay(), 'visible_until' => null]);
+    $workspace = new class
+    {
+        public bool $isOpen = false;
+
+        public function stageForReview(): bool
+        {
+            return false;
+        }
+
+        public function runForRecordKey(string $modelClass, int|string $key, callable $callback): mixed
+        {
+            $wasOpen = $this->isOpen;
+            $this->isOpen = true;
+
+            try {
+                return $callback();
+            } finally {
+                $this->isOpen = $wasOpen;
+            }
+        }
+    };
+    app()->instance(PageReviewGuard::HANDLER, $workspace);
+    $panel = panelFor($page)->instance();
+    $checkedOutside = [];
+    DB::listen(function (QueryExecuted $query) use ($workspace, &$checkedOutside): void {
+        if (! $workspace->isOpen && preg_match('/from [`"](translations|page_urls)[`"]/', $query->sql) === 1) {
+            $checkedOutside[] = $query->sql;
+        }
+    });
+
+    unset($panel->readiness, $panel->blockers);
+
+    expect($panel->blockers())->toBe([])
+        ->and($panel->readiness()->blockingCheckIds)->toBe([])
+        ->and($checkedOutside)->toBe([]);
+});
 
 it('reports the published status for a live page', function (): void {
     test()->actingAsAdmin();

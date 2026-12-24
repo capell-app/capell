@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Capell\Marketplace\Filament\Support;
 
+use Capell\Core\Support\Dates\DisplayDate;
 use Capell\Marketplace\Data\ExtensionListingData;
 use Capell\Marketplace\Data\MarketplaceCatalogueRecordData;
 use Capell\Marketplace\Enums\MarketplaceExtensionCapability;
 use Capell\Marketplace\Enums\MarketplaceExtensionCategory;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 
@@ -57,7 +59,7 @@ final class MarketplaceCatalogueRecordPresenter
             'is_publisher_verified' => $extension->publisherVerified,
             'is_security_reviewed' => $extension->securityReviewed,
             'latest_version' => $extension->latestVersion,
-            'released_at_label' => $extension->releasedAt?->toFormattedDateString(),
+            'released_at_label' => $extension->releasedAt instanceof CarbonImmutable ? DisplayDate::date($extension->releasedAt) : null,
             'author_name' => $extension->authorName,
             'author_filter' => $extension->authorSlug ?? $extension->authorName,
             'rating_average' => $extension->ratingAverage,
