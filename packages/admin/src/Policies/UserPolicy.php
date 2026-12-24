@@ -164,6 +164,12 @@ class UserPolicy
 
     private function canAccessRecordSite(User $user, Model $record): bool
     {
+        // Which sites count depends on the selected one, so the answer is kept for that site only.
+        return AccountQuestionMemo::remember('shares a site', [$user, $record], [getPermissionsTeamId()], fn (): bool => $this->sharesSite($user, $record));
+    }
+
+    private function sharesSite(User $user, Model $record): bool
+    {
         if (! InstallMode::isEmbedded() && SiteAccess::forActor($user)->isGlobal()) {
             return true;
         }

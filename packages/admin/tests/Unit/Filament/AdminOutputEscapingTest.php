@@ -133,12 +133,12 @@ it('escapes editor names in record headings', function (string $kind): void {
     expect($html)->toContain(e($name))->not->toContain($name);
 })->with(['page', 'layout', 'site']);
 
-it('encodes language tooltip HTML in every flag view', function (string $view, bool $translations): void {
+it('encodes language tooltip HTML in every flag view', function (string $view, bool $translations, bool $asText = true): void {
     $name = '<b>"x\'</b>';
     $language = Language::factory()->create(['name' => $name, 'flag' => 'flag-4x3-gb']);
     $record = $translations
         ? (object) ['translations' => collect([(object) ['language' => $language]])]
-        : (object) ['language' => $language, 'translated_locales' => json_encode([$language->code])];
+        : (object) ['language' => $language, 'translated_locales' => $asText ? json_encode([$language->code]) : [$language->code]];
     $viewName = match ($view) {
         'components.tables.columns.language-flags' => 'capell-admin::components.tables.columns.language-flags',
         'components.tables.columns.locale-flags' => 'capell-admin::components.tables.columns.locale-flags',
@@ -172,6 +172,7 @@ it('encodes language tooltip HTML in every flag view', function (string $view, b
     ['components.tables.columns.language-flags', false],
     ['components.tables.columns.language-flags', true],
     ['components.tables.columns.locale-flags', false],
+    'a list of languages rather than text' => ['components.tables.columns.locale-flags', false, false],
     ['components.forms.site.site_domain_item_label', false],
 ]);
 
