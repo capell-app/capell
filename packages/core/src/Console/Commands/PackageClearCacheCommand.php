@@ -10,19 +10,16 @@ use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 
 /**
- * A production request boots with `PackageRegistryBootstrapper::canDiscoverOnDemand()`
- * false, so a cleared-but-not-yet-rebuilt cache is a hard 500 on every route until
- * someone reruns `capell:package-cache` by hand — confirmed live on 2026-09-15 when
- * this command was run standalone against web2 and the site went down for ~6 minutes.
- * Rebuild immediately by default so "clear" can never leave that window open; pass
- * `--only-clear` for the rare case a caller genuinely wants the old bare-clear
- * behaviour (e.g. a deploy step that rebuilds separately later in the same pipeline).
+ * A production web request may not work out the packages for itself, so every page fails while the cache is missing.
+ * That is why this command writes the new cache over the old one instead of deleting it first: visitors keep the old
+ * one until the new one is there, also when it cannot be built. `--only-clear` leaves the cache deleted, for a deploy
+ * step that builds it separately later in the same pipeline.
  */
 final class PackageClearCacheCommand extends Command
 {
-    protected $description = 'Remove generated Capell package cache files, then rebuild them immediately unless --only-clear is passed';
+    protected $description = 'Build the generated Capell package cache files again, or only remove them with --only-clear';
 
-    protected $signature = 'capell:package-cache:clear {--only-clear : Leave the cache cleared instead of rebuilding it immediately}';
+    protected $signature = 'capell:package-cache:clear {--only-clear : Remove the cache without building it again. A production site fails until it is built}';
 
     public function handle(Filesystem $files): int
     {
@@ -33,36 +30,24 @@ final class PackageClearCacheCommand extends Command
             $this->laravel->bootstrapPath('cache/' . PackageCacheFreshness::IDENTITY_FILE),
         ];
 
-        $cleared = false;
-
-        foreach ($cachePaths as $cachePath) {
-            if (! file_exists($cachePath)) {
-                continue;
-            }
-
-            unlink($cachePath);
-            $cleared = true;
-        }
-
         $runtimeRoleCachePath = $this->laravel->bootstrapPath('cache/capell-runtime');
+        $found = array_filter([...$cachePaths, $runtimeRoleCachePath], file_exists(...)) !== [];
 
-        if ($files->isDirectory($runtimeRoleCachePath)) {
-            $files->deleteDirectory($runtimeRoleCachePath);
-            $cleared = true;
+        if (! $this->option('only-clear') && ($found || $this->laravel->environment('production'))) {
+            return $this->call('capell:package-cache');
         }
 
-        if (! $cleared) {
+        if (! $found) {
             $this->components->warn('No Capell package cache files found.');
 
             return self::SUCCESS;
         }
 
+        $files->delete($cachePaths);
+        $files->deleteDirectory($runtimeRoleCachePath);
+
         $this->components->info('Capell package cache files cleared.');
 
-        if ($this->option('only-clear')) {
-            return self::SUCCESS;
-        }
-
-        return $this->call('capell:package-cache');
+        return self::SUCCESS;
     }
 }

@@ -74,6 +74,7 @@ final class BuildProductionEnvironmentDiagnosticsAction
             detail: match ($state) {
                 PackageCacheState::RebuildFailed => (string) __('capell-admin::diagnostics.package_cache_rebuild_failed', ['exception' => $freshness->rebuildFailure()]),
                 PackageCacheState::Missing => (string) __('capell-admin::diagnostics.package_cache_missing'),
+                PackageCacheState::Incomplete => (string) __('capell-admin::diagnostics.package_cache_incomplete', ['packages' => implode(' ', $freshness->leftOut())]),
                 default => (string) __('capell-admin::diagnostics.package_cache_stale'),
             },
             remediation: (string) __('capell-admin::diagnostics.package_cache_remediation'),

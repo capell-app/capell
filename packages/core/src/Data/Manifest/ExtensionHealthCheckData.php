@@ -24,7 +24,7 @@ final class ExtensionHealthCheckData extends Data
         return new self(
             key: (string) ($data['key'] ?? ''),
             label: (string) ($data['label'] ?? ''),
-            class: is_string($data['class'] ?? null) && class_exists($data['class']) ? $data['class'] : null,
+            class: is_string($data['class'] ?? null) && @class_exists($data['class']) ? $data['class'] : null,
         );
     }
 
