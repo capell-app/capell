@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Capell\Core\Data\PackageData;
 use Capell\Core\Enums\PackageTypeEnum;
 use Capell\Core\Events\InstalledRuntimeRefreshed;
+use Capell\Frontend\Http\Middleware\RedirectExtraSlashes;
 use Capell\Frontend\Http\Middleware\RejectReservedFrontendDomains;
 use Capell\Frontend\Http\Middleware\RejectReservedFrontendPaths;
 use Capell\Frontend\Support\Routing\FrontendRouteMiddlewareRegistry;
@@ -37,6 +38,16 @@ it('runs the reserved-domain guard before the reserved-path guard', function ():
     expect($domainPosition)->not->toBeFalse()
         ->and($pathPosition)->not->toBeFalse()
         ->and($domainPosition)->toBeLessThan($pathPosition);
+});
+
+it('cleans up extra slashes after the reservation guards and before stored pages are read', function (): void {
+    $middleware = (new FrontendRouteMiddlewareRegistry)->all();
+    $position = array_search(RedirectExtraSlashes::class, $middleware, true);
+
+    expect($position)->toBeInt()
+        ->toBeGreaterThan(array_search(RejectReservedFrontendPaths::class, $middleware, true))
+        ->toBeLessThan(array_search('frontend.language_detect', $middleware, true))
+        ->toBeLessThan(array_search('web', $middleware, true));
 });
 
 it('runs both reservation guards before the web middleware', function (): void {
