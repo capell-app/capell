@@ -25,16 +25,19 @@
             {
                 "name": "Home",
                 "slug": "home",
-                "title": "Welcome",
-                "description": "The home page of a site that is being built.",
+                "title": ":site",
+                "description": "The website of :site.",
                 "pageType": "home",
                 "order": 0,
                 "url": "/",
+                "meta": {
+                    "hero": "<p>This site is being built.</p>"
+                },
                 "sections": [
                     {
                         "type": "content",
-                        "title": "Welcome",
-                        "content": "<p>Welcome. This site is being built, so check back soon.</p>",
+                        "title": "Coming later",
+                        "content": "<p>There is nothing else to see yet. Thank you for visiting.</p>",
                         "order": 0
                     }
                 ]

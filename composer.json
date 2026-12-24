@@ -250,6 +250,7 @@
     },
     "conflict": {
         "capell-app/installer": "*",
+        "capell-app/navigation": "<=1.0.64",
         "firebase/php-jwt": "<7.0.0"
     },
     "replace": {

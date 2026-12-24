@@ -30,23 +30,20 @@
             {
                 "name": "Home",
                 "slug": "home",
-                "title": "Welcome",
-                "description": "A short introduction to the studio and a way into its work.",
+                "title": ":site",
+                "description": "The website of :site.",
                 "pageType": "home",
                 "order": 0,
                 "url": "/",
+                "meta": {
+                    "hero": "<p>Hello, and welcome to our studio.</p>"
+                },
                 "sections": [
                     {
                         "type": "content",
-                        "title": "Welcome",
-                        "content": "<p>Introduce the studio in a sentence: what you make, who for and the style people will recognise. Then lead visitors to your work.</p>",
+                        "title": "Thank you for visiting",
+                        "content": "<p>This is the website of :site. Whether you know our work or have only just found us, it is good to have you here.</p>",
                         "order": 0
-                    },
-                    {
-                        "type": "content",
-                        "title": "Recent work",
-                        "content": "<p>Show two or three of your best recent projects here, each with a line on the brief and what you delivered.</p>",
-                        "order": 1
                     }
                 ]
             },
@@ -54,7 +51,7 @@
                 "name": "Work",
                 "slug": "work",
                 "title": "Our work",
-                "description": "Selected projects with the brief, the approach and the result.",
+                "description": "A selection of our projects.",
                 "pageType": "default",
                 "order": 1,
                 "url": "/work",
@@ -71,7 +68,7 @@
                 "name": "Services",
                 "slug": "services",
                 "title": "Services",
-                "description": "What the studio does and how projects run.",
+                "description": "What we do and how a project runs.",
                 "pageType": "default",
                 "order": 2,
                 "url": "/services",
@@ -94,7 +91,7 @@
                 "name": "About",
                 "slug": "about",
                 "title": "About the studio",
-                "description": "The people, the approach and what the studio believes in.",
+                "description": "The people behind the studio.",
                 "pageType": "default",
                 "order": 3,
                 "url": "/about",

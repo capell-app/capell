@@ -53,7 +53,8 @@
         "symfony/routing": "^7.2|^8.0"
     },
     "conflict": {
-        "capell-app/installer": "*"
+        "capell-app/installer": "*",
+        "capell-app/navigation": "<=1.0.64"
     },
     "suggest": {
         "phpstan/phpstan": "Enables the opt-in extension-phpstan.neon rules that report use of @internal Capell classes and members."
