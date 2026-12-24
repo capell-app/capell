@@ -151,6 +151,7 @@ use Capell\Admin\Http\Middleware\EnsureInstalledPanelAvailable;
 use Capell\Admin\Http\Responses\RenderAdminProblemPage;
 use Capell\Admin\Listeners\AdminUploadGrantTransactionListener;
 use Capell\Admin\Listeners\GrantPanelAccessToInstallUser;
+use Capell\Admin\Listeners\KeepAccountLinksOnKnownAddresses;
 use Capell\Admin\Listeners\OpenHomepageEditorOnSignIn;
 use Capell\Admin\Listeners\RememberPageUrlRewriteForPrompt;
 use Capell\Admin\Listeners\RevokePendingInvitation;
@@ -402,6 +403,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Exceptions\Handler;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
@@ -1791,6 +1793,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
     {
         Event::listen(Login::class, [RevokePendingInvitation::class, 'handleLogin']);
         Event::listen(PasswordReset::class, [RevokePendingInvitation::class, 'handlePasswordReset']);
+        Event::listen(NotificationSending::class, [KeepAccountLinksOnKnownAddresses::class, 'handle']);
 
         // Scoped to the user model's updates; an insert never revokes.
         $userModel = config('auth.providers.users.model');

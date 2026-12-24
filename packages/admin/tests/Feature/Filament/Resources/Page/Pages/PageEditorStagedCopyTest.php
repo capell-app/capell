@@ -7,6 +7,7 @@ use BezhanSalleh\FilamentShield\Support\Utils;
 use Capell\Admin\Contracts\Extenders\ResourceHeaderActionExtender;
 use Capell\Admin\Enums\CapellPermission;
 use Capell\Admin\Filament\Resources\Pages\Pages\EditPage;
+use Capell\Admin\Support\Pages\RecordSaves;
 use Capell\Admin\Tests\Fixtures\StagedCopies;
 use Capell\Admin\Tests\Support\KeptPageForms;
 use Capell\Core\Enums\ContentStructure;
@@ -28,6 +29,7 @@ use Filament\Notifications\Notification;
 use Filament\Notifications\NotificationMailbox;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\Schema\Blueprint as TableBlueprint;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
@@ -107,6 +109,28 @@ function titlesShown(): array
 }
 
 /** Stages the form one way or the other. A package that notices the refusal stops there. */
+/** What the editor reads to decide whether words were refused, or are asked about, for a test that fails to say so. */
+function whatDecidesTheQuestion(Page $page, Testable ...$editors): string
+{
+    $facts = [
+        'versions' => StoredEvent::query()->toBase()->where('aggregate_uuid', $page->uuid)->orderBy('aggregate_version')
+            ->get(['aggregate_version', 'meta_data'])->map(fn (object $event): array => (array) $event)->all(),
+        'rows' => DB::table('pages')->where('uuid', $page->uuid)->orderBy('id')->get(['id', 'workspace_id', 'name', 'updated_by'])->map(fn (object $row): array => (array) $row)->all(),
+        'drafts' => EditorScratchDraft::query()->withoutGlobalScopes()->orderBy('id')->get()->map(fn (EditorScratchDraft $draft): array => [
+            ...$draft->only(['user_id', 'record_id', 'site_id', 'locale', 'context']),
+            'payload' => array_filter((array) $draft->payload, fn (int|string $key): bool => $key === 'name' || str_starts_with((string) $key, '_capell_'), ARRAY_FILTER_USE_KEY),
+            'keys' => array_keys((array) $draft->payload),
+        ])->all(),
+        'locks' => ContentLock::query()->toBase()->get(['model_id', 'user_id'])->map(fn (object $lock): array => (array) $lock)->all(),
+        'signedIn' => Auth::id(),
+        'editors' => array_map(fn (Testable $editor): array => collect([
+            'recordKeyOpen', 'workspaceOpen', 'pageVersionOpen', 'refusedByCopy', 'autosaveIsStale', 'notSavedBecauseOf', 'newerSaveBy', 'newerOwnSaveAt',
+        ])->mapWithKeys(fn (string $property): array => [$property => $editor->get($property)])->all(), $editors),
+    ];
+
+    return 'The editor read: ' . json_encode($facts, JSON_THROW_ON_ERROR);
+}
+
 function stageOneWay(Testable $editor, string $way): void
 {
     try {
@@ -282,15 +306,29 @@ it('asks before words that a staged copy refused replace what a colleague saved 
     $live = openRecord($page);
     $person = Auth::user();
     test()->actingAs($colleague);
-    openRecord($copy)->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
+    $theirs = openRecord($copy)->set('data.name', 'Saved in the copy')->call('save')->assertHasNoErrors();
+    // A save can also stop with only a message, and then there is nothing to ask about.
+    expect(storedName($copy))->toBe('Saved in the copy', implode(', ', titlesShown()) . ' ' . whatDecidesTheQuestion($page, $theirs, $live))
+        ->and(RecordSaves::versionsAfter($copy, (int) $live->get('pageVersionOpen'))->count())->toBeGreaterThan(0, whatDecidesTheQuestion($page, $theirs, $live));
     assert($person instanceof User);
     test()->actingAs($person);
     $isStillEdited || ContentLock::query()->delete();
 
-    stageOneWay($live->set('data.name', 'From the live page'), $way);
+    $live->set('data.name', 'From the live page');
+
+    try {
+        stageOneWay($live, $way);
+    } catch (QueryException $queryException) {
+        // Words that are not refused go on into the copy, and the button's form does not fit in it.
+        test()->fail($queryException->getMessage() . ' ' . whatDecidesTheQuestion($page, $live));
+    }
+
+    expect(storedName($copy))->toBe('Saved in the copy', whatDecidesTheQuestion($page, $live));
     ContentLock::query()->delete();
 
-    $reloaded = openRecord($page)->assertSet('autosaveIsStale', true)->assertSet('defaultAction', 'resolveStaleAutosave');
+    $reloaded = openRecord($page);
+    expect($reloaded->get('autosaveIsStale'))->toBeTrue(whatDecidesTheQuestion($page, $live, $reloaded));
+    $reloaded->assertSet('defaultAction', 'resolveStaleAutosave');
     $way === 'submitPageForReview' ? $reloaded->assertActionDisabled($way) : stageOneWay($reloaded, $way);
     expect(storedName($copy))->toBe('Saved in the copy');
 
