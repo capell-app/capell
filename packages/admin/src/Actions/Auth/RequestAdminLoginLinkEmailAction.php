@@ -6,6 +6,7 @@ namespace Capell\Admin\Actions\Auth;
 
 use Capell\Admin\Enums\AdminLoginLinkRefusal;
 use Capell\Admin\Notifications\AdminLoginLinkNotification;
+use Capell\Admin\Support\Auth\AccountLinkAddress;
 use Capell\Admin\Support\Auth\AdminLoginLinks;
 use Filament\Panel;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -76,7 +77,9 @@ final class RequestAdminLoginLinkEmailAction
         }
 
         try {
-            $user->notify(new AdminLoginLinkNotification(IssueAdminLoginLinkAction::run($user, $panel)));
+            $user->notify(new AdminLoginLinkNotification(
+                resolve(AccountLinkAddress::class)->trusted(IssueAdminLoginLinkAction::run($user, $panel)),
+            ));
         } catch (Throwable $throwable) {
             // A failure only an existing account could cause must not change the answer the visitor sees.
             report($throwable);
