@@ -185,6 +185,10 @@ it('prevents creating a page if parent missing languages', function (): void {
             'name' => $name,
             'site_id' => $site->id,
             'parent_id' => $parent->id,
+            'translations' => [
+                (string) Str::uuid() => ['language_id' => $language1->id, 'title' => $name, 'meta' => ['slug' => 'new-page']],
+                (string) Str::uuid() => ['language_id' => $language2->id, 'title' => $name, 'meta' => ['slug' => 'new-page']],
+            ],
         ])
         ->call('create')
         ->assertHasFormErrors(['parent_id'])

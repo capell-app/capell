@@ -12,10 +12,12 @@ use Capell\Core\Contracts\Pageable;
 use Capell\Core\Enums\BlueprintGroupEnum;
 use Capell\Core\Enums\BlueprintSubjectEnum;
 use Capell\Core\Models\Blueprint;
+use Capell\Core\Models\Contracts\Blueprintable;
 use Capell\Core\Support\BlueprintSubjectRegistry;
 use Closure;
 use Filament\Actions\Action;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Livewire\Component as LivewireComponent;
 use Override;
 
@@ -36,7 +38,7 @@ class BlueprintSelect extends BaseBlueprintSelect
             /**
              * @param  Builder<Blueprint>  $query
              */
-            function (Builder $query, LivewireComponent $livewire): Builder {
+            function (Builder $query, LivewireComponent $livewire, ?Model $record): Builder {
                 $group = 'page';
 
                 if ($this->pageGroup !== null) {
@@ -68,9 +70,14 @@ class BlueprintSelect extends BaseBlueprintSelect
                     return $query;
                 }
 
+                // A package's own pages, such as a list of articles, have a type this list does not offer for a
+                // new page. The page keeps it, so its name shows and the page can be saved.
+                $current = $record instanceof Blueprintable ? $record->getAttribute('blueprint_id') : null;
+
                 return $query->where(
                     fn (Builder $query): Builder => $query->whereIn('group', $groups)
-                        ->orWhereNull('group'),
+                        ->orWhereNull('group')
+                        ->when($current !== null, fn (Builder $query): Builder => $query->orWhere($query->qualifyColumn('id'), $current)),
                 );
             },
         );

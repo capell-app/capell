@@ -64,7 +64,7 @@ class ParentSelect extends PageSelect
                         return;
                     }
 
-                    $translations = $get('translations');
+                    $translations = TranslationsRepeater::withoutUnwritten($this->getRootContainer(), ['translations' => $get('translations')])['translations'];
                     $eligibility = BuildParentLanguageEligibilityAction::run((int) $value, is_numeric($siteId) ? (int) $siteId : null, is_array($translations) ? $translations : []);
                     if (! $eligibility->compatible) {
                         $fail($eligibility->missingLanguages === []
@@ -142,7 +142,7 @@ class ParentSelect extends PageSelect
         }
 
         $siteId = $get('site_id') ?? ($this->getRecord() instanceof Page ? $this->getRecord()->site_id : null);
-        $translations = $get('translations');
+        $translations = TranslationsRepeater::withoutUnwritten($this->getRootContainer(), ['translations' => $get('translations')])['translations'];
 
         return BuildParentLanguageEligibilityAction::run(
             (int) $parentId,

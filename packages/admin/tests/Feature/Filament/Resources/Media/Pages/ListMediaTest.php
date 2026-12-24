@@ -16,10 +16,12 @@ use Capell\Admin\Tests\Support\ScopedAdminUser;
 use Capell\Core\Data\Media\ExternalVideoData;
 use Capell\Core\Enums\MediaCollectionEnum;
 use Capell\Core\Models\AssetAttachment;
+use Capell\Core\Models\Blueprint;
 use Capell\Core\Models\Language;
 use Capell\Core\Models\Layout;
 use Capell\Core\Models\Media as CapellMedia;
 use Capell\Core\Models\Page;
+use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
@@ -285,6 +287,44 @@ it('edits modal-only media owners from the grouped owner actions', function (): 
         ->assertTableActionVisible('edit-owner-theme', $media)
         ->mountTableAction('edit-owner-theme', $media)
         ->assertMountedActionModalSee('Media owner theme');
+});
+
+it('keeps the colour changed in the theme opened from a picture row', function (): void {
+    Blueprint::factory()->theme()->default()->create();
+    $theme = Theme::factory()->createOne(['meta' => ['editor' => ['brand' => ['primaryColor' => '#0f766e', 'accentColor' => '#b91c1c']]]]);
+    $media = CapellMedia::factory()->model($theme)->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->mountTableAction('edit-owner-theme', $media)
+        ->assertSchemaStateSet(['meta.editor.brand.primaryColor' => '#0f766e', 'meta.editor.brand.accentColor' => '#b91c1c'])
+        ->fillForm(['meta' => ['editor' => ['brand' => ['primaryColor' => '#123456']]]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect(data_get($theme->refresh()->meta, 'editor.brand.primaryColor'))->toBe('#123456')
+        ->and(data_get($theme->meta, 'editor.brand.accentColor'))->toBe('#b91c1c');
+});
+
+it('saves the page type a picture belongs to', function (): void {
+    $blueprint = Blueprint::factory()->page()->createOne(['name' => 'News']);
+    $media = CapellMedia::factory()->model($blueprint)->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->callTableAction('edit-owner-blueprint', $media, ['name' => 'Renamed type'])
+        ->assertHasNoTableActionErrors();
+
+    expect($blueprint->refresh()->name)->toBe('Renamed type')
+        ->and($blueprint->getRawOriginal('type'))->toBe('page');
+});
+
+it('names what a picture belongs to when that has no name of its own', function (): void {
+    $address = PageUrl::factory()->site(Site::factory()->createOne())->createOne();
+    $media = CapellMedia::factory()->model($address)->createOne();
+
+    Livewire::test(ListMedia::class)
+        ->toggleAllTableColumns()
+        ->assertSee('Page Url: #' . $address->getKey());
+    expect(BuildMediaUsageItemsAction::run($media)[0]['title'])->toBe('Page Url #' . $address->getKey());
 });
 
 it('creates YouTube video media from a pasted link in the upload modal', function (): void {

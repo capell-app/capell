@@ -34,6 +34,6 @@ it('keeps page drafts out of everything visitors are served from', function (): 
         'core/src/Models/Concerns/HasPublishDates.php',
         'core/src/Models/PageDraft.php',
         'core/src/Providers/CapellServiceProvider.php',
-        'core/src/Support/EditorScratchDrafts/EditorDraftImages.php',
+        'core/src/Support/EditorScratchDrafts/PrunesUnusedDraftFiles.php',
     ]);
 });

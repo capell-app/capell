@@ -10,6 +10,7 @@ use Capell\Admin\Filament\Components\Forms\Page\UrlTypeRadio;
 use Capell\Admin\Filament\Components\Forms\StatusToggle;
 use Capell\Admin\Filament\Contracts\FormConfigurator;
 use Capell\Admin\Filament\Resources\Pages\RelationManagers\UrlsRelationManager;
+use Capell\Admin\Support\Pages\AutomaticPageAddress;
 use Capell\Core\Models\PageUrl;
 use Closure;
 use Filament\Forms\Components\TextInput;
@@ -38,6 +39,7 @@ class PageUrlForm implements FormConfigurator
                         ->columnSpanFull()
                         ->placeholder('/')
                         ->rules([
+                            'max:' . AutomaticPageAddress::WHOLE_ADDRESS_LENGTH,
                             fn (): Closure => function (string $attribute, string $value, Closure $fail): void {
                                 if (in_array(preg_match('/^((^https?:\/\/)|\/).*$/', $value), [0, false], true)) {
                                     $fail(__('capell-admin::message.page_url_invalid'));
