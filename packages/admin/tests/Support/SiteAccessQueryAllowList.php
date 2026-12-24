@@ -46,6 +46,12 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Actions/Dashboard/ConstrainDashboardPageLanguageAction.php' => [
                 'handle|' . Translation::class . '::query()',
             ],
+            // Only the row of the one record the form has already opened for this person. It is locked, or hashed to see
+            // whether it changed; none of its values reach a screen.
+            'packages/admin/src/Support/Livewire/StoredRecord.php' => [
+                'state|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first()',
+                'lock|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->first([$record->getKeyName()])',
+            ],
             // Workspace preferences belong to an authenticatable actor, not site content.
             // Keep the host model's connection and global scopes, and restrict every
             // read/update to that actor's primary key; available() rejects other models.
