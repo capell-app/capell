@@ -178,6 +178,14 @@ it('refuses an expired link', function (): void {
     expect(Filament::auth()->guest())->toBeTrue();
 });
 
+it('opens a page that says an old link no longer works', function (): void {
+    $url = issuedLoginLink(loginLinkAdmin());
+    $this->travel(AdminLoginLinks::expiresInMinutes() + 1)->minutes();
+
+    $this->get($url)->assertSuccessful()->assertSee(__('capell-admin::login_links.sign_in.invalid.heading'));
+    expect(Filament::auth()->guest())->toBeTrue();
+});
+
 it('refuses a link once the password has changed', function (): void {
     $user = loginLinkAdmin();
     $url = issuedLoginLink($user);
