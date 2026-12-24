@@ -16,6 +16,7 @@ use Capell\Admin\Filament\Concerns\HasConfigurableFormActionPosition;
 use Capell\Admin\Filament\Concerns\HasCreateActionOnEditPage;
 use Capell\Admin\Filament\Concerns\HasExtensibleRecordHeading;
 use Capell\Admin\Filament\Concerns\HasPrimaryHeaderAction;
+use Capell\Admin\Filament\Concerns\SavesAllOrNothing;
 use Capell\Admin\Filament\Concerns\Validate\LayoutValidation;
 use Capell\Admin\Filament\Contracts\ValidatesDelete;
 use Capell\Admin\Filament\Resources\Layouts\LayoutResource;
@@ -46,6 +47,7 @@ class EditLayout extends EditRecord implements ValidatesDelete
     use HasExtensibleRecordHeading;
     use HasPrimaryHeaderAction;
     use LayoutValidation;
+    use SavesAllOrNothing;
 
     #[Locked]
     public ?string $impactPlanFingerprint = null;

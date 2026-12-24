@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Capell\Admin\Actions\Pages;
 
 use Capell\Admin\Support\Pages\PagePreviewDrafts;
+use Capell\Core\Contracts\Pageable;
 use Capell\Core\Models\Layout;
-use Capell\Core\Models\Page;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Arr;
 use Lorisleiva\Actions\Concerns\AsFake;
 use Lorisleiva\Actions\Concerns\AsObject;
@@ -18,14 +19,15 @@ use Lorisleiva\Actions\Concerns\AsObject;
  * Puts a person's own unpublished changes on a page that is about to be rendered as their preview. The page is
  * changed in memory only: each translation becomes a copy that does not exist in the database.
  *
- * @method static void run(Page $page, Authenticatable $user)
+ * @method static void run(Model&Pageable<covariant Model> $page, Authenticatable $user)
  */
 final class ApplyPagePreviewDraftAction
 {
     use AsFake;
     use AsObject;
 
-    public function handle(Page $page, Authenticatable $user): void
+    /** @param  Model&Pageable<covariant Model>  $page */
+    public function handle(Model&Pageable $page, Authenticatable $user): void
     {
         $draft = PagePreviewDrafts::of($page, $user);
 
@@ -53,10 +55,14 @@ final class ApplyPagePreviewDraftAction
         ));
     }
 
-    /** The chosen layout came from the browser, so only one this person can use replaces the page's own. */
-    private function useLayout(Page $page, Authenticatable $user, mixed $layoutId): void
+    /**
+     * The chosen layout came from the browser, so only one this person can use replaces the page's own.
+     *
+     * @param  Model&Pageable<covariant Model>  $page
+     */
+    private function useLayout(Model&Pageable $page, Authenticatable $user, mixed $layoutId): void
     {
-        if (! is_numeric($layoutId) || (int) $layoutId === $page->layout_id) {
+        if (! is_numeric($layoutId) || (int) $layoutId === (int) $page->getAttribute('layout_id')) {
             return;
         }
 

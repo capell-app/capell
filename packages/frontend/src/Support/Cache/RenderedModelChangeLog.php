@@ -15,6 +15,8 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Cache\CapellCacheManager;
+use Capell\Core\Support\Cache\UnfinishedClearings;
+use Capell\Core\Support\Database\ConcurrencyErrors;
 use Capell\Frontend\Contracts\CapturesRenderedModelIdentities;
 use Capell\Frontend\Contracts\RenderedModelTracker;
 use Closure;
@@ -86,6 +88,7 @@ final class RenderedModelChangeLog
     public function __construct(
         private readonly CapellCacheManager $cache,
         private readonly RetrievedModelRecorder $recorder,
+        private readonly UnfinishedClearings $unfinished,
     ) {}
 
     /**
@@ -129,6 +132,11 @@ final class RenderedModelChangeLog
     {
         if ($this->serving) {
             return $serve();
+        }
+
+        // Between a commit and the clearing after it, or when that clearing never came, any copy may be old.
+        if ($this->unfinished->areWaiting()) {
+            return $this->serveWithoutCopies($serve);
         }
 
         $this->serving = true;
@@ -228,7 +236,22 @@ final class RenderedModelChangeLog
      */
     public function record(Model $model, bool $mayHaveReturned = false): void
     {
-        $identities = [self::identityOf($model), $this->ownerIdentity($model)];
+        $this->recordMany([$model], $mayHaveReturned);
+    }
+
+    /**
+     * The records of one save get one number: they changed together.
+     *
+     * @param  list<Model>  $models
+     */
+    public function recordMany(array $models, bool $mayHaveReturned = false): void
+    {
+        $identities = [];
+
+        foreach ($models as $model) {
+            $identities[] = self::identityOf($model);
+            $identities[] = $this->ownerIdentity($model);
+        }
 
         if ($mayHaveReturned) {
             $identities[] = self::RETURNED;
@@ -263,6 +286,24 @@ final class RenderedModelChangeLog
             report($throwable);
 
             return true;
+        }
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $serve
+     * @return TResult
+     */
+    private function serveWithoutCopies(Closure $serve): mixed
+    {
+        $this->serving = true;
+        $this->openedAt = null;
+
+        try {
+            return $this->cache->withoutStoredCopies($serve);
+        } finally {
+            $this->serving = false;
         }
     }
 
@@ -342,6 +383,7 @@ final class RenderedModelChangeLog
             $changedAt = $this->cache->incrementSharedCounter($this->counterKey());
             Cache::store()->putMany(array_fill_keys(array_map($this->key(...), $identities), $changedAt), $this->lifetime());
         } catch (Throwable $throwable) {
+            ConcurrencyErrors::rethrow($throwable);
             // The change itself is already committed; a cache that is down must not fail it.
             report($throwable);
         }

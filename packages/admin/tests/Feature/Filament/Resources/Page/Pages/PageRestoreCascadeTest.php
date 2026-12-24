@@ -39,7 +39,7 @@ it('refuses the whole restore cascade from page resources for role restricted re
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Restore:Page', 'RestoreAny:Page'] as $name) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'RestoreAny:Page'] as $name) {
         $actor->givePermissionTo(Permission::findOrCreate($name, 'web'));
     }
 
@@ -109,7 +109,7 @@ it('counts overlapping bulk restore selections as successes while retaining casc
     test()->actingAsUser();
     $actor = test()->authenticatedUser();
     $actor->assignedSiteIds = collect([$parent->site_id]);
-    foreach (['ViewAny:Page', 'View:Page', 'Restore:Page', 'RestoreAny:Page'] as $name) {
+    foreach (['ViewAny:Page', 'View:Page', 'Update:Page', 'Publish:Page', 'Restore:Page', 'RestoreAny:Page'] as $name) {
         $actor->givePermissionTo(Permission::findOrCreate($name, 'web'));
     }
 

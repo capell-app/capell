@@ -185,6 +185,10 @@ it('prevents creating a page if parent missing languages', function (): void {
             'name' => $name,
             'site_id' => $site->id,
             'parent_id' => $parent->id,
+            'translations' => [
+                (string) Str::uuid() => ['language_id' => $language1->id, 'title' => $name, 'meta' => ['slug' => 'new-page']],
+                (string) Str::uuid() => ['language_id' => $language2->id, 'title' => $name, 'meta' => ['slug' => 'new-page']],
+            ],
         ])
         ->call('create')
         ->assertHasFormErrors(['parent_id'])
@@ -574,11 +578,11 @@ it('keeps the final parent language warning honest when the editor cannot update
     $site = Site::factory()->language($english)->withTranslations([$english, $french])->createOne();
     $parent = Page::factory()->site($site)->withTranslations($english)->createOne();
     $child = Page::factory()->site($site)->parent($parent)->withTranslations([$english, $french])->createOne();
-    foreach (['View:Page', 'Update:Page'] as $permission) {
+    foreach (['View:Page', 'Update:Page', 'Publish:Page'] as $permission) {
         Permission::findOrCreate($permission);
     }
 
-    $actor = test()->createUserWithPermission(['View:Page', 'Update:Page']);
+    $actor = test()->createUserWithPermission(['View:Page', 'Update:Page', 'Publish:Page']);
     $actor->assignedSiteIds = collect([$site->id]);
 
     test()->actingAs($actor);

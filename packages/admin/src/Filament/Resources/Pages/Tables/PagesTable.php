@@ -307,7 +307,7 @@ class PagesTable implements TableConfigurator
                 ->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('parent.name')
                 ->label(__('capell-admin::table.parent'))
-                ->sortable()
+                ->sortable(query: self::applyParentSort(...))
                 ->limit(60)
                 ->toggleable(isToggledHiddenByDefault: true)
                 ->url(self::getParentRecordUrl(...)),
@@ -872,6 +872,25 @@ class PagesTable implements TableConfigurator
         $fullUrl = e($fullUrl);
 
         return new HtmlString('<a href="' . $fullUrl . '" target="_blank">' . $displayUrl . '</a>');
+    }
+
+    /**
+     * @param  Builder<PageModel>  $query
+     * @return Builder<PageModel>
+     */
+    protected static function applyParentSort(Builder $query, string $direction): Builder
+    {
+        $page = $query->getModel();
+
+        // A page's parent is a page as well, so the parent's row needs a name of its own here.
+        return $query->orderBy(
+            $page->newQueryWithoutScopes()
+                ->from($page->getTable(), 'parent_page')
+                ->select('parent_page.name')
+                ->whereColumn('parent_page.id', $page->qualifyColumn('parent_id'))
+                ->limit(1),
+            $direction === 'desc' ? 'desc' : 'asc',
+        );
     }
 
     /**

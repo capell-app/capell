@@ -6,6 +6,7 @@ namespace Capell\Core\EventSourcing\Support;
 
 use Capell\Core\EventSourcing\Enums\PageVersionSource;
 use Closure;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * The provenance applied to page versions recorded inside a callback. Import
@@ -18,6 +19,8 @@ final class PageVersionContext
     private ?PageVersionSource $source = null;
 
     private ?string $label = null;
+
+    private ?int $workspaceId = null;
 
     /**
      * @template TResult
@@ -41,6 +44,27 @@ final class PageVersionContext
         }
     }
 
+    /**
+     * Records versions as those of this row. A page and its staged copies share one line of versions, and
+     * only this tells whose words a version holds.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $callback
+     * @return TResult
+     */
+    public function recordingFor(Model $record, Closure $callback): mixed
+    {
+        $previousWorkspaceId = $this->workspaceId;
+        $this->workspaceId = (int) ($record->getAttributes()['workspace_id'] ?? 0);
+
+        try {
+            return $callback();
+        } finally {
+            $this->workspaceId = $previousWorkspaceId;
+        }
+    }
+
     public function source(): ?PageVersionSource
     {
         return $this->source;
@@ -49,5 +73,11 @@ final class PageVersionContext
     public function label(): ?string
     {
         return $this->label;
+    }
+
+    /** The workspace of the row being recorded, 0 for the page itself, or null when nobody said. */
+    public function workspaceId(): ?int
+    {
+        return $this->workspaceId;
     }
 }

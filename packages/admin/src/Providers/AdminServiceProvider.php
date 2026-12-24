@@ -229,9 +229,11 @@ use Capell\Admin\Support\DashboardReports\NullActivityTrailQueryProvider;
 use Capell\Admin\Support\Diagnostics\Checks\AdminPanelUserRoleCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminRouteOwnershipCheck;
 use Capell\Admin\Support\Diagnostics\Checks\AdminUserAccessCheck;
+use Capell\Admin\Support\Diagnostics\Checks\EarlierUserNameCheck;
 use Capell\Admin\Support\Diagnostics\Checks\HostAccountPolicyCheck;
 use Capell\Admin\Support\Diagnostics\ExtensionHealthSiteHealthWidget;
 use Capell\Admin\Support\Diagnostics\HostLoadSiteHealthReportExtender;
+use Capell\Admin\Support\Diagnostics\PageTreeSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegisteredChecksSiteHealthReportExtender;
 use Capell\Admin\Support\Diagnostics\RegistryInspector;
 use Capell\Admin\Support\Diagnostics\ServerSettingsSiteHealthReportExtender;
@@ -251,6 +253,7 @@ use Capell\Admin\Support\ImportEntryRegistry;
 use Capell\Admin\Support\Install\AdminInstallState;
 use Capell\Admin\Support\Install\AdminPermissionSynchronizer;
 use Capell\Admin\Support\Install\FilamentAdminPanelUrlResolver;
+use Capell\Admin\Support\Install\FilamentExtensionFiles;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\DefaultPageBlueprintInterceptor;
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\HomePageBlueprintInterceptor;
@@ -259,9 +262,12 @@ use Capell\Admin\Support\Interceptors\Blueprints\Pages\NotFoundPageBlueprintInte
 use Capell\Admin\Support\Interceptors\Blueprints\Pages\SystemPageBlueprintInterceptor;
 use Capell\Admin\Support\Livewire\ContainedHandleComponents;
 use Capell\Admin\Support\Livewire\ContainWidgetRenderFailure;
+use Capell\Admin\Support\Livewire\FilesOfOneSave;
 use Capell\Admin\Support\Livewire\LivewireSiteScope;
 use Capell\Admin\Support\Livewire\ReplaceResourcePageView;
+use Capell\Admin\Support\Livewire\SayPagesAreBusy;
 use Capell\Admin\Support\Livewire\ShortCircuitingPersistentMiddleware;
+use Capell\Admin\Support\Livewire\StoppedSave;
 use Capell\Admin\Support\Makers\AdminBladeComponentMaker;
 use Capell\Admin\Support\Makers\AdminConfiguratorMaker;
 use Capell\Admin\Support\Makers\FilamentWidgetMaker;
@@ -280,6 +286,7 @@ use Capell\Admin\Support\Pages\PageUrlRewritePromptState;
 use Capell\Admin\Support\Pages\ResourcePageViewRegistry;
 use Capell\Admin\Support\PaletteRequestState;
 use Capell\Admin\Support\Permissions\AdminRoleTemplatePermissions;
+use Capell\Admin\Support\Permissions\EmbeddedExtensionPermissions;
 use Capell\Admin\Support\Permissions\HostAccountPolicies;
 use Capell\Admin\Support\Properties\PropertyConstraintPageAuthoringValidator;
 use Capell\Admin\Support\ProvenanceRouteCollection;
@@ -307,6 +314,7 @@ use Capell\Admin\Support\Workspace\AdminWorkspaceNavigator;
 use Capell\Admin\Support\Workspace\AdminWorkspacePreferenceStore;
 use Capell\Admin\Support\Workspace\AdminWorkspaceRegistry;
 use Capell\Core\Contracts\ActivitySettingsReader;
+use Capell\Core\Contracts\AdminExtensionFiles;
 use Capell\Core\Contracts\AdminPanelUrlResolver;
 use Capell\Core\Contracts\AdminPermissionSynchronizer as AdminPermissionSynchronizerContract;
 use Capell\Core\Contracts\AdminResourceResolver as AdminResourceResolverContract;
@@ -337,6 +345,7 @@ use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
 use Capell\Core\Providers\CapellServiceProvider;
 use Capell\Core\Settings\CoreSettings;
+use Capell\Core\Support\Cache\AfterSave;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptContext;
 use Capell\Core\Support\Extensions\ExtensionContributionReceiptRegistry;
 use Capell\Core\Support\Extensions\ExtensionOrderingAudit;
@@ -420,6 +429,7 @@ use ReflectionClass;
 use RuntimeException;
 use Spatie\Activitylog\Models\Activity;
 use Spatie\LaravelPackageTools\Package;
+use Spatie\MediaLibrary\MediaCollections\Events\MediaHasBeenAddedEvent;
 use Spatie\Permission\PermissionRegistrar;
 use STS\FilamentImpersonate\Actions\Impersonate;
 use STS\FilamentImpersonate\ImpersonateManager;
@@ -541,6 +551,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         // which fails for virtual/nested fields. Share our persisted-data resolver.
         $this->app->bindIf(FileUpload::class, AdminFileUpload::class);
         $this->app->bind(RoleTemplatePermissions::class, AdminRoleTemplatePermissions::class);
+        $this->app->scoped(EmbeddedExtensionPermissions::class);
         $this->app->bindIf(SpatieMediaLibraryFileUpload::class, AdminSpatieMediaLibraryFileUpload::class);
 
         // A signed-in person who hits a screen their role lacks, or a deleted record, stays inside the admin.
@@ -569,6 +580,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->scoped(ImpersonationCeiling::class);
         $this->app->scoped(AdminUploadGrantRepository::class);
         $this->app->scoped(AdminUploadDeletion::class);
+        $this->app->scoped(FilesOfOneSave::class);
 
         $events = $this->app->make(Dispatcher::class);
         $events->listen(TransactionBeginning::class, [AdminUploadGrantTransactionListener::class, 'beginning']);
@@ -591,7 +603,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
             'Capell\\Admin\\Support\\Media\\LegacyAdminMediaFieldFactoryAdapter',
         );
         $this->app->bind(AdminPanelUrlResolver::class, FilamentAdminPanelUrlResolver::class);
-        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class], DoctorCheck::TAG);
+        $this->app->tag([AdminUserAccessCheck::class, AdminRouteOwnershipCheck::class, AdminPanelUserRoleCheck::class, HostAccountPolicyCheck::class, EarlierUserNameCheck::class], DoctorCheck::TAG);
         $this->app->singleton(InstalledPanelRuntime::class);
         $this->securePeekPreviews();
         // Each route records who serves it as it is registered, before any route is cached.
@@ -613,7 +625,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         });
         // Translated forms drop their language tabs while the install has one language, so a new or removed language shows at once.
         $forgetLanguageTotal = static function (): void {
-            Cache::forget(CacheEnum::LanguageTotal->value);
+            resolve(AfterSave::class)->once('admin.language-total', static fn () => Cache::forget(CacheEnum::LanguageTotal->value));
         };
         $events->listen('eloquent.created: ' . Language::class, $forgetLanguageTotal);
         $events->listen('eloquent.deleted: ' . Language::class, $forgetLanguageTotal);
@@ -711,6 +723,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         $this->app->tag(AdminFrontendRouteReservationContributor::class, FrontendRouteReservationContributor::TAG);
         $this->app->singleton(AdminResourceResolverContract::class, AdminResourceResolver::class);
         $this->app->singleton(AdminPermissionSynchronizerContract::class, AdminPermissionSynchronizer::class);
+        $this->app->bind(AdminExtensionFiles::class, FilamentExtensionFiles::class);
         $this->app->singleton(AdminSchemaExtensionPipeline::class);
         $this->app->singleton(ImportEntryRegistry::class);
 
@@ -724,7 +737,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
         $this->app->tag([AdminDashboardSettingsContributor::class], DashboardSettingsContributor::TAG);
         $this->app->tag([ExtensionHealthSiteHealthWidget::class], SiteHealthWidget::TAG);
-        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
+        $this->app->tag([RegisteredChecksSiteHealthReportExtender::class, HostLoadSiteHealthReportExtender::class, ServerSettingsSiteHealthReportExtender::class, PageTreeSiteHealthReportExtender::class], SiteHealthReportExtender::TAG);
 
         $this->app->singletonIf(ContentHealthDataProvider::class, NullContentHealthDataProvider::class);
         $this->app->singletonIf(DashboardAnalyticsDataProvider::class, DefaultDashboardAnalyticsDataProvider::class);
@@ -880,7 +893,11 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
         on('call', static fn (mixed $component, mixed $method): ?Closure => ContainWidgetRenderFailure::calling($component, $method));
         on('flush-state', ContainWidgetRenderFailure::flush(...));
         on('exception', static function (mixed $component, Throwable $throwable, callable $stopPropagation): void {
-            ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
+            StoppedSave::note($component, $throwable);
+
+            if (! SayPagesAreBusy::handle($component, $throwable, $stopPropagation)) {
+                ContainWidgetRenderFailure::contain($component, $throwable, $stopPropagation);
+            }
         });
         on('render', static function (mixed $component, mixed $view): void {
             ContainWidgetRenderFailure::apply($component, $view);
@@ -945,6 +962,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
                 $publishDirectory . '/build/js/filament/rich-content-plugins/highlight.js',
             )->loadedOnRequest(),
             Js::make('text-images', $publishDirectory . '/build/js/filament/text-images.js')->loadedOnRequest(),
+            Js::make('keep-newer-state', $publishDirectory . '/build/js/filament/keep-newer-state.js')->loadedOnRequest(),
             AlpineComponent::make('capell-agent-admin', $publishDirectory . '/build/js/agent/admin-bridge.js'),
             AlpineComponent::make('html-code-editor', $publishDirectory . '/build/js/components/html-code-editor.js'),
             AlpineComponent::make('capell-repeater-tabs', $publishDirectory . '/build/js/components/repeater-tabs.js'),
@@ -1741,6 +1759,7 @@ class AdminServiceProvider extends AbstractPackageServiceProvider
 
     private function registerPageUrlRewritePrompt(): self
     {
+        Event::listen(MediaHasBeenAddedEvent::class, static fn (MediaHasBeenAddedEvent $event) => resolve(FilesOfOneSave::class)->storedMedia($event->media));
         Event::listen(PageUrlsRewritten::class, [RememberPageUrlRewriteForPrompt::class, 'handle']);
 
         return $this;

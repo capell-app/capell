@@ -8,6 +8,7 @@ use Capell\Admin\Actions\Pages\ResolveContentLockRecordAction;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Install\InstallMode;
 use Capell\Core\Models\Site;
+use Capell\Core\Support\Permissions\EmbeddedUserAccess;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Filament\Resources\Pages\Page as ResourcePage;
 use Filament\Resources\Resource;
@@ -18,6 +19,9 @@ use Illuminate\Support\Collection;
 
 final class SitePermissionScopeResolver
 {
+    /** What the switcher sends as `site` to leave the chosen site. */
+    public const string EVERY_SITE = 'all';
+
     public function permissionTeamId(Request $request): ?int
     {
         $user = $request->user();
@@ -30,6 +34,12 @@ final class SitePermissionScopeResolver
     public function syncSessionSite(Request $request, ?Authenticatable $user): void
     {
         $requestedSiteId = $this->requestedSiteId($request);
+
+        if ($request->query('site') === self::EVERY_SITE && $this->maySeeEverySite($user)) {
+            $request->session()->forget('capell.current_site_id');
+
+            return;
+        }
 
         if ($requestedSiteId === null) {
             $this->startOnAnAssignedSite($request, $user);
@@ -44,11 +54,21 @@ final class SitePermissionScopeResolver
         }
     }
 
+    /** In a host's panel, somebody with a role on every site may go back from one site to all of them. */
+    public function maySeeEverySite(mixed $user): bool
+    {
+        return InstallMode::isEmbedded()
+            && $user instanceof Authenticatable
+            && resolve(EmbeddedUserAccess::class)->worksOnEverySite($user);
+    }
+
     private function resolveSiteId(Request $request): ?int
     {
-        if ($request->routeIs('capell-admin.api.pages.content-lock.*')) {
-            $recordId = $request->route('page');
-            $type = $request->query('type', 'page');
+        $isPreview = $request->routeIs('capell.admin.preview-record');
+
+        if ($isPreview || $request->routeIs('capell-admin.api.pages.content-lock.*')) {
+            $recordId = $request->route($isPreview ? 'record' : 'page');
+            $type = $isPreview ? $request->route('type') : $request->query('type', 'page');
             if (is_string($recordId) && is_string($type)) {
                 $record = ResolveContentLockRecordAction::run($type, $recordId);
                 if ($record !== null) {

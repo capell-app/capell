@@ -8,6 +8,7 @@ use Capell\Admin\Contracts\Diagnostics\SiteHealthSubpage;
 use Capell\Admin\Facades\CapellAdmin;
 use Capell\Admin\Filament\Pages\AbstractExtensionPage;
 use Capell\Admin\Filament\Pages\ExtensionsPage;
+use Capell\Admin\Support\Embedded\CapellScreen;
 use Capell\Admin\Support\Extensions\ExtensionPageRegistry;
 use Closure;
 use Filament\Clusters\Cluster;
@@ -52,24 +53,35 @@ final readonly class ExtensionPageMenu
     /**
      * A copy of the panel for building its menu, without the pages kept out of it. The panel itself
      * keeps them, so their routes and access are unchanged.
-     *
-     * @param  (Closure(string): bool)|null  $leavesOut  Other pages and resources to leave out of the copy
      */
-    public function panelForMenu(Panel $panel, ?Closure $leavesOut = null): Panel
+    public function panelForMenu(Panel $panel): Panel
+    {
+        return $this->copyWithout($panel, $this->hides(...), ['page']);
+    }
+
+    /**
+     * A copy of a host's panel for building the host's own menu, without Capell's screens. They are listed in one
+     * group of their own (see EmbeddedMenu), so none is asked here whether it opens, for the host's people least of all.
+     */
+    public function panelForHostMenu(Panel $panel): Panel
+    {
+        return $this->copyWithout($panel, fn (string $screen): bool => CapellScreen::isCapellClass($screen) || $this->hides($screen), ['page', 'resource']);
+    }
+
+    /**
+     * @param  Closure(string): bool  $leavesOut
+     * @param  list<'page'|'resource'>  $kinds
+     */
+    private function copyWithout(Panel $panel, Closure $leavesOut, array $kinds): Panel
     {
         $copy = clone $panel;
-        $leavesOut ??= static fn (string $screen): bool => false;
-        $keepsPage = fn (string $page): bool => ! $leavesOut($page) && ! $this->hides($page);
-        $keepsResource = static fn (string $resource): bool => ! $leavesOut($resource);
 
-        foreach (['pages' => $keepsPage, 'resources' => $keepsResource] as $property => $keeps) {
-            $screens = new ReflectionProperty(Panel::class, $property);
-            $screens->setValue($copy, array_values(array_filter($screens->getValue($panel), $keeps)));
-        }
+        foreach ($kinds as $kind) {
+            $screens = new ReflectionProperty(Panel::class, $kind . 's');
+            $screens->setValue($copy, array_values(array_filter($screens->getValue($panel), static fn (string $screen): bool => ! $leavesOut($screen))));
 
-        foreach (['pageConfigurations' => $keepsPage, 'resourceConfigurations' => $keepsResource] as $property => $keeps) {
-            $configurations = new ReflectionProperty(Panel::class, $property);
-            $configurations->setValue($copy, array_filter($configurations->getValue($panel), $keeps, ARRAY_FILTER_USE_KEY));
+            $configurations = new ReflectionProperty(Panel::class, $kind . 'Configurations');
+            $configurations->setValue($copy, array_filter($configurations->getValue($panel), static fn (string $screen): bool => ! $leavesOut($screen), ARRAY_FILTER_USE_KEY));
         }
 
         return $copy;

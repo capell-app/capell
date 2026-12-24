@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+return [
+    'navigation_label' => 'People',
+    'title' => 'People and roles',
+    'subheading_owner' => "Who can work on your websites, and what they can do. Your application's own users and roles are not changed here.",
+    'subheading_administrator' => 'Who can work on your sites, and what they can do. To add somebody new, ask the person who set the website up.',
+    'open_from_site' => 'People on this site',
+    'person' => 'Person',
+    'role' => 'Role',
+    'site' => 'Site',
+    'every_site' => 'Every site',
+    'site_gone' => 'Deleted site',
+    'account_gone' => 'Deleted account',
+    'developer_tools' => 'Developer tools',
+    'on' => 'On',
+    'off' => 'Off',
+    'empty' => 'Nobody has a role yet',
+    'give' => 'Give somebody a role',
+    'give_description_owner' => 'Choose anybody with an account in this application. Roles they already have stay as they are.',
+    'give_description_administrator' => 'Choose somebody who already works on one of your sites. Roles they already have stay as they are.',
+    'change' => 'Change role',
+    'change_heading' => 'Change what :name can do',
+    'take_away' => 'Take role away',
+    'take_away_heading' => 'Take this role away from :name?',
+    'take_away_description' => 'They keep their account in this application and any other role they have. If this is their last role, their developer tools are switched off too. Nothing they wrote is deleted.',
+    'developer_tools_on' => 'Show developer tools',
+    'developer_tools_off' => 'Hide developer tools',
+    'developer_tools_on_description' => 'They will be able to open Settings, Extensions, Themes and the other screens every site shares. With the Administrator role on every site, they can do everything you can, including adding sites and people.',
+    'developer_tools_off_description' => 'They will no longer be able to open Settings, Extensions, Themes and the other screens every site shares.',
+    'tools_only' => 'Developer tools without a role',
+    'tools_only_description' => 'These people have no role in Capell any more, but can still open Settings, Extensions and the other screens every site shares.',
+    'saved' => 'Saved',
+    'refused' => 'Nothing was changed',
+    'refused_body' => 'You can only change roles on your own sites, up to what you can do there yourself, and never your own.',
+];

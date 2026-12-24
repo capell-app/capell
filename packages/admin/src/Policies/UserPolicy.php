@@ -6,6 +6,7 @@ namespace Capell\Admin\Policies;
 
 use Capell\Admin\Policies\Concerns\ResolvesShieldPermission;
 use Capell\Admin\Support\Impersonation\ImpersonationCeiling;
+use Capell\Admin\Support\Permissions\HostAccountPolicies;
 use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Admin\Support\Users\AccountWideRoles;
 use Capell\Admin\Support\Users\SiteUserVisibility;
@@ -104,7 +105,7 @@ class UserPolicy
 
     private function hasPermission(User $user, string $affix): bool
     {
-        return resolve(UserAccess::class)->hasPermission($user, self::permission($affix, self::SUBJECT));
+        return HostAccountPolicies::allows($user, self::permission($affix, self::SUBJECT));
     }
 
     /**
@@ -163,7 +164,13 @@ class UserPolicy
 
     private function canAccessRecordSite(User $user, Model $record): bool
     {
-        if (SiteAccess::forActor($user)->isGlobal()) {
+        // Which sites count depends on the selected one, so the answer is kept for that site only.
+        return AccountQuestionMemo::remember('shares a site', [$user, $record], [getPermissionsTeamId()], fn (): bool => $this->sharesSite($user, $record));
+    }
+
+    private function sharesSite(User $user, Model $record): bool
+    {
+        if (! InstallMode::isEmbedded() && SiteAccess::forActor($user)->isGlobal()) {
             return true;
         }
 

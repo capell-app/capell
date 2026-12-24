@@ -567,7 +567,7 @@ class DefaultPageConfigurator implements ConfiguratorInterface, ProvidesRelation
                     TextInput::make('title')
                         ->label(__('capell-admin::form.page_title'))
                         ->required()
-                        ->maxLength(255),
+                        ->rules(['max:255']),
                     $this->getContentEditor($schema),
                 ])
                 ->contained(fn (string $operation): bool => in_array($operation, ['create', 'edit'], true));

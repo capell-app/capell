@@ -206,7 +206,8 @@ final class NewPageAction extends Action
             TextInput::make('name')
                 ->label(__('capell-admin::form.title'))
                 ->required()
-                ->maxLength(255)
+                // A rule, not maxLength(): the browser would cut a pasted title short without a word.
+                ->rules(['max:255'])
                 ->autofocus(),
             Select::make('blueprint_id')
                 ->label(__('capell-admin::form.page_template'))

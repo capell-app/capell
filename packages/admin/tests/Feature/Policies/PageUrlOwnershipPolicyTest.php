@@ -130,7 +130,7 @@ it('keeps redirect editing for a redirects-only role', function (): void {
 
 it('lets a page editor manage the canonical urls of pages they can edit, but not redirects', function (): void {
     ['site' => $site, 'canonical' => $canonical, 'redirect' => $redirect] = pageUrlOwnershipRecords();
-    $user = pageUrlOwnershipActor($site, 'page-editor', ['ViewAny:Page', 'View:Page', 'Update:Page']);
+    $user = pageUrlOwnershipActor($site, 'page-editor', ['ViewAny:Page', 'View:Page', 'Update:Page', CapellPermission::PublishPage->name()]);
     $policy = new RedirectPolicy;
 
     expect($policy->view($user, $canonical))->toBeTrue()
@@ -187,7 +187,7 @@ it('refuses bulk delete, restore and force delete of canonical urls for a redire
 
 it('still lets a role with page and redirect permissions bulk delete canonical urls', function (): void {
     ['site' => $site, 'alias' => $canonical] = pageUrlOwnershipRecords();
-    $user = pageUrlOwnershipActor($site, 'url-manager', [...pageUrlOwnershipRedirectPermissions(), 'ViewAny:Page', 'View:Page', 'Update:Page']);
+    $user = pageUrlOwnershipActor($site, 'url-manager', [...pageUrlOwnershipRedirectPermissions(), 'ViewAny:Page', 'View:Page', 'Update:Page', CapellPermission::PublishPage->name()]);
     actingAs($user);
 
     Livewire::test(ManagePageUrls::class)
@@ -241,15 +241,15 @@ it('stops a page editor who cannot publish changing, deleting or pointing a url 
         ->and($policy->update($user, $redirect, $page))->toBeFalse();
 });
 
-it('still lets a page editor who can publish, or any editor when nothing can stage edits, manage a live page url', function (): void {
+it('lets only a page editor who can publish manage a live page url, whether or not anything can stage edits', function (): void {
     ['site' => $site, 'canonical' => $canonical, 'redirect' => $redirect] = pageUrlOwnershipRecords();
     $page = pageUrlOwnershipMakeLive($canonical);
     $policy = new RedirectPolicy;
     $permissions = [...pageUrlOwnershipRedirectPermissions(), 'ViewAny:Page', 'View:Page', 'Update:Page'];
 
     $contributor = pageUrlOwnershipActor($site, 'client-editor', $permissions);
-    expect($policy->update($contributor, $canonical))->toBeTrue()
-        ->and($policy->create($contributor, $page))->toBeTrue();
+    expect($policy->update($contributor, $canonical))->toBeFalse()
+        ->and($policy->create($contributor, $page))->toBeFalse();
 
     pageUrlOwnershipBindStagingHandler();
     $publisher = pageUrlOwnershipActor($site, 'page-publisher', [...$permissions, CapellPermission::PublishPage->name()]);

@@ -25,6 +25,7 @@ use Capell\Admin\Providers\Filament\AdminPanelProvider;
 use Capell\Admin\Support\InstalledPanelRuntime;
 use Capell\Admin\Support\Navigation\EmbeddedNavigationManager;
 use Capell\Admin\Tests\AdminTestCase;
+use Capell\Admin\Tests\Fixtures\Search\FailingIconScreen;
 use Capell\Admin\Tests\Fixtures\Search\FailingParentScreen;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Enums\Permissions\RoleTemplate;
@@ -125,7 +126,17 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
                 ->all()]);
 
         $this->assertSame(
-            [__('capell-admin::navigation.pages'), __('capell-admin::navigation.media'), __('capell-admin::navigation.sites'), __('capell-admin::navigation.extensions')],
+            [
+                __('capell-admin::navigation.pages'),
+                __('capell-admin::navigation.media'),
+                __('capell-admin::navigation.site_admin_metrics'),
+                __('capell-admin::navigation.settings'),
+                __('capell-admin::navigation.sites'),
+                __('capell-admin::people.navigation_label'),
+                __('capell-admin::navigation.extensions'),
+                __('capell-admin::navigation.site_health'),
+                __('capell-admin::generic.recently_deleted'),
+            ],
             $groups->get(HostPanelProvider::GROUP),
         );
         $this->assertSame([HostUserResource::LABEL], $groups->get(HostUserResource::GROUP));
@@ -160,6 +171,18 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
             ->assertOk()
             ->assertSee(HostUserResource::LABEL)
             ->assertSee(HostPanelProvider::GROUP);
+    }
+
+    public function test_a_capell_screen_whose_icon_fails_leaves_the_rest_of_capells_group(): void
+    {
+        $this->hostPanel()->pages([FailingIconScreen::class]);
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
+
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))
+            ->assertOk()
+            ->assertSee(HostUserResource::LABEL)
+            ->assertSee(PageResource::getUrl('index', panel: 'backoffice'))
+            ->assertDontSee(FailingIconScreen::getUrl(panel: 'backoffice'));
     }
 
     public function test_capell_screens_answer_to_capells_role_store(): void
@@ -198,6 +221,21 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
         $this->get(PageResource::getUrl('index', panel: 'backoffice'))->assertOk()
             ->assertSee('css/capell-app/admin/capell-admin.css', false)
             ->assertDontSee('capell-panel.css', false);
+    }
+
+    /** In the head, before Livewire starts, and awaited there when the browser moves on without a reload. */
+    public function test_the_script_for_capell_forms_loads_before_livewire_on_capell_screens_only(): void
+    {
+        $this->actingAs($this->hostUser(RoleTemplate::Administrator));
+        $script = 'js/capell-admin/keep-newer-state.js';
+
+        $this->get('/backoffice')->assertOk()->assertDontSee($script, false);
+        $this->get(HostUserResource::getUrl('index', panel: 'backoffice'))->assertOk()->assertDontSee($script, false);
+
+        $page = Page::factory()->withTranslations()->createOne();
+        foreach ([PageResource::getUrl('index', panel: 'backoffice'), PageResource::getUrl('edit', ['record' => $page], panel: 'backoffice')] as $url) {
+            $this->get($url)->assertOk()->assertSeeInOrder([$script, '</head>'], false);
+        }
     }
 
     public function test_the_site_switcher_shows_on_capell_screens_only(): void
@@ -309,12 +347,14 @@ final class EmbeddedAdminPluginTest extends AdminTestCase
     }
 
     /** A panel looked up by a fixed id is missing where the application's panel has another one. */
-    public function test_no_admin_code_looks_the_panel_up_by_a_fixed_id(): void
+    public function test_no_code_looks_the_panel_up_by_a_fixed_id(): void
     {
         $fixed = [];
-        foreach (File::allFiles(dirname(__DIR__, 4) . '/src') as $file) {
-            if (preg_match("/FilamentPanels::get\('admin'|getPanel\('admin'|'filament\.admin\./", (string) $file->getContents()) === 1) {
-                $fixed[] = $file->getRelativePathname();
+        foreach (File::directories(dirname(__DIR__, 5)) as $package) {
+            foreach (is_dir($package . '/src') ? File::allFiles($package . '/src') : [] as $file) {
+                if (preg_match("/FilamentPanels::get\('admin'|getPanel\('admin'|panel: 'admin'|['\"]filament\.admin\./", (string) $file->getContents()) === 1) {
+                    $fixed[] = basename((string) $package) . '/' . $file->getRelativePathname();
+                }
             }
         }
 

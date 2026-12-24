@@ -25,6 +25,7 @@ use Capell\Core\Models\TermPropertyValue;
 use Capell\Core\Models\Theme;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Properties\PropertyMediaUsage;
+use Capell\Core\Support\Publishing\ReviewableRecords;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -114,7 +115,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return true;
+            return HostSharedRecords::isCapells($media);
         }
 
         return $this->canUseRelatedOwner($media, 'model', 'model_type', 'model_id');
@@ -127,7 +128,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return true;
+            return HostSharedRecords::isCapells($record);
         }
 
         if ($record instanceof Activity) {
@@ -137,7 +138,9 @@ final readonly class SiteAccess
         }
 
         if ($record instanceof PageRevision || $record instanceof PageWorkflowState) {
-            return $this->query(Page::class)->where('uuid', $record->getAttribute('page_uuid'))->exists();
+            return array_any(ReviewableRecords::models(), fn (string $owner): bool => $this->query($owner)
+                ->where('uuid', $record->getAttribute('page_uuid'))
+                ->exists());
         }
 
         if ($record instanceof ContentLock) {
@@ -196,7 +199,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return $query;
+            return HostSharedRecords::only($query);
         }
 
         $model = $query->getModel();
@@ -214,7 +217,11 @@ final readonly class SiteAccess
         }
 
         if ($model instanceof PageRevision || $model instanceof PageWorkflowState) {
-            return $query->whereIn($model->qualifyColumn('page_uuid'), $this->query(Page::class)->select('uuid'));
+            return $query->where(function (Builder $owned) use ($model): void {
+                foreach (ReviewableRecords::models() as $owner) {
+                    $owned->orWhereIn($model->qualifyColumn('page_uuid'), $this->query($owner)->select('uuid'));
+                }
+            });
         }
 
         if ($model instanceof ContentLock) {
@@ -341,7 +348,7 @@ final readonly class SiteAccess
         }
 
         if ($this->global) {
-            return $query;
+            return HostSharedRecords::only($query);
         }
 
         $owners = $this->relatedOwnerModels($relation);

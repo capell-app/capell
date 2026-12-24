@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Capell\Admin\Actions\Media;
 
+use Capell\Admin\Support\Livewire\FilesOfOneSave;
 use Capell\Admin\Support\Media\AdminUploadOwnership;
 use Filament\Forms\Components\BaseFileUpload;
 use Illuminate\Support\Arr;
@@ -31,10 +32,16 @@ final class StoreAdminUploadedFilesAction
             // State-update hooks can fail after storage has already replaced
             // temporary files with paths. Keep that transition retryable too.
             if ($hasTemporaryUpload && $upload->shouldStoreFiles()) {
-                resolve(AdminUploadOwnership::class)->remember($upload, array_values(array_filter(
+                $paths = array_values(array_filter(
                     Arr::wrap($upload->getRawState()),
                     static fn (mixed $path): bool => is_string($path) && $path !== '' && ! in_array($path, $beforeStorage, true),
-                )));
+                ));
+
+                foreach ($paths as $path) {
+                    resolve(FilesOfOneSave::class)->storedFile($upload->getDiskName(), $path);
+                }
+
+                resolve(AdminUploadOwnership::class)->remember($upload, $paths);
             }
         }
     }

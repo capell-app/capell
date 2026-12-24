@@ -47,9 +47,9 @@ final class RecordPageVersionAction
         );
 
         return $this->context->run($source, $label, function () use ($model): int {
-            $this->registry->aggregateFor($model)::retrieve($model->aggregateUuid())
+            $this->context->recordingFor($model, fn () => $this->registry->aggregateFor($model)::retrieve($model->aggregateUuid())
                 ->recordRevision($this->registry->serializerFor($model)->capture($model))
-                ->persist();
+                ->persist());
 
             return $this->rollbackService->currentVersion($model->aggregateUuid());
         });

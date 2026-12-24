@@ -20,6 +20,8 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\Permissions\DeveloperTools;
+use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
@@ -36,16 +38,30 @@ final class SiteAccessQueryAllowList
     public static function entries(): array
     {
         return [
+            // Livewire's own request handler, which happens to be called update. No model is involved.
+            'packages/admin/src/Support/Livewire/ContainedHandleComponents.php' => [
+                'update|parent::update($snapshot, $updates, $calls)',
+            ],
             // Language matching uses only Page morph owners selected by the caller's
             // explicit SiteAccess boundary, preserving authorised non-live workspaces.
             // Generic Translation scoping would silently force the live Page scope.
             'packages/admin/src/Actions/Dashboard/ConstrainDashboardPageLanguageAction.php' => [
                 'handle|' . Translation::class . '::query()',
             ],
+            // Only the row of the one record the form has already opened for this person. It is locked, or hashed to see
+            // whether it changed; none of its values reach a screen.
+            'packages/admin/src/Support/Livewire/StoredRecord.php' => [
+                'state|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->first()',
+                'lock|$record->newQueryWithoutScopes()->whereKey($record->getKey())->toBase()->lockForUpdate()->first([$record->getKeyName()])',
+            ],
             // Workspace preferences belong to an authenticatable actor, not site content.
             // Keep the host model's connection and global scopes, and restrict every
             // read/update to that actor's primary key; available() rejects other models.
             // The shared findings store is keyed by the site ids the calling report or tile already scoped through SiteAccess.
+            'packages/admin/src/Support/Pages/AutomaticPageAddress.php' => [
+                // Only a free number leaves this query. Jobs with nobody signed in use it too, and a scoped read would then offer a taken address.
+                'numbered|' . Translation::class . '::query()->when($languageId !== null, fn($query) => $query->where(\'language_id\', $languageId))->where(\'meta->slug\', \'like\', $word . \'-%\')->toBase()->pluck(\'meta\')->map(static fn(mixed $meta): mixed => data_get(json_decode((string) $meta, true), \'slug\'))->flip()',
+            ],
             'packages/admin/src/Support/Reports/ReportFindingStore.php' => [
                 'replace|' . DB::class . '::table(self::slicesTable())->upsert([[\'slice_key\' => $this->sliceKey($category, $siteId), \'site_id\' => $siteId, \'category\' => $category->value, \'refreshed_at\' => $now]], [\'slice_key\'], [\'refreshed_at\'])',
                 'replace|' . DB::class . '::table(self::table())->where(\'category\', $category->value)->when($siteId === null, fn($query) => $query->whereNull(\'site_id\'), fn($query) => $query->where(\'site_id\', $siteId))->delete()',
@@ -105,9 +121,26 @@ final class SiteAccessQueryAllowList
             // site or on every site, whoever is asking, and each person found is then asked the publish policy.
             'packages/admin/src/Actions/Publishing/FindPagePublishersAction.php' => [
                 'handle|$model::query()->findMany($this->candidateIds((new $model())->getMorphClass(), $siteId))',
-                'candidateIds|' . RoleAssignment::class . '::query()->where(\'assignable_type\', $morphClass)',
                 'holders|' . DB::class . '::table(config()->string(\'permission.table_names.\' . $table, $table))->where(\'model_type\', $morphClass)',
             ],
+            // In an application's own panel Capell keeps who holds which role in one table of its own. The lookup by role
+            // takes the site as an argument, and is asked by jobs and notifications that act for nobody.
+            'packages/admin/src/Support/Embedded/CapellPeople.php' => [
+                'query|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($person))',
+                // Accounts with developer tools and no role have no site to start from. Only Capell's owner is shown them.
+                'withDeveloperToolsOnly|$person->newQuery()->where(' . DeveloperTools::class . '::COLUMN, true)->orderBy($person->getQualifiedKeyName())->get()',
+                'query|$person->newQuery()->whereKey($holders->distinct()->pluck(\'assignable_id\')->all())->orderBy($person->getQualifiedKeyName())',
+            ],
+            // The one origin of the people screen's list, narrowed in the next statement to the actor's own sites.
+            'packages/admin/src/Support/Users/CapellRoleRules.php' => ['visibleTo|' . RoleAssignment::class . '::query()->whereIn(\'template\', $known)->whereIn(\'assignable_type\', ' . HostUserType::class . '::namesFor($actor))'],
+            // Locks one role the caller was already allowed to change, by its own key.
+            // The second asks only whether the same person holds a role on any site at all, to know whether the last one went.
+            'packages/admin/src/Actions/Embedded/ChangeCapellRoleAction.php' => [
+                'handle|' . RoleAssignment::class . '::query()->lockForUpdate()->find($assignment->getKey())',
+                'switchDeveloperToolsOffWithTheLastRole|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . "::namesFor(\$person))->where('assignable_id', (string) \$person->getKey())->lockForUpdate()->first()",
+            ],
+            // An installation-wide health check that counts rows and reads none.
+            'packages/admin/src/Support/Permissions/RowsUnderEarlierUserName.php' => ['counts|' . DB::class . '::table($table)'],
             // Accounts are installation-wide. This is the one origin of the picker and
             // attach queries; SiteUserVisibility narrows it to the actor's reach.
             'packages/admin/src/Support/Users/SiteUserVisibility.php' => ['root|(new $userModel())->newQuery()'],
@@ -146,7 +179,7 @@ final class SiteAccessQueryAllowList
             ],
             'packages/admin/src/Actions/Diagnostics/CheckAdminPanelAccessAction.php' => ['handle|$userModel::query()->limit(250)->get()->all()', 'handle|$roleModel::query()->where(\'name\', $roleName)->where(\'guard_name\', $guard)->pluck($rolePrototype->getKeyName())', 'handle|' . DB::class . '::table($pivotTable)->whereIn(\'role_id\', $roleIds)->where(\'model_type\', $userMorphType)->count()',
                 // Inside a host's panel the doctor counts the people given a Capell role, on any site.
-                'embeddedAccess|' . RoleAssignment::class . '::query()->where(\'assignable_type\', $userPrototype->getMorphClass())->distinct()->limit(250)->pluck(\'assignable_id\')->all()',
+                'embeddedAccess|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($userPrototype))->distinct()->limit(250)->pluck(\'assignable_id\')->all()',
                 'embeddedAccess|$userPrototype->newQuery()->whereKey($holders)->get()',
             ],
             // Reads only which site the opened record is on; the answer is dropped unless the person has a role there.
@@ -276,10 +309,19 @@ final class SiteAccessQueryAllowList
                 'hydrate|parent::hydrate()',
                 // Filament resolves and authorises this page; only whether it has the open language's own translation is read.
                 'canPreviewLanguage|$this->record->translations()->where(\'language_id\', $languageId)->exists()',
-                // Filament resolves and authorises this record; only the save time of its own translations is read.
-                'recordSavedAt|$this->record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
+                // Filament resolves and authorises this record; only when its own translations were saved, and by whom, is read.
+                'savesSince|$this->record->translations()->get()->all()',
+            ],
+            'packages/admin/src/Support/Pages/RecordSaves.php' => [
+                // The editor or its Publish panel has authorised this record; only the save time of its own translations is read.
+                'savedAt|$record->translations()->latest(\'updated_at\')->first()?->getAttribute(\'updated_at\')',
+                // The same authorised record; its own translations and the photos on it and them leave as a hash only.
+                'state|$stored->translations()->orderBy(\'id\')->get()->all()',
+                'state|$owner->media()->orderBy(\'id\')->pluck(\'order_column\', \'uuid\')->all()',
             ],
             'packages/admin/src/Filament/Resources/Pages/Tables/PagesTable.php' => [
+                // Orders the scoped pages by the name of their own parent, which each row already shows; no row is added.
+                'applyParentSort|$page->newQueryWithoutScopes()->from($page->getTable(), \'parent_page\')->select(\'parent_page.name\')->whereColumn(\'parent_page.id\', $page->qualifyColumn(\'parent_id\'))->limit(1)',
                 // The caller supplies the scoped PageResource query; translation predicates stay correlated to those pages.
                 'applyNameSearch|$query->where(\'name\', \'like\', sprintf(\'%%%s%%\', $search))->orWhereHas(\'translations\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(\'title\', \'like\', sprintf(\'%%%s%%\', $search)))',
                 // Only global language names/codes are returned; the site predicate selects definitions without returning site data.
@@ -320,14 +362,6 @@ final class SiteAccessQueryAllowList
     }
 })->latest(\'issued_at\')->latest()',
             ],
-            'packages/admin/src/Data/Pages/PageAvailabilityData.php' => [
-                // The supplied page is authorised by its Admin caller; pageUrls is bounded to that exact page morph/key.
-                'fromPage|$page->pageUrls()->get()',
-            ],
-            'packages/admin/src/Data/Pages/PageRelationshipCountsData.php' => [
-                // The supplied record is authorised by its Admin caller; only that record's own addresses are counted.
-                'fromPage|$page->pageUrls()->count()',
-            ],
             'packages/admin/src/Filament/Imports/RedirectImporter.php' => [
                 // This is a LanguageSelect query returning global language definitions only; its site predicate exposes no site content or count.
                 'getOptionsFormComponents|$query->whereHas(\'sites\', fn(Illuminate\Contracts\Database\Eloquent\Builder $query): Illuminate\Contracts\Database\Eloquent\Builder => $query->where(' . TableName::class . '::resolve(\'sites\') . \'.id\', $siteId))',
@@ -363,6 +397,10 @@ final class SiteAccessQueryAllowList
             'packages/admin/src/Support/Users/RolesHeldElsewhere.php' => [
                 // One person's assignments on sites the viewer's SiteAccess query does not return; read only for someone who sees every site.
                 'goneSiteRows|' . DB::class . '::table((string) config(\'permission.table_names.model_has_roles\', \'model_has_roles\'))->whereIn(\'model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))->where(\'model_id\', $person->getKey())->whereNotNull($team)->whereNotIn($team, ' . SiteAccess::class . '::forActor($viewer, acrossAssignedSites: true)->query(' . Site::class . "::class)->select('id')->toBase())",
+            ],
+            'packages/admin/src/Support/Users/ListedRoles.php' => [
+                // Role assignments of the people the scoped Users list shows; the same method then keeps only the viewer's SiteAccess sites.
+                'assignments|' . DB::class . '::connection($person->getConnectionName())->table($pivot)->whereIn($pivot . \'.model_type\', array_values(array_unique([$person::class, $person->getMorphClass()])))',
             ],
             'packages/admin/src/Support/Users/PersonSiteRoles.php' => [
                 // One person's role names on the sites the viewer may see: the site ids come from the viewer's SiteAccess query in seenBy().

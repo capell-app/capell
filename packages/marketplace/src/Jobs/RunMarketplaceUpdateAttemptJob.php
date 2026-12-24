@@ -206,6 +206,8 @@ final class RunMarketplaceUpdateAttemptJob extends AbstractMarketplaceOperationJ
     #[Override]
     protected function announceSucceededAttempt(MarketplaceInstallAttempt $attempt): void
     {
+        $this->putExtensionFilesInPlace($attempt);
+
         $runtimeNotice = $this->propagateRuntimeState($attempt);
 
         try {

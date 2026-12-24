@@ -255,6 +255,7 @@ Source: `packages/frontend/config/capell-frontend.php`
 | `CAPELL_PUBLIC_RENDER_DATA_CACHE`                      | `true`                                           | Caches hydrated public render payloads                                                                 |
 | `CAPELL_MINIFY_HTML`                                   | `true`                                           | Minifies rendered HTML before returning or caching                                                     |
 | `CAPELL_MODEL_EVENT_REGISTRATION_MODE`                 | `deferred`                                       | Cache event tracking mode: `sync`, `deferred`, or `async`                                              |
+| `CAPELL_FRONTEND_REDIRECT_EXTRA_SLASHES`               | `true`                                           | Moves a path with a slash at its end, or doubled slashes, to the path without them                     |
 | `CAPELL_FRONTEND_REGISTER_HOME_ROUTE`                  | `false`                                          | Registers `/` to the Capell frontend controller                                                        |
 | `CAPELL_FRONTEND_USE_SITE_DOMAIN_FOR_URLS`             | `false`                                          | Rewrites generated frontend URLs to the resolved site domain                                           |
 | `CAPELL_THROW_ON_NO_SITES`                             | `false`                                          | Throws instead of returning 404 when no sites exist                                                    |

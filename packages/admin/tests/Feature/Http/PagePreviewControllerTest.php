@@ -2,8 +2,14 @@
 
 declare(strict_types=1);
 
+use Capell\Admin\Actions\AssignPermissionsToRole;
+use Capell\Admin\Actions\EnsureCapellPermissionsAction;
 use Capell\Admin\Actions\Pages\IssuePagePreviewTokenAction;
+use Capell\Admin\Actions\SeedDefaultRolesAction;
 use Capell\Admin\Actions\Themes\CreateThemePreviewUrlAction;
+use Capell\Admin\Enums\PageEnum;
+use Capell\Admin\Enums\ResourceEnum;
+use Capell\Admin\Enums\RolePreset;
 use Capell\Admin\Filament\Resources\Pages\Actions\PreviewDraftPageHeaderAction;
 use Capell\Admin\Tests\Support\Models\TeamScopedPanelUser;
 use Capell\Core\Contracts\Themes\ThemePreviewRendererInterface;
@@ -13,6 +19,7 @@ use Capell\Core\Models\Page;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Theme;
+use Capell\Core\Support\Publishing\PublishSentinel;
 use Capell\Core\Support\Security\LockdownStore;
 use Capell\Tests\Support\Concerns\CreatesAdminUser;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
@@ -242,6 +249,40 @@ it('sends a signed-out visitor to the panel sign-in before the preview signature
     test()->get($tampered)->assertRedirect('/admin/login');
     test()->actingAsAdmin()->get($tampered)->assertForbidden();
 });
+
+it('shows a draft to the author and the editor of its site, and to nobody else', function (?RolePreset $role, bool $isOnItsSite, int $status): void {
+    AssignPermissionsToRole::run(resources: ResourceEnum::cases(), pages: PageEnum::cases());
+    EnsureCapellPermissionsAction::run();
+    SeedDefaultRolesAction::run();
+    config(['auth.providers.users.model' => TeamScopedPanelUser::class, 'permission.teams' => true]);
+    resolve(PermissionRegistrar::class)->teams = true;
+    $site = Site::factory()->theme(Theme::factory()->defaultMeta()->createOne())->withTranslations()->createOne();
+    $page = Page::factory()->site($site)->withTranslations(languages: $site->language)->createOne(['visible_from' => PublishSentinel::draftValue()]);
+    app()->instance(ThemePreviewRendererInterface::class, new class implements ThemePreviewRendererInterface
+    {
+        #[Override]
+        public function render(Theme $theme, Site $site, Page $page, ?Language $language = null, ?SiteDomain $siteDomain = null): Response
+        {
+            return new Response('draft body');
+        }
+    });
+    $address = IssuePagePreviewTokenAction::run($page);
+
+    if ($role instanceof RolePreset) {
+        $person = TeamScopedPanelUser::query()->create(['name' => $role->name, 'email' => fake()->unique()->safeEmail(), 'password' => bcrypt('password')]);
+        $person->assignRoleForSite($isOnItsSite ? $site : Site::factory()->createOne(), Role::query()->where('name', $role->roleName())->firstOrFail());
+        setPermissionsTeamId(null);
+        test()->actingAs($person->refresh());
+    }
+
+    $response = test()->get($address)->assertStatus($status);
+    $status === 200 ? $response->assertSee('draft body') : $response->assertDontSee('draft body');
+})->with([
+    'a visitor' => [null, true, 302],
+    'an author' => [RolePreset::Author, true, 200],
+    'an editor' => [RolePreset::Editor, true, 200],
+    'an author of another site' => [RolePreset::Author, false, 403],
+]);
 
 /**
  * A persisted panel user whose only roles are on the given sites, as a site-scoped editor is.

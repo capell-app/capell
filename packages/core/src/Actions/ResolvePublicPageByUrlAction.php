@@ -19,6 +19,7 @@ use Capell\Core\Models\PageUrl;
 use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
+use Capell\Core\Support\Url\PageUrlSpelling;
 use Capell\Core\Support\Url\UrlPathNormalizer;
 use Illuminate\Contracts\Database\Eloquent\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Builder;
@@ -308,7 +309,7 @@ class ResolvePublicPageByUrlAction
             return null;
         }
 
-        if ($pageUrl->url !== $url) {
+        if (! PageUrlSpelling::isOwn($pageUrl->url, $url)) {
             return null;
         }
 

@@ -36,7 +36,7 @@ beforeEach(function (): void {
     $editOnly->syncPermissions(array_map(fn (string $name): Permission => Permission::query()->firstOrCreate(['name' => $name, 'guard_name' => 'web']), $edit));
 
     $restorer = Role::query()->firstOrCreate(['name' => 'history-restorer', 'guard_name' => 'web']);
-    $restorer->syncPermissions(array_map(fn (string $name): Permission => Permission::query()->firstOrCreate(['name' => $name, 'guard_name' => 'web']), [...$edit, CapellPermission::RollbackPage->name()]));
+    $restorer->syncPermissions(array_map(fn (string $name): Permission => Permission::query()->firstOrCreate(['name' => $name, 'guard_name' => 'web']), [...$edit, CapellPermission::PublishPage->name(), CapellPermission::RollbackPage->name()]));
 
     $this->editor->assignRoleForSite($this->siteA, $editOnly);
     $this->editor->assignRoleForSite($this->siteB, $restorer);
@@ -131,7 +131,10 @@ it('refuses a restore of a live page for an editor who holds the rollback permis
     });
     Page::query()->whereKey($this->page->getKey())->update(['visible_from' => now()->subDay(), 'visible_until' => null]);
     $this->page->refresh();
-    $this->editor->assignRoleForSite($this->siteA, 'history-restorer');
+    $cannotPublish = Role::query()->firstOrCreate(['name' => 'history-restorer-who-cannot-publish', 'guard_name' => 'web']);
+    $cannotPublish->syncPermissions(['View:Page', 'Update:Page', CapellPermission::RollbackPage->name()]);
+
+    $this->editor->assignRoleForSite($this->siteA, $cannotPublish);
     setPermissionsTeamId($this->siteA->getKey());
     test()->actingAs($this->editor);
 

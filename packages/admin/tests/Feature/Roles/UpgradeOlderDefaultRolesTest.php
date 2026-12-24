@@ -257,6 +257,20 @@ it('tells the owner how to put right an Author role that can only change page ad
     'nothing at all' => [[], false],
 ]);
 
+it('names an Author role that may publish, says how to take the right away, and leaves it as it is', function (array $chosen, bool $told): void {
+    installedWith(['administrator' => ADMINISTRATOR_1_0_92, 'editor' => EDITOR_FROM_1_0_92, 'author' => array_values(array_filter($chosen, is_string(...)))]);
+    Artisan::swap(Mockery::mock(Kernel::class, ['call' => 0, 'output' => '']));
+    $context = new UpgradeContext([], [], []);
+
+    resolve(RefreshAdminPanelUpgradeTask::class)->run($context);
+
+    expect(str_contains(implode(' ', $context->takeNotes()), 'open Roles, edit Author and untick Publish for pages'))->toBe($told)
+        ->and(roleHolds('author'))->toEqualCanonicalizing($chosen);
+})->with([
+    'holds the publish right' => [[...AUTHOR_FROM_1_0_92, 'Publish:Page'], true],
+    'the default list' => [AUTHOR_FROM_1_0_92, false],
+]);
+
 it('tells the owner about the Author role every site shares, not one a site made for itself', function (): void {
     useRolesPerSite(true);
     Role::query()->create(['name' => 'author', 'guard_name' => 'web', 'team_id' => test()->site->getKey()]);
