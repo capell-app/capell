@@ -77,6 +77,9 @@ return [
 
     // Domain & Routing
     'redirect_default_site' => true,
+    // A path with a slash at its end, or doubled slashes, moves to the path without them. Set to false
+    // when your web server or CDN adds a slash to the end of addresses, or the two send visitors in circles.
+    'redirect_extra_slashes' => env('CAPELL_FRONTEND_REDIRECT_EXTRA_SLASHES', true),
     'register_home_route' => env('CAPELL_FRONTEND_REGISTER_HOME_ROUTE', false),
     'use_site_domain_for_urls' => env('CAPELL_FRONTEND_USE_SITE_DOMAIN_FOR_URLS', false),
     // When true, a missing-sites configuration throws an exception instead of returning a 404.

@@ -69,13 +69,16 @@ final class PageUrlRedirectResolver implements RedirectResolver
 
     private function findPageUrl(Site $site, Language $language, string $url, ?int $pageId = null): ?PageUrl
     {
-        return PageUrl::query()
+        $pageUrl = PageUrl::query()
             ->where('site_id', $site->getKey())
             ->where('language_id', $language->getKey())
             ->where('url', $url)
             ->enabled()
             ->when($pageId, fn (Builder $query): Builder => $query->where('pageable_id', $pageId))
             ->first();
+
+        // MySQL also finds other spellings of the address; SQLite and PostgreSQL do not.
+        return $pageUrl instanceof PageUrl && $pageUrl->url === $url ? $pageUrl : null;
     }
 
     private function findWildcardHomeRedirect(Site $site, Language $language): ?PageUrl
