@@ -49,6 +49,8 @@ If your site has the Media AI package, the media item also offers AI actions suc
 
 ## Replace or delete a file
 
+A file that visitors see is replaced, edited or deleted by somebody who can publish where it is shown. For anybody else it opens for reading and names people to ask.
+
 1. Open the existing media record and choose the replace-upload action.
 2. Select the replacement file and confirm the action.
 3. Verify the success notification, then review the existing metadata and uses before leaving the record.

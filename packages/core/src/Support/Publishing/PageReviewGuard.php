@@ -363,6 +363,28 @@ final class PageReviewGuard
     }
 
     /**
+     * Roles belong to a site, so the record's own site decides, not the one this person happens to have selected:
+     * a right held on another site grants nothing here, and one held on this site is not lost by looking elsewhere.
+     */
+    public static function mayPublish(Authenticatable $actor, Model $record): bool
+    {
+        $siteId = $record->getAttributes()['site_id'] ?? null;
+
+        if (! is_numeric($siteId)
+            || (! config('permission.teams') && ! InstallMode::isEmbedded())
+            || (int) $siteId === (int) PermissionTeamContext::activeTeamId()
+            || SiteAccess::forActor($actor)->isGlobal()) {
+            return PublishAbility::allows($actor, $record);
+        }
+
+        return PermissionTeamContext::run(
+            (int) $siteId,
+            static fn (): bool => PublishAbility::allows($actor, $record),
+            $actor instanceof Model ? $actor : null,
+        );
+    }
+
+    /**
      * @param  array<string, mixed>  $state
      */
     private static function restoreChangesAddress(Model $page, array $state): bool
@@ -417,28 +439,6 @@ final class PageReviewGuard
             $from instanceof DateTimeInterface ? $from : null,
             $until instanceof DateTimeInterface ? $until : null,
             trashed: false,
-        );
-    }
-
-    /**
-     * Roles belong to a site, so the record's own site decides, not the one this person happens to have selected:
-     * a right held on another site grants nothing here, and one held on this site is not lost by looking elsewhere.
-     */
-    private static function mayPublish(Authenticatable $actor, Model $record): bool
-    {
-        $siteId = $record->getAttributes()['site_id'] ?? null;
-
-        if (! is_numeric($siteId)
-            || (! config('permission.teams') && ! InstallMode::isEmbedded())
-            || (int) $siteId === (int) PermissionTeamContext::activeTeamId()
-            || SiteAccess::forActor($actor)->isGlobal()) {
-            return PublishAbility::allows($actor, $record);
-        }
-
-        return PermissionTeamContext::run(
-            (int) $siteId,
-            static fn (): bool => PublishAbility::allows($actor, $record),
-            $actor instanceof Model ? $actor : null,
         );
     }
 }

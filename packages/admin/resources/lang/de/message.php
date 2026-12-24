@@ -15,4 +15,5 @@ return [
     'staged_page_locked' => 'Diese Änderungen können nicht mehr bearbeitet werden',
     'staged_page_locked_body' => 'Sie sind in Prüfung, freigegeben oder veröffentlicht, damit live geht, was geprüft wurde. Werden sie an Sie zurückgegeben, können Sie sie wieder bearbeiten.',
     'photos_restored_too' => '{1} 1 Foto kam ebenfalls aus dem Papierkorb zurück.|[2,*] :count Fotos kamen ebenfalls aus dem Papierkorb zurück.',
+    'author_can_publish' => 'Ihre Rolle „Author“ darf Seiten veröffentlichen und behält dieses Recht. Ihre Änderungen an veröffentlichten Seiten und an deren Bildern erreichen Besucher ohne Prüfung. Sollen sie auf eine Prüfung warten, öffnen Sie „Rollen“, bearbeiten Sie „Author“ und entfernen Sie das Häkchen bei „Veröffentlichen“ für Seiten.',
 ];

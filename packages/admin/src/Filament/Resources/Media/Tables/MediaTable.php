@@ -7,6 +7,7 @@ namespace Capell\Admin\Filament\Resources\Media\Tables;
 use Capell\Admin\Actions\Blueprints\UpdateBlueprintAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthIndexAction;
 use Capell\Admin\Actions\Media\BuildMediaHealthStateAction;
+use Capell\Admin\Actions\Media\DescribeMediaReviewAction;
 use Capell\Admin\Actions\Media\ResolvePublicMediaLinkAction;
 use Capell\Admin\Actions\ReplaceMediaFileAction;
 use Capell\Admin\Enums\MediaHealthIssueEnum;
@@ -33,6 +34,7 @@ use Capell\Admin\Support\Media\LibraryUploadRule;
 use Capell\Admin\Support\Media\MediaDisplay;
 use Capell\Admin\Support\Media\MediaOwnerUsage;
 use Capell\Admin\Support\Permissions\CapellAbility;
+use Capell\Admin\Support\Users\AccountQuestionMemo;
 use Capell\Core\Contracts\Pageable;
 use Capell\Core\Data\Database\SqlFragment;
 use Capell\Core\Data\Media\ExternalVideoData;
@@ -71,6 +73,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Js;
@@ -642,6 +645,7 @@ class MediaTable implements TableConfigurator
             ->modalContent(fn (Media $record): View => view('capell-admin::filament.resources.media.preview', [
                 'previewUrl' => $record->isImage() ? self::previewUrl($record) : null,
                 'name' => (string) $record->name,
+                'notice' => self::reviewNotice($record),
                 'details' => [
                     (string) __('capell-admin::table.file_type') => (string) $record->mime_type,
                     (string) __('capell-admin::media.size_filter') => Number::fileSize((int) $record->size),
@@ -673,14 +677,34 @@ class MediaTable implements TableConfigurator
             : MediaHealthIssueEnum::tryFrom($health);
     }
 
+    /** Who can change a file visitors see, for somebody who may look at it but not publish there. */
+    private static function reviewNotice(Media $media): ?string
+    {
+        $user = auth()->user();
+
+        if (! $user instanceof User || ! Gate::allows('awaitsPublisher', $media)) {
+            return null;
+        }
+
+        // Asked for the button, whether it is switched off, and its tooltip.
+        ['notice' => $notice] = AccountQuestionMemo::remember('media review notice', [$user], [(int) $media->getKey(), app()->getLocale()], static fn (): array => [
+            'notice' => Gate::denies('update', $media) ? DescribeMediaReviewAction::run($media, $user) : null,
+        ]);
+
+        return $notice;
+    }
+
     private static function replaceFileAction(): Action
     {
         return Action::make('replace-file')
             ->label(__('capell-admin::media.replace_file'))
             ->icon(Heroicon::OutlinedArrowUpTray)
             ->color('gray')
-            ->authorize(fn (Media $record): bool => Gate::allows('update', $record))
-                    // A linked video has no stored file to replace.
+            // Shown but switched off when only the review stands in the way, so it can say whom to ask.
+            ->authorize(fn (Media $record): bool => Gate::allows('update', $record) || self::reviewNotice($record) !== null)
+            ->disabled(fn (Media $record): bool => self::reviewNotice($record) !== null)
+            ->tooltip(fn (Media $record): ?string => self::reviewNotice($record))
+            // A linked video has no stored file to replace.
             ->visible(fn (Media $record): bool => $record->isFileBacked())
             ->schema([
                 Text::make(__('capell-admin::media.replacement_metadata_notice')),

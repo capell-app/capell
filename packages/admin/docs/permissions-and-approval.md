@@ -121,6 +121,12 @@ Save changes, Delete, Restore, returning the page to draft, cancelling its expir
 
 A package's own page-like record follows the same rule, and can be sent for review, once its model is a registered page variation with publish dates and a `uuid`, and its policy has a `publish` method. `Capell\Core\Support\Publishing\ReviewableRecords` lists them.
 
+## Pictures and other files
+
+Pictures on live pages follow the same review as the page. `Capell\Core\Support\Publishing\MediaReviewGuard` finds every record that shows a file: its owner, attachments, page and term properties, uses a package records in the content graph and, before a write, links pasted into stored text. If visitors see one of them, only somebody who may publish it can change the file, its words, its focal point or where it belongs, or delete it. A site, layout, theme or menu has no publish right of its own, so it accepts somebody who may change it, or who may publish pages on its site. `MediaPolicy` and the media model both ask, so a bulk action, an import or a package's own code gets the same answer.
+
+A package's record that visitors only meet as part of another, such as a section placed on a page, implements `Capell\Core\Contracts\Media\ShownThroughRecords` and returns the records it is placed on. A package with a file library of its own asks `MediaReviewGuard::firstNeedingReview()` with the records that use a file.
+
 ## Redirects
 
 A redirect sends visitors on as soon as it is saved. Adding one, changing one and importing them therefore need the page URL `Delete` permission as well as `Create`, `Update` or `Import`. Of the roles Capell creates, only `admin` and `super_admin` hold it; Authors and Editors hold the others for page addresses. Changing the address of a page still offers to redirect the old address to that page.
