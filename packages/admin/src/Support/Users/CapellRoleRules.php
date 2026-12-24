@@ -75,7 +75,7 @@ final readonly class CapellRoleRules
 
     public function mayTakeAway(User $actor, RoleAssignment $assignment): bool
     {
-        if (! InstallMode::isEmbedded() || $this->isAbout($assignment, $actor)) {
+        if (! InstallMode::isEmbedded() || $this->isAbout($assignment, $actor) || ! in_array($assignment->assignable_type, HostUserType::namesFor($actor), true)) {
             return false;
         }
 
@@ -95,14 +95,15 @@ final readonly class CapellRoleRules
     }
 
     /**
-     * The roles somebody may see: all of them for the owner, those on their own sites for an Administrator.
+     * The roles somebody may see: all of them for the owner, those on their own sites for an Administrator. An
+     * application can have a second kind of account, whose numbers mean other people, so only the actor's kind counts.
      *
      * @return Builder<RoleAssignment>
      */
     public function visibleTo(User $actor): Builder
     {
         $known = array_column(RolePreset::cases(), 'value');
-        $roles = RoleAssignment::query()->whereIn('template', $known);
+        $roles = RoleAssignment::query()->whereIn('template', $known)->whereIn('assignable_type', HostUserType::namesFor($actor));
 
         return $this->isOwner($actor) ? $roles : $roles->whereIn('site_id', array_keys($this->sites($actor)));
     }

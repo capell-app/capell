@@ -30,6 +30,8 @@ return [
     'developer_tools_off' => 'Entwicklerwerkzeuge ausblenden',
     'developer_tools_on_description' => 'Die Person kann dann Einstellungen, Erweiterungen, Themes und die anderen gemeinsamen Bereiche öffnen. Mit der Administratorrolle auf allen Websites darf sie alles, was Sie dürfen, auch Websites und Personen hinzufügen.',
     'developer_tools_off_description' => 'Die Person kann Einstellungen, Erweiterungen, Themes und die anderen gemeinsamen Bereiche nicht mehr öffnen.',
+    'tools_only' => 'Entwicklerwerkzeuge ohne Rolle',
+    'tools_only_description' => 'Diese Personen haben keine Rolle mehr in Capell, können aber weiterhin Einstellungen, Erweiterungen und die anderen gemeinsamen Bereiche öffnen.',
     'saved' => 'Gespeichert',
     'refused' => 'Es wurde nichts geändert',
     'refused_body' => 'Sie können Rollen nur auf Ihren eigenen Websites ändern, höchstens so weit, wie Sie dort selbst Rechte haben, und nie Ihre eigenen.',

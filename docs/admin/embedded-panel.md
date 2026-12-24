@@ -42,6 +42,8 @@ If your application already runs a Filament panel, you can add Capell's screens 
 
     The account you named in step 1 is Capell's owner: Administrator on every site, with developer tools on. The owner opens every Capell screen, adds sites, and gives roles under **People** in Capell's group, to anybody with an account in your application. An Administrator of one site opens **People** too, for the people who already work on that site.
 
+    Capell's people are the accounts of one model, the one in `auth.providers.users.model`. If your application has a second kind of account, do not give those a Capell role: **People** does not list them.
+
     You can also give roles from code:
 
     ```php

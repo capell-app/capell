@@ -110,6 +110,45 @@ final class PeoplePageTest extends HostPanelTestCase
         $this->assertTrue($this->rolesOf($person)->isEmpty());
     }
 
+    public function test_somebody_left_with_developer_tools_only_is_still_listed(): void
+    {
+        $site = Site::factory()->createOne();
+        $person = $this->withCapellRole(RoleTemplate::Editor, $site, 'Morgan Leftover');
+        $person->forceFill([DeveloperTools::COLUMN => true])->save();
+        $this->actingAs($this->owner());
+        Livewire::test(PeoplePage::class)->assertDontSee(__('capell-admin::people.tools_only'));
+
+        $site->forceDelete();
+        $this->assertTrue($this->rolesOf($person)->isEmpty());
+
+        Livewire::test(PeoplePage::class)
+            ->assertSee(__('capell-admin::people.tools_only'))
+            ->assertSee('Morgan Leftover')
+            ->callAction('hideDeveloperTools', arguments: ['person' => $person->getKey()])
+            ->assertDontSee('Morgan Leftover');
+        $this->assertFalse(DeveloperTools::switchedOnFor($person->refresh()));
+
+        $person->forceFill([DeveloperTools::COLUMN => true])->save();
+        $this->nextRequestAs($this->withCapellRole(RoleTemplate::Administrator, Site::factory()->createOne()));
+        Livewire::test(PeoplePage::class)->assertDontSee('Morgan Leftover');
+    }
+
+    public function test_a_role_of_another_kind_of_account_is_left_out(): void
+    {
+        $owner = $this->owner();
+        $person = $this->withCapellRole(RoleTemplate::Author, Site::factory()->createOne());
+        $own = $this->rolesOf($person)->sole();
+        $other = $own->replicate();
+        $other->forceFill(['assignable_type' => 'App\\Models\\Customer'])->save();
+        $this->actingAs($owner);
+
+        Livewire::test(PeoplePage::class)
+            ->assertCanSeeTableRecords([$own])
+            ->assertCanNotSeeTableRecords([$other]);
+        $this->assertRefused(static fn () => ChangeCapellRoleAction::run($owner, $other, RolePreset::Editor));
+        $this->assertModelExists($other);
+    }
+
     public function test_a_search_finds_somebody_with_a_role_among_many_accounts_without_one(): void
     {
         foreach (range(1, 60) as $number) {

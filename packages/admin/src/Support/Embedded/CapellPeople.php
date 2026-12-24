@@ -7,6 +7,7 @@ namespace Capell\Admin\Support\Embedded;
 use Capell\Admin\Enums\RolePreset;
 use Capell\Core\Contracts\Permissions\UserAccess;
 use Capell\Core\Models\RoleAssignment;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\HostUserType;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
@@ -56,6 +57,32 @@ final class CapellPeople
     public static function holding(?array $roles = null, ?int $siteId = null): Collection
     {
         return self::query($roles, $siteId)?->get() ?? new Collection;
+    }
+
+    /**
+     * Accounts with the developer tools switched on and no role, such as after the only site they had one on was
+     * deleted for good.
+     *
+     * @return Collection<int, Model>
+     */
+    public static function withDeveloperToolsOnly(): Collection
+    {
+        $model = config('auth.providers.users.model');
+
+        if (! is_string($model) || ! is_a($model, Model::class, true)) {
+            return new Collection;
+        }
+
+        $person = new $model;
+
+        if (! $person->getConnection()->getSchemaBuilder()->hasColumn($person->getTable(), DeveloperTools::COLUMN)) {
+            return new Collection;
+        }
+
+        $people = $person->newQuery()->where(DeveloperTools::COLUMN, true)->orderBy($person->getQualifiedKeyName())->get();
+        $holders = self::query()?->whereKey($people->modelKeys())->get()->modelKeys() ?? [];
+
+        return $people->reject(static fn (Model $account): bool => in_array($account->getKey(), $holders, true))->values();
     }
 
     /** @return Collection<int, Model> Capell's owners */

@@ -30,6 +30,8 @@ return [
     'developer_tools_off' => 'Hide developer tools',
     'developer_tools_on_description' => 'They will be able to open Settings, Extensions, Themes and the other screens every site shares. With the Administrator role on every site, they can do everything you can, including adding sites and people.',
     'developer_tools_off_description' => 'They will no longer be able to open Settings, Extensions, Themes and the other screens every site shares.',
+    'tools_only' => 'Developer tools without a role',
+    'tools_only_description' => 'These people have no role in Capell any more, but can still open Settings, Extensions and the other screens every site shares.',
     'saved' => 'Saved',
     'refused' => 'Nothing was changed',
     'refused_body' => 'You can only change roles on your own sites, up to what you can do there yourself, and never your own.',

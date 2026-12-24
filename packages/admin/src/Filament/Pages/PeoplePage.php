@@ -10,6 +10,7 @@ use Capell\Admin\Actions\Embedded\GiveCapellRoleAction;
 use Capell\Admin\Actions\Embedded\SwitchDeveloperToolsAction;
 use Capell\Admin\Enums\NavigationGroupEnum;
 use Capell\Admin\Enums\RolePreset;
+use Capell\Admin\Support\Embedded\CapellPeople;
 use Capell\Admin\Support\Embedded\EmbeddedSiteScope;
 use Capell\Admin\Support\Users\CapellRoleRules;
 use Capell\Core\Models\RoleAssignment;
@@ -26,6 +27,7 @@ use Filament\Models\Contracts\HasName;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
@@ -36,6 +38,7 @@ use Filament\Tables\Table;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Collection as SupportCollection;
 use Override;
@@ -99,7 +102,19 @@ final class PeoplePage extends Page implements HasTable
     #[Override]
     public function content(Schema $schema): Schema
     {
-        return $schema->components([EmbeddedTable::make()]);
+        return $schema->components([
+            EmbeddedTable::make(),
+            Section::make(__('capell-admin::people.tools_only'))
+                ->description(__('capell-admin::people.tools_only_description'))
+                ->visible(fn (): bool => $this->withToolsOnly() !== [])
+                ->schema(fn (): array => array_map(
+                    fn (User $person): Section => Section::make($this->nameOfPerson($person))
+                        ->description($this->emailOf($person))
+                        ->compact()
+                        ->headerActions([$this->hideDeveloperToolsAction()->arguments(['person' => $person->getKey()])]),
+                    $this->withToolsOnly(),
+                )),
+        ]);
     }
 
     public function table(Table $table): Table
@@ -150,6 +165,26 @@ final class PeoplePage extends Page implements HasTable
                     $this->takeAwayAction(),
                 ]),
             ]);
+    }
+
+    public function hideDeveloperToolsAction(): Action
+    {
+        return Action::make('hideDeveloperTools')
+            ->label(__('capell-admin::people.developer_tools_off'))
+            ->icon(Heroicon::OutlinedCommandLine)
+            ->color('gray')
+            ->requiresConfirmation()
+            ->modalDescription(__('capell-admin::people.developer_tools_off_description'))
+            ->visible(fn (): bool => $this->rules()->isOwner(auth()->user()))
+            ->action(function (array $arguments): void {
+                $person = $this->personModel()->newQuery()->whereKey($arguments['person'] ?? null)->first();
+
+                $this->attempt(function () use ($person): void {
+                    throw_unless($person instanceof User, AuthorizationException::class);
+
+                    SwitchDeveloperToolsAction::run($this->actor(), $person, false);
+                });
+            });
     }
 
     /** @return list<Action> */
@@ -297,6 +332,14 @@ final class PeoplePage extends Page implements HasTable
         $this->people = null;
         $this->flushCachedTableRecords();
         Notification::make()->success()->title(__('capell-admin::people.saved'))->send();
+    }
+
+    /** @return list<User> only the owner sees who has developer tools */
+    private function withToolsOnly(): array
+    {
+        return $this->rules()->isOwner(auth()->user())
+            ? array_values(array_filter(CapellPeople::withDeveloperToolsOnly()->all(), static fn (Model $person): bool => $person instanceof User))
+            : [];
     }
 
     private function rules(): CapellRoleRules

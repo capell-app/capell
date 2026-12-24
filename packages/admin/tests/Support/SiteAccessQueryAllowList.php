@@ -20,6 +20,7 @@ use Capell\Core\Models\Site;
 use Capell\Core\Models\SiteDomain;
 use Capell\Core\Models\Translation;
 use Capell\Core\Support\Json\JsonCodec;
+use Capell\Core\Support\Permissions\DeveloperTools;
 use Capell\Core\Support\Permissions\HostUserType;
 use Capell\Core\Support\Permissions\SiteAccess;
 use Capell\Core\Support\TableName;
@@ -112,10 +113,12 @@ final class SiteAccessQueryAllowList
             // takes the site as an argument, and is asked by jobs and notifications that act for nobody.
             'packages/admin/src/Support/Embedded/CapellPeople.php' => [
                 'query|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . '::namesFor($person))',
+                // Accounts with developer tools and no role have no site to start from. Only Capell's owner is shown them.
+                'withDeveloperToolsOnly|$person->newQuery()->where(' . DeveloperTools::class . '::COLUMN, true)->orderBy($person->getQualifiedKeyName())->get()',
                 'query|$person->newQuery()->whereKey($holders->distinct()->pluck(\'assignable_id\')->all())->orderBy($person->getQualifiedKeyName())',
             ],
             // The one origin of the people screen's list, narrowed in the next statement to the actor's own sites.
-            'packages/admin/src/Support/Users/CapellRoleRules.php' => ['visibleTo|' . RoleAssignment::class . '::query()->whereIn(\'template\', $known)'],
+            'packages/admin/src/Support/Users/CapellRoleRules.php' => ['visibleTo|' . RoleAssignment::class . '::query()->whereIn(\'template\', $known)->whereIn(\'assignable_type\', ' . HostUserType::class . '::namesFor($actor))'],
             // Locks one role the caller was already allowed to change, by its own key.
             // The second asks only whether the same person holds a role on any site at all, to know whether the last one went.
             'packages/admin/src/Actions/Embedded/ChangeCapellRoleAction.php' => [
@@ -123,7 +126,7 @@ final class SiteAccessQueryAllowList
                 'switchDeveloperToolsOffWithTheLastRole|' . RoleAssignment::class . "::query()->whereIn('assignable_type', " . HostUserType::class . "::namesFor(\$person))->where('assignable_id', (string) \$person->getKey())->lockForUpdate()->first()",
             ],
             // An installation-wide health check that counts rows and reads none.
-            'packages/admin/src/Support/Permissions/RowsUnderEarlierUserName.php' => ['counts|' . DB::class . '::table($table)->where($column, ' . HostUserType::class . '::EARLIER_NAME)->count()'],
+            'packages/admin/src/Support/Permissions/RowsUnderEarlierUserName.php' => ['counts|' . DB::class . '::table($table)'],
             // Accounts are installation-wide. This is the one origin of the picker and
             // attach queries; SiteUserVisibility narrows it to the actor's reach.
             'packages/admin/src/Support/Users/SiteUserVisibility.php' => ['root|(new $userModel())->newQuery()'],

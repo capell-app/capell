@@ -7,6 +7,7 @@ namespace Capell\Core\Support\Permissions;
 use Capell\Core\Enums\Install\InstallMode;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * The name an application's own tables store its people under, such as "App\Models\User".
@@ -51,6 +52,31 @@ final class HostUserType
         }
 
         return $map;
+    }
+
+    /**
+     * The name people are stored under now, when rows may still have the earlier one. Null when there is nothing to
+     * look for: outside an application's own panel, or when the application itself uses the earlier name.
+     */
+    public static function nameInUse(): ?string
+    {
+        $model = self::model();
+
+        if ($model === null
+            || ! InstallMode::isEmbedded()
+            || ! in_array(Relation::getMorphedModel(self::EARLIER_NAME), [null, $model], true)) {
+            return null;
+        }
+
+        $name = new $model()->getMorphClass();
+
+        return $name === self::EARLIER_NAME ? null : $name;
+    }
+
+    /** Rows with exactly the earlier name. MySQL and MariaDB would count "user", a name of the application's, as well. */
+    public static function whereEarlierName(QueryBuilder $query, string $column): QueryBuilder
+    {
+        return $query->where($column, self::EARLIER_NAME)->whereLike($column, self::EARLIER_NAME, caseSensitive: true);
     }
 
     /**
