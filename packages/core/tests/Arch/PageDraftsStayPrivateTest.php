@@ -30,10 +30,13 @@ it('keeps page drafts out of everything visitors are served from', function (): 
         'core/src/Actions/PageDrafts/LockPageDraftAction.php',
         'core/src/Actions/PageDrafts/PrunePageDraftsAction.php',
         'core/src/Actions/PageDrafts/SavePageDraftAction.php',
+        'core/src/Contracts/PageDrafts/PageDraftPart.php',
         'core/src/Exceptions/PageDraftSavedMeanwhileException.php',
         'core/src/Models/Concerns/HasPublishDates.php',
         'core/src/Models/PageDraft.php',
         'core/src/Providers/CapellServiceProvider.php',
+        'core/src/Support/Bootstrap/EventSourcingBootstrapper.php',
         'core/src/Support/EditorScratchDrafts/PrunesUnusedDraftFiles.php',
+        'core/src/Support/PageDrafts/PageDraftParts.php',
     ]);
 });
