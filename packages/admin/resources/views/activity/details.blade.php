@@ -59,7 +59,9 @@
                 <dt class="font-medium text-gray-950 dark:text-white">
                     {{ __('capell-admin::table.created_at') }}
                 </dt>
-                <dd>{{ $changeSet->occurredAt?->toDayDateTimeString() }}</dd>
+                <dd>
+                    {{ \Capell\Core\Support\Dates\DisplayDate::dateTime($changeSet->occurredAt) }}
+                </dd>
             </div>
             @if ($changeSet->workspaceId !== null)
                 <div>

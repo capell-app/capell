@@ -18,7 +18,7 @@
                     {{
                         __('capell-marketplace::marketplace.purchases.warning.' . $leadWarning->status . '.body', [
                             'name' => $leadWarning->name,
-                            'date' => $leadWarning->accessEndsAt?->translatedFormat('j M Y'),
+                            'date' => \Capell\Core\Support\Dates\DisplayDate::date($leadWarning->accessEndsAt),
                         ])
                     }}
                 </span>

@@ -30,7 +30,7 @@
             : __('capell-admin::generic.extension_details_free'),
         __('capell-admin::generic.extension_details_version') => $installed ? $version : null,
         __('capell-admin::generic.extension_details_installed_on') => $installedAt instanceof CarbonInterface
-            ? $installedAt->toFormattedDateString()
+            ? \Capell\Core\Support\Dates\DisplayDate::date($installedAt)
             : null,
         __('capell-admin::generic.extension_details_latest') => $updateAvailable && is_string($latestVersion) && $latestVersion !== ''
             ? $latestVersion

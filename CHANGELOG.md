@@ -169,6 +169,8 @@ the `Update Changelog` workflow.
 
 - Renamed Core's `backup` and `redirects` config files to `capell-backup` and `capell-redirects`, so publishing Core no longer writes a `config/backup.php` that clashes with spatie/laravel-backup or a redirects package. An app that still sets the old `backup.*` or `redirects.*` Capell keys keeps its values for this minor version and receives a deprecation naming the new file; move them to `config/capell-backup.php` and `config/capell-redirects.php`.
 - Added named constructors to the Core exceptions that were empty classes. The component, theme and layout not-found messages now say where to register what is missing; every earlier message text is kept as the start of the new one.
+- Capell writes dates one way, "13 Jul 2027" and "13 Jul 2027, 19:30", in the reader's language: in admin lists, detail views, panels and reports, in emails and on public pages. Set `capell.date_formats` once to change them all; your own code can use `Capell\Core\Support\Dates\DisplayDate`. An application that set its own format for Filament's tables or detail views keeps it.
+- **Public pages look different:** a date on a card reads "13 Jul 2027" instead of "Jul 13th, 2027", because `capell-frontend.date_format` now follows `capell.date_formats.date`. To keep the old look, set `capell-frontend.date_format` to `M jS, Y`. A published `config/capell-frontend.php` that already holds a format keeps it.
 - Grouped Admin navigation with local menus for secondary Design tools; removed the separate marketing dashboard page and composed its widgets into Dashboard.
 
 ### Fixed
