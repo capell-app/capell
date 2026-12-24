@@ -275,6 +275,7 @@ use Capell\Core\Support\Models\ModelInterceptorRegistry;
 use Capell\Core\Support\OutboundEventRegistry;
 use Capell\Core\Support\PackageRegistry\CapellPackageRegistry;
 use Capell\Core\Support\PackageRegistry\PackageCacheFreshness;
+use Capell\Core\Support\PackageRegistry\UnloadablePackages;
 use Capell\Core\Support\Packages\AbstractPackageServiceProvider;
 use Capell\Core\Support\Packages\ExtensionQuarantineGate;
 use Capell\Core\Support\Packages\InstalledRuntimeLifecycle;
@@ -440,6 +441,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
             $app->make(Filesystem::class),
             $app->basePath(),
             $app->bootstrapPath('cache'),
+            UnloadablePackages::of($app),
         ));
         Event::listen(DiagnosingHealth::class, FailHealthRouteWhenPackageCacheIsStale::class);
         Event::listen(QueryExecuted::class, GlobalAdminRequestState::recordWrite(...));
@@ -598,6 +600,7 @@ class CapellServiceProvider extends AbstractPackageServiceProvider
     {
         // Protected providers need the merged Marketplace instance configuration at first registration.
         $this->app->make(PackageRegistryBootstrapper::class)->bootstrap();
+        $this->app->booted(static fn (Application $app) => $app->make(PackageCacheFreshness::class)->reportLeftOut());
 
         $this
             ->registerPublicationTransitions()
